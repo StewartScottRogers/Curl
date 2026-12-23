@@ -1,0 +1,39 @@
+---
+id: BL-7115
+title: Add the issuer from the default trust store to a lone --cert certificate on the OpenSSL build
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateIssuer.cs]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7115 — Add the issuer from the default trust store to a lone --cert certificate on the OpenSSL build
+
+## Goal
+
+With a `--cert` file of one certificate and no `--cacert`, the OpenSSL build sends the certificate's issuer too when the default trust store lists it, as curl 8.24.0 does.
+
+## Context
+
+Found while fixing BL-7064 (ADR-1735), which adds the issuer from `--cacert`, `--capath`, `CURL_CA_BUNDLE` and `SSL_CERT_FILE` only.
+
+Measured on Linux with curl 8.24.0 (OpenSSL 4.1.1, default CApath `/etc/ssl/certs`): with that folder replaced, in a private mount namespace, by a hashed folder of a root and an intermediate, curl sent the client certificate and the intermediate; Curl sent the client certificate alone.
+Not measured: HTTP/3 (`QuicDialer` adds no issuer even from `--cacert`), macOS, and a store with several certificates of the issuer's name.
+
+`ClientCertificateIssuer.Complete` takes the anchors; `HandBuiltTlsProvider.WithIssuer` passes them. The system store is not in them, because .NET's chain engine reads it by itself.
+
+## Acceptance criteria
+
+- [ ] A lone client certificate whose issuer only the default trust store lists is sent with that issuer, pinned by a unit test in `Curl.Networking.UnitTests` that injects the store.
+- [ ] What curl 8.24.0 sends over HTTP/3 with the issuer in `--cacert` is measured, and Curl matches it or the notes say why not.
+- [ ] ADR-1735's consequences are brought up to date.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.

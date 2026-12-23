@@ -237,7 +237,7 @@ internal static class ClientCertificateLoader
 
         var (certificatePem, failure) = certificateFileType switch
         {
-            ClientCertificateFileType.Pem => PemCertificate(path, ReadCertificateChainPem(path), securityLevel),
+            ClientCertificateFileType.Pem => PemCertificate(path, ReadPemCertificates(path, securityLevel)),
             ClientCertificateFileType.Der => DerCertificate(path, DerCertificateFile.Read(path), securityLevel),
             _ => (null, OpenSslCertificateTypeRefused(certificateFileType, certificateType!, path)),
         };
@@ -260,7 +260,7 @@ internal static class ClientCertificateLoader
 
         var (certificatePem, failure) = certificateFileType switch
         {
-            ClientCertificateFileType.Pem => PemCertificate(MemoryBlobName, CertificateChainPem(Encoding.UTF8.GetString(certificate)), securityLevel),
+            ClientCertificateFileType.Pem => PemCertificate(MemoryBlobName, PemClientCertificateChain.Read(Encoding.UTF8.GetString(certificate), securityLevel)),
             ClientCertificateFileType.Der => DerCertificate(MemoryBlobName, DerCertificateFile.Read(certificate), securityLevel),
             _ => (null, OpenSslCertificateTypeRefused(certificateFileType, options.CertificateType!, MemoryBlobName)),
         };
@@ -271,30 +271,21 @@ internal static class ClientCertificateLoader
     }
 
     // The certificates read from a PEM file or blob, or the exit 58 failure: they did not load, or one is too weak.
-    private static (string? CertificatePem, ConnectResult? Failure) PemCertificate(string name, (string? CertificatePem, string? OpenSslError) read, int securityLevel) =>
-        (read.OpenSslError ?? KeyBelowSecurityLevelError(read.CertificatePem!, securityLevel)) is { } openSslError
+    // Signatures are not judged: curl 8.24.0 (OpenSSL 4.1.1) sends a SHA-1 or MD5 one (measured, ADR-1734).
+    private static (string? CertificatePem, ConnectResult? Failure) PemCertificate(string name, (string? CertificatePem, string? OpenSslError) read) =>
+        read.OpenSslError is { } openSslError
             ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(name, openSslError)))
             : (read.CertificatePem, null);
 
     private static (string? CertificatePem, ConnectResult? Failure) DerCertificate(string name, (string? CertificatePem, string? OpenSslError) read, int securityLevel) =>
-        (read.OpenSslError ?? KeyBelowSecurityLevelError(read.CertificatePem!, securityLevel)) is { } openSslError
+        (read.OpenSslError ?? ClientKeyBelowSecurityLevelError(read.CertificatePem!, securityLevel)) is { } openSslError
             ? (null, SslCertProblem(TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(name, openSslError)))
             : (read.CertificatePem, null);
 
-    // OpenSSL's error for the first certificate whose key is below the security level, the client's own first, or
-    // null. Signatures are not judged: curl 8.24.0 (OpenSSL 4.1.1) sends a SHA-1 or MD5 one (measured, ADR-1734).
-    private static string? KeyBelowSecurityLevelError(string certificatePem, int securityLevel)
+    private static string? ClientKeyBelowSecurityLevelError(string certificatePem, int securityLevel)
     {
-        var certificates = new X509Certificate2Collection();
-        certificates.ImportFromPem(certificatePem);
-        var weak = certificates.ToList().FindIndex(certificate => CertificateSecurityLevel.OfKey(certificate) < securityLevel);
-        SslStreamTlsProvider.DisposeAll(certificates);
-        return weak switch
-        {
-            < 0 => null,
-            0 => TlsFailureMessages.OpenSslClientKeyTooSmall,
-            _ => TlsFailureMessages.OpenSslIssuerKeyTooSmall,
-        };
+        using var certificate = X509Certificate2.CreateFromPem(certificatePem);
+        return CertificateSecurityLevel.OfKey(certificate) < securityLevel ? TlsFailureMessages.OpenSslClientKeyTooSmall : null;
     }
 
     // curl 8.18.0's OpenSSL build asks once when a line is read and again at the end of the
@@ -471,7 +462,7 @@ internal static class ClientCertificateLoader
 
     // A missing file is OpenSSL's "No such file or directory"; a directory, an unreadable
     // file or one with no PEM certificate in it, its "no start line".
-    private static (string? CertificatePem, string? OpenSslError) ReadCertificateChainPem(string path)
+    private static (string? CertificatePem, string? OpenSslError) ReadPemCertificates(string path, int securityLevel)
     {
         string text;
         try
@@ -487,29 +478,7 @@ internal static class ClientCertificateLoader
             text = string.Empty;
         }
 
-        return CertificateChainPem(text);
-    }
-
-    // Every certificate of the file, the client's own first, as OpenSSL's
-    // SSL_CTX_use_certificate_chain_file reads it (STD-518).
-    private static (string? CertificatePem, string? OpenSslError) CertificateChainPem(string text)
-    {
-        var certificates = new X509Certificate2Collection();
-        try
-        {
-            certificates.ImportFromPem(text);
-        }
-        catch (CryptographicException)
-        {
-            // What was imported before the block that did not parse is kept.
-        }
-
-        if (certificates.Count == 0)
-        {
-            return (null, TlsFailureMessages.OpenSslNoStartLine);
-        }
-
-        return (certificates.ExportCertificatePems(), null);
+        return PemClientCertificateChain.Read(text, securityLevel);
     }
 
     // GetCertContentType throws for bytes that are no certificate format at all.

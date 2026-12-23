@@ -155,7 +155,9 @@ without `--cacert`, a rejected `--capath` certificate that is the root of a syst
 file and passphrase by `ClientCertificateArgument` as curl splits it) it presents a client
 certificate that `ClientCertificateLoader` loads: PKCS#12 in the Schannel build, PEM with
 `--key` (`TlsClientOptions.PrivateKey`) in the OpenSSL build, where the other certificates of a PEM or
-PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). Per ADR-0066 the Schannel build
+PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). Per ADR-1735 (BL-7064)
+`PemClientCertificateChain` reads that PEM block by block, so one malformed block is exit 58 with OpenSSL's error for it, and
+`ClientCertificateIssuer` adds to a certificate that stands alone the issuer that `--cacert` or `--capath` lists. Per ADR-0066 the Schannel build
 first reads the value as a store path (`CurrentUser\MY\<thumbprint>`, parsed by
 `ClientCertificateStorePath`) and finds the certificate in the store `IClientCertificateStore`
 opens (`SystemClientCertificateStore`, through `X509Store`, in production; a fake in tests). A certificate that does not

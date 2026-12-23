@@ -28,9 +28,14 @@ public sealed class ClientCertificateSecurityLevelTests
 
     private const string Reasons = "(no key found, wrong passphrase, or wrong file format?)";
 
-    private static RSA s_weakKey = null!;
+    // Tests run in parallel and an RSA object is not safe to share, so each imports its own copy of the keys.
+    private static byte[] s_weakPkcs8 = null!;
 
-    private static RSA s_key = null!;
+    private static byte[] s_pkcs8 = null!;
+
+    private readonly RSA _weakKey = RSA.Create();
+
+    private readonly RSA _key = RSA.Create();
 
     private string _directory = null!;
 
@@ -41,22 +46,27 @@ public sealed class ClientCertificateSecurityLevelTests
     [ClassInitialize]
     public static void CreateKeys(TestContext context)
     {
-        s_weakKey = RSA.Create(1024);
-        s_key = RSA.Create(2048);
-    }
-
-    [ClassCleanup]
-    public static void DisposeKeys()
-    {
-        s_weakKey.Dispose();
-        s_key.Dispose();
+        using var weakKey = RSA.Create(1024);
+        using var key = RSA.Create(2048);
+        s_weakPkcs8 = weakKey.ExportPkcs8PrivateKey();
+        s_pkcs8 = key.ExportPkcs8PrivateKey();
     }
 
     [TestInitialize]
-    public void CreateDirectory() => _directory = Directory.CreateTempSubdirectory("curl-client-level-").FullName;
+    public void ImportKeysAndCreateDirectory()
+    {
+        _weakKey.ImportPkcs8PrivateKey(s_weakPkcs8, out _);
+        _key.ImportPkcs8PrivateKey(s_pkcs8, out _);
+        _directory = Directory.CreateTempSubdirectory("curl-client-level-").FullName;
+    }
 
     [TestCleanup]
-    public void DeleteDirectory() => Directory.Delete(_directory, recursive: true);
+    public void DisposeKeysAndDeleteDirectory()
+    {
+        _weakKey.Dispose();
+        _key.Dispose();
+        Directory.Delete(_directory, recursive: true);
+    }
 
     [TestMethod]
     [DataRow("PEM", false)]
@@ -67,8 +77,8 @@ public sealed class ClientCertificateSecurityLevelTests
     [DataRow("P12", true)]
     public void Load_A1024BitCertificateInTheOpenSslBuild_FailsWithExit58AndCurlsText(string type, bool asBlob)
     {
-        using var certificate = SelfSigned(s_weakKey, HashAlgorithmName.SHA256);
-        var options = OptionsFor(certificate, s_weakKey, type, asBlob);
+        using var certificate = SelfSigned(_weakKey, HashAlgorithmName.SHA256);
+        var options = OptionsFor(certificate, _weakKey, type, asBlob);
         var name = asBlob ? "(memory blob)" : options.ClientCertificate;
 
         var (loaded, failure) = Load(options);
@@ -87,25 +97,25 @@ public sealed class ClientCertificateSecurityLevelTests
     [DataRow("P12", "DEFAULT@SECLEVEL=1")]
     public void Load_A1024BitSha1CertificateAtALowerSecurityLevel_Loads(string type, string ciphers)
     {
-        using var certificate = SelfSigned(s_weakKey, HashAlgorithmName.SHA1);
+        using var certificate = SelfSigned(_weakKey, HashAlgorithmName.SHA1);
 
-        AssertLoaded(Load(OptionsFor(certificate, s_weakKey, type, asBlob: false) with { Ciphers = ciphers }));
+        AssertLoaded(Load(OptionsFor(certificate, _weakKey, type, asBlob: false) with { Ciphers = ciphers }));
     }
 
     [TestMethod]
     public void Load_ASha1CertificateAtTheDefaultLevel_Loads()
     {
-        using var certificate = SelfSigned(s_key, HashAlgorithmName.SHA1);
+        using var certificate = SelfSigned(_key, HashAlgorithmName.SHA1);
 
-        AssertLoaded(Load(OptionsFor(certificate, s_key, "PEM", asBlob: false)));
+        AssertLoaded(Load(OptionsFor(certificate, _key, "PEM", asBlob: false)));
     }
 
     [TestMethod]
     public void Load_A2048BitCertificateAtLevel3_FailsWithExit58()
     {
-        using var certificate = SelfSigned(s_key, HashAlgorithmName.SHA256);
+        using var certificate = SelfSigned(_key, HashAlgorithmName.SHA256);
 
-        var (loaded, failure) = Load(OptionsFor(certificate, s_key, "P12", asBlob: false) with { Ciphers = "DEFAULT@SECLEVEL=3" });
+        var (loaded, failure) = Load(OptionsFor(certificate, _key, "P12", asBlob: false) with { Ciphers = "DEFAULT@SECLEVEL=3" });
 
         AssertFailed(loaded, failure, $"could not load PKCS12 client certificate, OpenSSL error {LeafError}");
     }
@@ -113,8 +123,8 @@ public sealed class ClientCertificateSecurityLevelTests
     [TestMethod]
     public void Load_AWeakCertificateWhoseKeyFileIsMissing_ReportsTheWeakKeyFirst()
     {
-        using var certificate = SelfSigned(s_weakKey, HashAlgorithmName.SHA256);
-        var options = OptionsFor(certificate, s_weakKey, "PEM", asBlob: false) with { PrivateKey = Path.Combine(_directory, "missing.key") };
+        using var certificate = SelfSigned(_weakKey, HashAlgorithmName.SHA256);
+        var options = OptionsFor(certificate, _weakKey, "PEM", asBlob: false) with { PrivateKey = Path.Combine(_directory, "missing.key") };
 
         var (loaded, failure) = Load(options);
 
@@ -124,9 +134,9 @@ public sealed class ClientCertificateSecurityLevelTests
     [TestMethod]
     public void Load_APemFileWhoseSecondCertificateIsWeak_FailsWithExit58NamingACaKey()
     {
-        using var certificate = SelfSigned(s_key, HashAlgorithmName.SHA256);
-        using var weak = SelfSigned(s_weakKey, HashAlgorithmName.SHA256);
-        var options = OptionsFor(certificate, s_key, "PEM", asBlob: false);
+        using var certificate = SelfSigned(_key, HashAlgorithmName.SHA256);
+        using var weak = SelfSigned(_weakKey, HashAlgorithmName.SHA256);
+        var options = OptionsFor(certificate, _key, "PEM", asBlob: false);
         File.AppendAllText(options.ClientCertificate!, "\n" + weak.ExportCertificatePem());
 
         var (loaded, failure) = Load(options);
@@ -139,9 +149,9 @@ public sealed class ClientCertificateSecurityLevelTests
     [DataRow(false)]
     public void Load_AWeakBlobInTheSchannelBuild_IsNotJudgedByOpenSslsLevel(bool asPkcs12)
     {
-        using var certificate = SelfSigned(s_weakKey, HashAlgorithmName.SHA256);
+        using var certificate = SelfSigned(_weakKey, HashAlgorithmName.SHA256);
 
-        AssertLoaded(ClientCertificateLoader.Load(OptionsFor(certificate, s_weakKey, asPkcs12 ? "P12" : "PEM", asBlob: true), matchesSchannelBuild: true, new FakeClientCertificateStore()));
+        AssertLoaded(ClientCertificateLoader.Load(OptionsFor(certificate, _weakKey, asPkcs12 ? "P12" : "PEM", asBlob: true), matchesSchannelBuild: true, new FakeClientCertificateStore()));
     }
 
     [TestMethod]
@@ -149,9 +159,9 @@ public sealed class ClientCertificateSecurityLevelTests
     [DataRow(TlsVersion.Tls13)]
     public async Task AuthenticateAsClientAsync_APkcs12FileWithAWeakIssuerTheServerAsksFor_FailsWithExit35(TlsVersion version)
     {
-        using var certificate = SelfSigned(s_key, HashAlgorithmName.SHA256);
-        using var weak = SelfSigned(s_weakKey, HashAlgorithmName.SHA256);
-        var options = OptionsFor(certificate, s_key, "P12", asBlob: false, weak);
+        using var certificate = SelfSigned(_key, HashAlgorithmName.SHA256);
+        using var weak = SelfSigned(_weakKey, HashAlgorithmName.SHA256);
+        var options = OptionsFor(certificate, _key, "P12", asBlob: false, weak);
 
         var (asked, alert) = await ConnectAsync(options, version, requestsCertificate: true);
 
@@ -164,10 +174,10 @@ public sealed class ClientCertificateSecurityLevelTests
     [TestMethod]
     public async Task AuthenticateAsClientAsync_APkcs12FileWithAWeakIssuerTheServerDoesNotAskFor_Connects()
     {
-        using var certificate = SelfSigned(s_key, HashAlgorithmName.SHA256);
-        using var weak = SelfSigned(s_weakKey, HashAlgorithmName.SHA256);
+        using var certificate = SelfSigned(_key, HashAlgorithmName.SHA256);
+        using var weak = SelfSigned(_weakKey, HashAlgorithmName.SHA256);
 
-        var (connected, _) = await ConnectAsync(OptionsFor(certificate, s_key, "P12", asBlob: false, weak), TlsVersion.Tls13, requestsCertificate: false);
+        var (connected, _) = await ConnectAsync(OptionsFor(certificate, _key, "P12", asBlob: false, weak), TlsVersion.Tls13, requestsCertificate: false);
 
         Assert.AreEqual(CurlExitCode.Ok, connected.ExitCode, connected.ErrorMessage);
         await connected.Connection!.DisposeAsync();
