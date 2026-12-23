@@ -118,3 +118,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Log
 
 - 2026-12-21: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 9fb3478f d445bf88 36293648 185c4938 98729a58 274272a2 be179a8f 06ae493a c271975f efc6e1b7.
