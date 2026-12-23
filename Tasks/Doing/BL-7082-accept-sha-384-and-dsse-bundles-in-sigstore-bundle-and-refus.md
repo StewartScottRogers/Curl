@@ -22,11 +22,16 @@ Left over from BL-6993 (ADR-1696): two valid P-384 bundles of the sigstore-confo
 
 ## Acceptance criteria
 
-- [ ] A test pins each of the three forms with the result the specification requires.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test pins each of the three forms with the result the specification requires.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Commit: `feat(sigstore): BL-7082 verify P-384 and DSSE bundles, refuse a root certificate`. ADR-1759.
+- Cause: only an ECDSA P-256 SHA-256 `messageSignature` was read, and certificates after the first were never looked at.
+- The specification, by form: P-384 with SHA-384 verifies (algorithm registry); a DSSE envelope verifies when its in-toto statement names the download (client specification 4.4, 4.5); a root certificate must not be in a bundle (`sigstore_bundle.proto`), which sigstore-conformance wants refused.
+- A scratch run over all 80 bundles of sigstore-conformance c1624868 gives the wanted answer for 75. The others are `invalid-ct-key_fail` (BL-7121), three valid managed-key bundles (BL-7122) and `intoto-tsa-timestamp-outside-cert-validity_fail` (its own follow-up task).
 
 ## Log
 
