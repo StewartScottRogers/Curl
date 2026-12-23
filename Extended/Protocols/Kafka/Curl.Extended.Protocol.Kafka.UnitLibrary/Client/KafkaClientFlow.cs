@@ -177,7 +177,11 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
         return null;
     }
 
-    /// <summary>Consumes the address's partition from its offset to the high watermark.</summary>
+    /// <summary>
+    /// Consumes the address's partition from its offset to the high watermark. A broker that throttles the client answers a
+    /// Fetch with no partition (KIP-219): its throttle time is waited on the transfer's time provider and the same offset
+    /// fetched again, for as long as the transfer is not cancelled.
+    /// </summary>
     internal async ValueTask ConsumeAsync(KafkaAddress address)
     {
         for (long offset = address.Offset; ;)
@@ -185,6 +189,12 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
             long fetchOffset = offset;
             ReadOnlyMemory<byte> body = await ExchangeAsync("Fetch", id => KafkaRequests.Fetch(id, address.Topic, address.Partition, fetchOffset)).ConfigureAwait(false);
             KafkaPartitionResponse response = Decoded(() => KafkaResponses.ReadFetch(body));
+            if (response.ThrottleMilliseconds > 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(response.ThrottleMilliseconds), timeProvider, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
             ThrowOnError(response.ErrorCode, address);
             KafkaRecordSet records = Decoded(() => KafkaRecordBatch.Decode(response.Records, fetchOffset));
             foreach (KafkaRecord record in records.Records)

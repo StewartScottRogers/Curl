@@ -35,6 +35,10 @@ internal static class KafkaTestBytes
         return Framed(records is null ? body.Int32(-1) : body.Bytes(records));
     }
 
+    /// <summary>Gives a framed Fetch v4 response with no topic, as a broker throttling the client answers (KIP-219).</summary>
+    public static byte[] ThrottledFetchResponse(int correlationId, int throttleMilliseconds) =>
+        Framed(new KafkaWriter().Int32(correlationId).Int32(throttleMilliseconds).Int32(0));
+
     /// <summary>
     /// Gives a framed Metadata v4 response for one topic: <paramref name="brokers"/> by node id, host and port, and
     /// <paramref name="partitions"/> by error code, index and leader id, each with one replica and one in-sync replica.

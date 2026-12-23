@@ -52,6 +52,34 @@ public sealed class KafkaProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ThrottledFetch_WaitsTheThrottleTimeAndFetchesTheSameOffsetAgain()
+    {
+        byte[] batch = KafkaTestBytes.Batch(0, 0, 1, KafkaTestBytes.Record(0, "a"u8.ToArray()));
+        ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.ThrottledFetchResponse(2, 750), KafkaTestBytes.FetchResponse(3, 0, 1, batch));
+        MemoryStream output = new();
+        ThrottleTimeProvider time = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("kafka://broker/orders"), Output = output, TimeProvider = time };
+
+        TransferResult result = await new KafkaProtocolHandler(new ScriptedKafkaConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("a\n", Encoding.UTF8.GetString(output.ToArray()));
+        CollectionAssert.AreEqual(new[] { TimeSpan.FromMilliseconds(750) }, time.Waits);
+        CollectionAssert.AreEqual(KafkaRequests.Fetch(3, "orders", 0, 0), connection.Writes[2].ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FetchResponseWithNoTopicAndNoThrottle_EndsWithWeirdServerReply()
+    {
+        ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.ThrottledFetchResponse(2, 0));
+
+        TransferResult result = await ExecuteAsync(connection, "kafka://broker/orders", new MemoryStream());
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual("Kafka response holds 0 entries where the request named one", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_FetchWithNoWholeBatch_StopsRatherThanFetchingTheSameOffsetAgain()
     {
         ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.FetchResponse(2, 0, 100, [0, 0, 0]));
@@ -309,6 +337,17 @@ public sealed class KafkaProtocolHandlerTests
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class ThrottleTimeProvider : TimeProvider
+    {
+        public List<TimeSpan> Waits { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Waits.Add(dueTime);
+            return TimeProvider.System.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
     }
 
     private sealed class FailingStream : MemoryStream
