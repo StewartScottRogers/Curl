@@ -40,6 +40,23 @@ Read by the coordinator on 2026-12-23, from the log and the code, no reproductio
 - Second sighting, 2026-12-23: while working BL-7052, one FTPS measurement run on a Windows computer stalled in the control connection's TLS handshake and passed on rerun. The lane suspected machine load and did not confirm it. So the hang may not be the CI runner's alone.
 
 - Case 1792 alone passed 40 of 40 runs on a Windows computer on 2026-12-23, none after a failed first attempt. That does not rule a rare hang out.
+Answer for the release, session lane 5, 2026-12-23: **Curl itself can stall in an FTPS transfer, by about 15 seconds past `-m` and `--connect-timeout`, on Windows under `-k`. That is a real defect, reproduced, and its fix is under way. It is not shown to be what stalled case 1792 on CI.**
+
+Proven, by measurement against a loopback FTPS server:
+
+- When the server's certificate names its issuer's URL (`authorityInfoAccess`) and that URL's server does not answer, 0.4.0-preview.30 with `-k -m 2` ends after 18.3 s, and with `-k --connect-timeout 2 -m 20` after 16.0 s. Windows fetches the issuer on the handshake's own thread, where no token reaches. Curl 8.24.0 (LibreSSL) and Windows' own curl 8.23.0 (Schannel) make no fetch under `-k` and end after 2.1 s. The wait ends by itself; it is no endless hang.
+- Without `-k`, preview.30 also overruns (15.9 s for `-m 2`), and so does curl's Schannel build (15.6 s, same exit 60). That matches curl and stays.
+- A peer that never answers the TLS handshake does not hang Curl: preview.30 with `-k -m 2` ends after 2.3 s.
+
+Read in the code, not tested by a race:
+
+- The lock BL-7143 holds while cancelling cannot deadlock as written: `Dispose` holds it only to set a flag, and a continuation that runs inline may take it again on the same thread. IMAP, POP3 and SMTP hold the same code, and `ParallelRun` takes its lock only after every transfer has ended.
+
+Not proven:
+
+- What stalled case 1792. Its certificate names no URL since BL-7071, so the fetch above is not its cause. Windows can still go to the network from both ends of that handshake (updating its root list), which fits "no processor time, nothing to do", but nothing in the log shows it.
+- That the CI runner stood still. The 25-second gap in that job's output is no evidence for it: the green run 51329611172 has a 20-second gap at the same place, and the test durations match.
+- What stalled the BL-7052 measurement run. Its output was overwritten by the rerun.
 
 ## Log
 
