@@ -1,5 +1,6 @@
 using Curl.Extended.Protocol.AzureStorage.Http;
 using Curl.Extended.Protocol.AzureStorage.Requests;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.AzureStorage.Client;
@@ -37,7 +38,7 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
             AzureStorageClient.RefuseNonUtf8(endpoint);
             headReporter.ReportServer(endpoint.Host, endpoint.Port);
             AzureStorageCredential credential = AzureStorageCredential.Choose(context.Http?.BearerToken, environment, context.Credentials);
-            AzureStorageClient client = new(connector, context, new AzureStorageRequestAuthorizer(context.TimeProvider), credential, headReporter);
+            AzureStorageClient client = new(new SslRequiredConnector(connector, context), context, new AzureStorageRequestAuthorizer(context.TimeProvider), credential, headReporter);
             context.Progress.ReportTransferStarted();
             long downloaded = await TransferAsync(context, client, endpoint, output);
             return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };

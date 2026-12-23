@@ -79,7 +79,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   byte, for a field that carries bytes; `Utf8TextOf` gives the text, or `null` when those bytes are not valid UTF-8,
   for a field that can only hold text, which the extension then refuses.
 
-- `Transfer/SslRequiredRefusal`: `--ssl-reqd` rule (ADR-1704).
+- `Transfer/SslRequired{Refusal,Connector}`: `--ssl-reqd` (ADR-1704, 1752).
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in
 `Curl.Extension.Abstractions.UnitTests`.

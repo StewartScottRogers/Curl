@@ -43,7 +43,7 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
         S3HttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
         WriteCountingStream output = new(context.Output);
         headReporter.ReportServer(endpoint.Host, endpoint.Port);
-        S3Operations operations = new(new S3Client(connector, context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
+        S3Operations operations = new(new S3Client(new SslRequiredConnector(connector, context), context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
         try
         {
             long downloaded = await TransferAsync(operations, context, key, output);

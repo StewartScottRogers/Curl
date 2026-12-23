@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Plugin;
@@ -17,7 +18,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (OptionRefusal(context) is { } refusal)
+        if ((SslRequiredRefusal.RefusalOf(context, null) ?? OptionRefusal(context)) is { } refusal)
         {
             return refusal;
         }

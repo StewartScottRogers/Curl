@@ -45,7 +45,7 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         GcsHttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
         WriteCountingStream output = new(context.Output);
         headReporter.ReportServer(endpoint.Host, endpoint.Port);
-        GcsOperations operations = new(new GcsClient(connector, context, endpoint, BearerTokenOf(context), hmacKey, headReporter), GcsEndpoint.BucketOf(context.Url.OriginalString, context.Url.Host), context.CancellationToken);
+        GcsOperations operations = new(new GcsClient(new SslRequiredConnector(connector, context), context, endpoint, BearerTokenOf(context), hmacKey, headReporter), GcsEndpoint.BucketOf(context.Url.OriginalString, context.Url.Host), context.CancellationToken);
         try
         {
             long downloaded = await TransferAsync(operations, context, objectName, output);

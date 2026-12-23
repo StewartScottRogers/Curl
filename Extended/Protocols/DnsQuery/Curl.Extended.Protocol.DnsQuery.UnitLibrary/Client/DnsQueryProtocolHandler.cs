@@ -3,6 +3,8 @@ using System.Net;
 using System.Text;
 using Curl.Extended.Protocol.DnsQuery.Rendering;
 using Curl.Extended.Protocol.DnsQuery.Transport;
+using Curl.Extended.Protocol.DnsQuery.Transport.Tcp;
+using Curl.Extended.Protocol.DnsQuery.Transport.Udp;
 using Curl.Extended.Protocol.DnsQuery.Wire;
 using Curl.Protocol.Abstractions;
 
@@ -41,6 +43,7 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
     {
         DnsQueryContext? options = context as DnsQueryContext;
         IDnsQueryTransport transport = DnsQueryTransportSelection.TransportFor(options?.Transport ?? DnsQueryTransportSelection.Udp, services, context);
+        RefuseCleartextUnderSslRequired(context, transport);
         DnsQueryRequest request = DnsQueryRequest.Of(context.Url, transport.DefaultPort);
         ushort id = MessageIdFor(transport);
         byte[] query = Required(DnsQueryEncoder.Encode(id, request.Name, request.Type, request.Class, recursionDesired: true), CurlExitCode.UrlMalformat);
@@ -53,6 +56,21 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
         byte[] output = Encoding.UTF8.GetBytes(options?.Json == true ? DnsJsonRenderer.Render(message) + "\n" : DnsTextRenderer.Render(message));
         await WriteOutputAsync(context, output).ConfigureAwait(false);
         return TransferResult.Success(output.Length);
+    }
+
+    /// <summary>Fails with exit 64 when <c>--ssl-reqd</c> was given and the transport sends the query in clear text (ADR-1752).</summary>
+    private static void RefuseCleartextUnderSslRequired(ITransferContext context, IDnsQueryTransport transport)
+    {
+        string? cleartext = transport switch
+        {
+            DnsUdpTransport => DnsQueryTransportSelection.Udp,
+            DnsTcpTransport => DnsQueryTransportSelection.Tcp,
+            _ => null,
+        };
+        if (cleartext is not null && context.SslLevel == TransportSecurityLevel.Required)
+        {
+            throw new DnsQueryException(CurlExitCode.UseSslFailed, $"Requested SSL level failed: dns:// over {cleartext} cannot give the TLS --ssl-reqd requires; use --dns-transport tls, quic or https");
+        }
     }
 
     /// <summary>Writes the rendered answer; a file that cannot be written ends the transfer with exit 23, as it does for every other protocol (EXT-223).</summary>
