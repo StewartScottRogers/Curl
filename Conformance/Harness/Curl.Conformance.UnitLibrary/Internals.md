@@ -60,7 +60,7 @@ writes of up to 20 bytes (`SwsServerSend`), each readable when sws would write i
 the last, timed on the `TimeProvider` given to the connector (a wait that wakes more than a
 second late, as after a stall on a busy runner, waits 250 ms more so curl's own overdue timers,
 such as `-m`, fire first; BL-1321); `idle` answers nothing, and a read
-then waits until cancelled; `stream` answers with `a string to stream 01234567890\n` without end
+then waits until cancelled; `stream` answers with `a string to stream 01234567890\n` without end, one string (30 bytes) a read and each read taking at least a millisecond of the server's clock, as each of sws's socket writes takes time, so upstream test5032's 1,000,000,000-byte `407` body is never read whole before its `--max-time 2` passes (BL-7087)
 and reads nothing more; `connection-monitor` records `[DISCONNECT]\n` in `ReceivedBytes`
 (`SwsServerRecording`) when a connection that served a request while the command was on closes,
 once per such connection (BL-2178); after an `upgrade` reply the connection records raw traffic until the client
