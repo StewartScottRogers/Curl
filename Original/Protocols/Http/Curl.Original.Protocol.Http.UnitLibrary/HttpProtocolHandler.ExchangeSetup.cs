@@ -138,7 +138,9 @@ public sealed partial class HttpProtocolHandler
                 StoreAltSvc(context, options.AltSvcStore, statusLine.Version, header);
                 StoreHsts(context, options.HstsStore, header);
             },
-            FindRefusal = head => body.FindHeadRefusal(head, context.NoBody, DecodesContent(options)),
+            FindRefusal = head => HttpHeadRefusal.Earlier(
+                body.FindHeadRefusal(head, context.NoBody, DecodesContent(options)),
+                HttpDownloadConditions.FindSizeMismatch(context, plan.Framing.Body is not null, head)),
             IsHttp2OrHttp3 = requestStream is not null,
             AcceptsHttp09 = options.AllowHttp09Reply,
             Http200Aliases = options.Http200Aliases,
@@ -165,14 +167,17 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Gives how <c>-f</c> or <c>--fail-with-body</c> applies to a response: as asked, unless
-    /// the handler answers it with <paramref name="retry" />, which no failing mode stops, or
-    /// it is a 416 to a resumed GET, which curl 8.21.0 takes as a file already downloaded
+    /// the handler answers it with <paramref name="retry" />, which no failing mode stops, or,
+    /// for <c>-f</c> alone, it is a 416 to a resumed GET, which curl takes as a file already downloaded
     /// (<see cref="HttpDownloadConditions.IsResumeAlreadyComplete" />).
     /// </summary>
-    private static HttpFailMode FailModeOf(HttpRequestPlan plan, HttpRequestPlan? retry, HttpResponseHead head) =>
-        retry is null && !HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, plan.Framing.Body is not null, head)
-            ? plan.Options.Fail
-            : HttpFailMode.None;
+    private static HttpFailMode FailModeOf(HttpRequestPlan plan, HttpRequestPlan? retry, HttpResponseHead head)
+    {
+        HttpFailMode asked = plan.Options.Fail;
+        bool passes = retry is not null
+            || (asked == HttpFailMode.Fail && HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, plan.Framing.Body is not null, head));
+        return passes ? HttpFailMode.None : asked;
+    }
 
     /// <summary>
     /// Tells whether the response's body is read and discarded rather than delivered: when the

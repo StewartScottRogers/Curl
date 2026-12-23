@@ -333,9 +333,10 @@ public sealed class Lib751To1398Tests
 
         Assert.AreEqual(0, result.ExitCode);
         Assert.AreEqual("0\n", run.OutputText);
-        Assert.HasCount(16, urls);
+        Assert.HasCount(25, urls);
         Assert.AreEqual("http://x/want/11560000", urls[0]);
         Assert.AreEqual("http://x/want/11560003", urls[7]);
+        Assert.AreEqual("4 4 5 6 6 7 7 8 8", string.Join(' ', urls.Skip(16).Select(url => url![^1])));
         Assert.AreEqual("lib1156", new Lib1156().ProgramName);
     }
 

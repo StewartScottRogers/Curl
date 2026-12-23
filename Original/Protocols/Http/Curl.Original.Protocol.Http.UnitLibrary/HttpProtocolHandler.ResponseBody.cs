@@ -17,8 +17,12 @@ public sealed partial class HttpProtocolHandler
     /// </exception>
     private static HttpBodyDelivery DeliveryOf(HttpRequestPlan plan, HttpResponseHead head, bool discardsBody)
     {
-        HttpDownloadConditions.ThrowIfContentLengthExceeds(discardsBody ? null : plan.Context.MaxFileSize, head);
-        return discardsBody ? HttpBodyDelivery.Deliver : HttpDownloadConditions.Decide(plan.Context, plan.Framing.Body is not null, head);
+        bool sendsBody = plan.Framing.Body is not null;
+
+        // curl 8.24.0 ignores the body of a 416 to a finished resume, so --max-filesize does not limit it (measured, BL-7154).
+        bool limitsBody = !discardsBody && !HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, sendsBody, head);
+        HttpDownloadConditions.ThrowIfContentLengthExceeds(limitsBody ? plan.Context.MaxFileSize : null, head);
+        return discardsBody ? HttpBodyDelivery.Deliver : HttpDownloadConditions.Decide(plan.Context, sendsBody, head);
     }
 
     /// <summary>
