@@ -37,3 +37,4 @@ Not measured: HTTP/3 (`QuicDialer` adds no issuer even from `--cacert`), macOS, 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: b235269d 3e946c8d d7b65310 c271975f.
