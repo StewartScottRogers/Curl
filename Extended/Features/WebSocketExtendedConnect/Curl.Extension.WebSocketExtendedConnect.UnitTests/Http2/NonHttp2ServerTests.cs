@@ -37,7 +37,7 @@ public sealed class NonHttp2ServerTests
     }
 
     private static Task<Http2WebSocket> OpenAsync(Stream server) =>
-        Http2WebSocketClient.OpenAsync(server, "http", "/ws", "example.com", [], new FixedRandomSource(), CancellationToken.None);
+        Http2WebSocketClient.OpenAsync(server, "http", "/ws", "example.com", [], [], new FixedRandomSource(), CancellationToken.None);
 
     private sealed class RawServerStream(byte[] serverBytes) : Stream
     {
