@@ -52,3 +52,4 @@ The finding, verbatim:
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 2f77892d be179a8f 06ae493a c271975f efc6e1b7.
