@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpDataConnectLimit.cs]
+touches: [Original/Protocols/Ftp, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerFtpTimeLimitTests.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Ftp.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ConnectEntry.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -69,14 +69,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Acceptance criteria
 
 - [ ] STD-544's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22 (lane 4, stopped for a PC reboot): work is on branch `factory/wip-BL-7017` (commit 4eb31154e6), not on `work/dark-factory`. Done: active accept wait is the shorter of the accept timeout and `--connect-timeout`, counted from the answered `EPRT`/`PORT`; passive data dial held to `--connect-timeout` (exit 28, curl 8.24.0 lines); partial-file `-v` line on exit 12; new `FitnessStd544Tests.cs`. Checks: the port binary matched curl 8.24.0 on exit code and message in loopback runs before the partial-file line and the tests were added; the three active and cancellation tests passed. Not passing: `ExecuteAsync_PassiveDataConnectionNeverOpens_...` hung the test run. Not run: full Ftp unit tests, Conformance and Console tests, quality gates, format. Next: find why that test hangs, then run the checks. Seen and not fixed (measured): when `--connect-timeout` ends the accept with `RETR` unanswered, curl also writes `Accept timeout occurred...`, `Remembering we are in directory ""`, `shutting down connection #0` and reports `%{response_code}` 000; the port does not.
+- 2026-12-22 (lane 4, second claim): done, commit `fix(ftp): BL-7017`, ADR-1738 (supersedes ADR-0286's unlimited dial). Cause: passive dials and the active accept ignored `--connect-timeout`. The hang was in the tests, not the product: `ImmediateTimerTimeProvider` and `OneDueTimeTimeProvider` used the real timestamp, so the accept wait (now counted from the answered `EPRT`) was a few ticks short of the due time they fire on; both now stand still. Also fixed: an `OperationCanceledException` that is not the timer's is no longer called a connect timeout, and the unanswered-`RETR` lines and `%{response_code}` 000 (measured with curl 8.24.0, with and without `--connect-timeout`). CGR-101's test (curl 8.21.0 behaviour) removed. Criterion 1: proven on Windows against the built binary (1.8 s exit 28, 2.0 s exit 12, curl 8.24.0's lines); Linux not run, so left unticked for CI.
 
 ## Log
 

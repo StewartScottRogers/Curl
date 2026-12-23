@@ -269,7 +269,7 @@ internal sealed class FtpSession(
     /// When the active-mode port was bound, from which curl 8.22.0's accept timer runs, also
     /// while the transfer command waits for its reply (BL-2796).
     /// </summary>
-    private long listenedAt;
+    private long acceptStartedAt;
 
     /// <summary>
     /// The active-mode data connection accepted right after <c>EPRT</c> or <c>PORT</c> was
@@ -1861,6 +1861,7 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask<TransferResult?> AnnouncedActivelyAsync(string verb)
     {
+        acceptStartedAt = context.TimeProvider.GetTimestamp();
         context.Events.ReportInfo(FtpTransferMessages.ConnectDataStreamActively);
         trace.DoPhaseComplete();
         log.ActivePortAnnounced(verb);
@@ -2037,7 +2038,6 @@ internal sealed class FtpSession(
             return EndAndFailLeavingConnectionIntact(listening.ExitCode, FtpTransferMessages.BindFailed(listening.ErrorMessage!));
         }
 
-        listenedAt = context.TimeProvider.GetTimestamp();
         trace.ActivePortListening();
         return null;
     }
@@ -2092,7 +2092,7 @@ internal sealed class FtpSession(
             return await FailOnNegativeReplyAwaitingConnectAsync().ConfigureAwait(false);
         }
 
-        using var timeout = new CancellationTokenSource(context.FtpAcceptTimeout, context.TimeProvider);
+        using var timeout = new CancellationTokenSource(AcceptTimeLeft(), context.TimeProvider);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, timeout.Token);
         ConnectResult? accepted;
         try
@@ -2103,7 +2103,7 @@ internal sealed class FtpSession(
         }
         catch (OperationCanceledException) when (!context.CancellationToken.IsCancellationRequested)
         {
-            return EndAndFailReportingDirectory(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout);
+            return FailOnAcceptTimeout();
         }
 
         if (accepted is null)
@@ -2122,6 +2122,13 @@ internal sealed class FtpSession(
         ReportAccepted(dataConnection.RemoteEndPoint, (IPEndPoint)pending.LocalEndPoint);
         log.ActiveDataAccepted();
         return null;
+    }
+
+    // What is left of the wait for the server's data connection (FtpDataConnectLimit.AcceptLimitOf), never below zero.
+    private TimeSpan AcceptTimeLeft()
+    {
+        TimeSpan left = FtpDataConnectLimit.AcceptLimitOf(context) - context.TimeProvider.GetElapsedTime(acceptStartedAt);
+        return TimeSpan.FromTicks(Math.Max(left.Ticks, 0));
     }
 
     /// <summary>
@@ -2187,14 +2194,10 @@ internal sealed class FtpSession(
     {
         await ReadReplyIgnoringItsFailureAsync().ConfigureAwait(false);
         ReportRememberedDirectory();
-        if (expectedSize is { } expected && expected != bytesTransferred)
-        {
-            string partial = FtpTransferMessages.ReceivedOnlyPartialFile(bytesTransferred);
-            context.Events.ReportInfo(partial);
-            return EndAndFailWithoutEcho(CurlExitCode.FtpAcceptFailed, partial);
-        }
-
-        return EndAndFailWithoutEcho(CurlExitCode.FtpAcceptFailed, FtpTransferMessages.ServerFailedToConnectToDataPort);
+        string message = ReportUnreadExpectedSize()
+            ? FtpTransferMessages.ReceivedOnlyPartialFile(bytesTransferred)
+            : FtpTransferMessages.ServerFailedToConnectToDataPort;
+        return EndAndFailWithoutEcho(CurlExitCode.FtpAcceptFailed, message);
     }
 
     /// <summary>
@@ -2337,6 +2340,13 @@ internal sealed class FtpSession(
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, dialFailure.ErrorMessage!, bytesTransferred);
         }
 
+        if (dialFailure.ExitCode == CurlExitCode.OperationTimedOut)
+        {
+            // --connect-timeout has run out, so there is no time for PASV.
+            context.Events.ReportInfo(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
+            return dialFailure;
+        }
+
         epsvRefused = true;
         context.Events.ReportInfo(FtpTransferMessages.EpsvFailed);
         log.EpsvDataConnectFailed();
@@ -2442,7 +2452,11 @@ internal sealed class FtpSession(
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,
             FailsOnHttpErrorStatus = FtpProtocolHandler.FailsOnProxyStatus(context),
         };
-        ConnectResult connected = await connections.DataConnector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
+        if (await ConnectDataWithinTimeoutAsync(target).ConfigureAwait(false) is not { } connected)
+        {
+            return DataConnectTimedOut(failure, host, port);
+        }
+
         dataConnection = connected.Connection;
         if (dataConnection is null)
         {
@@ -2458,6 +2472,34 @@ internal sealed class FtpSession(
         }
 
         return null;
+    }
+
+    // Dials the passive data connection under --connect-timeout, counted from this dial, as curl 8.24.0 does (BL-7017);
+    // null when the limit ended it. -m cancels the transfer's own token, so that cancellation escapes.
+    private async ValueTask<ConnectResult?> ConnectDataWithinTimeoutAsync(ConnectTarget target)
+    {
+        using var timeout = new CancellationTokenSource(FtpDataConnectLimit.ConnectTimeoutOf(context), context.TimeProvider);
+        using var limited = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, timeout.Token);
+        try
+        {
+            return await connections.DataConnector.ConnectAsync(target, limited.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !context.CancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    // Exit 28 for a dial --connect-timeout ended, after curl 8.24.0's two -v lines. N counts from the operation's start.
+    private TransferResult DataConnectTimedOut(FtpDataConnectFailure failure, string host, int port)
+    {
+        TimeSpan elapsed = context.TimeProvider.GetElapsedTime(context.OperationStarted ?? TransferStarted);
+        long milliseconds = (long)elapsed.TotalMilliseconds;
+        string message = FtpTransferMessages.DataConnectionTimeout(milliseconds);
+        context.Events.ReportInfo(message);
+        context.Events.ReportInfo(failure.Rewrite(string.Create(
+            System.Globalization.CultureInfo.InvariantCulture, $"Failed to connect to {host}:{port} after {milliseconds} ms: Timeout was reached")));
+        return TransferResult.Failure(CurlExitCode.OperationTimedOut, message, bytesTransferred);
     }
 
     private Task<ConnectResult> StartDataHandshake(IConnection data) =>
@@ -3109,6 +3151,37 @@ internal sealed class FtpSession(
         return EndAndFailWithoutEcho(exitCode, message);
     }
 
+    // The two -v lines curl 8.24.0 writes as soon as the accept wait runs out (measured, BL-7017).
+    private void ReportAcceptTimeout()
+    {
+        context.Events.ReportInfo(FtpTransferMessages.AcceptTimeout);
+        ReportRememberedDirectory();
+    }
+
+    // Exit 12 with curl 8.24.0's -v lines, the partial-file one for a download whose announced size is unread (BL-7017).
+    private TransferResult FailOnAcceptTimeout()
+    {
+        ReportAcceptTimeout();
+        return FailAfterAcceptTimeoutReported();
+    }
+
+    private TransferResult FailAfterAcceptTimeoutReported()
+    {
+        ReportUnreadExpectedSize();
+        return EndAndFailWithoutEcho(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout);
+    }
+
+    private bool ReportUnreadExpectedSize()
+    {
+        if (expectedSize is not { } expected || expected == bytesTransferred)
+        {
+            return false;
+        }
+
+        context.Events.ReportInfo(FtpTransferMessages.ReceivedOnlyPartialFile(bytesTransferred));
+        return true;
+    }
+
     /// <summary>
     /// Ends the control connection and fails the transfer after curl 8.21.0's <c>-v</c> line saying the
     /// control connection is left intact, with no line naming the directory: after a refused
@@ -3619,7 +3692,7 @@ internal sealed class FtpSession(
     private async ValueTask<FtpReply> ExchangeWhileAcceptingAsync()
     {
         Task<FtpReply?> read = control.ReadReplyAsync().AsTask();
-        TimeSpan acceptLeft = context.FtpAcceptTimeout - context.TimeProvider.GetElapsedTime(listenedAt);
+        TimeSpan acceptLeft = AcceptTimeLeft();
         bool acceptFirst = acceptLeft <= context.FtpServerResponseTimeout;
         if (await CompletesWithinAsync(read, acceptFirst ? acceptLeft : context.FtpServerResponseTimeout).ConfigureAwait(false))
         {
@@ -3636,20 +3709,26 @@ internal sealed class FtpSession(
     /// Ends an active-mode transfer whose accept timer ran out before the transfer command was
     /// answered, as curl 8.22.0's <c>ftp_done</c> does for <c>CURLE_FTP_ACCEPT_TIMEOUT</c>: it
     /// waits up to 60 seconds more for the pending reply, and with none says <c>FTP response
-    /// timeout</c> and <c>control connection looks dead</c> and sends no <c>QUIT</c> (measured,
-    /// exit 12 after 120128 ms, BL-2795); a reply in that time leaves the connection valid, so
+    /// timeout</c>, <c>control connection looks dead</c> and <c>shutting down connection #N</c>,
+    /// sends no <c>QUIT</c> and reports <c>%{response_code}</c> 000 (measured with curl 8.24.0,
+    /// exit 12 after 120251 ms, BL-7017); a reply in that time leaves the connection valid, so
     /// it is kept. Either way the exit is 12.
     /// </summary>
     /// <returns>The exception carrying the transfer's result, for the caller to throw.</returns>
     private async ValueTask<FtpControlConversationFailedException> AcceptTimedOutAwaitingReplyAsync(Task<FtpReply?> read)
     {
-        if (await CompletesWithinAsync(read, ControlReplyWaitAfterFailure).ConfigureAwait(false))
+        // A --connect-timeout that ran out leaves curl no time for the pending reply (measured, BL-7017).
+        TimeSpan replyWait = FtpDataConnectLimit.AcceptLimitOf(context) < context.FtpAcceptTimeout ? TimeSpan.Zero : ControlReplyWaitAfterFailure;
+        ReportAcceptTimeout();
+        if (await CompletesWithinAsync(read, replyWait).ConfigureAwait(false))
         {
-            return new(EndAndFailReportingDirectory(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout));
+            return new(FailAfterAcceptTimeoutReported());
         }
 
+        lastReplyCode = 0;
         context.Events.ReportInfo(FtpTransferMessages.FtpResponseTimeout);
         context.Events.ReportInfo(FtpTransferMessages.ControlConnectionLooksDead);
+        context.Events.ReportInfo(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
         return Failed(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout);
     }
 

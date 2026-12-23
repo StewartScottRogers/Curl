@@ -393,7 +393,7 @@ public sealed partial class CurlCompositionTests
 
         TransferDispatch dispatch = CurlComposition.CreateTransferDispatch(transports);
 
-        // BL-797: curl 8.21.0 does not hold a passive data connect to --connect-timeout.
+        // The FTP handler limits the passive data connect itself (ADR-1738), so the connector holds it to none.
         PoolingConnector data = (PoolingConnector)Unrecorded(CapturedDependency<IConnector>(FtpHandlerOf(dispatch), "dataConnector"));
         Diagnostics.Act("data connector is the main pooling connector", ReferenceEquals(transports.PoolingConnector, data));
         Diagnostics.Assert("data connector is the main pooling connector", false, ReferenceEquals(transports.PoolingConnector, data));

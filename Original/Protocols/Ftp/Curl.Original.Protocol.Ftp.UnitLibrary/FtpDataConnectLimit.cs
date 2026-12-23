@@ -47,11 +47,30 @@ internal sealed class FtpDataConnectLimit : IDisposable
     {
         timeProvider = context.TimeProvider;
         connectStarted = timeProvider.GetTimestamp();
-        connectLimit = context.ConnectTimeout is { } given && given > TimeSpan.Zero ? given : FtpConnectPhaseLimit.DefaultConnectTimeout;
+        connectLimit = ConnectTimeoutOf(context);
         this.operationStarted = operationStarted;
         maxTime = context.MaxTime is { } overall && overall > TimeSpan.Zero ? overall : null;
         source = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
         timer = timeProvider.CreateTimer(_ => Expire(), null, TimeLeft, Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>The <c>--connect-timeout</c> one data connection is held to: the one given, or curl's default of 300 seconds.</summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>The limit.</returns>
+    internal static TimeSpan ConnectTimeoutOf(ITransferContext context) =>
+        context.ConnectTimeout is { } given && given > TimeSpan.Zero ? given : FtpConnectPhaseLimit.DefaultConnectTimeout;
+
+    /// <summary>
+    /// How long an active-mode transfer waits for the server's data connection, counted from the answered <c>EPRT</c> or
+    /// <c>PORT</c>: the accept timeout, or <c>--connect-timeout</c> when that is shorter, as curl 8.24.0 does (measured,
+    /// BL-7017).
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>The limit.</returns>
+    internal static TimeSpan AcceptLimitOf(ITransferContext context)
+    {
+        TimeSpan connectTimeout = ConnectTimeoutOf(context);
+        return connectTimeout < context.FtpAcceptTimeout ? connectTimeout : context.FtpAcceptTimeout;
     }
 
     /// <summary>Gets the token cancelled with the transfer's, or once the limit has passed.</summary>
