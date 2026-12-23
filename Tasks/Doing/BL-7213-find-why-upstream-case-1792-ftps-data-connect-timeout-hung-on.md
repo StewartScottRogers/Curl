@@ -39,6 +39,8 @@ Read by the coordinator on 2026-12-23, from the log and the code, no reproductio
 
 - Second sighting, 2026-12-23: while working BL-7052, one FTPS measurement run on a Windows computer stalled in the control connection's TLS handshake and passed on rerun. The lane suspected machine load and did not confirm it. So the hang may not be the CI runner's alone.
 
+- Case 1792 alone passed 40 of 40 runs on a Windows computer on 2026-12-23, none after a failed first attempt. That does not rule a rare hang out.
+
 ## Log
 
 - 2026-12-23: Created.
