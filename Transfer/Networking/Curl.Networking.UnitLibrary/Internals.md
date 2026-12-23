@@ -67,7 +67,10 @@ inside the handshake, as curl 8.24.0's `SSL_VERIFY_PEER` does: `Judge` words its
 `OpenSslVerifyAlert.Of(verify result)`, OpenSSL's `ssl_x509err2alert` alert, and keeps it as
 `AlertRefusingChainInHandshake`, so the `-v` trace holds the sent alert in place of its record header
 (`HoldAlertRefusingChainInHandshake`, `HoldSentAlertInPlaceOfItsRecordHeader`) and the
-failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends.
+failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends. Per ADR-1817
+(BL-7223) a chain refused for `certificate signature failure` over TCP is instead exit 35 with verify result 1 and
+`TLS connect error:` naming OpenSSL's error (`OpenSslSignatureFailure`, by the issuer's key: the provider's for EC and
+EdDSA, the RSA decryption's for RSA), alerted as `decrypt_error`; QUIC (`IsOverQuic`) keeps the verify result's 60.
 Per ADR-1804 (BL-7213) `ReadTrustAnchors` gives both builds a chain policy without downloads or revocation checks under `-k`:
 Windows would otherwise fetch the issuer a certificate names on the handshake's own thread, up to about 15 seconds past `-m`.
 Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's

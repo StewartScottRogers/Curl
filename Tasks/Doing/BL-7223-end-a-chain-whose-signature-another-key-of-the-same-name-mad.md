@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSignatureFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltCertificateVerifier.cs, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitTests/OpenSslSignatureFailureTests.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -29,12 +29,18 @@ defect of that OpenSSL release, which then belongs in `Documentation/Known-Upstr
 
 ## Acceptance criteria
 
-- [ ] The case is measured for ECDSA and RSA, and either matched and pinned by unit tests or recorded as a curl defect with the reason.
-- [ ] No certificate curl 8.24.0 refuses becomes accepted.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The case is measured for ECDSA and RSA, and either matched and pinned by unit tests or recorded as a curl defect with the reason.
+- [x] No certificate curl 8.24.0 refuses becomes accepted.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
+- Fixed in the commit "fix(tls): BL-7223 ...": matched, not recorded as a defect (ADR-1817, with the measured table). `OpenSslSignatureFailure` gives exit 35,
+  verify result 1 and OpenSSL's error over TCP; QUIC keeps 60 (curl not measured over HTTP/3).
+- Compared on Linux (WSL), curl 8.24.0 on OpenSSL 4.1.1 against a linux-x64 publish of Curl, both against `openssl s_server`: 36 cases over ECDSA, RSA, Ed25519,
+  intermediates, `-k` and TLS 1.2 gave identical exit code, verify result and message; the RSA size, PSS and changed-certificate cases agree too
+  (the PSS first/last octet and too-large errors follow each run's random keys). `--capath` was not measured.
+- Tests: Networking 6615 (38 skipped), Conformance 4712 (1 skipped), Console 3927 (42 skipped). Networking gates: 0 failing members.
 ## Log
 
 - 2026-12-23: Created.

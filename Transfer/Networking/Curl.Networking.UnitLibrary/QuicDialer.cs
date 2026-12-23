@@ -116,6 +116,7 @@ public sealed class QuicDialer
         _verification = new ServerCertificateVerification(options, _judgesAsSchannelBuild, timeProvider)
         {
             TrustsCaCertificateDirectoryAlone = TrustsCaCertificateDirectoryAlone,
+            IsOverQuic = true,
             SecurityLevel = matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default,
         };
     }
