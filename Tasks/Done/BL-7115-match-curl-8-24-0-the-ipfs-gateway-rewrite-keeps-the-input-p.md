@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7115 — Match curl 8.24.0: the IPFS gateway rewrite keeps the input path percent-encoded
 
@@ -32,3 +32,4 @@ Done by session lane 7. Measured curl 8.24.0 (2026-12-23): neither the gateway's
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 408a06a5.
+- 2026-12-23: Doing -> Done. CI run 51282949280 passed on Windows, Linux and quality; macOS tests are skipped
