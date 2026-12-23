@@ -1,0 +1,33 @@
+---
+id: BL-7123
+title: Send an Age field with a response --cache-dir answers without validation
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7123 — Send an Age field with a response --cache-dir answers without validation
+
+## Goal
+
+A response `--cache-dir` writes from the directory without contacting the origin carries an `Age` header field with its current age.
+
+## Context
+
+RFC 9111 section 4 says a cache MUST generate `Age` when it reuses a stored response without validating it. Read from `StoredResponseOutput` and `HttpCacheTransferHook` during BL-7078, which writes the stored fields only; not measured with a test.
+
+## Acceptance criteria
+
+- [ ] A test pins the `Age` field, its value from an injected clock, on a reused stored response.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.
