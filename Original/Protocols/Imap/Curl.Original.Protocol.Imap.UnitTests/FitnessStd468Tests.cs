@@ -7,7 +7,7 @@ namespace Curl.Original.Protocol.Imap;
 /// <summary>
 /// STD-468 (BL-6714): <c>-m</c> passing while the IMAP <c>APPEND</c>'s completion is awaited is curl's
 /// <c>Timeout was reached</c> (curl 8.24.0, STD-515), exit 28, not the transfer's own <c>Operation timed out</c>, and
-/// sends no <c>LOGOUT</c>.
+/// sends <c>LOGOUT</c> (STD-587).
 /// </summary>
 [TestClass]
 public sealed class FitnessStd468Tests
@@ -30,6 +30,6 @@ public sealed class FitnessStd468Tests
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual("Timeout was reached", result.ErrorMessage);
-        Assert.DoesNotContain("LOGOUT", Encoding.Latin1.GetString(connection.Sent));
+        Assert.Contains("LOGOUT", Encoding.Latin1.GetString(connection.Sent));
     }
 }

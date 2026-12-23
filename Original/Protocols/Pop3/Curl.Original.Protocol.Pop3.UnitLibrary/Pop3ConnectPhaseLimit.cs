@@ -62,12 +62,11 @@ internal sealed class Pop3ConnectPhaseLimit : IDisposable
 
     /// <summary>
     /// Gets the failure the transfer ends with once the limit has passed: exit 28 and
-    /// <c>Operation timed out after N milliseconds with 0 bytes received</c>, N counted from
-    /// the start of the request to now.
+    /// <c>server response timeout</c>, curl 8.24.0's text in every phase of the opening (STD-579).
     /// </summary>
     /// <returns>The failure.</returns>
     internal TransferResult Failure() =>
-        TransferResult.Failure(CurlExitCode.OperationTimedOut, Pop3SessionMessages.OperationTimedOut((long)Elapsed.TotalMilliseconds));
+        TransferResult.Failure(CurlExitCode.OperationTimedOut, ServerResponseTimeoutException.MessageText);
 
     /// <summary>Stops the timer and releases the token's source.</summary>
     public void Dispose()

@@ -172,7 +172,7 @@ internal sealed class ImapControlChannel(
     {
         CancellationToken transferToken = CancellationToken;
         using var limit = new CancellationTokenSource(ShutdownReplyTimeout, TimeProvider);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken, limit.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken.IsCancellationRequested ? default : transferToken, limit.Token);
         CancellationToken = linked.Token;
         try
         {
@@ -180,6 +180,10 @@ internal sealed class ImapControlChannel(
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (ServerResponseTimeoutException)
+        {
+            // The end-of-session reply outlasting the server response timeout changes nothing either.
         }
         finally
         {

@@ -360,7 +360,12 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             {
                 // -m passing during a wait ends the transfer with exit 28; the engine takes this report off the
                 // exception so %{response_code} is 000, or 354 once DATA was accepted, as curl 8.24.0 reports it (STD-514).
-                cancelled.Data[CancelledReportDataKey] = new TransferReport { ResponseCode = channel.ReplyCodeKeptByTimeout };
+                cancelled.Data[CancelledReportDataKey] = new TransferReport
+                {
+                    ResponseCode = channel.ReplyCodeKeptByTimeout,
+                    UploadSize = channel.MessageBytesSent,
+                    RequestSize = channel.MessageBytesSent,
+                };
                 throw;
             }
 

@@ -40,7 +40,8 @@ namespace Curl.Original.Protocol.Pop3;
 /// is exit 100; a line holding a NUL byte is exit 8 <c>NUL byte in server response line</c>,
 /// the line itself not reported (BL-1120); a command that cannot be written is exit 55
 /// (<see cref="Pop3SendFailedException" />, BL-1252).</item>
-/// <item>No failure above sends <c>QUIT</c>. Once the session is open, the response to
+/// <item>Once the session is open, a server response timeout, a line that is too long and a NUL byte still
+/// send <c>QUIT</c> (STD-587); before that, and when the server closes, no failure above does. The response to
 /// <c>QUIT</c> is read and whatever it says is ignored, as curl ignores it, and a <c>QUIT</c>
 /// that cannot be sent is ignored too.</item>
 /// </list>
@@ -148,16 +149,16 @@ internal sealed class Pop3Session(
         }
         catch (ServerResponseTimeoutException timedOut)
         {
-            // curl's pingpong timeout: no QUIT (STD-439).
-            return (TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message), false);
+            // curl's pingpong timeout (STD-439).
+            return (await FailAndQuitWhenOpenAsync(CurlExitCode.OperationTimedOut, timedOut.Message).ConfigureAwait(false), false);
         }
         catch (InvalidDataException)
         {
-            return (TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge), false);
+            return (await FailAndQuitWhenOpenAsync(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge).ConfigureAwait(false), false);
         }
         catch (Pop3NulByteInLineException)
         {
-            return (await FailNulByteInLineAsync().ConfigureAwait(false), false);
+            return (await FailAndQuitWhenOpenAsync(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine).ConfigureAwait(false), false);
         }
         catch (Pop3SendFailedException failure)
         {
@@ -170,15 +171,18 @@ internal sealed class Pop3Session(
         }
     }
 
-    private async ValueTask<TransferResult> FailNulByteInLineAsync()
+    /// <summary>
+    /// The failure, after <c>QUIT</c> when the session is open: curl 8.24.0 still says goodbye after a NUL byte
+    /// (STD-415), a response line that is too long and the server response timeout (STD-587), but not during the opening.
+    /// </summary>
+    private async ValueTask<TransferResult> FailAndQuitWhenOpenAsync(CurlExitCode exitCode, string message)
     {
         if (IsOpen)
         {
-            // A NUL byte once the session is open still ends with QUIT, as curl 8.23.0 does (STD-415).
             await QuitAsync().ConfigureAwait(false);
         }
 
-        return TransferResult.Failure(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine);
+        return TransferResult.Failure(exitCode, message);
     }
 
     private TransferResult FailSaslAuthentication(SaslAuthenticationFailedException failure)

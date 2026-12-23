@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// <summary>
 /// STD-439: a server that stops answering the SMTP control connection ends the transfer after the server response
 /// timeout with exit 28 and <c>server response timeout</c> (<c>Timeout was reached</c> while the end-of-data reply is
-/// awaited, STD-515), with response code 0 (354 once <c>DATA</c> was accepted, STD-514), and sends no <c>QUIT</c>, as
+/// awaited, STD-515), with response code 0 (354 once <c>DATA</c> was accepted, STD-514), and sends <c>QUIT</c> once the session is open (STD-587), as
 /// curl 8.24.0's pingpong timeout does.
 /// </summary>
 [TestClass]
@@ -41,7 +41,7 @@ public sealed class FitnessStd439Tests
         Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
         Assert.AreEqual("server response timeout", run.Result.ErrorMessage);
         Assert.AreEqual(0, run.Result.Report?.ResponseCode);
-        Assert.DoesNotContain("QUIT", run.Sent);
+        Assert.Contains("QUIT", run.Sent);
     }
 
     [TestMethod]
@@ -52,7 +52,7 @@ public sealed class FitnessStd439Tests
         Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
         Assert.AreEqual("Timeout was reached", run.Result.ErrorMessage);
         Assert.AreEqual(354, run.Result.Report?.ResponseCode);
-        Assert.DoesNotContain("QUIT", run.Sent);
+        Assert.Contains("QUIT", run.Sent);
     }
 
     [TestMethod]

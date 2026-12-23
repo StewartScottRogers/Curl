@@ -110,6 +110,10 @@ internal sealed class Pop3ControlChannel(
         catch (OperationCanceledException)
         {
         }
+        catch (ServerResponseTimeoutException)
+        {
+            // The end-of-session reply outlasting the server response timeout changes nothing either.
+        }
         finally
         {
             CancellationToken = transferToken;

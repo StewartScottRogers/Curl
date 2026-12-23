@@ -28,8 +28,8 @@ namespace Curl.Original.Protocol.Smtp;
 /// <item><c>MAIL</c> or any <c>RCPT</c> answered other than 2xx, or <c>DATA</c> answered
 /// other than 354, is exit 55, <c>MAIL failed: 550</c>; the reply to the end of the message
 /// other than 250 is exit 8, <c>Weird server reply</c>. Each still sends <c>QUIT</c>.</item>
-/// <item>The server closing before a reply is complete is exit 56, a reply line of 65536
-/// bytes exit 100 and a reply line holding a NUL byte exit 8, none with <c>QUIT</c>.</item>
+/// <item>The server closing before a reply is complete is exit 56, with no <c>QUIT</c>; a reply line of 65536
+/// bytes exit 100, a reply line holding a NUL byte exit 8 and the server response timeout exit 28, each with <c>QUIT</c>.</item>
 /// <item>Every result carries <see cref="TransferReport.UploadSize" />, the bytes sent after
 /// <c>DATA</c> with the stuffed dots and the end-of-data mark, the same count as
 /// <see cref="TransferReport.RequestSize" />, which is all curl 8.22.0's <c>%{size_request}</c>
@@ -74,21 +74,25 @@ internal sealed class SmtpMailTransaction(
         }
         catch (SmtpReplyMissingException missing)
         {
+            responseCode = channel.IsReplyUnfinished ? 0 : responseCode;
             result = TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
         catch (ServerResponseTimeoutException timedOut)
         {
-            // curl's pingpong timeout: no QUIT (STD-439), and %{response_code} is 000, or 354 once DATA was accepted (STD-514).
+            // curl's pingpong timeout: %{response_code} is 000, or 354 once DATA was accepted (STD-514), and QUIT follows (STD-587).
             responseCode = channel.ReplyCodeKeptByTimeout;
+            await channel.QuitAfterFailureAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message);
         }
         catch (SmtpNulByteInReplyException)
         {
-            await channel.QuitAfterNulByteAsync().ConfigureAwait(false);
+            await channel.QuitAfterFailureAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
         }
         catch (InvalidDataException)
         {
+            responseCode = 0;
+            await channel.QuitAfterFailureAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.TooLarge, SmtpSessionMessages.ReplyLineTooLarge);
         }
         catch (SmtpSendFailedException failure)
@@ -162,6 +166,8 @@ internal sealed class SmtpMailTransaction(
             return AddressRefused();
         }
 
+        // curl 8.24.0 reports 000 until MAIL is answered, not the login's code (STD-582).
+        responseCode = 0;
         SmtpReply reply = await ExchangeAsync(MailCommand(mail, size), "MAIL").ConfigureAwait(false);
         if (!reply.IsCompletion)
         {

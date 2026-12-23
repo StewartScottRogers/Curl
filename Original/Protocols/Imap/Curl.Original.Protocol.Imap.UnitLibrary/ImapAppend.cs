@@ -95,6 +95,9 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
 
     private static bool IsKnownEmpty(Stream upload) => upload.CanSeek && upload.Length <= upload.Position;
 
+    /// <summary>The report of the bytes sent so far, or <see langword="null" /> when none were (STD-581).</summary>
+    public TransferReport? ReportOfBytesSent() => uploaded == 0 ? null : ReportOfUpload();
+
     /// <summary>
     /// The report of the upload: the bytes sent as both the upload size and the request size, and the method
     /// <see cref="MailRequestOptions.UploadMethod" /> names, as curl 8.23.0 reports an <c>APPEND</c>.
