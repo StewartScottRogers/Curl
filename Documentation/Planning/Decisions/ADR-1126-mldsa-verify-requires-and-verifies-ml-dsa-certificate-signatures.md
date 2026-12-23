@@ -1,6 +1,6 @@
 # ADR-1126 — --mldsa-verify requires and verifies ML-DSA certificate signatures
 
-- **Status:** Accepted
+- **Status:** Accepted; its "Anchors in the trust store" is replaced by [ADR-1782](ADR-1782-mldsa-verify-looks-up-a-root-the-server-left-out-in-the-transfers-trusted-certificates.md)
 - **Date:** 2026-10-29
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-4153.
@@ -35,7 +35,7 @@ check hook runs an extension's check on every chain curl's own verification acce
 
 ## Left out, and why
 
-- **Anchors in the trust store.** An ML-DSA signature whose issuer the server did not send is refused, not looked up
+- **Anchors in the trust store** (until ADR-1782, which looks up a left-out root there). An ML-DSA signature whose issuer the server did not send is refused, not looked up
   in `--cacert` or `--capath`: the hook sees only the chain the server sent (ADR-1016), and curl's own verification of
   the anchor already ran. A server that wants `--mldsa-verify` sends its intermediates, as RFC 8446 section 4.4.2 asks.
 - **HashML-DSA and composite signatures.** RFC 9881 uses pure ML-DSA only; pre-hash and composite (draft-ietf-lamps-

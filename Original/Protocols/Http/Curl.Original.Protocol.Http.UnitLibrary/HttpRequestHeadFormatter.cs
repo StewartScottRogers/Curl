@@ -141,7 +141,7 @@ internal static class HttpRequestHeadFormatter
         framing = FramingOf(framing, options, customHeaders, noBody);
         StringBuilder head = new();
         AppendRequestLine(head, framing.Method, url, forwardProxy ? credentials ?? NoCredentials : null, options, rereadsUrl);
-        string? hostLine = FormatHostLine(url, options.FollowedToAnotherHost ? [] : customHeaders);
+        string? hostLine = FormatHostLine(url, options.FollowedToAnotherOrigin ? [] : customHeaders);
         AppendHostLine(head, hostLine);
         AppendProxyAuthorization(head, proxyHeaders, proxyAuthorization);
         AppendAuthorization(head, customHeaders, authorization, options);
@@ -351,11 +351,11 @@ internal static class HttpRequestHeadFormatter
     /// <summary>
     /// Gives the value of the first <c>-H</c> value naming <c>Host</c>, its name matched in any
     /// case, or <see langword="null" /> when none names it, the one that does sends no value, or
-    /// the request is a follow to another host (<see cref="HttpRequestOptions.FollowedToAnotherHost" />).
+    /// the request is a follow to another origin (<see cref="HttpRequestOptions.FollowedToAnotherOrigin" />).
     /// </summary>
     internal static string? CustomHostOf(HttpRequestOptions options)
     {
-        foreach (HttpCustomHeader header in options.FollowedToAnotherHost ? [] : CustomHeadersOf(options.Headers, options))
+        foreach (HttpCustomHeader header in options.FollowedToAnotherOrigin ? [] : CustomHeadersOf(options.Headers, options))
         {
             if (header.Names(HostName))
             {

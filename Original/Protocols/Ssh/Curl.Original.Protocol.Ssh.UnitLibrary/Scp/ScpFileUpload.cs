@@ -116,7 +116,7 @@ internal sealed class ScpFileUpload(SshTransport transport, ITransferEvents even
         await IgnoringConnectionFailureAsync(() => channel.CloseAsync(cancellationToken)).ConfigureAwait(false);
         Trace.Write("SCP DONE phase complete");
         Trace.Rest();
-        return result with { Report = new TransferReport { UploadSize = result.BytesTransferred } };
+        return result with { Report = new TransferReport { UploadSize = result.BytesTransferred, RequestSize = result.BytesTransferred } };
     }
 
     /// <summary>

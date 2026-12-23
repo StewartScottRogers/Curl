@@ -174,9 +174,9 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
 
     /// <summary>
     /// The challenge a continuation carries: its text after the <c>+</c> and any spaces,
-    /// decoded from base64. Text that is not base64 is an empty challenge when it starts with
-    /// <c>=</c> or <paramref name="mechanism" /> ignores it, so LOGIN answers <c>+ !!!</c> as
-    /// measured, and cancels the exchange otherwise (BL-1222).
+    /// decoded from base64. Text that is not base64, <c>=</c> included, is an empty challenge when
+    /// <paramref name="mechanism" /> ignores it, so LOGIN answers <c>+ !!!</c> as
+    /// measured, and cancels the exchange otherwise (BL-1222, ADR-1733).
     /// </summary>
     /// <param name="continuation">The <c>+</c> line.</param>
     /// <param name="mechanism">The exchange's mechanism.</param>
@@ -191,7 +191,7 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
             return challenge[..length];
         }
 
-        return text.StartsWith('=') || !ReadsChallenge(mechanism, index) ? [] : null;
+        return ReadsChallenge(mechanism, index) ? null : [];
     }
 
     /// <summary>

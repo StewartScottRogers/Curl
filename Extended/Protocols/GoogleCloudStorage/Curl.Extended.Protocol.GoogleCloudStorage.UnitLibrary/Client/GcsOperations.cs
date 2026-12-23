@@ -122,6 +122,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
     private async Task<long> CopyAsync(GcsHttpResponse response, Stream output, ITransferProgress progress, bool wholeObject)
     {
         List<DeclaredContentDigest> declared = wholeObject && !IsDecompressed(response) ? StorageDownloadVerification.DeclaredBy(response.FindHeader, false) : [];
+        WholeResultTransfer.RefuseDeclaredLength(output, response.FindHeader("Content-Length"));
         (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, declared, downloaded => progress.ReportDownloaded(downloaded, null), cancellationToken);
         return contradicted is null ? copied : throw new GcsTransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash Cloud Storage declared in {contradicted}.");
     }

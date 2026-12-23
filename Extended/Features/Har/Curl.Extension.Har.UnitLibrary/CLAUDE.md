@@ -9,6 +9,6 @@ The `--har <file>` extension (ADR-0999, ADR-1146), tested against HAR 1.2 (W3C d
   when the transfer ends and writes the whole archive to the file again; a file it cannot write fails the transfer
   with exit 23.
 - `HarDocument` writes the archive (`log`, `creator`, `entries`, `request`, `response`, `content`) with
-  `Utf8JsonWriter`; `HarTimings` reads an entry's `timings` from the transfer's `TransferTimings`.
+  `Utf8JsonWriter`, writing credential headers, cookies and credential form fields as `REDACTED` (ADR-1747); `HarTimings` reads an entry's `timings` from the transfer's `TransferTimings`.
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in `Curl.Extension.Har.UnitTests`.

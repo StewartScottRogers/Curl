@@ -170,8 +170,8 @@ public sealed class FtpProtocolHandler : IProtocolHandler
     /// <summary>
     /// Initializes a handler that serves <c>ftp</c> and <c>ftps</c> as the five-argument
     /// constructor does, but opens each passive data connection through
-    /// <paramref name="dataConnector" />, one that does not hold the connect to
-    /// <c>--connect-timeout</c>, as curl 8.21.0 does not (measured, BL-797).
+    /// <paramref name="dataConnector" />, one that holds the connect to no limit of its own: the
+    /// handler cancels it once <c>--connect-timeout</c> has passed (ADR-1738).
     /// </summary>
     /// <param name="connector">
     /// Supplies the control connection, made with TLS for <c>ftps</c> (port 990 unless the URL

@@ -45,13 +45,16 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
     /// <summary>Gets what the download has received and expects, which a timeout reports (BL-5329).</summary>
     public SmbReceiveCount ReceiveCount { get; init; } = new();
 
+    /// <summary>Gets a value indicating whether the server offered <c>CAP_UNICODE</c>, so a name outside ASCII goes as UTF-16LE.</summary>
+    public bool ServerTakesUnicode { get; init; }
+
     /// <summary>Connects to the share, downloads or uploads the file and disconnects.</summary>
     /// <param name="hostName">The host name the transfer connected to, sent in the tree connect.</param>
     /// <param name="path">The share and file the URL names.</param>
     /// <returns>The transfer's outcome.</returns>
     public async ValueTask<TransferResult> TransferAsync(string hostName, SmbUrlPath path)
     {
-        if (SmbTreeConnectRequest.Encode(hostName, path.Share, userId) is not { } treeConnect)
+        if (SmbTreeConnectRequest.Encode(hostName, path.Share, userId, ServerTakesUnicode) is not { } treeConnect)
         {
             return MessageTooLarge();
         }
@@ -98,7 +101,7 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
 
     private async ValueTask<TransferResult> OpenAsync(ushort treeId, byte[] filePath)
     {
-        if (SmbOpenRequest.Encode(filePath, userId, treeId, OpenPurpose()) is not { } open)
+        if (SmbOpenRequest.Encode(filePath, userId, treeId, OpenPurpose(), ServerTakesUnicode) is not { } open)
         {
             return MessageTooLarge();
         }

@@ -34,7 +34,7 @@ whether or not the handshake succeeds) and then carries each CoAP datagram as on
   `ExtensionTransferHookCatalogue.cs`, and hands a `coap://` or `coaps://` transfer on as a `CoapObserveContext`, which
   forwards the transfer's own context and tells `CoapProtocolHandler` to observe.
 - `CoapObservation` adds Observe 0 to the GET; when the answer is a 2.xx with Observe, writes it and each later
-  notification (payload, then a newline; under `-i` a `CoAP/1.0 c.dd` line first), drops one
+  notification (payload, then a newline; under `-i` a `CoAP/1.0 c.dd` line first; declared unrepeatable, so `--retry` keeps it, ADR-1750), drops one
   `CoapNotificationOrder` calls older (section 3.4), acknowledges confirmable ones, resets other messages,
   ends after a notification without Observe or not a 2.xx, re-registers (a non-confirmable GET with Observe 0
   and the same token) when the last notification's Max-Age (default 60 seconds) and 5 seconds pass without

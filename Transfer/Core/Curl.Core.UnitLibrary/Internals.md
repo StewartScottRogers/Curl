@@ -50,12 +50,16 @@ successful 3xx hop's `TransferReport.RedirectUrl` under a `RedirectPolicy`
 (`--max-redirs`, `--post301/302/303`, `--location-trusted`, allowed redirect schemes),
 rewriting POST to GET and dropping credentials to another host, port or scheme as curl
 8.21.0 does - except that each hop sends its own URL's user information unless `-u`
-credentials go to it (ADR-0240, BL-814) - and returns the last hop's result with one merged report (redirect count,
+credentials go to it (ADR-0240, BL-814); a hop to another host, port or scheme than the first URL's also drops a `-H`
+`Host` value, even with `--location-trusted`, and matches cookies against its own URL's host, as curl 8.24.0 does (BL-7002) - and returns the last hop's result with one merged report (redirect count,
 effective URL, summed header/request/connection counts, timings from the first hop with
 `RedirectDuration` - counted from `-m`'s start when a followed hop ends with exit 28, ADR-1472;
 a followed hop that fails with no HTTP response keeps the followed response's code, HTTP version
 and content type, ADR-1473, and its header count unless the hop counts header lines of its own,
-ADR-1477). Without `-L` it returns the dispatcher's result unchanged. Given a
+ADR-1477). The effective URL of a followed
+target is rebuilt by `EffectiveUrlText.Normalize` (lower-case scheme, no dot segments, port in decimal), and the digits of
+every `%xx` escape in the target are upper-cased before it is requested or printed, as curl 8.24.0 does (BL-7046).
+Without `-L` it returns the dispatcher's result unchanged. Given a
 `HopProxySelector`, it chooses each hop's proxy again from that hop's own URL, as curl
 8.21.0 does (BL-329); without one, every hop keeps the first URL's proxy. Given a
 `HopAltSvcSelector`, it looks each hop's `--alt-svc` route and HTTP version up again from the
@@ -105,7 +109,9 @@ libcurl's `Curl_mime_prepare_headers` chooses them, files opened through `IFileS
 building so `Content-Length` is known (a build handed `takeFileOpenedBeforeTrace` reads the open it gives
 for a path, as `Curl.Console` keeps a named pipe's under `--trace`, ADR-1523), then streamed; an unopenable file is exit 26 before
 anything is sent, and a directory (and, off Windows, a file the process may not read,
-`UnreadableFileFailsTheRead`) is exit 26 with `read error getting mime data`, as curl 8.24.0 gives it (STD-474, BL-6882);
+`UnreadableFileFailsTheRead`) is exit 26 with `read error getting mime data`, as curl 8.24.0 gives it (STD-474, BL-6882); under `ReadFailureWaitsForSend`, which
+`Curl.Console` sets, a directory and a file that exists but does not open (unreadable or locked) fail only at the send,
+the latter's `stat` size (`UnopenedFileLength`) counted in `Content-Length` (ADR-1773);
 `SendsDirectoryEmpty`, off by default, sends a directory as a part with its file name and no data, the body chunked, as
 curl 8.18.0 on Linux sent it (CGR-069, BL-3896). The text encoding and the boundary source are injected. A part's
 `Encoder` (`;encoder=`) goes through `MultipartPartEncoder`: every file part streams, and
@@ -115,8 +121,9 @@ building so a byte above 127 still fails before sending, and an unseekable one f
 read that reaches such a byte with a `RequestBodyReadFailedException`, which the sender turns
 into exit 26. An unknown name is exit 43 (ADR-0041, ADR-0076, ADR-0093). An `@-` or `<-` part reads the standard-input `Stream` the
 builder is given whole, never closing it, so the body keeps its `Content-Length`; without
-one it opens the path `-` as before (BL-275). A file that cannot seek declares the length
-`UnseekableFileLength` gives it (ADR-0097); one that can declares its length, except a device
+one it opens the path `-` as before (BL-275). A file that cannot seek declares no length, so the body goes chunked; a Windows named pipe (`WindowsNamedPipePath`) is
+opened three times as curl 8.24.0 opens it, so one server instance is exit 26 before connecting and two fail at the send (ADR-1774); an encoded file is read no further than its declared
+length; one that can seek declares its length, except a device
 under `/dev/` off Windows, which `SeekableFileLength` sends chunked as libcurl does
 (ADR-0104). Names and file names are escaped as `MultipartNameEscaping` says: `%22`, `%0D`, `%0A` by default, `\\` and `\"` under `--form-escape` (BL-625). `Curl.Console` builds every `-F` body with it. Two kinds no command line gives serve
 libcurl's MIME API (BL-2470, ADR-0627): a `Bytes` part sends `MultipartFormPart.Bytes` verbatim, and a `Reader`
@@ -154,11 +161,12 @@ writes to: as written under `-g`, otherwise substituted and, when the caller pas
 Windows build does (control characters and `| < > " ? *` become `_`; BL-283).
 
 `IpfsGatewayRewriter` turns an `ipfs://<cid>/<path>` or `ipns://<name>/<path>` URL into the
-gateway URL curl 8.21.0 fetches: gateway from `--ipfs-gateway`, else `IPFS_GATEWAY`, else
+gateway URL curl fetches: gateway from `--ipfs-gateway`, else `IPFS_GATEWAY`, else
 the first line of `$IPFS_PATH/gateway` or `$HOME/.ipfs/gateway` (never `USERPROFILE`). It
 reads the environment and the file only through the two `Func<string, string?>` it is
 constructed with. No gateway is `IpfsGatewayFailure.GatewayDetectionFailed` (exit 37,
-`IPFS automatic gateway detection failed`); an unusable gateway or path is
+`IPFS automatic gateway detection failed`); the input's path goes on without percent-decoding, hex digits upper-cased (curl 8.24.0,
+BL-7115); an unusable gateway is
 `MalformedTargetUrl` (exit 3, `malformed target URL`); both are tool messages, printed as
 `curl: <message>` with no `(<code>)`. `Curl.Console` uses it for `ipfs://` and `ipns://` URLs, and
 `--ipfs-gateway` is parsed by `Curl.Cli.UnitLibrary`'s option table (BL-240, BL-353).

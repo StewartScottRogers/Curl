@@ -20,11 +20,11 @@ public sealed class Http2EmptyResponseDataLineTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    [DataRow("200")]
-    [DataRow("204")]
-    public async Task ExecuteAsync_HeadRequestWhoseHeadEndsTheStream_ReportsOneEmptyDataEvent(string status)
+    [DataRow("200", "3")]
+    [DataRow("204", "0")]
+    public async Task ExecuteAsync_HeadRequestWhoseHeadEndsTheStream_ReportsOneEmptyDataEvent(string status, string contentLength)
     {
-        List<string> events = await EventsOfAsync(noBody: true, Headers(isEndStream: true, new(":status", status), new("content-length", "3")));
+        List<string> events = await EventsOfAsync(noBody: true, Headers(isEndStream: true, new(":status", status), new("content-length", contentLength)));
 
         CollectionAssert.AreEqual(new[] { EmptyData }, DataEventsOf(events));
         Assert.AreEqual("< \r\n", events[events.IndexOf(EmptyData) - 1]);

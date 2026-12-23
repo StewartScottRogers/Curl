@@ -24,8 +24,9 @@ namespace Curl.Authentication;
 /// </param>
 /// <remarks>
 /// It answers when Digest is allowed, a credential exists and the first Digest challenge
-/// among the header values is one curl accepts; otherwise it returns
-/// <see langword="null" />. It never answers before a challenge, as curl does not. Which
+/// among the header values is one curl accepts; otherwise, and for an empty user with an empty
+/// password (curl 8.24.0, BL-7007), it returns <see langword="null" />. It never answers before a
+/// challenge, as curl does not. Which
 /// scheme to answer when several are offered and allowed is decided by
 /// <see cref="RankedHttpAuthenticator" />. Keeping no
 /// state (ADR-0014), every answer to a challenge is the first for its nonce: <c>nc=00000001</c>, under <c>--anyauth</c> too, as curl 8.22.0 measures (BL-4927; BL-3897 had pinned 2).
@@ -54,7 +55,7 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
     /// <inheritdoc />
     /// <exception cref="HttpAuthenticationFailedException">
     /// <c>matchesSspiBuild</c> is set and SSPI refuses the challenge (<see cref="DigestSspiChallenge" />)
-    /// or a user name with a control character: exit 94; or the user name is empty: exit 67,
+    /// or a user name with a control character: exit 94; or the user name is empty while the password is not: exit 67,
     /// "Login denied", as curl's Schannel build (ADR-0873, BL-3606).
     /// </exception>
     public string? CreateAuthorization(HttpAuthRequest request, IReadOnlyList<string> challenges)
@@ -62,7 +63,7 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(challenges);
 
-        if ((request.AllowedSchemes & HttpAuthSchemes.Digest) == 0 || request.Credential is not { } credential)
+        if (CredentialToAnswerWith(request) is not { } credential)
         {
             return null;
         }
@@ -73,6 +74,14 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
                 ? CreateFirstAnswer(challenge, credential.UserName, challenge.Realm, credential, request)
                 : null;
     }
+
+    // None unless Digest is allowed; an empty user with an empty password (-u :) answers no
+    // challenge (curl 8.24.0, BL-7007).
+    private static NetworkCredential? CredentialToAnswerWith(HttpAuthRequest request) =>
+        (request.AllowedSchemes & HttpAuthSchemes.Digest) != 0 && request.Credential is { } credential
+        && (credential.UserName.Length > 0 || credential.Password.Length > 0)
+            ? credential
+            : null;
 
     // The Schannel build's answer: the user name's domain, when it has one, is the realm.
     private string? CreateSspiAnswer(IReadOnlyList<string> challenges, NetworkCredential credential, HttpAuthRequest request)
@@ -87,7 +96,7 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
             : CreateSspiAnswer(challenge, credential, request);
     }
 
-    // SSPI refuses an empty user name (exit 67) and one with a control character (exit 94).
+    // SSPI refuses an empty user name with a password (exit 67) and one with a control character (exit 94).
     private string CreateSspiAnswer(DigestChallenge challenge, NetworkCredential credential, HttpAuthRequest request)
     {
         (string user, string? domain) = SplitSspiUser(credential.UserName);

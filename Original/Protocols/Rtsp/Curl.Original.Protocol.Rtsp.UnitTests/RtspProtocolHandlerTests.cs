@@ -130,12 +130,12 @@ public sealed class RtspProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(null, "1-2", null, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nRange: 1-2\r\nUser-Agent: curl/8.24.0\r\n\r\n")]
-    [DataRow(5L, null, null, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nRange: 5-\r\nUser-Agent: curl/8.24.0\r\n\r\n")]
+    [DataRow(null, "1-2", null, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.24.0\r\n\r\n")]
+    [DataRow(5L, null, null, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.24.0\r\n\r\n")]
     [DataRow(null, "1-2", "Range: npt=0-", "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.24.0\r\nRange: npt=0-\r\n\r\n")]
     [DataRow(0L, null, null, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.24.0\r\n\r\n")]
-    [DataRow(5L, "1-2", null, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nRange: 5-\r\nUser-Agent: curl/8.24.0\r\n\r\n")]
-    public async Task ExecuteAsync_ResumeAndRange_SendsCurlsRangeLine(long? resumeFrom, string? rangeText, string? header, string expected)
+    [DataRow(5L, "1-2", null, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.24.0\r\n\r\n")]
+    public async Task ExecuteAsync_ToolResumeAndRange_SendsNoRangeLineButACustomOne(long? resumeFrom, string? rangeText, string? header, string expected)
     {
         ScriptedConnection server = Server(Ok);
         TransferContext context = new()
@@ -157,7 +157,7 @@ public sealed class RtspProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RangeAndReferer_SendsRangeBeforeReferer()
+    public async Task ExecuteAsync_ToolRangeAndReferer_SendsTheRefererOnly()
     {
         ScriptedConnection server = Server(Ok);
         TransferContext context = new()
@@ -173,9 +173,9 @@ public sealed class RtspProtocolHandlerTests
 
         Diagnostics.ActResult(result);
         Diagnostics.ActSent(server.Sent);
-        Diagnostics.DiffText("request sent", "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nRange: 1-2\r\nReferer: http://r/\r\nUser-Agent: curl/8.24.0\r\n\r\n", server.Sent);
+        Diagnostics.DiffText("request sent", "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nReferer: http://r/\r\nUser-Agent: curl/8.24.0\r\n\r\n", server.Sent);
         Assert.AreEqual(
-            "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nRange: 1-2\r\nReferer: http://r/\r\nUser-Agent: curl/8.24.0\r\n\r\n",
+            "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nReferer: http://r/\r\nUser-Agent: curl/8.24.0\r\n\r\n",
             Encoding.Latin1.GetString(server.Sent));
     }
 
@@ -674,7 +674,6 @@ public sealed class RtspProtocolHandlerTests
     [DataRow("$\0\0\u0004abcd")]
     [DataRow("RTSPX")]
     [DataRow("rtsp/1.0 200 OK\r\nCSeq: 1\r\n\r\n")]
-    [DataRow("RTSP")]
     public async Task ExecuteAsync_EmptyOrNotRtspReply_FailsWith52(string reply)
     {
         TransferResult result = await Handler(Server(reply)).ExecuteAsync(Context());

@@ -107,6 +107,9 @@ internal sealed class HttpResponseHeadBuilder
         hasPendingHeader = true;
     }
 
+    /// <summary>Drops the header still waiting for a line that may fold into it, so it is not part of the head.</summary>
+    internal void DropPendingHeader() => hasPendingHeader = false;
+
     /// <summary>
     /// Ends the current head at its empty line.
     /// </summary>

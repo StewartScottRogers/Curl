@@ -333,8 +333,9 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         Assert.IsTrue(waitingForTheReply);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FtpAcceptTimeout, "Accept timeout occurred while waiting server connect"), result with { Report = null });
         Assert.AreEqual(ActiveUploadSent, Encoding.Latin1.GetString(control.Sent));
-        CollectionAssert.IsSubsetOf(new[] { "FTP response timeout", "control connection looks dead" }, events.Info);
-        Assert.AreEqual("control connection looks dead", events.Info[^1]);
+        CollectionAssert.AreEqual(
+            new[] { "FTP response timeout", "control connection looks dead", "shutting down connection #0" },
+            events.Info.TakeLast(3).ToArray());
     }
 
     [TestMethod]

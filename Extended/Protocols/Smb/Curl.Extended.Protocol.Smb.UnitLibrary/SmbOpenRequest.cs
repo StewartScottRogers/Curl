@@ -10,6 +10,7 @@ namespace Curl.Extended.Protocol.Smb;
 /// file or truncates it; then the file's path within the share and a NUL. An upload that
 /// adds to the file (<c>-a</c>, <c>-C</c>; ADR-1694) asks instead for <c>FILE_OPEN_IF</c>,
 /// which creates a missing file and truncates nothing, and shares it for reading only.
+/// A path outside ASCII goes to a server that takes Unicode as UTF-16LE (ADR-1745).
 /// </summary>
 internal static class SmbOpenRequest
 {
@@ -59,10 +60,13 @@ internal static class SmbOpenRequest
     /// <param name="userId">The UID the session setup response assigned.</param>
     /// <param name="treeId">The TID the tree connect response assigned.</param>
     /// <param name="purpose">Whether the file is opened to be read, replaced or added to.</param>
+    /// <param name="serverTakesUnicode">Whether the negotiate response offered <c>CAP_UNICODE</c>.</param>
     /// <returns>The bytes to send, or <see langword="null" /> when they would not fit.</returns>
-    public static byte[]? Encode(byte[] filePath, ushort userId, ushort treeId, SmbOpenPurpose purpose)
+    public static byte[]? Encode(byte[] filePath, ushort userId, ushort treeId, SmbOpenPurpose purpose, bool serverTakesUnicode = false)
     {
-        int byteCount = filePath.Length + 1;
+        bool unicode = serverTakesUnicode && SmbUnicodeName.IsNeeded(filePath);
+        byte[] bytes = TerminatedPath(filePath, unicode);
+        int byteCount = bytes.Length;
         if (byteCount > MaxByteCount)
         {
             return null;
@@ -72,14 +76,22 @@ internal static class SmbOpenRequest
         Span<byte> parameters = body.AsSpan(0, ParametersLength);
         parameters[0] = WordCount;
         parameters[1] = SmbMessageHeader.NoAndXCommand;
-        BinaryPrimitives.WriteUInt16LittleEndian(parameters[NameLengthOffset..], (ushort)filePath.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(parameters[NameLengthOffset..], (ushort)NameLength(byteCount, unicode));
         BinaryPrimitives.WriteUInt32LittleEndian(parameters[AccessOffset..], purpose == SmbOpenPurpose.Read ? GenericRead : GenericReadWrite);
         BinaryPrimitives.WriteUInt32LittleEndian(parameters[ShareAccessOffset..], purpose == SmbOpenPurpose.Append ? ShareReadOnly : ShareAll);
         BinaryPrimitives.WriteUInt32LittleEndian(parameters[CreateDispositionOffset..], DispositionOf(purpose));
         BinaryPrimitives.WriteUInt16LittleEndian(parameters[ByteCountOffset..], (ushort)byteCount);
-        filePath.CopyTo(body.AsSpan(ParametersLength));
-        return SmbMessageHeader.Frame(SmbMessageHeader.NtCreateAndXCommand, userId, treeId, body);
+        bytes.CopyTo(body.AsSpan(ParametersLength));
+        return SmbMessageHeader.Frame(SmbMessageHeader.NtCreateAndXCommand, userId, treeId, body, unicode);
     }
+
+    // The path and its NUL; as UTF-16LE, after the byte that puts it on an even offset from the
+    // SMB header.
+    private static byte[] TerminatedPath(byte[] filePath, bool unicode) =>
+        unicode ? [0, .. SmbUnicodeName.ToUtf16(filePath), 0, 0] : [.. filePath, 0];
+
+    // The bytes of the path alone, without the pad and the NUL.
+    private static int NameLength(int byteCount, bool unicode) => unicode ? byteCount - 3 : byteCount - 1;
 
     private static uint DispositionOf(SmbOpenPurpose purpose) => purpose switch
     {

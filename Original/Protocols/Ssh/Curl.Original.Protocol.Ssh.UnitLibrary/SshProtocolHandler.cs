@@ -161,6 +161,15 @@ public sealed class SshProtocolHandler : IProtocolHandler
         return clock.Stamp(await ConnectAndRunSessionAsync(context, target, connectPhase).ConfigureAwait(false));
     }
 
+    // curl 8.24.0 names a --pubkey file just before the --key file (STD-577, BL-7054).
+    private static void ReportPublicKeyFile(ITransferContext context)
+    {
+        if (context.Ssh?.PublicKeyPath is { } path)
+        {
+            context.Events.ReportInfo(SshInfoLines.PublicKeyFile(path));
+        }
+    }
+
     // Connects, then runs the session the connection already holds, or a new one.
     private async ValueTask<TransferResult> ConnectAndRunSessionAsync(ITransferContext context, SshSessionTarget target, SshConnectPhaseLimit connectPhase)
     {
@@ -172,6 +181,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
             PoolScheme = context.Url.Scheme,
         };
         // curl 8.24.0 names the --key file as the connection is set up, before it connects (STD-511, BL-6914).
+        ReportPublicKeyFile(context);
         context.Events.ReportInfo(SshInfoLines.PrivateKeyFile(context.Ssh?.PrivateKeyPath ?? string.Empty));
         string loginKey = SshKeptSession.LoginKeyOf(context);
         ConnectResult connect = await ConnectServingAsync(connectTarget, loginKey, context.CancellationToken).ConfigureAwait(false);
@@ -522,7 +532,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
     // An upload is sent (ADR-0258); otherwise the file is downloaded (ADR-0225).
     private static async ValueTask<TransferResult> TransferOverScpAsync(ITransferContext context, SshTransport transport, Stream output, SshStateTrace trace) =>
         context.Upload is { } upload
-            ? await new ScpFileUpload(transport, context.Events) { Trace = trace, ConvertLineEndings = context.ConvertLineEndings }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken).ConfigureAwait(false)
+            ? await new ScpFileUpload(transport, context.Events) { Trace = trace, ConvertLineEndings = context.ConvertLineEndings || context.UseAscii }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken).ConfigureAwait(false)
             : await new ScpFileDownload(transport) { Trace = trace, NoBody = context.NoBody }.DownloadAsync(context.Url.AbsolutePath, output, context.Progress, context.CancellationToken, context.MaxFileSize).ConfigureAwait(false);
 
     // An upload is sent (ADR-0244); otherwise a path ending with a slash is listed and any
@@ -534,7 +544,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
         SftpQuoteCommands quotes = SftpQuoteCommands.From(context, OperatingSystem.IsWindows(), trace);
         if (context.Upload is { } upload)
         {
-            return await new SftpFileUpload(transport, context.Events) { Trace = trace, Sessions = sftp }.UploadAsync(urlPath, SftpUploadOptions.From(context), upload, context.Progress, context.CancellationToken, quotes).ConfigureAwait(false);
+            return await new SftpFileUpload(transport, context.Events) { Trace = trace, Sessions = sftp }.UploadAsync(urlPath, SftpUploadOptions.From(context, !OperatingSystem.IsWindows()), upload, context.Progress, context.CancellationToken, quotes).ConfigureAwait(false);
         }
 
         return SftpRemotePath.NamesDirectory(urlPath)

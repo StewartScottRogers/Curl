@@ -75,9 +75,10 @@ public sealed class SigningTimeTests
     [DataRow("not json")]
     [DataRow("{}")]
     [DataRow("[]")]
-    [DataRow("{\"spec\":{\"data\":{\"hash\":{\"algorithm\":\"sha512\",\"value\":\"00\"}},\"signature\":{}}}")]
-    [DataRow("{\"spec\":{\"data\":{\"hash\":{\"algorithm\":\"sha256\",\"value\":null}},\"signature\":{}}}")]
-    [DataRow("{\"spec\":{\"data\":{\"hash\":{\"algorithm\":\"sha256\",\"value\":\"zz\"}},\"signature\":{}}}")]
+    [DataRow("{\"apiVersion\":\"0.0.3\",\"kind\":\"hashedrekord\",\"spec\":{}}", DisplayName = "an unknown version")]
+    [DataRow("{\"apiVersion\":\"0.0.1\",\"kind\":\"hashedrekord\",\"spec\":{\"data\":{\"hash\":{\"algorithm\":\"sha512\",\"value\":\"00\"}},\"signature\":{}}}")]
+    [DataRow("{\"apiVersion\":\"0.0.1\",\"kind\":\"hashedrekord\",\"spec\":{\"data\":{\"hash\":{\"algorithm\":\"sha256\",\"value\":null}},\"signature\":{}}}")]
+    [DataRow("{\"apiVersion\":\"0.0.1\",\"kind\":\"hashedrekord\",\"spec\":{\"data\":{\"hash\":{\"algorithm\":\"sha256\",\"value\":\"zz\"}},\"signature\":{}}}")]
     public void FailureOf_ASignedEntryThatIsNoRecordOfASignature_Fails(string body)
     {
         using var certificate = fulcio.Issue(signer);
@@ -92,7 +93,7 @@ public sealed class SigningTimeTests
     {
         using var certificate = fulcio.Issue(signer);
         var bundle = Bundle(certificate);
-        var body = $$$$$"""{"spec":{"data":{"hash":{"algorithm":"sha256","value":"{{{{{Convert.ToHexString(bundle.Digest)}}}}}"}},"signature":{"content":"{{{{{Convert.ToBase64String(bundle.Signature)}}}}}","publicKey":{"content":"{{{{{publicKey}}}}}"}}}}""";
+        var body = $$$$$"""{"apiVersion":"0.0.1","kind":"hashedrekord","spec":{"data":{"hash":{"algorithm":"sha256","value":"{{{{{Convert.ToHexString(SHA256.HashData(Artifact))}}}}}"}},"signature":{"content":"{{{{{Convert.ToBase64String(bundle.Signature)}}}}}","publicKey":{"content":"{{{{{publicKey}}}}}"}}}}""";
 
         Assert.AreEqual(Unproven, Failure(bundle with { LogEntries = [Logged(Encoding.UTF8.GetBytes(body))] }));
     }
@@ -121,7 +122,7 @@ public sealed class SigningTimeTests
         using var certificate = fulcio.Issue(signer);
         var bundle = Bundle(certificate);
         var body = bundle.LogEntries.Single().CanonicalizedBody;
-        TransparencyLogEntry first = new(fulcio.LogId, 0, SigstoreFixture.IssuedAt.AddMinutes(5), body, fulcio.SignEntryTimestamp(body, "1790856300", "0"));
+        TransparencyLogEntry first = new(fulcio.LogId, 0, SigstoreFixture.IssuedAt.AddMinutes(5), body, fulcio.SignEntryTimestamp(body, "1790856300", "0"), fulcio.ProofOf(body));
 
         Assert.IsNull(Failure(bundle with { LogEntries = [first] }));
     }
@@ -131,11 +132,28 @@ public sealed class SigningTimeTests
     {
         using var certificate = fulcio.Issue(signer);
         var bundle = Bundle(certificate) with { LogEntries = [] };
-        var trusted = fulcio.TrustedRoot with { TimestampAuthorities = [authority.Trusted] };
+        var trusted = fulcio.TrustedRoot with { TransparencyLogs = [], TimestampAuthorities = [authority.Trusted] };
 
         Assert.IsNull(Failure(bundle with { TimestampResponses = [authority.Respond(bundle.Signature)] }, trusted));
         StringAssert.Contains(Failure(bundle with { TimestampResponses = [authority.Respond(bundle.Signature, new() { Time = SigstoreFixture.IssuedAt.AddDays(400) })] }, trusted), "when it was signed");
         Assert.AreEqual(Unproven, Failure(bundle with { TimestampResponses = [authority.Respond(bundle.Signature)] }), "no trusted authority");
+    }
+
+    [TestMethod]
+    public void FailureOf_ATimestampThatDoesNotVerifyBesideASignedEntryTimestamp_FailsWhenTheTrustedRootListsAnAuthority_SigstoreClientSpec4_2_1()
+    {
+        const string unverified = "the bundle's RFC 3161 timestamp is not one a trusted authority made over its signature";
+        using TimestampAuthorityFixture unknown = new();
+        using var certificate = fulcio.Issue(signer);
+        var bundle = Bundle(certificate);
+        var trusted = fulcio.TrustedRoot with { TimestampAuthorities = [authority.Trusted] };
+        var good = authority.Respond(bundle.Signature);
+
+        Assert.IsNull(Failure(bundle with { TimestampResponses = [good] }, trusted));
+        Assert.AreEqual(unverified, Failure(bundle with { TimestampResponses = [unknown.Respond(bundle.Signature, new() { WithCertificates = true })] }, trusted), "an unknown authority");
+        Assert.AreEqual(unverified, Failure(bundle with { TimestampResponses = [good, authority.Respond([1])] }, trusted), "over another signature, after a good one");
+        Assert.AreEqual(unverified, Failure(bundle with { TimestampResponses = [[1, 2, 3]] }, trusted), "no timestamp at all");
+        Assert.IsNull(Failure(bundle with { TimestampResponses = [unknown.Respond(bundle.Signature)] }), "a trusted root without an authority uses no timestamps");
     }
 
     [TestMethod]
@@ -161,7 +179,7 @@ public sealed class SigningTimeTests
         SigstoreBundle.Parse(Encoding.UTF8.GetBytes(fulcio.Bundle(certificate, Artifact, SigstoreFixture.Sign(signer, Artifact))))!;
 
     private TransparencyLogEntry Logged(byte[] body) =>
-        new(fulcio.LogId, 1, SigstoreFixture.IssuedAt.AddMinutes(5), body, fulcio.SignEntryTimestamp(body, "1790856300", "1"));
+        new(fulcio.LogId, 1, SigstoreFixture.IssuedAt.AddMinutes(5), body, fulcio.SignEntryTimestamp(body, "1790856300", "1"), fulcio.ProofOf(body));
 
     private SigstoreTrustedRoot TrustedRootWith(params TransparencyLogKey[] logs) => fulcio.TrustedRoot with { TransparencyLogs = logs };
 

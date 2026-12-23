@@ -35,6 +35,7 @@ option.
   `queryString` is the URL's query split on `&` and `=`, `+` read as a space and percent-decoded. A `-d` body is
   `postData` with its `Content-Type` and its text read as UTF-8; `headersSize` is -1 (unknown); `bodySize` is
   the `-d` body's length, else 0.
+- **Secrets.** Credential headers, cookies and credential fields of a form `postData` are written as `REDACTED` (ADR-1747).
 - **Response (§response, §content).** `status` is the response code; `statusText` is empty, as curl's report keeps
   no reason phrase; `httpVersion` is `HTTP/1.0`, `HTTP/1.1`, `HTTP/2` or `HTTP/3`, the names curl prints; headers
   are the final response's. `content` holds the body as curl's handler wrote it, before curl's output processing:

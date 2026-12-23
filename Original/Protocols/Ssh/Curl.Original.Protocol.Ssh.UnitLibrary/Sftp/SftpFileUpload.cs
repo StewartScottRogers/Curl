@@ -107,7 +107,7 @@ internal sealed class SftpFileUpload(SshTransport transport, ITransferEvents eve
                 Trace.Enter("SSH_SFTP_CLOSE");
                 result = await quotes.FinishAsync(session, handle, homeDirectory, result, cancellationToken).ConfigureAwait(false);
                 Trace.EndSftpDonePhase();
-                result = result with { Report = new TransferReport { UploadSize = result.BytesTransferred } };
+                result = result with { Report = new TransferReport { UploadSize = result.BytesTransferred, RequestSize = result.BytesTransferred } };
                 return SftpFileDownload.ReportingEntryPath(result, homeDirectory);
             },
             cancellationToken).ConfigureAwait(false);

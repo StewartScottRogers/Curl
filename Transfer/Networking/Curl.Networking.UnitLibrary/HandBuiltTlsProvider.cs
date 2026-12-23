@@ -510,8 +510,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             EchRetryConfigLines = EchRetryConfigsText.Grease(handshake.EchRetryConfigs),
             AlpnOfferReported = AlpnOfferReported(run),
         };
-        run.Events.ReportTlsHandshake(run.ReportedHandshake);
-        CertificateStatusText.Report(run.Events, handshake.CertificateStatus);
+        StapledCertificateStatus.ReportHandshake(run.Events, run.ReportedHandshake, handshake.CertificateStatus);
         return (handshake, null);
     }
 
@@ -519,8 +518,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private async ValueTask<ConnectResult> RefuseHandshakeAsync(HandshakeRun run, HandBuiltHandshake? handshake, Exception? thrown)
     {
         ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
-        run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
-        var failed = run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
+        var observed = run.Prepared.Verifier.Observed;
+        if (handshake is { Failure.CertificateStatusRejection: not null })
+        {
+            // The refused status ended the check before the pin was judged (ADR-1795).
+            observed = observed with { PinnedPublicKeyRefused = false };
+        }
+
+        observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
+        var failed = observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
         return _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, run.Prepared.Verifier.PeerCertificates);
     }
 
@@ -581,8 +587,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var loadedCaCertificates = LoadedCaCertificates(verifier, presented);
         var described = handshake is { Stream: not null }
             ? RefusedAfterHandshakeDescription(handshake, verifier, run.OfferedApplicationProtocols)
-            : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(NegotiatedChain(verifier, presented)), verifier, run.OfferedApplicationProtocols);
-        run.Events.ReportTlsHandshake(described with
+            : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(NegotiatedChain(verifier.RefusedInHandshake, handshake, presented)), verifier, run.OfferedApplicationProtocols);
+        var reported = described with
         {
             AlpnOfferReported = AlpnOfferReported(run),
             IsProxy = run.IsProxy,
@@ -591,12 +597,26 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             CaCertificateCount = loadedCaCertificates ? verifier.CaCertificateCount : 0,
             HostNameMismatched = verifier.Observed.HostNameMismatched,
             Failed = true,
-        });
+        };
+        StapledCertificateStatus.ReportHandshake(run.Events, reported, StatusJudgedBeforeFailure(handshake, verifier));
     }
 
-    // The chain a failed handshake reports as negotiated: none when the chain was refused inside the handshake (BL-6880).
-    private static ServerCertificateChain? NegotiatedChain(HandBuiltCertificateVerifier verifier, ServerCertificateChain? presented) =>
-        verifier.RefusedInHandshake ? null : presented;
+    // The stapled status a refused handshake got as far as: the one that refused it, or the good one before a refused pin.
+    private static OcspStapleOutcome? StatusJudgedBeforeFailure(HandBuiltHandshake? handshake, HandBuiltCertificateVerifier verifier) =>
+        handshake is null
+            ? null
+            : handshake.Failure!.CertificateStatusRejection ?? (verifier.Observed.PinnedPublicKeyRefused ? handshake.CertificateStatus : null);
+
+    /// <summary>
+    /// Gives the chain a failed handshake reports as negotiated: none when the chain was refused inside the handshake
+    /// (BL-6880), and none when the server's DHE prime was, for which curl prints no connection line either (BL-7075).
+    /// </summary>
+    /// <param name="refusedInHandshake">Whether the verifier refused the chain inside the handshake.</param>
+    /// <param name="handshake">How the handshake ended, or <see langword="null" /> when the transport failed.</param>
+    /// <param name="presented">The chain the server sent, or <see langword="null" /> for none.</param>
+    /// <returns><paramref name="presented" />, or <see langword="null" />.</returns>
+    internal static ServerCertificateChain? NegotiatedChain(bool refusedInHandshake, HandBuiltHandshake? handshake, ServerCertificateChain? presented) =>
+        refusedInHandshake || handshake is { Failure.DhePrimeTooSmall: true } ? null : presented;
 
     // A handshake the OpenSSL build completed and then refused: what it negotiated, and, when the chain did not verify,
     // only the certificates the server sent, since OpenSSL keeps a verified chain only for a chain that verified
@@ -849,7 +869,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <returns>The client certificate, or <see langword="null" /> when there is none or its key is of another kind.</returns>
     internal static TlsClientCertificate? ToTlsClientCertificate(X509Certificate2? certificate) =>
         certificate is not null && SigningKeyOf(certificate) is { } key
-            ? new TlsClientCertificate([certificate.RawData, .. FurtherCertificatesOf(certificate)], key)
+            ? new TlsClientCertificate([certificate.RawData, .. FurtherCertificatesOf(certificate)], key) { IsChainRefused = certificate is ClientCertificateWithChain { HasFurtherKeyBelowSecurityLevel: true } }
             : null;
 
     private static IReadOnlyList<byte[]> FurtherCertificatesOf(X509Certificate2 certificate) =>
@@ -986,7 +1006,6 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         run.Prepared.ClientCertificate?.Dispose();
         await run.Plaintext.DisposeAsync().ConfigureAwait(false);
         RethrowIfCancellation(thrown);
-        CertificateStatusText.Report(run.Events, failure?.CertificateStatusRejection);
         var echWasOffered = run.Prepared.Settings.EchConfigs is not null;
         ReportEchRejection(run, failure, echWasOffered);
         return TlsFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
@@ -1027,7 +1046,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return FailedBeforeHello(cipherFailure, events, messageTrace, targetHost);
         }
 
-        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild);
+        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild, OpenSslSecurityLevel.Of(_options));
         if (listFailure is not null)
         {
             return FailedBeforeHello(listFailure, events, messageTrace, targetHost);
@@ -1123,12 +1142,13 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             DefersCertificateStatusRejection = !_matchesSchannelBuild,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
+            MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
         };
         try
         {
             var (chainPolicy, anchorsBesideSystemStore, revocationLists) = verification.ReadTrustAnchors();
             return (new PreparedHandshake(
-                settings,
+                settings with { ClientCertificate = verification.WithIssuer(settings.ClientCertificate, chainPolicy, anchorsBesideSystemStore, OpenSslSecurityLevel.Of(_options)) },
                 clientCertificate.Owned,
                 new HandBuiltCertificateVerifier(verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost, UntrustedStapleClock) { DefersRejectionUntilHandshakeEnds = verification.JudgesCertificateAfterHandshake || !_matchesSchannelBuild, DefersStapleRefusal = !_matchesSchannelBuild, RefusesBrokenDigestSignatures = _matchesSchannelBuild }), null, null);
         }
@@ -1137,6 +1157,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return WithoutTrustAnchors(verification, exception, targetHost, settings, clientCertificate, sendsHelloBeforeTrustAnchors);
         }
     }
+
 
     // Trust anchors that could not be loaded: curl's OpenSSL build loads them only once its ClientHello is out, so its
     // handshake is prepared to send the hello and carries the failure (STD-451, BL-6710); any other fails here.
@@ -1190,11 +1211,29 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // curl's OpenSSL build judges the host name, the pin and the stapled status only after SSL_connect, so it holds
     // those refusals back, the staple's included, and keeps what the completed handshake negotiated (STD-401, BL-6710);
     // a chain that fails verification it refuses inside the handshake (STD-471, BL-6880, ADR-1661).
-    private HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake) =>
-        handshake.Failure is not null ? handshake
-            : verifier.DeferredRejection is { } rejected ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
-            : handshake.CertificateStatus is { IsGood: false } status ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificateStatusResponse, null) { CertificateStatusRejection = status })
-            : handshake;
+    // The pin comes last, after the stapled status (ADR-1795).
+    private HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake)
+    {
+        if (handshake.Failure is not null)
+        {
+            return handshake;
+        }
+
+        var judged = handshake.CertificateStatus is null || RefusedBeforeStatus(verifier)
+            ? handshake
+            : WithCertificateStatus(handshake, StapledCertificateStatus.Check(verifier, _options.Insecure, _timeProvider.GetUtcNow()));
+        return judged.Failure is null && verifier.DeferredRejection is { } rejected
+            ? RefusedAfterHandshake(judged, new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
+            : judged;
+    }
+
+    private static bool RefusedBeforeStatus(HandBuiltCertificateVerifier verifier) =>
+        verifier.DeferredRejection is not null && !verifier.Observed.PinnedPublicKeyRefused;
+
+    private HandBuiltHandshake WithCertificateStatus(HandBuiltHandshake handshake, OcspStapleOutcome status) =>
+        status.IsGood
+            ? handshake with { CertificateStatus = status }
+            : RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificateStatusResponse, null) { CertificateStatusRejection = status });
 
     private HandBuiltHandshake RefusedAfterHandshake(HandBuiltHandshake handshake, TlsHandshakeFailure failure) =>
         _matchesSchannelBuild ? HandBuiltHandshake.Failed(failure) : handshake with { Failure = failure };
@@ -1295,8 +1334,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     /// <summary>
     /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: never
-    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, and
-    /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, which OpenSSL
+    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, no suite below the
+    /// security level (BL-7075, ADR-1783), and
+    /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, or when no suite is, which OpenSSL
     /// refuses with <c>no ciphers available</c> and an <c>internal_error</c> alert before any
     /// ClientHello (measured with curl 8.18.0 and OpenSSL 3.5.5, STD-434, BL-6691).
     /// </summary>
@@ -1304,8 +1344,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <returns>The suites to offer, or the exit 35 failure.</returns>
     internal (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesOpenSslRefusesLocally(ushort[] offered)
     {
-        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256)];
-        return OffersTls13 && !kept.Any(Tls13RecordProtection.CanProtect)
+        var securityLevel = OpenSslSecurityLevel.Of(_options);
+        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256 && OfferedSecurityLevel.OfSuite(suite) >= securityLevel)];
+        var runs = OffersTls13 ? kept.Any(Tls13RecordProtection.CanProtect) : kept.Length > 0;
+        return !runs
             ? (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable))
             : (kept, null);
     }
@@ -1361,6 +1403,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         // --cert-status: ask for a stapled OCSP response and judge it on this clock.
         internal bool RequestOcspStatus { get; init; }
+
+        // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
+        internal int MinimumDhPrimeBits { get; init; }
 
         // The OpenSSL build judges the staple once the handshake is over (STD-401, BL-6710).
         internal bool DefersCertificateStatusRejection { get; init; }
@@ -1449,6 +1494,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             SessionToResume = Tls12ResumptionSession,
             ServerName = ServerName,
+            MinimumDhPrimeBits = MinimumDhPrimeBits,
             MinimumVersion = Tls12Minimum(options),
             MaximumVersion = Tls12Maximum(options),
             ClientHelloRecordVersion = Tls12RecordVersion(options),

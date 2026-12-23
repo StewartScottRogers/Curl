@@ -21,6 +21,10 @@ internal static class FtpTransferMessages
     /// </summary>
     internal const string DataConnectTimeout = "connect timeout";
 
+    /// <summary>curl 8.24.0's exit 28 message for a passive data connection <c>--connect-timeout</c> ended (measured, BL-7017).</summary>
+    internal static string DataConnectionTimeout(long milliseconds) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timeout after {milliseconds} ms");
+
     internal const string RangeNotDelivered = "Requested range was not delivered by the server";
 
     /// <summary>

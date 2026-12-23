@@ -178,4 +178,18 @@ public sealed class DnsQueryProtocolHandlerTests
 
     private static TransferContext ContextOf(string url, Stream output) =>
         new() { Url = CurlUrl.Parse(url), Output = output, TimeProvider = new ImmediateTimeProvider() };
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        var server = new ScriptedDnsServer((_, _) => [Answer], []);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("dns://192.0.2.53/example.com"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize, TimeProvider = new ImmediateTimeProvider() };
+
+        TransferResult result = await HandlerOver(server).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

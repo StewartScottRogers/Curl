@@ -17,7 +17,8 @@ public sealed partial class HttpProtocolHandler
     /// end-of-transfer <c>-v</c> line is reported once it is disposed (ADR-0050), after the
     /// final exchange reports the transfer done (ADR-0111). A connect
     /// that fails reports <c>closing connection #N</c> after the connector's own lines, as
-    /// curl 8.21.0 does for a failed resolve, a refused dial and a connect timeout (ADR-0105).
+    /// curl 8.21.0 does for a failed resolve, a refused dial and a connect timeout (ADR-0105); one the
+    /// connector refused before it opened anything (<see cref="ConnectResult.ConnectionNumber" /> -1) does not (ADR-1720).
     /// </remarks>
     /// <param name="plan">The request to send.</param>
     /// <param name="earlier">
@@ -40,7 +41,11 @@ public sealed partial class HttpProtocolHandler
         if (connect.Connection is not { } connection)
         {
             ReportRetryWhoseTunnelFailed(plan, connect, earlier, resentAfterConnectionDied);
-            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.Closing(connect.ConnectionNumber));
+            if (connect.ConnectionNumber >= 0)
+            {
+                plan.Context.Events.ReportInfo(HttpConnectionInfoLines.Closing(connect.ConnectionNumber));
+            }
+
             return FailedConnectResult(plan, connect, target);
         }
 
@@ -173,8 +178,7 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Fails <c>--http3-only</c> with a URL that is not <c>https://</c> before connecting: exit 3,
-    /// <c>HTTP/3 requested for non-HTTPS URL</c>, reported with <c>closing connection #-1</c>, as
-    /// curl.se's ngtcp2 build does (measured, ADR-0144).
+    /// <c>HTTP/3 requested for non-HTTPS URL</c>, as curl.se's ngtcp2 build does (measured, ADR-0144).
     /// </summary>
     private static TransferResult Http3NeedsHttps(HttpRequestPlan plan)
     {
@@ -184,12 +188,11 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Fails <c>--http3-only</c> with <paramref name="exitCode" /> and <paramref name="message" />
-    /// before connecting, reported with <c>closing connection #-1</c>, as curl.se's ngtcp2 build
-    /// does (measured, ADR-0144, ADR-0223; BL-867).
+    /// before connecting, with no <c>closing connection</c> line, as curl.se's 8.24.0 ngtcp2 build
+    /// does (measured, ADR-1720).
     /// </summary>
     private static TransferResult FailBeforeConnecting(HttpRequestPlan plan, CurlExitCode exitCode, string message)
     {
-        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.Closing(-1));
         return TransferResult.Failure(exitCode, message) with
         {
             Report = FailedConnectReport(plan, ConnectResult.Failed(exitCode, message)),

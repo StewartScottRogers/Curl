@@ -432,6 +432,20 @@ public sealed class TlsClientOptionsMappingTests
         Assert.AreEqual(Expect(new TlsClientOptions()), Map("--cert-status", Url));
     }
 
+    // curl's Windows build runs QUIC on LibreSSL, which checks what Schannel ignores over TCP (measured with curl 8.24.0, ADR-1795).
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ForQuic_VerifyStatus_RequiresTheStatusWhateverTheTcpSettingsSay(bool verifyStatus)
+    {
+        TlsClientOptions overTcp = new(CaCertificateFile: "roots.pem");
+
+        TlsClientOptions overQuic = TlsClientOptionsMapping.ForQuic(overTcp, new EasyTlsOptions { VerifyStatus = verifyStatus });
+
+        Diagnostics.Act("QUIC settings", overQuic);
+        Assert.AreEqual(overTcp with { RequireCertificateStatus = verifyStatus }, overQuic);
+    }
+
     [TestMethod]
     [DataRow(true, false, true)]
     [DataRow(true, true, false)]

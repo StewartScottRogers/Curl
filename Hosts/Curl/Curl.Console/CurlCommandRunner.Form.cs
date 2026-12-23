@@ -20,7 +20,7 @@ internal sealed partial class CurlCommandRunner
             standardInput)
         {
             SevenBitRefusalWaitsForSend = true,
-            DirectoryReadFailsAtSend = true,
+            ReadFailureWaitsForSend = true,
         };
 
     /// <summary>

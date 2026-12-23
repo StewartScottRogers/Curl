@@ -80,7 +80,42 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.SslCertProblem, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCertProblem, result.ExitCode);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Problem with the local SSL certificate", result.ErrorMessage);
         Assert.IsEmpty(opener.Opened);
+    }
+
+    [TestMethod]
+    [DataRow(false, CurlExitCode.SslCertProblem, DisplayName = "OpenSSL build: refused at security level 2, whatever --ciphers says")]
+    [DataRow(true, CurlExitCode.Ok, DisplayName = "Windows build, whose QUIC runs on LibreSSL: accepted")]
+    public async Task ConnectMultiplexedAsync_WithA1024BitCert_IsRefusedByTheOpenSslBuildAlone(bool matchesSchannelBuild, CurlExitCode expected)
+    {
+        // curl 8.24.0 --http3-only --cert r1024.pem --ciphers DEFAULT@SECLEVEL=0 (OpenSSL 4.1.1): exit 58 with these -v lines (ADR-1734).
+        using var key = System.Security.Cryptography.RSA.Create(1024);
+        using var certificate = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=weak", key, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        var file = WriteFile("weak.pem", certificate.ExportCertificatePem() + "\n" + key.ExportPkcs8PrivateKeyPem());
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var events = new RecordingTransferEvents();
+        var options = new TlsClientOptions(Insecure: true, ClientCertificate: file, Ciphers: "DEFAULT@SECLEVEL=0");
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild), Target(events), writesErrorMessage: false);
+
+        ActEvents(events);
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        if (result.Connection is { } connection)
+        {
+            await connection.DisposeAsync();
+            return;
+        }
+
+        CollectionAssert.IsSubsetOf(
+            new[]
+            {
+                $"could not load PEM client certificate from {file}, OpenSSL error error:0A00018F:SSL routines::ee key too small, (no key found, wrong passphrase, or wrong file format?)",
+                "QUIC connect to 127.0.0.1 port 443 failed: Problem with the local SSL certificate",
+                "Failed to connect to quic.test:443 after 0 ms: Problem with the local SSL certificate",
+            },
+            events.Info);
     }
 
     [TestMethod]

@@ -22,7 +22,7 @@ The outside fitness review of 2026-12-18 found two small differences from curl 8
 
 ## Decision
 
-- `IDataFileReader.OpensAsUnreadableDirectory` (false on Windows, `Directory.Exists` elsewhere) now also answers the
+- `IDataFileReader.OpensButCannotBeRead` (false on Windows, `Directory.Exists` elsewhere) now also answers the
   config reader (`ConfigFileApplier.ApplyFile`: an empty file), the header reader (`ReadAtFile` with its
   read-unreadable-as-empty flag, renamed `readsUnreadableInputAsEmpty`: no header added) and `--variable` (the two-line refusal).
 - `TcpConnector` ends a resolve its connect limit cancelled, when its resolver is a `DohDnsResolver` and the limit is

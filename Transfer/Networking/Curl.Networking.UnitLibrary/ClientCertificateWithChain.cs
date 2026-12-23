@@ -14,4 +14,10 @@ internal class ClientCertificateWithChain(X509Certificate2 certificate, IReadOnl
 {
     /// <summary>The DER certificates sent after the client's own, in the order they are sent; empty when the file held none.</summary>
     public IReadOnlyList<byte[]> FurtherCertificates { get; } = furtherCertificates;
+
+    /// <summary>
+    /// Whether a further certificate's key is below OpenSSL's security level, which fails the handshake once the server asks
+    /// for the certificate (a PKCS#12 file's, measured with curl 8.24.0, ADR-1734).
+    /// </summary>
+    public bool HasFurtherKeyBelowSecurityLevel { get; init; }
 }

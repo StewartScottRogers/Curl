@@ -156,6 +156,30 @@ public sealed class Http2ContinueWaitStatusTests
     }
 
     [TestMethod]
+    [DataRow(true, DisplayName = "the 417's head ends the stream")]
+    [DataRow(false, DisplayName = "DATA ends the 417's stream")]
+    public async Task ExecuteAsync_A417DuringTheWaitWithNoContentLength_SendsTheRequestAgainOnANewStream(bool endsAtHead)
+    {
+        // curl 8.24.0 --http2-prior-knowledge -H "Expect: 100-continue" -d abc resends on stream 3 and
+        // counts a redirect; a stream needs no Content-Length for its connection to stay open (BL-7012).
+        byte[] refusal = endsAtHead
+            ? Response(Headers("417", endsStream: true))
+            : Response(Headers("417", endsStream: false), Data("no"));
+        byte[] answer = Response(Headers("100", endsStream: false, 3), Headers("200", endsStream: false, 3), Data("ok\n", streamId: 3))[SettingsFrameLength..];
+        // The HEADERS frame, END_HEADERS alone, that opens stream 3.
+        StagedConnection connection = new([(_ => true, refusal), (written => written.AsSpan().IndexOf(new byte[] { 1, 4, 0, 0, 0, 3 }) >= 0, answer)]);
+        RecordingTransferEvents events = new();
+
+        TransferResult result = await StartAsync(connection, events, new FakeTimeProvider(DateTimeOffset.UnixEpoch), followsRedirects: false);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(200, result.Report!.ResponseCode);
+        Assert.AreEqual(1, result.Report.RedirectCount);
+        CollectionAssert.AreEqual(new[] { 1, 3 }, (await FramesSentAsync(connection.Written)).Where(frame => frame.Type == Http2FrameType.Headers).Select(frame => frame.StreamId).ToArray());
+        AssertInOrder(events.Events, "* Got HTTP failure 417 while waiting for a 100", "* Ignoring the response-body", "< HTTP/2 200 \r\n");
+    }
+
+    [TestMethod]
     [DataRow(true, DisplayName = "the response ends at its head")]
     [DataRow(false, DisplayName = "the response ends with DATA")]
     public async Task ExecuteAsync_AStoppedUpload_ResetsItsStreamWithStreamClosedOnce(bool endsAtHead)
@@ -272,11 +296,14 @@ public sealed class Http2ContinueWaitStatusTests
         CollectionAssert.AreEqual(positions.Order().ToArray(), positions, all);
     }
 
-    private static Func<HpackEncoder, Http2Frame> Headers(string status, bool endsStream, params HeaderField[] fields) =>
-        server => Http2FrameFactory.CreateHeaders(1, server.Encode([new(":status", status), .. fields]), isEndStream: endsStream, isEndHeaders: true);
+    private static Func<HpackEncoder, Http2Frame> Headers(string status, bool endsStream, int streamId, params HeaderField[] fields) =>
+        server => Http2FrameFactory.CreateHeaders(streamId, server.Encode([new(":status", status), .. fields]), isEndStream: endsStream, isEndHeaders: true);
 
-    private static Func<HpackEncoder, Http2Frame> Data(string text) =>
-        _ => Http2FrameFactory.CreateData(1, Encoding.Latin1.GetBytes(text), isEndStream: true);
+    private static Func<HpackEncoder, Http2Frame> Headers(string status, bool endsStream, params HeaderField[] fields) =>
+        Headers(status, endsStream, 1, fields);
+
+    private static Func<HpackEncoder, Http2Frame> Data(string text, int streamId = 1) =>
+        _ => Http2FrameFactory.CreateData(streamId, Encoding.Latin1.GetBytes(text), isEndStream: true);
 
     private static byte[] Response(params Func<HpackEncoder, Http2Frame>[] frames)
     {

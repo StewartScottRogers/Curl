@@ -43,7 +43,7 @@ internal sealed partial class CurlCommandRunner
             return (await RefuseQueryOnIpfsUrlAsync(options, transfer).ConfigureAwait(false), transfer.Url, string.Empty);
         }
 
-        if (!TryRewriteIpfsUrl(options, transfer.Url, out string givenUrl, out IpfsGatewayFailure? ipfsFailure))
+        if (!TryRewriteIpfsUrl(options, transfer.Url, transfer.UploadFile, out string givenUrl, out IpfsGatewayFailure? ipfsFailure))
         {
             return (await ReportIpfsGatewayFailureAsync(options, transfer, ipfsFailure).ConfigureAwait(false), givenUrl, string.Empty);
         }

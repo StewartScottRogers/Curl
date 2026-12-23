@@ -119,6 +119,24 @@ public sealed class HandBuiltHandshakeMessageTraceTests
         Assert.IsFalse(trace.ReportedAlpnOffer);
     }
 
+    // BL-7070: a renegotiation's messages come after the held ones, and its server change_cipher_spec is not traced either.
+    [TestMethod]
+    [DataRow((int)SslProtocols.Tls12, 1)]
+    [DataRow((int)SslProtocols.Tls13, 2)]
+    public void Observe_ServerChangeCipherSpecAfterReportHeld_ReportsItOnlyFromTls13(int negotiated, int expectedMessages)
+    {
+        var events = new RecordingTransferEvents();
+        var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304);
+        trace.ReportHeld((SslProtocols)negotiated);
+
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.ChangeCipherSpec, [1]);
+        trace.Observe(TlsTrafficDirection.Write, Tls.TlsContentType.ChangeCipherSpec, [1]);
+
+        Diagnostics.Act("messages", events.TlsMessages.Count);
+        Assert.HasCount(expectedMessages, events.TlsMessages);
+        Assert.IsTrue(events.TlsMessages[^1].Sent);
+    }
+
     // STD-401 (d): curl 8.18.0's OpenSSL build traces no change_cipher_spec the server sends below TLS 1.3.
     [TestMethod]
     [DataRow((int)SslProtocols.Tls12, 1)]

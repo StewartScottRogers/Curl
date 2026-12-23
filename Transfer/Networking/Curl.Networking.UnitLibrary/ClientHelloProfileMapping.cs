@@ -48,7 +48,11 @@ internal static class ClientHelloProfileMapping
         return [.. candidates.Where(extension => profile.Tls12ExtensionOrder.Contains(extension.Type))];
     }
 
-    private static IReadOnlyList<TlsExtensionType> WithStatusRequest(IReadOnlyList<TlsExtensionType> order, bool requestOcspStatus) =>
+    /// <summary>Returns the order with <c>status_request</c> after <c>supported_groups</c> when a stapled response is asked for and the order does not list it.</summary>
+    /// <param name="order">The extension order.</param>
+    /// <param name="requestOcspStatus">Whether <c>--cert-status</c> is on.</param>
+    /// <returns>The extension order.</returns>
+    internal static IReadOnlyList<TlsExtensionType> WithStatusRequest(IReadOnlyList<TlsExtensionType> order, bool requestOcspStatus) =>
         requestOcspStatus ? InsertAfter(order, TlsExtensionType.SupportedGroups, TlsExtensionType.StatusRequest) : order;
 
     // The order with the type inserted after the anchor, unless the order already lists it.

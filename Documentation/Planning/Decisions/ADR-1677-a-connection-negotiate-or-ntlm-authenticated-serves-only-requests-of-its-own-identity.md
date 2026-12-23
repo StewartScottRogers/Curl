@@ -55,3 +55,5 @@ whatever their scheme; after a proxy's NTLM, `--proxy-basic` with the same `-U` 
   8.24.0 sends no Negotiate token beside an `-H Authorization`; Curl sends both, so it marks the connection.
 - curl 8.24.0 also opens a new connection when `--delegation` differs, for requests without credentials
   too. That is a comparison of configuration, not of identity, and is not done here.
+
+Amended by ADR-1757 (BL-7076): the last two points are done.

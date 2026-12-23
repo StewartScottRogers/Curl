@@ -13,6 +13,8 @@ public sealed class FitnessExt238Tests
 {
     private const string RelayUrl = "http://relay.example:8080/ohttp";
 
+    private const string KeysUrl = "https://keys.example/k";
+
     private static readonly ProxyEndpoint TargetProxy = new(ProxyKind.Http, "target-proxy.example", 1, null);
     private static readonly ProxyEndpoint RelayProxy = new(ProxyKind.Http, "relay-proxy.example", 2, null);
     private static readonly ProxyEndpoint KeysProxy = new(ProxyKind.Socks5, "keys-proxy.example", 3, null);
@@ -23,7 +25,7 @@ public sealed class FitnessExt238Tests
     [TestMethod]
     public async Task ExecuteAsync_ProxiesSelectedPerUrl_SendsEachRequestThroughTheProxyOfItsOwnUrl()
     {
-        TransferResult result = await ExecuteAsync("https://keys.example/k", SelectPerHost);
+        TransferResult result = await ExecuteAsync(KeysUrl, SelectPerHost);
 
         Assert.IsTrue(result.IsSuccess);
         CollectionAssert.AreEqual(new[] { new Uri("https://keys.example/"), new Uri("http://relay.example:8080/") }, asked);
@@ -32,18 +34,9 @@ public sealed class FitnessExt238Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_WellKnownGateway_IsAskedForByTheTargetsUrl()
-    {
-        await ExecuteAsync(null, SelectPerHost);
-
-        Assert.AreEqual(new Uri("https://target.example/"), asked[0]);
-        AssertRoute(TargetProxy, servers.Sent[0]);
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_RelayExemptFromTheProxy_ConnectsToItDirectlyAlthoughTheTargetHasOne()
     {
-        TransferResult result = await ExecuteAsync(null, EndpointProxySelection.Always(null));
+        TransferResult result = await ExecuteAsync(KeysUrl, EndpointProxySelection.Always(null));
 
         Assert.IsTrue(result.IsSuccess);
         AssertRoute(null, servers.Sent[1]);
@@ -52,7 +45,7 @@ public sealed class FitnessExt238Tests
     [TestMethod]
     public async Task ExecuteAsync_TargetHasAnAlternativeService_IsNotFollowedForTheRelay()
     {
-        await ExecuteAsync(null, SelectPerHost);
+        await ExecuteAsync(KeysUrl, SelectPerHost);
 
         Assert.IsNull(servers.Sent[1].Http!.AltSvcRoute);
     }
@@ -99,7 +92,7 @@ public sealed class FitnessExt238Tests
     [TestMethod]
     public async Task ExecuteAsync_HostGivesNoServices_KeepsTheTransfersProxy()
     {
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(Context(), servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), servers.Invoke);
 
         AssertRoute(TargetProxy, servers.Sent[1]);
     }
@@ -125,7 +118,7 @@ public sealed class FitnessExt238Tests
     private static TransferHookServices Services(EndpointProxySelector selectProxy) =>
         new(new UnusedNetwork(), new UnusedNetwork()) { EndpointProxySelector = selectProxy };
 
-    private async Task<TransferResult> ExecuteAsync(string? keys, EndpointProxySelector selectProxy) =>
+    private async Task<TransferResult> ExecuteAsync(string keys, EndpointProxySelector selectProxy) =>
         await new ObliviousHttpTransferHook(RelayUrl, keys).ExecuteAsync(Context(), Services(selectProxy), servers.Invoke);
 
     private bool SelectPerHost(Uri endpoint, out ProxyEndpoint? proxy, [NotNullWhen(false)] out TransferResult? failure)

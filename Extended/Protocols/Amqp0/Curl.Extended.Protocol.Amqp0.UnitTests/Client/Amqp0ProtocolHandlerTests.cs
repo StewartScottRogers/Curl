@@ -550,6 +550,27 @@ public sealed class Amqp0ProtocolHandlerTests
         Assert.AreEqual("abc", output.Declared);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_OutputLosesTheBodyWithoutFailingTheWrite_RejectsWithRequeueAndDoesNotAcknowledge_Ext217()
+    {
+        ScriptedAmqp0Connection connection = new(
+            [.. Handshake(0, 0), .. Frame(new Amqp0BasicGetOk(9, false, string.Empty, "q", 0), 1),
+             .. Amqp0Content.ToFrames(1, 60, Amqp0BasicProperties.None, "abc"u8.ToArray(), 0).SelectMany(frame => frame.ToBytes())]);
+
+        TransferResult result = await ExecuteAsync(connection, "amqp://broker/v/q", new BufferingLosingStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual(new Amqp0BasicReject(9, Requeue: true), Method(connection.Writes[7], 1));
+        Assert.IsFalse(connection.Writes.Any(write => write.Length > 8 && write[0] == 1 && Amqp0MethodReader.Read(Frames(write)[0]) is Amqp0BasicAck));
+    }
+
+    /// <summary>A buffered output that loses its bytes: writes and ordinary flushes succeed, only a confirming flush fails.</summary>
+    private sealed class BufferingLosingStream : MemoryStream
+    {
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            OutputDeliveryConfirmation.IsRequested ? Task.FromException(new IOException("lost")) : Task.CompletedTask;
+    }
+
     /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
     private sealed class DeclaredOutputStream : MemoryStream
     {
@@ -564,5 +585,22 @@ public sealed class Amqp0ProtocolHandlerTests
 
             return Task.CompletedTask;
         }
+    }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        ScriptedAmqp0Connection connection = new(
+            [.. Handshake(0, 0), .. Frame(new Amqp0BasicGetOk(1, false, string.Empty, "q", 0), 1),
+             .. Amqp0Content.ToFrames(1, 60, Amqp0BasicProperties.None, "0123456789"u8.ToArray(), 0).SelectMany(frame => frame.ToBytes()), .. Closes()]);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("amqp://broker//q"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new Amqp0ProtocolHandler(new ScriptedAmqp0Connector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
     }
 }

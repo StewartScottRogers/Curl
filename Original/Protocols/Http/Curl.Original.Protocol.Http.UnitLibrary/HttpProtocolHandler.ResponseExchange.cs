@@ -95,7 +95,7 @@ public sealed partial class HttpProtocolHandler
 
             ReportNtlmConnectionClosure(plan, actedOn);
             fail = FailModeOf(plan, retry, actedOn);
-            ThrowIfFailingBeforeBody(fail, actedOn);
+            ThrowIfFailingBeforeBody(fail, actedOn, headReader.EndedAtEmptyLine);
             bool discardsBody = DiscardsBody(options, retry, actedOn, exchange.RedirectUrl);
             ReportAuthRetryRewind(plan, actedOn, retry, responseConnection);
             SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection);

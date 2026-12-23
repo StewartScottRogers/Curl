@@ -1,5 +1,6 @@
 using Curl.Extended.Protocol.AzureStorage.Http;
 using Curl.Extended.Protocol.AzureStorage.Requests;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.AzureStorage.Client;
@@ -30,29 +31,34 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
         }
 
         AzureStorageHttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
-        WriteCountingStream output = new(context.Output);
+        WriteCountingStream counted = new(context.Output);
+        return await WholeResultTransfer.RunWithinMaxFileSizeAsync(context, counted, output => TransferAndReportAsync(context, output, counted, headReporter), failure => failure with { Report = headReporter.ReportWith(counted.BytesWritten) });
+    }
+
+    private async ValueTask<TransferResult> TransferAndReportAsync(ITransferContext context, Stream output, WriteCountingStream counted, AzureStorageHttpHeadReporter headReporter)
+    {
         try
         {
             AzureStorageEndpoint endpoint = AzureStorageUrlMapping.Map(new Uri(context.Url.OriginalString));
             AzureStorageClient.RefuseNonUtf8(endpoint);
             headReporter.ReportServer(endpoint.Host, endpoint.Port);
             AzureStorageCredential credential = AzureStorageCredential.Choose(context.Http?.BearerToken, environment, context.Credentials);
-            AzureStorageClient client = new(connector, context, new AzureStorageRequestAuthorizer(context.TimeProvider), credential, headReporter);
+            AzureStorageClient client = new(new SslRequiredConnector(connector, context), context, new AzureStorageRequestAuthorizer(context.TimeProvider), credential, headReporter);
             context.Progress.ReportTransferStarted();
             long downloaded = await TransferAsync(context, client, endpoint, output);
             return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
         }
         catch (AzureStorageRequestException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
         catch (AzureStorageTransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
         catch (AzureStorageHttpException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
     }
 

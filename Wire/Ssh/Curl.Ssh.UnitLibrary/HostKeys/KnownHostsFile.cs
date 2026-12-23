@@ -99,7 +99,7 @@ internal sealed class KnownHostsFile
 
         await using (content.ConfigureAwait(false))
         {
-            using StreamReader reader = new(content, Encoding.UTF8);
+            using StreamReader reader = new(content, Utf8WithoutMark, detectEncodingFromByteOrderMarks: false);
             return Parse(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false));
         }
     }

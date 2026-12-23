@@ -15,8 +15,8 @@ namespace Curl.Extension.ObliviousHttp.Relay;
 /// each reached through the proxy their own URL selects, not the target's, and never directly when it cannot be used (ADR-1702).
 /// </summary>
 /// <param name="relay">The relay resource's URL, as <c>--ohttp-relay</c> gave it.</param>
-/// <param name="keys">The key configuration's file or URL, as <c>--ohttp-keys</c> gave it, or <see langword="null" /> for the target's well-known gateway.</param>
-internal sealed class ObliviousHttpTransferHook(string relay, string? keys) : ITransferHook
+/// <param name="keys">The key configuration's file or URL, as <c>--ohttp-keys</c> gave it.</param>
+internal sealed class ObliviousHttpTransferHook(string relay, string keys) : ITransferHook
 {
     public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next) =>
         ExecuteAsync(context, EndpointProxySelection.Always(context.Proxy), next);

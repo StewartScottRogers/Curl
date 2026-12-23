@@ -32,6 +32,13 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// <summary>The abort delay's timer on the run's clock, started by the first failure that ends a <c>--fail-early</c> run.</summary>
     private ITimer? abortTimer;
 
+    // Keeps the abort timer's callback, when it runs during or after the run's end, from cancelling the disposed abort,
+    // which would end the process (BL-7143). Held while cancelling: a continuation run inline may end the run on the same
+    // thread, which Lock allows, and EndAsync holds it only to set the flag, so nothing waits on another thread for it.
+    private readonly Lock abortGate = new();
+
+    private bool isAbortDisposed;
+
     /// <summary>Cancelled at once by the first failure under <c>--fail-early</c>, so no waiting transfer starts.</summary>
     private readonly CancellationTokenSource stopStarts = new();
 
@@ -555,7 +562,7 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         }
 
         stopStarts.Cancel();
-        abortTimer = (timeProvider ?? TimeProvider.System).CreateTimer(_ => abort.Cancel(), null, AbortDelay, Timeout.InfiniteTimeSpan);
+        abortTimer = (timeProvider ?? TimeProvider.System).CreateTimer(_ => AbortUnlessEnded(), null, AbortDelay, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>
@@ -622,8 +629,25 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         }
 
         await CloseDispatchesAsync().ConfigureAwait(false);
+        lock (abortGate)
+        {
+            isAbortDisposed = true;
+        }
+
         abortTimer?.Dispose();
         abort.Dispose();
+    }
+
+    /// <summary>Cancels the run's <c>--fail-early</c> abort unless <see cref="EndAsync" /> has already disposed it.</summary>
+    private void AbortUnlessEnded()
+    {
+        lock (abortGate)
+        {
+            if (!isAbortDisposed)
+            {
+                abort.Cancel();
+            }
+        }
     }
 
     /// <summary>Writes the aborted reports still held, then the deferred ones, each in command-line order.</summary>

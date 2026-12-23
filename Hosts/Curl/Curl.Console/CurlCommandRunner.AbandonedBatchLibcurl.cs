@@ -45,7 +45,7 @@ internal sealed partial class CurlCommandRunner
             return;
         }
 
-        _ = TryRewriteIpfsUrl(options, transfer.Url, out string givenUrl, out _);
+        _ = TryRewriteIpfsUrl(options, transfer.Url, transfer.UploadFile, out string givenUrl, out _);
         LibcurlTransfer entry = new(options, givenUrl)
         {
             UploadFile = transfer.UploadFile,

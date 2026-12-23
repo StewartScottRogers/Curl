@@ -280,11 +280,11 @@ internal static class ConnectTunnelVerboseLines
     }
 
     /// <summary>
-    /// Whether a reply draws the <c>&lt;scheme&gt; authentication problem, ignoring.</c> line
-    /// <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool, Action?)" />
-    /// writes: a <c>407</c> to a CONNECT that sent <paramref name="authorization" /> with a
-    /// scheme curl gives up on, whose <c>Proxy-Authenticate</c> offers that scheme (curl's
-    /// <c>authproblem</c>, STD-227).
+    /// Whether an unanswered reply draws curl's <c>authproblem</c>, the <c>&lt;scheme&gt; authentication problem,
+    /// ignoring.</c> line (STD-227): a <c>407</c> to a CONNECT that sent <paramref name="authorization" /> with Basic or
+    /// Digest and whose <c>Proxy-Authenticate</c> offers that scheme, whose line
+    /// <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool, Action?)" /> writes; or one that
+    /// sent NTLM and is offered a bare <c>NTLM</c>, whose line the authenticator writes (ADR-1718).
     /// </summary>
     /// <param name="statusCode">The reply's status code.</param>
     /// <param name="proxyAuthenticate">The reply's <c>Proxy-Authenticate</c> values.</param>
@@ -292,8 +292,17 @@ internal static class ConnectTunnelVerboseLines
     /// <returns><see langword="true" /> when the problem line is drawn.</returns>
     internal static bool DrawsAuthenticationProblem(int statusCode, IReadOnlyList<string> proxyAuthenticate, string? authorization) =>
         statusCode == 407
-            && RefusedScheme(authorization, DigestStaleChallenge.IsOfferedIn(proxyAuthenticate)) is { } scheme
+            && (OffersRefusedScheme(proxyAuthenticate, authorization) || RefusesSentNtlm(proxyAuthenticate, authorization));
+
+    private static bool OffersRefusedScheme(IReadOnlyList<string> proxyAuthenticate, string? authorization) =>
+        RefusedScheme(authorization, DigestStaleChallenge.IsOfferedIn(proxyAuthenticate)) is { } scheme
             && proxyAuthenticate.Any(value => value.Split(',').Any(challenge => Offers(challenge.Trim(), scheme)));
+
+    // A bare NTLM challenge, one with no Type 2 message, to a CONNECT that sent an NTLM value.
+    private static bool RefusesSentNtlm(IReadOnlyList<string> proxyAuthenticate, string? authorization) =>
+        authorization is not null
+            && SchemeOf(authorization) == "NTLM"
+            && proxyAuthenticate.Any(value => value.Split(',').Any(challenge => challenge.Trim().Equals("NTLM", StringComparison.OrdinalIgnoreCase)));
 
     private static void ReportProblemLines(ITransferEvents events, string line, string scheme)
     {

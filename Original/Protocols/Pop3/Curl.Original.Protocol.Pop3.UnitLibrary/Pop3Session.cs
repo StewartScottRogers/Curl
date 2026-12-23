@@ -40,7 +40,8 @@ namespace Curl.Original.Protocol.Pop3;
 /// is exit 100; a line holding a NUL byte is exit 8 <c>NUL byte in server response line</c>,
 /// the line itself not reported (BL-1120); a command that cannot be written is exit 55
 /// (<see cref="Pop3SendFailedException" />, BL-1252).</item>
-/// <item>No failure above sends <c>QUIT</c>. Once the session is open, the response to
+/// <item>Once the session is open, a server response timeout, a line that is too long and a NUL byte still
+/// send <c>QUIT</c> (STD-587); before that, and when the server closes, no failure above does. The response to
 /// <c>QUIT</c> is read and whatever it says is ignored, as curl ignores it, and a <c>QUIT</c>
 /// that cannot be sent is ignored too.</item>
 /// </list>
@@ -61,8 +62,8 @@ internal sealed class Pop3Session(
     private IConnection? securedConnection;
 
     /// <summary>
-    /// Whether the server closed the connection before the body's terminator, after which
-    /// curl sends no <c>QUIT</c>.
+    /// Whether the body ended before its terminator was dealt with - the server closed or reset the
+    /// connection, or the output refused a piece - after which curl sends no <c>QUIT</c>.
     /// </summary>
     private bool bodyCutOff;
 
@@ -111,7 +112,7 @@ internal sealed class Pop3Session(
     /// </returns>
     public async ValueTask<TransferResult> RunAsync()
     {
-        if (Pop3LoginOptions.Read(context.Mail?.LoginOptions ?? context.Url.Options) is not { } loginOptions)
+        if (Pop3LoginOptions.Read(context.Mail?.LoginOptions ?? context.Url.DecodedOptions) is not { } loginOptions)
         {
             return TransferResult.Failure(CurlExitCode.UrlMalformat, Pop3SessionMessages.UrlMalformed);
         }
@@ -148,16 +149,16 @@ internal sealed class Pop3Session(
         }
         catch (ServerResponseTimeoutException timedOut)
         {
-            // curl's pingpong timeout: no QUIT (STD-439).
-            return (TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message), false);
+            // curl's pingpong timeout (STD-439).
+            return (await FailAndQuitWhenOpenAsync(CurlExitCode.OperationTimedOut, timedOut.Message).ConfigureAwait(false), false);
         }
         catch (InvalidDataException)
         {
-            return (TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge), false);
+            return (await FailAndQuitWhenOpenAsync(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge).ConfigureAwait(false), false);
         }
         catch (Pop3NulByteInLineException)
         {
-            return (await FailNulByteInLineAsync().ConfigureAwait(false), false);
+            return (await FailAndQuitWhenOpenAsync(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine).ConfigureAwait(false), false);
         }
         catch (Pop3SendFailedException failure)
         {
@@ -170,15 +171,18 @@ internal sealed class Pop3Session(
         }
     }
 
-    private async ValueTask<TransferResult> FailNulByteInLineAsync()
+    /// <summary>
+    /// The failure, after <c>QUIT</c> when the session is open: curl 8.24.0 still says goodbye after a NUL byte
+    /// (STD-415), a response line that is too long and the server response timeout (STD-587), but not during the opening.
+    /// </summary>
+    private async ValueTask<TransferResult> FailAndQuitWhenOpenAsync(CurlExitCode exitCode, string message)
     {
         if (IsOpen)
         {
-            // A NUL byte once the session is open still ends with QUIT, as curl 8.23.0 does (STD-415).
             await QuitAsync().ConfigureAwait(false);
         }
 
-        return TransferResult.Failure(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine);
+        return TransferResult.Failure(exitCode, message);
     }
 
     private TransferResult FailSaslAuthentication(SaslAuthenticationFailedException failure)
@@ -336,9 +340,9 @@ internal sealed class Pop3Session(
     /// reset does, ends it with exit 56 and no <c>QUIT</c> (STD-412). Each piece the decoder lets
     /// go of is reported as data received just before it is written, as curl's
     /// <c>--trace</c> shows it (BL-552). A piece that runs past <c>--max-filesize</c> ends the
-    /// body with exit 63 (<see cref="WritePiecesAsync" />).
+    /// body with exit 63, and one the output refuses with exit 23 (<see cref="WritePiecesAsync" />).
     /// </summary>
-    /// <returns>A success carrying how many body bytes were written, or exit 63.</returns>
+    /// <returns>A success carrying how many body bytes were written, exit 63 or exit 23.</returns>
     private async ValueTask<TransferResult> ReceiveBodyAsync()
     {
         context.Progress.ReportTransferStarted();
@@ -368,12 +372,12 @@ internal sealed class Pop3Session(
             }
 
             ended = decoder.Decode(chunk.Span, pieces);
-            bool withinLimit = await WritePiecesAsync(pieces).ConfigureAwait(false);
+            TransferResult? stopped = await WritePiecesAsync(pieces).ConfigureAwait(false);
             pieces.Clear();
             context.Progress.ReportDownloaded(written, null);
-            if (!withinLimit)
+            if (stopped is not null)
             {
-                return TransferResult.Failure(CurlExitCode.FilesizeExceeded, Pop3SessionMessages.MaxFileSizeExceeded(maxFileSize!.Value, written), written);
+                return stopped;
             }
         }
 
@@ -385,25 +389,36 @@ internal sealed class Pop3Session(
     /// Reports and writes each piece, cutting the one that runs past <c>--max-filesize</c> to
     /// the bytes left under it and stopping there, as curl 8.21.0's <c>cw_download_write</c>
     /// does: the whole piece is still reported as received, and a body exactly at the limit
-    /// is not cut (BL-1291).
+    /// is not cut (BL-1291). A piece the output refuses, as when <c>-o</c> names a file that cannot
+    /// be created, is exit 23 and sends no <c>QUIT</c>, as curl 8.24.0 does (STD-547).
     /// </summary>
-    /// <returns><see langword="false" /> when a piece was cut.</returns>
-    private async ValueTask<bool> WritePiecesAsync(Pop3BodyPieces pieces)
+    /// <returns><see langword="null" /> to read on, or the exit 63 or exit 23 failure.</returns>
+    private async ValueTask<TransferResult?> WritePiecesAsync(Pop3BodyPieces pieces)
     {
         for (int index = 0; index < pieces.Count; index++)
         {
             ReadOnlyMemory<byte> piece = pieces[index];
             context.Events.ReportDataReceived(piece.Span);
             int allowed = maxFileSize is { } max ? (int)Math.Min(piece.Length, max - written) : piece.Length;
-            await context.Output.WriteAsync(piece[..allowed], context.CancellationToken).ConfigureAwait(false);
+            try
+            {
+                await context.Output.WriteAsync(piece[..allowed], context.CancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException exception)
+            {
+                bodyCutOff = true;
+                int accepted = exception is OutputWriteFailedException failed ? failed.BytesAccepted : 0;
+                return TransferResult.Failure(CurlExitCode.WriteError, Pop3SessionMessages.OutputWriteFailed(allowed, accepted), written);
+            }
+
             written += allowed;
             if (allowed < piece.Length)
             {
-                return false;
+                return TransferResult.Failure(CurlExitCode.FilesizeExceeded, Pop3SessionMessages.MaxFileSizeExceeded(maxFileSize!.Value, written), written);
             }
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>

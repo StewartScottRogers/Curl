@@ -188,7 +188,7 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     [DataRow(true, DisplayName = "TCP fails first")]
     [DataRow(false, DisplayName = "QUIC fails first")]
-    public async Task ExecuteAsync_Http3BothFailAfterTheTimeout_FailsWithTheQuicAttemptsExitAndMessage(bool tcpFailsFirst)
+    public async Task ExecuteAsync_Http3BothFailAfterTheTimeout_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage(bool tcpFailsFirst)
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         RacingConnector connector = new();
@@ -211,10 +211,10 @@ public sealed partial class HttpProtocolHandlerTests
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
-        Diagnostics.Assert("error message", "QUIC: recvfrom() unexpectedly returned -1", result.ErrorMessage);
+        Diagnostics.Assert("error message", tcpFailure.ErrorMessage, result.ErrorMessage);
         Diagnostics.Assert("info has closing connection #4", true, events.Info.Contains("closing connection #4"));
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual("QUIC: recvfrom() unexpectedly returned -1", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to 127.0.0.1 port 18731 after 200 ms: Could not connect to server", result.ErrorMessage);
         CollectionAssert.Contains(events.Info, "closing connection #4");
     }
 

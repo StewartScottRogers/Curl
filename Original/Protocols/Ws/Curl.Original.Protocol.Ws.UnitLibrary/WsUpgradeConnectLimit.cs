@@ -19,10 +19,11 @@ internal static class WsUpgradeConnectLimit
     /// <param name="connection">The connection the upgrade request was sent on.</param>
     /// <param name="context">The transfer, whose clock, connect timeout and cancellation are used.</param>
     /// <param name="transferStarted">The transfer's start, as <see cref="ITransferContext.TimeProvider" /> timestamped it.</param>
+    /// <param name="received">Takes each reply line as it is read.</param>
     /// <returns>The reply head.</returns>
     /// <exception cref="WsTransferException">The connect timeout passed first (exit 28), or the reply was refused.</exception>
     /// <exception cref="OperationCanceledException">The transfer was cancelled.</exception>
-    internal static async ValueTask<WsUpgradeResponse> ReadHeadAsync(IConnection connection, ITransferContext context, long transferStarted)
+    internal static async ValueTask<WsUpgradeResponse> ReadHeadAsync(IConnection connection, ITransferContext context, long transferStarted, WsReceivedReplyHeads received)
     {
         TimeProvider clock = context.TimeProvider;
         TimeSpan limit = context.ConnectTimeout is { } given && given > TimeSpan.Zero ? given : DefaultConnectTimeout;
@@ -32,7 +33,7 @@ internal static class WsUpgradeConnectLimit
         try
         {
             // WaitAsync ends the wait at the limit even when the connection does not honour its token.
-            return await WsUpgradeResponseReader.ReadAsync(connection, reading.Token).AsTask().WaitAsync(reading.Token).ConfigureAwait(false);
+            return await WsUpgradeResponseReader.ReadAsync(connection, received, reading.Token).AsTask().WaitAsync(reading.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (limitPassed.IsCancellationRequested && !context.CancellationToken.IsCancellationRequested)
         {

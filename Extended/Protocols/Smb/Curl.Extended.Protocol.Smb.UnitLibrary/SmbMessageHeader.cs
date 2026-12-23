@@ -57,6 +57,9 @@ internal static class SmbMessageHeader
     // SMB_FLAGS2_IS_LONG_NAME | SMB_FLAGS2_KNOWS_LONG_NAME.
     private const ushort Flags2 = 0x0041;
 
+    // SMB_FLAGS2_UNICODE: the strings of this message are UTF-16LE.
+    private const ushort UnicodeFlags2 = 0x8000;
+
     // curl's made-up process ID, "0xbad71d", split into its high and low 16 bits.
     private const uint ProcessId = 0xbad71d;
 
@@ -94,11 +97,17 @@ internal static class SmbMessageHeader
     /// <param name="userId">The UID the session setup response assigned.</param>
     /// <param name="treeId">The TID the tree connect response assigned, or 0 before it.</param>
     /// <param name="body">The word count, parameters, byte count and bytes.</param>
+    /// <param name="unicodeStrings">Whether the body's strings are UTF-16LE, flagged <c>SMB_FLAGS2_UNICODE</c>.</param>
     /// <returns>The bytes to send, NetBIOS header first.</returns>
-    public static byte[] Frame(byte command, ushort userId, ushort treeId, ReadOnlySpan<byte> body)
+    public static byte[] Frame(byte command, ushort userId, ushort treeId, ReadOnlySpan<byte> body, bool unicodeStrings = false)
     {
         var message = new byte[Length + body.Length];
         Write(message, command, userId, treeId, body.Length);
+        if (unicodeStrings)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(message.AsSpan(Flags2Offset), Flags2 | UnicodeFlags2);
+        }
+
         body.CopyTo(message.AsSpan(Length));
         return message;
     }

@@ -46,7 +46,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
 
         try
         {
-            return await CallAsync(context).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, async output => await CallAsync(context, output).ConfigureAwait(false)).ConfigureAwait(false);
         }
         catch (GrpcClientException failure)
         {
@@ -108,7 +108,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         return body.ToArray();
     }
 
-    private async Task<TransferResult> CallAsync(ITransferContext context)
+    private async Task<TransferResult> CallAsync(ITransferContext context, Stream output)
     {
         GrpcMethodPath target = GrpcMethodPath.Parse(context.Url.AbsolutePath);
         ReadOnlyMemory<byte>? body = await RequestBodyAsync(context).ConfigureAwait(false);
@@ -124,7 +124,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         {
             return secure && connected.ApplicationProtocol != "h2"
                 ? TransferResult.Failure(CurlExitCode.Http2, $"The server at {context.Url.Host} did not negotiate h2 with ALPN, so it cannot take a gRPC call")
-                : await CallOverAsync(context, connection, new GrpcRequestTarget(secure ? "https" : "http", AuthorityOf(context.Url), target.Service, target.Method), method, request, body).ConfigureAwait(false);
+                : await CallOverAsync(context, connection, new GrpcRequestTarget(secure ? "https" : "http", AuthorityOf(context.Url), target.Service, target.Method), method, request, body, output).ConfigureAwait(false);
         }
     }
 
@@ -147,12 +147,12 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
     /// Makes the call on the open connection and writes its reply; without <c>--grpc-proto</c>, first learns the method's
     /// types by server reflection on the same connection (ADR-1149).
     /// </summary>
-    private static async Task<TransferResult> CallOverAsync(ITransferContext context, IConnection connection, GrpcRequestTarget target, GrpcProtoMethod? method, byte[]? request, ReadOnlyMemory<byte>? body)
+    private static async Task<TransferResult> CallOverAsync(ITransferContext context, IConnection connection, GrpcRequestTarget target, GrpcProtoMethod? method, byte[]? request, ReadOnlyMemory<byte>? body, Stream output)
     {
         var stream = new ConnectionStream(connection);
         try
         {
-            return await CallOverStreamAsync(context, stream, target, method, request, body).ConfigureAwait(false);
+            return await CallOverStreamAsync(context, stream, target, method, request, body, output).ConfigureAwait(false);
         }
         catch (IOException failure) when (failure is not (EndOfStreamException or OutputWriteFailedException))
         {
@@ -162,7 +162,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         }
     }
 
-    private static async Task<TransferResult> CallOverStreamAsync(ITransferContext context, ConnectionStream stream, GrpcRequestTarget target, GrpcProtoMethod? method, byte[]? request, ReadOnlyMemory<byte>? body)
+    private static async Task<TransferResult> CallOverStreamAsync(ITransferContext context, ConnectionStream stream, GrpcRequestTarget target, GrpcProtoMethod? method, byte[]? request, ReadOnlyMemory<byte>? body, Stream output)
     {
         long started = context.OperationStarted ?? context.TimeProvider.GetTimestamp();
         GrpcHttp2Session session = await GrpcHttp2Session.OpenAsync(stream, context.CancellationToken).ConfigureAwait(false);
@@ -174,7 +174,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         long written = 0;
         try
         {
-            GrpcCallResult result = await GrpcHttp2Call.RunAsync(session, headers, request, async message => written += await WriteMessageAsync(context, method.Output, message, written).ConfigureAwait(false), context.CancellationToken).ConfigureAwait(false);
+            GrpcCallResult result = await GrpcHttp2Call.RunAsync(session, headers, request, async message => written += await WriteMessageAsync(context, method.Output, message, written, output).ConfigureAwait(false), context.CancellationToken).ConfigureAwait(false);
             return IsCutOffByOwnDeadline(context, started, result.Status.Code) ? TimedOut(context, started, written) : Finish(result, written, body?.Length ?? 0);
         }
         catch (Http2StreamResetException reset) when (IsCutOffByOwnDeadline(context, started, StatusOfReset(reset.ErrorCode)))
@@ -233,7 +233,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
 
     /// <summary>Writes one response message as JSON the moment it arrives, flushes it and reports the bytes downloaded so far.</summary>
     /// <returns>The bytes written.</returns>
-    private static async ValueTask<long> WriteMessageAsync(ITransferContext context, Protobuf.DynamicMessages.DynamicMessageType type, GrpcMessage message, long writtenBefore)
+    private static async ValueTask<long> WriteMessageAsync(ITransferContext context, Protobuf.DynamicMessages.DynamicMessageType type, GrpcMessage message, long writtenBefore, Stream output)
     {
         if (message.IsCompressed)
         {
@@ -241,8 +241,8 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         }
 
         byte[] json = GrpcMessageJson.Decode(type, message.Payload);
-        await context.Output.WriteAsync(json, context.CancellationToken).ConfigureAwait(false);
-        await context.Output.FlushAsync(context.CancellationToken).ConfigureAwait(false);
+        await output.WriteAsync(json, context.CancellationToken).ConfigureAwait(false);
+        await output.FlushAsync(context.CancellationToken).ConfigureAwait(false);
         context.Progress.ReportDownloaded(writtenBefore + json.Length, null);
         return json.Length;
     }

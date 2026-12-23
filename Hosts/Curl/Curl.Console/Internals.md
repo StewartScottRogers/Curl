@@ -88,7 +88,8 @@ takes glob N's value and, on Windows and not under `-g`, the result is sanitized
 (`UrlGlobMatch.ResolveOutputFileName`); a `-D` file is truncated by its option group's first
 transfer and appended to by every later one of the group, even of the same glob. A URL that is not a well-formed glob
 prints curl's `curl: (3) bad range in position N:` lines (not under `-s`) and ends the run with
-exit 3. An `ipfs://` or `ipns://` URL is then rewritten by `IpfsGatewayRewriter` from
+exit 3. An `ipfs://` or `ipns://` URL, with its `-T` file's name appended first when its path
+names no file (as curl 8.24.0, BL-7019), is then rewritten by `IpfsGatewayRewriter` from
 `--ipfs-gateway`, `IPFS_GATEWAY` or the gateway file (read through the runner's data-file
 reader; the environment comes from the runner's `readEnvironmentVariable`, the process's in
 production and none in tests unless given), and `%{url}` prints the gateway URL; one that
@@ -100,7 +101,10 @@ gateway or not: `curl: Failed to extract a filename from the URL to use for stor
 `-1`, exit 1, and the run ends (BL-372 Notes). A URL still without a
 scheme gets the one `UrlSchemeGuesser` guesses (`http`, or `ftp` for `ftp.` and so on), which
 `%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). Measured on curl 8.21.0
-(BL-240 Notes). `%{url_effective}` prints the URL `Curl.Engine`'s `UrlEffective` rebuilds: the scheme in
+(BL-240 Notes). A URL the `-G` / `--url-query` query cannot be set on (`curl: (3) Could not parse the URL,
+failed to set query`, not under `-s` alone) and one the `-T` file name cannot be appended to end the run
+with exit 3; in a `-Z` run's first batch either one starts none of its transfers (STD-532, BL-7004).
+`%{url_effective}` prints the URL `Curl.Engine`'s `UrlEffective` rebuilds: the scheme in
 lower case, the user info and host name as typed, an IP address and the port as curl 8.22.0
 holds them (`0x7f.1:09` prints `127.0.0.1:9`, an empty port is dropped), and the path as curl
 sends it - `/` when empty, dot segments removed unless `--path-as-is` - before the query and
@@ -392,8 +396,8 @@ to the proxy as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL
 other transfer, `ftps` through an HTTP proxy included (curl 8.21.0 tunnels it with
 `CONNECT host:990`, BL-458), goes to `FtpProtocolHandler` over the pooling connector
 (ADR-0323, BL-434), its passive data connections over `EngineComposition.FtpDataConnectorOf`'s
-`PoolingConnector.Over(TcpConnector.ForFtpDataConnections())`, which `--connect-timeout` does not
-limit (ADR-0286, BL-797) and `--connect-to` maps to its host only, keeping the reply's port (BL-1976, BL-2042). `EngineComposition.CreateFtpProtocolHandler` builds it with a
+`PoolingConnector.Over(TcpConnector.ForFtpDataConnections())`, which holds a dial to no limit of its
+own (the FTP handler applies `--connect-timeout`, ADR-1738) and `--connect-to` maps to its host only, keeping the reply's port (BL-1976, BL-2042). `EngineComposition.CreateFtpProtocolHandler` builds it with a
 `TcpConnectionListener` for `-P`, the run's TLS provider and DNS resolver, and a
 `SystemNetworkInterfaceLookup` (ADR-0102, ADR-0108, ADR-0110), and `Curl.Engine`'s `TransferContextFactory`
 copies `-P`, `--disable-eprt`, `--ssl`/`--ssl-reqd` and `--ftp-ssl-control` into the context.
@@ -654,10 +658,10 @@ Under `-N` / `--no-buffer` the runner wraps a transfer's body output, standard o
 the bytes are unchanged (BL-491).
 
 Under `--no-clobber` `DeferredOutputFileStream` opens an `-o`, `-O` or `-J` file only when
-nothing is there (`FileWriteMode.CreateNew`); a name already taken moves on to `<name>-1.<ext>` (`NoClobberFileName`: the number before the last extension, `<name>.1` when there is none),
+nothing is there (`FileWriteMode.CreateNew`); a name already taken (an existing file, or off Windows a directory, as curl counts it, STD-535) moves on to `<name>-1.<ext>` (`NoClobberFileName`: the number before the last extension, `<name>.1` when there is none),
 `-2` ... `-9999`, the first free one taking the body and `%{filename_effective}`. When none is
 free the transfer ends with exit 23 and `client returned ERROR on write of N bytes`, the
-warning names the file asked for (`File exists`), and `%{filename_effective}` names `-9999`, as
+warning names the file asked for (`File exists`), and `%{filename_effective}` names it too, as
 curl 8.23.0 does (ADR-1529). `--clobber` overwrites even a `-J` name. A resumed (`-C`) file appends
 either way (BL-492 Notes).
 
@@ -703,3 +707,5 @@ logs under `cli` the files the parse tried to read (`RecordingDataFileReader`), 
 prints, each transfer's start and end (`TransferDiagnosticLines`: never a credential, only
 `credentials given`), a failing exit code with its `CurlExitCode` name, and the `-Z` scheduler
 starting and finishing each transfer.
+
+Where the output is the Windows null device, `--xattr` stores nothing, and `--create-dirs` makes no folder named `NUL`: the device counts as existing, and a folder under it fails as curl's does (STD-561).

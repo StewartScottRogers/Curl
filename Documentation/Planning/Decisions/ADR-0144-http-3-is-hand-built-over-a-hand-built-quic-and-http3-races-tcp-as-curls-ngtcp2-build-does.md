@@ -1,6 +1,6 @@
 # ADR-0144 — HTTP/3 is hand-built over a hand-built QUIC, and `--http3` races TCP as curl's ngtcp2 build does
 
-- **Status:** Accepted
+- **Status:** Accepted; the `closing connection #-1` line of `--http3-only http://` is dropped by ADR-1720
 - **Date:** 2026-09-28
 - **Supersedes:** ADR-0017, for HTTP/3 (its HTTP/2 half is superseded by ADR-0141)
 
@@ -236,7 +236,7 @@ transfer, from `HttpVersionPreference` and the URL:
   or when `--happy-eyeballs-timeout-ms` (default 200 ms, BL-644) has elapsed on the
   injected `TimeProvider` without the QUIC handshake completing. The first attempt to
   succeed carries the transfer and the other is cancelled and disposed. When both fail,
-  the transfer fails with the QUIC attempt's exit code and message, as measured.
+  the transfer fails with the QUIC attempt's exit code, and since ADR-1781 the TCP attempt's message, as measured.
 - **`Http3`** on `http://`: ignored; plain HTTP/1.1, as measured.
 - **Any other preference**: no QUIC attempt. A plain `https://` without `--http3` never
   sends a datagram (Alt-Svc upgrades are BL-733's).
@@ -312,12 +312,12 @@ whose text the task that implements them copies from that file.
 | `--connect-timeout` or `-m` elapses | 28 `OperationTimedOut` | `Connection timed out after <n> milliseconds` | measured |
 | The peer closes the connection during the handshake with a transport error, a TLS alert (`CRYPTO_ERROR`), or Version Negotiation without version 1 | 7 `CouldntConnect` | `Failed to connect to <host> port <port> after <n> ms: Could not connect to server` | source |
 | The peer closes during the handshake with `CONNECTION_REFUSED` (`0x2`) | 8 `WeirdServerReply` | as above, with `Weird server reply` | source |
-| TLS fails inside QUIC, including certificate verification | 60 `PeerFailedVerification` | the verifier's message (ADR-0140) | source |
+| TLS fails inside QUIC, including certificate verification | 60 `PeerFailedVerification` | `Failed to connect to <host>:<port> after N ms: <words>` (ADR-1781) | source |
 | The server allows fewer than three unidirectional streams, or the control or QPACK streams cannot be opened | 96 `QuicConnectError` | `QUIC connection lacks 3 uni streams to run HTTP/3`, `error creating HTTP/3 control stream: <reason>` and the like | source |
 | The server resets the request stream | 95 `Http3`, or 18 `PartialFile` once body bytes have arrived | `HTTP/3 stream <id> reset by server` | source |
 | The request stream ends before the response head is complete | 95 `Http3` | `HTTP/3 stream <id> was closed cleanly, but before getting all response header fields, treated as error` | source |
 | A write fails after the handshake | 55 `SendError` | `ngtcp2_conn_writev_stream returned error: <reason>` | source |
-| Under `--http3`, both the QUIC and the TCP attempt fail | the QUIC attempt's exit and message | | measured |
+| Under `--http3`, both the QUIC and the TCP attempt fail | the QUIC attempt's exit | the TCP attempt's message (curl 8.24.0, ADR-1781; 8.18.0 gave the QUIC attempt's) | measured |
 
 ## Consequences
 

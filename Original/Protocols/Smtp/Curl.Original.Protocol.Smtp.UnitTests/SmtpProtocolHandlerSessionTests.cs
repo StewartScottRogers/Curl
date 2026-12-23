@@ -354,8 +354,8 @@ public sealed class SmtpProtocolHandlerSessionTests
     {
         SmtpRun run = await RunAsync(Url, replies);
 
-        Diagnostics.AssertResult(SmtpRun.ResponseReadingFailedAfter(replies.Length == 0 ? 0 : 220), run.Result);
-        Assert.AreEqual(SmtpRun.ResponseReadingFailedAfter(replies.Length == 0 ? 0 : 220), run.Result);
+        Diagnostics.AssertResult(SmtpRun.ResponseReadingFailedAfter(replies == Greeting ? 220 : 0), run.Result);
+        Assert.AreEqual(SmtpRun.ResponseReadingFailedAfter(replies == Greeting ? 220 : 0), run.Result);
     }
 
     [TestMethod]

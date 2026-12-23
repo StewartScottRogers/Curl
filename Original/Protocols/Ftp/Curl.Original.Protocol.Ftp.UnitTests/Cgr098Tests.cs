@@ -21,19 +21,19 @@ public sealed class Cgr098Tests
     private const string Completed = "226 Transfer complete\r\n221 Bye\r\n";
 
     [TestMethod]
-    [DataRow("150 Opening BINARY mode data connection for file.txt (5 bytes).", "line1", DisplayName = "count in parentheses")]
-    [DataRow("150 Opening ( bytes)", "l", DisplayName = "parenthesis with no digits is 1")]
-    [DataRow("150 bytes", "", DisplayName = "digits to the line's start")]
-    [DataRow("150 Opening file 5 bytes", File, DisplayName = "no parenthesis")]
-    [DataRow("150 Opening (5x bytes)", File, DisplayName = "non-digit before bytes")]
-    [DataRow("150 Opening data connection", File, DisplayName = "no count")]
-    public async Task ExecuteAsync_SizeRefused_TakesTheCountTheOpeningReplyAnnounces(string opening, string expected)
+    [DataRow("150 Opening BINARY mode data connection for file.txt (5 bytes).", -13L, DisplayName = "count in parentheses")]
+    [DataRow("150 Opening ( bytes)", -17L, DisplayName = "parenthesis with no digits is 1")]
+    [DataRow("150 bytes", -18L, DisplayName = "digits to the line's start")]
+    [DataRow("150 Opening file 5 bytes", 0L, DisplayName = "no parenthesis")]
+    [DataRow("150 Opening (5x bytes)", 0L, DisplayName = "non-digit before bytes")]
+    [DataRow("150 Opening data connection", 0L, DisplayName = "no count")]
+    public async Task ExecuteAsync_SizeRefused_HoldsTheFileToTheCountTheOpeningReplyAnnounces(string opening, long remaining)
     {
-        // curl -sS ftp://127.0.0.1:20960/file.txt with SIZE=500 no: "(5 bytes)" writes line1, exit 0.
+        // curl 8.24.0 -sS with SIZE=500 no: "(10 bytes)" before 26 bytes writes all 26, exit 18, "-16 bytes" (BL-7016).
         FtpRun run = await FtpRun.ExecuteAsync(Url, Passive + "500 no\r\n" + opening + "\r\n" + Completed, File);
 
-        Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode);
-        Assert.AreEqual(expected, run.OutputText);
+        Assert.AreEqual(remaining == 0 ? null : $"transfer closed with {remaining} bytes remaining to read", run.Result.ErrorMessage);
+        Assert.AreEqual(File, run.OutputText);
     }
 
     [TestMethod]

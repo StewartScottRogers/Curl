@@ -114,6 +114,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <exception cref="AzureStorageTransferException">Exit 8 when the body contradicts a declared hash.</exception>
     internal async Task<long> CopyAsync(AzureStorageHttpResponse response, Stream output)
     {
+        WholeResultTransfer.RefuseDeclaredLength(output, response.FindHeader("Content-Length"));
         (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, StorageDownloadVerification.DeclaredBy(response.FindHeader, false), ReportDownloaded, context.CancellationToken);
         return contradicted is null ? copied : throw new AzureStorageTransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash Azure Storage declared in {contradicted}.");
     }

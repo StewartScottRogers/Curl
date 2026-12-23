@@ -254,9 +254,9 @@ public sealed partial class SslStreamTlsProviderTests
     [DataRow("der")]
     [DataRow("empty")]
     [DataRow("key")]
-    [DataRow("undecodable")]
     [DataRow("directory")]
-    public async Task AuthenticateAsClientAsync_WithAClientCertificateThatIsNotPemInTheOpenSslBuild_FailsWithSslCertProblem(string content)
+    [DataRow("undecodable", "error:068000A8:asn1 encoding routines::wrong tag")]
+    public async Task AuthenticateAsClientAsync_WithAClientCertificateThatIsNotPemInTheOpenSslBuild_FailsWithSslCertProblem(string content, string openSslError = "error:0480006C:PEM routines::no start line")
     {
         var file = content switch
         {
@@ -273,7 +273,7 @@ public sealed partial class SslStreamTlsProviderTests
         AssertFailed(
             handshake,
             CurlExitCode.SslCertProblem,
-            $"could not load PEM client certificate from {file}, OpenSSL error error:0480006C:PEM routines::no start line, (no key found, wrong passphrase, or wrong file format?)");
+            $"could not load PEM client certificate from {file}, OpenSSL error {openSslError}, (no key found, wrong passphrase, or wrong file format?)");
     }
 
     [TestMethod]

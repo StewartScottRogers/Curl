@@ -49,7 +49,7 @@ public sealed class Cgr077Tests
     [DataRow("us\tr", CurlExitCode.AuthError, "An authentication function returned an error", DisplayName = "tab")]
     [DataRow("\u0001u", CurlExitCode.AuthError, "An authentication function returned an error", DisplayName = "control character first")]
     [DataRow("dom\\\u001fu", CurlExitCode.AuthError, "An authentication function returned an error", DisplayName = "control character first after the domain")]
-    [DataRow("", CurlExitCode.LoginDenied, "Login denied", DisplayName = "empty")]
+    [DataRow("", CurlExitCode.LoginDenied, "Login denied", DisplayName = "empty, with a password")]
     public void CreateAuthorization_UserNameSspiRefuses_FailsAsCurl(string user, CurlExitCode exitCode, string message)
     {
         HttpAuthenticationFailedException failure = Assert.ThrowsExactly<HttpAuthenticationFailedException>(

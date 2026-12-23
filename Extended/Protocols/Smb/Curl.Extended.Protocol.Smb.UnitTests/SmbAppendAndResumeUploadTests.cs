@@ -144,7 +144,7 @@ public sealed class SmbAppendAndResumeUploadTests
             ResumeUploadFromUnknownOffset = unknownOffset,
         };
         SmbUrlPath.TryParse("/share/dir/x.txt", out SmbUrlPath? path);
-        var transfer = new SmbFileTransfer(connection, new SmbMessageReader(connection, TimeProvider.System), 0x0800, context);
+        var transfer = new SmbFileTransfer(connection, new SmbMessageReader(connection), 0x0800, context);
 
         TransferResult result = await transfer.TransferAsync(SmbRecordedExchange.Host, path!);
 

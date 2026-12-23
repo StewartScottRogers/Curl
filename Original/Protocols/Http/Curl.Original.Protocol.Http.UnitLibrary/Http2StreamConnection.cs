@@ -17,11 +17,13 @@ namespace Curl.Original.Protocol.Http;
 /// <see cref="TrailerBytes" />.
 /// </summary>
 /// <remarks>
-/// Failures are the ones curl reports (measured, BL-658 Notes): a stream the peer resets,
+/// A 204's <c>content-length</c> other than <c>0</c> is an invalid header field, exit 92, and its
+/// <c>content-length: 0</c> is left out of the head (BL-7111).
+/// /// Failures are the ones curl reports (measured, BL-658 Notes): a stream the peer resets,
 /// or a response with no valid <c>:status</c> or with DATA after an informational head and before its final one, which this client
 /// resets with PROTOCOL_ERROR, is exit 92 (DATA before any head at all shuts the connection down, GOAWAY PROTOCOL_ERROR, exit 16, STD-481); a protocol error or an undecodable header block is
-/// exit 16 and a GOAWAY with an error before the final head exit 56 (part way through the body it is exit 18,
-/// like a closed connection, STD-315); a connection the peer closes before the final
+/// exit 16; a GOAWAY with an error that leaves the stream unprocessed is exit 92, and one that covers it fails
+/// nothing by itself (STD-536): the stream is read on, so only a close then fails it. A connection the peer closes before the final
 /// head is exit 16, and part way through the body exit 18. A response whose length does not add
 /// up (RFC 9113 section 8.1.1: DATA past or short of its <c>content-length</c>, a body on HEAD, 204
 /// or 304, a 1xx head ending the stream, an invalid or second <c>content-length</c>) makes this
@@ -77,6 +79,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     private bool isUpgraded;
 
     private bool isResponseEnded;
+
+    private bool isResetByPeer;
 
     /// <summary>Whether the response is being given up (<see cref="AbandonResponseAsync" />), whose body curl reports no data of.</summary>
     private bool isBodyAbandoned;
@@ -282,8 +286,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return;
         }
 
-        await FailingAtGoAwayAsync(session.WriteDataAsync(streamId, ReadOnlyMemory<byte>.Empty, isEndStream: true, cancellationToken).AsTask()).ConfigureAwait(false);
-        FrameLog.FrameSent("DATA", streamId, 0);
+        if (await IsWrittenBeforeResetAsync(session.WriteDataAsync(streamId, ReadOnlyMemory<byte>.Empty, isEndStream: true, cancellationToken).AsTask()).ConfigureAwait(false))
+        {
+            FrameLog.FrameSent("DATA", streamId, 0);
+        }
+
         isRequestEnded = true;
         await GrowReceiveWindowOnceAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -555,7 +562,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             int framesSeen = framesTaken;
             int sent = await WriteDataFrameAsync(data, cancellationToken).ConfigureAwait(false);
             data = data[sent..];
-            if (sent == 0)
+            if (sent == 0 && !StopsSendingData)
             {
                 if (IsUploadStopped)
                 {
@@ -584,8 +591,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         bodyBytesNotSent += Math.Max(0, remaining - restOfChunk);
     }
 
-    /// <summary>Whether the response's end has stopped the request's DATA.</summary>
-    private bool StopsSendingData => isResponseEnded && !sendsAfterResponseEnd;
+    /// <summary>Whether the response's end, or the peer's RST_STREAM a write came across, has stopped the request's DATA.</summary>
+    private bool StopsSendingData => isResetByPeer || (isResponseEnded && !sendsAfterResponseEnd);
 
     /// <summary>Resets the stream with STREAM_CLOSED, which ends it both ways.</summary>
     private async ValueTask ResetAsClosedAsync(CancellationToken cancellationToken)
@@ -610,18 +617,27 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
 
         isReceiveWindowGrown = true;
-        await FailingAtGoAwayAsync(session.GrowStreamReceiveWindowAsync(streamId, ReceiveBytesPerSecond, cancellationToken).AsTask()).ConfigureAwait(false);
+        _ = await IsWrittenBeforeResetAsync(session.GrowStreamReceiveWindowAsync(streamId, ReceiveBytesPerSecond, cancellationToken).AsTask()).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Awaits a write on the stream. When another stream has read a GOAWAY that leaves this one unprocessed, the write
-    /// fails the transfer as reading that GOAWAY does (STD-522).
+    /// fails the transfer as reading that GOAWAY does (STD-522). When another stream has read this one's RST_STREAM,
+    /// nothing is written and nothing more will be: the stream's next read takes the reset in the order it arrived, after
+    /// any response before it (BL-7065).
     /// </summary>
-    private async ValueTask FailingAtGoAwayAsync(Task write)
+    /// <returns><see langword="false" /> when the stream had been reset and nothing went out.</returns>
+    private async ValueTask<bool> IsWrittenBeforeResetAsync(Task write)
     {
         try
         {
             await write.ConfigureAwait(false);
+            return true;
+        }
+        catch (Http2StreamResetException)
+        {
+            isResetByPeer = true;
+            return false;
         }
         catch (Http2GoAwayException goAway)
         {
@@ -711,7 +727,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     {
         bool isLast = bodyBytesSent + data.Length == bodyLength;
         Task<int> write = session.WriteBodyDataAsync(this, data, isLast, cancellationToken).AsTask();
-        await FailingAtGoAwayAsync(write).ConfigureAwait(false);
+        if (!await IsWrittenBeforeResetAsync(write).ConfigureAwait(false))
+        {
+            return 0;
+        }
+
         int sent = await write.ConfigureAwait(false);
         bodyBytesSent += sent;
         isRequestEnded = isLast && sent == data.Length;
@@ -879,20 +899,12 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Gives the failure for a GOAWAY with an error: exit 92 when the GOAWAY leaves this stream unprocessed, before or after
-    /// the final head (curl 8.23.0 closes it with the GOAWAY's error code, STD-419, STD-436); otherwise exit 18 once the
-    /// final head is in (STD-315; a GOAWAY that still covers a stream already receiving its body never reaches here, the
-    /// stream finishes, STD-420), else exit 56 (CGR-272).
+    /// Gives the failure for a GOAWAY with an error that leaves this stream unprocessed: exit 92, before or after the
+    /// final head (curl 8.23.0 closes it with the GOAWAY's error code, STD-419, STD-436). A GOAWAY that covers the
+    /// stream never reaches here: the stream is read on to its end (STD-420, STD-536).
     /// </summary>
-    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway)
-    {
-        if (goAway.GoAway.LastStreamId < streamId)
-        {
-            return new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode));
-        }
-
-        return isFinalHeadReceived ? Closed() : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
-    }
+    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) =>
+        new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode));
 
     /// <summary>
     /// Gives the failure for a close with the stream open: exit 18 once the final head is in, except that a GOAWAY the
@@ -908,7 +920,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask ReceiveHeadersAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
-        int invalidIndex = Http2ResponseHead.IndexOfInvalidField(fields, isFinalHeadReceived);
+        int invalidIndex = Http2ResponseHead.IndexOfRejectedField(fields, isFinalHeadReceived);
         if (invalidIndex >= 0)
         {
             await RejectInvalidFieldAsync(frame, fields, invalidIndex, cancellationToken).ConfigureAwait(false);
@@ -984,7 +996,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Fails the response at a field nghttp2 rejects (<see cref="Http2ResponseHead.IndexOfInvalidField" />,
+    /// Fails the response at a field nghttp2 rejects (<see cref="Http2ResponseHead.IndexOfRejectedField" />,
     /// measured, BL-3664 Notes): in a head, curl has written the status line and the lines before
     /// the field but not the empty line; nghttp2 1.71.0 resets the stream, and curl exits 92, or
     /// 8 when a regular field came before any <c>:status</c>, which leaves its HTTP/1 parser a
@@ -1021,7 +1033,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return false;
         }
 
-        received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, fields));
+        received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields)));
         isAnyHeadReceived = true;
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
@@ -1197,7 +1209,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>Gives the status line and header lines curl writes for a head it fails part way through: no empty line.</summary>
     private byte[] HeadWithoutEmptyLine(int statusCode, IReadOnlyList<HeaderField> fields) =>
-        Http2ResponseHead.Format(session.VersionName, statusCode, fields)[..^2];
+        Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields))[..^2];
 
     /// <summary>The exit 16 message curl gives for a header field nghttp2 rejects (measured, BL-3667 Notes).</summary>
     private static string InvalidHeaderFieldReceived(int streamId, HeaderField field) =>

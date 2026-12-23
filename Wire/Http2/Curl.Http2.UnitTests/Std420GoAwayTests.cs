@@ -4,7 +4,7 @@ namespace Curl.Http2;
 
 /// <summary>
 /// Pins STD-420: a GOAWAY with an error code whose last stream ID covers a stream already receiving its body
-/// lets that stream run to its END_STREAM, where one covering a stream with no body yet still fails.
+/// lets that stream run to its END_STREAM, as does one covering a stream whose head is not in yet (STD-536).
 /// </summary>
 [TestClass]
 public sealed class Std420GoAwayTests
@@ -36,19 +36,21 @@ public sealed class Std420GoAwayTests
     }
 
     [TestMethod]
-    public async Task ReadStreamFrameAsync_ErrorGoAwayCoveringAStreamWithoutBody_ThrowsGoAway()
+    public async Task ReadStreamFrameAsync_ErrorGoAwayCoveringAStreamBeforeItsHead_ReadsTheStreamOn()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var (connection, _) = Connect(
-            Http2FrameFactory.CreateGoAway(1, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty));
-        diagnostics.Arrange("peer frames", "GOAWAY last 1 INTERNAL_ERROR with stream 1 open and no body");
+            Http2FrameFactory.CreateGoAway(1, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty),
+            Http2FrameFactory.CreateHeaders(1, new byte[] { 0x88 }, isEndStream: true, isEndHeaders: true));
+        diagnostics.Arrange("peer frames", "GOAWAY last 1 INTERNAL_ERROR with stream 1 open and no head, HEADERS END_STREAM");
         var streamId = connection.OpenStream();
         await connection.WriteHeadersAsync(streamId, new byte[] { 0x82 }, isEndStream: true, CancellationToken.None);
 
-        var exception = await Assert.ThrowsExactlyAsync<Http2GoAwayException>(() => connection.ReadStreamFrameAsync(CancellationToken.None));
+        var head = await connection.ReadStreamFrameAsync(CancellationToken.None);
 
-        diagnostics.Act("error code", exception.GoAway.ErrorCode);
-        Assert.AreEqual(Http2ErrorCode.InternalError, exception.GoAway.ErrorCode);
+        diagnostics.Act("END_STREAM", head?.IsEndStream);
+        Assert.IsTrue(head!.IsEndStream);
+        Assert.AreEqual(Http2ErrorCode.InternalError, connection.PeerGoAway!.ErrorCode);
     }
 
     private static (Http2Connection Connection, PeerStream Peer) Connect(params Http2Frame[] fromPeer)

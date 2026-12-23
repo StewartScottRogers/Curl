@@ -11,11 +11,11 @@ namespace Curl.Core.Multipart;
 /// <para>
 /// Every file is opened through <see cref="IFileSystem" /> while building, so the body's
 /// <c>Content-Length</c> is known before anything is sent and a file that cannot be opened
-/// fails the transfer before a connection is made, as curl's <c>stat</c> of each file does.
+/// fails the transfer before a connection is made, as curl's <c>stat</c> of each file does; under
+/// <see cref="ReadFailureWaitsForSend" /> a file that exists but does not open fails at the send instead.
 /// The files are then streamed, not read into memory. A file whose stream cannot seek (a
-/// pipe or a device) declares the length curl's <c>stat</c> gives it, as
-/// <see cref="UnseekableFileLength" /> describes: on Windows a fixed length the sender cuts the
-/// body off at, whatever the pipe delivers; elsewhere none, so the body is sent chunked. A file
+/// pipe or a device) declares no length, so the body is sent chunked; a Windows named pipe is also
+/// opened three times, as curl 8.24.0 opens it (ADR-1774). A file
 /// that can seek declares its length, except a device such as <c>/dev/null</c> off Windows, which
 /// declares none, as <see cref="SeekableFileLength" /> describes.
 /// </para>
@@ -58,10 +58,10 @@ namespace Curl.Core.Multipart;
 /// leaves such a part opening the path <c>-</c> through <paramref name="fileSystem" />, as it did
 /// before standard input could be given.
 /// </param>
-/// <param name="unseekableFileLength">
-/// The length a file that cannot seek declares, from its path, or <see langword="null" /> for
-/// none, which sends the body chunked; <see langword="null" /> takes the platform curl's rule,
-/// <see cref="UnseekableFileLength.ForPlatform" />.
+/// <param name="isWindowsNamedPipe">
+/// Whether a path names a named pipe that curl opens as it does on Windows, using up one server
+/// instance per open; <see langword="null" /> takes the platform curl's rule,
+/// <see cref="WindowsNamedPipePath.ForPlatform" />.
 /// </param>
 /// <param name="seekableFileLength">
 /// The length a file that can seek declares, from its path and opened length, or
@@ -74,11 +74,11 @@ public sealed class MultipartFormBodyBuilder(
     Encoding textEncoding,
     Func<string> createBoundary,
     Stream? standardInput = null,
-    Func<string, long?>? unseekableFileLength = null,
+    Func<string, bool>? isWindowsNamedPipe = null,
     Func<string, long, long?>? seekableFileLength = null)
 {
-    private readonly Func<string, long?> unseekableFileLength =
-        unseekableFileLength ?? UnseekableFileLength.ForPlatform(OperatingSystem.IsWindows());
+    private readonly Func<string, bool> isWindowsNamedPipe =
+        isWindowsNamedPipe ?? WindowsNamedPipePath.ForPlatform(OperatingSystem.IsWindows());
 
     private readonly Func<string, long, long?> seekableFileLength =
         seekableFileLength ?? SeekableFileLength.ForPlatform(OperatingSystem.IsWindows());
@@ -101,11 +101,13 @@ public sealed class MultipartFormBodyBuilder(
     public bool MissingFileWaitsForSend { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether a directory part that is not sent empty (<see cref="SendsDirectoryEmpty" /> off, as on
-    /// Windows) fails when the send reaches it, after the head and the part's headers are sent, with exit 26 and
-    /// <see cref="ReadFailedMessage" />, as curl 8.22.0 sends it (CGR-198), instead of failing the build before connecting.
+    /// Gets a value indicating whether a part whose file cannot be read fails when the send reaches it, after the head
+    /// and the part's headers are sent, with exit 26 and <see cref="ReadFailedMessage" />, instead of failing the build
+    /// before connecting. It covers a directory that is not sent empty (<see cref="SendsDirectoryEmpty" /> off, as on
+    /// Windows), as curl 8.22.0 sends it (CGR-198), and a file that exists but does not open (unreadable, or locked by
+    /// another process), whose size <c>stat</c> gives counts towards the body's length, as curl 8.24.0 sends it (BL-7043).
     /// </summary>
-    public bool DirectoryReadFailsAtSend { get; init; }
+    public bool ReadFailureWaitsForSend { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether a file part naming a directory is sent as a part with its
@@ -472,9 +474,49 @@ public sealed class MultipartFormBodyBuilder(
         }
 
         Stream content = opened.Content!;
+        if (!content.CanSeek && isWindowsNamedPipe(part.Content))
+        {
+            return await AddNamedPipePartAsync(segments, part, content, disposition, nameEscaping, forMail, encoder, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         segments.AddText(MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
-        long? length = content.CanSeek ? seekableFileLength(part.Content, beforeTrace.SizeOf(part.Content, opened.Length)) : unseekableFileLength(part.Content);
+        long? length = content.CanSeek ? seekableFileLength(part.Content, beforeTrace.SizeOf(part.Content, opened.Length)) : null;
         return await AddFileDataAsync(segments, content, length, encoder, forMail, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Opens a Windows named pipe as curl 8.24.0 does (ADR-1774): the open given, which is curl's <c>stat</c>, is closed,
+    /// a second sees that the pipe opens and is closed, and a third is sent, chunked. A second open that fails refuses the
+    /// part before connecting; a third that fails is a read error.
+    /// </summary>
+    private async ValueTask<TransferResult?> AddNamedPipePartAsync(
+        MultipartBodySegments segments,
+        MultipartFormPart part,
+        Stream sizingOpen,
+        string? disposition,
+        MultipartNameEscaping nameEscaping,
+        bool forMail,
+        MultipartPartEncoder? encoder,
+        CancellationToken cancellationToken)
+    {
+        await sizingOpen.DisposeAsync().ConfigureAwait(false);
+        FileOpenResult check = await fileSystem.OpenForReadAsync(part.Content, cancellationToken).ConfigureAwait(false);
+        if (!check.IsOpen)
+        {
+            return MissingFileFailure(segments, part, disposition, nameEscaping, forMail, encoder);
+        }
+
+        await check.Content!.DisposeAsync().ConfigureAwait(false);
+        FileOpenResult read = await fileSystem.OpenForReadAsync(part.Content, cancellationToken).ConfigureAwait(false);
+        if (!read.IsOpen)
+        {
+            return ReadErrorFailure(segments, part, disposition, nameEscaping, forMail, encoder);
+        }
+
+        segments.AddText(MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
+        return await AddFileDataAsync(segments, new FillingPipeReadStream(read.Content!), null, encoder, forMail, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -516,6 +558,12 @@ public sealed class MultipartFormBodyBuilder(
         bool forMail,
         MultipartPartEncoder? encoder)
     {
+        if (ReadFailureWaitsForSend && UnopenedFileLength.OfExistingFile(part.Content) is { } length)
+        {
+            AddFailingFilePart(segments, part, disposition, nameEscaping, forMail, encoder, length);
+            return null;
+        }
+
         if (IsReadError(status))
         {
             return ReadErrorFailure(segments, part, disposition, nameEscaping, forMail, encoder);
@@ -537,7 +585,7 @@ public sealed class MultipartFormBodyBuilder(
 
     /// <summary>
     /// A directory or unreadable file: exit 26 "read error getting mime data" before anything is sent, or under
-    /// <see cref="DirectoryReadFailsAtSend" /> the part's head followed by a read that fails.
+    /// <see cref="ReadFailureWaitsForSend" /> the part's head followed by a read that fails.
     /// </summary>
     private TransferResult? ReadErrorFailure(
         MultipartBodySegments segments,
@@ -547,14 +595,30 @@ public sealed class MultipartFormBodyBuilder(
         bool forMail,
         MultipartPartEncoder? encoder)
     {
-        if (!DirectoryReadFailsAtSend)
+        if (!ReadFailureWaitsForSend)
         {
             return TransferResult.Failure(CurlExitCode.ReadError, ReadFailedMessage);
         }
 
-        AddPartHead(segments, part, disposition, nameEscaping, forMail, encoder);
-        segments.AddStream(new FailingReadStream(), null);
+        AddFailingFilePart(segments, part, disposition, nameEscaping, forMail, encoder, null);
         return null;
+    }
+
+    /// <summary>
+    /// Adds the head of <paramref name="part" /> and, for its data, a read that fails with <see cref="ReadFailedMessage" />,
+    /// counting a file of <paramref name="length" /> bytes, encoded, towards the body's length.
+    /// </summary>
+    private static void AddFailingFilePart(
+        MultipartBodySegments segments,
+        MultipartFormPart part,
+        string? disposition,
+        MultipartNameEscaping nameEscaping,
+        bool forMail,
+        MultipartPartEncoder? encoder,
+        long? length)
+    {
+        AddPartHead(segments, part, disposition, nameEscaping, forMail, encoder);
+        segments.AddStream(new FailingReadStream(), encoder is null ? length : encoder.EncodedLength(length));
     }
 
     /// <summary>Adds the head (boundary, disposition and content headers) of <paramref name="part" /> as text.</summary>

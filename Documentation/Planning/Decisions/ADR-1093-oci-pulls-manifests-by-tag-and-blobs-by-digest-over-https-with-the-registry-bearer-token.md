@@ -23,7 +23,7 @@ which has no such scheme. It needs a URL form, a transport, an authentication fl
 - A 401 with a `Bearer` challenge is answered once: `GET` the realm with `service` and `scope` (with `-u`'s
   credentials as HTTP Basic when given, otherwise anonymous), then the request again with `Authorization: Bearer`.
 - 301, 302, 303, 307 and 308 are followed, as a registry may send a blob to storage, at most 50 times (curl's
-  `--max-redirs` default, exit 47 beyond it), without the token, which the storage did not issue.
+  `--max-redirs` default, exit 47 beyond it), with the token only while it stays on the registry's origin (ADR-1762).
 - A 2xx body is written to the output whole. Any other final status fails: `UNAUTHORIZED`, `DENIED`, a 401 or a 403
   with exit 67 (login denied), everything else with exit 22, both with curl's `-f` message
   `The requested URL returned error: N` followed by the first `errors[].code` and `message` in parentheses. A token

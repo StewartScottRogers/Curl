@@ -120,6 +120,21 @@ public sealed class ImapProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
+    [DataRow("+ =\r\n", DisplayName = "text starting =")]
+    [DataRow("+ =x\r\n", DisplayName = "text starting = and more")]
+    public async Task ExecuteAsync_CramMd5ChallengeStartingWithEquals_IsCancelled(string challenge)
+    {
+        var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, [Latin1("r")]));
+
+        ImapRun run = await RunAsync(Caps("AUTH=CRAM-MD5 LOGINDISABLED") + challenge + "A002 BAD cancelled\r\n", sasl);
+
+        Diagnostics.Diff("sent", Capability + "A002 AUTHENTICATE CRAM-MD5\r\n*\r\n", run.Sent);
+        Assert.AreEqual(Capability + "A002 AUTHENTICATE CRAM-MD5\r\n*\r\n", run.Sent);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), run.Result);
+        Assert.IsEmpty(sasl.Challenges);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_CancelledThenTheNextMechanismRefused_FailsWithLoginDenied()
     {
         var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, []), ("PLAIN", PlainMessage, []));
@@ -181,10 +196,9 @@ public sealed class ImapProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
-    [DataRow("+ =\r\n", DisplayName = "text starting =")]
-    [DataRow("+ =x\r\n", DisplayName = "text starting = and more")]
     [DataRow("+ \r\n", DisplayName = "empty text")]
-    public async Task ExecuteAsync_CramMd5ChallengeEmptyOrStartingEquals_IsHandedOverEmpty(string challenge)
+    [DataRow("+\r\n", DisplayName = "no text")]
+    public async Task ExecuteAsync_CramMd5ChallengeEmpty_IsHandedOverEmpty(string challenge)
     {
         var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, [Latin1("r")]));
 

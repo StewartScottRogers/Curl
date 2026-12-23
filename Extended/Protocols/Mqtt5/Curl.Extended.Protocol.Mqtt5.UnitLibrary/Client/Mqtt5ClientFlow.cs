@@ -254,7 +254,7 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
         {
             case Mqtt5Publish publish:
                 ThrowIfTopicAlias(publish);
-                await WriteOutputAsync(publish.Payload, publish.Retain).ConfigureAwait(false);
+                await WriteOutputAsync(publish).ConfigureAwait(false);
                 await AcknowledgeAsync(publish).ConfigureAwait(false);
                 return false;
             case Mqtt5Disconnect disconnect:
@@ -304,15 +304,23 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
         channel.SendAsync(new Mqtt5PublishResponse(packetType) { PacketIdentifier = packetIdentifier, ReasonCode = Mqtt5ReasonCode.Success });
 
     /// <summary>
-    /// Writes a payload to the output. One that is not <paramref name="retained"/> is declared unrepeatable, since a new
-    /// subscription is not sent it again, so <c>--retry</c> keeps it; a retained one is sent again (ADR-1692).
+    /// Writes a PUBLISH's payload to the output. One to be acknowledged (QoS 1 or 2) is confirmed delivered first
+    /// (ADR-1688). One that is not retained is declared unrepeatable, since a new subscription is not sent it again, so
+    /// <c>--retry</c> keeps it; a retained one is sent again (ADR-1692).
     /// </summary>
-    private async ValueTask WriteOutputAsync(byte[] payload, bool retained)
+    private async ValueTask WriteOutputAsync(Mqtt5Publish publish)
     {
+        byte[] payload = publish.Payload;
         try
         {
             await output.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
-            if (!retained)
+            if (publish.QualityOfService != Mqtt5QualityOfService.AtMostOnce)
+            {
+                // A loss the output would report only at the transfer's end must show before PUBACK or PUBREC.
+                await OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync(output, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!publish.Retain)
             {
                 await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
             }

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
 
@@ -94,16 +95,32 @@ internal static class VariableFunctions
 
     private static bool IsSpace(byte value) => value is (byte)' ' or (>= (byte)'\t' and <= (byte)'\r');
 
-    /// <summary>Quotes as curl's <c>jsonquoted</c> does: <c>\\ \" \b \f \n \r \t</c> by name, other bytes below 32 as <c>\u00xx</c>, the rest unchanged.</summary>
+    /// <summary>
+    /// Quotes as curl 8.24.0's <c>jsonquoted</c> does: <c>\\ \" \b \f \n \r \t</c> by name, other bytes below 32
+    /// and every byte that is not part of valid UTF-8 as <c>\u00xx</c>, the rest unchanged.
+    /// </summary>
     private static byte[] JsonQuote(byte[] content)
     {
-        StringBuilder quoted = new();
-        foreach (byte value in content)
+        List<byte> quoted = [];
+        for (int position = 0; position < content.Length;)
         {
-            quoted.Append(JsonEscape(value));
+            position += AppendJsonQuoted(quoted, content.AsSpan(position));
         }
 
-        return Encoding.Latin1.GetBytes(quoted.ToString());
+        return [.. quoted];
+    }
+
+    /// <summary>Appends the character <paramref name="rest"/> starts with, quoted, and returns how many bytes it took.</summary>
+    private static int AppendJsonQuoted(List<byte> quoted, ReadOnlySpan<byte> rest)
+    {
+        if (rest[0] >= 0x80 && Rune.DecodeFromUtf8(rest, out _, out int length) == OperationStatus.Done)
+        {
+            quoted.AddRange(rest[..length]);
+            return length;
+        }
+
+        quoted.AddRange(Encoding.ASCII.GetBytes(JsonEscape(rest[0])));
+        return 1;
     }
 
     private static string JsonEscape(byte value)
@@ -114,7 +131,7 @@ internal static class VariableFunctions
             return "\\" + NamedJsonEscapeLetters[named];
         }
 
-        return value < 32
+        return value is < 32 or >= 0x80
             ? string.Create(CultureInfo.InvariantCulture, $"\\u{value:x4}")
             : ((char)value).ToString();
     }

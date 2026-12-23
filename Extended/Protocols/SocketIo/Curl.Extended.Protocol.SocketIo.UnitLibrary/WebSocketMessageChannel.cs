@@ -37,6 +37,9 @@ internal sealed class WebSocketMessageChannel(IConnection connection, IWebSocket
 
     private bool isCloseAnswered;
 
+    /// <summary>Gets a value indicating whether the server sent a WebSocket Close frame.</summary>
+    public bool CloseReceived { get; private set; }
+
     /// <summary>Waits for the next whole text message.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The message, or <see langword="null" /> once the server sent a close frame or closed the connection.</returns>
@@ -101,6 +104,7 @@ internal sealed class WebSocketMessageChannel(IConnection connection, IWebSocket
     {
         if (run.Opcode is WsOpcode.Close)
         {
+            CloseReceived = true;
             messages.Enqueue(null);
             AnswerCloseOnce(run.Payload);
             return;

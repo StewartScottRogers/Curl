@@ -78,14 +78,14 @@ public sealed class FitnessStd432Tests
     }
 
     [TestMethod]
-    public void WithCurlsSizes_ReceiveFailure_LeavesTheResultAsItIs()
+    public void WithCurlsSizes_ReceiveFailure_ReportsTheSizesToo()
     {
         TransferResult failed = new(CurlExitCode.RecvError, 7, "Recv failure");
 
         TransferResult result = TelnetProtocolHandler.WithCurlsSizes(failed, 10, 20, onWindows: false);
 
-        Assert.AreSame(failed, result);
-        Assert.IsNull(result.Report);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(10, result.Report!.RequestSize);
     }
 
     [TestMethod]

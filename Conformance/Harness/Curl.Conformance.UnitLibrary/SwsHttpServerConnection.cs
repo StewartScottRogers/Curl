@@ -24,7 +24,7 @@ namespace Curl.Conformance;
 /// while the bytes written hold an unfinished request. Otherwise a read
 /// with no reply waiting returns 0: in memory the client is the only writer, so nothing else could arrive;
 /// except after <c>idle</c>, where it waits until cancelled, after <c>stream</c>, where it
-/// reads the streamed text without end, and on an upgraded connection, where it waits for the
+/// reads the streamed text without end, one string a millisecond or slower, and on an upgraded connection, where it waits for the
 /// server to close it one second after the client last wrote.
 /// </para>
 /// </remarks>
@@ -33,6 +33,10 @@ internal sealed class SwsHttpServerConnection : IConnection
     private const int BytesPerWrite = 20;
 
     private static readonly byte[] StreamedText = "a string to stream 01234567890\n"u8.ToArray();
+
+    // sws sends each string with a socket write of its own, which takes time; delivered at memory
+    // speed, test5032's 1,000,000,000-byte body could be read whole before its --max-time 2 timer ran.
+    private static readonly TimeSpan StreamedWriteInterval = TimeSpan.FromMilliseconds(1);
 
     // sws reads an upgraded connection until a select() of one second finds nothing to read.
     private static readonly TimeSpan UpgradedTrafficQuietTime = TimeSpan.FromSeconds(1);
@@ -279,7 +283,7 @@ internal sealed class SwsHttpServerConnection : IConnection
     {
         if (streaming)
         {
-            return ReadStreamedText(buffer.Span);
+            return await ReadStreamedTextAsync(buffer, cancellationToken);
         }
 
         if (upgradedTrafficOpen)
@@ -290,15 +294,18 @@ internal sealed class SwsHttpServerConnection : IConnection
         return idling ? await WaitUntilCancelledAsync(cancellationToken) : 0;
     }
 
-    private int ReadStreamedText(Span<byte> destination)
+    // One streamed write: at most one string's length, after the write's time has passed.
+    private async ValueTask<int> ReadStreamedTextAsync(Memory<byte> destination, CancellationToken cancellationToken)
     {
-        for (int index = 0; index < destination.Length; index++)
+        await Task.Delay(StreamedWriteInterval, timeProvider, cancellationToken);
+        int count = Math.Min(destination.Length, StreamedText.Length);
+        for (int index = 0; index < count; index++)
         {
-            destination[index] = StreamedText[(streamedOffset + index) % StreamedText.Length];
+            destination.Span[index] = StreamedText[(streamedOffset + index) % StreamedText.Length];
         }
 
-        streamedOffset = (streamedOffset + destination.Length) % StreamedText.Length;
-        return destination.Length;
+        streamedOffset = (streamedOffset + count) % StreamedText.Length;
+        return count;
     }
 
     // A write while waiting moves the close later, so the wait starts again from it.

@@ -123,7 +123,16 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
         TransferResult result;
         await using (connection.ConfigureAwait(false))
         {
-            result = await ExchangeAsync(connection, context, log, firstByte).ConfigureAwait(false);
+            try
+            {
+                result = await ExchangeAsync(connection, context, log, firstByte).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException cancelled)
+            {
+                // -m or -Y ended the transfer: the engine writes this after its own line, as curl does (STD-578).
+                cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(CultureInfo.InvariantCulture, $"closing connection #{connect.ConnectionNumber}");
+                throw;
+            }
         }
 
         ReportConnectionEnd(context.Events, result, connect.ConnectionNumber);
@@ -220,9 +229,20 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
 
         context.Events.ReportDataSent(request);
         log.CommandSent(request);
-        TransferResult result = context.NoBody
-            ? TransferResult.Success(0)
-            : await CopyReplyAsync(connection, context, firstByte).ConfigureAwait(false);
+        TransferResult result;
+        try
+        {
+            result = context.NoBody
+                ? TransferResult.Success(0)
+                : await CopyReplyAsync(connection, context, firstByte).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            // The engine's report of a cancelled transfer keeps the bytes sent, curl's %{size_request} (STD-578).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { RequestSize = request.Length };
+            throw;
+        }
+
         return result with { Report = new TransferReport { DownloadSize = result.BytesTransferred, RequestSize = request.Length } };
     }
 

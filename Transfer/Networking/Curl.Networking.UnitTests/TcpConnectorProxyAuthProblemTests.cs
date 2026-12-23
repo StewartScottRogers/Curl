@@ -77,7 +77,12 @@ public sealed partial class TcpConnectorTests
     [DataRow(407, "Digest realm=\"p\", nonce=\"n\", stale=true", "Digest username=\"a\"", false, DisplayName = "Digest sent, nonce stale")]
     [DataRow(407, "Digest realm=\"p\", nonce=\"n\"", "Basic YTpi", false, DisplayName = "Basic sent, only Digest offered")]
     [DataRow(407, "Basic realm=\"p\"", null, false, DisplayName = "nothing sent")]
-    [DataRow(407, "Basic realm=\"p\"", "NTLM TlRMTVNTUAAB", false, DisplayName = "NTLM sent")]
+    [DataRow(407, "Basic realm=\"p\"", "NTLM TlRMTVNTUAAB", false, DisplayName = "NTLM sent, only Basic offered")]
+    [DataRow(407, "NTLM", "NTLM TlRMTVNTUAAB", true, DisplayName = "NTLM sent, bare NTLM offered")]
+    [DataRow(407, "Basic realm=\"p\", ntlm", "NTLM TlRMTVNTUAAB", true, DisplayName = "NTLM sent, bare NTLM second in the list")]
+    [DataRow(407, "NTLM TlRMTVNTUAAC", "NTLM TlRMTVNTUAAB", false, DisplayName = "NTLM sent, a Type 2 offered")]
+    [DataRow(407, "NTLM", "Basic YTpi", false, DisplayName = "Basic sent, only NTLM offered")]
+    [DataRow(407, "NTLM", null, false, DisplayName = "nothing sent, NTLM offered")]
     [DataRow(403, "Basic realm=\"p\"", "Basic YTpi", false, DisplayName = "403")]
     public void DrawsAuthenticationProblem_IsCurlsAuthProblem(int statusCode, string challenge, string? authorization, bool expected)
     {

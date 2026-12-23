@@ -30,7 +30,7 @@ public sealed class Cgr198Tests
             MultipartFormBodyBuilder builder = new(new PhysicalFileSystem(), Encoding.UTF8, () => Boundary)
             {
                 SendsDirectoryEmpty = false,
-                DirectoryReadFailsAtSend = true,
+                ReadFailureWaitsForSend = true,
             };
             MultipartFormPart part = new("f", MultipartFormPartKind.FileUpload, directory, null, "sub", [], []) { Encoder = "base64" };
 
@@ -62,7 +62,7 @@ public sealed class Cgr198Tests
             MultipartFormBodyBuilder builder = new(new PhysicalFileSystem(), Encoding.UTF8, () => Boundary)
             {
                 SendsDirectoryEmpty = false,
-                DirectoryReadFailsAtSend = true,
+                ReadFailureWaitsForSend = true,
             };
             MultipartFormPart part = new("f", MultipartFormPartKind.FileUpload, directory, null, "sub", [], []);
 

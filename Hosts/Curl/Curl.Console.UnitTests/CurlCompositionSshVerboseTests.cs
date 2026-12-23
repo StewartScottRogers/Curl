@@ -35,6 +35,8 @@ public sealed class CurlCompositionSshVerboseTests
 
     private static string StartFor(string key) => $"* SSH: private key file '{key}'\n* SSH: libssh2 cryptography backend: {Backend}\n";
 
+    private static string StartFor(string key, string publicKey) => $"* SSH: public key file '{publicKey}'\n{StartFor(key)}";
+
     // OpenSSL's libssh2 says the missing private key file did not open (BL-990); every platform's
     // curl links it, the official Windows build included (BL-6889).
     private const string MissingKeyDenied = "Unable to extract public key from private key file: Unable to open private key file";
@@ -86,7 +88,7 @@ public sealed class CurlCompositionSshVerboseTests
         Diagnostics.Act("standard error line count", standardError.Split('\n').Length);
         Diagnostics.Assert("exit code", 0, exitCode);
         Assert.AreEqual(
-            StartFor(key)
+            StartFor(key, publicKey)
             + "* SSH: no knownhosts file configured\n"
             + "* SSH: host offers authentication via: publickey,password\n"
             + $"* SSH: trying public key file '{publicKey}'\n"
@@ -115,7 +117,7 @@ public sealed class CurlCompositionSshVerboseTests
         Diagnostics.Act("standard error line count", standardError.Split('\n').Length);
         Diagnostics.Assert("standard output", "hello world", standardOutput);
         Assert.AreEqual(
-            StartFor(key)
+            StartFor(key, publicKey)
             + "* SSH: no knownhosts file configured\n"
             + "* SSH: host offers authentication via: publickey,password\n"
             + $"* SSH: trying public key file '{publicKey}'\n"
@@ -181,7 +183,7 @@ public sealed class CurlCompositionSshVerboseTests
         Diagnostics.Act("standard error line count", standardError.Split('\n').Length);
         Diagnostics.Assert("standard error", string.Empty, standardError);
         Assert.AreEqual(
-            StartFor(key)
+            StartFor(key, publicKey)
             + "* SSH: no knownhosts file configured\n"
             + "* SSH: host offers authentication via: publickey,password\n"
             + $"* SSH: trying public key file '{publicKey}'\n"
@@ -218,7 +220,7 @@ public sealed class CurlCompositionSshVerboseTests
         Diagnostics.Act("standard error line count", standardError.Split('\n').Length);
         Diagnostics.Assert("standard output", string.Empty, standardOutput);
         Assert.AreEqual(
-            StartFor(key)
+            StartFor(key, publicKey)
             + "* SSH: no knownhosts file configured\n"
             + "* SSH: host offers authentication via: publickey,password\n"
             + $"* SSH: trying public key file '{publicKey}'\n"
@@ -255,7 +257,7 @@ public sealed class CurlCompositionSshVerboseTests
         Diagnostics.Act("standard error line count", standardError.Split('\n').Length);
         Diagnostics.Assert("standard error", string.Empty, standardError);
         Assert.AreEqual(
-            StartFor(key)
+            StartFor(key, publicKey)
             + "* SSH: no knownhosts file configured\n"
             + "* SSH: host offers authentication via: publickey,password\n"
             + $"* SSH: trying public key file '{publicKey}'\n"

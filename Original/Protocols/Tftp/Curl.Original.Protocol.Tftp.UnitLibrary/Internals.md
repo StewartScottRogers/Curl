@@ -27,8 +27,11 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   `tsize` of 0 - with exit 71 and curl's message, sending nothing, for both directions), ACKs sent to
   the endpoint the DATA came from, and every TFTP ERROR code mapped to curl's exit code
   and message (`TftpErrorMapping`).
+  Once a transfer has started, the server's ERROR is answered with a bare four-byte ERROR whose
+  error-code field is the last block acknowledged (download) or sent (upload); an ERROR as the
+  first reply is answered with nothing (curl 8.24.0, BL-7133).
 - Upload (`-T`) with curl 8.21.0's default write request (`tsize` = the upload's
-  length, or 0 when it cannot seek; `blksize 512`, `timeout` as for a download), each
+  length before any `--crlf` conversion, or 0 when it cannot seek; `blksize 512`, `timeout` as for a download), each
   DATA block sent after the previous block's ACK to the endpoint that ACK came from, an
   OACK taken as ACK 0 with its `blksize`, and a zero-length last block when the length
   is an exact multiple of the block size (so an empty upload is one empty DATA 1).
@@ -96,9 +99,11 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   ACK with `tftp_rx: internal error`, opcode 0, 1, 2 or 8 and up with `Internal error:
   Unexpected packet` noted before `tftp_rx: internal error`; an upload that has started
   notes `Internal error: Unexpected packet` (not for DATA) and `tftp_tx: internal error,
-  event: N`, then waits on for its ACK. Not modelled, still ignored: opcode 7 (curl's
-  TIMEOUT event), and before the answer opcode 0 (INIT), an ACK to a download or DATA to
-  an upload (curl switches direction).
+  event: N`, then waits on for its ACK. Opcode 0 or 7 as the first reply re-sends the request,
+  and opcode 7 later is taken as a timeout. An ACK as a download's first reply, and DATA at
+  any time during an upload, end the transfer with exit 71 `TFTP: Illegal operation` and no
+  `-v` line, as curl 8.24.0 does (STD-576).
+- `%{size_download}` or `%{size_upload}` holds the bytes moved however the transfer ended.
 - Through an HTTP or HTTPS proxy (`ITransferContext.Proxy` of kind `Http`, `Http10` or
   `Https`), no datagram is sent: the optional `IConnector` connects to the proxy (TLS for
   `Https`, `IsForwardProxy` set), the MASQUE `connect-udp` request curl 8.21.0's Schannel

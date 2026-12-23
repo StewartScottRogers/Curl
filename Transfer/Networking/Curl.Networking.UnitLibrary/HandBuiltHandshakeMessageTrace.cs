@@ -90,8 +90,19 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
             return;
         }
 
-        events.ReportTlsMessage(reported);
+        ReportUnlessDropped(reported);
     }
+
+    private void ReportUnlessDropped(TlsMessageEvent message)
+    {
+        if (!_dropsServerChangeCipherSpec || !IsServerChangeCipherSpec(message))
+        {
+            events.ReportTlsMessage(message);
+        }
+    }
+
+    // Set for a version below TLS 1.3, for what is held and for a renegotiation's messages alike (ADR-1760).
+    private bool _dropsServerChangeCipherSpec;
 
     // Where the first held message the client has not yet written sits: the handshake tells the trace of a message it
     // sends before the record carrying it is written, but OpenSSL reports the record's header first.
@@ -285,10 +296,10 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         var wasNegotiated = WireVersions.TryGetValue(negotiated, out var wireVersion);
         var negotiatedVersion = wasNegotiated ? wireVersion : offeredVersion;
         _negotiatedVersion = negotiatedVersion;
-        var dropsServerChangeCipherSpec = wasNegotiated && negotiatedVersion != Tls13WireVersion;
+        _dropsServerChangeCipherSpec = wasNegotiated && negotiatedVersion != Tls13WireVersion;
         foreach (var (message, beforeServerAnswered) in _held)
         {
-            ReportHeldMessage(message, beforeServerAnswered ? offeredVersion : negotiatedVersion, dropsServerChangeCipherSpec);
+            ReportHeldMessage(message, beforeServerAnswered ? offeredVersion : negotiatedVersion);
             ReportHeldTrustAfterAMessage(message);
         }
 
@@ -307,9 +318,9 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
 
     // Reports one held message with the version it carries, unless it is the server's change_cipher_spec
     // below TLS 1.3, which curl's OpenSSL build does not print.
-    private void ReportHeldMessage(TlsMessageEvent message, int protocolVersion, bool dropsServerChangeCipherSpec)
+    private void ReportHeldMessage(TlsMessageEvent message, int protocolVersion)
     {
-        if (dropsServerChangeCipherSpec && IsServerChangeCipherSpec(message))
+        if (_dropsServerChangeCipherSpec && IsServerChangeCipherSpec(message))
         {
             return;
         }

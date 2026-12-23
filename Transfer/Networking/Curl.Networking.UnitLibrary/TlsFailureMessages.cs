@@ -607,6 +607,16 @@ internal static class TlsFailureMessages
             return OpenSslWrongVersionNumber;
         }
 
+        if (failure.ClientCertificateChainRefused)
+        {
+            return OpenSslIssuerKeyTooSmall;
+        }
+
+        if (failure.DhePrimeTooSmall)
+        {
+            return OpenSslDhKeyTooSmall;
+        }
+
         return failure.Origin == TlsHandshakeFailureOrigin.AlertSent ? OpenSslErrorsOfAlertsSent.GetValueOrDefault(failure.Alert) : null;
     }
 
@@ -1228,6 +1238,45 @@ internal static class TlsFailureMessages
     /// </summary>
     public const string OpenSslPkcs12PassphraseBad =
         "could not parse PKCS12 file, check password, OpenSSL error error:11800071:PKCS12 routines::mac verify failure";
+
+    /// <summary>OpenSSL's error string for a PEM block with no END line, or one that names another label.</summary>
+    public const string OpenSslBadEndLine = "error:04800066:PEM routines::bad end line";
+
+    /// <summary>OpenSSL's error string for a PEM certificate with a header, which a blank line after some of its base64 makes of it.</summary>
+    public const string OpenSslNotProcType = "error:0480006B:PEM routines::not proc type";
+
+    /// <summary>OpenSSL's error string for a PEM block whose contents are not base64.</summary>
+    public const string OpenSslBadBase64Decode = "error:04800064:PEM routines::bad base64 decode";
+
+    /// <summary>What OpenSSL's error string is when it queued no error, as for a PEM block with no contents.</summary>
+    public const string OpenSslNoError = "error:00000000:lib(0)::reason(0)";
+
+    /// <summary>OpenSSL's error string for DER whose tag and length octets are cut short.</summary>
+    public const string OpenSslHeaderTooLong = "error:0680007B:asn1 encoding routines::header too long";
+
+    /// <summary>OpenSSL's error string for a DER element longer than what holds it.</summary>
+    public const string OpenSslTooLong = "error:0680009B:asn1 encoding routines::too long";
+
+    /// <summary>OpenSSL's error string for an empty DER certificate.</summary>
+    public const string OpenSslFieldMissing = "error:06800079:asn1 encoding routines::field missing";
+
+    /// <summary>OpenSSL's error string for two zero octets where a DER element should start.</summary>
+    public const string OpenSslUnexpectedEndOfContents = "error:0680009F:asn1 encoding routines::unexpected eoc";
+
+    /// <summary>OpenSSL's error string for a <c>--cert</c> certificate whose own key is below the security level.</summary>
+    public const string OpenSslClientKeyTooSmall = "error:0A00018F:SSL routines::ee key too small";
+
+    /// <summary>OpenSSL's error string for a certificate sent after the client's own whose key is below the security level.</summary>
+    public const string OpenSslIssuerKeyTooSmall = "error:0A00018D:SSL routines::ca key too small";
+
+    /// <summary>OpenSSL's error string for a server's DHE prime below the security level.</summary>
+    public const string OpenSslDhKeyTooSmall = "error:0A00018A:SSL routines::dh key too small";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when the <c>--cert-type P12</c> file opens but its certificate's key is below the
+    /// security level (measured with curl 8.24.0, ADR-1734).
+    /// </summary>
+    public const string OpenSslPkcs12ClientKeyTooSmall = $"could not load PKCS12 client certificate, OpenSSL error {OpenSslClientKeyTooSmall}";
 
     /// <summary>
     /// The OpenSSL build's message for exit 43: <c>--cert-type</c> names no type it knows.

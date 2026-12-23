@@ -283,8 +283,8 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
 
     /// <summary>
     /// Decodes a <c>+</c> continuation's text, blanks and line end trimmed. One that is not
-    /// base64 is empty when its text starts with <c>=</c> or <paramref name="mechanism" />
-    /// ignores it (ADR-0133), and cancels the exchange otherwise (BL-1220).
+    /// base64, <c>=</c> included, is empty when <paramref name="mechanism" /> ignores it
+    /// (ADR-0133), and cancels the exchange otherwise (BL-1220, ADR-1733).
     /// </summary>
     /// <param name="continuation">The <c>+</c> line.</param>
     /// <param name="mechanism">The exchange's mechanism.</param>
@@ -299,7 +299,7 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
             return buffer[..written];
         }
 
-        return text.StartsWith('=') || !ReadsChallenge(mechanism, index) ? [] : null;
+        return ReadsChallenge(mechanism, index) ? null : [];
     }
 
     /// <summary>

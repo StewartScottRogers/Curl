@@ -12,7 +12,8 @@ namespace Curl.Extended.Protocol.Plugin;
 /// <param name="helper">The running helper.</param>
 /// <param name="context">The transfer.</param>
 /// <param name="helperName">The helper program's file name, for messages.</param>
-internal sealed class HelperExchange(IHelperProcess helper, ITransferContext context, string helperName)
+/// <param name="output">Where the body is written.</param>
+internal sealed class HelperExchange(IHelperProcess helper, ITransferContext context, string helperName, Stream output)
 {
     /// <summary>The longest line a helper may send before its body, in bytes.</summary>
     internal const int MaximumLineLength = 8192;
@@ -42,9 +43,7 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
             throw new HelperProtocolException(CurlExitCode.UnsupportedProtocol, $"{helperName} does not offer the {command} capability");
         }
 
-        await WriteLineAsync($"{command} {context.Url.OriginalString}").ConfigureAwait(false);
-        await WriteUploadAsync().ConfigureAwait(false);
-        await helper.Input.DisposeAsync().ConfigureAwait(false);
+        await SendCommandAsync($"{command} {context.Url.OriginalString}").ConfigureAwait(false);
         await ReadReplyAsync().ConfigureAwait(false);
         long bytes = await CopyBodyAsync().ConfigureAwait(false);
         int exitStatus = await helper.WaitForExitAsync(context.CancellationToken).ConfigureAwait(false);
@@ -85,18 +84,48 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
             ? Weird("closed its output before ending its capabilities")
             : new HelperProtocolException(CurlExitCode.RecvError, $"{helperName} exited with status {exitStatus}");
     }
+    // Sends the command and the upload, then closes the helper's input. A helper may answer and end without reading them
+    // all, which breaks the pipe: its own error then says why, so that is what the transfer reports (EXT-263).
+    private async ValueTask SendCommandAsync(string command)
+    {
+        if (await WriteCommandAsync(command).ConfigureAwait(false) is { } broken)
+        {
+            FailOnErrorReply(await ReadLineAsync().ConfigureAwait(false) ?? string.Empty);
+            throw broken;
+        }
+    }
+
+    private async ValueTask<IOException?> WriteCommandAsync(string command)
+    {
+        try
+        {
+            await WriteLineAsync(command).ConfigureAwait(false);
+            await WriteUploadAsync().ConfigureAwait(false);
+            await helper.Input.DisposeAsync().ConfigureAwait(false);
+            return null;
+        }
+        catch (IOException broken)
+        {
+            return broken;
+        }
+    }
+
     private async ValueTask ReadReplyAsync()
     {
         string reply = await ReadLineAsync().ConfigureAwait(false) ?? throw Weird("closed its output without a reply");
+        FailOnErrorReply(reply);
+        if (reply != "ok")
+        {
+            throw Weird($"replied \"{reply}\"; expected ok or error");
+        }
+    }
+
+    private void FailOnErrorReply(string reply)
+    {
         if (reply == ErrorReply || reply.StartsWith(ErrorReply + " ", StringComparison.Ordinal))
         {
             string message = reply.Length > ErrorReply.Length ? reply[(ErrorReply.Length + 1)..] : "error";
             throw new HelperProtocolException(CurlExitCode.RecvError, $"{helperName}: {message}");
-        }
-
-        if (reply != "ok")
-        {
-            throw Weird($"replied \"{reply}\"; expected ok or error");
         }
     }
 
@@ -119,7 +148,7 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
         int read;
         while ((read = await helper.Output.ReadAsync(buffer, context.CancellationToken).ConfigureAwait(false)) > 0)
         {
-            await context.Output.WriteAsync(buffer.AsMemory(0, read), context.CancellationToken).ConfigureAwait(false);
+            await output.WriteAsync(buffer.AsMemory(0, read), context.CancellationToken).ConfigureAwait(false);
             total += read;
             context.Progress.ReportDownloaded(total, null);
         }

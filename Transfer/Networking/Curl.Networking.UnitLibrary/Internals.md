@@ -37,7 +37,8 @@ a refused value is exit 59 and an empty list exit 35, with OpenSSL's text. With 
 client asks for the stapled OCSP response and a rejected one is exit 91 with
 `CertificateStatusFailureMessages`' text on every platform; a good, revoked or unknown status is
 also reported as `-v`'s `SSL certificate status: ...` info line by `CertificateStatusText`
-(ADR-0335), after the handshake event or before the exit 91 failure. Per ADR-0191 `--ssl-auto-client-cert`
+(ADR-0335), after the handshake event or before the exit 91 failure. `StapledCertificateStatus` looks for the issuer in the
+chain that verified, so a server need not send it (ADR-1795). Per ADR-0191 `--ssl-auto-client-cert`
 (`TlsClientOptions.AutoClientCertificate`) without `--cert` makes `ClientCertificateLoader.Load`
 present the certificate `AutomaticClientCertificate.Choose` takes from `CurrentUser\MY` in the
 OpenSSL build; the Schannel build keeps every qualifying certificate (`ChooseAll`) and chooses at the
@@ -72,7 +73,9 @@ level 2 or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSe
 `CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the
 server's key, ahead of every other fault, and reported under `-k` too), 67 (an issuer's key) or 68 (a signature below
 the trust anchor's), ahead of dates, names, name constraints and `--crlfile` lists but after an untrusted chain, a wrong purpose and a
-non-CA issuer.
+non-CA issuer. Per ADR-1734 (BL-7074) `ClientCertificateLoader` holds the keys of a `--cert` file to the same level, not its signatures: a
+weak one is exit 58 before the private key is read, but a PKCS#12 file's weak further certificate only ends the handshake
+(`TlsClientCertificate.IsChainRefused`, exit 35) once the server asks.
 Every chain build this project makes
 itself goes through `CertificateChainBuild`: .NET on Linux throws for OpenSSL's error 1 (a name
 constraint that does not decode), which it answers as a refused, empty chain whose verify result is
@@ -127,7 +130,9 @@ UDP `Socket`; `DnsSocketOpener` (behind `IDnsSocketOpener`) also constructs the 
 `NetworkStream` a truncated DNS reply is asked again over. `SslStreamTlsProvider` (behind `ITlsProvider`, configured by
 `TlsClientOptions`) and `KerberosKdcProxyTlsClient` (below) are the only types that construct an `SslStream`; the provider runs the
 handshake over the plaintext `IConnection` through the internal `ConnectionStream`
-adapter and returns an `SslStreamConnection`. With `--cacert` (`TlsClientOptions.CaCertificateFile`)
+adapter and returns an `SslStreamConnection`. After the handshake `ConnectionStream` ends each read at a TLS record's end
+(`TlsRecordBoundaryFinder`) and holds what came after it; `SslStreamConnection` goes through the held records itself, so plaintext before a
+record that fails is returned and the next read throws the failure (ADR-1719, BL-7001). With `--cacert` (`TlsClientOptions.CaCertificateFile`)
 it trusts only the certificates in that PEM file, which the Schannel build reads through
 `SchannelCaCertificateFile` as curl's `schannel_verify.c` walks it, a `CERTIFICATE` block without
 its end line or yielding no certificate refusing the whole file with exit 77 through
@@ -151,7 +156,10 @@ without `--cacert`, a rejected `--capath` certificate that is the root of a syst
 file and passphrase by `ClientCertificateArgument` as curl splits it) it presents a client
 certificate that `ClientCertificateLoader` loads: PKCS#12 in the Schannel build, PEM with
 `--key` (`TlsClientOptions.PrivateKey`) in the OpenSSL build, where the other certificates of a PEM or
-PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). Per ADR-0066 the Schannel build
+PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). Per ADR-1735 (BL-7064)
+`PemClientCertificateChain` reads that PEM block by block, so one malformed block is exit 58 with OpenSSL's error for it, and
+`ClientCertificateIssuer` adds to a certificate that stands alone the issuer that `--cacert`, `--capath` or the default trust store lists
+(`ServerCertificateVerification.WithIssuer`, for TCP and QUIC alike; BL-7118). Per ADR-0066 the Schannel build
 first reads the value as a store path (`CurrentUser\MY\<thumbprint>`, parsed by
 `ClientCertificateStorePath`) and finds the certificate in the store `IClientCertificateStore`
 opens (`SystemClientCertificateStore`, through `X509Store`, in production; a fake in tests). A certificate that does not
@@ -160,7 +168,7 @@ it. `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
 the hand-written OpenSSL-name table in OpenSSL's `ALL` order, `--ciphers` expanded as an OpenSSL
-cipher string by `OpenSslCipherString` (ADR-0817; its `@SECLEVEL=` cuts no suite), and a list left with no suite is exit 59. On
+cipher string by `OpenSslCipherString` (ADR-0817; the suites, groups and signature schemes below its `@SECLEVEL=` are not offered, `OfferedSecurityLevel`, ADR-1783), and a list left with no suite is exit 59. On
 Windows `CipherSuitesPolicy` cannot be constructed, so there the OpenSSL build (reached
 only from tests) reports exit 59 instead of throwing. The provider builds the policy through
 `ICipherSuitesPolicyFactory` (`CipherSuitesPolicyFactory.ForThisPlatform` in production, whose
@@ -276,7 +284,7 @@ smaller `-m`'s does, its clock having started earlier, or when the limit's own t
 the clock read the limit (ADR-1457, BL-6039); an earlier cancellation escapes. A CONNECT-UDP proxy tunnel and a
 QUIC handshake (`QuicDialer`, under its connect timeout) end by the same rule (BL-6072). Per ADR-0286 (BL-797) `ForFtpDataConnections()` gives a view of
 the same connector (DNS cache, numbering, every setting) whose connects run under the longest
-timer delay instead and that takes a `--connect-to` mapping's host but keeps the target's port (BL-1976, BL-2042), FTP's passive data connector; `PoolingConnector.Over(inner)` gives a pooling
+timer delay instead (the FTP handler applies `--connect-timeout` by cancelling, ADR-1738) and that takes a `--connect-to` mapping's host but keeps the target's port (BL-1976, BL-2042), FTP's passive data connector; `PoolingConnector.Over(inner)` gives a pooling
 connector over the same cache, configuration and numbering that opens through `inner`. A dial whose
 last attempt failed with `SocketError.TimedOut` is exit 28 with the usual `Failed to connect to`
 message, as curl 8.21.0 ends a dial the system gave up on. Tests stall through `Fakes/StallingTcpDialer`,
@@ -297,7 +305,9 @@ comes from `HttpProxyTunnelOptions.ProxyAuthenticator` (`PreemptiveBasicProxyAut
 when none is given) for `ProxyAuthSchemes`: asked first with no challenge, and after a `407` to a
 CONNECT that sent none with its `Proxy-Authenticate` values, the answer sent on the same
 connection after the `Content-Length` body unless the reply closes it or is chunked, else on a
-newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). Per BL-863 each
+newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). A `407` nothing answers is given up on at once, its body unread, when it draws curl's `authproblem`
+(`DrawsAuthenticationProblem`: Basic or Digest sent and offered again, or NTLM sent and a bare `NTLM` offered); the body of any other is read first,
+so one that keeps arriving ends with the timeout's exit 28 and a cut or malformed one is exit 56 (`GiveUpOnUnanswered407Async`, ADR-1718, BL-7003). Per BL-863 each
 CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `ConnectTunnelVerboseLines`:
 `Proxy auth using <scheme> with user '<user>'` when a scheme is picked (Digest or Negotiate before the first
 `--proxy-digest` or `--proxy-negotiate` CONNECT too), `Establishing HTTP proxy tunnel to <host>:<port>`, the request head
@@ -614,7 +624,11 @@ read `--ciphers`/`--tls13-ciphers` through `OpenSslCipherSuites`, cut to the sui
 (none left is exit 59 with `HandBuiltTlsProvider`'s text), and load `--cert` through
 `ClientCertificateLoader.LoadAsOpenSslBuild`, the Windows build keeping a drive letter's colon; failures print curl's `QUIC connect
 to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 56 `QUIC:
-recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). This project therefore references `Curl.Quic.UnitLibrary`, which lets
+recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). An attempt that fails
+once the connect's limit has passed ends the connect with exit 28 (ADR-1761). With `--cacert` or `-k` the certificate is judged as the OpenSSL
+build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
+under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
+`StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
 A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).
@@ -636,7 +650,9 @@ tunnel `--http3` tries next going on from its state. Tests run the handshake thr
 `Fakes/CapsuleQuicProxyConnection`, which feeds the capsules to a `QuicTestServer`.
 `TcpConnector.OpenUdpTunnelAsync` (`IConnector`'s, ADR-1546's BL-6468 amendment) opens the same tunnel
 for an extension's UDP protocol (coap, coaps, dns, webtransport) and hands back the `CapsuleDatagramChannel`
-itself, numbered as a connection; `PoolingConnector` forwards it unpooled. Tests echo the tunnel through
+itself, numbered as a connection; `PoolingConnector` forwards it unpooled. With a
+`preProxy` the HTTP or HTTPS proxy of that tunnel is reached in a SOCKS tunnel, as a CONNECT's is (`DialProxyThroughFirstHopAsync`),
+while `ConnectMultiplexedAsync` refuses it, exit 3 `HTTP/3 is not supported over a SOCKS proxy`, as curl 8.24.0 does (BL-7107, ADR-1720). Tests echo the tunnel through
 `Fakes/EchoingUdpTunnelProxyConnection`. Through a SOCKS5 or SOCKS5h proxy the same method opens a UDP ASSOCIATE
 association instead (`TcpConnector.Socks5UdpAssociation.cs`, BL-6469, RFC 1928 section 7): `Socks5Handshake.AssociateUdpAsync`
 runs the greeting, authentication and request on the control connection, and `Socks5UdpRelayChannel` sends each datagram to

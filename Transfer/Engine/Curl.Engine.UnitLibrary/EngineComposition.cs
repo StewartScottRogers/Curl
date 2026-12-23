@@ -96,8 +96,8 @@ internal static partial class EngineComposition
     /// </param>
     /// <param name="ftpDataConnector">
     /// Opens FTP's passive data connections, recorded like <paramref name="connector" />'s:
-    /// <see cref="FtpDataConnectorOf" />'s in production, which does not hold them to
-    /// <c>--connect-timeout</c> (BL-797); <paramref name="connector" /> when not given.
+    /// <see cref="FtpDataConnectorOf" />'s in production, which holds them to no limit of its own:
+    /// the FTP handler applies <c>--connect-timeout</c> (ADR-1738); <paramref name="connector" /> when not given.
     /// </param>
     /// <returns>Every registered handler, each built on its first transfer (<see cref="LazyProtocolHandler" />, BL-1715).</returns>
     /// <param name="diagnosticLog">The run's diagnostic log, which the authenticators and security contexts write their choices to (BL-923); <see langword="null" /> for none.</param>

@@ -6,6 +6,7 @@ namespace Curl.Extended.Protocol.McpClient.StreamableHttp;
 /// Reads the <c>data</c> of each event of a <c>text/event-stream</c> body (HTML Living Standard, "Server-sent events &gt;
 /// Interpreting an event stream"): lines end in CRLF, LF or CR; a blank line dispatches the event; <c>event</c>, <c>id</c>,
 /// <c>retry</c>, unknown fields and comments are ignored, since MCP carries each JSON-RPC message in an event's data.
+/// A line has no length limit: one <c>data</c> line holds a whole JSON-RPC message, such as a tool's result (BL-7030).
 /// </summary>
 /// <param name="body">The response body.</param>
 internal sealed class McpEventStreamReader(McpHttpBody body)
@@ -89,11 +90,6 @@ internal sealed class McpEventStreamReader(McpHttpBody body)
         var available = buffer.AsSpan(start, end - start);
         var index = available.IndexOfAny((byte)'\r', (byte)'\n');
         var take = index < 0 ? available.Length : index;
-        if (line.WrittenCount + take > McpHttpConnectionReader.MaxLineLength)
-        {
-            throw new McpHttpException(McpHttpFailure.LineTooLong, $"An event stream line is longer than {McpHttpConnectionReader.MaxLineLength} bytes.");
-        }
-
         line.Write(available[..take]);
         if (index < 0)
         {

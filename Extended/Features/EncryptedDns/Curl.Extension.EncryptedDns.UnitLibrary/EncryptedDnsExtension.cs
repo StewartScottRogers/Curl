@@ -15,10 +15,10 @@ namespace Curl.Extension.EncryptedDns;
 public static class EncryptedDnsExtension
 {
     /// <summary>Gets <c>--dns-over-tls &lt;host[:port]&gt;</c>.</summary>
-    public static ExtensionOption DnsOverTlsOption { get; } = new("dns-over-tls", ExtensionOptionArgument.Value, "Look host names up on this DNS-over-TLS server, host[:port] (port 853 by default); its certificate is verified with --cacert/--capath (and --ssl-no-revoke), or not under -k");
+    public static ExtensionOption DnsOverTlsOption { get; } = new("dns-over-tls", ExtensionOptionArgument.Value, "Look host names up on this DNS-over-TLS server, host[:port] (port 853 by default); its certificate is verified with --cacert/--capath (and --ssl-no-revoke), or not under -k; asked through the proxy -x or the proxy variables select for it, never directly when that proxy fails");
 
     /// <summary>Gets <c>--dns-over-quic &lt;host[:port]&gt;</c>.</summary>
-    public static ExtensionOption DnsOverQuicOption { get; } = new("dns-over-quic", ExtensionOptionArgument.Value, "Look host names up on this DNS-over-QUIC server, host[:port] (port 853 by default)");
+    public static ExtensionOption DnsOverQuicOption { get; } = new("dns-over-quic", ExtensionOptionArgument.Value, "Look host names up on this DNS-over-QUIC server, host[:port] (port 853 by default); asked through the HTTP(S) proxy (CONNECT-UDP) or SOCKS5 proxy (UDP ASSOCIATE) -x or the proxy variables select for it, never directly when that proxy fails or, as SOCKS4, cannot carry UDP");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
@@ -43,7 +43,7 @@ public static class EncryptedDnsExtension
 
         (string host, int port) = EncryptedDnsServerAddress.Parse(value, DnsOverTlsOption, DnsOverTlsServer.DefaultPort);
         ExtensionTlsTrust trust = values.TlsTrust;
-        return new DnsOverTlsResolverHook(new DnsOverTlsServer(host, port), new TlsClientOptions(trust.Insecure, CaCertificateFile: trust.CaCertificateFile, CaCertificateDirectory: trust.CaCertificateDirectory, SkipRevocationCheck: trust.SkipRevocationCheck));
+        return new DnsOverTlsResolverHook(new DnsOverTlsServer(host, port), new TlsClientOptions(trust.Insecure, CaCertificateFile: trust.CaCertificateFile, CaCertificateDirectory: trust.CaCertificateDirectory, SkipRevocationCheck: trust.SkipRevocationCheck)) { ProxyAccess = EncryptedDnsProxyAccess.From(values) };
     }
 
     /// <summary>Gives the DNS-over-QUIC resolver hook for <paramref name="values" />.</summary>
@@ -60,6 +60,6 @@ public static class EncryptedDnsExtension
         }
 
         (string host, int port) = EncryptedDnsServerAddress.Parse(value, DnsOverQuicOption, DnsOverQuicServer.DefaultPort);
-        return new DnsOverQuicResolverHook(new DnsOverQuicServer(host, port));
+        return new DnsOverQuicResolverHook(new DnsOverQuicServer(host, port)) { ProxyAccess = EncryptedDnsProxyAccess.From(values) };
     }
 }

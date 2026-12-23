@@ -50,7 +50,7 @@ server can be made to fail on demand (ADR-0144); those are read from curl's
    reported with `closing connection #-1` (measured). `--http3-only` on `https://` connects
    over QUIC alone and its failure is the transfer's. `--http3` on `https://` tries QUIC and,
    when it fails, TCP; if TCP fails too the transfer fails with the QUIC attempt's exit code
-   and message (measured), carrying TCP's timings and connection number. `--http3` on
+   and message (measured; since ADR-1781 the TCP attempt's message, as curl 8.24.0 gives), carrying TCP's timings and connection number. `--http3` on
    `http://`, and either option with a proxy configured, connect over TCP only. The race that
    also starts TCP once `--happy-eyeballs-timeout-ms` passes without a QUIC handshake is left
    to its own task, as is measuring what curl does with a proxy.
@@ -60,7 +60,7 @@ server can be made to fail on demand (ADR-0144); those are read from curl's
    `HttpRequestOptions.HappyEyeballsTimeout` (default 200 ms) passes on the transfer's
    `TimeProvider` without it completing; the first to connect carries the transfer, and the
    other is cancelled and its connection disposed should it still complete. Both failing
-   still reports the QUIC attempt's exit code and message. The title's "only when QUIC
+   still reports the QUIC attempt's exit code. The title's "only when QUIC
    fails" describes BL-731's behaviour, not the current one.
 6. **Failures** (from `curl_ngtcp2.c` where not measured):
    - The server resets the request stream: `HTTP/3 stream <id> reset by server`, exit 95

@@ -979,6 +979,25 @@ public sealed partial class SwsHttpServerConnectorTests
     }
 
     [TestMethod]
+    public async Task Stream_EachStreamedWriteTakesTimeAndCarriesOneStringHoweverLargeTheRead()
+    {
+        // sws sends each string with a socket write, so a client gets one string at a time and not at
+        // memory speed: upstream test5032's 1,000,000,000-byte body must outlast its --max-time 2.
+        Diagnostics.Arrange("servercmd", "stream");
+        ManualTimeProvider clock = new();
+        IConnection connection = await ConnectAsync(new SwsHttpServerConnector(Case(Reply("data", "first\n"), Reply("servercmd", "stream\n")), clock));
+        await WriteAsync(connection, Get);
+        Assert.AreEqual("first\n", Observe("reply", "first\n", await ReadOnceAsync(connection)));
+
+        Task<string> streamed = ReadOnceAsync(connection, 4096);
+        Assert.IsFalse(ObserveValue("streamed text read with no time passed", false, streamed.IsCompleted), "a streamed write takes time");
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        const string OneString = "a string to stream 01234567890\n";
+        Assert.AreEqual(OneString, Observe("streamed", OneString, await streamed));
+    }
+
+    [TestMethod]
     public async Task ConnectionMonitor_RecordsADisconnectWhenTheClientCloses()
     {
         Diagnostics.Arrange("servercmd", "connection-monitor");

@@ -211,7 +211,7 @@ public sealed class ImapProtocolHandlerAppendTests
         Diagnostics.Assert("sent contains LOGOUT", false, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
         Assert.IsFalse(run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result with { Report = null });
     }
 
     [TestMethod]
@@ -220,7 +220,7 @@ public sealed class ImapProtocolHandlerAppendTests
         AppendRun run = await RunAsync(Context(Host + "INBOX"), Opening + Continuation + Continuation);
 
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.WeirdServerReply, "Unexpected continuation response"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Unexpected continuation response"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Unexpected continuation response"), run.Result with { Report = null });
     }
 
     [TestMethod]

@@ -575,7 +575,8 @@
     With -Http2Origin, answer the request with these frames instead of the HEADERS frame
     -ProxyStatus gives, so a malformed response can be measured (BL-3664). Each entry is one
     frame: 'H' for HEADERS or 'D' for DATA, then '!' when it ends the stream, a blank, and the
-    content. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
+    content. 'B' and hex digits sends those bytes as they are, for any other frame or a cut one
+    (BL-7048), and 'C -' closes the server's side of the connection. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
     as literals with a new name exactly as written (so upper case reaches curl); a DATA
     frame's content is text, with \r and \n as CR and LF.
     Example: pwsh -File .\Record-CurlExchange.ps1 -Http2Origin prior-knowledge -Http2Frames 'H :status: 200|X-Upper: v','D! hello h2\n' -Port 18080 -Response 'HTTP/1.1 200 OK\r\n\r\n' -Curl <nghttp2 curl> -CurlArgs '--http2-prior-knowledge','-sS','-i','http://127.0.0.1:18080/x' -OutDirectory fixtures\h2-upper
@@ -611,6 +612,14 @@
 .PARAMETER Http3ResetBeforeAnswer
     With -Http3ResetCode, send the first request stream no answer at all: reset it as soon
     as its request arrives.
+
+.PARAMETER Http3Frames
+    With -Http3StalledOrigin, answer each request with these frames instead of the HEADERS and
+    DATA the first Response gives, so a misordered response can be measured (BL-7014). Each
+    entry is one frame, as for -Http2Frames without the '!': 'H' for HEADERS, its fields
+    separated by '|', each 'name: value', or 'D' for DATA, a blank, then the content, with \r
+    and \n as CR and LF. -Http3EndStream ends the stream after the last one.
+    Example: pwsh -File .\Record-CurlExchange.ps1 -Http3StalledOrigin -Http3EndStream -Http3Frames 'H :status: 200','D ok\n','H x-t: 1','D more' -Port 18443 -Response 'HTTP/1.1 200 OK\r\n\r\n' -Curl <HTTP/3 curl> -CurlArgs '--http3-only','-k','-sS','https://127.0.0.1:18443/x' -OutDirectory fixtures\h3-frames
 
 .PARAMETER ProxyAlpn
     With -Http2, the one protocol the proxy accepts by ALPN: h2 (the default) or http/1.1,
@@ -816,6 +825,7 @@ param(
     [switch] $Http3EndStream,
     [ValidateRange(-1, 4611686018427387903)] [long] $Http3ResetCode = -1,
     [switch] $Http3ResetBeforeAnswer,
+    [string[]] $Http3Frames = @(),
     [string[]] $Http2HeaderField = @(),
     [string[]] $Http2Frames = @(),
     [string] $Curl,
@@ -860,6 +870,7 @@ if ($Http3StalledOrigin -and ($Http2 -or $Ftp -or $Smtp -or $Imap -or $Pop3 -or 
 if ($Http3StalledOrigin -and $PSVersionTable.PSVersion.Major -lt 7) { throw '-Http3StalledOrigin needs PowerShell 7 (pwsh): Windows PowerShell 5.1''s .NET Framework has no System.Net.Quic.' }
 if ($Http3EndStream -and -not $Http3StalledOrigin) { throw '-Http3EndStream ends the streams of -Http3StalledOrigin, so it needs that switch.' }
 if ($Http3ResetCode -ge 0 -and -not $Http3StalledOrigin) { throw '-Http3ResetCode resets a stream of -Http3StalledOrigin, so it needs that switch.' }
+if ($Http3Frames.Count -gt 0 -and -not $Http3StalledOrigin) { throw '-Http3Frames answers for -Http3StalledOrigin, so it needs that switch.' }
 if ($Http3ResetBeforeAnswer -and $Http3ResetCode -lt 0) { throw '-Http3ResetBeforeAnswer resets with the code of -Http3ResetCode, so it needs that parameter.' }
 
 function Get-ReferenceCurlPath {
@@ -2778,7 +2789,22 @@ public sealed class RecorderHttp2Proxy
             string kind = entry.Substring(0, blank);
             string content = entry.Substring(blank + 1);
             byte endStream = (byte)(kind.EndsWith("!") ? 0x01 : 0x00);
-            if (kind.StartsWith("H"))
+            if (kind == "B")
+            {
+                var raw = new byte[content.Length / 2];
+                for (int index = 0; index < raw.Length; index++) { raw[index] = Convert.ToByte(content.Substring(index * 2, 2), 16); }
+                stream.Write(raw, 0, raw.Length);
+                stream.Flush();
+                Note("< bytes " + content);
+            }
+            else if (kind == "C")
+            {
+                Note("< closed");
+                var network = stream as System.Net.Sockets.NetworkStream;
+                if (network != null) { network.Socket.Shutdown(System.Net.Sockets.SocketShutdown.Send); } else { stream.Close(); }
+                return;
+            }
+            else if (kind.StartsWith("H"))
             {
                 var block = new List<byte>();
                 foreach (string field in content.Split('|'))
@@ -3569,6 +3595,7 @@ public sealed class RecorderHttp3StalledOrigin
     private readonly string _status;
     private readonly bool _endsStream;
     private QuicListener _listener;
+    public byte[] RawAnswer { get; set; }
     private readonly long _resetCode;
     private readonly bool _resetsBeforeAnswer;
     private int _connections;
@@ -3705,6 +3732,12 @@ public sealed class RecorderHttp3StalledOrigin
 
     private async Task AnswerAsync(QuicStream stream, bool endsStream)
     {
+        if (RawAnswer != null)
+        {
+            await stream.WriteAsync(RawAnswer, endsStream, _stop.Token);
+            return;
+        }
+
         var answer = new MemoryStream();
         if (_status == "200")
         {
@@ -3749,6 +3782,42 @@ public sealed class RecorderHttp3StalledOrigin
     $bodyStart = $body.IndexOf("`r`n`r`n")
     $body = if ($bodyStart -ge 0) { $body.Substring($bodyStart + 4) } else { '' }
     $http3Origin = New-Object RecorderHttp3StalledOrigin($ListenAddress, $Port, $tlsCertificate, $status, [System.Text.Encoding]::GetEncoding(28591).GetBytes($body), [bool] $Http3EndStream, $Http3ResetCode, [bool] $Http3ResetBeforeAnswer)
+    if ($Http3Frames.Count -gt 0) {
+        # A QUIC variable-length integer, and a QPACK prefix integer of $prefixBits bits under $pattern.
+        function ConvertTo-QuicVarint([int] $value) { if ($value -lt 64) { [byte] $value } else { [byte] (0x40 -bor ($value -shr 8)); [byte] ($value -band 0xff) } }
+        function ConvertTo-QpackInteger([int] $value, [int] $prefixBits, [int] $pattern) {
+            $limit = (1 -shl $prefixBits) - 1
+            if ($value -lt $limit) { return [byte] ($pattern -bor $value) }
+            [byte] ($pattern -bor $limit)
+            for ($rest = $value - $limit; $rest -ge 128; $rest = $rest -shr 7) { [byte] (($rest -band 0x7f) -bor 0x80) }
+            [byte] $rest
+        }
+        $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+        $answer = New-Object System.Collections.Generic.List[byte]
+        foreach ($frame in $Http3Frames) {
+            $content = $frame.Substring(2).Replace('\r', "`r").Replace('\n', "`n")
+            $payload = New-Object System.Collections.Generic.List[byte]
+            if ($frame[0] -eq 'D') {
+                $type = 0
+                $payload.AddRange([byte[]] $latin1.GetBytes($content))
+            } else {
+                $type = 1
+                # The two zero prefix bytes, then literal field lines with literal names.
+                $payload.Add(0); $payload.Add(0)
+                foreach ($field in $content.Split('|')) {
+                    $colon = $field.IndexOf(':', 1)
+                    $name = [byte[]] $latin1.GetBytes($field.Substring(0, $colon))
+                    $value = [byte[]] $latin1.GetBytes($field.Substring($colon + 1).TrimStart())
+                    $payload.AddRange([byte[]] @(ConvertTo-QpackInteger $name.Length 3 0x20)); $payload.AddRange($name)
+                    $payload.AddRange([byte[]] @(ConvertTo-QpackInteger $value.Length 7 0)); $payload.AddRange($value)
+                }
+            }
+            $answer.Add([byte] $type)
+            $answer.AddRange([byte[]] @(ConvertTo-QuicVarint $payload.Count))
+            $answer.AddRange([byte[]] $payload.ToArray())
+        }
+        $http3Origin.RawAnswer = $answer.ToArray()
+    }
 }
 # The sink never answers; the datagrams wait in its receive buffer until curl exits.
 $udpSinkClient = $null

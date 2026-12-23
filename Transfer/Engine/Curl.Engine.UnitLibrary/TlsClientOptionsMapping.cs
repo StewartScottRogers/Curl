@@ -171,6 +171,16 @@ internal static class TlsClientOptionsMapping
     /// <returns><see langword="true" /> when <paramref name="verifyStatus" /> is set outside the Schannel build.</returns>
     internal static bool RequiresCertificateStatus(bool verifyStatus, bool matchesSchannelBuild) => verifyStatus && !matchesSchannelBuild;
 
+    /// <summary>
+    /// Gives the target's TLS settings to a QUIC connect. curl's Windows build runs QUIC on LibreSSL, so <c>--cert-status</c> is
+    /// checked there although Schannel ignores it over TCP (measured with curl 8.24.0, ADR-1795).
+    /// </summary>
+    /// <param name="overTcp">The settings <see cref="Of" /> gave.</param>
+    /// <param name="tls">The option group's TLS options.</param>
+    /// <returns>The settings, asking for the certificate status whenever <see cref="EasyTlsOptions.VerifyStatus" /> is set.</returns>
+    internal static TlsClientOptions ForQuic(TlsClientOptions overTcp, EasyTlsOptions tls) =>
+        overTcp with { RequireCertificateStatus = tls.VerifyStatus };
+
     /// <summary>Says whether <paramref name="options" /> name a CA file, a CA directory or a CA blob to trust (<c>--cacert</c>, <c>--capath</c>), in place of the system store alone (BL-6393).</summary>
     /// <param name="options">The origin's TLS options.</param>
     /// <returns><see langword="true" /> when any of the three is set.</returns>

@@ -884,6 +884,22 @@ public sealed class GrpcProtocolHandlerTests
     }
 
     /// <summary>One call through the handler over a scripted connection.</summary>
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        using var proto = new ProtoFixture();
+        var connection = new ScriptedConnection(GrpcServerReply.Of(GrpcServerReply.Headers(false, GrpcServerReply.OkHeaders), GrpcServerReply.Message(ReplyHi), GrpcServerReply.Trailers(0)));
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse(GreeterUrl), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new GrpcProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection))).ExecuteAsync(new GrpcProtoContext(context, proto.GreeterPath));
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
+
     private sealed class Call(byte[] reply, string? applicationProtocol = null)
     {
         private readonly MemoryStream output = new();

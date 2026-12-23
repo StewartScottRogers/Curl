@@ -12,6 +12,10 @@ RFC 7858 and RFC 9250, not against curl.
   and `SslStreamTlsProvider`, or under the group's certificate checks, which then judge the server, `HandBuiltTlsProvider` without session resumption (ADR-1703); `DnsOverQuicResolverHook` builds the DoQ resolver over `UdpDatagramConnector`, its
   certificate judged by `TlsProviderCertificateVerifier` as curl's TLS does and then by the group's certificate checks (ADR-1695). Both
   resolve the server's own name with curl's resolver.
+- `EncryptedDnsProxyAccess` (ADR-1716): both options reach their server through the proxy the host's `SelectProxy` chooses for
+  `https://<host>:<port>/`: DoT in a CONNECT or SOCKS tunnel, DoQ through `ProxySelectingDatagramConnector` (CONNECT-UDP, or a
+  SOCKS5 proxy's UDP ASSOCIATE). They fail closed: a proxy that is unusable, fails or (DoQ) cannot carry UDP leaves the name
+  unresolved, and nothing may connect directly in its place.
 
 - `Wire/`: `DnsQueryEncoder` writes an A or AAAA query (`DnsRecordType`) as RFC 1035 section 4.1 lays it out
   (the caller's ID, recursion desired, one question, QCLASS IN), refusing an empty label, a label over 63 octets or
@@ -21,7 +25,7 @@ RFC 7858 and RFC 9250, not against curl.
   `Curl.Networking.UnitLibrary`'s DoH codec is internal there, so this one is the extension's own.
 - `DnsOverTls/`: `DnsOverTlsResolver` takes an `IConnector`, an `ITlsProvider` and a `DnsOverTlsServer` (port 853
   by default, an optional TLS server name to verify). It answers an address literal itself; for a name it connects
-  with `UseTls: false`, runs the handshake, sends the AAAA query (ID 2) and the A query (ID 1) pipelined, each with
+  with `UseTls: false` (through the proxy `SelectProxy` gives), runs the handshake, sends the AAAA query (ID 2) and the A query (ID 1) pipelined, each with
   the two-octet length prefix, and reads two answers matched by ID, returning AAAA addresses then A. A name that
   cannot be encoded, a failed connect or handshake, or a server that closes inside a message gives no addresses,
   which a connector reports as exit 6.

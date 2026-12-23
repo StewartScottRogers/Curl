@@ -111,6 +111,11 @@ internal static class SshInfoLines
     /// <returns>The line, such as <c>SSH: libssh2 cryptography backend: WinCNG</c>.</returns>
     internal static string CryptographyBackend(string backend) => $"SSH: libssh2 cryptography backend: {backend}";
 
+    /// <summary>The line naming a <c>--pubkey</c> file, printed before the <c>--key</c> line only when one was given.</summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns>The line, such as <c>SSH: public key file 'k.pub'</c>.</returns>
+    internal static string PublicKeyFile(string path) => $"SSH: public key file '{path}'";
+
     /// <summary>The line naming the <c>--key</c> file, printed before the connect and empty when none was given.</summary>
     /// <param name="path">The file's path.</param>
     /// <returns>The line, such as <c>SSH: private key file 'k'</c>.</returns>

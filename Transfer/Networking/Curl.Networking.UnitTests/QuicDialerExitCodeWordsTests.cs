@@ -20,7 +20,8 @@ public sealed partial class TcpConnectorQuicTests
         var result = await ConnectMultiplexedAsync(connector, Target(events));
 
         Assert.AreEqual(CurlExitCode.SslPinnedPubKeyNotMatch, result.ExitCode);
-        Assert.AreEqual("SSL: public key does not match pinned public key", result.ErrorMessage);
+        StringAssert.EndsWith(result.ErrorMessage, " ms: SSL public key does not match pinned public key");
+        CollectionAssert.Contains(events.Info, "SSL: public key does not match pinned public key");
         Assert.IsTrue(events.Info.Any(line => line.EndsWith("failed: SSL public key does not match pinned public key", StringComparison.Ordinal)));
     }
 

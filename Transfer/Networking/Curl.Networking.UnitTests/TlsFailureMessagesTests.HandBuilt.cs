@@ -102,6 +102,13 @@ public sealed partial class TlsFailureMessagesTests
         Assert.AreEqual("TLS connect error: error:0A00010B:SSL routines::wrong version number", message);
     }
 
+    // BL-7075, ADR-1783: measured with curl 8.24.0 on OpenSSL 4.1.1.
+    [TestMethod]
+    public void OpenSslHandBuiltHandshakeFailure_ADhePrimeBelowTheSecurityLevel_IsDhKeyTooSmall() =>
+        Assert.AreEqual(
+            "TLS connect error: error:0A00018A:SSL routines::dh key too small",
+            TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(new TlsHandshakeFailure(TlsAlertDescription.HandshakeFailure, null) { DhePrimeTooSmall = true }));
+
     // BL-6971: only a certificate_expired alert the server sent is exit 60; one the client sent, or any other alert, is exit 35.
     [TestMethod]
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.CertificateExpired, CurlExitCode.PeerFailedVerification)]

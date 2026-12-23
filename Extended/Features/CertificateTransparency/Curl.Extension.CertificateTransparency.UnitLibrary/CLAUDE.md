@@ -11,9 +11,8 @@ layers it brings.
 - `CertificateTransparencyLogList` reads the logs' keys from a version 3 JSON log list, by log ID.
 - `SignedCertificateTimestampVerifier` decides whether at least one embedded SCT is valid: a listed log, a timestamp no
   later than now, and a signature that verifies.
-- `EmbeddedTimestamps` reads the SCT list extension from a certificate and rebuilds its `TBSCertificate` without it.
-- `SignedCertificateTimestamp` reads version 1 SCTs and lays out the data a log signed; `TlsReader` reads their TLS
-  encoding.
+- Reading the SCTs and verifying their signatures is `Curl.Extension.Abstractions`' `EmbeddedTimestampVerification`,
+  which `--sigstore-bundle` uses too.
 
 Tested against the specification, not against curl. Held to the four quality gates in the root
 `CLAUDE.md`. Its tests are in `Curl.Extension.CertificateTransparency.UnitTests`.

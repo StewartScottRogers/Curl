@@ -41,9 +41,14 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
         }
 
         S3HttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
-        WriteCountingStream output = new(context.Output);
+        WriteCountingStream counted = new(context.Output);
         headReporter.ReportServer(endpoint.Host, endpoint.Port);
-        S3Operations operations = new(new S3Client(connector, context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
+        S3Operations operations = new(new S3Client(new SslRequiredConnector(connector, context), context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
+        return await WholeResultTransfer.RunWithinMaxFileSizeAsync(context, counted, output => TransferAndReportAsync(operations, context, key, output, counted, headReporter), failure => failure with { Report = headReporter.ReportWith(counted.BytesWritten) });
+    }
+
+    private static async ValueTask<TransferResult> TransferAndReportAsync(S3Operations operations, ITransferContext context, string key, Stream output, WriteCountingStream counted, S3HttpHeadReporter headReporter)
+    {
         try
         {
             long downloaded = await TransferAsync(operations, context, key, output);
@@ -51,11 +56,11 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
         }
         catch (S3TransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
         catch (S3HttpException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
     }
 

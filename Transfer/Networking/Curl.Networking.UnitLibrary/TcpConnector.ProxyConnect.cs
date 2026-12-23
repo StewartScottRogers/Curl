@@ -86,14 +86,10 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var (firstHop, headOutput, started) = route;
-        IReadOnlyList<IPAddress> addresses = [];
-        if (firstHop.UnixSocketPath is null)
+        var (addresses, exitCode, message) = await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false);
+        if (message is not null)
         {
-            (addresses, var exitCode, var message) = await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false);
-            if (addresses.Count == 0)
-            {
-                return ConnectResult.Failed(exitCode, message!);
-            }
+            return ConnectResult.Failed(exitCode, message);
         }
 
         var nameResolved = timeProvider.GetTimestamp();

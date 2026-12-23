@@ -750,6 +750,21 @@ public sealed class Tls12ClientHandshakeFailureTests
         AssertFails(TlsAlertDescription.HandshakeFailure, Run(client, new Tls12TestServer(null) { CipherSuite = 0x00a6, DheGroup = FiniteFieldDiffieHellmanGroup.Group1 }));
     }
 
+    // OpenSSL's security level sets the length: 2048 bits at curl's default level (BL-7075, ADR-1783).
+    [TestMethod]
+    [DataRow(2048, false)]
+    [DataRow(2049, true)]
+    public void ADheGroupBelowTheMinimumLengthIsAHandshakeFailureThatSaysSo(int minimumBits, bool refused)
+    {
+        Tls12ClientHandshake client = Client(EverySuite with { MinimumDhPrimeBits = minimumBits });
+        Diagnostics.Arrange("server's first flight", "anonymous DHE suite 0x00a6 with the 2048-bit group 14");
+
+        Tls12HandshakeOutput output = Run(client, new Tls12TestServer(null) { CipherSuite = 0x00a6, DheGroup = FiniteFieldDiffieHellmanGroup.Group14 });
+
+        Assert.AreEqual(refused, output.Failure is { Alert: TlsAlertDescription.HandshakeFailure, DhePrimeTooSmall: true });
+        Assert.AreEqual(refused, output.Failure is not null);
+    }
+
     [TestMethod]
     public void AMalformedCertificateRequestIsADecodeError()
     {

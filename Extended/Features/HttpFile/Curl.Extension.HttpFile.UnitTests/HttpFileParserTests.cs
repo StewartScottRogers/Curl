@@ -44,8 +44,12 @@ public sealed class HttpFileParserTests
         Assert.AreEqual("PUT", ParseOne("PUT").Url);
 
     [TestMethod]
-    public void Parse_LowercaseFirstWord_IsNotAMethod() =>
-        Assert.AreEqual("get", ParseOne("get http://h/").Url);
+    public void Parse_LowercaseFirstWord_IsTheMethodInUpperCase() =>
+        Assert.AreEqual(("GET", "http://h/"), (ParseOne("get http://h/").Method, ParseOne("get http://h/").Url));
+
+    [TestMethod]
+    public void Parse_AnAtFileBodyWithNothingToReadFilesWith_FailsAsUnreadable() =>
+        Assert.AreEqual("http-file: cannot read 'b'", Assert.ThrowsExactly<Curl.Extension.Abstractions.Arguments.ArgumentExpansionException>(() => ParseOne("POST http://h/\n\n<@ b")).Message);
 
     [TestMethod]
     public void Parse_QueryLinesAfterTheRequestLine_AreAppendedToTheUrl() =>

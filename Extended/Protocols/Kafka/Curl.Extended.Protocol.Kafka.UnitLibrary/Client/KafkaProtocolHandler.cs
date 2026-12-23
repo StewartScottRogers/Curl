@@ -28,7 +28,7 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
     private const string SecureScheme = "kafkas";
 
     /// <summary>What a transfer carries from one connection to the next: the SASL mechanism to try and the leader retries used.</summary>
-    private sealed record KafkaTransferState(StrongBox<string> Mechanism, StrongBox<int> LeaderRetries);
+    private sealed record KafkaTransferState(StrongBox<string> Mechanism, StrongBox<int> LeaderRetries, Stream Output);
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = ["kafka", SecureScheme];
@@ -52,7 +52,7 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
             return TransferResult.Failure(malformed.ExitCode, malformed.Message);
         }
 
-        return await TransferAsync(context, address).ConfigureAwait(false);
+        return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, address, output)).ConfigureAwait(false);
     }
 
     /// <summary>Gives where to connect: the URL's host, its port or the scheme's default, and TLS for <c>kafkas</c>.</summary>
@@ -115,13 +115,13 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
             DiagnosticLog = context.DiagnosticLog,
         };
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, KafkaAddress address)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, KafkaAddress address, Stream output)
     {
         ReadOnlyMemory<byte>? body = await RequestBodyAsync(context).ConfigureAwait(false);
         long timestamp = context.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
         ConnectTarget target = TargetOf(context);
         ConnectTarget? next = null;
-        KafkaTransferState state = new(new(KafkaSaslMechanisms.Plain), new(0));
+        KafkaTransferState state = new(new(KafkaSaslMechanisms.Plain), new(0), output);
         TransferResult result = await TransferOverAsync(context, target, state, async flow =>
         {
             next = RedirectOf(context, target, await flow.FindLeaderAsync(address).ConfigureAwait(false))
@@ -163,7 +163,7 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new KafkaClientFlow(connection, context.Output, context.Progress, context.TimeProvider, context.CancellationToken, state.LeaderRetries, nonceSource);
+            var flow = new KafkaClientFlow(connection, state.Output, context.Progress, context.TimeProvider, context.CancellationToken, state.LeaderRetries, nonceSource);
             try
             {
                 if (context.Credentials is { } credentials)

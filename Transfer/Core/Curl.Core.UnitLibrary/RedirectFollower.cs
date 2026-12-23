@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using Curl.Core.Hsts;
@@ -252,7 +252,7 @@ public sealed class RedirectFollower(
         HttpRequestOptions http,
         RedirectPolicy policy)
     {
-        RedirectChain chain = new(context.TimeProvider, context.OperationStarted);
+        RedirectChain chain = new(context.TimeProvider, context.OperationStarted, context.PathAsIs);
         RedirectDiagnosticLog log = new(context.DiagnosticLog);
         long operationStarted = context.OperationStarted ?? context.TimeProvider.GetTimestamp();
         long? uploadStart = SeekableStart(context.Upload);
@@ -600,7 +600,8 @@ public sealed class RedirectFollower(
 
     /// <summary>
     /// The target as curl 8.21.0 follows it (CURLU_URLENCODE with CURLU_ALLOW_SPACE): a space
-    /// becomes <c>+</c> in the query and <c>%20</c> elsewhere, and a raw byte at or above 0x80
+    /// becomes <c>+</c> in the query and <c>%20</c> elsewhere, the digits of a <c>%xx</c> escape
+    /// become upper case (curl 8.24.0, STD-559), and a raw byte at or above 0x80
     /// (one Latin-1 character of the header) becomes its own percent escape (BL-1801). An
     /// authority that is text rather than header bytes - the request URL's own, which a relative
     /// <c>Location</c> keeps, such as the IDN host <c>åäö.se</c> - is kept as it is, so its host
@@ -677,7 +678,25 @@ public sealed class RedirectFollower(
                 : EncodedCharacter(target[index], IsWithin(index, queryStart, queryEnd), spacesOnly));
         }
 
-        return encoded.ToString();
+        return WithUpperCaseEscapes(encoded);
+    }
+
+    /// <summary>
+    /// <paramref name="text" /> with the two digits of every <c>%xx</c> escape in upper case, as curl 8.24.0 sends
+    /// and prints a redirect target (STD-559); a <c>%</c> not followed by two hexadecimal digits is kept.
+    /// </summary>
+    private static string WithUpperCaseEscapes(System.Text.StringBuilder text)
+    {
+        for (int index = 0; index + 2 < text.Length; index++)
+        {
+            if (text[index] == '%' && char.IsAsciiHexDigit(text[index + 1]) && char.IsAsciiHexDigit(text[index + 2]))
+            {
+                text[index + 1] = char.ToUpperInvariant(text[index + 1]);
+                text[index + 2] = char.ToUpperInvariant(text[index + 2]);
+            }
+        }
+
+        return text.ToString();
     }
 
     private static bool IsWithin(int index, int start, int end) => index >= start && index < end;
@@ -1077,7 +1096,7 @@ public sealed class RedirectFollower(
             Proxy = hopProxy.Proxy,
             Http = HopAltSvc(first.Url, url, HopHttp(previousUrl, http, hopProxy.ForwardProxy, bodyDropped, sendCredentials, credentials is not null), selectHopAltSvc) with
             {
-                FollowedToAnotherHost = !string.Equals(first.Url.Host, url.Host, StringComparison.OrdinalIgnoreCase),
+                FollowedToAnotherOrigin = !IsSameOrigin(first.Url, url),
             },
             TimeProvider = first.TimeProvider,
             CancellationToken = first.CancellationToken,
@@ -1138,7 +1157,7 @@ public sealed class RedirectFollower(
     /// <paramref name="maxTimeStarted" /> is the first context's
     /// <see cref="ITransferContext.OperationStarted" />, the instant <c>-m</c> counts from.
     /// </summary>
-    private sealed class RedirectChain(TimeProvider timeProvider, long? maxTimeStarted)
+    private sealed class RedirectChain(TimeProvider timeProvider, long? maxTimeStarted, bool pathAsIs)
     {
         private readonly RedirectHopTimings timings = new(timeProvider);
         private TransferReport? lastReport;
@@ -1201,7 +1220,7 @@ public sealed class RedirectFollower(
 
         private string AsEffectiveUrl(string url)
         {
-            string shown = SpacesEncodedForEffectiveUrl(HostPercentDecoded(url, targetHoldsHeaderBytes));
+            string shown = EffectiveUrlText.Normalize(SpacesEncodedForEffectiveUrl(HostPercentDecoded(url, targetHoldsHeaderBytes)), pathAsIs);
             return targetHoldsHeaderBytes ? HeaderByteText.Mark(shown) : shown;
         }
 

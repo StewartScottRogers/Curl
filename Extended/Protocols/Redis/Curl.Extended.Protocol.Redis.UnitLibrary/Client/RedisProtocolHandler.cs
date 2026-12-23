@@ -30,7 +30,7 @@ internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHand
         }
 
         return RedisUrlCommand.Parse(context.Url.AbsolutePath) is { } command
-            ? await TransferAsync(context, command).ConfigureAwait(false)
+            ? await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, command, output)).ConfigureAwait(false)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, RedisClientMessages.NoCommand);
     }
 
@@ -63,7 +63,7 @@ internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHand
         return body.ToArray();
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, RedisUrlCommand command)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, RedisUrlCommand command, Stream output)
     {
         ConnectResult connect = await connector.ConnectAsync(TargetOf(context), context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
@@ -74,7 +74,7 @@ internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHand
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new RedisClientFlow(connection, context.Output, context.Progress, context.CancellationToken);
+            var flow = new RedisClientFlow(connection, output, context.Progress, context.CancellationToken);
             try
             {
                 await flow.RunAsync(command, context.Credentials, await RequestBodyAsync(context).ConfigureAwait(false)).ConfigureAwait(false);

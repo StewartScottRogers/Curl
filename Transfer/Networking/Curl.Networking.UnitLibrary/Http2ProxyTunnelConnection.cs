@@ -170,7 +170,9 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
         while (!http2.IsClosedByPeer)
         {
             await frames.BufferFrameAsync(cancellationToken).ConfigureAwait(false);
-            var frame = await HandleFramePastCoveringGoAwayAsync(http2, cancellationToken).ConfigureAwait(false);
+            // A GOAWAY that covers the CONNECT stream changes nothing for it, whatever error it carries: curl goes on waiting for
+            // the proxy (measured, ADR-1686), and the connection reads on, throwing only for one that refused the stream.
+            var frame = await http2.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
 
             // An acknowledgement still going out would be cancelled with the connect, and every send behind it.
             await frames.LastSend.ConfigureAwait(false);
@@ -187,22 +189,6 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
         }
 
         return 0;
-    }
-
-    /// <summary>
-    /// Handles the buffered frame. A GOAWAY that covers the CONNECT stream changes nothing for it, whatever error it carries: curl
-    /// goes on waiting for the proxy (measured, ADR-1686), so only one that refused the stream is thrown on.
-    /// </summary>
-    private static async ValueTask<Http2StreamFrame?> HandleFramePastCoveringGoAwayAsync(Http2Connection http2, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await http2.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Http2GoAwayException) when (IsStreamOpen(http2))
-        {
-            return null;
-        }
     }
 
     // The CONNECT is the connection's only stream.
@@ -350,7 +336,7 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     {
         try
         {
-            Accept(await HandleFramePastCoveringGoAwayAsync(_http2, _disposing.Token).ConfigureAwait(false));
+            Accept(await _http2.ReadFrameAsync(_disposing.Token).ConfigureAwait(false));
         }
         catch (Http2StreamResetException reset) when (reset.ErrorCode == Http2ErrorCode.NoError)
         {

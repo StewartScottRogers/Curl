@@ -91,14 +91,13 @@ public sealed class CurlCommandRunnerFtpTimeLimitTests
     }
 
     [TestMethod]
-    public async Task RunAsync_DataConnectStillRunningPastTheConnectTimeout_RunsOnUntilTheSystemGivesUp()
+    public async Task RunAsync_DataConnectStillRunningAtTheConnectTimeout_EndsWithExit28ConnectionTimeout()
     {
-        // curl -v --disable-epsv --no-ftp-skip-pasv-ip --connect-timeout 1 ftp://127.0.0.1:47911/f.txt,
-        // PASV naming 10.255.255.1 port 1025, measured 2026-09-30 (BL-797 Notes): --connect-timeout
-        // does not end the data connect; Windows gives up after 21 s and curl ends with exit 28.
+        // curl 8.24.0 -v --disable-epsv --no-ftp-skip-pasv-ip --connect-timeout 1 ftp://127.0.0.1:47917/f,
+        // PASV naming 10.9.8.7, measured 2026-12-22 (BL-7017, ADR-1738): exit 28,
+        // "curl: (28) Connection timeout after N ms".
         ScriptedFtpConnector control = new([LoggedIn + "227 Entering Passive Mode (10,255,255,1,4,1)\r\n"]);
-        TaskCompletionSource<ConnectResult> systemGivesUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        GatedDataConnector data = new(systemGivesUp.Task);
+        GatedDataConnector data = new(new TaskCompletionSource<ConnectResult>().Task);
         Diagnostics.Arrange("control script", Lf(LoggedIn + "227 Entering Passive Mode (10,255,255,1,4,1)\r\n"));
         Task<int> run = Run(
             control,
@@ -111,30 +110,19 @@ public sealed class CurlCommandRunnerFtpTimeLimitTests
             "ftp://127.0.0.1:47911/f.txt");
         await data.Dialling;
 
-        clock.Advance(TimeSpan.FromSeconds(20));
-        bool endedByTheConnectTimeout = run.IsCompleted;
-        systemGivesUp.SetResult(ConnectResult.Failed(
-            CurlExitCode.OperationTimedOut,
-            "Failed to connect to 10.255.255.1:1025 after 21125 ms: Could not connect to server"));
+        clock.Advance(TimeSpan.FromSeconds(1));
         int exitCode;
         using (Diagnostics.Phase("run"))
         {
-            exitCode = await run;
+            exitCode = await run.WaitAsync(TimeSpan.FromSeconds(30));
         }
 
         Diagnostics.Act("exit code", exitCode);
         Diagnostics.Bytes("stderr", standardError.ToArray());
-        Diagnostics.Assert("ended by the connect timeout", false, endedByTheConnectTimeout);
-        Assert.IsFalse(endedByTheConnectTimeout);
         Diagnostics.Assert("exit code", (int)CurlExitCode.OperationTimedOut, exitCode);
         Assert.AreEqual((int)CurlExitCode.OperationTimedOut, exitCode);
-        Diagnostics.Assert(
-            "stderr",
-            "curl: (28) Failed to connect to 127.0.0.1:47911 via 10.255.255.1:1025 after 21125 ms: Could not connect to server\n",
-            Lf(StandardErrorText));
-        Assert.AreEqual(
-            "curl: (28) Failed to connect to 127.0.0.1:47911 via 10.255.255.1:1025 after 21125 ms: Could not connect to server" + NewLine,
-            StandardErrorText);
+        Diagnostics.Assert("stderr", "curl: (28) Connection timeout after 1000 ms\n", Lf(StandardErrorText));
+        Assert.AreEqual("curl: (28) Connection timeout after 1000 ms" + NewLine, StandardErrorText);
     }
 
     [TestMethod]

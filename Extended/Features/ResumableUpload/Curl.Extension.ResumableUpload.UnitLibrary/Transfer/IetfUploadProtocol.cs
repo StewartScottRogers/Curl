@@ -28,7 +28,11 @@ internal sealed class IetfUploadProtocol(string creationMethod) : IResumableUplo
         [Interop, new(IetfUploadCompleteField.Name, IetfUploadCompleteField.Format(false)), new(IetfUploadLengthField.Name, IetfUploadLengthField.Format(length))];
 
     /// <inheritdoc />
-    public IReadOnlyList<KeyValuePair<string, string>> AppendHeaders(long offset) => PartialUploadHeaders(offset, complete: true);
+    public IReadOnlyList<KeyValuePair<string, string>> AppendHeaders(long offset, bool completesUpload) => PartialUploadHeaders(offset, completesUpload);
+
+    /// <inheritdoc />
+    public long? StatedMaxAppendSize(ResumableUploadExchange response) =>
+        IetfUploadLimitField.TryParse(response.FindHeader(IetfUploadLimitField.Name), out var limit) ? limit.MaxAppendSize : null;
 
     /// <inheritdoc />
     public IReadOnlyList<KeyValuePair<string, string>> AppendProbeHeaders(long offset) => PartialUploadHeaders(offset, complete: false);
@@ -36,6 +40,10 @@ internal sealed class IetfUploadProtocol(string creationMethod) : IResumableUplo
     /// <inheritdoc />
     public bool TryReadOffset(ResumableUploadExchange response, out long offset) =>
         IetfUploadOffsetField.TryParse(response.FindHeader(IetfUploadOffsetField.Name), out offset);
+
+    /// <inheritdoc />
+    public bool SaysUploadIncomplete(ResumableUploadExchange response) =>
+        IetfUploadCompleteField.TryParse(response.FindHeader(IetfUploadCompleteField.Name), out var complete) && !complete;
 
     private static IReadOnlyList<KeyValuePair<string, string>> PartialUploadHeaders(long offset, bool complete) =>
     [

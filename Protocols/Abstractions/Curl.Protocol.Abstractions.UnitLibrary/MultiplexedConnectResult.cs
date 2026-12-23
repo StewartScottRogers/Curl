@@ -7,9 +7,9 @@ namespace Curl.Protocol.Abstractions;
 /// (ADR-0144).
 /// </summary>
 /// <remarks>
-/// A result is built only through <see cref="Connected(IMultiplexedConnection, ConnectTimings?, IReadOnlyList{ReadOnlyMemory{byte}}?)" />
-/// and <see cref="Failed(CurlExitCode, string)" />, so a success always carries a
-/// connection and a failure always carries an exit code other than
+/// A result is built only through <see cref="Connected(IMultiplexedConnection, ConnectTimings?, IReadOnlyList{ReadOnlyMemory{byte}}?)" />,
+/// <see cref="Failed(CurlExitCode, string)" /> and <see cref="RefusedBeforeOpening(CurlExitCode, string)" />, so a success
+/// always carries a connection and a failure always carries an exit code other than
 /// <see cref="CurlExitCode.Ok" />. The HTTP handler reads it for <c>--http3</c> and
 /// <c>--http3-only</c>.
 /// </remarks>
@@ -47,6 +47,12 @@ public sealed class MultiplexedConnectResult
     /// success.
     /// </summary>
     public string? ErrorMessage { get; }
+
+    /// <summary>
+    /// Gets whether the connector refused the connect before it opened or numbered a connection, so curl has none to report
+    /// closing (ADR-1720).
+    /// </summary>
+    public bool IsRefusedBeforeOpening { get; private init; }
 
     /// <summary>
     /// Gets the points in time the connector recorded, with the QUIC handshake's end as
@@ -109,10 +115,26 @@ public sealed class MultiplexedConnectResult
     }
 
     /// <summary>
+    /// Creates the result of a connect the connector refused before it opened anything.
+    /// </summary>
+    /// <param name="exitCode">The curl exit code, such as <see cref="CurlExitCode.UrlMalformat" /> (3).</param>
+    /// <param name="errorMessage">The message curl prints for the refusal.</param>
+    /// <returns>A result with no <see cref="Connection" /> and <see cref="IsRefusedBeforeOpening" /> set.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="exitCode" /> is <see cref="CurlExitCode.Ok" />, which is not a failure.
+    /// </exception>
+    public static MultiplexedConnectResult RefusedBeforeOpening(CurlExitCode exitCode, string errorMessage)
+    {
+        var failed = Failed(exitCode, errorMessage);
+        return new MultiplexedConnectResult(null, failed.ExitCode, failed.ErrorMessage, null, []) { IsRefusedBeforeOpening = true };
+    }
+
+    /// <summary>
     /// Gives this result as a <see cref="ConnectResult" />: a success carries the session
     /// <paramref name="openSession" /> builds over <see cref="Connection" />, with
     /// <see cref="Timings" />, the connection's local endpoint, <see cref="PeerCertificates" /> and its ALPN protocol; a failure
-    /// carries <see cref="ExitCode" /> and <see cref="ErrorMessage" />.
+    /// carries <see cref="ExitCode" /> and <see cref="ErrorMessage" />, with <see cref="ConnectResult.ConnectionNumber" /> -1
+    /// when <see cref="IsRefusedBeforeOpening" /> is set.
     /// </summary>
     /// <param name="openSession">Builds the session over the connection, which it then owns.</param>
     /// <returns>The connect result.</returns>
@@ -127,6 +149,6 @@ public sealed class MultiplexedConnectResult
                 connection.LocalEndPoint as System.Net.IPEndPoint,
                 peerCertificates: PeerCertificates,
                 applicationProtocol: connection.ApplicationProtocol)
-            : ConnectResult.Failed(ExitCode, ErrorMessage!);
+            : ConnectResult.Failed(ExitCode, ErrorMessage!, timings: null, connectionNumber: IsRefusedBeforeOpening ? -1 : 0);
     }
 }

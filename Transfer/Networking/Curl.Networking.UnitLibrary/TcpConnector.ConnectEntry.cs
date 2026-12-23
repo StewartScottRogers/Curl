@@ -151,8 +151,8 @@ public sealed partial class TcpConnector
     /// <summary>
     /// Gives FTP's passive data connection's connector: it connects as this one does, through the
     /// same DNS cache, <c>--resolve</c> entries and connection numbering, but holds no connect to
-    /// <c>--connect-timeout</c>, so only the caller's cancellation, or the system giving up on a
-    /// dial, ends it (measured, BL-797 Notes), and takes a matching <c>--connect-to</c> mapping's
+    /// <c>--connect-timeout</c>, so only the caller's cancellation (with which the FTP handler applies
+    /// that timeout, ADR-1738), or the system giving up on a dial, ends it, and takes a matching <c>--connect-to</c> mapping's
     /// host but keeps the target's port, the <c>EPSV</c> or <c>PASV</c> reply's, as curl 8.21.0's
     /// <c>ftp.c</c> dials the data connection through <c>via_peer2</c>, the control connection's
     /// mapped host with the new port (upstream test713, BL-1976, BL-2042).

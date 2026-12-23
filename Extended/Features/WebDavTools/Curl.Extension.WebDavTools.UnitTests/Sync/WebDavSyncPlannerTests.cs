@@ -191,6 +191,35 @@ public sealed class WebDavSyncPlannerTests
     }
 
     [TestMethod]
+    [DataRow("/c/A.txt", "/c/a.txt")]
+    [DataRow("/c/Sub/", "/c/sub/")]
+    [DataRow("/c/docs", "/c/DOCS/")]
+    public void Plan_NamesDifferingOnlyByCaseWhereTheFileSystemIgnoresCase_RefusesTheSecondNamingTheFirst(string first, string second)
+    {
+        fileSystem.NamesIgnoreCase = true;
+
+        var plan = Plan("/c/", Member(first), Member(second));
+
+        Assert.AreEqual(new WebDavSyncRefusal(second, WebDavSyncRefusalKind.NameDiffersOnlyByCase, first), plan.Refusals.Single());
+        Assert.AreEqual(1, plan.Downloads.Count + plan.SubCollections.Count);
+    }
+
+    [TestMethod]
+    [DataRow(false, "/c/a.txt")]
+    [DataRow(true, "/c/A.txt")]
+    public void Plan_NamesThatAreSeparateMembersOrOneRepeated_RefusesNothing(bool namesIgnoreCase, string second)
+    {
+        fileSystem.NamesIgnoreCase = namesIgnoreCase;
+
+        var plan = Plan("/c/", Member("/c/A.txt"), Member(second));
+
+        Assert.IsEmpty(plan.Refusals);
+        Assert.HasCount(2, plan.Downloads);
+    }
+
+    private static WebDavResourceEntry Member(string href) => href.EndsWith('/') ? Directory(href) : File(href, 1, Modified);
+
+    [TestMethod]
     public void Plan_NullArgument_Throws()
     {
         var planner = new WebDavSyncPlanner(fileSystem);
@@ -213,6 +242,8 @@ public sealed class WebDavSyncPlannerTests
         private readonly Dictionary<string, WebDavLocalFile> files = [];
 
         public void Add(string path, long length, DateTimeOffset lastWriteTime) => files[path] = new WebDavLocalFile(length, lastWriteTime);
+
+        public bool NamesIgnoreCase { get; set; }
 
         public WebDavLocalFile? FindFile(string path) => files.GetValueOrDefault(path);
     }

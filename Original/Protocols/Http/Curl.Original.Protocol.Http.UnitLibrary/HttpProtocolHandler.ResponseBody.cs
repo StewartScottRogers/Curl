@@ -114,9 +114,7 @@ public sealed partial class HttpProtocolHandler
 
         if (failedTransfer is not null)
         {
-            // curl writes the trailers it stored before the one that failed: the one past the limit
-            // (8.21.0, BL-1448 Notes) or a malformed one (8.22.0, CGR-202).
-            await WriteHeadersAsync(context.HeaderOutput, body.TrailerBytes, cancellationToken).ConfigureAwait(false);
+            await WriteStoredTrailersAsync(context, body, requestStream, cancellationToken).ConfigureAwait(false);
             throw failedTransfer;
         }
 
@@ -132,6 +130,19 @@ public sealed partial class HttpProtocolHandler
                 InfoLines = [HttpTransferMessages.TooManyResponseHeaders],
             };
         }
+    }
+
+    /// <summary>
+    /// Writes the trailers curl stored before a body's failure: a chunked body's before the one past the limit
+    /// (8.21.0, BL-1448 Notes) or a malformed one (8.22.0, CGR-202), and an HTTP/3 stream's before whatever ended it
+    /// (8.24.0, BL-7110), reported too. HTTP/2 trailers end their stream, so curl writes none of a failed one's.
+    /// </summary>
+    private static async ValueTask WriteStoredTrailersAsync(ITransferContext context, HttpResponseBodyReader body, IHttpStreamConnection? requestStream, CancellationToken cancellationToken)
+    {
+        var http3Stream = requestStream as Http3StreamConnection;
+        ReadOnlyMemory<byte> stored = http3Stream?.TrailerBytes ?? body.TrailerBytes;
+        await WriteHeadersAsync(context.HeaderOutput, stored, cancellationToken).ConfigureAwait(false);
+        ReportStreamTrailers(body, http3Stream, context.Events, stored.Span);
     }
 
     /// <summary>

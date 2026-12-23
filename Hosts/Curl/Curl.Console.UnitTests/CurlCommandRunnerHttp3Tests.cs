@@ -173,17 +173,17 @@ public sealed class CurlCommandRunnerHttp3Tests
     }
 
     [TestMethod]
-    public async Task RunAsync_Http3AndBothConnectsFail_FailsWithTheQuicAttemptsExitAndMessage()
+    public async Task RunAsync_Http3AndBothConnectsFail_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage()
     {
         ScriptedQuicConnector connector = new(QuicRefused, new RecordingConnector(CurlExitCode.CouldntConnect, "Failed to connect to localhost port 18443 after 0 ms: Could not connect to server"));
 
         (int exitCode, _, string standardError) = await RunAsync(connector, "-sS", "--http3", HttpsUrl);
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.RecvError, exitCode);
-        Diagnostics.Assert("stderr", $"curl: (56) {QuicRecvError}\n", NormalizedNewLines(standardError));
+        Diagnostics.Assert("stderr", "curl: (56) Failed to connect to localhost port 18443 after 0 ms: Could not connect to server\n", NormalizedNewLines(standardError));
 
         Assert.AreEqual((int)CurlExitCode.RecvError, exitCode);
-        Assert.AreEqual($"curl: (56) {QuicRecvError}\n", NormalizedNewLines(standardError));
+        Assert.AreEqual("curl: (56) Failed to connect to localhost port 18443 after 0 ms: Could not connect to server\n", NormalizedNewLines(standardError));
     }
 
     [TestMethod]

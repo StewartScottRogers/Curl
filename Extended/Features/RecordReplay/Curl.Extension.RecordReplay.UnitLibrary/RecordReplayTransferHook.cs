@@ -54,7 +54,7 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
 
         var method = ExchangeKey.MethodOf(context);
         var url = Redacted(context.Url.OriginalString);
-        var key = ExchangeKey.For(method, url, context.PostData is { } data ? data.Span : default);
+        var key = ExchangeKey.For(method, url, context.PostData is { } data ? data.Span : default, ExchangeKey.RangeOf(context));
         if (replay is not null)
         {
             if (await replay.ReadAsync(key, context.CancellationToken) is { } exchange)

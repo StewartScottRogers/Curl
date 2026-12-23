@@ -393,6 +393,32 @@ public sealed class ResumableUploadTransferHookTests
     }
 
     [TestMethod]
+    [DataRow(403, HttpFailMode.None)]
+    [DataRow(413, HttpFailMode.None)]
+    [DataRow(500, HttpFailMode.None)]
+    [DataRow(403, HttpFailMode.Fail)]
+    [DataRow(413, HttpFailMode.Fail)]
+    [DataRow(500, HttpFailMode.Fail)]
+    [DataRow(403, HttpFailMode.FailWithBody)]
+    [DataRow(413, HttpFailMode.FailWithBody)]
+    [DataRow(500, HttpFailMode.FailWithBody)]
+    public async Task ExecuteAsync_CreationRefused_EndsWithHttpReturnedErrorWithAndWithoutFail(int status, HttpFailMode fail)
+    {
+        // BL-7077, ADR-1743: nothing was uploaded.
+        var next = new ScriptedNext(IetfOptions, Response(status, "no"));
+        var context = Context("http://up.example.com/files", http: new HttpRequestOptions { Fail = fail });
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual(
+            fail == HttpFailMode.None ? $"The upload is incomplete: the server answered PUT with {status}." : $"The requested URL returned error: {status}",
+            result.ErrorMessage);
+        Assert.AreEqual(fail == HttpFailMode.Fail ? string.Empty : "no", Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+        Assert.HasCount(2, next.Sent);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_FollowedRedirectOfOptions_GivesTheFollowerTheRedirectWithoutReadingTheUpload()
     {
         // EXT-131, ADR-1480: curl's follower follows it, and the upload starts over at the target.
@@ -467,14 +493,14 @@ public sealed class ResumableUploadTransferHookTests
     [DataRow(true)]
     public async Task ExecuteAsync_RedirectNotToFollow_IsTheCreationsAnswer(bool following)
     {
-        // Without -L any 3xx, and with -L one naming no target, is an answer like any other.
+        // Without -L any 3xx, and with -L one naming no target, is a refused creation (ADR-1743).
         Answer redirect = following ? Response(307) : Response(307, "", "Location: /tus");
         var next = new ScriptedNext(IetfOptions, redirect);
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(
             Context("http://up.example.com/files", http: following ? Following : null), next.SendAsync);
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual(307, result.Report!.ResponseCode);
         Assert.IsNull(result.Report.RedirectUrl);
         Assert.HasCount(2, next.Sent);
@@ -488,7 +514,7 @@ public sealed class ResumableUploadTransferHookTests
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual(0, result.Report!.ResponseCode);
         Assert.HasCount(2, next.Sent);
     }

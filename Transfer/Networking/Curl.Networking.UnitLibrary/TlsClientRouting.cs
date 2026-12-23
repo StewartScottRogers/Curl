@@ -12,7 +12,7 @@ namespace Curl.Networking;
 /// <c>SslStream</c> can neither stop the system's session cache nor the TLS 1.0 CBC split, and so the certificate checks' row is ADR-1690's (BL-7069); <c>--cert-status</c>'s row is ADR-0191's and <c>--curves</c> and
 /// <c>--sigalgs</c>' is ADR-0151's (BL-709), and <c>--ssl-sessions</c>' is ADR-0319's (BL-710):
 /// <c>SslStream</c> can neither export nor import a session, and <c>--ech</c>'s is ADR-0327's (BL-711): <c>SslStream</c> offers no
-/// Encrypted Client Hello, and <c>--tls-earlydata</c>'s is BL-1105's: <c>SslStream</c> sends no 0-RTT early data, and a TLS 1.0 or 1.1 minimum's is ADR-0360's (BL-1143): an operating-system stack may refuse those versions, and <c>SSLKEYLOGFILE</c>'s is BL-2327's: <c>SslStream</c> cannot log its secrets, and the OpenSSL build's traced handshake messages' is ADR-0985's (BL-4010): <c>SslStream</c> shows none of them, and an OpenSSL-build connection with a client certificate's is BL-6880's and BL-6974's: <c>SslStream</c> on Linux sends the certificate before it judges the server's chain, and without the intermediates its file held. QUIC is not routed here: it has no
+/// Encrypted Client Hello, and <c>--tls-earlydata</c>'s is BL-1105's: <c>SslStream</c> sends no 0-RTT early data, and a TLS 1.0 or 1.1 minimum's is ADR-0360's (BL-1143): an operating-system stack may refuse those versions, and <c>SSLKEYLOGFILE</c>'s is BL-2327's: <c>SslStream</c> cannot log its secrets, and the OpenSSL build's traced handshake messages' is ADR-0985's (BL-4010): <c>SslStream</c> shows none of them, and an OpenSSL-build connection with a client certificate's is BL-6880's and BL-6974's: <c>SslStream</c> on Linux sends the certificate before it judges the server's chain, and without the intermediates its file held, and a <c>@SECLEVEL=</c> in <c>--ciphers</c> is BL-7075's: <c>SslStream</c> keeps its own level. QUIC is not routed here: it has no
 /// <c>SslStream</c> route at all.
 /// </remarks>
 public static class TlsClientRouting
@@ -78,6 +78,7 @@ public static class TlsClientRouting
     private static string? OpenSslBuildRow(TlsClientOptions options, bool matchesSchannelBuild) =>
         TracesHandshakeMessagesInOpenSslBuild(options, matchesSchannelBuild) ? HandshakeMessageTraceReason
         : SendsClientCertificateInOpenSslBuild(options, matchesSchannelBuild) ? ClientCertificateReason
+        : SetsSecurityLevelInOpenSslBuild(options, matchesSchannelBuild) ? SecurityLevelReason
         : null;
 
     private const string ClientCertificateReason =
@@ -90,6 +91,13 @@ public static class TlsClientRouting
     // too: SslStream sends the client's own certificate without the others its file held (STD-518, BL-6974, ADR-1676).
     private static bool SendsClientCertificateInOpenSslBuild(TlsClientOptions options, bool matchesSchannelBuild) =>
         !matchesSchannelBuild && (options.ClientCertificate is not null || options.ClientCertificateBlob is not null);
+
+    private const string SecurityLevelReason = "--ciphers sets a security level, which SslStream does not hold the handshake to";
+
+    // The security-level row (BL-7075, ADR-1783): @SECLEVEL= decides which suites, groups and signature schemes are offered
+    // and how small a DHE prime is accepted, where SslStream keeps the operating system's level.
+    private static bool SetsSecurityLevelInOpenSslBuild(TlsClientOptions options, bool matchesSchannelBuild) =>
+        !matchesSchannelBuild && OpenSslSecurityLevel.Of(options) != OpenSslSecurityLevel.Default;
 
     private static string? SchannelAlgorithmListRow(TlsClientOptions options, bool matchesSchannelBuild) =>
         matchesSchannelBuild && options.Ciphers is not null ? SchannelAlgorithmListReason : null;

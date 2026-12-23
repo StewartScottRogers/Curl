@@ -6,6 +6,8 @@ namespace Curl.Networking;
 
 public sealed partial class TcpConnector
 {
+    private const string NotOverSocksProxy = "HTTP/3 is not supported over a SOCKS proxy";
+
     /// <inheritdoc />
     /// <remarks>
     /// <para>
@@ -21,7 +23,8 @@ public sealed partial class TcpConnector
     /// A <c>--connect-timeout</c> greater than zero bounds the handshakes; without one each
     /// handshake has QUIC's own 10 seconds (ADR-0144 section 5). An HTTP or HTTPS proxy on the
     /// target is tunnelled through with CONNECT-UDP, as curl 8.22.0 does (BL-942,
-    /// <see cref="ConnectMultiplexedThroughProxyAsync" />); a SOCKS one is not used.
+    /// <see cref="ConnectMultiplexedThroughProxyAsync" />); a SOCKS one is not used. Behind a pre-proxy the connect is
+    /// refused before anything is dialled, exit 3 with a <c>-v</c> line, as curl 8.24.0 does (measured, ADR-1720).
     /// </para>
     /// <para>
     /// When the <see cref="QuicDialer" />'s channels go through a proxy that resolves host names
@@ -40,7 +43,7 @@ public sealed partial class TcpConnector
 
         if (UdpTunnelProxyOf(target) is { } proxy)
         {
-            return await ConnectMultiplexedThroughProxyRedialingByHandAsync(target, proxy, quicDialer, cancellationToken).ConfigureAwait(false);
+            return await ConnectMultiplexedOverSelectedProxyAsync(target, proxy, quicDialer, cancellationToken).ConfigureAwait(false);
         }
 
         var log = new NetworkDiagnosticLog(target.DiagnosticLog);
@@ -66,6 +69,18 @@ public sealed partial class TcpConnector
         }
 
         return dialled;
+    }
+
+    // Through the HTTP or HTTPS proxy, or the refusal curl gives when that proxy is itself behind a pre-proxy (ADR-1720).
+    private ValueTask<MultiplexedConnectResult> ConnectMultiplexedOverSelectedProxyAsync(ConnectTarget target, ProxyEndpoint proxy, QuicDialer dialer, CancellationToken cancellationToken)
+    {
+        if (PreProxy is null)
+        {
+            return ConnectMultiplexedThroughProxyRedialingByHandAsync(target, proxy, dialer, cancellationToken);
+        }
+
+        target.Events.ReportInfo(NotOverSocksProxy);
+        return ValueTask.FromResult(MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.UrlMalformat, NotOverSocksProxy));
     }
 
     // Everything ConnectMultiplexedAsync does before the QUIC dial: the --resolve entries, the

@@ -386,8 +386,8 @@ internal static class CurlUrlHost
     /// <summary>
     /// Converts one label as libidn2 does for curl 8.22.0 (CGR-059): an empty label stays empty
     /// (<c>ü..example</c> is <c>xn--tda..example</c>); a label that starts or ends with a hyphen,
-    /// or has two at its third and fourth characters without being an <c>xn--</c> label, is refused
-    /// (<c>-ü</c>, <c>ab--c</c>), ASCII or not; bidirectional text is not checked
+    /// or has two at its third and fourth characters without being an ASCII <c>xn--</c> label, is refused
+    /// (<c>-ü</c>, <c>ab--c</c>, <c>xn--ü</c>); bidirectional text is not checked
     /// (<c>aא</c> is <c>xn--a-0hc</c>); and a label with a lone surrogate (a byte that is not
     /// UTF-8), a control character (<c>U+0090</c>, upstream test 1034), the replacement character
     /// <c>U+FFFD</c>, which UTS #46 disallows (test 1034's bytes as a config file off Windows reads
@@ -426,7 +426,10 @@ internal static class CurlUrlHost
     private static bool HasMisplacedHyphen(string label) =>
         label.StartsWith('-')
         || label.EndsWith('-')
-        || (label.Length > 3 && label.AsSpan(2, 2) is "--" && !label.StartsWith("xn--", StringComparison.OrdinalIgnoreCase));
+        || (label.Length > 3 && label.AsSpan(2, 2) is "--" && !IsAsciiXnLabel(label));
+
+    private static bool IsAsciiXnLabel(string label) =>
+        label.StartsWith("xn--", StringComparison.OrdinalIgnoreCase) && Ascii.IsValid(label);
 
     private static string? EncodeLabel(string label)
     {

@@ -528,6 +528,14 @@ internal sealed partial class CurlCommandRunner(
         TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol");
 
     /// <summary>
+    /// The result of <c>-G</c> or <c>--url-query</c> on a URL curl cannot parse: exit 3, whose <c>%{errormsg}</c> is
+    /// curl's generic text for the code (STD-532, BL-7004). It is compared by reference, so that the run ends at it,
+    /// and <see cref="WriteQueryRejectedLineAsync" />'s line replaces the <c>curl: (3)</c> line.
+    /// </summary>
+    private static readonly TransferResult QueryRejectedFailure =
+        TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL");
+
+    /// <summary>
     /// The result of an <c>ipfs://</c> or <c>ipns://</c> URL whose gateway, or rewritten URL, curl
     /// rejects: exit 3, whose <c>%{errormsg}</c> curl 8.21.0 prints as its generic text for the
     /// code (measured 2026-09-27, BL-240 Notes). It is compared by reference, so that
@@ -910,6 +918,8 @@ internal sealed partial class CurlCommandRunner(
         RemoteNameUrlMalformedFailure,
         RemoteNameUnsupportedSchemeFailure,
         IpfsQueryFailure,
+        QueryRejectedFailure,
+        UploadUrlMalformedFailure,
         TransferPerformer.InterfaceSetoptFailure,
         TransferPerformer.EchSetoptFailure,
     };

@@ -66,7 +66,7 @@ internal sealed class MultipartPartEncoder
     /// <param name="dataLength">The data's size in bytes, or <see langword="null" /> when unknown.</param>
     /// <returns>The encoded data, whose reads throw <see cref="RequestBodyReadFailedException" /> at data the encoder refuses.</returns>
     internal EncodedReadStream EncodeWhileReading(Stream data, long? dataLength) =>
-        new(data, createEncoding, EncodedLength(dataLength));
+        new(data, createEncoding, EncodedLength(dataLength), dataLength);
 
     /// <summary>
     /// Gives the encoded size curl knows before it sends: the data's own size for the encoders

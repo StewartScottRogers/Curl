@@ -140,12 +140,13 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   suites the record layer can protect (`Tls12KeyExchange`, `Tls12Authentication`, bulk
   cipher, MAC, PRF). Covers the ServerKeyExchange signature (TLS 1.2 schemes, and TLS
   1.0/1.1's MD5+SHA-1 RSA and SHA-1 ECDSA and DSA; DSA is checked with
-  `Curl.Cryptography`'s `DsaSignature`, ADR-0211), empty `renegotiation_info` (a server without it is refused), extended
+  `Curl.Cryptography`'s `DsaSignature`, ADR-0211), `renegotiation_info` (a server without it is refused), extended
   master secret, encrypt-then-MAC, ALPN, SNI, `status_request` with the CertificateStatus
   handed to the verifier with the chain, resumption by session ID and by ticket
   (`Tls12Session`, `Tls12NewSessionTicket`), and an optional client certificate (an RSA
   key cannot yet sign TLS 1.0/1.1's CertificateVerify, so it sends an empty Certificate).
-  HelloRequest is ignored. The TLS 1.2 codecs: `Tls12CertificateMessage`,
+  A HelloRequest during a handshake is ignored; `CreateRenegotiation()` gives the handshake
+  that renegotiates a completed one (`Tls12RenegotiatedHandshake`, ADR-1760). The TLS 1.2 codecs: `Tls12CertificateMessage`,
   `Tls12CertificateRequest`, `Tls12ServerKeyExchange` (`Tls12EcdheParameters`,
   `Tls12DheParameters`), `Tls12ClientKeyExchange`, `Tls12CertificateVerify`.
 - `Tls12ClientSettings`: version range, suites (and the renegotiation SCSV), ECDHE
@@ -169,7 +170,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   `Tls12ConnectResult`: a `Tls12ClientStream` or a `TlsHandshakeFailure` with its
   `Origin`. `Tls12ClientStream` behaves as `Tls13ClientStream` does (0 at `close_notify`
   or a bare transport end, `CloseNotifyReceived`, `TlsAlertException`, `ShutdownAsync`)
-  and ignores HelloRequest.
+  and renegotiates at a HelloRequest through `Tls12ClientConnection.RenegotiateAsync` before the
+  read returns, keeping application data sent before the ServerHello and holding writes (ADR-1760).
 - One ClientHello for both (ADR-0205): `TlsClientConnection.ConnectAsync` takes a
   `TlsClientSettings` (a `Tls13ClientSettings` and a `Tls12ClientSettings` with a TLS 1.2
   ceiling and no session to resume) and sends the TLS 1.3 hello with the TLS 1.2 half added
@@ -203,7 +205,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   certificates, SNI name, stapled OCSP response) and answers a `ServerCertificateVerdict`.
 - OCSP stapling (ADR-0173): `OcspStapleVerifier.Verify(response, chain, now)` checks a
   stapled response (RFC 6960) in curl's OpenSSL order and returns an
-  `OcspStapleOutcome` (`OcspStapleStatus` and the CRL reason or `responseStatus`). A
+  `OcspStapleOutcome` (`OcspStapleStatus` and the CRL reason or `responseStatus`); an
+  expired response is `Expired` whatever its status (ADR-1795). A
   delegated responder outside its validity at `now` is `ResponderNotAuthorised` (no
   leeway); `VerifyForSchannelRevocationCheck`, the Windows stapled-status and
   below-anchor checks' entry, accepts one not yet valid, as curl's Schannel build does

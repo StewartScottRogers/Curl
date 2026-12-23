@@ -73,7 +73,8 @@ public sealed partial class TcpConnector
     /// <summary>
     /// Resolves the proxy a connect dials first and, when it has no address, writes the resolve failure lines
     /// and gives exit 5 (or the resolver's own failure), as curl 8.22.0 does for a tunnelling and a SOCKS
-    /// proxy (measured, BL-6161).
+    /// proxy (measured, BL-6161). A proxy reached over a Unix domain socket has nothing to resolve: no address, exit 0
+    /// and no message.
     /// </summary>
     private async ValueTask<(IReadOnlyList<IPAddress> Addresses, CurlExitCode ExitCode, string? ErrorMessage)> ResolveProxyAsync(
         ProxyEndpoint proxy,
@@ -81,6 +82,11 @@ public sealed partial class TcpConnector
         ITransferEvents failureEvents,
         CancellationToken cancellationToken)
     {
+        if (proxy.UnixSocketPath is not null)
+        {
+            return ([], CurlExitCode.Ok, null);
+        }
+
         var (resolution, fromCache) = await ResolveNotingCacheAsync(proxy.Host, proxy.Port, target, failureEvents, cancellationToken).ConfigureAwait(false);
         if (resolution.Addresses.Count > 0)
         {

@@ -93,7 +93,7 @@ public sealed class ResumableUploadTransferHook : ITransferHook
         }
 
         await using var body = await RereadableUpload.OpenAsync(context.Upload!, memoryLimit, createSpoolFile, context.CancellationToken);
-        var response = await new ResumableUploadFlow(protocol, session, MaxResumptions).UploadAsync(target, body);
+        var response = await new ResumableUploadFlow(protocol, session, MaxResumptions).UploadAsync(target, body, options);
         return response.Redirect is null
             ? await ResumableUploadOutcome.WriteAsync(context, response, body.Length)
             : await FollowRedirectedCreationAsync(context, response);

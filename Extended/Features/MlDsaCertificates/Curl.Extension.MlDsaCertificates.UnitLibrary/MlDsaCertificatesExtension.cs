@@ -1,6 +1,7 @@
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Description;
+using Curl.Networking;
 
 namespace Curl.Extension.MlDsaCertificates;
 
@@ -32,6 +33,9 @@ public static class MlDsaCertificatesExtension
     public static ICertificateCheckHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.IsGiven(Option) ? new MlDsaCertificateCheckHook() : null;
+        return values.IsGiven(Option) ? new MlDsaCertificateCheckHook(name => TrustedCertificates.Named(name, TlsOptionsOf(values.TlsTrust))) : null;
     }
+
+    private static TlsClientOptions TlsOptionsOf(ExtensionTlsTrust trust) =>
+        new(Insecure: trust.Insecure, CaCertificateFile: trust.CaCertificateFile, CaCertificateDirectory: trust.CaCertificateDirectory);
 }

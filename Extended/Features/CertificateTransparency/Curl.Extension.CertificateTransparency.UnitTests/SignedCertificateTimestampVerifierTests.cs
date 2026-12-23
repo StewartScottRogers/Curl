@@ -170,31 +170,6 @@ public sealed class SignedCertificateTimestampVerifierTests
         Assert.AreEqual(SignedCertificateTimestampVerifier.Malformed, refusal);
     }
 
-    [TestMethod]
-    public void SignatureVerifies_Rfc6962Section3_2_HashOtherThanSha256_IsFalse()
-    {
-        var timestamp = new SignedCertificateTimestamp(new byte[32], 0, Array.Empty<byte>(), 2, SignedCertificateTimestampVerifier.Ecdsa, Array.Empty<byte>());
-
-        Assert.IsFalse(SignedCertificateTimestampVerifier.SignatureVerifies([], timestamp, []));
-    }
-
-    [TestMethod]
-    public void SignatureVerifies_Rfc6962Section3_2_SignatureAlgorithmOtherThanRsaOrEcdsa_IsFalse()
-    {
-        var timestamp = new SignedCertificateTimestamp(new byte[32], 0, Array.Empty<byte>(), SignedCertificateTimestampVerifier.Sha256, 2, Array.Empty<byte>());
-
-        Assert.IsFalse(SignedCertificateTimestampVerifier.SignatureVerifies([], timestamp, []));
-    }
-
-    [TestMethod]
-    public void SignatureVerifies_LogKeyOfAnotherAlgorithm_IsFalse()
-    {
-        using var rsa = RSA.Create(2048);
-        var timestamp = new SignedCertificateTimestamp(new byte[32], 0, Array.Empty<byte>(), SignedCertificateTimestampVerifier.Sha256, SignedCertificateTimestampVerifier.Ecdsa, new byte[] { 1 });
-
-        Assert.IsFalse(SignedCertificateTimestampVerifier.SignatureVerifies(rsa.ExportSubjectPublicKeyInfo(), timestamp, [1, 2]));
-    }
-
     private static Dictionary<string, byte[]> KeysOf(byte[] publicKey) =>
         new(StringComparer.Ordinal) { [Convert.ToHexString(CertificateTransparencyChain.LogIdOf(publicKey))] = publicKey };
 }

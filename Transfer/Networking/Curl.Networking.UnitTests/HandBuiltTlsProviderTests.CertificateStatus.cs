@@ -93,6 +93,54 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual("No OCSP response received", result.ErrorMessage);
     }
 
+    // curl 8.24.0 finds the issuer in the chain that verified, so the server need not send it (measured on OpenSSL 4.1.1, ADR-1795).
+    [TestMethod]
+    public async Task AuthenticateAsClientAsync_WithCertStatusAndAGoodStapleWhoseIssuerTheServerDidNotSend_Connects()
+    {
+        using var pki = new OcspTestPki();
+        var testServer = new Tls13TestServer(pki.LeafCredential) { LeafExtensions = [StatusRequestExtension.EncodeOcspResponse(pki.Response(DateTimeOffset.UtcNow).Build())] };
+        var options = new TlsClientOptions(CaCertificateFile: WriteFile("ocsp-ca.pem", pki.Ca.ExportCertificatePem()), RequireCertificateStatus: true);
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("server", "TLS 1.3 staples a good OCSP response and sends its leaf alone");
+
+        var (result, _) = await HandshakeWithTestServerAsync(Provider(options, OpenSslBuild), testServer, events);
+
+        ActConnectResult(result);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        await result.Connection!.DisposeAsync();
+        Assert.Contains("SSL certificate status: good (0)", events.Info);
+    }
+
+    // curl 8.24.0 judges the status before the pin (measured on OpenSSL 4.1.1, ADR-1795).
+    [TestMethod]
+    [DataRow(false, false, CurlExitCode.SslInvalidCertStatus, "No OCSP response received", DisplayName = "no staple")]
+    [DataRow(false, true, CurlExitCode.SslInvalidCertStatus, "No OCSP response received", DisplayName = "no staple, -k")]
+    [DataRow(true, false, CurlExitCode.SslPinnedPubKeyNotMatch, "SSL: public key does not match pinned public key", DisplayName = "good staple")]
+    public async Task AuthenticateAsClientAsync_WithCertStatusAndAPinThatDiffers_JudgesTheStatusFirst(bool staples, bool insecure, CurlExitCode expected, string message)
+    {
+        using var pki = new OcspTestPki();
+        var testServer = new Tls13TestServer(pki.LeafCredential) { LeafExtensions = staples ? [StatusRequestExtension.EncodeOcspResponse(pki.Response(DateTimeOffset.UtcNow).Build())] : [] };
+        var options = new TlsClientOptions(
+            Insecure: insecure,
+            CaCertificateFile: WriteFile("ocsp-ca.pem", pki.Ca.ExportCertificatePem()),
+            RequireCertificateStatus: true,
+            PinnedPublicKey: "sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("server staples a good response", staples);
+
+        var (result, _) = await HandshakeWithTestServerAsync(Provider(options, OpenSslBuild), testServer, events);
+
+        ActConnectResult(result);
+        Assert.AreEqual(expected, result.ExitCode);
+        Assert.AreEqual(message, result.ErrorMessage);
+        var status = events.Info.IndexOf("SSL certificate status: good (0)");
+        var hash = events.Info.FindIndex(line => line.StartsWith(" public key hash: sha256//", StringComparison.Ordinal));
+        var mismatch = events.Info.IndexOf("SSL: public key does not match pinned public key");
+        Assert.AreEqual(staples, status >= 0);
+        Assert.AreEqual(staples, hash > status);
+        Assert.AreEqual(staples, mismatch > hash);
+    }
+
     // -v's status line, after the handshake's own lines, as curl's verifystatus() prints it
     // (BL-875): an accepted response, a revoked certificate and an unknown one, each read.
     [TestMethod]

@@ -10,7 +10,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// answering the message (BL-6232, fitness finding STD-272). Measured with curl 8.23.0 against a
 /// loopback server that answers <c>DATA</c> with <c>354</c>, reads up to the lone dot and closes:
 /// <c>curl -sS --mail-from a@b --mail-rcpt c@d -T mail.txt smtp://127.0.0.1:port/c -w "[%{response_code} %{exitcode}]"</c>
-/// prints <c>[354 56]</c>, stderr <c>curl: (56) response reading failed (errno: 0)</c> on Windows (errno 115 on Linux, BL-6456); curl keeps the
+/// prints <c>[354 56]</c>, stderr <c>curl: (56) response reading failed (errno: 0)</c> on Windows (errno 11 on Linux, STD-584); curl keeps the
 /// <c>354</c> of <c>DATA</c> as the response code.
 /// </summary>
 [TestClass]

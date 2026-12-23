@@ -45,10 +45,17 @@ internal sealed class OciRegistrySession(OciHttpClient client, NetworkCredential
     // A 401 without a Bearer challenge that has a usable realm cannot be answered, so it fails as the registry's own error.
     private OciHttpRequest TokenRequest(OciHttpResponse challengeResponse, string? scope)
     {
-        var challenge = OciBearerChallengeParser.Parse(challengeResponse.FindHeader("WWW-Authenticate"));
+        var challenge = FindBearerChallenge(challengeResponse);
         return (challenge is null ? null : OciTokenRequestBuilder.Build(challenge with { Scope = scope ?? challenge.Scope }, UserAndPassword()))
             ?? throw OciRegistryError.From(challengeResponse);
     }
+
+    // A registry may offer other schemes first, in the same field line or in one of their own (RFC 9110 §11.6.1).
+    private static OciBearerChallenge? FindBearerChallenge(OciHttpResponse response) =>
+        response.Headers
+            .Where(header => string.Equals(header.Key, "WWW-Authenticate", StringComparison.OrdinalIgnoreCase))
+            .Select(header => OciBearerChallengeParser.Parse(header.Value))
+            .FirstOrDefault(challenge => challenge is not null);
 
     private string? UserAndPassword() => credentials is null ? null : credentials.UserName + ":" + credentials.Password;
 }

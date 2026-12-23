@@ -43,9 +43,14 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
 
         GcsHmacKey? hmacKey = context.Credentials is { } user ? new GcsHmacKey(user.UserName, user.Password, RegionOf(context)) : null;
         GcsHttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
-        WriteCountingStream output = new(context.Output);
+        WriteCountingStream counted = new(context.Output);
         headReporter.ReportServer(endpoint.Host, endpoint.Port);
-        GcsOperations operations = new(new GcsClient(connector, context, endpoint, BearerTokenOf(context), hmacKey, headReporter), GcsEndpoint.BucketOf(context.Url.OriginalString, context.Url.Host), context.CancellationToken);
+        GcsOperations operations = new(new GcsClient(new SslRequiredConnector(connector, context), context, endpoint, BearerTokenOf(context), hmacKey, headReporter), GcsEndpoint.BucketOf(context.Url.OriginalString, context.Url.Host), context.CancellationToken);
+        return await WholeResultTransfer.RunWithinMaxFileSizeAsync(context, counted, output => TransferAndReportAsync(operations, context, objectName, output, counted, headReporter), failure => failure with { Report = headReporter.ReportWith(counted.BytesWritten) });
+    }
+
+    private static async ValueTask<TransferResult> TransferAndReportAsync(GcsOperations operations, ITransferContext context, string objectName, Stream output, WriteCountingStream counted, GcsHttpHeadReporter headReporter)
+    {
         try
         {
             long downloaded = await TransferAsync(operations, context, objectName, output);
@@ -53,11 +58,11 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         }
         catch (GcsTransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
         catch (GcsHttpException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
     }
 

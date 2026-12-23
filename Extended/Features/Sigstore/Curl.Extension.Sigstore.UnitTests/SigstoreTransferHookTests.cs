@@ -45,7 +45,7 @@ public sealed class SigstoreTransferHookTests
         var result = await Hook(ValidBundle()).ExecuteAsync(context, Serve(Encoding.ASCII.GetBytes("tampered")));
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
-        StringAssert.Contains(result.ErrorMessage, "SHA-256");
+        StringAssert.Contains(result.ErrorMessage, "SHA-2 digest");
         Assert.AreEqual(0, context.Output.Length);
     }
 
@@ -226,6 +226,40 @@ public sealed class SigstoreTransferHookTests
             : new TransferReport { ResponseCode = 200 };
         return TransferResult.Success(body.Length) with { Report = report };
     };
+
+    [TestMethod]
+    public async Task ExecuteAsync_ABundleSignedWithAManagedKey_VerifiesOnlyWithThatKey_CosignVerifyBlobKey()
+    {
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var bundle = Write("artifact.sigstore.json", fulcio.KeyBundle(signer.ExportSubjectPublicKeyInfo(), Artifact, SigstoreFixture.Sign(signer, Artifact)));
+        var context = Context();
+        var tampered = Context();
+
+        var good = await KeyHook(bundle, signer.ExportSubjectPublicKeyInfoPem()).ExecuteAsync(context, Serve(Artifact));
+        var wrongKey = await KeyHook(bundle, other.ExportSubjectPublicKeyInfoPem()).ExecuteAsync(tampered, Serve(Artifact));
+        var unnamed = await Hook(bundle).ExecuteAsync(tampered, Serve(Artifact));
+
+        Assert.AreEqual(CurlExitCode.Ok, good.ExitCode);
+        CollectionAssert.AreEqual(Artifact, Bytes(context.Output));
+        Assert.AreEqual((CurlExitCode.PeerFailedVerification, "--sigstore-bundle: the bundle's signature does not verify with the key of --sigstore-key"), (wrongKey.ExitCode, wrongKey.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.PeerFailedVerification, "--sigstore-bundle: the bundle is signed with a managed key, and --sigstore-key does not name it"), (unnamed.ExitCode, unnamed.ErrorMessage));
+        Assert.AreEqual(0, tampered.Output.Length);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnUnreadableKeyFile_FailsWith26BeforeTransferring()
+    {
+        var bundle = ValidBundle();
+        var missing = Path.Combine(directory, "missing.pub");
+
+        var noFile = await new SigstoreTransferHook(new(bundle, null, null, null, KeyPath: missing)).ExecuteAsync(Context(), NoServer);
+        var noKey = await KeyHook(bundle, "not a key").ExecuteAsync(Context(), NoServer);
+
+        Assert.AreEqual((CurlExitCode.ReadError, $"--sigstore-key: {missing} holds no readable PEM public key of a supported kind"), (noFile.ExitCode, noFile.ErrorMessage));
+        Assert.AreEqual(CurlExitCode.ReadError, noKey.ExitCode);
+    }
+
+    private SigstoreTransferHook KeyHook(string bundlePath, string pem) => new(new(bundlePath, null, null, null, TrustedRootFile(), Write("key.pub", pem)));
 
     private string ValidBundle()
     {

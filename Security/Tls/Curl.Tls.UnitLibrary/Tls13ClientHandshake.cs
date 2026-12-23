@@ -74,6 +74,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private IReadOnlyList<byte[]> requestedAuthorities = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
+    private bool clientCertificateChainRefused;
 
     /// <summary>Creates a handshake that has not started.</summary>
     /// <param name="settings">What to offer and present.</param>
@@ -771,8 +772,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         if (afterHandshake)
         {
-            AnswerPostHandshakeRequest(decoded.Value.CertificateRequestContext, requestedSchemes!, encoded, output);
-            return null;
+            return AnswerPostHandshakeRequest(decoded.Value.CertificateRequestContext, requestedSchemes!, encoded, output);
         }
 
         Transcript.Append(encoded);
@@ -828,13 +828,18 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// force, over the handshake's transcript plus this request and answer (section 4.4).
     /// The handshake's own transcript is left as it was for the next request.
     /// </summary>
-    private void AnswerPostHandshakeRequest(byte[] context, IReadOnlyList<ushort> schemes, byte[] encoded, Tls13HandshakeOutputBuilder output)
+    private TlsAlertDescription? AnswerPostHandshakeRequest(byte[] context, IReadOnlyList<ushort> schemes, byte[] encoded, Tls13HandshakeOutputBuilder output)
     {
         using TranscriptHash requestTranscript = Transcript.Clone();
         requestTranscript.Append(encoded);
-        SendClientCertificate(context, schemes, requestTranscript, TlsEncryptionLevel.Application, output);
+        if (!TrySendClientCertificate(context, schemes, requestTranscript, TlsEncryptionLevel.Application, output))
+        {
+            return TlsAlertDescription.InternalError;
+        }
+
         Finished finished = new(Schedule.ComputeFinishedVerifyData(clientApplicationTrafficSecret, requestTranscript.GetCurrentHash()));
         SendHandshakeMessage(finished.Encode(), requestTranscript, TlsEncryptionLevel.Application, output);
+        return null;
     }
 
     /// <summary>
@@ -1010,12 +1015,11 @@ public sealed class Tls13ClientHandshake : IDisposable
         LogSecret("CLIENT_TRAFFIC_SECRET_0", clientApplicationTrafficSecret);
         LogSecret("SERVER_TRAFFIC_SECRET_0", serverApplicationTrafficSecret);
         LogSecret("EXPORTER_SECRET", ExporterMasterSecret);
-        SendClientFinishedFlight(output);
-        return null;
+        return SendClientFinishedFlight(output);
     }
 
-    /// <summary>Sends the client's last flight: EndOfEarlyData when accepted early data ends, the requested certificate, and Finished; then the connection is up.</summary>
-    private void SendClientFinishedFlight(Tls13HandshakeOutputBuilder output)
+    /// <summary>Sends the client's last flight: EndOfEarlyData when accepted early data ends, the requested certificate, and Finished; then the connection is up. Returns the alert that ends the handshake instead when the requested certificate's chain is refused.</summary>
+    private TlsAlertDescription? SendClientFinishedFlight(Tls13HandshakeOutputBuilder output)
     {
         if (EarlyDataAccepted && settings.SendEndOfEarlyData)
         {
@@ -1023,9 +1027,9 @@ public sealed class Tls13ClientHandshake : IDisposable
             SendHandshakeMessage(new HandshakeMessage(HandshakeType.EndOfEarlyData, []).Encode(), Transcript, TlsEncryptionLevel.EarlyData, output);
         }
 
-        if (requestedSchemes is not null)
+        if (requestedSchemes is not null && !TrySendClientCertificate([], requestedSchemes, Transcript, TlsEncryptionLevel.Handshake, output))
         {
-            SendClientCertificate([], requestedSchemes, Transcript, TlsEncryptionLevel.Handshake, output);
+            return TlsAlertDescription.InternalError;
         }
 
         Finished finished = new(Schedule.ComputeFinishedVerifyData(clientHandshakeTrafficSecret, Transcript.GetCurrentHash()));
@@ -1033,9 +1037,11 @@ public sealed class Tls13ClientHandshake : IDisposable
         output.Install(TlsEncryptionLevel.Application, TlsTrafficDirection.Write, clientApplicationTrafficSecret);
         ResumptionMasterSecret = Schedule.DeriveResumptionMasterSecret(masterSecret, Transcript.GetCurrentHash());
         state = State.Connected;
+        return null;
     }
 
-    private void SendClientCertificate(
+    /// <summary>Sends the certificate that fits the request, or an empty one; false, with nothing sent, when that certificate's chain is refused.</summary>
+    private bool TrySendClientCertificate(
         byte[] context,
         IReadOnlyList<ushort> schemes,
         TranscriptHash to,
@@ -1050,14 +1056,21 @@ public sealed class Tls13ClientHandshake : IDisposable
         {
             // RFC 8446 section 4.4.2: no suitable certificate is an empty Certificate and no CertificateVerify.
             SendHandshakeMessage(new CertificateMessage(context, []).Encode(), to, level, output);
-            return;
+            return true;
         }
 
-        CertificateEntry[] entries = [.. certificate!.CertificateChain.Select(der => new CertificateEntry(der, []))];
+        if (certificate!.IsChainRefused)
+        {
+            clientCertificateChainRefused = true;
+            return false;
+        }
+
+        CertificateEntry[] entries = [.. certificate.CertificateChain.Select(der => new CertificateEntry(der, []))];
         SendHandshakeMessage(new CertificateMessage(context, entries).Encode(), to, level, output);
         byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(false, to.GetCurrentHash());
         SendHandshakeMessage(new CertificateVerify(scheme, certificate.SigningKey.Sign(scheme, content)).Encode(), to, level, output);
         ClientCertificateSent = true;
+        return true;
     }
 
     private TlsAlertDescription? ReceiveNewSessionTicket(byte[] body)
@@ -1225,6 +1238,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused };
     }
 }

@@ -886,7 +886,7 @@ public static partial class CommandLineOptionTable
     /// per line, each saved under its remote name and never globbed, as curl 8.21.0's <c>parse_url</c> does (BL-1804). A
     /// line that is blank, or whose first non-blank character is <c>#</c>, is skipped, as curl's
     /// <c>my_get_line</c> skips it; a file that cannot be opened is refused with
-    /// <see cref="CommandLineRefusal.UrlFileUnreadable"/>.
+    /// <see cref="CommandLineRefusal.UrlFileUnreadable"/>, and one that opens but cannot be read names no URL (BL-7005).
     /// </summary>
     private static CommandLineRefusal? AddUrlsFromFile(CommandLineOptions options, string file, string spelledOption, IDataFileReader dataFileReader)
     {
@@ -895,7 +895,7 @@ public static partial class CommandLineOptionTable
         {
             contents = ReadStandardInputOrEmpty(dataFileReader);
         }
-        else if (!dataFileReader.TryReadFile(file, out contents))
+        else if (!dataFileReader.TryReadFile(file, out contents) && !dataFileReader.OpensButCannotBeRead(file))
         {
             return CommandLineRefusal.UrlFileUnreadable(spelledOption);
         }
@@ -1085,8 +1085,8 @@ public static partial class CommandLineOptionTable
     /// <summary>
     /// Reads the file an <c>@file</c> value names, or standard input when <paramref name="file"/> is
     /// <c>-</c>, and refuses a file that cannot be read with <see cref="CommandLineRefusal.DataFileUnreadable"/>,
-    /// or with <see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/> for a directory that curl's Linux and
-    /// macOS builds open but cannot read (<see cref="IDataFileReader.OpensAsUnreadableDirectory"/>, CGR-069).
+    /// or with <see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/> for a directory or file that curl's Linux and
+    /// macOS builds open but cannot read (<see cref="IDataFileReader.OpensButCannotBeRead"/>, CGR-069).
     /// Standard input is read as curl's Windows build reads it in text mode when <paramref name="readsStandardInputAsText"/>
     /// and the build is Windows (<see cref="WindowsTextModeInput"/>), and unchanged otherwise. Such a directory, and a closed standard input
     /// (<see cref="ClosedStandardInputStream"/>), read as empty when <paramref name="readsUnreadableInputAsEmpty"/>, as
@@ -1105,7 +1105,7 @@ public static partial class CommandLineOptionTable
             return null;
         }
 
-        if (!dataFileReader.OpensAsUnreadableDirectory(file))
+        if (!dataFileReader.OpensButCannotBeRead(file))
         {
             return CommandLineRefusal.DataFileUnreadable(spelledOption, file, options.ErrorsHidden, WrappedMessage.TerminalColumns(options.ReadEnvironmentVariable("COLUMNS")));
         }

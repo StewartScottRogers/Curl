@@ -201,9 +201,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     private static string EncodeDeferredInitialResponse(byte[] message) => message.Length == 0 ? string.Empty : Convert.ToBase64String(message);
 
     /// <summary>
-    /// Decodes a <c>334</c> challenge. One that is not base64 is empty when its text starts
-    /// with <c>=</c> or <paramref name="mechanism" /> ignores it (ADR-0133), and cancels the
-    /// exchange otherwise (BL-774).
+    /// Decodes a <c>334</c> challenge. One that is not base64, <c>=</c> included, is empty when
+    /// <paramref name="mechanism" /> ignores it (ADR-0133), and cancels the exchange otherwise
+    /// (BL-774, ADR-1733).
     /// </summary>
     /// <param name="reply">The <c>334</c> reply.</param>
     /// <param name="mechanism">The exchange's mechanism.</param>
@@ -219,7 +219,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
             return buffer[..written];
         }
 
-        return text.StartsWith('=') || !ReadsChallenge(mechanism, index) ? [] : null;
+        return ReadsChallenge(mechanism, index) ? null : [];
     }
 
     /// <summary>
@@ -239,7 +239,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     {
         MailRequestOptions mail = context.Mail ?? new MailRequestOptions();
         // The handler refused invalid login options with exit 3 before it got here.
-        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.Options)!;
+        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.DecodedOptions)!;
         // With --oauth2-bearer and no user, curl 8.22.0 sends an empty user and password to a
         // mechanism an AUTH= option allows (measured, BL-5963).
         return new SaslRequest(
@@ -340,8 +340,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// </summary>
     private void ReportNoWayToLogIn(SaslRequest request, List<string> offered)
     {
-        List<string> reasons = ReasonsNoneWasChosen(request, OfferedAndPreferred(request, offered));
-        if (reasons.Count > 0)
+        List<string> allowed = OfferedAndPreferred(request, offered);
+        List<string> reasons = ReasonsNoneWasChosen(request, allowed);
+        if (reasons.Count > 0 || GssApiWasPassedOver(request, allowed))
         {
             context.Events.ReportInfo(SmtpConnectionInfoLines.NoSaslMechanismSelectable);
             foreach (string reason in reasons)
@@ -370,6 +371,13 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
                 .. MechanismReasons(request, offered, NotBuiltInMechanisms, SmtpConnectionInfoLines.SaslMechanismNotBuiltIn),
                 .. MechanismReasons(request, offered, BearerTokenMechanisms, SmtpConnectionInfoLines.SaslMechanismMissingBearerToken)]
             : [];
+
+    /// <summary>
+    /// Whether a user was given and <c>GSSAPI</c> was offered and allowed, which curl passes over without a
+    /// reason line when it has no ticket or domain to use (STD-589).
+    /// </summary>
+    private static bool GssApiWasPassedOver(SaslRequest request, List<string> offered) =>
+        request is { Credential: not null, BearerToken: null } && IsAllowedAndOffered(request, offered, "GSSAPI");
 
     /// <summary>
     /// curl passes over EXTERNAL, named by <c>AUTH=EXTERNAL</c> and offered, when <c>-u</c>

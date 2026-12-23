@@ -11,4 +11,10 @@ internal sealed record WsUpgradeResponse(int StatusCode, byte[] Head, byte[] Rem
     /// before <see cref="Head" />, as received and in order; empty when none did (BL-6895).
     /// </summary>
     public byte[] InterimHeads { get; init; } = [];
+
+    /// <summary>
+    /// Whether the peer closed before the head's empty line and curl takes the head as complete: the transfer ends
+    /// there, neither upgraded nor refused (BL-7127).
+    /// </summary>
+    public bool IsCutByClose { get; init; }
 }

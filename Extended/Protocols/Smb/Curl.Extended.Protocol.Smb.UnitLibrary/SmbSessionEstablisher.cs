@@ -22,6 +22,12 @@ internal sealed class SmbSessionEstablisher(
 {
     private readonly SmbTransferLog log = transferLog ?? SmbTransferLog.None;
 
+    /// <summary>Gets a value indicating whether a name of this transfer is UTF-8 outside ASCII (ADR-1745).</summary>
+    public bool HasUnicodeNames { get; init; }
+
+    /// <summary>Gets a value indicating whether the negotiate response offered <c>CAP_UNICODE</c>.</summary>
+    public bool ServerTakesUnicode { get; private set; }
+
     /// <summary>
     /// Negotiates and sets up the session.
     /// </summary>
@@ -54,7 +60,8 @@ internal sealed class SmbSessionEstablisher(
         }
 
         log.Negotiated();
-        byte[]? setup = SmbSessionSetupRequest.Encode(password, identity, operatingSystem, response!);
+        ServerTakesUnicode = response!.TakesUnicode;
+        byte[]? setup = SmbSessionSetupRequest.Encode(password, identity, operatingSystem, response, HasUnicodeNames && ServerTakesUnicode);
         if (setup is null)
         {
             return (0, TransferResult.Failure(CurlExitCode.FilesizeExceeded, SmbMessages.MessageTooLarge));

@@ -123,11 +123,14 @@ public sealed class CertificateCheckHooks
             : result;
     }
 
-    /// <summary>Gives the port the checking connector opened <paramref name="connection" /> to.</summary>
+    /// <summary>
+    /// Gives the port the checking connector opened <paramref name="connection" /> to, looking through a
+    /// <see cref="KeptOpenConnection" /> to the connection it passes through to (ADR-1751).
+    /// </summary>
     /// <param name="connection">The plaintext connection an in-place upgrade secures.</param>
     /// <returns>The port, or <see langword="null" /> when the checking connector did not open it.</returns>
     internal int? PortOf(IConnection connection) =>
-        _targetsOfConnections.TryGetValue(connection, out ConnectTarget? target) ? target.Port : null;
+        _targetsOfConnections.TryGetValue(connection is KeptOpenConnection kept ? kept.Plaintext : connection, out ConnectTarget? target) ? target.Port : null;
 
     /// <summary>
     /// Has <paramref name="receiver" /> checked with the port of <paramref name="holder" />, an FTPS control connection

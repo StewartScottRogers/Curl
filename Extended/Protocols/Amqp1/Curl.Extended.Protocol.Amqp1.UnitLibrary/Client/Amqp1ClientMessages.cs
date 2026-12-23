@@ -36,6 +36,10 @@ internal static class Amqp1ClientMessages
     /// <summary>The session error condition for a frame on a handle the endpoint never attached (Part 2 section 2.8.16).</summary>
     internal const string UnattachedHandleCondition = "amqp:session:unattached-handle";
 
+    /// <summary>The sender aborted the delivery it was transferring (Part 2 section 2.7.5): a weird server reply.</summary>
+    internal static Amqp1ClientException DeliveryAborted() =>
+        new(CurlExitCode.WeirdServerReply, "Weird server reply: AMQP 1.0 sender aborted the delivery");
+
     /// <summary>The peer sent a transfer on <paramref name="handle"/>, which the flow never attached: a weird server reply.</summary>
     internal static Amqp1ClientException UnattachedHandle(object? handle) =>
         new(CurlExitCode.WeirdServerReply, $"Weird server reply: AMQP 1.0 transfer on unattached handle {handle}");
@@ -46,6 +50,10 @@ internal static class Amqp1ClientMessages
     /// </summary>
     internal static Amqp1ClientException DeliveryIdChanged(object? first, object changed) =>
         new(CurlExitCode.WeirdServerReply, $"Weird server reply: AMQP 1.0 continuation transfer changed delivery-id {first} to {changed}");
+
+    /// <summary>The received message's body holds <paramref name="kind"/>, which has no form to write: a write error (ADR-1789).</summary>
+    internal static Amqp1ClientException BodyNotWritable(string kind) =>
+        new(CurlExitCode.WriteError, $"AMQP 1.0 message body holds {kind}, which cannot be written; the message was not accepted");
 
     /// <summary>The peer does not offer <paramref name="mechanism"/>: login denied.</summary>
     internal static Amqp1ClientException MechanismNotOffered(Amqp1Symbol mechanism) =>

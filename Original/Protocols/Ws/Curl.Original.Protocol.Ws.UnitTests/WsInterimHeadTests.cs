@@ -25,7 +25,7 @@ public sealed class WsInterimHeadTests
     {
         byte[] frame = [0x81, 0x01, 0x61];
 
-        WsUpgradeResponse response = await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection([.. Bytes(Head103 + Head101), .. frame]), CancellationToken.None);
+        WsUpgradeResponse response = await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection([.. Bytes(Head103 + Head101), .. frame]), new(), CancellationToken.None);
 
         Assert.AreEqual(101, response.StatusCode);
         CollectionAssert.AreEqual(Bytes(Head101), response.Head);
@@ -38,6 +38,7 @@ public sealed class WsInterimHeadTests
     {
         WsUpgradeResponse response = await WsUpgradeResponseReader.ReadAsync(
             new ScriptedConnection(Bytes(Head100), Bytes("HTTP/1.1 102 Processing\r\n\r\n"), Bytes(Head101)),
+            new(),
             CancellationToken.None);
 
         Assert.AreEqual(101, response.StatusCode);
@@ -47,7 +48,7 @@ public sealed class WsInterimHeadTests
     [TestMethod]
     public async Task ReadAsync_NoInterimHead_HasNoInterimHeads()
     {
-        WsUpgradeResponse response = await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Bytes(Head101)), CancellationToken.None);
+        WsUpgradeResponse response = await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Bytes(Head101)), new(), CancellationToken.None);
 
         Assert.IsEmpty(response.InterimHeads);
     }
@@ -56,19 +57,20 @@ public sealed class WsInterimHeadTests
     public async Task ReadAsync_InterimHeadWithAHeaderWithoutAColon_FailsWith8()
     {
         WsTransferException failure = await Assert.ThrowsExactlyAsync<WsTransferException>(
-            async () => await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Bytes("HTTP/1.1 103 X\r\nodd\r\n\r\n" + Head101)), CancellationToken.None));
+            async () => await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Bytes("HTTP/1.1 103 X\r\nodd\r\n\r\n" + Head101)), new(), CancellationToken.None));
 
         Assert.AreEqual(CurlExitCode.WeirdServerReply, failure.ExitCode);
         Assert.AreEqual(WsHeaderLines.HeaderWithoutColon, failure.Message);
     }
 
     [TestMethod]
-    public async Task ReadAsync_BytesAfterAnInterimHeadThatCannotBeAHead_FailsWith1()
+    public async Task ReadAsync_BytesAfterAnInterimHeadThatCannotBeAHead_FailsWith8AsAnInvalidStatusLine()
     {
         WsTransferException failure = await Assert.ThrowsExactlyAsync<WsTransferException>(
-            async () => await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Bytes(Head103 + "garbage")), CancellationToken.None));
+            async () => await WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Bytes(Head103 + "garbage")), new(), CancellationToken.None));
 
-        Assert.AreEqual(CurlExitCode.UnsupportedProtocol, failure.ExitCode);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, failure.ExitCode);
+        Assert.AreEqual("Invalid status line", failure.Message);
     }
 
     [TestMethod]

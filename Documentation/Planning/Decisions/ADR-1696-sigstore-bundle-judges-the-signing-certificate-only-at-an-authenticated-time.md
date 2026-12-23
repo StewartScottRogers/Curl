@@ -1,6 +1,6 @@
 # ADR-1696 — `--sigstore-bundle` judges the signing certificate only at an authenticated time
 
-- **Status:** Accepted (changes ADR-1101)
+- **Status:** Accepted (changes ADR-1101; changed by ADR-1758, ADR-1759, ADR-1770 and ADR-1771)
 - **Date:** 2026-12-22
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6993.
@@ -35,5 +35,5 @@ and its checkpoint show only that an entry is in the log: they do not cover `int
 
 ## Still left out
 
-- **Log inclusion.** The inclusion proof and checkpoint are not verified, and the help says so: a bundle proves when it was signed, not that the log can be audited for it. sigstore-conformance's cases that break only those are accepted.
-- Signatures over a digest other than SHA-256, such as those of an ECDSA P-384 key (ADR-1101).
+- **Log inclusion.** The inclusion proof and checkpoint were left unverified here; ADR-1758 verifies them.
+- Signatures over a digest other than SHA-256, such as those of an ECDSA P-384 key (ADR-1101); ADR-1759 adds them.

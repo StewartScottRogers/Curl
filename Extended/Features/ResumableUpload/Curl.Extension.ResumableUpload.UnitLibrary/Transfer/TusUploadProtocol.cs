@@ -29,14 +29,22 @@ internal sealed class TusUploadProtocol : IResumableUploadProtocol
         [Resumable, new(TusUploadLengthField.Name, TusUploadLengthField.Format(length))];
 
     /// <inheritdoc />
-    public IReadOnlyList<KeyValuePair<string, string>> AppendHeaders(long offset) =>
+    public IReadOnlyList<KeyValuePair<string, string>> AppendHeaders(long offset, bool completesUpload) =>
         [Resumable, new(TusUploadOffsetField.Name, TusUploadOffsetField.Format(offset)), new("Content-Type", ResumableUploadMediaTypes.TusOffsetOctetStream)];
 
     /// <inheritdoc />
+    /// <remarks>None: tus limits only the whole upload.</remarks>
+    public long? StatedMaxAppendSize(ResumableUploadExchange response) => null;
+
+    /// <inheritdoc />
     /// <remarks>The append's own: a tus server appends nothing for an empty <c>PATCH</c>.</remarks>
-    public IReadOnlyList<KeyValuePair<string, string>> AppendProbeHeaders(long offset) => AppendHeaders(offset);
+    public IReadOnlyList<KeyValuePair<string, string>> AppendProbeHeaders(long offset) => AppendHeaders(offset, completesUpload: false);
 
     /// <inheritdoc />
     public bool TryReadOffset(ResumableUploadExchange response, out long offset) =>
         TusUploadOffsetField.TryParse(response.FindHeader(TusUploadOffsetField.Name), out offset);
+
+    /// <inheritdoc />
+    /// <remarks>Never: tus states only the offset.</remarks>
+    public bool SaysUploadIncomplete(ResumableUploadExchange response) => false;
 }

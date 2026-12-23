@@ -378,50 +378,22 @@ public sealed class MultipartFormBodyBuilderTests
     }
 
     [TestMethod]
-    [DataRow("abcde", "1PQGfpXEKWOBJUw2cVmmCb", "bl401m-18412-5", "abcde\r\n--{B}")]
-    [DataRow("", "hPRLUVz4YTDnuhseH9gMXT", "bl401m-18413-0", "\r\n--{B}--\r\n")]
-    public async Task APipeFileDeclaresTheLengthWindowsStatGivesItAndItsFirstBytesMatchCurl(
-        string delivered,
-        string boundaryLetters,
-        string fileName,
-        string measuredEnd)
+    public async Task TheNullDeviceDeclaresNoLengthOnWindowsAsCurlSendsItChunked()
     {
-        // Measured (BL-401 Notes): -F f=@\\.\pipe\<name> against a one-instance pipe delivering
-        // `delivered` sent Content-Length: 216, the length of a 1-byte file, and a body cut off
-        // at it; with nothing delivered the body was one byte short of it.
-        string b = "------------------------" + boundaryLetters;
-        FormFileSystem files = new FormFileSystem().WithUnseekableFile("pipe", delivered);
-        MultipartFormPart part = new("f", MultipartFormPartKind.FileUpload, "pipe", null, fileName, NoHeaders, NoParts);
-        MultipartFormBuildResult result = await BuildAsync(files, [b], _ => 1, part);
-
-        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Assert("length", 216, result.Body!.Length);
-        Assert.AreEqual(216, result.Body!.Length);
-        string measured =
-            $"--{b}\r\nContent-Disposition: form-data; name=\"f\"; filename=\"{fileName}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
-            + measuredEnd.Replace("{B}", b, StringComparison.Ordinal);
-        string sent = Encoding.Latin1.GetString(await ReadAllAsync(result.Body.Content));
-        string sentPrefix = sent[..(int)Math.Min(sent.Length, result.Body.Length!.Value)];
-        diagnostics.Diff("body prefix", measured, sentPrefix);
-        Assert.AreEqual(measured, sentPrefix);
-    }
-
-    [TestMethod]
-    public async Task TheNullDeviceDeclaresNoBytesOnWindowsAsCurlSendsIt()
-    {
-        // Measured (BL-401 Notes): -F f=@NUL sent Content-Length: 204 and the whole body.
+        // Measured (BL-7043): curl 8.24.0 sends -F a=@NUL with Transfer-Encoding: chunked.
         const string B = "------------------------XM7E1XhXQENTASVd3j0BuN";
         FormFileSystem files = new FormFileSystem().WithUnseekableFile("NUL", string.Empty);
         MultipartFormBuildResult result = await BuildAsync(
             files,
             [B],
-            UnseekableFileLength.AsWindowsStatReportsIt,
+            WindowsNamedPipePath.IsLocalPipe,
             File("f", MultipartFormPartKind.FileUpload, "NUL"));
 
         string expected =
             $"--{B}\r\nContent-Disposition: form-data; name=\"f\"; filename=\"NUL\"\r\nContent-Type: application/octet-stream\r\n\r\n"
             + $"\r\n--{B}--\r\n";
-        await AssertBodyAsync(result, expected, 204, B);
+        Assert.IsNull(result.Body!.Length);
+        Assert.AreEqual(expected, Encoding.Latin1.GetString(await ReadAllAsync(result.Body.Content)));
     }
 
     [TestMethod]
@@ -438,7 +410,7 @@ public sealed class MultipartFormBodyBuilderTests
             Encoding.UTF8,
             () => B,
             standardInput: null,
-            UnseekableFileLength.Unknown,
+            isWindowsNamedPipe: _ => false,
             SeekableFileLength.AsPosixStatReportsIt);
 
         MultipartFormBuildResult result = await builder.BuildAsync(
@@ -698,14 +670,14 @@ public sealed class MultipartFormBodyBuilderTests
     private Task<MultipartFormBuildResult> BuildAsync(string[] boundaries, params MultipartFormPart[] parts) =>
         BuildAsync(MeasuredFiles(), boundaries, parts);
 
-    /// <summary>Builds with no length for a file that cannot seek, as curl on Linux and macOS declares none.</summary>
+    /// <summary>Builds as off Windows, where no path is a named pipe.</summary>
     private Task<MultipartFormBuildResult> BuildAsync(FormFileSystem files, string[] boundaries, params MultipartFormPart[] parts) =>
-        BuildAsync(files, boundaries, UnseekableFileLength.Unknown, parts);
+        BuildAsync(files, boundaries, _ => false, parts);
 
     private async Task<MultipartFormBuildResult> BuildAsync(
         FormFileSystem files,
         string[] boundaries,
-        Func<string, long?> unseekableFileLength,
+        Func<string, bool> isWindowsNamedPipe,
         params MultipartFormPart[] parts)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
@@ -717,7 +689,7 @@ public sealed class MultipartFormBodyBuilderTests
             Encoding.UTF8,
             () => queue.Count > 1 ? queue.Dequeue() : queue.Peek(),
             standardInput: null,
-            unseekableFileLength);
+            isWindowsNamedPipe);
         MultipartFormBuildResult result;
         using (diagnostics.Phase("build"))
         {

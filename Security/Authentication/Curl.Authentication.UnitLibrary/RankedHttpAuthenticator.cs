@@ -115,14 +115,32 @@ public sealed class RankedHttpAuthenticator(BasicAndBearerAuthenticator basicAnd
             return null;
         }
 
-        if (ContinuesNegotiate(request, sentAuthorization))
+        if (sentAuthorization.StartsWith(NegotiateHttpAuthenticator.SchemePrefix, StringComparison.Ordinal))
         {
-            return await negotiate.ContinueAuthorizationAsync(request, sentAuthorization, challenges, cancellationToken).ConfigureAwait(false);
+            return await ContinueNegotiateAsync(request, sentAuthorization, challenges, cancellationToken).ConfigureAwait(false);
         }
 
         return AnswersWithNtlm(request, challenges)
             ? await ntlm.CreateAuthorizationAsync(request, sentAuthorization, sentBeforeAnyChallenge, challenges, cancellationToken).ConfigureAwait(false)
             : null;
+    }
+
+    /// <summary>
+    /// Continues the Negotiate handshake that sent <paramref name="sentAuthorization" />, a value only
+    /// <see cref="NegotiateHttpAuthenticator" /> makes. curl reads the challenge's token whether or not <c>-u</c> (or
+    /// <c>-U</c> for a proxy) was given, and answers only with it, as libcurl answers no 401 or 407 without a user
+    /// (ADR-0227, ADR-0270, ADR-1757), so without one the next value is made and dropped.
+    /// </summary>
+    private async ValueTask<string?> ContinueNegotiateAsync(HttpAuthRequest request, string sentAuthorization, IReadOnlyList<string> challenges, CancellationToken cancellationToken)
+    {
+        string? next = await negotiate.ContinueAuthorizationAsync(request, sentAuthorization, challenges, cancellationToken).ConfigureAwait(false);
+        if (request.Credential is not null || next is null)
+        {
+            return next;
+        }
+
+        negotiate.EndAuthorization(next);
+        return null;
     }
 
     /// <summary>
@@ -144,16 +162,6 @@ public sealed class RankedHttpAuthenticator(BasicAndBearerAuthenticator basicAnd
     /// <param name="sentAuthorization">The header value the request sent.</param>
     public void EndAuthorization(string sentAuthorization) =>
         negotiate.EndAuthorization(sentAuthorization);
-
-    /// <summary>
-    /// Decides whether the continuation is Negotiate's: when the request sent a Negotiate value,
-    /// which only <see cref="NegotiateHttpAuthenticator" /> makes, and <c>-u</c> (or <c>-U</c>
-    /// for a proxy) was given, as libcurl answers no 401 or 407 without a user (ADR-0227,
-    /// ADR-0270).
-    /// </summary>
-    private static bool ContinuesNegotiate(HttpAuthRequest request, string sentAuthorization) =>
-        request.Credential is not null
-            && sentAuthorization.StartsWith(NegotiateHttpAuthenticator.SchemePrefix, StringComparison.Ordinal);
 
     private static HttpAuthSchemes PickOf(HttpAuthRequest request, IReadOnlyList<string> challenges) =>
         HttpAuthSchemeRanking.PickFirst(request.AllowedSchemes & HttpChallengeSchemes.Offered(challenges));

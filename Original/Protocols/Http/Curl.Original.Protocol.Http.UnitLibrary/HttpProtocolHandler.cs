@@ -110,7 +110,7 @@ namespace Curl.Original.Protocol.Http;
 /// </para>
 /// <para>
 /// A 417 that arrives while the body waits for <c>100 Continue</c> is answered, unless
-/// <c>-f</c> is set or the 417 closes the connection, by resending the request once on the
+/// <c>-f</c> is set or the 417 closes the connection (over HTTP/2 and HTTP/3 it does not), by resending the request once on the
 /// same connection without curl's own <c>Expect</c> line and without the wait: the 417's head
 /// and trailers are written, its body is read and discarded, and the resend's response is the
 /// result; an <c>-H</c> <c>Expect: 100-continue</c> line is sent again and its wait kept, as curl 8.23.0 does (STD-383, ADR-1585). Measured on curl 8.21.0 (BL-260 Notes).

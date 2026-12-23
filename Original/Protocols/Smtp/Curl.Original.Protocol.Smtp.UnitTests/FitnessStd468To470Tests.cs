@@ -49,7 +49,7 @@ public sealed class FitnessStd468To470Tests
             Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
             Assert.AreEqual("Timeout was reached", run.Result.ErrorMessage);
             Assert.AreEqual(354, run.Result.Report?.ResponseCode);
-            Assert.DoesNotContain("QUIT", run.Sent);
+            Assert.Contains("QUIT", run.Sent);
         }
     }
 

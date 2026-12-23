@@ -61,6 +61,13 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-23 (lane 7), partly done. Fixed: STD-578 items 1 and 2 for DICT and GOPHER (closing line after the timeout line, and `%{size_request}` 41 and 3, as curl 8.24.0 measured on Windows).
+- Left, all seen again on Windows against curl 8.24.0: (1) HTTP `-Y`/`-y` lacks `Operation too slow` and `closing connection #0` lines; MQTT `-m` says `shutting down` where curl says `closing`; TFTP, SFTP, WebSocket, SMTP, IMAP and POP3 not re-measured. The engine writes the two lines when the handler puts `Curl.Engine.ClosingConnectionLine` on the cancellation, as the DICT and GOPHER handlers now do. (3) MQTT through a silent HTTP proxy: `num_connects` 0 (curl 1), `size_request` 112 (curl 0). Through a silent SOCKS5 proxy the Windows run differs more (curl exit 6, Curl exit 28). (4) `--proto-default mqtt` lacks `* Applied default protocol 'mqtt'`. (5) not re-measured.
+- STD-588 not looked at: it needs a Linux curl 8.24.0 to measure against.
+- The `touches` list needs the protocol libraries named above before the next claim.
+
 ## Log
 
 - 2026-12-21: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 8b8af35d f3b7de3b be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Backlog. Partly done: DICT and GOPHER fixed; the rest of STD-578 and all of STD-588 remain (see Notes)

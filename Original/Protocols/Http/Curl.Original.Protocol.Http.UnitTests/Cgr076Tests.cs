@@ -26,7 +26,7 @@ public sealed class Cgr076Tests
     [DataRow("Bearer xyz", DisplayName = "Bearer")]
     public void Format_AuthorizationHeaderWithheld_SendsNoGeneratedAuthorization(string authorization)
     {
-        HttpRequestOptions options = new() { Headers = ["X-Custom: 1"], FollowedToAnotherHost = true, AuthorizationHeaderWithheld = true };
+        HttpRequestOptions options = new() { Headers = ["X-Custom: 1"], FollowedToAnotherOrigin = true, AuthorizationHeaderWithheld = true };
 
         byte[] head = HttpRequestHeadFormatter.Format(CurlUrl.Parse(Url), options, authorization: authorization);
 

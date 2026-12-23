@@ -87,7 +87,7 @@ public sealed class Pop3ProtocolHandlerEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_BodyCutOff_ReportsWhatWasWrittenThenThePartialFileMessageAndShutsTheConnectionDown()
+    public async Task ExecuteAsync_BodyCutOff_ReportsWhatWasWrittenThenThePartialFileMessageAndClosesTheConnection()
     {
         (TransferResult result, RecordingTransferEvents events, _) = await RunAsync("1", null, Greeting, CapaReply, "+OK\r\nabc\r\n");
 
@@ -95,7 +95,7 @@ public sealed class Pop3ProtocolHandlerEventTests
         Diagnostics.AssertValues("result", expected, result);
         Assert.AreEqual(expected, result);
         CollectionAssert.AreEqual(
-            (string[])["{ 3", "* " + Pop3SessionMessages.BodyEndedBeforeEndMarker, "* shutting down connection #0"], events.Transcript.TakeLast(3).ToArray());
+            (string[])["{ 3", "* " + Pop3SessionMessages.BodyEndedBeforeEndMarker, "* closing connection #0"], events.Transcript.TakeLast(3).ToArray());
     }
 
     [TestMethod]
