@@ -35,3 +35,4 @@ addresses. For `SslStreamConnection` (no check) this was only read in the code.
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 6b52ddbb faa0050a 67b50437.
