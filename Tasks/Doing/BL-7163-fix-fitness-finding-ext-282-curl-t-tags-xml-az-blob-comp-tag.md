@@ -41,13 +41,15 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-282's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-282's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit d9d1f66f73 (ADR-1799). Cause: Put Blob with `x-ms-blob-type` writes the blob whatever `comp` says; `-X DELETE` with `?comp=` or `?restype=` also deleted it on Azurite. Both are refused with exit 4. Checked end to end against Azurite 3.38.0 over TLS; real Azure not tried. Follow-ups BL-7226 (s3, measured on MinIO) and BL-7227 (gs, read only).
 
 ## Log
 
