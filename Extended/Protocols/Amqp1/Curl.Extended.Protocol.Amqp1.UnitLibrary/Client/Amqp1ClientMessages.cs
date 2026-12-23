@@ -51,6 +51,10 @@ internal static class Amqp1ClientMessages
     internal static Amqp1ClientException DeliveryIdChanged(object? first, object changed) =>
         new(CurlExitCode.WeirdServerReply, $"Weird server reply: AMQP 1.0 continuation transfer changed delivery-id {first} to {changed}");
 
+    /// <summary>The received message's body holds <paramref name="kind"/>, which has no form to write: a write error (ADR-1789).</summary>
+    internal static Amqp1ClientException BodyNotWritable(string kind) =>
+        new(CurlExitCode.WriteError, $"AMQP 1.0 message body holds {kind}, which cannot be written; the message was not accepted");
+
     /// <summary>The peer does not offer <paramref name="mechanism"/>: login denied.</summary>
     internal static Amqp1ClientException MechanismNotOffered(Amqp1Symbol mechanism) =>
         new(CurlExitCode.LoginDenied, $"AMQP 1.0 server does not offer the SASL {mechanism.Value} mechanism");

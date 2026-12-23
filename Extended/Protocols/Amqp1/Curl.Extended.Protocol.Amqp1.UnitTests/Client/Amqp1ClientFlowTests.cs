@@ -322,6 +322,48 @@ public sealed class Amqp1ClientFlowTests
     }
 
     [TestMethod]
+    [DataRow("map", "a map")]
+    [DataRow("list", "a list")]
+    [DataRow("array", "an array")]
+    [DataRow("described", "a described value")]
+    [DataRow("decimal", "a decimal")]
+    public async Task RunAsync_NoBodyValueWithNoTextForm_WritesNothingReleasesItAndFailsWithExit23_Ext261(string kind, string named)
+    {
+        object value = kind switch
+        {
+            "map" => new Amqp1Map([new("k1", "val1")]),
+            "list" => new List<object?> { 1 },
+            "array" => new Amqp1Array(Amqp1FormatCode.SmallInt, [1]),
+            "described" => new Amqp1Described(new Amqp1Symbol("d"), "v"),
+            _ => new Amqp1Decimal(new byte[4]),
+        };
+        var message = Message(new Amqp1Section(Amqp1SectionType.AmqpValue, value));
+        MemoryStream output = new();
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(message)]);
+
+        var failure = await RunAsync(connection, output);
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        Assert.AreEqual($"AMQP 1.0 message body holds {named}, which cannot be written; the message was not accepted", failure.Message);
+        Assert.AreEqual(0, output.Length);
+        var disposition = Written(connection).Single(frame => frame.Performative?.Type == Amqp1CompositeType.Disposition).Performative!;
+        Assert.AreEqual(Amqp1CompositeType.Released, Amqp1Composite.Read(disposition["state"]).Type);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_NoBodySequenceHoldingAMap_WritesNoneOfIt_Ext261()
+    {
+        var message = Message(new Amqp1Section(Amqp1SectionType.AmqpSequence, new List<object?> { "a", new Amqp1Map([]) }));
+        MemoryStream output = new();
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(message)]);
+
+        var failure = await RunAsync(connection, output);
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        Assert.AreEqual(0, output.Length);
+    }
+
+    [TestMethod]
     public void OutputBytesOf_EachValueKind_WritesItsText()
     {
         Assert.AreEqual("ab", Text(new byte[] { (byte)'a', (byte)'b' }));
@@ -331,10 +373,11 @@ public sealed class Amqp1ClientFlowTests
         Assert.AreEqual("false", Text(false));
         Assert.AreEqual("1.5", Text(1.5));
         Assert.AreEqual("", Text(null));
-        Assert.AreEqual("", Text(new List<object?> { 1 }));
+        Assert.AreEqual("-5", Text(new Amqp1Timestamp(-5)));
+        Assert.IsNull(Amqp1ClientFlow.OutputBytesOf(new List<object?> { 1 }));
     }
 
-    private static string Text(object? value) => Encoding.UTF8.GetString(Amqp1ClientFlow.OutputBytesOf(value));
+    private static string Text(object? value) => Encoding.UTF8.GetString(Amqp1ClientFlow.OutputBytesOf(value)!);
 
     [TestMethod]
     public async Task RunAsync_PeerIdleTimeOut1000ms_SendsAnEmptyFrameEvery500msWhileWaitingForTheOutcome_Part2Section2_4_5()
