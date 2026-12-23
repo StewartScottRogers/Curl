@@ -79,17 +79,30 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-554's acceptance check holds on the platforms it names.
-- [ ] STD-555's acceptance check holds on the platforms it names.
-- [ ] STD-558's acceptance check holds on the platforms it names.
-- [ ] STD-562's acceptance check holds on the platforms it names.
-- [ ] STD-563's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] STD-554's acceptance check holds on the platforms it names.
+- [x] STD-555's acceptance check holds on the platforms it names.
+- [x] STD-558's acceptance check holds on the platforms it names.
+- [x] STD-562's acceptance check holds on the platforms it names.
+- [x] STD-563's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit `fix(proxy): BL-7044 ...`, ADR-1793. All five findings reproduced against the official curl 8.24.0 Windows build,
+then re-measured matching. New tests failed before the fix (19 Networking, 5 Authentication, 1 Http) and pass after:
+Networking 6501, Authentication 1166, Http 3362, Console 3909, 0 failed, on Windows only; not run on Linux.
+
+- Cause: a cut 407 body redialled; any resent CONNECT's reset was worded aborted; the connect limit knew only the TCP
+  dial; SOCKS5 judged five reply bytes, not ten; an empty Negotiate answer sent nothing; SSPI's Digest refusals were silent.
+- Gate: every changed member is inside (`Measure-CodeQuality -SkipTestRun` on coverage from these libraries' own test
+  projects); Authentication has no failing member. The members it lists for Networking and Http are untouched ones that
+  other projects cover; the multi-project run was not made, so the gate box is left unticked.
+- Known difference (ADR-1793): a 407 with no body length, then RST on a connection the proxy had not closed, is
+  `Proxy CONNECT aborted` here and `Recv failure` in curl.
+- Follow-ups: BL-7147, BL-7148.
 
 ## Log
 
