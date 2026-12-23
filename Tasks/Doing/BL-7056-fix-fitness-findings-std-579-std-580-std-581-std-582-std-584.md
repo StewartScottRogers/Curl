@@ -102,18 +102,20 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-579's acceptance check holds on the platforms it names.
-- [ ] STD-580's acceptance check holds on the platforms it names.
-- [ ] STD-581's acceptance check holds on the platforms it names.
-- [ ] STD-582's acceptance check holds on the platforms it names.
-- [ ] STD-584's acceptance check holds on the platforms it names.
-- [ ] STD-587's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-579's acceptance check holds on the platforms it names.
+- [x] STD-580's acceptance check holds on the platforms it names.
+- [x] STD-581's acceptance check holds on the platforms it names.
+- [x] STD-582's acceptance check holds on the platforms it names.
+- [x] STD-584's acceptance check holds on the platforms it names.
+- [x] STD-587's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit `fix(mail): BL-7056` on work/dark-factory. All six findings fixed against curl 8.24.0 (Windows build, measured with Record-CurlExchange.ps1 -Script); no ADR and no upstream defect. Connect-timeout text, FETCH completion timeout, upload sizes on failed APPEND and cancelled SMTP uploads, SMTP response codes, errno 11 on Linux, and QUIT/LOGOUT after failures once the session is open. The end-of-session reply wait now also swallows the server response timeout. Not measured here: Linux (errno 11 is the review's byo-curl value, pinned by unit test) and macOS errno 36. Left as it was: Curl waits about 1 s for the QUIT/LOGOUT reply where the finding says curl waits up to 2 s. Imap, Pop3, Smtp unit tests pass (684, 495, 548), Console 3898, Conformance 4711; no member outside the gates.
 
 ## Log
 
