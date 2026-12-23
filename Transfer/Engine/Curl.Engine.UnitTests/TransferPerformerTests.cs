@@ -55,7 +55,7 @@ public sealed partial class TransferPerformerTests
     {
         TransferPerformer performer = new(clock, EasyErrorText);
         EngineTransferState state = NewState();
-        LowSpeedWatchdog? watchdog = performer.StartLowSpeedWatchdog(state, new EasyTransferOptions { LowSpeedLimit = 100, LowSpeedTime = TimeSpan.FromSeconds(2) }, NoDiagnosticLog.Instance);
+        LowSpeedWatchdog? watchdog = performer.StartLowSpeedWatchdog(state, new EasyTransferOptions { LowSpeedLimit = 100, LowSpeedTime = TimeSpan.FromSeconds(2) }, "http://h/", NoDiagnosticLog.Instance);
         StallingHandler handler = new();
         TransferContext context = new() { Url = CurlUrl.Parse(First), Output = Stream.Null, CancellationToken = watchdog!.Token };
 
@@ -74,7 +74,7 @@ public sealed partial class TransferPerformerTests
     {
         TransferPerformer performer = new(clock, EasyErrorText);
         EngineTransferState state = NewState();
-        performer.StartLowSpeedWatchdog(state, new EasyTransferOptions { LowSpeedLimit = 1, LowSpeedTime = TimeSpan.FromSeconds(100) }, NoDiagnosticLog.Instance);
+        performer.StartLowSpeedWatchdog(state, new EasyTransferOptions { LowSpeedLimit = 1, LowSpeedTime = TimeSpan.FromSeconds(100) }, "http://h/", NoDiagnosticLog.Instance);
         MaxTimeWatchdog? watchdog = performer.StartMaxTimeWatchdog(state, new EasyTransferOptions { Timeout = TimeSpan.FromSeconds(1) }, NoDiagnosticLog.Instance);
         StallingHandler handler = new();
         TransferContext context = new() { Url = CurlUrl.Parse(First), Output = Stream.Null, CancellationToken = watchdog!.Token };
@@ -94,7 +94,7 @@ public sealed partial class TransferPerformerTests
     {
         TransferPerformer performer = new(clock, EasyErrorText);
         EngineTransferState state = NewState();
-        LowSpeedWatchdog? watchdog = performer.StartLowSpeedWatchdog(state, new EasyTransferOptions { LowSpeedLimit = 100, LowSpeedTime = TimeSpan.FromSeconds(2) }, NoDiagnosticLog.Instance);
+        LowSpeedWatchdog? watchdog = performer.StartLowSpeedWatchdog(state, new EasyTransferOptions { LowSpeedLimit = 100, LowSpeedTime = TimeSpan.FromSeconds(2) }, "http://h/", NoDiagnosticLog.Instance);
         StallingHandler handler = new();
         TransferContext context = new() { Url = CurlUrl.Parse(First), Output = Stream.Null, CancellationToken = watchdog!.Token };
 
@@ -300,7 +300,7 @@ public sealed partial class TransferPerformerTests
         TransferPerformer performer = new(clock, EasyErrorText);
         EngineTransferState state = NewState();
 
-        Assert.IsNull(performer.StartLowSpeedWatchdog(state, new EasyTransferOptions(), NoDiagnosticLog.Instance));
+        Assert.IsNull(performer.StartLowSpeedWatchdog(state, new EasyTransferOptions(), "http://h/", NoDiagnosticLog.Instance));
         Assert.IsNull(performer.StartMaxTimeWatchdog(state, new EasyTransferOptions(), NoDiagnosticLog.Instance));
         Assert.IsNull(state.AttemptLowSpeedWatchdog);
         Assert.IsNull(state.AttemptMaxTimeWatchdog);

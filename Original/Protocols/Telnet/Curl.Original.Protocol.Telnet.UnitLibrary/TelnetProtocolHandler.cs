@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net.Sockets;
 using Curl.Protocol.Abstractions;
 
@@ -253,7 +253,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         {
             TransferResult ended = await ReceiveUntilClosedAsync(connection, context, receiver, outbox, upload, startedAt)
                 .ConfigureAwait(false);
-            return WithCurlsSizes(ended, upload?.BytesTaken ?? 0, receiver.BytesReceived, onWindows, outbox.ReplyBytesSent);
+            return WithCurlsSizes(ended, upload?.BytesTaken ?? 0, receiver.BytesReceived, onWindows, outbox.ReplyBytesSent + (upload?.DoubledBytes ?? 0));
         }
         finally
         {
@@ -263,33 +263,26 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     }
 
     /// <summary>
-    /// Gives a session that ended with exit 0 or by <c>-m</c> the sizes curl reports for it
+    /// Gives a session, however it ended, the sizes curl reports for it
     /// (measured against curl 8.23.0 and 8.18.0, STD-432): on Linux and macOS
     /// <c>%{size_download}</c> is the raw bytes received (command sequences included) plus the
     /// bytes written, and <c>%{size_upload}</c> is the upload bytes read; on Windows
     /// <c>%{size_upload}</c> is 0 whatever was sent and <c>%{size_download}</c> the bytes
-    /// written. <c>%{size_request}</c> is the upload bytes sent plus the option-negotiation replies
-    /// sent, on both (STD-464, STD-465, STD-506).
-    /// Any other result is left as it is.
+    /// written. <c>%{size_request}</c> is <paramref name="uploadBytes" /> plus
+    /// <paramref name="otherRequestBytes" />, the second copy of each uploaded 0xFF and the
+    /// option-negotiation replies sent, on both (STD-464, STD-465, STD-506, STD-576).
     /// </summary>
-    internal static TransferResult WithCurlsSizes(TransferResult ended, long uploadBytes, long bytesReceived, bool onWindows, long replyBytes = 0)
-    {
-        if (ended.ExitCode is not (CurlExitCode.Ok or CurlExitCode.OperationTimedOut))
-        {
-            return ended;
-        }
-
-        return ended with
+    internal static TransferResult WithCurlsSizes(TransferResult ended, long uploadBytes, long bytesReceived, bool onWindows, long otherRequestBytes = 0) =>
+        ended with
         {
             Report = (ended.Report ?? new TransferReport()) with
             {
                 DownloadSize = DownloadSizeCurlReports(ended.BytesTransferred, bytesReceived, onWindows),
                 UploadSize = UploadSizeCurlReports(uploadBytes, onWindows),
                 UploadSizeIsFinal = true,
-                RequestSize = uploadBytes + replyBytes,
+                RequestSize = uploadBytes + otherRequestBytes,
             },
         };
-    }
 
     /// <summary>Gives <c>%{size_upload}</c>: 0 on Windows whatever was sent, the upload bytes read elsewhere.</summary>
     private static long UploadSizeCurlReports(long uploadBytes, bool onWindows) =>
@@ -758,6 +751,9 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         public long BytesTaken { get; private set; }
 
         /// <summary>Gets a value indicating whether the upload has ended or failed.</summary>
+        // The extra byte each 0xFF of the upload takes on the wire, where it is sent twice.
+        public long DoubledBytes { get; private set; }
+
         public bool Finished { get; private set; }
 
         /// <summary>
@@ -797,6 +793,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
             ObserveFault(completed);
             Finished = count == 0;
             BytesTaken += count;
+            DoubledBytes += buffer.AsSpan(0, count).Count(TelnetByte.InterpretAsCommand);
             return Finished ? null : buffer.AsSpan(0, count).ToArray();
         }
 

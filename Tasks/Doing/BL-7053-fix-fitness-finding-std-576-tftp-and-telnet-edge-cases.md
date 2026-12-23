@@ -43,12 +43,25 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Acceptance criteria
 
 - [ ] STD-576's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured against curl 8.24.0 (Windows, `Record-CurlExchange.ps1 -Tftp` / `-Script`). Items 1, 2, 3, 4 and 6 are fixed:
+1. An ACK as a download's first reply, and DATA at any time during an upload, are exit 71 `TFTP: Illegal operation` (the 8.21.0 direction switch, `TftpHandOver`, is gone).
+2. `--crlf -T` declares the unconverted length as `tsize`.
+3. `%{size_download}` / `%{size_upload}` hold the bytes moved on failed transfers.
+4. The engine starts no `-y`/`-Y` watchdog for a `telnet:` URL.
+6. `%{size_request}` counts each uploaded 0xFF twice and is reported however the session ended.
+Item 5 is NOT changed, so the first criterion is unticked. With no upload, or only negotiation replies, a reset after data
+already exits 0, as curl. With piped input sent and one read of data, Curl exits 56 where curl 8.24.0 exits 0: that is
+ADR-1486's recorded choice (a .NET read cannot tell this from a lost answer, and success for truncated output is worse).
+The new tests failed before the fix. Verified on Windows: Tftp.UnitTests 331 passed; Telnet.UnitTests 322 passed, 7
+skipped; Engine.UnitTests 3615 passed, 8 skipped; Conformance.UnitTests 4711 passed, 1 skipped; no failing member in the
+three changed libraries.
 
 ## Log
 

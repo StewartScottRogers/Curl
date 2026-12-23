@@ -169,15 +169,19 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// the performer's clock, and keeps it on <paramref name="state" /> for
     /// <see cref="FollowWatchingSpeedAsync" />, watching for <see cref="EasyTransferOptions.LowSpeedTime" />
     /// below <see cref="EasyTransferOptions.LowSpeedLimit" /> (<c>-Y</c> alone gives 30 seconds and <c>-y</c>
-    /// alone 1 byte per second, as curl 8.21.0 does, measured 2026-09-27, BL-400 Notes).
+    /// alone 1 byte per second, as curl 8.21.0 does, measured 2026-09-27, BL-400 Notes). A <c>telnet</c> URL
+    /// is never watched: curl runs the whole session without checking its speed (curl 8.24.0, STD-576).
     /// </summary>
     /// <param name="state">The running transfer.</param>
     /// <param name="transfer">The transfer's options, whose low-speed limit and time are <c>-Y</c> and <c>-y</c>.</param>
+    /// <param name="url">The transfer's URL as given.</param>
     /// <param name="diagnosticLog">Where the watchdog writes.</param>
-    /// <returns>The started watchdog, or <see langword="null" /> when the limit or the time is zero, so the speed is not watched.</returns>
-    internal LowSpeedWatchdog? StartLowSpeedWatchdog(EngineTransferState state, EasyTransferOptions transfer, IDiagnosticLog diagnosticLog) =>
-        state.AttemptLowSpeedWatchdog = LowSpeedWatchdog.StartFromCommandLine(
-            transfer.LowSpeedLimit, (long)transfer.LowSpeedTime.TotalSeconds, timeProvider, diagnosticLog);
+    /// <returns>The started watchdog, or <see langword="null" /> when the limit or the time is zero or the URL is a <c>telnet</c> one, so the speed is not watched.</returns>
+    internal LowSpeedWatchdog? StartLowSpeedWatchdog(EngineTransferState state, EasyTransferOptions transfer, string? url, IDiagnosticLog diagnosticLog) =>
+        state.AttemptLowSpeedWatchdog = url?.StartsWith("telnet:", StringComparison.OrdinalIgnoreCase) == true
+            ? null
+            : LowSpeedWatchdog.StartFromCommandLine(
+                transfer.LowSpeedLimit, (long)transfer.LowSpeedTime.TotalSeconds, timeProvider, diagnosticLog);
 
     /// <summary>
     /// Starts the <c>-m</c> watchdog for the attempt whose context is being created, on the
