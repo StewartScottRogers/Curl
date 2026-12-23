@@ -22,12 +22,21 @@ Found while working BL-7163, read in the code only: `GcsOperations.UploadAsync` 
 
 ## Acceptance criteria
 
-- [ ] A `?query` that the XML API does not define for PUT is refused with exit 4 before any connection.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A `?query` that the XML API does not define for PUT is refused with exit 4 before any connection.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Done by session lane 4 in the commit titled `fix(gcs): BL-7227 ...` (ADR-1820).
+
+- Cause: `GcsOperations.UploadAsync` sent any URL query on its PUT. `GcsUploadQueryRefusal` now sends only what the XML API reference defines
+  for a PUT to an object: `acl` or `retention` (optional `generation`), `compose`, `partNumber` with `uploadId`, `upload_id`.
+- `?generation=` alone, which EXT-134 had sent with an upload, is now refused: the reference defines it for a read.
+- Built curl against a loopback server: 7 undefined queries were sent before and now end with exit 4 and no connection; 7 defined ones are
+  still sent. No Cloud Storage emulator and no real Cloud Storage was tried.
+- Google Cloud Storage tests 241, Composition 90, Conformance.Extended 1,751 passed (1 skipped); its gate has no failing member.
 
 ## Log
 
