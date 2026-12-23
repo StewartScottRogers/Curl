@@ -34,3 +34,4 @@ A red run of this test stops the shift-end merge.
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 5ac6913d 6a71a52d efc6e1b7.
