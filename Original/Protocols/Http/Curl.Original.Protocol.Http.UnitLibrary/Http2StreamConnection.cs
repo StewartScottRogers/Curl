@@ -627,7 +627,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// Awaits a write on the stream. When another stream has read a GOAWAY that leaves this one unprocessed, the write
     /// fails the transfer as reading that GOAWAY does (STD-522). When another stream has read this one's RST_STREAM,
     /// nothing is written and nothing more will be: the stream's next read takes the reset in the order it arrived, after
-    /// any response before it (BL-7065).
+    /// any response before it (BL-7065). When another stream has read a frame that failed the whole connection, the write
+    /// fails this transfer with that error, not the run (BL-7155).
     /// </summary>
     /// <returns><see langword="false" /> when the stream had been reset and nothing went out.</returns>
     private async ValueTask<bool> IsWrittenBeforeResetAsync(Task write)
@@ -645,6 +646,10 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         catch (Http2GoAwayException goAway)
         {
             throw FailureOf(goAway)!;
+        }
+        catch (InvalidOperationException refused) when (refused.InnerException is Http2ProtocolException error)
+        {
+            throw FailureOf(error)!;
         }
     }
 

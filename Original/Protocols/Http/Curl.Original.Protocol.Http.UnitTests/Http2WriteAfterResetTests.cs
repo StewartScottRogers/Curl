@@ -6,7 +6,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Http;
 
 /// <summary>
-/// Pins BL-7065: a write that follows an RST_STREAM another stream's read came across ends as the transfer's
+/// Pins BL-7065 and BL-7155: a write that follows an RST_STREAM or a connection error another stream's read came across ends as the transfer's
 /// result, not as an unhandled <see cref="InvalidOperationException" />.
 /// </summary>
 [TestClass]
@@ -55,6 +55,21 @@ public sealed class Http2WriteAfterResetTests
         await upload.WriteAsync("abc"u8.ToArray(), CancellationToken.None);
 
         Assert.AreEqual("HTTP/2 200 \r\n\r\n", await ReadToEndAsync(upload));
+    }
+
+    // One bad frame ended a whole -Z run with exit 2 when an upload wrote after another stream had read it (BL-7155).
+    [TestMethod]
+    public async Task WriteAsync_AfterAnotherStreamReadAFrameThatFailedTheConnection_FailsTheTransferWith16()
+    {
+        byte[] dataOnStreamZero = [0, 0, 1, 0, 0, 0, 0, 0, 0, 1];
+        (Http2StreamConnection upload, Http2StreamConnection other) = await StartTwoAsync(bodyLength: 3, dataOnStreamZero);
+        HttpTransferException read = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadToEndAsync(other));
+
+        HttpTransferException written = await Assert.ThrowsExactlyAsync<HttpTransferException>(
+            () => upload.WriteAsync("abc"u8.ToArray(), CancellationToken.None).AsTask());
+
+        Assert.AreEqual(CurlExitCode.Http2, written.ExitCode);
+        Assert.AreEqual(read.Message, written.Message);
     }
 
     private static byte[] Reset(Http2ErrorCode errorCode) =>
