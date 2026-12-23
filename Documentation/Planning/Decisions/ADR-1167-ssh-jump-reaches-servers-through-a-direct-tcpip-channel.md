@@ -4,6 +4,7 @@
 - **Date:** 2026-10-30
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-4145.
+Amended by [ADR-1814](ADR-1814-ssh-jump-and-wireguard-refuse-a-socks-proxy-or-connect-tunnel.md) (2026-12-23, BL-7159): a SOCKS proxy or a `CONNECT` tunnel is refused, not passed over.
 
 Builds on ADR-0999 (extensions), ADR-1165 and ADR-1166 (the shared `Curl.Ssh.UnitLibrary`).
 

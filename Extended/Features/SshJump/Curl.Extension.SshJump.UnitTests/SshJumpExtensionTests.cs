@@ -48,6 +48,16 @@ public sealed class SshJumpExtensionTests
     }
 
     [TestMethod]
+    public void Activate_WithAPreProxy_IsTheCommandLineError()
+    {
+        ExtensionOptionValues values = new(new Dictionary<string, string> { ["ssh-jump"] = "alice@bastion.example" }, connectionOverrides: new ExtensionConnectionOverrides([], [], "socks5://192.0.2.7:1080"));
+
+        ArgumentException error = Assert.ThrowsExactly<ArgumentException>(() => SshJumpExtension.Activate(values));
+
+        Assert.StartsWith("--ssh-jump cannot be combined with --preproxy", error.Message);
+    }
+
+    [TestMethod]
     public void Activate_NullValues_Throws() =>
         Assert.ThrowsExactly<ArgumentNullException>(() => SshJumpExtension.Activate(null!, SshJumpServices.System));
 

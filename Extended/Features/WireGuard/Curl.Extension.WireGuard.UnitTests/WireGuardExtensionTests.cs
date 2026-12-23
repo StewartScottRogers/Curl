@@ -73,6 +73,18 @@ public sealed class WireGuardExtensionTests
     }
 
     [TestMethod]
+    public void Activate_WithAPreProxy_IsTheCommandLineErrorForBothHooks()
+    {
+        ExtensionOptionValues values = new(new Dictionary<string, string> { ["wireguard"] = "wg0.conf" }, connectionOverrides: new ExtensionConnectionOverrides([], [], "socks5://192.0.2.7:1080"));
+
+        ArgumentException connection = Assert.ThrowsExactly<ArgumentException>(() => WireGuardExtension.Activate(values));
+        ArgumentException resolver = Assert.ThrowsExactly<ArgumentException>(() => WireGuardExtension.ActivateResolver(values));
+
+        Assert.StartsWith("--wireguard cannot be combined with --preproxy", connection.Message);
+        Assert.StartsWith("--wireguard cannot be combined with --preproxy", resolver.Message);
+    }
+
+    [TestMethod]
     public void Activate_NullValues_Throws() =>
         Assert.ThrowsExactly<ArgumentNullException>(() => WireGuardExtension.Activate(null!, _ => string.Empty, new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 

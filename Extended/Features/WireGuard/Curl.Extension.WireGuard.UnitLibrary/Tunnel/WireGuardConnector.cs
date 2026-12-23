@@ -11,7 +11,9 @@ namespace Curl.Extension.WireGuard.Tunnel;
 /// Opens each connection of a transfer inside its own WireGuard tunnel (ADR-1159): the peer that cryptokey routing
 /// picks for the target address, a new UDP socket and handshake to it, and a user-space TCP connection through it;
 /// curl's TLS handshake runs over that for a TLS target (ADR-1055). A host name is resolved by DNS over TCP through
-/// the tunnel to the configuration's first <c>DNS</c> address (ADR-1161), never by the system resolver.
+/// the tunnel to the configuration's first <c>DNS</c> address (ADR-1161), never by the system resolver. A target that
+/// asks for a SOCKS proxy or a <c>CONNECT</c> tunnel is refused rather than reached past the proxy or outside the
+/// tunnel (ADR-1814).
 /// </summary>
 /// <param name="configuration">The wg-quick configuration.</param>
 /// <param name="opener">Opens the UDP socket to the peer.</param>
@@ -46,6 +48,12 @@ internal sealed class WireGuardConnector(
     /// <returns>Curl's connector's result, or a refusal without one.</returns>
     public async ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { } proxy)
+        {
+            return MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+        }
+
         try
         {
             return quicConnector is null
@@ -65,6 +73,12 @@ internal sealed class WireGuardConnector(
     /// <returns>Curl's connector's result, or a refusal without one.</returns>
     public async ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(ConnectTarget target, Func<IMultiplexedConnection, IConnection> openSession, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { } proxy)
+        {
+            return ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+        }
+
         try
         {
             return quicConnector is null
@@ -81,6 +95,11 @@ internal sealed class WireGuardConnector(
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { } proxy)
+        {
+            return ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+        }
+
         if (target.UseTls && tlsProvider is null)
         {
             return ConnectResult.Failed(CurlExitCode.NotBuiltIn, "TLS through the WireGuard tunnel is not built in");
@@ -101,6 +120,9 @@ internal sealed class WireGuardConnector(
         string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase)
             ? target.ApplicationProtocols ?? HttpOverTlsApplicationProtocols
             : [];
+
+    private static string ProxyRefusal(ConnectTarget target, ProxyEndpoint proxy) =>
+        $"--wireguard cannot go through the proxy {proxy.Host}:{proxy.Port}, so {target.Host} port {target.Port} is not connected to";
 
     private static ConnectResult Unresolved(ConnectTarget target) =>
         ConnectResult.Failed(CurlExitCode.CouldntResolveHost, $"Could not resolve host: {target.Host}");

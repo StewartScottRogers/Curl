@@ -61,6 +61,27 @@ public sealed class WireGuardConnectorTests
     }
 
     [TestMethod]
+    [DataRow(ProxyKind.Socks5Hostname)]
+    [DataRow(ProxyKind.Http, DisplayName = "a CONNECT tunnel, or CONNECT-UDP for QUIC")]
+    public async Task Connect_TargetWithAProxy_IsRefusedWithExit7AndNothingIsOpened(ProxyKind kind)
+    {
+        const string Refusal = "--wireguard cannot go through the proxy proxy.example:1080, so 10.0.0.1 port 443 is not connected to";
+        TunnelTestPeer peer = new();
+        WireGuardConnector unused = new(TunnelTestPeer.Configuration(), peer, TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, TimeProvider.System, RandomNumberGenerator.Create(), quicConnector: unused);
+        ConnectTarget target = new("10.0.0.1", 443, false) { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) };
+
+        ConnectResult tcp = await connector.ConnectAsync(target, CancellationToken.None);
+        MultiplexedConnectResult quic = await connector.ConnectMultiplexedAsync(target, CancellationToken.None);
+        ConnectResult session = await connector.ConnectMultiplexedSessionAsync(target, _ => throw new AssertFailedException("nothing opens"), CancellationToken.None);
+
+        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (tcp.ExitCode, tcp.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (quic.ExitCode, quic.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (session.ExitCode, session.ErrorMessage));
+        Assert.IsNull(peer.OpenedEndpoint);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_TlsTargetWithoutTlsProvider_IsNotBuiltIn()
     {
         WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());

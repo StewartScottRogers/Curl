@@ -8,7 +8,8 @@ namespace Curl.Extension.SshJump;
 /// host, <see cref="SshJumpSession" /> opens a <c>direct-tcpip</c> channel from there to the URL's host and port,
 /// and a TLS target runs curl's TLS handshake over the channel, offering curl's ALPN list for an <c>https://</c>
 /// one (ADR-1055, ADR-1066). SFTP and SCP run their own SSH session over the channel, as OpenSSH's
-/// <c>ProxyJump</c> does.
+/// <c>ProxyJump</c> does. A target that asks for a SOCKS proxy or a <c>CONNECT</c> tunnel is refused rather than
+/// reached past the proxy (ADR-1814); the forward proxy of a plain <c>http://</c> URL is itself the target.
 /// </summary>
 /// <param name="jumpHost">The jump host.</param>
 /// <param name="curlConnector">The connector curl would use, which reaches the jump host.</param>
@@ -27,6 +28,11 @@ internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConn
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { } proxy)
+        {
+            return ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, $"--ssh-jump cannot go through the proxy {proxy.Host}:{proxy.Port}, so {target.Host} port {target.Port} is not connected to");
+        }
+
         if (target.UseTls && tlsProvider is null)
         {
             return ConnectResult.Failed(CurlExitCode.NotBuiltIn, $"TLS through the SSH jump host {jumpHost} is not built in");

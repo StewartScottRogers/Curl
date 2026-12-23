@@ -92,6 +92,23 @@ public sealed class SshJumpConnectorTests
     }
 
     [TestMethod]
+    [DataRow(ProxyKind.Socks4)]
+    [DataRow(ProxyKind.Socks5Hostname)]
+    [DataRow(ProxyKind.Http, DisplayName = "a CONNECT tunnel")]
+    public async Task ConnectAsync_TargetWithAProxy_IsRefusedWithExit7AndTheJumpHostIsNotReached(ProxyKind kind)
+    {
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        InMemoryJumpHost jump = new(ConfirmThenCloseAsync);
+
+        ConnectResult result = await Connector(jump, home).ConnectAsync(PlainTarget with { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) }, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("--ssh-jump cannot go through the proxy proxy.example:1080, so target.example port 80 is not connected to", result.ErrorMessage);
+        Assert.IsTrue(result.IsRefusedBeforeOpening);
+        Assert.IsEmpty(jump.Targets);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_JumpHostKeyNotInKnownHosts_FailsWithExit60BeforeAuthenticating()
     {
         using KnownHosts home = KnownHosts.Trusting("another.example");

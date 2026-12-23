@@ -20,7 +20,8 @@ library or another extension.
   `WireGuardDatagramConnector` opens each `IDatagramChannel` in its own tunnel, a `UserSpaceUdpChannel` whose
   `WireGuardTunnelLifetime` closes the socket and the tunnel, resolving a host name through
   `WireGuardConnector.ResolveThroughTunnelAsync`; `WireGuardConnector.ConnectMultiplexedAsync` hands QUIC to curl's
-  connector, whose QUIC dialer opens its UDP through that datagram connector. `WireGuardPacketTunnel` also rekeys the session after Rekey-After-Time and sends section 6.5's passive and
+  connector, whose QUIC dialer opens its UDP through that datagram connector. A target with a proxy (SOCKS or a
+  `CONNECT` tunnel) is refused with exit 7, and `--preproxy` with exit 2 (ADR-1814). `WireGuardPacketTunnel` also rekeys the session after Rekey-After-Time and sends section 6.5's passive and
   `PersistentKeepalive` keepalives (BL-4356). Its tests drive
   it against `TunnelTestPeer`, a responder and TCP server written from the whitepaper.
 

@@ -17,7 +17,7 @@ public static class WireGuardExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "wireguard",
-        "Runs every transfer through a user-space WireGuard tunnel and TCP/IP stack set up from a wg-quick configuration file, with no system interface or administrator rights.",
+        "Runs every transfer through a user-space WireGuard tunnel and TCP/IP stack set up from a wg-quick configuration file, with no system interface or administrator rights. A plain http:// URL can use an HTTP proxy, reached through the tunnel; a SOCKS proxy or a CONNECT tunnel (-p, or a proxy with any other scheme) fails with exit 7 and --preproxy with exit 2, so no proxy is passed over. Host names are looked up by the configuration's DNS server alone: --connect-to and --resolve have no effect inside the tunnel.",
         [],
         [Option],
         new Uri("https://www.wireguard.com/papers/wireguard.pdf"));
@@ -25,7 +25,7 @@ public static class WireGuardExtension
     /// <summary>Gives the connection hook for <paramref name="values" />, reading the configuration from disk and opening system UDP sockets.</summary>
     /// <param name="values">The option group's extension options.</param>
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
-    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer.</exception>
+    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
     public static IConnectionHook? Activate(ExtensionOptionValues values) =>
         Activate(values, File.ReadAllText, new SystemWireGuardUdpOpener(), TimeProvider.System, RandomNumberGenerator.Create());
 
@@ -36,14 +36,14 @@ public static class WireGuardExtension
     /// <param name="timeProvider">The clock the handshake and TCP timers run on.</param>
     /// <param name="random">The randomness for the handshake.</param>
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
-    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer.</exception>
+    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
     internal static IConnectionHook? Activate(ExtensionOptionValues values, Func<string, string> readFile, IWireGuardUdpOpener opener, TimeProvider timeProvider, RandomNumberGenerator random) =>
         ConfigurationOf(values, readFile) is { } configuration ? new WireGuardConnectionHook(configuration, opener, timeProvider, random) : null;
 
     /// <summary>Gives the resolver hook for <paramref name="values" />, reading the configuration from disk and opening system UDP sockets (BL-4392).</summary>
     /// <param name="values">The option group's extension options.</param>
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
-    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer.</exception>
+    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
     public static IResolverHook? ActivateResolver(ExtensionOptionValues values) =>
         ActivateResolver(values, File.ReadAllText, new SystemWireGuardUdpOpener(), TimeProvider.System, RandomNumberGenerator.Create());
 
@@ -54,7 +54,7 @@ public static class WireGuardExtension
     /// <param name="timeProvider">The clock the handshake and TCP timers run on.</param>
     /// <param name="random">The randomness for the handshake.</param>
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
-    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer.</exception>
+    /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
     internal static IResolverHook? ActivateResolver(ExtensionOptionValues values, Func<string, string> readFile, IWireGuardUdpOpener opener, TimeProvider timeProvider, RandomNumberGenerator random) =>
         ConfigurationOf(values, readFile) is { } configuration ? new WireGuardResolverHook(configuration, opener, timeProvider, random) : null;
 
@@ -65,6 +65,11 @@ public static class WireGuardExtension
         if (path is null)
         {
             return null;
+        }
+
+        if (values.ConnectionOverrides.PreProxy is not null)
+        {
+            throw new ArgumentException("--wireguard cannot be combined with --preproxy", nameof(values));
         }
 
         WireGuardConfiguration configuration = Read(path, readFile);
