@@ -1,5 +1,5 @@
 ---
-id: BL-7226
+id: BL-7230
 title: Offer no TLS 1.2 suite whose authentication --sigalgs leaves without a scheme in the OpenSSL build
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7226 — Offer no TLS 1.2 suite whose authentication --sigalgs leaves without a scheme in the OpenSSL build
+# BL-7230 — Offer no TLS 1.2 suite whose authentication --sigalgs leaves without a scheme in the OpenSSL build
 
 ## Goal
 

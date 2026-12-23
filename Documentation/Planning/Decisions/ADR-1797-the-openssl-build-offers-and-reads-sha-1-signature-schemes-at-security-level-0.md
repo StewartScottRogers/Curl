@@ -23,4 +23,4 @@ scheme below the level. At level 0 it adds them to the default list. The QUIC he
 ## Consequences
 
 - A SHA-1 server signature is accepted only when the user asks for security level 0, as curl does.
-- `--sigalgs DSA+SHA1 --tls-max 1.2` at level 0 sends a hello where curl says `no ciphers available`, as `DSA+SHA256` did before. Both are exit 35 (BL-7226).
+- `--sigalgs DSA+SHA1 --tls-max 1.2` at level 0 sends a hello where curl says `no ciphers available`, as `DSA+SHA256` did before. Both are exit 35 (BL-7230).

@@ -1,5 +1,5 @@
 ---
-id: BL-7227
+id: BL-7231
 title: Decide whether the OpenSSL build offers the SLH-DSA and SM2 signature schemes OpenSSL 4 adds to the ClientHello
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7227 — Decide whether the OpenSSL build offers the SLH-DSA and SM2 signature schemes OpenSSL 4 adds to the ClientHello
+# BL-7231 — Decide whether the OpenSSL build offers the SLH-DSA and SM2 signature schemes OpenSSL 4 adds to the ClientHello
 
 ## Goal
 
