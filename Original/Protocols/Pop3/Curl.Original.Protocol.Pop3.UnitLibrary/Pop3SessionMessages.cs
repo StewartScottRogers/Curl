@@ -79,6 +79,15 @@ internal static class Pop3SessionMessages
     internal static string MaxFileSizeExceeded(long maxFileSize, long written) =>
         string.Create(CultureInfo.InvariantCulture, $"Exceeded the maximum allowed file size ({maxFileSize}) with {written} bytes");
 
+    /// <summary>
+    /// The message for a body piece the output refused (exit 23, STD-547).
+    /// </summary>
+    /// <param name="passed">The bytes passed to the output.</param>
+    /// <param name="returned">The bytes of those the output accepted before it failed.</param>
+    /// <returns>The message to report.</returns>
+    internal static string OutputWriteFailed(int passed, int returned) =>
+        string.Create(CultureInfo.InvariantCulture, $"Failure writing output to destination, passed {passed} returned {returned}");
+
     /// <summary>The URL's message id decodes to a byte below 0x20 (exit 3, BL-549).</summary>
     internal const string UrlMalformed = "URL using bad/illegal format or missing URL";
 

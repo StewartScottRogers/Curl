@@ -61,8 +61,8 @@ internal sealed class Pop3Session(
     private IConnection? securedConnection;
 
     /// <summary>
-    /// Whether the server closed the connection before the body's terminator, after which
-    /// curl sends no <c>QUIT</c>.
+    /// Whether the body ended before its terminator was dealt with - the server closed or reset the
+    /// connection, or the output refused a piece - after which curl sends no <c>QUIT</c>.
     /// </summary>
     private bool bodyCutOff;
 
@@ -336,9 +336,9 @@ internal sealed class Pop3Session(
     /// reset does, ends it with exit 56 and no <c>QUIT</c> (STD-412). Each piece the decoder lets
     /// go of is reported as data received just before it is written, as curl's
     /// <c>--trace</c> shows it (BL-552). A piece that runs past <c>--max-filesize</c> ends the
-    /// body with exit 63 (<see cref="WritePiecesAsync" />).
+    /// body with exit 63, and one the output refuses with exit 23 (<see cref="WritePiecesAsync" />).
     /// </summary>
-    /// <returns>A success carrying how many body bytes were written, or exit 63.</returns>
+    /// <returns>A success carrying how many body bytes were written, exit 63 or exit 23.</returns>
     private async ValueTask<TransferResult> ReceiveBodyAsync()
     {
         context.Progress.ReportTransferStarted();
@@ -368,12 +368,12 @@ internal sealed class Pop3Session(
             }
 
             ended = decoder.Decode(chunk.Span, pieces);
-            bool withinLimit = await WritePiecesAsync(pieces).ConfigureAwait(false);
+            TransferResult? stopped = await WritePiecesAsync(pieces).ConfigureAwait(false);
             pieces.Clear();
             context.Progress.ReportDownloaded(written, null);
-            if (!withinLimit)
+            if (stopped is not null)
             {
-                return TransferResult.Failure(CurlExitCode.FilesizeExceeded, Pop3SessionMessages.MaxFileSizeExceeded(maxFileSize!.Value, written), written);
+                return stopped;
             }
         }
 
@@ -385,25 +385,36 @@ internal sealed class Pop3Session(
     /// Reports and writes each piece, cutting the one that runs past <c>--max-filesize</c> to
     /// the bytes left under it and stopping there, as curl 8.21.0's <c>cw_download_write</c>
     /// does: the whole piece is still reported as received, and a body exactly at the limit
-    /// is not cut (BL-1291).
+    /// is not cut (BL-1291). A piece the output refuses, as when <c>-o</c> names a file that cannot
+    /// be created, is exit 23 and sends no <c>QUIT</c>, as curl 8.24.0 does (STD-547).
     /// </summary>
-    /// <returns><see langword="false" /> when a piece was cut.</returns>
-    private async ValueTask<bool> WritePiecesAsync(Pop3BodyPieces pieces)
+    /// <returns><see langword="null" /> to read on, or the exit 63 or exit 23 failure.</returns>
+    private async ValueTask<TransferResult?> WritePiecesAsync(Pop3BodyPieces pieces)
     {
         for (int index = 0; index < pieces.Count; index++)
         {
             ReadOnlyMemory<byte> piece = pieces[index];
             context.Events.ReportDataReceived(piece.Span);
             int allowed = maxFileSize is { } max ? (int)Math.Min(piece.Length, max - written) : piece.Length;
-            await context.Output.WriteAsync(piece[..allowed], context.CancellationToken).ConfigureAwait(false);
+            try
+            {
+                await context.Output.WriteAsync(piece[..allowed], context.CancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException exception)
+            {
+                bodyCutOff = true;
+                int accepted = exception is OutputWriteFailedException failed ? failed.BytesAccepted : 0;
+                return TransferResult.Failure(CurlExitCode.WriteError, Pop3SessionMessages.OutputWriteFailed(allowed, accepted), written);
+            }
+
             written += allowed;
             if (allowed < piece.Length)
             {
-                return false;
+                return TransferResult.Failure(CurlExitCode.FilesizeExceeded, Pop3SessionMessages.MaxFileSizeExceeded(maxFileSize!.Value, written), written);
             }
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>

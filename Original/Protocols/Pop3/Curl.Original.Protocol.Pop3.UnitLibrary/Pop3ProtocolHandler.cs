@@ -211,17 +211,20 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
         }
     }
 
+    /// <summary>Whether a logged-in session that failed with <paramref name="exitCode" /> closes with no <c>QUIT</c>.</summary>
+    private static bool SendsNoQuit(CurlExitCode exitCode) => exitCode is CurlExitCode.SendError or CurlExitCode.WriteError;
+
     /// <summary>
     /// Writes the lines curl 8.21.0's <c>-v</c> ends a POP3 transfer with (BL-552): a success
     /// ends with <c>Connection #N to host H:P left intact</c>; a failure with its message, when
     /// curl reports it (<see cref="Pop3SessionMessages.IsWrittenByVerbose" />), then
     /// <c>shutting down connection #N</c> once the session was logged in and
-    /// <c>closing connection #N</c> before or after a send failure, which sends no <c>QUIT</c>
-    /// (BL-1252).
+    /// <c>closing connection #N</c> before login, after a send failure, which sends no <c>QUIT</c>
+    /// (BL-1252), or after the output refused the body (STD-547).
     /// </summary>
     private static void ReportConnectionEnd(ITransferEvents events, TransferResult result, bool sessionOpen, ConnectTarget target, long connectionNumber)
     {
-        sessionOpen &= result.ExitCode != CurlExitCode.SendError;
+        sessionOpen &= !SendsNoQuit(result.ExitCode);
         if (result.ExitCode == CurlExitCode.Ok)
         {
             events.ReportInfo(Pop3ConnectionInfoLines.LeftIntact(connectionNumber, target.Host, target.Port));
