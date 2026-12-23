@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpConnectionInfoLines.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapInfoLines.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ConnectionInfoLines.cs, CommandLine/Output/Curl.Output.UnitLibrary/TransferWriteOutVariables.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-23
 ---
 # BL-7058 — Fix fitness findings STD-589, STD-590: mail -v lines around failures and small -w differences
 
@@ -62,7 +62,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -77,3 +77,4 @@ Session lane 4, 2026-12-23, second run: the rest is fixed (`fix(mail): BL-7058`,
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 269d3c0c 6486377f be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Part of STD-589 pushed; reuse line, SSPI line, Linux DIGEST-MD5 line and STD-590 still open (see Notes)
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 269d3c0c 6486377f be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51368473910 passed

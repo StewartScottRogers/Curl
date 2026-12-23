@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpConnectPhaseLimit.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpTransferMessages.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-23
 ---
 # BL-7052 — Fix fitness findings STD-574, STD-575, STD-507: FTP login timeout text, late data reset, and -v lines
 
@@ -101,7 +101,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -117,3 +117,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5dc4a6fc 20e642cf e9dd4447 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51368473910 passed
