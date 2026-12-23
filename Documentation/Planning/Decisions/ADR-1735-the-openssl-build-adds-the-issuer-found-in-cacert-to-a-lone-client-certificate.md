@@ -25,6 +25,7 @@ security level gives exit 60 with only the two `failed` lines. curl.se's Windows
 
 An added issuer whose key is below the security level ends the handshake with exit 35,
 `TLS connect error: error:0A00018D:SSL routines::ca key too small`. A SHA-1 signed one is sent.
+At `@SECLEVEL=0` and `=1` curl sends a 1024-bit issuer as it does a 2048-bit one, over TLS 1.2 and 1.3 (BL-7131).
 
 **A malformed block.** A certificate block that does not load gives exit 58 with the PEM text and OpenSSL's error, the same for the first,
 second or third block:

@@ -123,7 +123,8 @@ public sealed class ClientCertificateIssuerTests
     [TestMethod]
     [DataRow(2, true)]
     [DataRow(1, false)]
-    public void Complete_AnIssuerBelowTheSecurityLevel_IsRefusedOnceTheServerAsks(int securityLevel, bool refused)
+    [DataRow(0, false)]
+    public void Complete_A1024BitIssuer_IsSentUpToLevelOneAndRefusedOnceTheServerAsksAboveIt(int securityLevel, bool refused)
     {
         using var key = RSA.Create(1024);
         var request = new CertificateRequest("CN=weak", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -131,7 +132,10 @@ public sealed class ClientCertificateIssuerTests
         using var client = new CertificateRequest("CN=client", _clientKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
             .Create(weak.SubjectName, X509SignatureGenerator.CreateForRSA(key, RSASignaturePadding.Pkcs1), Now.AddHours(-1), Now.AddHours(1), [4]);
 
-        Assert.AreEqual(refused, ClientCertificateIssuer.Complete(Presented(client), _ => [weak], securityLevel, Now)!.IsChainRefused);
+        var completed = ClientCertificateIssuer.Complete(Presented(client), _ => [weak], securityLevel, Now)!;
+
+        Assert.AreEqual(refused, completed.IsChainRefused);
+        Assert.HasCount(2, completed.CertificateChain);
     }
 
     [TestMethod]
