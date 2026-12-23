@@ -47,3 +47,4 @@ Found by reading while working on BL-7094 (ADR-1716), not measured: `TcpConnecto
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 1f2b4c0c 16fa59d1 c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. PC reboot
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 1f2b4c0c 16fa59d1 c271975f efc6e1b7.
