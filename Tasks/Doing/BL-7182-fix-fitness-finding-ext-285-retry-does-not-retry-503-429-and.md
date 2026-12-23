@@ -36,13 +36,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-285's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-285's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- `TransferRetrier` read a status as HTTP only for http:// and https:// URLs. `TransferReport.AnsweredOverHttp` now says the status is HTTP's, and the
+  s3, gs, az, abfs and oci handlers set it. gRPC, CoAP and the others do not, so their statuses are still not read as HTTP.
+- s3, gs, az and abfs now also report the answer's header fields, so `Retry-After` is honoured and `%header{}` works there, as it did on oci.
+- Run with the built curl on Windows against a loopback server that answers 503 with `Retry-After: 1` first: s3, gs, abfs, az and oci each made two
+  requests and exited 0 with the object or manifest; without `--retry`, s3 made one and exited 22. Not run on Linux.
 
 ## Log
 
