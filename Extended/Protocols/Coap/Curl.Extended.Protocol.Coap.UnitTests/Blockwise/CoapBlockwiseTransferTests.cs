@@ -210,36 +210,79 @@ public sealed class CoapBlockwiseTransferTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_413RequestEntityTooLargeWithoutASmallerBlock_IsTheResponse()
+    public async Task ExecuteAsync_413RequestEntityTooLargeWithoutASmallerBlockMidUpload_FailsWithExit55()
     {
         var channel = new ScriptedDatagramChannel((_, sent) => [Response(sent, CoapCode.RequestEntityTooLarge, [Block(CoapOptionNumber.Block1, 0, false, 6)], [])]);
         var output = new MemoryStream();
 
         TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/options", output, data: Bytes(2000)));
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual(413, result.Report!.ResponseCode);
         Assert.HasCount(1, channel.Sent);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_A408RequestEntityIncompleteBeforeTheLastBlock_IsTheResponse()
+    public async Task ExecuteAsync_A408RequestEntityIncompleteBeforeTheLastBlock_FailsWithExit55()
     {
         var channel = new ScriptedDatagramChannel((_, sent) => [Response(sent, CoapCode.Of(4, 8), [], [])]);
 
         TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/options", new MemoryStream(), data: Bytes(2000)));
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual("CoAP server answered 4.08 after 1024 of 2000 bytes: the upload is incomplete", result.ErrorMessage);
         Assert.HasCount(1, channel.Sent);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_Figure8SimpleStatelessBlockwisePut_SendsEveryBlockAfterEachChangedForTheOneSent()
+    {
+        byte[] upload = Bytes(5000);
+        var channel = new ScriptedDatagramChannel((_, sent) =>
+        {
+            CoapBlockValue block = BlockOf(sent, CoapOptionNumber.Block1)!.Value;
+            return [Response(sent, CoapCode.Changed, [Block(CoapOptionNumber.Block1, block.Number, false, block.SizeExponent)], [])];
+        });
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/f", new MemoryStream(), upload: upload));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(5, channel.Sent);
+        CollectionAssert.AreEqual(upload, channel.Sent.SelectMany(sent => sent.Payload).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(false, 0u)]
+    [DataRow(true, 7u)]
+    public async Task ExecuteAsync_ASuccessThatDoesNotNameTheBlockSentBeforeTheLast_FailsWithExit55(bool hasBlock1, uint number)
+    {
+        var channel = new ScriptedDatagramChannel((_, sent) => [Response(sent, CoapCode.Changed, hasBlock1 ? [Block(CoapOptionNumber.Block1, number, false, 6)] : [], [])]);
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/f", new MemoryStream(), upload: Bytes(5000)));
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual("CoAP server answered 2.04 after 1024 of 5000 bytes: the upload is incomplete", result.ErrorMessage);
+        Assert.HasCount(1, channel.Sent);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnErrorBeforeTheLastBlockUnderFail_KeepsExit22()
+    {
+        var channel = new ScriptedDatagramChannel((_, sent) => [Response(sent, CoapCode.NotFound, [], [])]);
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/f", new MemoryStream(), upload: Bytes(5000), fail: HttpFailMode.Fail));
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
     }
 
     private static CoapProtocolHandler Handler(ScriptedDatagramChannel channel) =>
         new(new ScriptedDatagramConnector(DatagramOpenResult.Opened(channel)), length => new byte[length], null!);
 
-    private static TransferContext Context(string url, Stream output, string? method = null, byte[]? data = null, byte[]? upload = null) => new()
+    private static TransferContext Context(string url, Stream output, string? method = null, byte[]? data = null, byte[]? upload = null, HttpFailMode fail = HttpFailMode.None) => new()
     {
         Url = CurlUrl.Parse(url),
         Output = output,
-        Http = new Curl.Protocol.Abstractions.HttpRequestOptions { CustomMethod = method },
+        Http = new Curl.Protocol.Abstractions.HttpRequestOptions { CustomMethod = method, Fail = fail },
         PostData = data is null ? default(ReadOnlyMemory<byte>?) : data,
         Upload = upload is null ? null : new MemoryStream(upload),
         TimeProvider = new ImmediateTimeProvider(),

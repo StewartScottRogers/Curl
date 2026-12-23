@@ -6,8 +6,10 @@ namespace Curl.Extended.Protocol.Coap.Blockwise;
 
 /// <summary>
 /// Carries a request whose payload or response is larger than one block across several exchanges
-/// (RFC 7959, ADR-1057). A payload larger than 1024 bytes (SZX 6) goes out in Block1 blocks, the next
-/// after each 2.31 Continue, at the smaller size a 2.31's Block1 asks for; a 4.13 Request Entity Too
+/// (RFC 7959, ADR-1057, ADR-1816). A payload larger than 1024 bytes (SZX 6) goes out in Block1 blocks, the next
+/// after each 2.31 Continue, or after another 2.xx whose Block1 names the block just sent (a stateless server, section
+/// 2.3), at the smaller size that Block1 asks for; any other answer before the last block ends the upload and is told
+/// in <see cref="UploadStoppedEarly" />. A 4.13 Request Entity Too
 /// Large whose Block1 asks for a smaller size starts the payload again at that size. A response with
 /// Block2 is then fetched block after block, at the size the server chooses, by repeating the request
 /// without payload with Block2 naming the next block, and given as one response whose payload is every
@@ -20,6 +22,12 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
     public const int DefaultSizeExponent = CoapBlockValue.MaximumSizeExponent;
 
     private ushort messageId;
+
+    /// <summary>
+    /// Gets what to report when the server's answer ended the upload before every block was sent, or
+    /// <see langword="null" /> when the whole payload went.
+    /// </summary>
+    public string? UploadStoppedEarly { get; private set; }
 
     /// <summary>Sends <paramref name="request" /> block-wise as its payload needs and gives its whole response.</summary>
     /// <param name="request">The request, with its whole payload.</param>
@@ -52,8 +60,14 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
                 continue;
             }
 
-            if (!more || response.Code != CoapCode.Continue)
+            if (!more)
             {
+                return response;
+            }
+
+            if (!AsksForNextBlock(response, offset / size))
+            {
+                UploadStoppedEarly = $"CoAP server answered {response.Code} after {offset + length} of {payload.Length} bytes: the upload is incomplete";
                 return response;
             }
 
@@ -61,6 +75,11 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
             sizeExponent = Math.Min(sizeExponent, asked);
         }
     }
+
+    // 2.31 Continue, or a stateless server's success for this one block (RFC 7959 section 2.3, Figure 8).
+    private static bool AsksForNextBlock(CoapMessage response, int blockNumber) =>
+        response.Code == CoapCode.Continue
+        || (response.Code.Class == 2 && BlockOf(response, CoapOptionNumber.Block1)?.Number == blockNumber);
 
     /// <summary>Gives no Block1 option for a payload that fits one block whole, else the Block1 option for the block at <paramref name="offset" />.</summary>
     private static CoapOption[] Block1Options(int offset, int size, bool more, int sizeExponent) =>

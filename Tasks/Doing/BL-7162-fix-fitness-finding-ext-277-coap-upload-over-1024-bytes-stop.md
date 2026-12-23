@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Blockwise/CoapBlockwiseTransfer.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Wire/CoapCode.cs]
+touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Blockwise/CoapBlockwiseTransfer.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Client/CoapProtocolHandler.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Internals.md, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Blockwise]
 requirement: none
 created: 2026-12-23
 completed:
@@ -39,14 +39,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-277's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-277's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- Fixed in the commit "fix(coap): BL-7162 ...". Cause: `CoapBlockwiseTransfer` went on only after 2.31 Continue, so a stateless server's 2.04 was taken as
+  final. It now goes on after a 2.xx whose Block1 names the block sent; any other answer before the last block is exit 55 (`-f` keeps 22). ADR-1816, amending ADR-1057.
+- Measured on Windows with the built curl against a PowerShell UDP mock, 5000 bytes: stateless 2.04 gave exit 0, 5 blocks, 5000 bytes stored equal to the file;
+  2.04 without Block1 and 4.13 each gave exit 55. Not run on Linux (no platform branch) or over `coaps`.
+- Tests: Coap 356, Composition 90, Conformance.Extended 1751 (1 skipped). Coap gates: 0 failing members.
 ## Log
 
 - 2026-12-23: Created.
