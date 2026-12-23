@@ -33,7 +33,7 @@ Done in session lane 4 (ADR-1772). The new option `--sigstore-key <pem-file>` na
 
 `managed-key-wrong-key_fail` has a damaged key, not a point of the curve: on Windows it is unreadable (exit 26). A test with another good key pins the exit 60 answer.
 
-Measured with sigstore-conformance c1624868: all 80 bundles are judged right (77 before). Seen failing first: 16 tests with the new checks switched off. The fast tests of Sigstore (332), Composition, Mcp, Conformance.Extended and Console pass on Windows; the solution-wide build and tests were not run here. RSA-PSS and Ed25519ph signatures are BL-7132.
+Measured with sigstore-conformance c1624868: all 80 bundles are judged right (77 before). Seen failing first: 16 tests with the new checks switched off. The fast tests of Sigstore (332), Composition, Mcp, Conformance.Extended and Console pass on Windows; the solution-wide build and tests were not run here. RSA-PSS and Ed25519ph signatures are BL-7134.
 
 Two `using` lines of `McpTransferOptions.cs`, out of order since BL-6611, are put right too, for the format check.
 

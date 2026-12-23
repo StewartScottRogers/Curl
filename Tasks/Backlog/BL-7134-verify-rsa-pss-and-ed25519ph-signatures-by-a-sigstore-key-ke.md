@@ -1,5 +1,5 @@
 ---
-id: BL-7132
+id: BL-7134
 title: Verify RSA-PSS and Ed25519ph signatures by a --sigstore-key key
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7132 — Verify RSA-PSS and Ed25519ph signatures by a --sigstore-key key
+# BL-7134 — Verify RSA-PSS and Ed25519ph signatures by a --sigstore-key key
 
 ## Goal
 

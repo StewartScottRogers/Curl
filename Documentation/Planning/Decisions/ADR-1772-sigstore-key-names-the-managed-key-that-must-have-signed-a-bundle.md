@@ -29,4 +29,4 @@ the user. `--sigstore-bundle` refused such a bundle as unreadable.
 
 ## Still left out
 
-- RSA-PSS and Ed25519ph signatures, which the algorithm registry also lists, fail as signatures that do not verify (BL-7132).
+- RSA-PSS and Ed25519ph signatures, which the algorithm registry also lists, fail as signatures that do not verify (BL-7134).
