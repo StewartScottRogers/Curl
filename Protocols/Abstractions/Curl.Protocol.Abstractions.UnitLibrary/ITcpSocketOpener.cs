@@ -30,4 +30,12 @@ public interface ITcpSocketOpener
     /// </summary>
     /// <param name="remoteEndPoint">The address and port the attempt connected to.</param>
     void SocketClosed(IPEndPoint remoteEndPoint);
+
+    /// <summary>
+    /// Gets what takes each socket the connector creates itself, called with the address it connects to and the socket's
+    /// number before the connect, or <see langword="null" /> when the connector keeps and closes its own. The taker then
+    /// owns the socket: the connector reads and writes it by number and neither shuts it down nor closes it, as libcurl
+    /// calls <c>CURLOPT_CLOSESOCKETFUNCTION</c> in place of <c>close()</c> (ADR-1836).
+    /// </summary>
+    Action<EndPoint, nint>? CreatedSocketTaker => null;
 }

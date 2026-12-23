@@ -8,23 +8,19 @@ namespace Curl.Engine;
 public sealed class CurlSocketCloserTests
 {
     [TestMethod]
-    public void IsTheConnectionsOwnSocket_NotGiven_IsFalseSoTheCallbackRunsAfterTheConnectionCloses()
+    public void Close_NoCallback_DisposesTheOwnedSocketOnce()
     {
-        CurlSocketCloser closer = new(new CurlSocket(5), _ => 0);
+        List<string> calls = [];
+        CurlSocketCloser closer = new(new CurlSocket(5), close: null, new RecordingDisposable(calls));
 
-        Assert.IsFalse(closer.IsTheConnectionsOwnSocket);
+        closer.Close();
+        closer.Close();
+
+        CollectionAssert.AreEqual(new[] { "dispose" }, calls);
     }
 
     [TestMethod]
-    public void IsTheConnectionsOwnSocket_Given_IsTrue()
-    {
-        CurlSocketCloser closer = new(new CurlSocket(5), _ => 0, isTheConnectionsOwnSocket: true);
-
-        Assert.IsTrue(closer.IsTheConnectionsOwnSocket);
-    }
-
-    [TestMethod]
-    public void Close_CalledTwice_CallsTheCallbackOnceThenDisposesTheOwnedSocket()
+    public void Close_CalledTwice_CallsTheCallbackOnceAndLeavesTheSocketToIt()
     {
         List<string> calls = [];
         CurlSocketCloser closer = new(new CurlSocket(5), socket => { calls.Add($"close {socket.Handle}"); return 0; }, ownedSocket: new RecordingDisposable(calls));
@@ -32,21 +28,21 @@ public sealed class CurlSocketCloserTests
         closer.Close();
         closer.Close();
 
-        CollectionAssert.AreEqual(new[] { "close 5", "dispose" }, calls);
+        CollectionAssert.AreEqual(new[] { "close 5" }, calls);
     }
 
-    // The connection over the engine's socket shuts it down by its number, which must still be that socket's (BL-7216).
+    // The connection uses the socket by its number, which must still be that socket's (BL-7216).
     [TestMethod]
-    public async Task DisposeAsync_OfAConnectionOverTheEnginesOwnSocket_TellsTheCallbackThenClosesTheConnectionThenTheSocket()
+    public async Task DisposeAsync_WithACallback_EndsTheConnectionBeforeTheCallbackClosesTheSocket()
     {
         List<string> calls = [];
-        CurlSocketCloser closer = new(new CurlSocket(5), socket => { calls.Add($"close {socket.Handle}"); return 0; }, isTheConnectionsOwnSocket: true, new RecordingDisposable(calls));
+        CurlSocketCloser closer = new(new CurlSocket(5), socket => { calls.Add($"close {socket.Handle}"); return 0; });
         SocketCallbackConnection connection = new(new RecordingConnection(calls, failure: null), closer);
 
         await connection.DisposeAsync();
         await connection.DisposeAsync();
 
-        CollectionAssert.AreEqual(new[] { "close 5", "connection closed", "dispose", "connection closed" }, calls);
+        CollectionAssert.AreEqual(new[] { "connection closed", "close 5", "connection closed" }, calls);
     }
 
     [TestMethod]
@@ -54,7 +50,7 @@ public sealed class CurlSocketCloserTests
     {
         List<string> calls = [];
         IOException failure = new("close failed");
-        CurlSocketCloser closer = new(new CurlSocket(5), close: null, isTheConnectionsOwnSocket: true, new RecordingDisposable(calls));
+        CurlSocketCloser closer = new(new CurlSocket(5), close: null, new RecordingDisposable(calls));
         SocketCallbackConnection connection = new(new RecordingConnection(calls, failure), closer);
 
         Assert.AreSame(failure, await Assert.ThrowsExactlyAsync<IOException>(() => connection.DisposeAsync().AsTask()));

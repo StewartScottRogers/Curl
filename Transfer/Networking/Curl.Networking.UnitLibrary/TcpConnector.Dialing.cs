@@ -7,14 +7,19 @@ namespace Curl.Networking;
 public sealed partial class TcpConnector
 {
     // Every TCP dial goes through this one: bound as localBinding asks, its -v bind lines on events, or the dialer as given.
-    private ITcpDialer BindingDialer(ITransferEvents events) => LocalAddressChooser() is { } addressChooser
-        ? new LocalBindingTcpDialer(tcpDialer, addressChooser, events)
+    private ITcpDialer BindingDialer(ConnectTarget target) => LocalAddressChooser() is { } addressChooser
+        ? new LocalBindingTcpDialer(DialerFor(target), addressChooser, target.Events)
+        : DialerFor(target);
+
+    // The dialer as given, its sockets going to the target's opener when that takes them (ADR-1836).
+    private ITcpDialer DialerFor(ConnectTarget target) => target.SocketOpener?.CreatedSocketTaker is { } take
+        ? tcpDialer.GivingSocketsTo(take)
         : tcpDialer;
 
     // The race's dialer: BindingDialer's, asking the target's socket opener before each attempt when it has one (ADR-0903).
     private ITcpDialer AttemptDialer(ConnectTarget target) => target.SocketOpener is { } opener
-        ? new SocketOpenerTcpDialer(BindingDialer(target.Events), opener)
-        : BindingDialer(target.Events);
+        ? new SocketOpenerTcpDialer(BindingDialer(target), opener)
+        : BindingDialer(target);
 
     // Chooses the local address TCP dials and QUIC's UDP sockets bind; null when localBinding is.
     private LocalBindingAddressChooser? LocalAddressChooser() => localBinding is null

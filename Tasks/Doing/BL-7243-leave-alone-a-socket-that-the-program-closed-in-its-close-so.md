@@ -29,12 +29,19 @@ over the socket also has to end without touching the number, and a callback that
 
 ## Acceptance criteria
 
-- [ ] A close-socket callback that closes the socket is not followed by a shutdown or close of the same number.
-- [ ] The behaviour for a callback that does not close the socket is decided and recorded in an ADR that amends ADR-0842.
-- [ ] A focused unit test in `Curl.Engine.UnitTests` that failed before the fix pins it; changed libraries stay inside the four quality gates.
+- [x] A close-socket callback that closes the socket is not followed by a shutdown or close of the same number.
+- [x] The behaviour for a callback that does not close the socket is decided and recorded in an ADR that amends ADR-0842.
+- [x] A focused unit test in `Curl.Engine.UnitTests` that failed before the fix pins it; changed libraries stay inside the four quality gates.
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- The close-socket callback now stands in for the close, as libcurl documents it. The engine lets go of each socket as it is created and uses it by
+  number, so it neither shuts it down nor closes it once the callback has run. ADR-1836 records this and amends ADR-0842 and ADR-0845.
+- A callback that does not close the socket leaves it open, as in libcurl. That comes from libcurl's documentation and source, and was not measured.
+- `SafeHandle.SetHandleAsInvalid` does let go of the socket. Disposing the `Socket` afterwards never returns on Windows, so that object is left alone.
+- Other places that borrow a socket's number were checked, and three faults found there are tasks of their own.
+- No run with the built curl: only a program that uses the library can set this callback. The tests use real loopback sockets.
 
 ## Log
 

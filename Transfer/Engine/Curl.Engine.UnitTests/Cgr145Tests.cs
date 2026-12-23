@@ -78,6 +78,7 @@ public sealed class Cgr145Tests
             CloseSocket = socket =>
             {
                 closed.Add(socket.Handle);
+                new SafeSocketHandle(socket.Handle, ownsHandle: true).Dispose();
                 return 0;
             },
         });
@@ -117,6 +118,7 @@ public sealed class Cgr145Tests
             CloseSocket = socket =>
             {
                 calls.Add("close");
+                new SafeSocketHandle(socket.Handle, ownsHandle: true).Dispose();
                 return 0;
             },
         });
