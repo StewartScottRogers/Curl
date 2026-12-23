@@ -42,7 +42,7 @@ public sealed partial class TcpConnector
             return (null, SocketError.ConnectionRefused, null);
         }
 
-        var race = new AddressFamilyRace(AttemptDialer(target), timeProvider, HappyEyeballsTimeout, target.Events, new NetworkDiagnosticLog(target.DiagnosticLog), trace, AsksForUdpTunnel(target));
+        var race = new AddressFamilyRace(AttemptDialer(target), timeProvider, HappyEyeballsTimeout, target.Events, new NetworkDiagnosticLog(target.DiagnosticLog), trace, AsksForUdpTunnel(target), target.SocketOpener);
         var (dialed, remoteEndPoint, lastError, lastBindFailure) = await race.DialAsync(addresses, port, cancellationToken).ConfigureAwait(false);
         return dialed is null
             ? (null, lastError, lastBindFailure)

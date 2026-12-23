@@ -204,7 +204,7 @@ Per ADR-0903 (BL-3833) a target with a `SocketOpener` (`ITcpSocketOpener`) is ra
 socket), use a supplied handle (adopted unowned by `TcpDialer.DialSuppliedSocketAsync`) or use a supplied
 connection (`TcpSocketOpenDecision.SuppliedConnection`, an in-memory socket the application's number stands for,
 returned as the attempt's connection with no dial and local end point `0.0.0.0:0`, ADR-1652), and tells it
-`SocketClosed` when an opened attempt fails.
+`SocketClosed` when an opened attempt fails, or connects after another has won and is closed (BL-7216).
 
 `TcpConnector` fills `ConnectResult.Timings` and `LocalEndPoint` per ADR-0030: it takes
 `Started`, `NameResolved` and `Connected` from its `TimeProvider`, the local end point from
