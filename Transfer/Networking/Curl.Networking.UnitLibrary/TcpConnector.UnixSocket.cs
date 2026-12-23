@@ -54,7 +54,7 @@ public sealed partial class TcpConnector
         IConnection connection;
         try
         {
-            connection = await tcpDialer.DialUnixSocketAsync(unixSocket, cancellationToken).ConfigureAwait(false);
+            connection = await DialerFor(target).DialUnixSocketAsync(unixSocket, cancellationToken).ConfigureAwait(false);
         }
         catch (SocketException exception)
         {
@@ -94,7 +94,7 @@ public sealed partial class TcpConnector
         target.Events.ReportInfo($"  Trying {name}:0...");
         try
         {
-            var connection = await tcpDialer.DialUnixSocketAsync(unixSocket, cancellationToken).ConfigureAwait(false);
+            var connection = await DialerFor(target).DialUnixSocketAsync(unixSocket, cancellationToken).ConfigureAwait(false);
             return (new DialedSocket(connection, null, hostName, null, name), SocketError.Success, null);
         }
         catch (SocketException exception)

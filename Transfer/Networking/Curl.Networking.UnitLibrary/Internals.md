@@ -208,6 +208,9 @@ socket), use a supplied handle (adopted unowned by `TcpDialer.DialSuppliedSocket
 connection (`TcpSocketOpenDecision.SuppliedConnection`, an in-memory socket the application's number stands for,
 returned as the attempt's connection with no dial and local end point `0.0.0.0:0`, ADR-1652), and tells it
 `SocketClosed` when an opened attempt fails, or connects after another has won and is closed (BL-7216).
+When the opener has a `CreatedSocketTaker`, `TcpConnector` dials through `ITcpDialer.GivingSocketsTo`: `TcpDialer` then
+hands each connected socket's handle over and reads and writes it through an `UnownedSocketStream`, which neither shuts
+it down nor closes it (ADR-1836).
 
 `TcpConnector` fills `ConnectResult.Timings` and `LocalEndPoint` per ADR-0030: it takes
 `Started`, `NameResolved` and `Connected` from its `TimeProvider`, the local end point from
