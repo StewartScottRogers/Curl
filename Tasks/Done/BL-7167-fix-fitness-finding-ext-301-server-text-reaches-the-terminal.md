@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/GraphQl/Curl.Extension.GraphQl.UnitLibrary/GraphQlErrorListing.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7167 — Fix fitness finding EXT-301: Server text reaches the terminal with raw control characters
 
@@ -38,7 +38,7 @@ The finding, verbatim:
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -48,3 +48,4 @@ Commit fb2dd6a660. Server text in the `--graphql` error lines, the `--connect-rp
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: cf1e8739 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51426569634 passed
