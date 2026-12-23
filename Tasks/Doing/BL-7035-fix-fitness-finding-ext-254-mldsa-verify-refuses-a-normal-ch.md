@@ -46,13 +46,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
-- 2026-12-23 (session lane 2, commit @@H@@, ADR-1782). Reproduced first with the Linux build of before the change, against OpenSSL 3.5.5 `s_server` with
+- 2026-12-23 (session lane 2, commit c2c3be299f, ADR-1782). Reproduced first with the Linux build of before the change, against OpenSSL 3.5.5 `s_server` with
   an all-ML-DSA chain (leaf and intermediate sent). Cause: the hook looked for an issuer only among the certificates sent. It now looks up a
   self-issued certificate of that name among those the transfer trusts and verifies the signature with its key.
 - Linux binary after the change: `--cacert root.crt --mldsa-verify` exit 0 (was 60); a wrong `--cacert` 60; no `--cacert` 60; `-k` 60, as before;
   a chain with the root sent 0, as before.
 - Still refused, by decision: a server that leaves its intermediate out, even when `--cacert` holds it (ADR-1782).
 - On Windows, Schannel fails an ML-DSA handshake with exit 35 before the option is asked; that was not changed or run again.
+- Checks: solution build 0 warnings; 66178 fast tests passed; one NATS conformance test failed, from BL-7132, and passes since the rebase onto
+  `18f945f05e`. `Curl.Extension.MlDsaCertificates` has no member outside the gates; every new Networking member is inside.
 
 ## Log
 
