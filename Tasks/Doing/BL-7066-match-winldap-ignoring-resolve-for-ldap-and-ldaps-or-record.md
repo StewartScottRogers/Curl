@@ -31,3 +31,4 @@ Left over from BL-6973 (STD-517). With `--resolve zz.example:P:127.0.0.1`, the W
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: fd734bdd c271975f efc6e1b7.
