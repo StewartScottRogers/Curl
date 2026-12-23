@@ -69,6 +69,7 @@ internal static class LdapStartTls
         }
 
         ConnectResult secured = await tlsProvider.AuthenticateAsClientAsync(new KeptOpenConnection(plaintext), context.Url.IdnHost, context.Events, context.CancellationToken).ConfigureAwait(false);
+        exchange.PeerCertificates = secured.PeerCertificates;
         if (secured.Connection is not { } connection)
         {
             var failure = new TransferResult(CurlExitCode.UseSslFailed, 0, secured.ErrorMessage);

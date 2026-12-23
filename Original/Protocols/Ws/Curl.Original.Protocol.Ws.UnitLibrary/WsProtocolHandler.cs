@@ -171,7 +171,7 @@ public sealed class WsProtocolHandler(
         {
             // curl 8.22.0 closes every connection it could not open (measured, BL-6086).
             context.Events.ReportInfo(WsInfoLines.Closing(connect.ConnectionNumber));
-            return WithoutConnection(FailedConnectResult(context, connect));
+            return WithoutConnection(WithPeerCertificates(FailedConnectResult(context, connect), connect.PeerCertificates));
         }
 
         context.Progress.ReportTransferStarted();
@@ -196,8 +196,12 @@ public sealed class WsProtocolHandler(
         }
 
         TransferResult completed = StampCompletion(outcome.Result, context.TimeProvider);
-        return outcome with { Result = WithFirstAuthFailure(completed, authLines.Lines) };
+        return outcome with { Result = WithPeerCertificates(WithFirstAuthFailure(completed, authLines.Lines), connect.PeerCertificates) };
     }
+
+    // curl lists %{certs} whatever ends a transfer whose handshake it made, or refused once made (ADR-1713).
+    private static TransferResult WithPeerCertificates(TransferResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        peerCertificates.Count == 0 ? result : result with { Report = (result.Report ?? new TransferReport()) with { PeerCertificates = peerCertificates } };
 
     // Stamps %{time_total}'s end on the timings of a transfer whose reply head arrived; one that
     // failed before it carries no report, and the engine times it.

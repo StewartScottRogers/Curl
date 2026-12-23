@@ -129,7 +129,7 @@ public sealed class GopherProtocolHandler : IProtocolHandler
             .ConfigureAwait(false);
         if (connected.Connection is not { } connection)
         {
-            return FailedConnectResult(context, connected);
+            return WithPeerCertificates(FailedConnectResult(context, connected), connected.PeerCertificates);
         }
 
         context.Progress.ReportTransferStarted();
@@ -150,8 +150,12 @@ public sealed class GopherProtocolHandler : IProtocolHandler
         }
 
         ReportConnectionEnd(context.Events, result, connected.ConnectionNumber);
-        return StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted);
+        return WithPeerCertificates(StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted), connected.PeerCertificates);
     }
+
+    // curl lists %{certs} whatever ends a transfer whose handshake it made, or refused once made (ADR-1713).
+    private static TransferResult WithPeerCertificates(TransferResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        peerCertificates.Count == 0 ? result : result with { Report = (result.Report ?? new TransferReport()) with { PeerCertificates = peerCertificates } };
 
     // Whether -f fails the transfer when a proxy refuses the CONNECT; --fail-with-body does not.
     private static bool FailsOnProxyStatus(ITransferContext context) => context.Http?.Fail == HttpFailMode.Fail;

@@ -189,13 +189,13 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         (ConnectResult connect, TransferResult? connectFailure) = await ConnectAsync(target, context).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
-            return connectFailure!;
+            return WithPeerCertificates(connectFailure!, connect.PeerCertificates);
         }
 
         context.Progress.ReportTransferStarted();
         TransferResult result = await SearchAsync(connection, target, context).ConfigureAwait(false);
         ReportConnectionEnd(context.Events, result, connect.ConnectionNumber);
-        return result;
+        return WithPeerCertificates(result, connect.PeerCertificates);
     }
 
     // Over ldaps with -u and no proxy curl's own handshake is the connection WinLDAP binds on, so
@@ -372,6 +372,10 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             : LdapVerboseLines.Closing(connectionNumber));
     }
 
+    // curl lists %{certs} whatever ends a transfer whose handshake it made, or refused once made (ADR-1713).
+    private static TransferResult WithPeerCertificates(TransferResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        peerCertificates.Count == 0 ? result : result with { Report = (result.Report ?? new TransferReport()) with { PeerCertificates = peerCertificates } };
+
     /// <summary>
     /// The host and port the transfer's URL names, with TLS from the first byte for
     /// <c>ldaps</c>, tunnelled through <see cref="ITransferContext.Proxy" /> when it is set,
@@ -402,12 +406,8 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         await using (exchange.ConfigureAwait(false))
         {
             TransferResult? bindFailure = await StartTlsAndBindAsync(exchange, connection, context).ConfigureAwait(false);
-            if (bindFailure is not null)
-            {
-                return bindFailure;
-            }
-
-            return await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
+            TransferResult result = bindFailure ?? await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
+            return WithPeerCertificates(result, exchange.PeerCertificates);
         }
     }
 

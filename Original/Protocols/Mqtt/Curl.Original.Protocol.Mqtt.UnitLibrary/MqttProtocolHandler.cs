@@ -202,7 +202,7 @@ public sealed class MqttProtocolHandler : IProtocolHandler
         {
             // curl 8.22.0 closes every connection it could not open (measured, BL-6086).
             context.Events.ReportInfo(MqttTransferMessages.ClosingConnection(connected.ConnectionNumber));
-            return FailedConnectResult(context, connected);
+            return WithPeerCertificates(FailedConnectResult(context, connected), connected.PeerCertificates);
         }
 
         context.Progress.ReportTransferStarted();
@@ -239,8 +239,12 @@ public sealed class MqttProtocolHandler : IProtocolHandler
         }
 
         ReportConnectionEnd(context.Events, result, followingLine, connected.ConnectionNumber);
-        return StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted, firstByteReceived);
+        return WithPeerCertificates(StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted, firstByteReceived), connected.PeerCertificates);
     }
+
+    // curl lists %{certs} whatever ends a transfer whose handshake it made, or refused once made (ADR-1713).
+    private static TransferResult WithPeerCertificates(TransferResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        peerCertificates.Count == 0 ? result : result with { Report = (result.Report ?? new TransferReport()) with { PeerCertificates = peerCertificates } };
 
     // The limit -m set has passed: the watchdog cancels the token only then.
     private static bool TimedOut(ITransferContext context) =>

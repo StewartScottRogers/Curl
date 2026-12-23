@@ -31,6 +31,9 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     /// <summary>Whether a send failed with an I/O error, after which every read finds the server closed.</summary>
     private bool sendFailed;
 
+    /// <summary>Gets or sets the certificates of the handshake StartTLS made, or refused once made, for <c>%{certs}</c>.</summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; set; } = [];
+
     /// <summary>
     /// Sends and reads every later message through the SASL security layer, sealed with the
     /// keys of <paramref name="authentication" />, which the session now owns.
