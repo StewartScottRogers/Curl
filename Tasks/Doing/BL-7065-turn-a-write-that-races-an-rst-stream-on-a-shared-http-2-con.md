@@ -31,3 +31,4 @@ Found by reading the code while fixing BL-6978, which closed the same race for G
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 88b08cf6 c271975f efc6e1b7.
