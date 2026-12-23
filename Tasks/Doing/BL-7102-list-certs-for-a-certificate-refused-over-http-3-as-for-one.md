@@ -29,3 +29,4 @@ Found while fixing STD-529 (BL-7000, ADR-1713). Read in the code, not measured: 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 4333f504.

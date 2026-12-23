@@ -34,7 +34,7 @@ Found in BL-7129, measured on 2026-12-23 with the published Curl and curl 8.24.0
 
 ## Notes
 
-- Decision and measurements: ADR-1796. All four differences are closed. Also fixed: an unusable `--crlfile` (exit 82), trying the next address
+- Commit 99e4a7aed2. Decision and measurements: ADR-1796. All four differences are closed. Also fixed: an unusable `--crlfile` (exit 82), trying the next address
   after exit 77 or 82, and `%{ssl_verify_result}` when the Windows stores refuse the chain.
 - Fifteen option sets were run through curl 8.24.0 and the new build over HTTP/3 on Windows and Linux. What still differs: on Windows `--ca-native`
   with `--capath` (BL-7146), and on Linux the name of the default CA file, which each curl build sets for itself.
