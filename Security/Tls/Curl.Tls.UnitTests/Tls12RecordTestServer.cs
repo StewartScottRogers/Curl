@@ -23,9 +23,11 @@ internal sealed class Tls12RecordTestServer(Stream transport, Tls12TestServer se
     public List<int> ApplicationDataLengths { get; } = [];
 
     /// <summary>Runs the server's side of a full or resumed handshake, through its last flight.</summary>
-    public async Task HandshakeAsync()
+    public async Task HandshakeAsync() => await FinishHandshakeAsync(await AnswerClientHelloAsync());
+
+    /// <summary>Sends the answer to a ClientHello and runs the rest of the handshake.</summary>
+    public async Task FinishHandshakeAsync(List<Tls12OutgoingMessage> flight)
     {
-        List<Tls12OutgoingMessage> flight = await AnswerClientHelloAsync();
         await SendFlightAsync(flight);
         List<Tls12OutgoingMessage> keyExchange = [];
         Tls12OutgoingMessage message;

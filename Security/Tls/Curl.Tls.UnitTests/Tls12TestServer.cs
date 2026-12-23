@@ -19,6 +19,8 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
 {
     private readonly List<byte> transcript = [];
     private ClientHello hello = null!;
+    private byte[] clientVerifyData = [];
+    private byte[] serverVerifyData = [];
     private byte[] serverRandom = [];
     private byte[] sessionId = [];
     private bool extendedMasterSecret;
@@ -48,7 +50,16 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
     /// <summary>Gets the DER certificates sent after the leaf, issuer first.</summary>
     public IReadOnlyList<byte[]> IssuerCertificates { get; init; } = [];
 
-    public bool RequestClientCertificate { get; init; }
+    public bool RequestClientCertificate { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the server answers every hello with a full handshake.</summary>
+    public bool RefuseResumption { get; set; }
+
+    /// <summary>Gets or sets the <c>renegotiation_info</c> a renegotiation is answered with, in place of both Finished messages' verify data.</summary>
+    public byte[]? RenegotiationInfo { get; set; }
+
+    /// <summary>Gets the ClientHello answered last.</summary>
+    public ClientHello Hello => hello;
 
     /// <summary>Gets the DER distinguished names the CertificateRequest lists as acceptable authorities.</summary>
     public IReadOnlyList<byte[]> CertificateAuthorities { get; init; } = [];
@@ -60,7 +71,7 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
 
     public bool SendRenegotiationInfo { get; init; } = true;
 
-    public bool EchoExtendedMasterSecret { get; init; } = true;
+    public bool EchoExtendedMasterSecret { get; set; } = true;
 
     public bool EchoEncryptThenMac { get; init; } = true;
 
@@ -202,6 +213,11 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
 
     private Tls12TestSession? FindSession()
     {
+        if (RefuseResumption)
+        {
+            return null;
+        }
+
         byte[]? ticket = OfferedData(TlsExtensionType.SessionTicket);
         return ticket is { Length: > 0 } ? Sessions.FindByTicket(ticket) : Sessions.FindById(hello.LegacySessionId);
     }
@@ -211,7 +227,7 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
         List<TlsExtension> extensions = [];
         if (SendRenegotiationInfo)
         {
-            extensions.Add(RenegotiationInfoExtension.Encode([]));
+            extensions.Add(RenegotiationInfoExtension.Encode(RenegotiationInfoToSend()));
         }
 
         AddEcho(extensions, extendedMasterSecret, TlsExtensionType.ExtendedMasterSecret);
@@ -224,6 +240,19 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
         }
 
         return extensions;
+    }
+
+    // RFC 5746 section 3.7: a renegotiating client names its last Finished, and is answered with both sides'.
+    private byte[] RenegotiationInfoToSend()
+    {
+        byte[] offered = OfferedData(TlsExtensionType.RenegotiationInfo) is { } data ? RenegotiationInfoExtension.Decode(data).Value : [];
+        if (offered.Length == 0)
+        {
+            return [];
+        }
+
+        CollectionAssert.AreEqual(clientVerifyData, offered);
+        return RenegotiationInfo ?? [.. clientVerifyData, .. serverVerifyData];
     }
 
     private static void AddEcho(List<TlsExtension> extensions, bool echo, TlsExtensionType type)
@@ -354,6 +383,7 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
         byte[] expected = Prf.ComputeClientVerifyData(MasterSecret, Prf.HashHandshake(transcript.ToArray()));
         byte[] finished = Take(messages, HandshakeType.Finished);
         CollectionAssert.AreEqual(expected, Body(finished));
+        clientVerifyData = expected;
 
         Assert.IsEmpty(messages);
     }
@@ -368,7 +398,8 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
         }
 
         flight.Add(Tls12OutgoingMessage.ChangeCipherSpec);
-        Add(flight, new Finished(Prf.ComputeServerVerifyData(MasterSecret, Prf.HashHandshake(transcript.ToArray()))).Encode());
+        serverVerifyData = Prf.ComputeServerVerifyData(MasterSecret, Prf.HashHandshake(transcript.ToArray()));
+        Add(flight, new Finished(serverVerifyData).Encode());
     }
 
     private void DeriveKeyBlock()

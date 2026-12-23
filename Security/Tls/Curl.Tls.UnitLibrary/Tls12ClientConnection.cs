@@ -6,25 +6,29 @@ namespace Curl.Tls;
 /// one at a time with their handshake content handed to <see cref="Tls12ClientHandshake" />
 /// (which frames messages that span records) and its ChangeCipherSpec switching the read
 /// state, and the client's messages written in order, the write state switched after its
-/// own ChangeCipherSpec. A received alert ends the handshake.
+/// own ChangeCipherSpec. A received alert ends the handshake. A connected
+/// <see cref="Tls12ClientStream" /> renegotiates through the same connection.
 /// </summary>
 public sealed class Tls12ClientConnection
 {
     private readonly Tls12ClientSettings settings;
     private readonly ITlsRandomSource random;
-    private readonly Tls12ClientHandshake handshake;
     private readonly Tls12RecordLayer layer;
+    private Tls12ClientHandshake handshake;
     private bool clientHelloSent;
+    private Action<byte[]>? applicationDataReceived;
     private ushort receivedRecordVersion;
 
     private Tls12ClientConnection(Tls12ClientSettings settings, ITlsRandomSource random, Tls12ClientHandshake handshake, Stream transport)
     {
         this.settings = settings;
         this.random = random;
-        this.handshake = handshake;
         layer = new Tls12RecordLayer(transport, settings.ClientHelloRecordVersion);
-        handshake.MessageReceived = message => Observe(TlsTrafficDirection.Read, TlsContentType.Handshake, receivedRecordVersion, message);
+        this.handshake = Observed(handshake);
     }
+
+    /// <summary>Gets the handshake the connection runs, or the one that completed last.</summary>
+    internal Tls12ClientHandshake Handshake => handshake;
 
     /// <summary>
     /// Runs the handshake over <paramref name="transport" />. On success the returned
@@ -69,6 +73,37 @@ public sealed class Tls12ClientConnection
         return connection.CompleteAsync(transport, cancellationToken);
     }
 
+    /// <summary>
+    /// Renegotiates the connected session at the server's HelloRequest, as OpenSSL does inside <c>SSL_read</c>: a new
+    /// handshake under the records' current protection, its own keys in force from each side's ChangeCipherSpec.
+    /// The alert of a failure is left to the caller to send.
+    /// </summary>
+    /// <param name="helloRequest">The HelloRequest message received.</param>
+    /// <param name="receiveApplicationData">Takes the application data the server sends before its ServerHello.</param>
+    /// <param name="cancellationToken">Cancels the renegotiation, which leaves the connection unusable.</param>
+    /// <returns><see langword="false" /> when the transport ended first; <see langword="true" /> when the renegotiation completed.</returns>
+    /// <exception cref="TlsAlertException">The renegotiation failed.</exception>
+    internal async Task<bool> RenegotiateAsync(byte[] helloRequest, Action<byte[]> receiveApplicationData, CancellationToken cancellationToken)
+    {
+        Observe(TlsTrafficDirection.Read, TlsContentType.Handshake, (ushort)handshake.Version!.Value, helloRequest);
+        handshake = Observed(handshake.CreateRenegotiation());
+        clientHelloSent = false;
+        applicationDataReceived = receiveApplicationData;
+        TlsHandshakeFailure? failure = await ExchangeAsync(cancellationToken).ConfigureAwait(false);
+        return failure switch
+        {
+            null => true,
+            { Origin: TlsHandshakeFailureOrigin.TransportClosed } => false,
+            _ => throw new TlsAlertException(failure.Alert, false),
+        };
+    }
+
+    private Tls12ClientHandshake Observed(Tls12ClientHandshake started)
+    {
+        started.MessageReceived = message => Observe(TlsTrafficDirection.Read, TlsContentType.Handshake, receivedRecordVersion, message);
+        return started;
+    }
+
     private async Task<Tls12ConnectResult> CompleteAsync(Stream transport, CancellationToken cancellationToken)
     {
         TlsHandshakeFailure? failure = await HandshakeAsync(cancellationToken).ConfigureAwait(false);
@@ -78,14 +113,20 @@ public sealed class Tls12ClientConnection
             return new Tls12ConnectResult(null, failure);
         }
 
-        return new Tls12ConnectResult(new Tls12ClientStream(transport, layer, handshake), null);
+        return new Tls12ConnectResult(new Tls12ClientStream(transport, layer, this), null);
     }
 
     private async Task<TlsHandshakeFailure?> HandshakeAsync(CancellationToken cancellationToken)
     {
         try
         {
-            return await ExchangeAsync(cancellationToken).ConfigureAwait(false);
+            TlsHandshakeFailure? failure = await ExchangeAsync(cancellationToken).ConfigureAwait(false);
+            if (failure is { Origin: TlsHandshakeFailureOrigin.AlertSent })
+            {
+                await layer.SendAlertAsync(failure.Alert, cancellationToken).ConfigureAwait(false);
+            }
+
+            return failure;
         }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
@@ -101,6 +142,7 @@ public sealed class Tls12ClientConnection
     private TlsHandshakeFailure TransportClosedFailure() =>
         new(TlsAlertDescription.CloseNotify, null) { Origin = TlsHandshakeFailureOrigin.TransportClosed, ClosedInsideRecordOrMessage = layer.EndedInsideRecord || handshake.HoldsPartialMessage };
 
+    // A failure the handshake itself found is returned with its alert not yet sent.
     private async Task<TlsHandshakeFailure?> ExchangeAsync(CancellationToken cancellationToken)
     {
         await SendClientHelloUnlessSentAsync(cancellationToken).ConfigureAwait(false);
@@ -120,7 +162,6 @@ public sealed class Tls12ClientConnection
 
             if (output.Failure is { } failure)
             {
-                await layer.SendAlertAsync(failure.Alert, cancellationToken).ConfigureAwait(false);
                 return failure;
             }
 
@@ -145,11 +186,32 @@ public sealed class Tls12ClientConnection
                 Observe(TlsTrafficDirection.Read, TlsContentType.ChangeCipherSpec, receivedRecordVersion, record.Content);
                 return ReceiveChangeCipherSpec(record.Content);
             case TlsContentType.Alert:
-                Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, record.Content);
+                ObserveAlertInFirstHandshake(record.Content);
                 throw TlsAlertRecord.FromServer(record.Content);
             default:
-                throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };
+                return ReceiveApplicationData(record.Content);
         }
+    }
+
+    // An alert that ends a renegotiation fails a read of the stream, whose reader traces it as any other alert it reads.
+    private void ObserveAlertInFirstHandshake(byte[] content)
+    {
+        if (applicationDataReceived is null)
+        {
+            Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, content);
+        }
+    }
+
+    // What the server sent before it read a renegotiation's ClientHello still arrives, as OpenSSL accepts it, up to the ServerHello.
+    private Tls12HandshakeOutput ReceiveApplicationData(byte[] content)
+    {
+        if (applicationDataReceived is null || handshake.Version is not null)
+        {
+            throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };
+        }
+
+        applicationDataReceived(content);
+        return handshake.ReceiveHandshake([]);
     }
 
     private Tls12HandshakeOutput ReceiveChangeCipherSpec(byte[] content)

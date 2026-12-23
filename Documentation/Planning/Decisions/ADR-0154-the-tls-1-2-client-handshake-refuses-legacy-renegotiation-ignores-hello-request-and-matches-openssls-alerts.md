@@ -1,6 +1,6 @@
 # ADR-0154 — The TLS 1.2 client handshake refuses legacy renegotiation, ignores HelloRequest and matches OpenSSL's alerts
 
-- **Status:** Accepted
+- **Status:** Accepted; point 3 amended by [ADR-1760](ADR-1760-the-hand-built-tls-1-2-client-renegotiates-at-a-hello-request.md): a HelloRequest after the handshake is renegotiated
 - **Date:** 2026-09-28
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-703.

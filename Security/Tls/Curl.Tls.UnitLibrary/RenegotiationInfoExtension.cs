@@ -2,7 +2,7 @@ namespace Curl.Tls;
 
 /// <summary>
 /// The <c>renegotiation_info</c> extension (RFC 5746 section 3.2): the previous handshake's
-/// verify data, empty on an initial handshake, which is the only kind Curl makes.
+/// verify data, empty on an initial handshake.
 /// </summary>
 public static class RenegotiationInfoExtension
 {
