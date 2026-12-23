@@ -47,7 +47,7 @@ internal static class TlsClientOptionsMapping
     /// <see cref="EasyTlsOptions.SessionIdCache" /> negated as <see cref="TlsClientOptions.NoSessionId" />.
     /// <see cref="SslOptions.NativeCa" /> (<c>--ca-native</c>) maps to nothing: without <c>--cacert</c>
     /// the provider already verifies against the operating system's store, and with it curl 8.21.0
-    /// still verifies against the file on both builds (measured, ADR-0124). The record's
+    /// still verifies against the file on both builds (measured, ADR-0124); only <see cref="ForQuic" /> passes it on. The record's
     /// <see cref="TlsPeerOptions.Certificate" /> and <see cref="TlsPeerOptions.KeyPassword" /> arrive
     /// already split from <c>-E</c> (ADR-0514), so they are copied as they are; an encrypted PEM key given
     /// without one is asked for on the terminal, <see cref="TerminalPemPassPhrasePrompt.Instance" /> (ADR-0948).
@@ -173,13 +173,14 @@ internal static class TlsClientOptionsMapping
 
     /// <summary>
     /// Gives the target's TLS settings to a QUIC connect. curl's Windows build runs QUIC on LibreSSL, so <c>--cert-status</c> is
-    /// checked there although Schannel ignores it over TCP (measured with curl 8.24.0, ADR-1795).
+    /// checked there although Schannel ignores it over TCP (measured with curl 8.24.0, ADR-1795), and <c>--ca-native</c> decides
+    /// whether <c>--capath</c> replaces the Windows stores (ADR-1796).
     /// </summary>
     /// <param name="overTcp">The settings <see cref="Of" /> gave.</param>
     /// <param name="tls">The option group's TLS options.</param>
-    /// <returns>The settings, asking for the certificate status whenever <see cref="EasyTlsOptions.VerifyStatus" /> is set.</returns>
+    /// <returns>The settings, asking for the certificate status whenever <see cref="EasyTlsOptions.VerifyStatus" /> is set, and naming <see cref="SslOptions.NativeCa" />.</returns>
     internal static TlsClientOptions ForQuic(TlsClientOptions overTcp, EasyTlsOptions tls) =>
-        overTcp with { RequireCertificateStatus = tls.VerifyStatus };
+        overTcp with { RequireCertificateStatus = tls.VerifyStatus, UsesNativeCaStore = tls.Origin.SslOptions.HasFlag(SslOptions.NativeCa) };
 
     /// <summary>Says whether <paramref name="options" /> name a CA file, a CA directory or a CA blob to trust (<c>--cacert</c>, <c>--capath</c>), in place of the system store alone (BL-6393).</summary>
     /// <param name="options">The origin's TLS options.</param>

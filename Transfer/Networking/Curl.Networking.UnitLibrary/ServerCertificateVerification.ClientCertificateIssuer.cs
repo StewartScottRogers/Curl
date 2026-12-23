@@ -13,7 +13,7 @@ internal sealed partial class ServerCertificateVerification
     /// The hashed directory curl's OpenSSL build looks in unless <c>--capath</c> names another; <c>--cacert</c> does not
     /// replace it (measured with curl 8.24.0, BL-7118). A test seam.
     /// </summary>
-    internal string DefaultCaCertificateDirectory { get; init; } = "/etc/ssl/certs";
+    internal string DefaultCaCertificateDirectory { get; init; } = SslStreamTlsProvider.OpenSslDefaultCaCertificateDirectory;
 
     /// <summary>
     /// Adds the issuer of a client certificate that stands alone, from the anchors <see cref="ReadTrustAnchors" /> read, then

@@ -447,6 +447,16 @@ public sealed class TlsClientOptionsMappingTests
     }
 
     [TestMethod]
+    [DataRow(SslOptions.NativeCa, true)]
+    [DataRow(SslOptions.None, false)]
+    public void ForQuic_NativeCa_IsNamed(SslOptions sslOptions, bool expected)
+    {
+        TlsClientOptions overQuic = TlsClientOptionsMapping.ForQuic(new(), new EasyTlsOptions { Origin = new TlsPeerOptions { SslOptions = sslOptions } });
+
+        Assert.AreEqual(expected, overQuic.UsesNativeCaStore);
+    }
+
+    [TestMethod]
     [DataRow(true, false, true)]
     [DataRow(true, true, false)]
     [DataRow(false, false, false)]

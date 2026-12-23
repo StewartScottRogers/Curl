@@ -122,7 +122,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     // A host that sets no CA option (Curl.Api) gets what the console's CaCertificateEnvironment gives
     // its options: CURL_CA_BUNDLE names the CA file (BL-5642).
     private string? FindDefaultCaBundleFile() =>
-        matchesSchannelBuild || options.HasCaCertificates || options.Insecure
+        matchesSchannelBuild || options.HasCaCertificates || options.Insecure || TrustsCaCertificateDirectoryAlone
             ? null
             : IsProxy ? BuiltInBundleForAProxy() : NonEmptyCurlCaBundle() ?? BuiltInBundleForAnEmptiedSystemStore();
 
@@ -147,8 +147,14 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     private bool EmptiesSystemStore() =>
         ReadEnvironmentVariable("SSL_CERT_FILE") is "" || ReadEnvironmentVariable("SSL_CERT_DIR") is "";
 
-    // --cacert, or else the built-in bundle that stands in for an emptied system store.
-    private bool HasCaCertificates => options.HasCaCertificates || DefaultCaBundleFile is not null;
+    /// <summary>
+    /// Gets whether the <c>--capath</c> directory's roots are the only ones trusted, not the system store's beside them: a QUIC
+    /// connect of curl's Windows build with <c>--capath</c> alone (measured with curl 8.24.0, ADR-1796).
+    /// </summary>
+    internal bool TrustsCaCertificateDirectoryAlone { get; init; }
+
+    // --cacert, --capath alone where it replaces the system store, or else the built-in bundle that stands in for an emptied system store.
+    private bool HasCaCertificates => options.HasCaCertificates || TrustsCaCertificateDirectoryAlone || DefaultCaBundleFile is not null;
 
     private string? CaCertificateFile => options.CaCertificateFile ?? DefaultCaBundleFile;
 
