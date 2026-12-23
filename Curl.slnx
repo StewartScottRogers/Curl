@@ -87,6 +87,7 @@
     <File Path="DarkFactory/Restart.ps1" />
     <File Path="DarkFactory/SessionLanes/Close-PassedTasks.ps1" />
     <File Path="DarkFactory/SessionLanes/Get-ReferenceCurl.ps1" />
+    <File Path="DarkFactory/SessionLanes/Initialize-Workstation.ps1" />
     <File Path="DarkFactory/SessionLanes/Invoke-HeavyCommand.ps1" />
     <File Path="DarkFactory/SessionLanes/LaneBrief.md" />
     <File Path="DarkFactory/SessionLanes/Publish-LaneBoard.ps1" />
@@ -95,6 +96,7 @@
     <File Path="DarkFactory/SessionLanes/SessionLanePaths.ps1" />
     <File Path="DarkFactory/SessionLanes/SessionLaneState.ps1" />
     <File Path="DarkFactory/SessionLanes/Set-LaneStatus.ps1" />
+    <File Path="DarkFactory/SessionLanes/Test-ReadyToRetire.ps1" />
     <File Path="DarkFactory/SessionLanes/Wait-CiRun.ps1" />
     <File Path="DarkFactory/Setup.ps1" />
     <File Path="DarkFactory/ShiftBranch.ps1" />

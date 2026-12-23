@@ -5,12 +5,15 @@ A shift can be run by one interactive Claude Code session, the coordinator, with
 clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at any time.
 
 ## Start on a new computer
-1. Install git, the .NET SDK `global.json` names, PowerShell 7 (`pwsh`) and the GitHub CLI, then sign in with `gh auth login`.
-   No secret is kept in the repository.
-2. Clone the repository and read `CLAUDE.md`, then this page.
+1. Install git and PowerShell 7 (`pwsh`), then clone the repository.
+2. Run `pwsh -NoProfile -File DarkFactory/SessionLanes/Initialize-Workstation.ps1`: it names what else is missing and where to get
+   it, and with `-Lanes <n>` makes the lane worktrees. No secret is kept in the repository; `gh auth login` signs in to GitHub.
 3. Look at `Tasks/Doing` on `work/dark-factory` and at the branches `lane-work/lane-<n>`: work another computer left unfinished is there.
    The head of `Save-LaneWork.ps1` says how to take it up.
-4. Add one worktree for each lane: `git worktree add --detach <clone>.lanes/lane-<n> origin/work/dark-factory`.
+
+## Give a computer up
+1. `Save-LaneWork.ps1 -Lane <n>` for every lane, and push every other branch worth keeping.
+2. `Test-ReadyToRetire.ps1` lists what still exists on that computer only. Go through it until it says READY.
 
 ## The coordinator
 - Gives each lane a prompt naming its worktree, `LaneBrief.md`, its tasks in order and the ADR numbers it may use. At most seven lanes.
@@ -27,5 +30,7 @@ clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at 
 | `Wait-CiRun.ps1` | Waits until a CI run passes or has a failed job. |
 | `Close-PassedTasks.ps1` | Moves tasks to `Done` when a fully green run contains their code and their criteria are ticked. |
 | `Save-LaneWork.ps1` | Copies a lane's unfinished work to GitHub. |
+| `Initialize-Workstation.ps1` | Checks a new computer and makes the lane worktrees. |
+| `Test-ReadyToRetire.ps1` | Lists what would be lost if this computer were given up. |
 | `Get-ReferenceCurl.ps1` | Downloads and checks the official curl 8.24.0 for Windows. |
 | `SessionLanePaths.ps1`, `SessionLaneState.ps1` | Shared by the others. |

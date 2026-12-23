@@ -10,6 +10,12 @@ tell which binary they invoked. Every protocol lives in its own class library be
 injected interfaces so it can be unit tested without a network. See
 `Documentation/Product/Product-Overview.md`.
 
+## Standing rules
+Read `Documentation/Standing-Rules.md` at the start of a session: Stewart's rules for how work here is run, on any
+computer. The repository must stay workable from a fresh clone, and any computer must be able to be retired
+(Stewart, 2026-12-23): keep tools, rules, decisions and shift state here or on GitHub, with no fixed drive, user or
+folder names. Session lanes and their scripts, and starting on a new computer: `DarkFactory/SessionLanes/README.md`.
+
 ## Toolchain
 - .NET Software Development Kit 10 (`global.json` at the repository root pins SDK 10.0.401 with `rollForward: latestFeature`). Target framework: `net10.0` unless a project states otherwise.
 - The solution file lives at the repository root (`Curl.slnx` preferred, `Curl.sln` acceptable).
