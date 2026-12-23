@@ -10,8 +10,8 @@ namespace Curl.Extension.Dane.Tlsa;
 /// form, a <c>minimum</c> or <c>maximum</c>, or a constraint or name that does not read as one vouches for none.
 /// </summary>
 /// <param name="serverName">
-/// The DNS name of the server connected to. The constraints must allow it beside the certificate's own names, since under
-/// <c>-k</c> nothing else checks that the certificate names the server.
+/// The DNS name of the server connected to. The constraints must allow it beside the certificate's own names, since a
+/// certificate that names the server only in its common name has no other name they would apply to.
 /// </param>
 /// <param name="serverCertificate">The server's certificate as DER.</param>
 internal sealed class IssuerNameConstraints(string serverName, byte[] serverCertificate)

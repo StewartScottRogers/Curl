@@ -146,6 +146,32 @@ public sealed class TlsaCertificateMatcherTests
     }
 
     [TestMethod]
+    [DataRow((byte)0, "other.example", TlsaMatchResult.NoMatch)]
+    [DataRow((byte)1, "other.example", TlsaMatchResult.Match)]
+    [DataRow((byte)2, "other.example", TlsaMatchResult.NoMatch)]
+    [DataRow((byte)3, "other.example", TlsaMatchResult.Match)]
+    [DataRow((byte)2, "*.example.com", TlsaMatchResult.NoMatch)]
+    [DataRow((byte)2, "example.com", TlsaMatchResult.Match)]
+    [DataRow((byte)0, "example.com", TlsaMatchResult.Match)]
+    public void Match_Rfc7671Section5_2_OnlyATrustAnchorRecordNeedsTheCertificateToNameTheServer(byte usage, string certificateName, TlsaMatchResult expected)
+    {
+        GeneratedChain chain = GeneratedChain.CreateNaming(certificateName);
+        byte[] key = usage is 0 or 2 ? chain.IssuerSpki : chain.LeafSpki;
+
+        TlsaMatchResult result = TlsaCertificateMatcher.Match(chain.Der, [new TlsaRecordData(usage, 1, 0, key)], ServerName, DateTimeOffset.UtcNow);
+
+        Assert.AreEqual(expected, result);
+    }
+
+    [TestMethod]
+    public void Match_Rfc7671Section5_2_ATrustAnchorRecordAndNoCertificatesIsNoMatch()
+    {
+        TlsaMatchResult result = TlsaCertificateMatcher.Match([], [new TlsaRecordData(2, 1, 0, Chain.IssuerSpki)], ServerName, DateTimeOffset.UtcNow);
+
+        Assert.AreEqual(TlsaMatchResult.NoMatch, result);
+    }
+
+    [TestMethod]
     public void Match_Rfc7671Section5_2_AnExpiredTrustAnchorIsNoMatch()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
@@ -178,7 +204,14 @@ public sealed class TlsaCertificateMatcherTests
 
         public static GeneratedChain Create() => Create(DateTimeOffset.UtcNow.AddDays(-1));
 
-        public static GeneratedChain Create(DateTimeOffset notBefore)
+        public static GeneratedChain CreateNaming(string dnsName)
+        {
+            SubjectAlternativeNameBuilder names = new();
+            names.AddDnsName(dnsName);
+            return Create(DateTimeOffset.UtcNow.AddDays(-1), names.Build());
+        }
+
+        public static GeneratedChain Create(DateTimeOffset notBefore, X509Extension? names = null)
         {
             using ECDsa issuerKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             using ECDsa leafKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -186,6 +219,11 @@ public sealed class TlsaCertificateMatcherTests
             issuerRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
             using X509Certificate2 issuer = issuerRequest.CreateSelfSigned(notBefore, notBefore.AddDays(30));
             var leafRequest = new CertificateRequest("CN=example.com", leafKey, HashAlgorithmName.SHA256);
+            if (names is not null)
+            {
+                leafRequest.CertificateExtensions.Add(names);
+            }
+
             using X509Certificate2 leaf = leafRequest.Create(issuer, notBefore, notBefore.AddDays(2), [1, 2, 3, 4]);
             return new GeneratedChain(
                 leaf.RawData, leafKey.ExportSubjectPublicKeyInfo(), issuer.RawData, issuerKey.ExportSubjectPublicKeyInfo());
