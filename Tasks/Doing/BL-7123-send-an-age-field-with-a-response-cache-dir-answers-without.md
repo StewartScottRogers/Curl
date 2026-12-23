@@ -31,3 +31,4 @@ RFC 9111 section 4 says a cache MUST generate `Age` when it reuses a stored resp
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 4b322334 c271975f efc6e1b7.
