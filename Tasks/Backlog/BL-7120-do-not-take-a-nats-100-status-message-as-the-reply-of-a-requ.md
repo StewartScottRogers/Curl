@@ -1,0 +1,31 @@
+---
+id: BL-7120
+title: Do not take a NATS 100 status message as the reply of a ?request
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsSession.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitTests]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7120 — Do not take a NATS 100 status message as the reply of a ?request
+
+## Goal
+
+A `?request` answered first by a `NATS/1.0 100` status message (a JetStream idle heartbeat or flow control) does not end with that empty message as its reply.
+
+## Context
+
+Seen while fixing BL-7033; read from `NatsSession.DeliverAsync`, not measured. Only 503 and statuses of 400 or above are treated as statuses (ADR-1749), so a 100 would be written as an empty reply with exit 0. The request subscribes with `UNSUB 1 1`, so waiting for a later message also needs that limit looked at.
+
+## Acceptance criteria
+
+- [ ] A unit test in `Curl.Extended.Protocol.Nats.UnitTests` pins what a `?request` answered by a 100 status does.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+## Log
+
+- 2026-12-22: Created.
