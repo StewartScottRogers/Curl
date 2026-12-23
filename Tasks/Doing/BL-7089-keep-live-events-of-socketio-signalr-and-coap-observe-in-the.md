@@ -31,3 +31,4 @@ Left over from BL-6989 (96060129f6, ADR-1692), which added `UnrepeatableOutput` 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: c4fa29e9 c271975f efc6e1b7.
