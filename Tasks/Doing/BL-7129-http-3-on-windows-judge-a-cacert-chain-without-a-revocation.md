@@ -41,3 +41,4 @@ ADR-0144 records the older wording.
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 255039a0 db164f78 c271975f.
