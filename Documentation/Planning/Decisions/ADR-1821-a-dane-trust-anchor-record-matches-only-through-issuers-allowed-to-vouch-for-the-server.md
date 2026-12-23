@@ -1,6 +1,6 @@
 # ADR-1821: A DANE trust anchor record matches only through issuers allowed to vouch for the server
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR-1837](ADR-1837-a-dane-trust-anchor-record-needs-the-certificate-to-name-the-server.md): the certificate must name the server too, so the last consequence no longer holds
 - Date: 2026-12-23
 - Decision: Decided by Claude under Stewart's delegation (BL-7225)
 - Amends: [ADR-1803](ADR-1803-a-dane-trust-anchor-record-matches-only-a-certificate-that-issued-the-servers.md) (which sent certificates a usage 0 or 2 record may match)
