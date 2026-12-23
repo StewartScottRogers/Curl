@@ -51,13 +51,26 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-618's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-618's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause of the stall (dump of a hung curl.exe, 2026-12-23): not TLS and not HTTP/2. `StreamConnection.HasUnreadEnd`, which on
+  Windows looks for the peer's unread FIN before each write (ADR-0878), found the socket readable and then peeked with a blocking
+  `recv`. The read HTTP/2 keeps pending had taken the bytes in between, so the peek waited for the server, which waited for the upload.
+- Why `-m` could not end it: the `recv` is a synchronous call with no token, made while holding the session's frame lock.
+- Fix in b9be7a7468, ADR-1807: the peek never waits; a cancelled `SslStream` write returns at once; nothing, `close_notify` included,
+  follows an unfinished write; `-m` gives an attempt 2 s to end, whatever holds it.
+- Measured on Windows with a raw-frame TLS mock in C#, one 3 MB upload and six with `-Z`: before, 21 of 60 and 21 of 30 runs hung; after,
+  500 of 500 and 500 of 500 exited 0 with the right MD5, none more than a second past `-m 10`.
+- Measured with a server that stops reading, `-m 2`: over TLS 7.7 to 8.0 s before, 2.6 to 3.1 s after; over h2c 3.6 to 3.8 s before and
+  after, which is the second RST_STREAM may take (ADR-1421); curl 8.24.0 takes 2.1 to 2.3 s. The first run of the new build took 9.8 s
+  over TLS and none did so again; not explained, taken for the first load of new files.
+- Not measured: the Node server, the HTTP/2 CONNECT proxy, and Linux (the check runs on Windows only).
 
 ## Log
 

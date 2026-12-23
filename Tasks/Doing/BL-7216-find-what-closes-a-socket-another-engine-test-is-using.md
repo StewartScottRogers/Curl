@@ -26,14 +26,25 @@ If a double close is in `SocketCallbackConnection`, `SocketCallbackConnector` or
 
 ## Acceptance criteria
 
-- [ ] Notes name the cause with evidence, or list each place that closes a raw handle and why it can close it only once.
-- [ ] A focused unit test that failed before the fix pins the cause; if only a test was at fault, that test no longer closes a handle it does not own.
-- [ ] The failure is not hidden by catching the exception or by a retry.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Notes name the cause with evidence, or list each place that closes a raw handle and why it can close it only once.
+- [x] A focused unit test that failed before the fix pins the cause; if only a test was at fault, that test no longer closes a handle it does not own.
+- [x] The failure is not hidden by catching the exception or by a retry.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- Cause, found by reading and pinned by a test, not caught in the act: `SocketCallbackConnection.DisposeAsync` closed the engine's own
+  socket first and the connection second. The connection holds that socket's number only (`ownsHandle: false`), so its closing
+  `shutdown` went to a number the system may by then have given to another socket. `shutdown` on a Linux listener makes `accept`
+  answer EINVAL, which is the CI failure.
+- Fix in 7ba416b5b8: the callback is told, then the connection is closed, then the socket. `TcpDialer` also drops its view of a supplied
+  socket when the connect is cancelled, not only when it fails.
+- Places that own a raw handle: `DarwinFastOpenConnect` (its own duplicate), `PhysicalFileSystem`, `RawByteFileName` and
+  `WindowsFileTimeReader` (each the handle it just opened). Every other `SafeSocketHandle` is `ownsHandle: false`.
+- Left as ADR-0842 point 3 accepts it: a program whose own close callback closes the handle, which the engine then closes too.
+
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: b86f77fc 1c9e336e 446c1b02 c271975f efc6e1b7.
