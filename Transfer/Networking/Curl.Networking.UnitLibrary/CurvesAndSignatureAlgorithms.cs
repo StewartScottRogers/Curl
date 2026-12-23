@@ -14,7 +14,8 @@ namespace Curl.Networking;
 /// share left (all three exit 35, BL-1082). Under a TLS 1.2 ceiling the one failure is no
 /// scheme TLS 1.2 can check, with OpenSSL's <c>no ciphers available</c>; no group left is no
 /// failure there, the ClientHello leaving the group extensions out (BL-1094). A group or scheme below the security level
-/// <c>--ciphers</c> sets is not offered, whether an option names it or not (measured, BL-7075, ADR-1783).
+/// <c>--ciphers</c> sets is not offered, whether an option names it or not (measured, BL-7075, ADR-1783). At level 0
+/// the SHA-1 schemes join the profile's (measured, BL-7142, ADR-1797).
 /// </summary>
 internal static class CurvesAndSignatureAlgorithms
 {
@@ -35,7 +36,7 @@ internal static class CurvesAndSignatureAlgorithms
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.CurvesListRefused(options.Curves!)));
         }
 
-        var schemes = ReadSignatureAlgorithms(profile, options.SignatureAlgorithms);
+        var schemes = ReadSignatureAlgorithms(profile, options.SignatureAlgorithms, securityLevel);
         if (schemes is null)
         {
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.SignatureAlgorithmsRefused(options.SignatureAlgorithms!)));
@@ -52,8 +53,19 @@ internal static class CurvesAndSignatureAlgorithms
     private static ushort[] ReachingLevel(IReadOnlyList<ushort> groups, int securityLevel) =>
         [.. groups.Where(group => OfferedSecurityLevel.OfGroup(group) >= securityLevel)];
 
-    private static IReadOnlyList<ushort>? ReadSignatureAlgorithms(ClientHelloProfile profile, string? signatureAlgorithms) =>
-        signatureAlgorithms is null ? profile.SignatureAlgorithms : OpenSslSignatureAlgorithmList.Parse(signatureAlgorithms);
+    private static IReadOnlyList<ushort>? ReadSignatureAlgorithms(ClientHelloProfile profile, string? signatureAlgorithms, int securityLevel) =>
+        signatureAlgorithms is not null ? OpenSslSignatureAlgorithmList.Parse(signatureAlgorithms)
+            : securityLevel == 0 ? [.. profile.SignatureAlgorithms.SelectMany(WithSha1AfterSha224)]
+            : profile.SignatureAlgorithms;
+
+    // OpenSSL lists a key type's SHA-1 scheme right after its SHA-224 one.
+    private static ushort[] WithSha1AfterSha224(ushort scheme) => scheme switch
+    {
+        TlsSignatureScheme.EcdsaSha224 => [scheme, TlsSignatureScheme.EcdsaSha1],
+        TlsSignatureScheme.RsaPkcs1Sha224 => [scheme, TlsSignatureScheme.RsaPkcs1Sha1],
+        TlsSignatureScheme.DsaSha224 => [scheme, TlsSignatureScheme.DsaSha1],
+        _ => [scheme],
+    };
 
     private static bool ReachesTls13(TlsClientOptions options) => options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13;
 

@@ -46,5 +46,4 @@ An IANA suite name is a word like any other: `@SECLEVEL=`, `@STRENGTH` and `+` m
 
 - At level 4 a P-256, Ed25519 or ML-DSA-44 server certificate is exit 35, as the server finds no scheme, where it was exit 60.
 - The hand-built client refuses a DHE prime of 1024 to 2047 bits at the default level, as curl does. It accepted one before.
-- At level 0 OpenSSL also offers SHA-1 schemes. Curl's hello does not, so `--sigalgs RSA+SHA1` at `@SECLEVEL=0 --tls-max 1.2` is still exit 35
-  where curl connects.
+- At level 0 OpenSSL also offers SHA-1 schemes. Curl's hello did not until ADR-1797 (BL-7142).

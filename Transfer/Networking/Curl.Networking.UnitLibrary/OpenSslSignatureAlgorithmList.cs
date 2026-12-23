@@ -9,8 +9,8 @@ namespace Curl.Networking;
 /// reads it (measured against Ubuntu's curl 8.18.0 with OpenSSL 3.5.5, BL-709, ADR-0284):
 /// names separated by <c>:</c>, matched without regard to case, each either a
 /// <c>signature+hash</c> pair such as <c>ECDSA+SHA256</c> or a scheme's own name such as
-/// <c>rsa_pss_rsae_sha256</c>. A repeated scheme is offered once, and the SHA-1 schemes
-/// OpenSSL's default security level forbids are left out.
+/// <c>rsa_pss_rsae_sha256</c>. A repeated scheme is offered once. The SHA-1 schemes are read too;
+/// <see cref="CurvesAndSignatureAlgorithms" /> leaves them out above security level 0 (ADR-1797).
 /// </summary>
 internal static class OpenSslSignatureAlgorithmList
 {
@@ -68,14 +68,10 @@ internal static class OpenSslSignatureAlgorithmList
         ["mldsa87"] = 0x0906,
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    // SHA-1 signatures, which OpenSSL 3's default security level leaves out of the offer.
-    private static readonly FrozenSet<ushort> Sha1Schemes =
-        new[] { TlsSignatureScheme.RsaPkcs1Sha1, TlsSignatureScheme.DsaSha1, TlsSignatureScheme.EcdsaSha1 }.ToFrozenSet();
-
     /// <summary>Reads a <c>--sigalgs</c> value.</summary>
     /// <param name="value">The value, verbatim.</param>
     /// <returns>
-    /// The schemes to offer, in order, without SHA-1 (so possibly none), or
+    /// The schemes named, in order, or
     /// <see langword="null" /> when OpenSSL refuses the value: an empty entry or an unknown name.
     /// </returns>
     public static IReadOnlyList<ushort>? Parse(string value)
@@ -93,6 +89,6 @@ internal static class OpenSslSignatureAlgorithmList
             schemes.Add(scheme);
         }
 
-        return [.. schemes.Distinct().Where(scheme => !Sha1Schemes.Contains(scheme))];
+        return [.. schemes.Distinct()];
     }
 }

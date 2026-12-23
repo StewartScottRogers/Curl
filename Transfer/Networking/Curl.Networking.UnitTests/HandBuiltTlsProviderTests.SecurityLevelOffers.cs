@@ -47,6 +47,8 @@ public sealed partial class HandBuiltTlsProviderTests
     [DataRow("DEFAULT@SECLEVEL=4", null, "RSA+SHA256", TlsVersion.Tls12, "0A0000B5:SSL routines::no ciphers available")]
     [DataRow("AES256-GCM-SHA384@SECLEVEL=3", null, null, TlsVersion.Tls12, "0A0000B5:SSL routines::no ciphers available")]
     [DataRow("AES128@SECLEVEL=4", null, null, TlsVersion.Tls12, "0A0000B5:SSL routines::no ciphers available")]
+    [DataRow("DEFAULT@SECLEVEL=1", null, "RSA+SHA1", TlsVersion.Tls12, "0A0000B5:SSL routines::no ciphers available")]
+    [DataRow("DEFAULT", null, "RSA+SHA1", TlsVersion.SystemDefault, "0A000076:SSL routines::no suitable signature algorithm")]
     public async Task AuthenticateAsClientAsync_NothingReachesTheSecurityLevel_FailsBeforeTheHello(string ciphers, string? curves, string? signatureAlgorithms, TlsVersion maximum, string expected)
     {
         var (client, server) = InMemoryDuplexStream.CreatePair();
@@ -66,6 +68,36 @@ public sealed partial class HandBuiltTlsProviderTests
 
         Assert.IsFalse(hello.CipherSuites.Contains((ushort)0x009d));
         Assert.IsTrue(hello.CipherSuites.Contains((ushort)0x1302));
+    }
+
+    // Measured with curl 8.24.0 on OpenSSL 4.1.1 (BL-7142, ADR-1797). --tlsv1.3 keeps the level --ciphers sets from the handshake.
+    [TestMethod]
+    [DataRow("DEFAULT@SECLEVEL=0", null, TlsVersion.SystemDefault, TlsVersion.SystemDefault, "0303 0203 0301 0201 0302 0202 0402 0502 0602")]
+    [DataRow("DEFAULT@SECLEVEL=0", null, TlsVersion.SystemDefault, TlsVersion.Tls12, "0303 0203 0301 0201 0302 0202 0402 0502 0602")]
+    [DataRow("DEFAULT@SECLEVEL=1", null, TlsVersion.SystemDefault, TlsVersion.SystemDefault, "0601 0303 0301 0302 0402 0502 0602")]
+    [DataRow("DEFAULT", null, TlsVersion.SystemDefault, TlsVersion.SystemDefault, "0601 0303 0301 0302 0402 0502 0602")]
+    [DataRow("DEFAULT@SECLEVEL=0", "RSA+SHA1", TlsVersion.SystemDefault, TlsVersion.Tls12, "0201")]
+    [DataRow("DEFAULT@SECLEVEL=0", "RSA+SHA1", TlsVersion.SystemDefault, TlsVersion.SystemDefault, "0201")]
+    [DataRow("DEFAULT@SECLEVEL=1", "RSA+SHA256:RSA+SHA1", TlsVersion.SystemDefault, TlsVersion.SystemDefault, "0401")]
+    public async Task AuthenticateAsClientAsync_ASecurityLevel_OffersSha1SchemesAtLevelZeroAlone(string ciphers, string? signatureAlgorithms, TlsVersion minimum, TlsVersion maximum, string lastSchemes)
+    {
+        var options = new TlsClientOptions(Ciphers: ciphers, SignatureAlgorithms: signatureAlgorithms, MinimumVersion: minimum, MaximumVersion: maximum);
+
+        var hello = DecodeClientHello(await CaptureClientHelloAsync(options, OpenSslBuild, ProfileHost, Http11));
+
+        var schemes = Hexadecimal(SignatureAlgorithmsExtension.Decode(ExtensionData(hello, TlsExtensionType.SignatureAlgorithms)).Value);
+        Assert.EndsWith(lastSchemes, schemes);
+    }
+
+    [TestMethod]
+    public async Task AuthenticateAsClientAsync_LevelZeroUnderATls13Minimum_OffersNoSha1Scheme()
+    {
+        var options = new TlsClientOptions(Ciphers: "DEFAULT@SECLEVEL=0", MinimumVersion: TlsVersion.Tls13);
+
+        var hello = DecodeClientHello(await CaptureClientHelloAsync(options, OpenSslBuild, ProfileHost, Http11));
+
+        var schemes = SignatureAlgorithmsExtension.Decode(ExtensionData(hello, TlsExtensionType.SignatureAlgorithms)).Value;
+        Assert.IsFalse(schemes.Any(scheme => scheme is 0x0201 or 0x0202 or 0x0203), Hexadecimal(schemes));
     }
 
     // curl's -v prints no "SSL connection using" line for a DHE prime it refuses, as for a chain refused inside the handshake.

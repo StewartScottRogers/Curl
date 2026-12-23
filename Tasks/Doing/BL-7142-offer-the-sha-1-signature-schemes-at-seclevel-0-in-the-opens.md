@@ -26,11 +26,16 @@ Found in BL-7075 (ADR-1783), measured on 2026-12-23 on Linux against curl 8.24.0
 
 ## Acceptance criteria
 
-- [ ] The hello at `@SECLEVEL=0` lists the SHA-1 schemes curl 8.24.0 lists, and no other level does, pinned by unit tests.
-- [ ] A TLS 1.2 server that signs with SHA-1 is accepted at level 0 and refused above it, as measured with curl 8.24.0.
+- [x] The hello at `@SECLEVEL=0` lists the SHA-1 schemes curl 8.24.0 lists, and no other level does, pinned by unit tests.
+- [x] A TLS 1.2 server that signs with SHA-1 is accepted at level 0 and refused above it, as measured with curl 8.24.0.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Decision and measurements: ADR-1797. Cause: `OpenSslSignatureAlgorithmList` dropped the SHA-1 schemes at every level.
+- Compared on Linux with curl 8.24.0 on OpenSSL 4.1.1, 55 transfers against `openssl s_server` (RSA and ECDSA servers, signing with SHA-1 or not, levels 0, 1
+  and default): every exit code is the same. A SHA-1 server is accepted at level 0 alone. The TLS 1.3 handshake has no SHA-1 rule, so refuses such a signature.
+- Text still differs in three ways: `ssl/tls alert` where OpenSSL 4 says `tls alert`, DSA-only lists (BL-7226), and the schemes OpenSSL 4 adds (BL-7227).
 
 ## Log
 
