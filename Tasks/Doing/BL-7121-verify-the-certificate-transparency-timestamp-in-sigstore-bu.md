@@ -32,3 +32,4 @@ Found in BL-7081. Measured: sigstore-conformance (commit c1624868) `test/assets/
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 81b5b20f 3e40fe86 c271975f efc6e1b7.
