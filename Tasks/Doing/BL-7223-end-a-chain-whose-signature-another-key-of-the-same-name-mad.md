@@ -38,3 +38,4 @@ defect of that OpenSSL release, which then belongs in `Documentation/Known-Upstr
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: af5205d9 f13a31c5 c271975f.
