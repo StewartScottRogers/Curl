@@ -69,3 +69,5 @@ three changed libraries.
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 7e073a80 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Backlog. First criterion reworded: item 5 stays different by ADR-1486
+- 2026-12-23: Backlog -> Doing. Claimed again with the reworded criterion; the code is already pushed Criteria at claim: 524b1b80 be179a8f 06ae493a c271975f efc6e1b7.
