@@ -323,7 +323,7 @@ What Curl adds beyond upstream curl - a scheme or feature curl does not have - i
   translatable code, without `unsafe`, `stackalloc` or deep LINQ unless measured behaviour
   needs them. Platform-bound code (sockets, OS TLS, SSPI/GSS-API, files) sits behind an
   interface such as `IConnection`.
-- **Tests pass on Windows, Linux and macOS.** CI runs the fast tests on all three, and
+- **Tests pass on Windows, Linux and macOS.** (While the repository variable `SKIP_MACOS_TESTS` is `true`, the test workflows leave macOS out and a green run on Windows and Linux meets every merge rule here; Stewart, 2026-12-22.) CI runs the fast tests on all three, and
   a red Linux or macOS job blocks the dark factory's merge to `master`, but lanes only
   test on Windows - so write every test to be platform-neutral. No drive-letter URL
   (`file:///C:/...`) or other Windows-only path, error text, certificate or key outside
