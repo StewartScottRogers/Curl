@@ -68,6 +68,11 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     internal long BytesSent { get; private set; }
 
+    /// <summary>Gets the bytes of a write an HTTP/2 or HTTP/3 stream still holds, not yet counted in <see cref="BytesSent" />.</summary>
+    internal long BytesHeldByStream => Math.Max(0, handedToStream - BytesSent);
+
+    private long handedToStream;
+
     /// <summary>
     /// Gets where the head and body bytes are reported as they are sent (ADR-0046): the head as
     /// one <see cref="ITransferEvents.ReportRequestHeader" />, and each piece of the body, and
@@ -875,6 +880,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return;
         }
 
+        NoteHandedToStream(piece.Length);
         if (holdsWatchedPieces)
         {
             await HoldWatchedPieceAsync(piece, cancellationToken).ConfigureAwait(false);
@@ -892,6 +898,18 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         }
 
         ReportPieceSent(piece, framed);
+    }
+
+    /// <summary>
+    /// Keeps what an HTTP/2 or HTTP/3 stream has been given, whose flow control may hold the write until
+    /// <c>-m</c> passes: curl counts what it has taken from the source (STD-571).
+    /// </summary>
+    private void NoteHandedToStream(int length)
+    {
+        if (ServerStoppableStream is not null)
+        {
+            handedToStream = BytesSent + length;
+        }
     }
 
     /// <summary>

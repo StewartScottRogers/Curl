@@ -166,6 +166,7 @@ public sealed partial class HttpProtocolHandler
         }
 
         body.StreamTrailers = pairs;
+        body.StreamTrailerByteCount = trailers.Length;
     }
 
     /// <summary>

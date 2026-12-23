@@ -317,6 +317,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         try
         {
             TraceFramesFor(receiver);
+            Frames.ReturnsDataOfACutFrame = true;
             await Frames.SendPrefaceAsync(cancellationToken).ConfigureAwait(false);
             isPrefaceSent = true;
             isUpgradeSettingsDue = true;
@@ -504,12 +505,14 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         if (!isPrefaceSent)
         {
             receiver.FrameTrace?.SessionCreated();
+            Frames.ReturnsDataOfACutFrame = true;
             await Frames.SendPrefaceAsync(cancellationToken).ConfigureAwait(false);
             isPrefaceSent = true;
         }
 
         if (isUpgradeSettingsDue)
         {
+            Frames.ExpectSettingsAcknowledgement();
             await incoming.WriteAsync(UpgradedStreamSettingsFrame, cancellationToken).ConfigureAwait(false);
             receiver.FrameTrace?.FrameSent(UpgradedStreamSettings);
             isUpgradeSettingsDue = false;

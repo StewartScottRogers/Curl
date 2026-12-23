@@ -60,7 +60,8 @@ public static class Http2FrameCodec
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The frame, or <see langword="null" /> when the stream ended before a frame began.</returns>
     /// <exception cref="Http2ProtocolException">The frame's length exceeds <paramref name="maximumFrameSize" /> (FRAME_SIZE_ERROR).</exception>
-    /// <exception cref="EndOfStreamException">The stream ended part way through a frame.</exception>
+    /// <exception cref="EndOfStreamException">The stream ended part way through a frame header.</exception>
+    /// <exception cref="Http2TruncatedFrameException">The stream ended part way through a frame's payload.</exception>
     public static async Task<Http2Frame?> ReadAsync(Stream stream, int maximumFrameSize, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stream);
@@ -84,8 +85,9 @@ public static class Http2FrameCodec
         }
 
         var payload = new byte[length];
-        await stream.ReadExactlyAsync(payload, cancellationToken).ConfigureAwait(false);
+        var payloadReceived = await stream.ReadAtLeastAsync(payload, length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
         var streamId = BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(5)) & int.MaxValue;
-        return new Http2Frame((Http2FrameType)header[3], header[4], streamId, payload);
+        var frame = new Http2Frame((Http2FrameType)header[3], header[4], streamId, payload.AsMemory(0, payloadReceived));
+        return payloadReceived == length ? frame : throw new Http2TruncatedFrameException(frame, length);
     }
 }

@@ -226,11 +226,11 @@ public sealed partial class HttpProtocolHandler
     {
         headReader.ReportHeldLines();
         exchangeLog.Failed(CurlExitCode.OperationTimedOut, canceled);
-        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesWritten, body.ExpectedLength);
+        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, body.ExpectedLength);
         plan.Context.Events.ReportInfo(message);
-        TransferResult timedOut = TransferResult.Failure(CurlExitCode.OperationTimedOut, message, body.BytesWritten)
+        TransferResult timedOut = TransferResult.Failure(CurlExitCode.OperationTimedOut, message, body.BytesArrived)
             with
-        { Report = exchange.Report(body) };
+        { Report = exchange.ReportOfTimeout(body) };
         return new HttpAttemptOutcome(timedOut, null, KeepsAlive: false);
     }
 }

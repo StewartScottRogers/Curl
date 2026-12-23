@@ -79,16 +79,24 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-565's acceptance check holds on the platforms it names.
-- [ ] STD-569's acceptance check holds on the platforms it names.
-- [ ] STD-570's acceptance check holds on the platforms it names.
-- [ ] STD-571's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-565's acceptance check holds on the platforms it names.
+- [x] STD-569's acceptance check holds on the platforms it names.
+- [x] STD-570's acceptance check holds on the platforms it names.
+- [x] STD-571's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+All four reproduced. Measured with curl 8.24.0 (`Record-CurlExchange.ps1`, whose `-Http2Frames` took raw bytes for this; `-Http3Frames` now keeps a value's leading space). Decisions in ADR-1779.
+
+- STD-565: the h2c-upgraded stream now takes `-I`'s "body not wanted" flag.
+- STD-569: fixed in `Http2Connection` (GOAWAY raising the last stream, SETTINGS acknowledgement with none outstanding, ENABLE_CONNECT_PROTOCOL, PRIORITY self-dependency, cut DATA frame), `Http2ResponseHead` (content-length in 1xx and trailers) and `Http2StreamConnection` (close before any body byte is 16, `-I` included, which replaces BL-5468's close-ends-the-response rule).
+- STD-570: control characters dropped over HTTP/2 and HTTP/3; outer blanks and content-length in 1xx/trailers dropped over HTTP/3; stream trailers counted in `%{size_header}`.
+- STD-571: the HTTP handler's `-m` failure counts a download write still under way, and an upload piece a stream still holds (up to curl's 128 KiB less the head), so `curl.exe` gives 16384/16384 and `130920 131072` as curl does. Checked against a scripted h2 server.
+- Widened beyond `touches`: `Http2FrameCodec`, `Http2FramePayloadParser`, new `Http2TruncatedFrameException`, `Http2ResponseHead`, `Http2Session`, `HttpH2cUpgradeConnection`, the body reader and writer, `HttpProtocolHandler.TransferFailures`.
 
 ## Log
 
