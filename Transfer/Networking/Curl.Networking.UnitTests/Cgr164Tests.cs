@@ -38,6 +38,10 @@ public sealed class Cgr164Tests
         [Insecure, Insecure with { ChecksHostNameWhenInsecure = true }],
         [WithCaFile, WithCaFile with { RequireCertificateStatus = true }],
         [WithCaFile, WithCaFile with { ClientCertificate = "client.pem", PrivateKey = "client.key" }],
+        [Insecure, Insecure with { SignatureAlgorithms = "ed25519" }],
+        [Insecure, Insecure with { Ciphers = "DEFAULT@SECLEVEL=3" }],
+        [WithCaFile, WithCaFile with { CertificateRevocationListFile = "crl.pem" }],
+        [WithCaFile, WithCaFile with { SkipRevocationCheck = false }],
     ];
 
     [TestMethod]

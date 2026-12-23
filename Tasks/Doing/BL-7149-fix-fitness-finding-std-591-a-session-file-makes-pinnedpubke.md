@@ -47,13 +47,25 @@ curl -q -sS -m 8 --cacert root.pem --ssl-sessions f --pinnedpubkey sha256//AAAAA
 
 ## Acceptance criteria
 
-- [ ] STD-591's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-591's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the session key named only some of the settings a server was checked with, so a session saved under one setting was offered under another. `TlsSessionVerificationKey` now names every one of them, for both TLS clients; a trust file that cannot be read never matches (ADR-1801).
+
+Checks a resumed session could skip, and what each does now. Those marked (e2e) were run on Linux with the built curl against `openssl s_server` on loopback; (unit) are pinned by unit tests; (read) rest on reading the code only.
+
+- A changed setting makes a full handshake, so its check runs: `--pinnedpubkey` (e2e, 90), `--crlfile` by path and by contents (e2e, 60, including a list replaced in place), `--ciphers` with SECLEVEL (e2e, 60), `-k` with a wrong pin (e2e, 90), `-k` then verifying against another CA (e2e, 60); `--tls13-ciphers`, `--curves`, `--sigalgs`, `--cacert`, CA blob, `--capath`, the built-in or `CURL_CA_BUNDLE` bundle, libcurl's host-only check, `--cert-status`, `--ssl-no-revoke`, `--ssl-revoke-best-effort`, client certificate, key, types, blobs and the automatic client certificate (unit).
+- Checked although no setting changed: the saved server certificate's dates, not under `-k` (unit); the host name and port, which are part of the key (unit); a ticket's lifetime, at most 7 days (read).
+- Part of every handshake, resumed or not (read): TLS version, cipher suite, group, ECH acceptance.
+- Never resumes: HTTP/3, and the HTTPS proxy's own TLS connection. `--dane` and the other extension certificate checks turn off reuse except for an FTP data connection resuming its own control connection (ADR-1690). (read)
+- Not asked again when a session resumes under unchanged settings: a change in the system trust store, expiry of an issuing certificate, online revocation (Schannel). ADR-1801 says so.
+
+An unchanged second command still resumes (e2e). Session files written before this change are read but their sessions are not offered. `--ssl-sessions` is refused by the Windows build, so the finding applies to Linux; macOS was not run.
 
 ## Log
 
