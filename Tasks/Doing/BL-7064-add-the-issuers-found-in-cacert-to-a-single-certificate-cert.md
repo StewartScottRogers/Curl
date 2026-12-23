@@ -32,3 +32,4 @@ Found while fixing BL-6974 (ADR-1676). Measured on Linux with curl 8.24.0: when 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 827eb481 870fc655 c271975f efc6e1b7.
