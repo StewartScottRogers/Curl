@@ -54,6 +54,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Cause confirmed: `Amqp0ClientFlow` and `Amqp1ClientFlow` made an ordinary flush, which `StandardOutputFailureDeferringStream` swallows below 4096 bytes. Both now call `OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync` (ADR-1688, the mechanism stomp uses), so no new ADR. Commit: `fix(amqp): BL-7028`.
 - The first criterion is not ticked: no RabbitMQ or Artemis was run. The unit tests stand in an output that loses bytes without failing a write, and assert reject-with-requeue (amqp) and released (amqp1).
 
+- 2026-12-22 (session lane 6): run end to end with the built `curl.exe` (Windows) against a stand-in broker written for this check (a C# file-based app in the session's temporary folder, not committed), not RabbitMQ or Artemis. It queues one 12-byte message and records what the client sends. For a failing standard output the runner closed the only read end of curl's stdout pipe before the broker answered anything (the same broken pipe `| true` makes, without its race); the body is far under 4096 bytes. Command: `dotnet run broker.cs -- <out>/curl.exe` (curl built with `dotnet build Hosts/Curl/Curl.Console -o <out>`), which ran `curl -q -sS -u guest:guest --max-time 20 amqp://127.0.0.1:P/%2F/q` and `amqp1://127.0.0.1:P/%2Fqueues%2Fq`. Output:
+
+      amqp stdout=FAILS: exit=23 stderr=[curl: (23) Failure writing output to destination, passed 12 returned 0]
+        broker saw: basic.get, basic.reject requeue=1 (message kept)
+      amqp stdout=ok: exit=0 stdout=[message one]
+        broker saw: basic.get, basic.ack (message removed), channel.close
+      amqp1 stdout=FAILS: exit=23 stderr=[curl: (23) Failure writing output to destination, passed 12 returned 0]
+        broker saw: flow (credit), disposition released (message kept)
+      amqp1 stdout=ok: exit=0 stdout=[message one]
+        broker saw: flow (credit), disposition accepted (message removed), detach
+
+  The behaviour holds on Windows. The first criterion stays unticked: Linux (`| true`, `> /dev/full`) was not run, and no real broker's queue count was read.
+
 ## Log
 
 - 2026-12-21: Created.
