@@ -1,0 +1,32 @@
+---
+id: BL-7148
+title: Fix the dotnet format final-newline and charset errors in the Core, Networking and Http unit test files
+priority: Low
+assignee: Claude
+pipeline: direct
+depends-on: []
+touches: [Transfer/Core/Curl.Core.UnitTests/AltSvcCurl8240Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt167Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd407Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd408Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/TestCertificateNames.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7148 — Fix the dotnet format final-newline and charset errors in the Core, Networking and Http unit test files
+
+## Goal
+
+`dotnet format --verify-no-changes` reports nothing for the Core, Networking and Http unit test projects.
+
+## Context
+
+Seen on 2026-12-23 while verifying BL-7135 and BL-7044: FINALNEWLINE errors in several test files, a CHARSET error in
+FitnessStd337Tests.cs, and in Curl.Core also whitespace errors under AltSvc. Run the command for the current list.
+
+## Acceptance criteria
+
+- [ ] `dotnet format <project> --verify-no-changes` is clean for the three unit test projects, with no behaviour change.
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.
