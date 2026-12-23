@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpDataConnectLimit.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpConnectPhaseLimit.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7213 — Find why upstream case 1792 (FTPS data connection connect timeout) hung on Windows CI
 
@@ -27,7 +27,7 @@ Not proven, a place to start: since BL-7143 (5233fd61b0) `FtpDataConnectLimit.Ex
 - [x] Notes name the cause with evidence, or say what was ruled out and how many repeats showed no hang.
 - [x] If Curl was at fault, a focused unit test that failed before the fix pins it, and the other users of the same pattern from BL-7143 (IMAP, POP3, SMTP, `ParallelRun`) are checked for it.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -70,3 +70,4 @@ Fix, session lane 5, 2026-12-23, commit `fix(tls): BL-7213 fetch no certificate 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: d706dc76 7f71bfcf c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51396426859 passed
