@@ -37,3 +37,4 @@ Decide which queries each verb sends (S3 operations that exist on an object: `ta
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: a4a98db2 02a5ce78 c271975f efc6e1b7.
