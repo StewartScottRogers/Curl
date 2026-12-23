@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-22
-- Decided by Claude under Stewart's delegation (fitness finding EXT-238, BL-6992). Extends ADR-1157 and ADR-1691.
+- Decided by Claude under Stewart's delegation (fitness finding EXT-238, BL-6992). Extends ADR-1157 and ADR-1691. Amended by ADR-1748, which removes the default gateway GET.
 
 ## Context
 

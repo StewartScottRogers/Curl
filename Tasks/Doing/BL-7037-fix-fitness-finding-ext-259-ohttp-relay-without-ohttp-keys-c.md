@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/ObliviousHttpExtension.cs]
+touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary, Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-21
 completed:
@@ -37,13 +37,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-259's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-259's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Reproduced from the code and tests: without `--ohttp-keys` the hook fetched `/.well-known/ohttp-gateway` from the target directly.
+Fixed by failing closed (ADR-1748): `--ohttp-relay` without `--ohttp-keys` is exit 2, `--ohttp-relay needs --ohttp-keys`, and no
+server is contacted. Both options' help says so, and that a keys URL is fetched directly. New tests failed before the fix.
+Verified on Windows: ObliviousHttp.UnitTests 172 passed; Conformance.Extended.UnitTests 1751 passed, 1 skipped; no failing member.
 
 ## Log
 
