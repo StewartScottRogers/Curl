@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/MultiplexedConnectResult.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7102 — List %{certs} for a certificate refused over HTTP/3 as for one refused over TCP
 
@@ -36,3 +36,4 @@ Found while fixing STD-529 (BL-7000, ADR-1713). Read in the code, not measured: 
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4333f504.
+- 2026-12-23: Doing -> Done. CI run 51389200858 passed
