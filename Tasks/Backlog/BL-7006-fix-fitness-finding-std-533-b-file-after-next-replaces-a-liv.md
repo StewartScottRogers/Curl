@@ -46,7 +46,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22: Stopped for a PC reboot. No code or test changed, no wip branch, nothing built or run. Read so far: `CookieEngine.cs` (one `CookieStore` is shared by every `--next` group, and each group's engine loads its own `-b` files into it through `cookieFilesLoaded`). Next step: reproduce, read `CookieStore.LoadCookieFileAsync` for how a file cookie replaces one already stored, measure curl 8.24.0, then write the failing test.
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: fdc0e9bf be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Backlog. PC reboot.
