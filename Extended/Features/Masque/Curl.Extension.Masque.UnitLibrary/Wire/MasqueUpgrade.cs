@@ -20,15 +20,18 @@ internal static class MasqueUpgrade
     /// <summary>
     /// Builds the upgrade request: <c>GET</c> in absolute form, as the RFCs' examples send it,
     /// with <c>Host</c>, <c>Connection: Upgrade</c>, <c>Upgrade</c> and <c>Capsule-Protocol: ?1</c>.
+    /// A user name and password in the URI are left out of the request line (RFC 9110 section 4.2.4)
+    /// and sent in an <c>Authorization: Basic</c> header instead.
     /// </summary>
     /// <param name="target">The expanded URI template.</param>
     /// <param name="kind">The tunnel kind.</param>
     /// <returns>The request's bytes, the empty line included.</returns>
     public static byte[] BuildRequest(Uri target, MasqueTunnelKind kind)
     {
+        var requestTarget = target.GetComponents(UriComponents.SchemeAndServer | UriComponents.PathAndQuery, UriFormat.UriEscaped);
         var request = string.Create(
             CultureInfo.InvariantCulture,
-            $"GET {target.AbsoluteUri} HTTP/1.1\r\nHost: {target.Authority}\r\nConnection: Upgrade\r\nUpgrade: {UpgradeToken(kind)}\r\nCapsule-Protocol: ?1\r\n\r\n");
+            $"GET {requestTarget} HTTP/1.1\r\nHost: {target.Authority}\r\n{AuthorizationHeader(target.UserInfo)}Connection: Upgrade\r\nUpgrade: {UpgradeToken(kind)}\r\nCapsule-Protocol: ?1\r\n\r\n");
         return Encoding.ASCII.GetBytes(request);
     }
 
@@ -53,6 +56,19 @@ internal static class MasqueUpgrade
         {
             throw new MasqueException($"MASQUE proxy answered 101 without Upgrade: {token} and Connection: Upgrade", status);
         }
+    }
+
+    // The Basic header line for a URI's percent-encoded user name and password, or nothing without one.
+    // A user name alone gets an empty password, as curl's -u does.
+    private static string AuthorizationHeader(string userInfo)
+    {
+        if (userInfo.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var credentials = Uri.UnescapeDataString(userInfo.Contains(':', StringComparison.Ordinal) ? userInfo : userInfo + ":");
+        return $"Authorization: Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials))}\r\n";
     }
 
     private static int ParseStatus(string statusLine)
