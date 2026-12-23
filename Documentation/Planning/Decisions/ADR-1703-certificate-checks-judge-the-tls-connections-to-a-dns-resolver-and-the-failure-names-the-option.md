@@ -1,6 +1,7 @@
 # ADR-1703: Certificate checks judge the TLS connections to a DNS resolver, and the failure names the option
 
 - **Status:** Accepted
+- Amended by [ADR-1828](ADR-1828-a-certificate-checks-own-lookups-go-through-the-tunnel-or-are-refused.md) (2026-12-23, BL-7238): with a tunnel option, the lookups go through the tunnel or are refused.
 - **Date:** 2026-12-22
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-7088. It closes the gap ADR-1682 and

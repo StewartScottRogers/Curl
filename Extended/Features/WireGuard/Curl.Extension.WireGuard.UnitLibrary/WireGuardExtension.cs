@@ -17,7 +17,7 @@ public static class WireGuardExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "wireguard",
-        "Runs every transfer through a user-space WireGuard tunnel and TCP/IP stack set up from a wg-quick configuration file, with no system interface or administrator rights. A plain http:// URL can use an HTTP proxy, reached through the tunnel; a SOCKS proxy or a CONNECT tunnel (-p, or a proxy with any other scheme) fails with exit 7 and --preproxy with exit 2, so no proxy is passed over. Host names are looked up by the configuration's DNS server alone: --connect-to and --resolve have no effect inside the tunnel.",
+        "Runs every transfer through a user-space WireGuard tunnel and TCP/IP stack set up from a wg-quick configuration file, with no system interface or administrator rights. A plain http:// URL can use an HTTP proxy, reached through the tunnel; a SOCKS proxy or a CONNECT tunnel (-p, or a proxy with any other scheme) fails with exit 7 and --preproxy with exit 2, so no proxy is passed over. Host names are looked up by the configuration's DNS server alone: --connect-to and --resolve have no effect inside the tunnel, and --doh-url, --dns-over-tls, --dns-over-quic, --odoh-proxy and --odoh-target are refused with exit 2. --dane asks its resolver through the tunnel.",
         [],
         [Option],
         new Uri("https://www.wireguard.com/papers/wireguard.pdf"));

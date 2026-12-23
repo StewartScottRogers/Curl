@@ -14,11 +14,16 @@ namespace Curl.Extension.Dane;
 /// </summary>
 /// <param name="resolver">The <c>--dane</c> value naming the recursive resolver.</param>
 /// <param name="timeProvider">The clock the certificates that issued the server's are checked against.</param>
-/// <param name="lookupThrough">Builds the lookup that queries a resolver.</param>
-internal sealed class DaneCheckHook(string resolver, TimeProvider timeProvider, Func<DaneResolverAddress, TlsaLookup> lookupThrough) : ICertificateCheckHook
+/// <param name="lookupThrough">Builds the lookup that queries a resolver, through the tunnel when one is given.</param>
+internal sealed class DaneCheckHook(string resolver, TimeProvider timeProvider, Func<DaneResolverAddress, CertificateCheckTunnel?, TlsaLookup> lookupThrough) : ICertificateCheckHook
 {
+    private CertificateCheckTunnel? _tunnel;
+
     /// <inheritdoc />
     public ExtensionOption Option => DaneExtension.Option;
+
+    /// <inheritdoc />
+    public void LookUpThrough(CertificateCheckTunnel tunnel) => _tunnel = tunnel;
 
     /// <inheritdoc />
     public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
@@ -48,7 +53,7 @@ internal sealed class DaneCheckHook(string resolver, TimeProvider timeProvider, 
         TlsaLookupResult result;
         try
         {
-            result = await lookupThrough(address).LookupAsync(host, serverPort, transport, cancellationToken).ConfigureAwait(false);
+            result = await lookupThrough(address, _tunnel).LookupAsync(host, serverPort, transport, cancellationToken).ConfigureAwait(false);
         }
         catch (ArgumentException)
         {

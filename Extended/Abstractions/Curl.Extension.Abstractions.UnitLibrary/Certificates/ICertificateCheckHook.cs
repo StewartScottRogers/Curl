@@ -10,6 +10,16 @@ public interface ICertificateCheckHook
     /// <summary>Gets the option that activated the hook.</summary>
     ExtensionOption Option { get; }
 
+    /// <summary>
+    /// Hands the check the tunnel the option group's transfers go through, once, before any connection is checked. A check that
+    /// makes lookups of its own, as DANE does, makes every one of them through it from then on, and refuses the chain when one
+    /// cannot be made (ADR-1828). By default, for a check that opens nothing, it is not used.
+    /// </summary>
+    /// <param name="tunnel">The tunnel.</param>
+    void LookUpThrough(CertificateCheckTunnel tunnel)
+    {
+    }
+
     /// <summary>Checks the chain curl accepted.</summary>
     /// <param name="peerCertificates">The DER encoding of every certificate the server sent, its own first.</param>
     /// <param name="host">The host name curl verified the chain against.</param>

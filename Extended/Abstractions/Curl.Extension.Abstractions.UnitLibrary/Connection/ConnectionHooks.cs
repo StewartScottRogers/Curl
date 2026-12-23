@@ -27,6 +27,9 @@ public sealed class ConnectionHooks
     /// </summary>
     public string? Identity { get; }
 
+    /// <summary>Gets a value indicating whether the activated hook opens a tunnel (<see cref="IConnectionHook.OpensTunnel" />); <see langword="false" /> without a hook.</summary>
+    public bool OpensTunnel => Hook is { OpensTunnel: true };
+
     /// <summary>Gives the hook the extensions' activators return for <paramref name="values" />.</summary>
     /// <param name="values">The extension options the option group gave.</param>
     /// <param name="activators">One per extension: its hook when its option was given, otherwise <see langword="null" />.</param>

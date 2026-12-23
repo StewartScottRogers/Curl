@@ -29,6 +29,7 @@ public sealed class QuicMigrationExtensionTests
 
         Assert.AreSame(QuicMigrationExtension.Option, hook.Option);
         Assert.AreSame(curlConnector, hook.ConnectorOver(curlConnector));
+        Assert.IsFalse(hook.OpensTunnel);
         Assert.AreSame(curlDatagramConnector, ((MigratingDatagramConnector)hook.DatagramConnectorOver(curlDatagramConnector)).CurlDatagramConnector);
     }
 

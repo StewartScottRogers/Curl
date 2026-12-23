@@ -39,7 +39,8 @@ public sealed record EngineExtensionHooks
 
     /// <summary>
     /// Gets the options of the activated certificate checks, each followed by its value, such as <c>--dane</c> and
-    /// <c>192.0.2.53</c>; empty when none is active. While one is, the transfer's TLS resumes no session but an FTP
+    /// <c>192.0.2.53</c>, and then the <see cref="ConnectionIdentity" /> of a tunnel, which decides where the checks may look
+    /// anything up (ADR-1828); empty when no check is active. While one is, the transfer's TLS resumes no session but an FTP
     /// control connection's (ADR-1690), and only a <c>--doh-url</c> connection the same options judged is used again (ADR-1703).
     /// </summary>
     public IReadOnlyList<string> CertificateCheckOptions { get; init; } = [];
@@ -47,8 +48,21 @@ public sealed record EngineExtensionHooks
     /// <summary>Gets what names the option whose certificate check refused the DNS resolver's own server in a datagram transfer's failure (ADR-1703).</summary>
     public Func<IDatagramConnector, IDatagramConnector>? ResolverRefusalNamingDatagramConnectorOver { get; init; }
 
-    /// <summary>Gets what puts the connector, and the <c>--doh-url</c> resolver's, through the activated certificate checks (ADR-1016, ADR-1703).</summary>
+    /// <summary>Gets what puts the connector through the activated certificate checks (ADR-1016).</summary>
     public Func<IConnector, IConnector>? CertificateCheckingConnectorOver { get; init; }
+
+    /// <summary>
+    /// Gets what puts the <c>--doh-url</c> resolver's connector through the activated certificate checks (ADR-1703):
+    /// <see cref="CertificateCheckingConnectorOver" /> unless the host gives another, as it does beside a tunnel, which is not
+    /// open yet while the resolver looks its server up (ADR-1828).
+    /// </summary>
+    public Func<IConnector, IConnector>? ResolverCertificateCheckingConnectorOver { get => field ?? CertificateCheckingConnectorOver; init; }
+
+    /// <summary>
+    /// Gets what hands the activated certificate checks the activated tunnel for the lookups they make themselves, over curl's
+    /// connector, TLS provider and datagram connector (ADR-1828). The engine calls it once, before any connection is opened.
+    /// </summary>
+    public Action<IConnector, ITlsProvider, IDatagramConnector>? LendTunnelToCertificateChecks { get; init; }
 
     /// <summary>Gets what puts the TLS provider through the activated certificate checks, for in-place upgrades (ADR-1016).</summary>
     public Func<ITlsProvider, ITlsProvider>? CertificateCheckingTlsProviderOver { get; init; }

@@ -1,6 +1,7 @@
 # ADR-1156: The Dane extension checks TLSA records validated from the root with --dane
 
 - Status: Accepted
+- Amended by [ADR-1828](ADR-1828-a-certificate-checks-own-lookups-go-through-the-tunnel-or-are-refused.md) (2026-12-23, BL-7238): with a tunnel option, the lookups go through the tunnel or are refused.
 - Date: 2026-10-30
 - Task: BL-4151
 - Decided by Claude under Stewart's delegation

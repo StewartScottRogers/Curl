@@ -102,6 +102,29 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.IsEmpty(registered.HooksFor(Transfer(new Dictionary<string, string>())).CertificateCheckOptions);
     }
 
+    // ADR-1828 (BL-7238): a check's own lookups go through the tunnel, or, for the DNS resolver's server, nowhere.
+    [TestMethod]
+    public async Task HooksFor_DaneBesideATunnel_LooksUpThroughTheTunnelAndNeverForTheResolversServer()
+    {
+        RefusingConnector tunnel = new();
+        ExtensionHookActivation activation = new([], [_ => new ConnectorReplacingHook(tunnel)], [], ExtensionCertificateCheckHookCatalogue.Entries);
+        EngineExtensionHooks hooks = activation.HooksFor(Transfer(new Dictionary<string, string> { ["dane"] = "192.0.2.53" }));
+        RefusingConnector curlConnector = new();
+        ConnectTarget server = new("example.test", 443, UseTls: true);
+
+        hooks.LendTunnelToCertificateChecks!(curlConnector, new UnusedTlsProvider(), new UnusedDatagramConnector());
+        ConnectResult resolversServer = await hooks.ResolverCertificateCheckingConnectorOver!(new ChainReportingConnector()).ConnectAsync(server, CancellationToken.None);
+        int askedForTheResolversServer = tunnel.Attempts;
+        ConnectResult transfersServer = await hooks.CertificateCheckingConnectorOver!(new ChainReportingConnector()).ConnectAsync(server, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, resolversServer.ExitCode);
+        Assert.AreEqual(0, askedForTheResolversServer);
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, transfersServer.ExitCode);
+        Assert.IsGreaterThan(0, tunnel.Attempts);
+        Assert.AreEqual(0, curlConnector.Attempts);
+        CollectionAssert.AreEqual(new[] { "--dane", "192.0.2.53", hooks.ConnectionIdentity }, hooks.CertificateCheckOptions.ToArray());
+    }
+
     // EXT-237 (ADR-1701): the handle's proxy reaches the resolver's own requests.
     [TestMethod]
     public void HooksFor_ProxyOption_LendsTheResolverHookTheProxyForEachUrl()
@@ -433,6 +456,34 @@ public sealed class CurlRequestExtensionOptionsTests
     {
         public ValueTask<ListenResult> ListenAsync(ListenTarget target, CancellationToken cancellationToken) =>
             throw new AssertFailedException("The test's listener is never asked.");
+    }
+
+    private sealed class UnusedDatagramConnector : IDatagramConnector
+    {
+        public ValueTask<DatagramOpenResult> OpenAsync(string host, int port, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("The test's datagram connector is never asked.");
+    }
+
+    /// <summary>Reports a chain curl accepted for every connection.</summary>
+    private sealed class ChainReportingConnector : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(ConnectResult.Connected(new UnusedConnection(), null, peerCertificates: [new byte[] { 0x30, 0x01 }]));
+    }
+
+    private sealed class UnusedConnection : IConnection
+    {
+        public bool IsSecure => true;
+
+        public System.Net.EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => ValueTask.FromResult(0);
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class UnusedTlsProvider : ITlsProvider

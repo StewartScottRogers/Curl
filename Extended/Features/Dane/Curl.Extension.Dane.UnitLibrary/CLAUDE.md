@@ -34,7 +34,8 @@ that extension's own, so this one is separate.
 - Root: the option and its hook.
   - `DaneExtension` gives the `--dane` option, the `dane` description and `HookFor`, which `Curl.Extension.Composition`
     registers in its option, description and certificate check hook catalogues; `LookupThrough` builds the networked
-    `TlsaLookup` (system resolver for the resolver's own name, UDP then TCP, five seconds a query, root trust anchors).
+    `TlsaLookup` (UDP, then TCP when truncated or no channel opens; five seconds a query, root trust anchors), over the
+    tunnel `DaneCheckHook.LookUpThrough` was lent, never directly then (ADR-1828), or with the system resolver without one.
   - `DaneResolverAddress.Parse` reads the `--dane` value: `host`, `host:port`, a bare IPv6 address or `[IPv6]:port`.
   - `DaneCheckHook` refuses a chain curl accepted (exit 60) when the TLSA RRset (`_<port>._tcp.<host>`, or `_udp` for a UDP service, ADR-1695) is bogus, gets no usable answer, or
     is secure with usable records none of which matches; an insecure zone, a proved absence, no usable records or a

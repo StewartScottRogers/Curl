@@ -13,6 +13,9 @@ internal sealed class QuicMigrationConnectionHook : IConnectionHook
     /// <inheritdoc />
     public ExtensionOption Option => QuicMigrationExtension.Option;
 
+    /// <summary>Gets <see langword="false" />: the server is reached over curl's own network path, whatever local address the datagrams leave from.</summary>
+    public bool OpensTunnel => false;
+
     /// <inheritdoc />
     public IConnector ConnectorOver(IConnector curlConnector) => curlConnector;
 

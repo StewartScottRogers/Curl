@@ -42,7 +42,7 @@ public sealed class DaneCheckHookTests
         SignedTree tree = new();
         (byte[] unrelated, byte[] unrelatedSpkiSha256) = CreateLeaf();
         tree.Server.Reply(SignedTree.TlsaName, DnssecRecordType.Tlsa, new DnsReply(0, tree.Example.Signed(TlsaFor(2, unrelatedSpkiSha256)), []));
-        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => tree.Lookup());
+        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => tree.Lookup());
 
         string? refusal = await hook.RefusalOfAsync([Leaf, unrelated], "example.test", 443, CancellationToken.None);
 
@@ -106,8 +106,29 @@ public sealed class DaneCheckHookTests
     {
         SignedTree tree = new();
         tree.Server.OpenFails = true;
+        tree.Server.ConnectFails = true;
 
         Assert.AreEqual("DANE: the resolver 192.0.2.53 gave no usable answer for _443._tcp.example.test's TLSA records", await RefusalAsync(tree));
+    }
+
+    // ADR-1828 (BL-7238): the lookup names the server, so none may leave outside the tunnel.
+    [TestMethod]
+    public async Task LookUpThrough_ATunnel_MakesEveryLaterLookupThroughItAndNoneDirectly()
+    {
+        SignedTree tree = new();
+        CertificateCheckTunnel tunnel = new(tree.Server, tree.Server);
+        List<CertificateCheckTunnel?> given = [];
+        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, through) =>
+        {
+            given.Add(through);
+            return tree.Lookup();
+        });
+
+        await hook.RefusalOfAsync([Leaf], "example.test", 443, CancellationToken.None);
+        hook.LookUpThrough(tunnel);
+        await hook.RefusalOfAsync([Leaf], "example.test", 443, CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { null, tunnel }, given);
     }
 
     [TestMethod]
@@ -115,7 +136,7 @@ public sealed class DaneCheckHookTests
     {
         DaneResolverAddress? given = null;
         SignedTree tree = new();
-        var hook = new DaneCheckHook("[2001:db8::53]:5353", TimeProvider.System, address =>
+        var hook = new DaneCheckHook("[2001:db8::53]:5353", TimeProvider.System, (address, _) =>
         {
             given = address;
             return tree.Lookup();
@@ -129,7 +150,7 @@ public sealed class DaneCheckHookTests
     [TestMethod]
     public async Task RefusalOfAsync_ResolverNotAnAddress_RefusesWithoutLookingUp()
     {
-        var hook = new DaneCheckHook("resolver/path", TimeProvider.System, _ => throw new AssertFailedException("no lookup expected"));
+        var hook = new DaneCheckHook("resolver/path", TimeProvider.System, (_, _) => throw new AssertFailedException("no lookup expected"));
 
         string? refusal = await hook.RefusalOfAsync([Leaf], "example.test", 443, CancellationToken.None);
 
@@ -139,7 +160,7 @@ public sealed class DaneCheckHookTests
     [TestMethod]
     public async Task RefusalOfAsync_ServerNamedByAddress_LetsItStandWithoutLookingUp()
     {
-        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => throw new AssertFailedException("no lookup expected"));
+        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => throw new AssertFailedException("no lookup expected"));
 
         Assert.IsNull(await hook.RefusalOfAsync([Leaf], "192.0.2.1", 443, CancellationToken.None));
         Assert.IsNull(await hook.RefusalOfAsync([Leaf], "2001:db8::1", 443, CancellationToken.None));
@@ -148,7 +169,7 @@ public sealed class DaneCheckHookTests
     [TestMethod]
     public async Task RefusalOfAsync_PortUnknown_Refuses_Rfc6698Section3()
     {
-        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => throw new AssertFailedException("no lookup expected"));
+        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => throw new AssertFailedException("no lookup expected"));
 
         string? refusal = await hook.RefusalOfAsync([Leaf], "example.test", null, CancellationToken.None);
 
@@ -180,7 +201,7 @@ public sealed class DaneCheckHookTests
     {
         SignedTree tree = new();
         string host = new('a', 64);
-        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => tree.Lookup());
+        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => tree.Lookup());
 
         string? refusal = await hook.RefusalOfAsync([Leaf], host, 443, CancellationToken.None);
 
@@ -190,7 +211,7 @@ public sealed class DaneCheckHookTests
     [TestMethod]
     public async Task RefusalOfAsync_NullArguments_ThrowArgumentNullException()
     {
-        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => throw new AssertFailedException("no lookup expected"));
+        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => throw new AssertFailedException("no lookup expected"));
 
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(() => hook.RefusalOfAsync(null!, "example.test", 443, CancellationToken.None).AsTask());
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(() => hook.RefusalOfAsync([Leaf], null!, 443, CancellationToken.None).AsTask());
@@ -201,7 +222,7 @@ public sealed class DaneCheckHookTests
     public async Task RefusalOfAsync_ResolverUnreachable_RefusesNamingResolverAndTlsaName()
     {
         FakeDnsServer server = new(new ManualTimeProvider()) { ReceiveThrowsSocketError = true };
-        var hook = new DaneCheckHook("127.0.0.1:48999", TimeProvider.System, _ => new TlsaLookup(
+        var hook = new DaneCheckHook("127.0.0.1:48999", TimeProvider.System, (_, _) => new TlsaLookup(
             new DnssecQueryTransport(server, server, "127.0.0.1", 48999, TimeProvider.System, TimeSpan.FromHours(1)),
             new RrsigVerifier(TimeProvider.System),
             []));
@@ -212,10 +233,10 @@ public sealed class DaneCheckHookTests
     }
 
     private static Task<string?> RefusalAsync(SignedTree tree) =>
-        new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => tree.Lookup()).RefusalOfAsync([Leaf], "example.test", 443, CancellationToken.None).AsTask();
+        new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => tree.Lookup()).RefusalOfAsync([Leaf], "example.test", 443, CancellationToken.None).AsTask();
 
     private static Task<string?> UdpRefusalAsync(SignedTree tree) =>
-        new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => tree.Lookup()).RefusalOfAsync([Leaf], "example.test", 853, ServerTransport.Udp, CancellationToken.None).AsTask();
+        new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => tree.Lookup()).RefusalOfAsync([Leaf], "example.test", 853, ServerTransport.Udp, CancellationToken.None).AsTask();
 
     private static DnsResourceRecord TlsaFor(byte usage, byte[] association, string name = SignedTree.TlsaName) =>
         DnssecTestRecords.Record(name, DnssecRecordType.Tlsa, [usage, 1, 1, .. association], new TlsaRecordData(usage, 1, 1, association));

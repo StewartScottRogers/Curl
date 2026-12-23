@@ -42,7 +42,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   transfer runs over in place of curl's, given curl's so it can reach a first hop through it.
   `ConnectionHooks.ActivatedBy` keeps the one given and throws an `ArgumentException` naming every option for
   two; a host passes `ConnectorOver` and `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's
-  without one, and `ExtensionRequestConnectorOver` to other hooks (ADR-1815).
+  without one, and `ExtensionRequestConnectorOver` to other hooks (ADR-1815). `OpensTunnel` is true unless a hook says not.
 - `Resolution/IResolverHook` supplies the `IDnsResolver` a transfer looks host names up with in place
   of curl's (DNS-over-TLS, DNS-over-QUIC, Oblivious DoH), given curl's. `ResolverHooks.ActivatedBy`
   keeps the one hook whose option was given and throws an `ArgumentException` naming every option when
@@ -61,6 +61,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   `RefusalOfChecksAsync` before sending anything; `VerifyServerCertificateChain` refuses under a check (ADR-1695). A check is given the host and port connected to,
   for an in-place upgrade the port the checking connector opened, or `null` when it did not (ADR-1141).
   A refused DNS resolver is named in the unresolved host's message (ADR-1703).
+  A check's own lookups use the tunnel a host lends with `LookUpThroughTunnelOf`, or are refused (ADR-1828).
 - `Arguments/IArgumentExpander` turns one extension option's value into curl command-line arguments (URLs, `-X`,
   `-H`, `--data-binary`, `--next`), so an extension can supply whole requests. `ArgumentExpansion.Expand` replaces
   each expander's `--name value` or `--name=value` in the top-level arguments with them (not after a bare `--`, not in

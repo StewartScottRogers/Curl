@@ -145,6 +145,7 @@ internal static class CurlComposition
         ConnectionHooks connectionHooks = ExtensionConnectionHooksOf(options);
         CertificateCheckHooks certificateCheckHooks = ExtensionCertificateCheckHooksOf(options);
         CurlTransports transports = CreateNetworkTransports(options, resolverHooks, connectionHooks, runConnections, tlsSessions, runLog, runDnsCache, performer);
+        certificateCheckHooks.LookUpThroughTunnelOf(connectionHooks, transports.PoolingConnector, transports.ConnectionHookTlsProvider, transports.UdpDatagramConnector);
         return CreateTransferDispatch(transports, cookies, NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), ExtensionHandlerHooksOf(options, ExtensionRequestConnectorOf(transports.PoolingConnector, transports.ConnectionHookTlsProvider, connectionHooks, certificateCheckHooks), new TcpConnectionListener(), standardInput, hookStandardError, new ProxySelector(ProcessEnvironmentVariable)), connectionHooks, resolverHooks, certificateCheckHooks);
     }
 
@@ -165,7 +166,7 @@ internal static class CurlComposition
     /// <returns>The transports.</returns>
     internal static CurlTransports CreateNetworkTransports(CommandLineOptions options, ResolverHooks resolverHooks, ConnectionHooks connectionHooks, ConnectionCache runConnections, TlsSessionCache tlsSessions, IDiagnosticLog runLog, DnsCache runDnsCache, TransferPerformer performer)
     {
-        CertificateCheckHooks checks = ExtensionCertificateCheckHooksOf(options);
+        CertificateCheckHooks checks = ExtensionCertificateCheckHooksOf(options).RefusingLookupsBesideTunnelOf(connectionHooks);
         return CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), TlsOptionsUnderChecks(options, checks), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options), TimeProvider.System, runConnections, tlsSessions, runLog, runDnsCache, EasyErrorText, EasyOptionsFromCommandLine.TraceComponentsOf(options), resolverHooks.ResolverOver, takeDohConnectionId: DohConnectionNumbersOf(performer, runConnections), extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(checks), extensionConnection: connectionHooks.Identity);
     }
 
@@ -459,8 +460,8 @@ internal static class CurlComposition
             SharingRunCookies((options, cookies) =>
             {
                 IDnsResolver serverResolver = DnsServerVariableResolverOf(EasyOptionsFromCommandLine.NetworkOf(options), dnsServer, dnsResolver, datagramConnector, clock);
-                IDnsResolver groupResolver = DialingDohResolverOf(options, tcpDialer, serverResolver, clock, DohConnectionNumbersOf(performer, runConnections));
-                return CreateDialingTransferDispatch(tcpDialer, ExtensionResolverHooksOf(options, resolverActivators, new ProxySelector(environment)).ResolverOver(groupResolver), datagramConnector, cookies, options, runConnections, runLog, usesHandBuiltNtlm, environment, ftpListener, signingClock, webSocketRandomSource, securityContexts, featureMask, digestRandomBytes, connectionActivators, clock, extensionProcessStarter, BuiltDohResolverOf(groupResolver, serverResolver), standardInput, hookStandardError);
+                IDnsResolver groupResolver = DialingDohResolverOf(options, tcpDialer, serverResolver, clock, DohConnectionNumbersOf(performer, runConnections), connectionActivators);
+                return CreateDialingTransferDispatch(tcpDialer, ExtensionResolverHooksOf(options, resolverActivators, new ProxySelector(environment), connectionActivators).ResolverOver(groupResolver), datagramConnector, cookies, options, runConnections, runLog, usesHandBuiltNtlm, environment, ftpListener, signingClock, webSocketRandomSource, securityContexts, featureMask, digestRandomBytes, connectionActivators, clock, extensionProcessStarter, BuiltDohResolverOf(groupResolver, serverResolver), standardInput, hookStandardError);
             }),
             RunFileSystemOf(fileSystem),
             new PhysicalFileSystem(),
@@ -541,11 +542,12 @@ internal static class CurlComposition
     /// <param name="dnsResolver">The resolver the runner was given.</param>
     /// <param name="clock">The clock the DoH connector's timers run on.</param>
     /// <param name="takeConnectionId">Takes the number of each DoH connection (<see cref="DohConnectionNumbersOf" />).</param>
+    /// <param name="connectionActivators">The extensions' connection hook activators, which tell whether the group opens a tunnel (ADR-1828).</param>
     /// <returns>The resolver.</returns>
-    internal static IDnsResolver DialingDohResolverOf(CommandLineOptions options, ITcpDialer tcpDialer, IDnsResolver dnsResolver, TimeProvider clock, Func<long> takeConnectionId)
+    internal static IDnsResolver DialingDohResolverOf(CommandLineOptions options, ITcpDialer tcpDialer, IDnsResolver dnsResolver, TimeProvider clock, Func<long> takeConnectionId, IEnumerable<Func<ExtensionOptionValues, IConnectionHook?>> connectionActivators)
     {
         EasyNetworkOptions network = EasyOptionsFromCommandLine.NetworkOf(options);
-        CertificateCheckHooks checks = ExtensionCertificateCheckHooksOf(options);
+        CertificateCheckHooks checks = ResolverCertificateChecksOf(options, connectionActivators);
         return network.DohUrl is { } dohUrl
             ? CreateDohResolver(dohUrl, checks.ConnectorOver(CreateDohConnector(EasyOptionsFromCommandLine.TraceComponentsOf(options), TlsOptionsUnderChecks(options, checks), tcpDialer, clock, dnsResolver)), AddressFamilyOf(network), easyErrorText: EasyErrorText, takeConnectionId: takeConnectionId)
             : dnsResolver;
@@ -633,6 +635,7 @@ internal static class CurlComposition
         TcpConnector tcpConnector = CreateTcpConnector(tool, traces, network, http, proxy, authentication, dnsResolver, tcpDialer, tlsProvider, clock, proxyTunnelOptions, proxyTlsProvider, quicDialer, socks5SecurityContexts: proxyContexts, featureMask: featureMask);
         PoolingConnector poolingConnector = CreatePoolingConnector(tool, network, tls, http, proxy, authentication, tcpConnector, clock, runConnections, featureMask, connectionHooks.Identity);
         ISecurityContextFactory securityContexts = givenSecurityContexts ?? CreateDialingSecurityContextFactory(poolingConnector, datagramConnector, diagnosticLog, usesHandBuiltNtlm, clock);
+        certificateCheckHooks.LookUpThroughTunnelOf(connectionHooks, poolingConnector, hookTlsProvider, datagramConnector);
         proxyContexts.Bind(securityContexts);
         return new(
             new ProtocolDispatcher(CreateProtocolHandlers(poolingConnector, datagramConnector, tlsProvider, dnsResolver, cookies?.HandlerStore, securityContexts, proxyAuthSchemes: proxyTunnelOptions.ProxyAuthSchemes, negotiateOptions: NegotiateOptionsMapping.Of(authentication), signingClock: signingClock, ftpDataConnector: poolingConnector.Over(tcpConnector.ForFtpDataConnections()), diagnosticLog: diagnosticLog, ftpListener: ftpListener, webSocketRandomSource: webSocketRandomSource, digestRandomBytes: digestRandomBytes, extensionHandlers: ExtendedProtocolHandlers.For(readEnvironmentVariable), extensionTransferHooks: ExtensionHandlerHooksOf(options, ExtensionRequestConnectorOf(poolingConnector, hookTlsProvider, connectionHooks, certificateCheckHooks), ftpListener ?? new TcpConnectionListener(), standardInput, hookStandardError, new ProxySelector(readEnvironmentVariable)), extensionConnector: ExtensionConnectorOf(connectionHooks, hookTlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks, certificateCheckHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks), extensionProcessStarter: extensionProcessStarter, tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(tlsClientOptions))),
@@ -974,7 +977,7 @@ internal static class CurlComposition
     /// <returns>The activated hook, or <see cref="ResolverHooks.None" />.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options, or one and <c>--doh-url</c>, each claim the resolver.</exception>
     internal static ResolverHooks ExtensionResolverHooksOf(CommandLineOptions options, ProxySelector proxySelector) =>
-        ExtensionResolverHooksOf(options, ExtensionResolverHookCatalogue.Entries, proxySelector);
+        ExtensionResolverHooksOf(options, ExtensionResolverHookCatalogue.Entries, proxySelector, ExtensionConnectionHookCatalogue.Entries);
 
     /// <summary>
     /// Gives the resolver hook <paramref name="activators" /> activate for an option group's extension options,
@@ -984,13 +987,14 @@ internal static class CurlComposition
     /// <param name="options">The option group.</param>
     /// <param name="activators">One per extension: its hook when its option was given, otherwise <see langword="null" />.</param>
     /// <param name="proxySelector">Reads the proxy environment variables for the resolver's own requests (<see cref="EndpointProxySelectorOf" />).</param>
+    /// <param name="connectionActivators">The extensions' connection hook activators, which tell whether the group opens a tunnel (ADR-1828).</param>
     /// <returns>The activated hook, or <see cref="ResolverHooks.None" />.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options, or one and <c>--doh-url</c>, each claim the resolver; the message names both.</exception>
-    internal static ResolverHooks ExtensionResolverHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, IResolverHook?>> activators, ProxySelector proxySelector)
+    internal static ResolverHooks ExtensionResolverHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, IResolverHook?>> activators, ProxySelector proxySelector, IEnumerable<Func<ExtensionOptionValues, IConnectionHook?>> connectionActivators)
     {
         try
         {
-            return ResolverHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators, options.DohUrl is not null).CheckedBy(ExtensionCertificateCheckHooksOf(options)).Through(EndpointProxySelectorOf(options, proxySelector));
+            return ResolverHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators, options.DohUrl is not null).CheckedBy(ResolverCertificateChecksOf(options, connectionActivators)).Through(EndpointProxySelectorOf(options, proxySelector));
         }
         catch (ExtensionHookConflictException conflict)
         {
@@ -1000,6 +1004,19 @@ internal static class CurlComposition
         {
             throw OptionValueErrorOf(badValue);
         }
+    }
+
+    /// <summary>
+    /// Gives the certificate checks of the DNS resolver's own server, which refuse a lookup that would leave beside the
+    /// group's tunnel (ADR-1828). Without a check the connection hooks are not activated, so a tunnel's configuration is not read for this.
+    /// </summary>
+    /// <param name="options">The option group.</param>
+    /// <param name="connectionActivators">The extensions' connection hook activators.</param>
+    /// <returns>The checks.</returns>
+    private static CertificateCheckHooks ResolverCertificateChecksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, IConnectionHook?>> connectionActivators)
+    {
+        CertificateCheckHooks checks = ExtensionCertificateCheckHooksOf(options);
+        return checks.Hooks.Count == 0 ? checks : checks.RefusingLookupsBesideTunnelOf(ExtensionConnectionHooksOf(options, connectionActivators));
     }
 
     /// <summary>Gives the engine's <c>extensionResolver</c> for an option group's resolver hook.</summary>
@@ -1178,6 +1195,7 @@ internal static class CurlComposition
     {
         ConnectionHooks connectionHooks = ExtensionConnectionHooksOf(options, extensionConnectionHookActivators);
         CertificateCheckHooks certificateCheckHooks = ExtensionCertificateCheckHooksOf(options, extensionCertificateCheckHookActivators);
+        certificateCheckHooks.LookUpThroughTunnelOf(connectionHooks, connector, tlsProvider, datagramConnector);
         return new(
             new ProtocolDispatcher(CreateProtocolHandlers(connector, datagramConnector, tlsProvider, new SystemDnsResolver(), cookies?.HandlerStore, securityContexts, EasyOptionsFromCommandLine.ProxyAuthSchemesOf(options), NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), signingClock, diagnosticLog: diagnosticLog, extensionTransferHooks: ExtensionHandlerHooksOf(options, extensionTransferHookActivators, extensionSchemeHookActivators, ExtensionRequestConnectorOf(connector, tlsProvider, connectionHooks, certificateCheckHooks), new TcpConnectionListener(), standardInput, hookStandardError, proxySelector), extensionConnector: ExtensionConnectorOf(connectionHooks, tlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks))),
             [],

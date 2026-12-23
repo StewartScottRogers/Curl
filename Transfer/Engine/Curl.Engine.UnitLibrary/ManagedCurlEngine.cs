@@ -293,6 +293,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
         EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector }, extensionHooksFor);
         CurlTransports transports = CreateTransports(options, shared, hooks);
         IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
+        hooks.LendTunnelToCertificateChecks?.Invoke(connector, transports.ConnectionHookTlsProvider, transports.UdpDatagramConnector);
         hooksConnector.Bind(EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, OverTls(hooks.ExtensionRequestConnectorOver, transports.ConnectionHookTlsProvider)), hooks.CertificateCheckingConnectorOver));
         return new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
             connector,
@@ -462,7 +463,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
         EngineToolOptions tool = new(Parallel: options.Http.PipeWait, ParallelImmediate: false, SslSessionsFile: null, MaxTime: options.Transfer.Timeout > TimeSpan.Zero ? options.Transfer.Timeout : null, TracesTransfer: options.Behaviour.Verbose);
         EngineExtensionHooks extensionHooks = hooks ?? EngineExtensionHooks.None;
         EasyTlsOptions tls = extensionHooks.CertificateCheckOptions.Count == 0 ? options.Tls : options.Tls with { ResumesOnlyFtpControlSession = true };
-        return EngineComposition.CreateTransports(tool, options.Network, tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: shared.DiagnosticLog, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(HookedResolverOf(extensionHooks, resolver), options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, extensionDatagramConnector: extensionHooks.DatagramConnectorOver, keptDohResolver: shared.DohResolver, extensionCertificateConnector: extensionHooks.CertificateCheckingConnectorOver, certificateCheckOptions: extensionHooks.CertificateCheckOptions, extensionConnection: extensionHooks.ConnectionIdentity);
+        return EngineComposition.CreateTransports(tool, options.Network, tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: shared.DiagnosticLog, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(HookedResolverOf(extensionHooks, resolver), options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, extensionDatagramConnector: extensionHooks.DatagramConnectorOver, keptDohResolver: shared.DohResolver, extensionCertificateConnector: extensionHooks.ResolverCertificateCheckingConnectorOver, certificateCheckOptions: extensionHooks.CertificateCheckOptions, extensionConnection: extensionHooks.ConnectionIdentity);
     }
 
     /// <summary>The resolver a transfer's connectors look names up through: the resolver hook's over curl's, or curl's without one (ADR-1012).</summary>

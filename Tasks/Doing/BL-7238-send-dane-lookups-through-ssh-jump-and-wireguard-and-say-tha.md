@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary/DaneExtension.cs, Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary/EncryptedDnsExtension.cs]
+touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary/, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/, Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary/EncryptedDnsExtension.cs, Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/ObliviousDohExtension.cs, Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpExtension.cs, Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/WireGuardExtension.cs, Extended/Features/QuicMigration/Curl.Extension.QuicMigration.UnitLibrary/QuicMigrationConnectionHook.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineExtensionHooks.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Hosts/Curl/Curl.Console/CurlComposition.cs]
 requirement: none
 created: 2026-12-23
 completed:

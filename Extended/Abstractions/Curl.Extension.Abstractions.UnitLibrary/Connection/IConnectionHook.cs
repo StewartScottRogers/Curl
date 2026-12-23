@@ -18,6 +18,13 @@ public interface IConnectionHook
     /// </summary>
     bool ReachesOneEndpointOnly => false;
 
+    /// <summary>
+    /// Gets a value indicating whether the hook carries the transfer past curl's own network path to any host, as a tunnel
+    /// does. Every lookup a certificate check makes then goes through it too, or is refused (ADR-1828). It is so unless the
+    /// hook says otherwise: one that keeps curl's stream connector has no other path to protect.
+    /// </summary>
+    bool OpensTunnel => !ReachesOneEndpointOnly;
+
     /// <summary>Gives the connector a transfer's stream connections open through.</summary>
     /// <param name="curlConnector">The connector curl would use, for a hook that reaches its transport through it.</param>
     /// <returns>The extension's connector.</returns>
