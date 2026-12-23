@@ -39,7 +39,7 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     /// stream - the server reset it (CGR-140, BL-5997) - so its connection stays open for the
     /// next transfer, as curl 8.18.0 with nghttp2 and ngtcp2 leaves a multiplexed connection
     /// intact after one stream fails, or a held HTTP/2 body sent after the response had ended
-    /// the stream (BL-5972).
+    /// the stream (BL-5972), or SSPI refused a Digest challenge before the retry was sent (BL-7147).
     /// </summary>
     internal bool LeavesConnectionIntact { get; init; }
 

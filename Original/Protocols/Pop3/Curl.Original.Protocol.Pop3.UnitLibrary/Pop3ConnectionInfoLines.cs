@@ -1,4 +1,5 @@
 using System.Globalization;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Pop3;
 
@@ -17,7 +18,7 @@ internal static class Pop3ConnectionInfoLines
     /// <param name="port">The port the connection was opened to.</param>
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:18110 left intact</c>.</returns>
     internal static string LeftIntact(long connectionNumber, string host, int port) =>
-        string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {host}:{port} left intact");
+        ConnectionLeftIntactLine.Format(connectionNumber, host, port);
 
     /// <summary>
     /// Formats the line for a transfer that failed once the session was logged in.

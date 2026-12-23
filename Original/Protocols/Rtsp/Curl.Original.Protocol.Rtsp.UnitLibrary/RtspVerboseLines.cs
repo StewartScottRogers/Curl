@@ -49,7 +49,7 @@ internal static class RtspVerboseLines
     /// <param name="port">The port the connection was opened to.</param>
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:554 left intact</c>.</returns>
     internal static string LeftIntact(long connectionNumber, string host, int port) =>
-        string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {host}:{port} left intact");
+        ConnectionLeftIntactLine.Format(connectionNumber, host, port);
 
     /// <summary>
     /// Reports the head of a <c>401</c> the request is sent again on the same connection to answer, as curl 8.23.0 does

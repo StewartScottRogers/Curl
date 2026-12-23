@@ -31,10 +31,10 @@ public sealed partial class HttpProtocolHandler
             return restarted.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
-        if (await RetryProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorization)
+        if (await RetryWithProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorized)
         {
             string? rewindFailure = RewindForResend(plan, upload);
-            return plan.WithProxyAuthorization(proxyAuthorization, KeptAuthorizationForProxyRetry(plan)).DowngradedAfter(head).FailingUploadRewind(rewindFailure);
+            return proxyAuthorized.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryWithAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } authorized)

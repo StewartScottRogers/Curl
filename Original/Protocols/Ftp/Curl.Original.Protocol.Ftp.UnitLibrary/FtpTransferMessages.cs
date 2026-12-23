@@ -551,7 +551,7 @@ internal static class FtpTransferMessages
     /// <param name="port">The control connection's port.</param>
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:21 left intact</c>.</returns>
     internal static string ConnectionLeftIntact(long connectionNumber, string host, int port) =>
-        Format($"Connection #{connectionNumber} to host {host}:{port} left intact");
+        ConnectionLeftIntactLine.Format(connectionNumber, host, port);
 
     /// <summary>The <c>-v</c> line after <see cref="PartialDownloadClosing" /> (BL-931).</summary>
     /// <param name="connectionNumber">The control connection's number.</param>

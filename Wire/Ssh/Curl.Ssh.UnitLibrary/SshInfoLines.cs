@@ -1,4 +1,5 @@
 using System.Globalization;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Ssh;
 
@@ -242,7 +243,7 @@ internal static class SshInfoLines
     /// <param name="port">The connection's port.</param>
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:22 left intact</c>.</returns>
     internal static string ConnectionLeftIntact(long connectionNumber, string host, int port) =>
-        string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {host}:{port} left intact");
+        ConnectionLeftIntactLine.Format(connectionNumber, host, port);
 
     /// <summary>The line after a failure before the connection was set up, or while the transfer's bytes were moving.</summary>
     /// <param name="connectionNumber">The connection's number.</param>
