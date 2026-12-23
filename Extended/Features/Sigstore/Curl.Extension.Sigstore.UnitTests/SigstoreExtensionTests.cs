@@ -74,6 +74,7 @@ public sealed class SigstoreExtensionTests
         StringAssert.Contains(ExtensionListing.Markdown(_ => null), SigstoreExtension.Description.Summary);
         StringAssert.Contains(ExtensionListing.Markdown(_ => null), "a Merkle inclusion proof that leads to the root hash of a checkpoint signed by a trusted log");
         StringAssert.Contains(ExtensionListing.Markdown(_ => null), "a signed certificate timestamp by a trusted certificate transparency log");
+        StringAssert.Contains(ExtensionListing.Markdown(_ => null), "every RFC 3161 timestamp must verify when the trusted root lists a timestamp authority");
         StringAssert.Contains(ExtensionListing.Markdown(_ => null), "a DSSE envelope whose in-toto statement names the download's digest");
         StringAssert.Contains(ExtensionListing.Markdown(_ => null), "--sigstore-identity");
         StringAssert.Contains(ExtensionListing.Markdown(_ => null), "--sigstore-trusted-root");

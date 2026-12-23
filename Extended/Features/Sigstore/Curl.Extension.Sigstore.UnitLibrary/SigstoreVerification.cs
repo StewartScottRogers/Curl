@@ -24,9 +24,9 @@ internal static class SigstoreVerification
     /// <returns>Why the artifact fails, or <see langword="null" /> when it verifies.</returns>
     public static string? FailureOf(ReadOnlySpan<byte> artifact, SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot, string identity, string? issuer)
     {
-        if (ContentFailureOf(bundle, artifact) is { } contentFailure)
+        if ((ContentFailureOf(bundle, artifact) ?? TimestampFailureOf(bundle, trustedRoot)) is { } failure)
         {
-            return contentFailure;
+            return failure;
         }
 
         var signingTimes = AuthenticatedTimesOf(bundle, trustedRoot);
@@ -50,6 +50,13 @@ internal static class SigstoreVerification
         bundle.Certificates.Any(IsRoot)
             ? "the bundle contains a root certificate, which the Sigstore bundle format forbids"
             : bundle.Content.MismatchWith(artifact);
+
+    // Sigstore client specification 4.2.1: a verifier that uses timestamps aborts when one does not verify, whatever else dates
+    // the signature. A trusted root without an authority, such as the built-in one, does not use them (ADR-1771).
+    private static string? TimestampFailureOf(SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot) =>
+        trustedRoot.TimestampAuthorities.Count > 0 && bundle.TimestampResponses.Any(response => TimestampToken.AuthenticatedTimeOf(response, bundle.Signature, trustedRoot.TimestampAuthorities) is null)
+            ? "the bundle's RFC 3161 timestamp is not one a trusted authority made over its signature"
+            : null;
 
     // A certificate that cannot be read is no root; the signing one then fails on its chain, and the others are never used.
     private static bool IsRoot(byte[] der)

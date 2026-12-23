@@ -18,6 +18,9 @@ public sealed class GenuineBundleTests
     private static readonly byte[] Artifact = Encoding.ASCII.GetBytes(
         "DO NOT MODIFY ME!\n\nthis is \"a.txt\", a sample input for sigstore-conformance's test suite.\n\nDO NOT MODIFY ME!\n");
 
+    private static readonly byte[] IntotoSubject = Encoding.ASCII.GetBytes(
+        "DO NOT MODIFY ME!\n\nthis is \"d.txt\", a sample input for sigstore-conformance's test suite.\n\nDO NOT MODIFY ME!\n");
+
     [TestMethod]
     [DataRow("happy-path-v0.1")]
     [DataRow("happy-path-v0.2")]
@@ -81,7 +84,7 @@ public sealed class GenuineBundleTests
     }
 
     [TestMethod]
-    [DataRow("rekor2-timestamp-payload-mismatch_fail", "does not prove when it was signed")]
+    [DataRow("rekor2-timestamp-payload-mismatch_fail", "RFC 3161 timestamp is not one a trusted authority made")]
     [DataRow("rekor2-timestamp-with-incorrect-time_fail", "chain")]
     public void FailureOf_ARekorV2BundleWithTheWrongTimestamp_Fails(string name, string reason)
     {
@@ -130,13 +133,20 @@ public sealed class GenuineBundleTests
     [TestMethod]
     public void FailureOf_ADsseBundleLoggedAsAnIntotoEntry_VerifiesOnlyForItsSubject()
     {
-        var subject = Encoding.ASCII.GetBytes("DO NOT MODIFY ME!\n\nthis is \"d.txt\", a sample input for sigstore-conformance's test suite.\n\nDO NOT MODIFY ME!\n");
         var bundle = SigstoreBundle.Parse(Sample("intoto-with-custom-trust-root"))!;
 
-        Assert.IsNull(SigstoreVerification.FailureOf(subject, bundle, TrustedRoot("intoto-trusted-root"), Workflow, WorkflowIssuer));
+        Assert.IsNull(SigstoreVerification.FailureOf(IntotoSubject, bundle, TrustedRoot("intoto-trusted-root"), Workflow, WorkflowIssuer));
         Assert.AreEqual(
             "the bundle's in-toto statement does not name the download's SHA-2 digest",
             SigstoreVerification.FailureOf(Artifact, bundle, TrustedRoot("intoto-trusted-root"), Workflow, WorkflowIssuer));
+    }
+
+    [TestMethod]
+    public void FailureOf_ATimestampOutsideTheCertificatesLifetimeBesideASignedEntryTimestampInIt_Fails()
+    {
+        Assert.AreEqual(
+            "the bundle's certificate does not chain to a trusted Fulcio root for code signing when it was signed",
+            SigstoreVerification.FailureOf(IntotoSubject, SigstoreBundle.Parse(Sample("intoto-tsa-timestamp-outside-cert-validity_fail"))!, TrustedRoot("intoto-trusted-root"), Workflow, WorkflowIssuer));
     }
 
     [TestMethod]

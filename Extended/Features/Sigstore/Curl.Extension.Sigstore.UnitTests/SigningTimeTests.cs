@@ -140,6 +140,23 @@ public sealed class SigningTimeTests
     }
 
     [TestMethod]
+    public void FailureOf_ATimestampThatDoesNotVerifyBesideASignedEntryTimestamp_FailsWhenTheTrustedRootListsAnAuthority_SigstoreClientSpec4_2_1()
+    {
+        const string unverified = "the bundle's RFC 3161 timestamp is not one a trusted authority made over its signature";
+        using TimestampAuthorityFixture unknown = new();
+        using var certificate = fulcio.Issue(signer);
+        var bundle = Bundle(certificate);
+        var trusted = fulcio.TrustedRoot with { TimestampAuthorities = [authority.Trusted] };
+        var good = authority.Respond(bundle.Signature);
+
+        Assert.IsNull(Failure(bundle with { TimestampResponses = [good] }, trusted));
+        Assert.AreEqual(unverified, Failure(bundle with { TimestampResponses = [unknown.Respond(bundle.Signature, new() { WithCertificates = true })] }, trusted), "an unknown authority");
+        Assert.AreEqual(unverified, Failure(bundle with { TimestampResponses = [good, authority.Respond([1])] }, trusted), "over another signature, after a good one");
+        Assert.AreEqual(unverified, Failure(bundle with { TimestampResponses = [[1, 2, 3]] }, trusted), "no timestamp at all");
+        Assert.IsNull(Failure(bundle with { TimestampResponses = [unknown.Respond(bundle.Signature)] }), "a trusted root without an authority uses no timestamps");
+    }
+
+    [TestMethod]
     public void FailureOf_OneAuthenticatedTimeOutsideTheCertificatesLifetime_FailsWhateverTheOther()
     {
         using var certificate = fulcio.Issue(signer);

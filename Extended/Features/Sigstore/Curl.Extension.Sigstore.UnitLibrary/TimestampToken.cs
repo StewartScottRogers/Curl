@@ -101,28 +101,12 @@ internal sealed class TimestampToken
     // The authority may leave its certificates out of the token; the trusted root's chain then holds the signer's.
     private bool IsSignedByOneOf(IReadOnlyList<TrustedCertificateAuthority> authorities) =>
         certificates.Concat(authorities.SelectMany(authority => authority.Certificates)).FirstOrDefault(IsNamedSigner) is { } signer
-        && MayTimestamp(signer)
-        && SignatureVerifies(signer)
+        && TrustedCertificateAuthority.Allows(signer, TimeStampingOid) // RFC 3161 section 2.3. A chain alone would also allow a certificate without any usage.
+        && CertificateKeySignature.Verifies(signer, signedAttributes, signature, digestAlgorithm)
         && authorities.Any(authority => authority.Issued(signer, generatedAt, TimeStampingOid));
 
     private bool IsNamedSigner(X509Certificate2 certificate) =>
         CryptographicOperations.HashData(signerHashAlgorithm, certificate.RawData).AsSpan().SequenceEqual(signerHash);
-
-    // RFC 3161 section 2.3: the usage must be there. A chain alone would also allow a certificate without any.
-    private static bool MayTimestamp(X509Certificate2 certificate) =>
-        certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(usages => usages.EnhancedKeyUsages[TimeStampingOid] is not null);
-
-    private bool SignatureVerifies(X509Certificate2 signer)
-    {
-        using var ecdsa = signer.GetECDsaPublicKey();
-        if (ecdsa is not null)
-        {
-            return ecdsa.VerifyData(signedAttributes, signature, digestAlgorithm, DSASignatureFormat.Rfc3279DerSequence);
-        }
-
-        using var rsa = signer.GetRSAPublicKey();
-        return rsa is not null && rsa.VerifyData(signedAttributes, signature, digestAlgorithm, RSASignaturePadding.Pkcs1);
-    }
 
     private void ReadCertificatesAndCrls(AsnReader signedData)
     {
