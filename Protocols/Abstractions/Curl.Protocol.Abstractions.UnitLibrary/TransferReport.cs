@@ -19,6 +19,13 @@ public sealed record TransferReport
     public int ResponseCode { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether an HTTP server answered a transfer whose URL is neither http:// nor https://, as the
+    /// storage and registry extensions' are, so <see cref="ResponseCode" /> is an HTTP status there too, which
+    /// <c>--retry</c> then reads as it does for http:// (EXT-285); <see langword="false" /> for every scheme of curl's own.
+    /// </summary>
+    public bool AnsweredOverHttp { get; init; }
+
+    /// <summary>
     /// Gets the status code of the proxy's reply to the CONNECT that opened a tunnel,
     /// copied from <see cref="ConnectResult.ProxyConnectResponseCode" />, the source of
     /// <c>%{http_connect}</c>; <c>0</c> when there was no CONNECT.
