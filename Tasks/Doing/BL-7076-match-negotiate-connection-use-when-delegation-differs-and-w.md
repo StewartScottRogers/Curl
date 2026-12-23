@@ -32,3 +32,4 @@ Measured on Linux while fixing BL-6976 (ADR-1677): curl opens a new connection w
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: b545a866 eaa99b3e c271975f efc6e1b7.
