@@ -1,0 +1,32 @@
+---
+id: BL-7224
+title: Count num_headers on a refused HTTP/2 103 content-length as curl does
+priority: Low
+assignee: Claude
+pipeline: direct
+depends-on: []
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7224 — Count num_headers on a refused HTTP/2 103 content-length as curl does
+
+## Goal
+
+`%{num_headers}` matches curl 8.24.0 when an HTTP/2 `103` head is refused for carrying `content-length`.
+
+## Context
+
+Found during BL-7048 (ADR-1779). Measured with `Record-CurlExchange.ps1 -Http2Origin prior-knowledge -Http2Frames "H :status: 103|content-length: 9","H! :status: 200"` (and `content-length: 0`), `-w "%{response_code} ... %{num_headers}"`: curl 8.24.0 reported `num_headers` 0 and `curl.exe` 1, the other counters equal. Measured with a `curl.exe` built before BL-7048's last edits, so confirm it first.
+
+## Acceptance criteria
+
+- [ ] The two cases above give the same `%{num_headers}` through `curl.exe` as curl 8.24.0.
+- [ ] A focused unit test in `Curl.Original.Protocol.Http.UnitTests`, seen to fail first.
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.
