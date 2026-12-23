@@ -143,7 +143,7 @@ internal sealed partial class ServerCertificateVerification
 
     // A --capath that is empty, malformed, missing, not a directory or cannot be listed adds
     // nothing, as in curl's OpenSSL build (GF-0097).
-    private static string[] ListFilesOrNothing(string directory)
+    internal static string[] ListFilesOrNothing(string directory)
     {
         try
         {

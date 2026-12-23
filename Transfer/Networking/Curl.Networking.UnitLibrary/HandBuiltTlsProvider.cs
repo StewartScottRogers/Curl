@@ -355,7 +355,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, offeredApplicationProtocols, cancellationToken).ConfigureAwait(false);
         }
 
-        var (peerKey, session, tls12Session, sessionChain) = SessionsToOffer(plaintext, targetHost, sessionSource);
+        var (peerKey, session, tls12Session, sessionChain) = SessionsToOffer(verification, plaintext, targetHost, sessionSource);
         messageTrace?.ReportAlpnOffer();
         ReportReusedSession(events, session, tls12Session);
         prepared = prepared with { Settings = prepared.Settings with { ResumptionSession = session, Tls12ResumptionSession = tls12Session, HandshakeMessageObserver = ObserverOf(messageTrace) } };
@@ -697,11 +697,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // its newest TLS 1.3 ticket, else the cache's session for the source's (or this) peer; and the
     // chain the session source's server proved itself with, none for a session from the cache.
     private (string? PeerKey, TlsSessionRecord? Session, Tls12Session? Tls12Session, IReadOnlyList<ReadOnlyMemory<byte>> Chain) SessionsToOffer(
+        ServerCertificateVerification verification,
         IConnection plaintext,
         string targetHost,
         IConnection? sessionSource)
     {
-        var peerKey = SessionPeerKey(targetHost, (sessionSource ?? plaintext).RemoteEndPoint);
+        var peerKey = SessionPeerKey(verification, targetHost, (sessionSource ?? plaintext).RemoteEndPoint);
         if (SessionSourceOf(plaintext, targetHost, sessionSource) is { } source)
         {
             if (source.Stream is Tls12ClientStream tls12)
@@ -883,11 +884,40 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The connection's peer key in the run's session cache, or null when there is no cache or,
     // under --no-sessionid or ResumesOnlyFtpControlSession, sessions are neither offered from it nor kept (BL-713, ADR-1690).
-    private string? SessionPeerKey(string targetHost, EndPoint? remoteEndPoint) =>
-        _sessions is null || _options.NoSessionId || _options.ResumesOnlyFtpControlSession ? null : TlsSessionCache.PeerKey(targetHost, PortOf(remoteEndPoint), _options);
+    private string? SessionPeerKey(ServerCertificateVerification verification, string targetHost, EndPoint? remoteEndPoint) =>
+        _sessions is null || _options.NoSessionId || _options.ResumesOnlyFtpControlSession ? null : TlsSessionCache.PeerKey(targetHost, PortOf(remoteEndPoint), _options with { CaCertificateFile = verification.CaCertificateFile });
 
     // The session the ClientHello offers to resume: taken out of the cache, as curl takes a TLS 1.3 one.
-    private TlsSessionRecord? OfferedSession(string? peerKey) => peerKey is null ? null : _sessions!.Take(peerKey);
+    // One whose server certificate is out of its dates is dropped unless -k: only a full handshake refuses it (ADR-1801).
+    private TlsSessionRecord? OfferedSession(string? peerKey) =>
+        peerKey is not null && _sessions!.Take(peerKey) is { } session && (_options.Insecure || ServerCertificateIsInDate(session, _timeProvider.GetUtcNow()))
+            ? session
+            : null;
+
+    /// <summary>
+    /// Returns whether the certificate the session's server proved itself with is within its dates at
+    /// <paramref name="now" />; not when the session holds none or one that does not parse.
+    /// </summary>
+    /// <param name="session">The session.</param>
+    /// <param name="now">The time the session would be offered.</param>
+    /// <returns><see langword="true" /> when the certificate is in date.</returns>
+    internal static bool ServerCertificateIsInDate(TlsSessionRecord session, DateTimeOffset now)
+    {
+        if (session.PeerCertificate is not { } der)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var certificate = X509CertificateLoader.LoadCertificate(der);
+            return certificate.NotBefore.ToUniversalTime() <= now.UtcDateTime && now.UtcDateTime <= certificate.NotAfter.ToUniversalTime();
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
 
     // Keeps the session tickets the connection receives, read when the cache is saved.
     private void KeepReceivedSessions(string? peerKey, Stream stream)

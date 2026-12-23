@@ -26,44 +26,17 @@ internal sealed class SslStreamSessionPartitions
     /// <summary>
     /// Returns whether a handshake to <paramref name="targetHost" /> with <paramref name="options" />
     /// may resume a session: when no handshake to that host came before it, or the first one had
-    /// the same <see cref="VerificationKey" />.
+    /// the same <see cref="TlsSessionVerificationKey" />.
     /// </summary>
     /// <param name="targetHost">The host the handshake is made to.</param>
     /// <param name="options">The handshake's TLS options.</param>
     /// <returns><see langword="true" /> to allow resumption.</returns>
     internal bool MayResume(string targetHost, TlsClientOptions options)
     {
-        var key = VerificationKey(options);
+        var key = TlsSessionVerificationKey.Of(options);
         lock (_gate)
         {
             return _ownerByHost.TryAdd(targetHost, key) || _ownerByHost[targetHost] == key;
         }
     }
-
-    /// <summary>
-    /// Returns the settings curl's session cache tells peers apart by that decide how the peer is
-    /// verified or who the client is: <c>-k</c>, <c>--cert-status</c>, the CA file, blob and
-    /// directory, <c>--pinnedpubkey</c> and the client certificate and key.
-    /// </summary>
-    /// <param name="options">The handshake's TLS options.</param>
-    /// <returns>The key, equal for two option sets exactly when those settings are.</returns>
-    internal static string VerificationKey(TlsClientOptions options) => string.Join(
-        '\n',
-        options.Insecure,
-        options.ChecksHostNameWhenInsecure,
-        options.RequireCertificateStatus,
-        FullPath(options.CaCertificateFile),
-        options.CaCertificateBlob is { } blob ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(blob.Span)) : string.Empty,
-        FullPath(options.CaCertificateDirectory),
-        options.PinnedPublicKey,
-        FullPath(options.ClientCertificate),
-        FullPath(options.PrivateKey),
-        BlobDigest(options.ClientCertificateBlob),
-        BlobDigest(options.PrivateKeyBlob));
-
-    private static string BlobDigest(ReadOnlyMemory<byte>? blob) =>
-        blob is { } bytes ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes.Span)) : string.Empty;
-
-    private static string FullPath(string? path) =>
-        string.IsNullOrEmpty(path) ? string.Empty : Path.GetFullPath(path);
 }

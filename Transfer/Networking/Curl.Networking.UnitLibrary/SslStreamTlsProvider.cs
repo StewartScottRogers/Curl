@@ -532,7 +532,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             TargetHost = ServerNameIndication(targetHost),
             EnabledSslProtocols = _offeredProtocols,
-            AllowTlsResume = SessionPartitions.MayResume(targetHost, _options),
+            AllowTlsResume = SessionPartitions.MayResume(targetHost, _options with { CaCertificateFile = verification.CaCertificateFile }),
             CertificateChainPolicy = chainPolicy,
             LocalCertificateSelectionCallback = (sender, host, local, remote, issuers) =>
             {

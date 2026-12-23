@@ -159,7 +159,11 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     // The options' own roots, or else the built-in bundle that stands in for an emptied system store.
     private bool HasCaCertificates => NamesItsOwnRoots || DefaultCaBundleFile is not null;
 
-    private string? CaCertificateFile => options.CaCertificateFile ?? DefaultCaBundleFile;
+    /// <summary>
+    /// The CA file the chain is verified against, <c>--cacert</c>'s or else <see cref="DefaultCaBundleFile" />, or
+    /// <see langword="null" /> for the system store.
+    /// </summary>
+    internal string? CaCertificateFile => options.CaCertificateFile ?? DefaultCaBundleFile;
 
     /// <summary>
     /// Reads the roots the chain may lead to. The chain policy replaces the system store,
