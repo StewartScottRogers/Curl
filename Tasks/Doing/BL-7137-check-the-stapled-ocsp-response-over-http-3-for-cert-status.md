@@ -38,3 +38,4 @@ Not measured: a staple that is present, good, revoked or malformed.
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 76baee8b 1f615abd c271975f.
