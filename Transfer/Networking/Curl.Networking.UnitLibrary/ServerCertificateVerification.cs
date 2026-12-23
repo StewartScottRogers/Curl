@@ -380,7 +380,30 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         };
         (observed, var refusal) = Refusal(observed, anchoredErrors, chain, targetHost, revocationLists, stapled, anchorsBesideSystemStore, reasonChain);
         var (judged, failure) = WithPinnedPublicKey(observed, refusal, peerCertificates);
-        return (judged, failure is { } refused ? AsRefusedInHandshake(refused) : null);
+        return WithSignatureFailureAsConnectError(judged, failure is { } refused ? AsRefusedInHandshake(refused) : null, reasonChain ?? chain);
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the handshake judged runs over QUIC, where a wrong signature keeps its verify
+    /// result: curl's connect error for it was measured over TCP only (BL-7223, ADR-1817).
+    /// </summary>
+    internal bool IsOverQuic { get; init; }
+
+    private const string SignatureFailureRefusal = OpenSslHandshakeVerifyFailurePrefix + "certificate signature failure";
+
+    // curl 8.24.0 on OpenSSL 4.1.1 reports a wrong signature as the handshake's own error, exit 35 with verify result 1,
+    // not as the verify result's exit 60 (BL-7223, ADR-1817). Only a chain that was built can have been refused for one.
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) WithSignatureFailureAsConnectError(
+        PeerVerification observed,
+        (CurlExitCode ExitCode, string Message)? failure,
+        X509Chain? chain)
+    {
+        if (IsOverQuic || failure?.Message != SignatureFailureRefusal)
+        {
+            return (observed, failure);
+        }
+
+        return (observed with { VerifyResult = OpenSslVerifyResult.Unspecified }, (CurlExitCode.SslConnectError, OpenSslSignatureFailure.MessageOf(chain!)));
     }
 
     private const string OpenSslVerifyResultRefusalPrefix = "SSL certificate OpenSSL verify result: ";
@@ -405,12 +428,13 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// <summary>
     /// Whether <paramref name="message" /> is the refusal of a chain OpenSSL verified inside the handshake:
     /// <c>SSL certificate problem: &lt;reason&gt;</c>, which <c>ossl_connect_step2</c> words from
-    /// <c>SSL_get_verify_result</c> when <c>SSL_connect</c> fails with <c>certificate verify failed</c>.
+    /// <c>SSL_get_verify_result</c> when <c>SSL_connect</c> fails with <c>certificate verify failed</c>, or a wrong
+    /// signature's <see cref="OpenSslSignatureFailure">connect error</see>.
     /// </summary>
     /// <param name="message">A refusal's message.</param>
     /// <returns><see langword="true" /> for a refusal made inside the handshake.</returns>
     internal static bool IsRefusedInHandshake(string message) =>
-        message.StartsWith(OpenSslHandshakeVerifyFailurePrefix, StringComparison.Ordinal);
+        message.StartsWith(OpenSslHandshakeVerifyFailurePrefix, StringComparison.Ordinal) || OpenSslSignatureFailure.Is(message);
 
     /// <summary>
     /// Returns <paramref name="failed" /> carrying <paramref name="peerCertificates" /> when curl's OpenSSL build

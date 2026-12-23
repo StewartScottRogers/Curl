@@ -188,7 +188,9 @@ internal sealed class HandBuiltCertificateVerifier(
     {
         if (ServerCertificateVerification.IsRefusedInHandshake(rejected.Message))
         {
-            AlertRefusingChainInHandshake = OpenSslVerifyAlert.Of(Observed.VerifyResult);
+            AlertRefusingChainInHandshake = OpenSslSignatureFailure.Is(rejected.Message)
+                ? TlsAlertDescription.DecryptError
+                : OpenSslVerifyAlert.Of(Observed.VerifyResult);
             return ServerCertificateVerdict.Rejected(rejected, AlertRefusingChainInHandshake.Value);
         }
 
