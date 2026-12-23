@@ -450,7 +450,7 @@ public sealed partial class HttpProtocolHandlerTests
         return FramesAfterPreface(written[requestEnd..]);
     }
 
-    private static TransferContext UpgradeContext(string url, Stream output, Stream? headerOutput, ITransferEvents events) =>
+    private static TransferContext UpgradeContext(string url, Stream output, Stream? headerOutput, ITransferEvents events, bool noBody = false) =>
         new()
         {
             Url = CurlUrl.Parse(url),
@@ -458,5 +458,6 @@ public sealed partial class HttpProtocolHandlerTests
             HeaderOutput = headerOutput,
             Events = events,
             Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2, UserAgent = MeasuredUserAgent },
+            NoBody = noBody,
         };
 }

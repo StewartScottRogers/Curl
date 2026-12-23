@@ -76,6 +76,9 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// </summary>
     internal IReadOnlyList<KeyValuePair<string, string>> StreamTrailers { get; set; } = [];
 
+    /// <summary>Gets or sets how many bytes <see cref="StreamTrailers" /> took as lines, which <c>%{size_header}</c> counts (STD-570).</summary>
+    internal int StreamTrailerByteCount { get; set; }
+
     /// <summary>
     /// Gets or sets how many response headers the transfer has stored before a chunked body's
     /// trailers, which leave the trailers what is left of
@@ -819,6 +822,9 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             return 0;
         }
 
+        // curl counts bytes when they arrive, so a write --limit-rate holds until -m passes is already in
+        // the message's count (STD-571); decoded bytes are known only once written.
+        ReportReceived(bytes.Length, pieceSize, !CountsDecodedBytes);
         try
         {
             deliveredBefore = contentDecoder?.TransferDecodedBytes ?? 0;
@@ -840,11 +846,19 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         }
 
         BytesWritten += DownloadedBy(deliveredBefore, bytes.Length);
-        if (pieceSize == WholeWrite)
-        {
-            Progress.ReportDownloaded(BytesWritten, ExpectedLength);
-        }
-
+        ReportReceived(0, pieceSize, CountsDecodedBytes);
         return bytes.Length;
+    }
+
+    /// <summary>
+    /// Reports <see cref="BytesWritten" /> and <paramref name="aboutToWrite" /> bytes about to be written as downloaded,
+    /// for a whole write when <paramref name="isDue" />; a write in smaller pieces is reported by its caller.
+    /// </summary>
+    private void ReportReceived(int aboutToWrite, int pieceSize, bool isDue)
+    {
+        if (isDue && pieceSize == WholeWrite)
+        {
+            Progress.ReportDownloaded(BytesWritten + aboutToWrite, ExpectedLength);
+        }
     }
 }

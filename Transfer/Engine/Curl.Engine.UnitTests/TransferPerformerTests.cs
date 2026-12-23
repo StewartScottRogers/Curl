@@ -145,6 +145,25 @@ public sealed partial class TransferPerformerTests
     }
 
     [TestMethod]
+    public async Task FollowWatchingSpeedAsync_PastMaxTimeAfterBytesWentOut_CountsThemAsUploaded_Std571()
+    {
+        TransferPerformer performer = new(clock, EasyErrorText);
+        EngineTransferState state = NewState();
+        MaxTimeWatchdog? watchdog = performer.StartMaxTimeWatchdog(state, new EasyTransferOptions { Timeout = TimeSpan.FromSeconds(1) }, NoDiagnosticLog.Instance);
+        TransferReport carried = new() { RequestSize = 152 };
+        StallingHandler handler = new() { CarriedReport = carried, BytesToReportSent = 65536 };
+        TransferContext context = new() { Url = CurlUrl.Parse(First), Output = Stream.Null, CancellationToken = watchdog!.Token, Progress = watchdog.WatchProgress(NoTransferProgress.Instance) };
+
+        Task<TransferResult> attempt = TransferPerformer.FollowWatchingSpeedAsync(state, Follower(handler), context, new RedirectPolicy());
+        await handler.Stalled;
+        clock.Advance(TimeSpan.FromSeconds(1));
+        TransferResult result = await attempt;
+
+        Assert.AreEqual(65536, result.Report!.UploadSize);
+        Assert.AreEqual(65688, result.Report.RequestSize);
+    }
+
+    [TestMethod]
     public async Task FollowWatchingSpeedAsync_PastMaxTimeAfterBytesCame_StampsStartTransfer_BL5843()
     {
         TransferPerformer performer = new(clock, EasyErrorText);
@@ -506,6 +525,8 @@ public sealed partial class TransferPerformerTests
 
         public long BytesToReport { get; init; }
 
+        public long BytesToReportSent { get; init; }
+
         public ValueTask TransferChainFinishedAsync(ITransferContext first, TransferResult result)
         {
             Told.Add(result);
@@ -516,6 +537,8 @@ public sealed partial class TransferPerformerTests
 
         public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
         {
+            context.Progress.ReportUploaded(BytesToReportSent, null);
+
             if (BytesToReport > 0)
             {
                 context.Progress.ReportDownloaded(BytesToReport, null);

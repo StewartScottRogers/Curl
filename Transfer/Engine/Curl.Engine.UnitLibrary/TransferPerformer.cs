@@ -230,11 +230,11 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
         }
         catch (OperationCanceledException cancelled) when (HasStoppedTheTransfer(watchdog))
         {
-            return await FinishedByWatchdogAsync(follower, context, cancelled, watchdog!.Failure).ConfigureAwait(false);
+            return await FinishedByWatchdogAsync(follower, context, cancelled, watchdog!.Failure, 0).ConfigureAwait(false);
         }
         catch (OperationCanceledException cancelled) when (HasStoppedTheTransfer(maxTimeWatchdog))
         {
-            return await FinishedByWatchdogAsync(follower, context, cancelled, maxTimeWatchdog!.Failure).ConfigureAwait(false);
+            return await FinishedByWatchdogAsync(follower, context, cancelled, maxTimeWatchdog!.Failure, maxTimeWatchdog.BytesSent).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -253,9 +253,9 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     }
 
     // A watchdog's failure with the report of the connection the cancelled transfer had made, so -w still knows its times and end points (BL-5491).
-    private static TransferResult WithReportOf(OperationCanceledException cancelled, TransferResult failure) =>
+    private static TransferResult WithReportOf(OperationCanceledException cancelled, TransferResult failure, long bytesSent) =>
         EndPointReportingProtocolHandler.ReportCarriedBy(cancelled) is { } report
-            ? failure with { Report = report with { DownloadSize = failure.BytesTransferred, Timings = WithFirstByte(report.Timings, failure.BytesTransferred) } }
+            ? failure with { Report = report with { DownloadSize = failure.BytesTransferred, UploadSize = report.UploadSize + bytesSent, RequestSize = report.RequestSize + bytesSent, Timings = WithFirstByte(report.Timings, failure.BytesTransferred) } }
             : failure;
 
     // A receive the watchdog ended after bytes came has a first byte: it was read before the transfer ended (BL-5843).
@@ -303,10 +303,10 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// tells the transfer's handler that the watchdog's exit 28 ended it, which the follower could not, as the
     /// cancellation left it before any result existed (BL-5165).
     /// </summary>
-    private static async Task<TransferResult> FinishedByWatchdogAsync(RedirectFollower follower, TransferContext context, OperationCanceledException cancelled, TransferResult failure)
+    private static async Task<TransferResult> FinishedByWatchdogAsync(RedirectFollower follower, TransferContext context, OperationCanceledException cancelled, TransferResult failure, long bytesSent)
     {
         ReportClosingLines(context.Events, cancelled, failure.ErrorMessage!);
-        TransferResult reported = WithReportOf(cancelled, failure);
+        TransferResult reported = WithReportOf(cancelled, failure, bytesSent);
         await follower.NotifyChainFinishedAsync(context, reported).ConfigureAwait(false);
         return reported;
     }

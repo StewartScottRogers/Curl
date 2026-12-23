@@ -90,6 +90,14 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+All four reproduced. Measured with curl 8.24.0 (`Record-CurlExchange.ps1`, whose `-Http2Frames` took raw bytes for this; `-Http3Frames` now keeps a value's leading space). Decisions in ADR-1779.
+
+- STD-565: the h2c-upgraded stream now takes `-I`'s "body not wanted" flag.
+- STD-569: fixed in `Http2Connection` (GOAWAY raising the last stream, SETTINGS acknowledgement with none outstanding, ENABLE_CONNECT_PROTOCOL, PRIORITY self-dependency, cut DATA frame), `Http2ResponseHead` (content-length in 1xx and trailers) and `Http2StreamConnection` (close before any body byte is 16, `-I` included, which replaces BL-5468's close-ends-the-response rule).
+- STD-570: control characters dropped over HTTP/2 and HTTP/3; outer blanks and content-length in 1xx/trailers dropped over HTTP/3; stream trailers counted in `%{size_header}`.
+- STD-571: download counted on arrival, so the `-m` message agrees with `%{size_download}`; a piece handed to a stream counts as uploaded and the engine puts it in `%{size_upload}`/`%{size_request}`. curl's own number there (its 128 KiB buffer less the head) is not reproduced.
+- Widened beyond `touches`: `Http2FrameCodec`, `Http2FramePayloadParser`, new `Http2TruncatedFrameException`, `Http2ResponseHead`, `Http2Session`, `HttpH2cUpgradeConnection`, the body reader and writer, `MaxTimeWatchdog`, `TransferPerformer`.
+
 ## Log
 
 - 2026-12-21: Created.

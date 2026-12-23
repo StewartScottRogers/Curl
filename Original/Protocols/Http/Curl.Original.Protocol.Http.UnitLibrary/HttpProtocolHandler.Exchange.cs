@@ -174,7 +174,7 @@ public sealed partial class HttpProtocolHandler
                 RemoteEndPoint = connection.RemoteEndPoint as IPEndPoint,
                 Timings = TimingsNow(),
             };
-            return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
+            return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length + body.StreamTrailerByteCount, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
         }
 
         // curl lists the certificates at a handshake, so a reused connection adds none: the transfer keeps

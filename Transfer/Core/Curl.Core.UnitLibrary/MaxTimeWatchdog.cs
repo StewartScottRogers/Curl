@@ -32,6 +32,8 @@ public sealed class MaxTimeWatchdog : IDisposable
 
     private long bytesReceived;
 
+    private long bytesSent;
+
     private long? expectedTotal;
 
     private TimeSpan elapsedWhenTimedOut;
@@ -85,6 +87,18 @@ public sealed class MaxTimeWatchdog : IDisposable
 
     /// <summary>Gets a value indicating whether <c>-m</c> passed before the watchdog was stopped.</summary>
     public bool HasTimedOut { get; private set; }
+
+    /// <summary>Gets the body bytes the attempt last reported sent, which <c>%{size_upload}</c> counts after a timeout (STD-571).</summary>
+    public long BytesSent
+    {
+        get
+        {
+            lock (gate)
+            {
+                return bytesSent;
+            }
+        }
+    }
 
     /// <summary>
     /// Gets the failure curl 8.21.0 ends a timed-out attempt with, exit 28 carrying the body bytes
@@ -252,7 +266,15 @@ public sealed class MaxTimeWatchdog : IDisposable
             inner.ReportDownloaded(bytesSoFar, expectedTotal);
         }
 
-        public void ReportUploaded(long bytesSoFar, long? expectedTotal) => inner.ReportUploaded(bytesSoFar, expectedTotal);
+        public void ReportUploaded(long bytesSoFar, long? expectedTotal)
+        {
+            lock (watchdog.gate)
+            {
+                watchdog.bytesSent = bytesSoFar;
+            }
+
+            inner.ReportUploaded(bytesSoFar, expectedTotal);
+        }
 
         public void ReportTransferDone() => inner.ReportTransferDone();
 

@@ -882,6 +882,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         }
 
         ReadOnlyMemory<byte> framed = Framed(piece, isChunked);
+        ReportPieceHandedToStream(framed.Length);
         if (EarlyResponseWatch is not { } watch)
         {
             await WriteAfterHeldHeadAsync(piece, framed, isChunked, cancellationToken).ConfigureAwait(false);
@@ -892,6 +893,18 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         }
 
         ReportPieceSent(piece, framed);
+    }
+
+    /// <summary>
+    /// Reports a piece as uploaded once it is handed to an HTTP/2 or HTTP/3 stream, whose flow control may
+    /// hold the write until <c>-m</c> passes: curl counts what it has taken from the source (STD-571).
+    /// </summary>
+    private void ReportPieceHandedToStream(int length)
+    {
+        if (ServerStoppableStream is not null)
+        {
+            Progress.ReportUploaded(BytesSent + length, expectedLength);
+        }
     }
 
     /// <summary>

@@ -510,6 +510,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
 
         if (isUpgradeSettingsDue)
         {
+            Frames.ExpectSettingsAcknowledgement();
             await incoming.WriteAsync(UpgradedStreamSettingsFrame, cancellationToken).ConfigureAwait(false);
             receiver.FrameTrace?.FrameSent(UpgradedStreamSettings);
             isUpgradeSettingsDue = false;

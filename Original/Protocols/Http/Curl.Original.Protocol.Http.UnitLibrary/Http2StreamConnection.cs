@@ -92,7 +92,10 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private bool isHeadRequest;
 
-    /// <summary>Gets or sets whether the body is not wanted, as with <c>-I</c>: the response then ends at the first DATA frame after the final head, or when the peer closes after it, while a trailer HEADERS right after the head is still read (BL-5391, BL-5468).</summary>
+    /// <summary>Whether the trailers may carry no <c>content-length</c>: the last head had one, or was a 204 (STD-569).</summary>
+    private bool forbidsTrailerContentLength;
+
+    /// <summary>Gets or sets whether the body is not wanted, as with <c>-I</c>: the response then ends at the first DATA frame after the final head, while a trailer HEADERS right after the head is still read (BL-5391, BL-5468).</summary>
     internal bool EndsAtFinalHead { get; init; }
 
     /// <summary>
@@ -887,13 +890,6 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     {
         if (session.Frames.IsClosedByPeer)
         {
-            if (EndsAtFinalHead && isFinalHeadReceived)
-            {
-                // -I wants no body: a peer that closes after the head, with no trailer, ends the response (BL-5468).
-                isResponseEnded = true;
-                return;
-            }
-
             throw Closed();
         }
     }
@@ -907,10 +903,10 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode));
 
     /// <summary>
-    /// Gives the failure for a close with the stream open: exit 18 once the final head is in, except that a GOAWAY the
-    /// peer sent before it closed, with no body byte in, is the HTTP/2 framing error curl reports (STD-437).
+    /// Gives the failure for a close with the stream open: exit 18 once a body byte is in, else the HTTP/2 framing
+    /// error, <c>-I</c> included (curl 8.24.0, STD-437, STD-569).
     /// </summary>
-    private HttpTransferException Closed() => isFinalHeadReceived && !(session.Frames.PeerGoAway is not null && bodyBytesReceived == 0)
+    private HttpTransferException Closed() => bodyBytesReceived > 0
         ? new(CurlExitCode.PartialFile, HttpTransferMessages.PartialFile)
         : new(CurlExitCode.Http2, HttpTransferMessages.Http2FramingError);
 
@@ -920,7 +916,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask ReceiveHeadersAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
-        int invalidIndex = Http2ResponseHead.IndexOfRejectedField(fields, isFinalHeadReceived);
+        int invalidIndex = Http2ResponseHead.IndexOfRejectedField(fields, isFinalHeadReceived, forbidsTrailerContentLength);
         if (invalidIndex >= 0)
         {
             await RejectInvalidFieldAsync(frame, fields, invalidIndex, cancellationToken).ConfigureAwait(false);
@@ -992,6 +988,13 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return;
         }
 
+        promisedBodyLength ??= ContentLengthOf(fields);
+        if (bodyBytesReceived != (promisedBodyLength ?? bodyBytesReceived))
+        {
+            // The body is not the length the trailers promise: the stream is reset and curl writes none of them (STD-569).
+            return;
+        }
+
         trailers.Write(Http2ResponseHead.FormatTrailers(fields));
     }
 
@@ -1038,6 +1041,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
         promisedBodyLength = PromisedBodyLengthOf(statusCode, fields);
+        forbidsTrailerContentLength = statusCode == 204 || fields.Any(field => field.Name == "content-length");
         return true;
     }
 

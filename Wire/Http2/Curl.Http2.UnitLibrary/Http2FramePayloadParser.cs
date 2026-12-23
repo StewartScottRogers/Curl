@@ -38,20 +38,24 @@ public static class Http2FramePayloadParser
         }
 
         RequireLength(frame, content.Length >= 5);
-        return new Http2HeadersPayload(content[5..], ReadPriority(frame, content.Span));
+        Http2Priority priority = ReadPriority(content.Span);
+        return priority.StreamDependency == frame.StreamId
+            ? throw new Http2ProtocolException(Http2ErrorCode.ProtocolError, $"stream {frame.StreamId} depends on itself")
+            : new Http2HeadersPayload(content[5..], priority);
     }
 
     /// <summary>
-    /// Reads a PRIORITY frame.
+    /// Reads a PRIORITY frame. One whose stream depends on itself is taken as it is: nghttp2 ignores
+    /// PRIORITY frames, and curl 8.24.0 goes on with the response (STD-569).
     /// </summary>
     /// <param name="frame">A PRIORITY frame.</param>
     /// <returns>The priority fields.</returns>
-    /// <exception cref="Http2ProtocolException">The frame is on stream 0, not five bytes long, or the stream depends on itself.</exception>
+    /// <exception cref="Http2ProtocolException">The frame is on stream 0 or not five bytes long.</exception>
     public static Http2Priority ParsePriority(Http2Frame frame)
     {
         RequireStream(frame);
         RequireLength(frame, frame.Payload.Length == 5);
-        return ReadPriority(frame, frame.Payload.Span);
+        return ReadPriority(frame.Payload.Span);
     }
 
     /// <summary>
@@ -195,16 +199,8 @@ public static class Http2FramePayloadParser
         return frame.Payload[1..^frame.Payload.Span[0]];
     }
 
-    private static Http2Priority ReadPriority(Http2Frame frame, ReadOnlySpan<byte> fields)
-    {
-        var dependency = ReadStreamId(fields);
-        if (dependency == frame.StreamId)
-        {
-            throw new Http2ProtocolException(Http2ErrorCode.ProtocolError, $"stream {frame.StreamId} depends on itself");
-        }
-
-        return new Http2Priority(dependency, (fields[0] & 0x80) != 0, fields[4] + 1);
-    }
+    private static Http2Priority ReadPriority(ReadOnlySpan<byte> fields) =>
+        new(ReadStreamId(fields), (fields[0] & 0x80) != 0, fields[4] + 1);
 
     private static int ReadStreamId(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadInt32BigEndian(bytes) & int.MaxValue;
 }

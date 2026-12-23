@@ -3807,7 +3807,7 @@ public sealed class RecorderHttp3StalledOrigin
                 foreach ($field in $content.Split('|')) {
                     $colon = $field.IndexOf(':', 1)
                     $name = [byte[]] $latin1.GetBytes($field.Substring(0, $colon))
-                    $value = [byte[]] $latin1.GetBytes($field.Substring($colon + 1).TrimStart())
+                    $value = [byte[]] $latin1.GetBytes(($field.Substring($colon + 1) -replace '^ ', ''))
                     $payload.AddRange([byte[]] @(ConvertTo-QpackInteger $name.Length 3 0x20)); $payload.AddRange($name)
                     $payload.AddRange([byte[]] @(ConvertTo-QpackInteger $value.Length 7 0)); $payload.AddRange($value)
                 }
