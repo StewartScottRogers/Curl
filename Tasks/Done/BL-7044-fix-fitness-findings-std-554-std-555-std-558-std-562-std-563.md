@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyChallenge.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ConnectTimeout.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.SocksTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Socks5Handshake.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpAuthProblemLines.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-23
 ---
 # BL-7044 — Fix fitness findings STD-554, STD-555, STD-558, STD-562, STD-563: proxy CONNECT and SOCKS failure texts, retries and auth edge cases
 
@@ -86,8 +86,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] STD-563's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -108,3 +108,4 @@ Networking 6501, Authentication 1166, Http 3362, Console 3909, 0 failed, on Wind
 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 6ee498c3 c93731a2 7979f9f2 e3219c8f c09b6814 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51358501764 passed

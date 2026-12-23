@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/Http]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7106 — Keep an Oblivious DoH answer whose server closes without close_notify
 
@@ -38,3 +38,4 @@ addresses. For `SslStreamConnection` (no check) this was only read in the code.
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 6b52ddbb faa0050a 67b50437.
+- 2026-12-23: Doing -> Done. CI run 51358501764 passed

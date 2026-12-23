@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Smb]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7083 — Say that the file is in use when an smb upload cannot open it
 
@@ -24,7 +24,7 @@ Reported by the lane that fixed BL-6990 (ADR-1694), not tested: append uploads n
 
 - [x] A test pins the exit code and message for a sharing violation, distinct from a missing file.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -34,3 +34,4 @@ Reported by the lane that fixed BL-6990 (ADR-1694), not tested: append uploads n
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: adf40afb c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51358501764 passed

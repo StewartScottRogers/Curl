@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/PrivacyPass/Curl.Extension.PrivacyPass.UnitLibrary]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7080 — Accept token type 1 from the issuer directory in --privacy-pass
 
@@ -24,7 +24,7 @@ Reported by the lane that fixed BL-6987 (ADR-1691), from reading the code: the i
 
 - [x] A test pins the result of a type 1 challenge with an issuer directory that offers a type 1 key, and with one that does not.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -34,3 +34,4 @@ Reported by the lane that fixed BL-6987 (ADR-1691), from reading the code: the i
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 05be348b c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51358501764 passed
