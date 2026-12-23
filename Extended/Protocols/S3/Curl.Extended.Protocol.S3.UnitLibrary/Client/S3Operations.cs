@@ -76,8 +76,12 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// <param name="key">The object key.</param>
     /// <param name="query">The URL's own query parameters, sent as they are (for example <c>versionId</c>).</param>
     /// <returns>Zero: a delete transfers no bytes.</returns>
-    internal Task<long> DeleteAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query) =>
-        client.ExchangeAsync("DELETE", endpoint.PathOf(bucket, key), query, null, _ => Task.FromResult(0L));
+    /// <exception cref="S3TransferException">Exit 4, before any request, when S3 defines no such query for a delete (ADR-1819).</exception>
+    internal Task<long> DeleteAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query)
+    {
+        S3WriteQueryRefusal.RefuseUnknownDeleteQuery(query);
+        return client.ExchangeAsync("DELETE", endpoint.PathOf(bucket, key), query, null, _ => Task.FromResult(0L));
+    }
 
     /// <summary>Writes, one per line, the common prefixes and then the keys of each page of the listing under <paramref name="prefix"/> (ListObjectsV2).</summary>
     /// <param name="prefix">The prefix the keys start with, empty for the whole bucket.</param>
@@ -115,9 +119,10 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// <param name="query">The URL's own query parameters, sent and signed with the PutObject, which then carries <c>Content-MD5</c> too.</param>
     /// <param name="progress">Told the bytes sent so far after each request, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
-    /// <exception cref="S3TransferException">Exit 4, before any request, when there is a query and the upload fills a part; exit 25 when it is too long for S3.</exception>
+    /// <exception cref="S3TransferException">Exit 4, before any request, when S3 defines no such query for an upload (ADR-1819), or there is a query and the upload fills a part; exit 25 when it is too long for S3.</exception>
     internal async Task<long> UploadAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query, Stream upload, ITransferProgress progress)
     {
+        S3WriteQueryRefusal.RefuseUnknownUploadQuery(query);
         string path = endpoint.PathOf(bucket, key);
         int size = upload.CanSeek ? PartSizeFor(upload.Length - upload.Position, partSize) : partSize;
         byte[] first = await ReadPartAsync(upload, size);
