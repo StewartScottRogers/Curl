@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Sigstore]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7125 — Refuse a --sigstore-bundle bundle whose RFC 3161 timestamp does not verify
 
@@ -24,7 +24,7 @@ Found in BL-7082. The Sigstore client specification section 4.2.1 says a verifie
 
 - [x] Tests refuse `intoto-tsa-timestamp-outside-cert-validity_fail` and a timestamp by an unknown authority beside a good signed entry timestamp, and accept `intoto-with-custom-trust-root` and the genuine bundles in `Samples`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -38,3 +38,4 @@ Measured with sigstore-conformance c1624868: 77 of its 80 bundles are judged rig
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: c52d00cd c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51263966395 passed on Windows, Linux and quality; macOS tests are skipped
