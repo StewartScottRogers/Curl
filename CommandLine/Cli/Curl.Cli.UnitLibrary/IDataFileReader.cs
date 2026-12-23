@@ -16,14 +16,14 @@ public interface IDataFileReader
     bool TryReadFile(string path, out byte[] contents);
 
     /// <summary>
-    /// Whether <paramref name="path"/> is a directory that curl's build for this platform opens but
-    /// cannot read: on Linux and macOS <c>fopen</c> opens a directory and only the read fails, so curl
-    /// prints no <c>Failed to open</c> line for it (<see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/>);
-    /// on Windows opening it fails (CGR-069).
+    /// Whether curl's build for this platform opens <paramref name="path"/> but cannot read it: on Linux and
+    /// macOS <c>fopen</c> opens a directory, or a file such as <c>/proc/self/mem</c>, and only the read fails,
+    /// so curl prints no <c>Failed to open</c> line for it (<see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/>);
+    /// on Windows opening a directory fails (CGR-069).
     /// </summary>
     /// <param name="path">The path as typed after <c>@</c>, possibly empty.</param>
-    /// <returns><see langword="true"/> when the file opens as a directory; the default is <see langword="false"/>.</returns>
-    bool OpensAsUnreadableDirectory(string path) => false;
+    /// <returns><see langword="true"/> when the file opens and cannot be read; the default is <see langword="false"/>.</returns>
+    bool OpensButCannotBeRead(string path) => false;
 
     /// <summary>
     /// Whether the file is longer than <see cref="int.MaxValue"/> bytes, asked from its length alone so

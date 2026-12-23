@@ -17,7 +17,8 @@ namespace Curl.Cli;
 /// <see langword="false"/> it is reported as curl's Linux and macOS builds report a failed
 /// <c>stat</c>, by its <c>strerror</c> text, file not found included.
 /// </param>
-public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<Stream> openStandardInput, Func<string, DateTime> readLastWriteTimeUtc, bool reportsWindowsErrors, Func<string, long>? readFileLength = null) : IDataFileReader
+/// <param name="openFile">Opens a file for reading, throwing as <see cref="File.OpenRead(string)"/> does; the disk's when <see langword="null"/>.</param>
+public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<Stream> openStandardInput, Func<string, DateTime> readLastWriteTimeUtc, bool reportsWindowsErrors, Func<string, long>? readFileLength = null, Func<string, Stream>? openFile = null) : IDataFileReader
 {
     private const int ErrorFileNotFound = 2;
 
@@ -36,6 +37,8 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     private static readonly Func<Stream> OpenProcessStandardInput = Console.OpenStandardInput;
 
     private static readonly Func<string, long> ReadFileLengthFromDisk = path => new FileInfo(path).Length;
+
+    private static readonly Func<string, Stream> OpenFileFromDisk = File.OpenRead;
 
     /// <summary>
     /// The reader over the disk for the operating system this process runs on:
@@ -82,7 +85,7 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     /// <param name="openReplacementStandardInput">Opens the standard input to read.</param>
     /// <returns>The reader.</returns>
     public DiskDataFileReader WithStandardInput(Func<Stream> openReplacementStandardInput) =>
-        new(readAllBytes, openReplacementStandardInput, readLastWriteTimeUtc, reportsWindowsErrors, readFileLength);
+        new(readAllBytes, openReplacementStandardInput, readLastWriteTimeUtc, reportsWindowsErrors, readFileLength, openFile);
 
     /// <inheritdoc/>
     public bool TryReadFile(string path, out byte[] contents)
@@ -101,10 +104,36 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
 
     /// <inheritdoc/>
     /// <remarks>
-    /// <see langword="false"/> for curl's Windows build, which cannot open a directory; elsewhere
-    /// <see cref="Directory.Exists(string)"/>.
+    /// <see langword="false"/> for curl's Windows build, which cannot open a directory; elsewhere a directory,
+    /// or a file that opens and whose first read fails, as <c>/proc/self/mem</c> does.
     /// </remarks>
-    public bool OpensAsUnreadableDirectory(string path) => !reportsWindowsErrors && Directory.Exists(path);
+    public bool OpensButCannotBeRead(string path) => !reportsWindowsErrors && (Directory.Exists(path) || OpensThenFailsToRead(path));
+
+    private bool OpensThenFailsToRead(string path)
+    {
+        Stream file;
+        try
+        {
+            file = (openFile ?? OpenFileFromDisk)(path);
+        }
+        catch (Exception exception) when (IsUnreadableFile(exception))
+        {
+            return false;
+        }
+
+        using (file)
+        {
+            try
+            {
+                _ = file.ReadByte();
+                return false;
+            }
+            catch (IOException)
+            {
+                return true;
+            }
+        }
+    }
 
     /// <inheritdoc/>
     /// <remarks>A file whose length cannot be looked up (missing, a directory, access denied) is not longer; reading it reports the failure.</remarks>

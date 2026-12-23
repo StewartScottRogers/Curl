@@ -12,11 +12,22 @@ internal sealed class InMemoryDataFileReader : IDataFileReader
 
     public List<string> PathsRead { get; } = [];
 
+    public HashSet<string> OpenedButUnreadablePaths { get; } = [];
+
+    public HashSet<string> LongerThanIntMaxValuePaths { get; } = [];
+
+    public bool OpensButCannotBeRead(string path) => OpenedButUnreadablePaths.Contains(path);
+
+    public bool IsLongerThanIntMaxValue(string path) => LongerThanIntMaxValuePaths.Contains(path);
+
     public bool TryReadFile(string path, out byte[] contents)
     {
         PathsRead.Add(path);
 
-        return Files.TryGetValue(path, out contents!);
+        bool found = Files.TryGetValue(path, out byte[]? held);
+        contents = held ?? [];
+
+        return found;
     }
 
     public byte[] ReadStandardInput() => [];

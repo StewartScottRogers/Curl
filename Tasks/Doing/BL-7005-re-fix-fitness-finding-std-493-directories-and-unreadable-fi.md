@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/RecordingDataFileReader.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/DiskDataFileReader.cs]
+touches: [Hosts/Curl/Curl.Console/RecordingDataFileReader.cs, CommandLine/Cli/Curl.Cli.UnitLibrary, CommandLine/Cli/Curl.Cli.UnitTests/Cgr069DataFileTests.cs, CommandLine/Cli/Curl.Cli.UnitTests/DiskDataFileReaderOpensButCannotBeReadTests.cs, Hosts/Curl/Curl.Console.UnitTests/InMemoryDataFileReader.cs, Hosts/Curl/Curl.Console.UnitTests/OpenedButUnreadableArgumentFileTests.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -38,13 +38,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-493's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-493's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Still reproduced, for the reason the finding gives: `RecordingDataFileReader` did not forward `OpensAsUnreadableDirectory` (nor `IsLongerThanIntMaxValue`, so BL-6795's --data-urlencode length check never ran in the binary either). Both are forwarded; the member is now `OpensButCannotBeRead` and covers a file that opens and fails its first read (`/proc/self/mem`), and `--url @` asks it too. Measured on curl 8.18.0 on WSL, matching the finding's 8.24.0. No ADR: curl's behaviour.
 
 ## Log
 
