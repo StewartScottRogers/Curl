@@ -31,3 +31,4 @@ Left over from BL-6989 (ADR-1692). ADR-1688 gave stomp `OutputDeliveryConfirmati
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 017e6dc5 c271975f efc6e1b7.
