@@ -34,6 +34,9 @@ public sealed class CacheControlDirectives
     /// <summary>Whether the directive named <paramref name="name"/> is present, with or without a value.</summary>
     public bool Has(string name) => _directives.ContainsKey(name);
 
+    /// <summary>Whether the directive named <paramref name="name"/> is present with no <c>=value</c>.</summary>
+    public bool HasWithoutValue(string name) => _directives.TryGetValue(name, out var value) && value is null;
+
     /// <summary>Reads the directive named <paramref name="name"/> as delta-seconds; false when it is absent or its value is not delta-seconds.</summary>
     public bool TryGetDeltaSeconds(string name, out TimeSpan seconds)
     {

@@ -5,7 +5,8 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
 
 - `HttpCacheExtension` gives the `--cache-dir <dir>` option, its description and its hook activator, which
   `Curl.Extension.Composition` registers (ADR-1069).
-- `HttpCacheTransferHook` answers a fresh stored response without the origin (§4.2), revalidates a stale one
+- `RequestedReuse` applies the request's `no-cache`, `max-age`, `max-stale`, `min-fresh` and `Pragma: no-cache`; `only-if-cached` with nothing reusable is a 504 (ADR-1763).
+- `HttpCacheTransferHook` answers a reusable stored response without the origin (§4.2), revalidates one it may not reuse
   and writes it in place of a 304 that selects it (§4.3; a 304 with no validator does, ADR-1683), and stores what §3 allows; `CacheableRequest`
   decides which transfers it handles (plain GET of the whole resource) and `StoredResponseOutput` writes a
   stored response to the transfer's outputs, applying `-f`, `--fail-with-body` and `--max-filesize`; a status `--retry` retries is not stored (ADR-1740). An unsafe method (any but GET, HEAD, OPTIONS, TRACE)

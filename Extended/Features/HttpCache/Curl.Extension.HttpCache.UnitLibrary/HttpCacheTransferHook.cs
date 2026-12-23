@@ -4,7 +4,8 @@ namespace Curl.Extension.HttpCache;
 
 /// <summary>
 /// The <c>--cache-dir</c> transfer hook (ADR-1069), a private cache (RFC 9111 §1). A cacheable GET whose
-/// stored response is fresh (§4.2), and no older than the request's <c>max-age</c> (§5.2.1.1), is answered from the directory without contacting the origin. Otherwise
+/// stored response the request's cache directives allow to be reused (<see cref="RequestedReuse"/>) is answered from the
+/// directory without contacting the origin; under <c>only-if-cached</c> one with none is answered with a 504. Otherwise
 /// the request goes out, conditional on the stored response's validators when there is one (§4.3.1); a 304
 /// that selects it (§4.3.3) updates it (§4.3.4) and the stored response is written in the 304's place; any
 /// other response is written as received and stored when §3 allows, it has no <c>Vary</c> (§4.1) and its status is
@@ -33,9 +34,15 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         var key = CacheKey.For("GET", target, KeyMaterialOf(context));
         var requestHeaders = CacheableRequest.HeaderFieldsOf(context.Http!);
         var stored = await directory.ReadAsync(key, context.CancellationToken);
-        if (stored is not null && IsFreshFor(stored, requestHeaders, context.TimeProvider))
+        var asked = RequestedReuse.DirectivesOf(requestHeaders);
+        if (stored is not null && RequestedReuse.Allows(asked, new FreshnessCalculator(context.TimeProvider, isSharedCache: false), stored))
         {
-            return Answered(stored, await StoredResponseOutput.WriteAsync(stored, context), context);
+            return await AnswerFromCacheAsync(stored, context);
+        }
+
+        if (asked.Has("only-if-cached"))
+        {
+            return await AnswerFromCacheAsync(GatewayTimeout(context.TimeProvider.GetUtcNow()), context);
         }
 
         return await FetchAsync(new CacheLookup(key, requestHeaders, stored), context, next);
@@ -104,22 +111,12 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
     private static bool IsSameOrigin(Uri target, Uri other) =>
         other.GetLeftPart(UriPartial.Authority) == target.GetLeftPart(UriPartial.Authority);
 
-    private static bool IsFreshFor(StoredResponse stored, IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TimeProvider timeProvider)
-    {
-        var directives = CacheControlDirectives.Parse(requestHeaders);
-        var freshness = new FreshnessCalculator(timeProvider, isSharedCache: false);
-        return !directives.Has("no-cache")
-            && freshness.Evaluate(stored) == CacheEntryUsability.Fresh
-            && !IsOlderThanAsked(directives, freshness, stored);
-    }
+    /// <summary>What <c>only-if-cached</c> gets when nothing stored may be reused (RFC 9111 §5.2.1.7).</summary>
+    private static StoredResponse GatewayTimeout(DateTimeOffset now) =>
+        new("HTTP/1.1 504 Gateway Timeout", 504, [new("Content-Length", "0")], [], now, now);
 
-    /// <summary>
-    /// Whether the request's <c>max-age</c> refuses the stored response's age (RFC 9111 §5.2.1.1); <c>max-age=0</c>
-    /// refuses every age, so it always revalidates.
-    /// </summary>
-    private static bool IsOlderThanAsked(CacheControlDirectives directives, FreshnessCalculator freshness, StoredResponse stored) =>
-        directives.TryGetDeltaSeconds("max-age", out var maxAge)
-        && (maxAge == TimeSpan.Zero || freshness.CurrentAge(stored) > maxAge);
+    private static async Task<TransferResult> AnswerFromCacheAsync(StoredResponse stored, ITransferContext context) =>
+        Answered(stored, await StoredResponseOutput.WriteAsync(stored, context), context);
 
     private static TransferResult Answered(StoredResponse stored, (TransferResult Result, long HeadLength) written, ITransferContext context) =>
         written.Result with

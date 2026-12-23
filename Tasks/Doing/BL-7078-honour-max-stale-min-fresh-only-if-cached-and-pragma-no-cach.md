@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheValidation.cs]
+touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,11 +22,15 @@ Left over from BL-6985 (ADR-1683), which made a request `max-age` count. These f
 
 ## Acceptance criteria
 
-- [ ] A test pins each directive's effect, including 504 (or a stated refusal) for `only-if-cached` with nothing stored.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test pins each directive's effect, including 504 (or a stated refusal) for `only-if-cached` with nothing stored.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Confirmed by tests that failed before the fix (11 of 21): all four directives were ignored. Fixed by `RequestedReuse` (ADR-1763):
+`only-if-cached` with nothing reusable is a 504 (exit 22 under -f); `Pragma: no-cache` counts only with no Cache-Control field.
+Verified on Windows: HttpCache.UnitTests 241 passed, 1 skipped; Conformance.Extended.UnitTests 1751 passed, 1 skipped; no failing member.
 
 ## Log
 
