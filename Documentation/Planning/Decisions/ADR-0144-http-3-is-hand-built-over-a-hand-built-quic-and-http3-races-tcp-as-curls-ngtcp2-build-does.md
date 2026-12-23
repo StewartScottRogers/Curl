@@ -1,6 +1,6 @@
 # ADR-0144 — HTTP/3 is hand-built over a hand-built QUIC, and `--http3` races TCP as curl's ngtcp2 build does
 
-- **Status:** Accepted
+- **Status:** Accepted; the `closing connection #-1` line of `--http3-only http://` is dropped by ADR-1720
 - **Date:** 2026-09-28
 - **Supersedes:** ADR-0017, for HTTP/3 (its HTTP/2 half is superseded by ADR-0141)
 

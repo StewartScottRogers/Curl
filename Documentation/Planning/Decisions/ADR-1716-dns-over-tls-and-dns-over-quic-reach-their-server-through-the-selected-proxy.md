@@ -24,9 +24,8 @@ through a proxy too: ADR-1546 has CONNECT-UDP (RFC 9298) through an HTTP proxy a
   HTTP or HTTPS proxy, UDP ASSOCIATE through a SOCKS5 or SOCKS5h one.
 - **Both fail closed.** Proxy text that cannot be used, a proxy that does not answer or refuses, and for `--dns-over-quic` a SOCKS4
   proxy, which has no UDP, leave the name unresolved (exit 6). No direct connection takes their place.
-- **`--dns-over-quic` behind `--preproxy` and an HTTP proxy also fails.** `TcpConnector` dials the HTTP proxy of a CONNECT-UDP tunnel
-  directly, without the pre-proxy (read from the code), which would show that proxy the address the pre-proxy hides. BL-7107 is to
-  add the pre-proxy there and then lift this refusal.
+- **`--dns-over-quic` behind `--preproxy` and an HTTP or HTTPS proxy goes through both** (BL-7107, ADR-1720): the pre-proxy is asked for
+  the HTTP proxy, and the CONNECT-UDP tunnel opens inside that. Until BL-7107 this combination was refused.
 - **An HTTPS proxy is verified with the `--proxy-*` trust options and `--proxy-cert`**, as in ADR-1701.
 - The proxy's own name is resolved with curl's resolver, as the DNS server's own name is where the client resolves it (`socks5://`,
   `socks4://`); an HTTP, `socks5h://` or `socks4a://` proxy is sent the name.

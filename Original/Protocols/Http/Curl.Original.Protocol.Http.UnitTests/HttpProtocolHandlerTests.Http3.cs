@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using Curl.Http2;
 using Curl.Http3;
@@ -785,7 +785,7 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.UrlMalformat, result.ExitCode);
         Diagnostics.Assert("error text", "HTTP/3 requested for non-HTTPS URL", result.ErrorMessage);
         Assert.AreEqual("HTTP/3 requested for non-HTTPS URL", result.ErrorMessage);
-        CollectionAssert.AreEqual(new[] { "HTTP/3 requested for non-HTTPS URL", "closing connection #-1" }, events.Info);
+        CollectionAssert.AreEqual(new[] { "HTTP/3 requested for non-HTTPS URL" }, events.Info);
         Assert.IsEmpty(connector.Targets);
         Assert.IsEmpty(connector.MultiplexedTargets);
     }

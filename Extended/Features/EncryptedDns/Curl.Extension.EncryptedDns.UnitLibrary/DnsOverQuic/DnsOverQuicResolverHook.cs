@@ -39,8 +39,7 @@ internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server) : IResol
         ProxySelectingDatagramConnector connector = new(
             new UdpDatagramConnector(curlResolver, TimeProvider.System),
             ProxyAccess.ConnectorOver(curlResolver, Dialer, new SslStreamTlsProvider(new TlsClientOptions(), TimeProvider.System)),
-            services.SelectProxy,
-            isBehindPreProxy: ProxyAccess.PreProxy is not null);
+            services.SelectProxy);
         return new DnsOverQuicResolver(connector, ServerJudgeUnder(services.CertificateChecks), server, TimeProvider.System);
     }
 

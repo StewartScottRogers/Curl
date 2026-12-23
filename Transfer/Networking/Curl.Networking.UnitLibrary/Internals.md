@@ -640,7 +640,9 @@ tunnel `--http3` tries next going on from its state. Tests run the handshake thr
 `Fakes/CapsuleQuicProxyConnection`, which feeds the capsules to a `QuicTestServer`.
 `TcpConnector.OpenUdpTunnelAsync` (`IConnector`'s, ADR-1546's BL-6468 amendment) opens the same tunnel
 for an extension's UDP protocol (coap, coaps, dns, webtransport) and hands back the `CapsuleDatagramChannel`
-itself, numbered as a connection; `PoolingConnector` forwards it unpooled. Tests echo the tunnel through
+itself, numbered as a connection; `PoolingConnector` forwards it unpooled. With a
+`preProxy` the HTTP or HTTPS proxy of that tunnel is reached in a SOCKS tunnel, as a CONNECT's is (`DialProxyThroughFirstHopAsync`),
+while `ConnectMultiplexedAsync` refuses it, exit 3 `HTTP/3 is not supported over a SOCKS proxy`, as curl 8.24.0 does (BL-7107, ADR-1720). Tests echo the tunnel through
 `Fakes/EchoingUdpTunnelProxyConnection`. Through a SOCKS5 or SOCKS5h proxy the same method opens a UDP ASSOCIATE
 association instead (`TcpConnector.Socks5UdpAssociation.cs`, BL-6469, RFC 1928 section 7): `Socks5Handshake.AssociateUdpAsync`
 runs the greeting, authentication and request on the control connection, and `Socks5UdpRelayChannel` sends each datagram to

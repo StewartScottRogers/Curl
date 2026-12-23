@@ -144,6 +144,36 @@ public sealed class MultiplexedConnectResultTests
     }
 
     [TestMethod]
+    [DataRow(true, -1)]
+    [DataRow(false, 0)]
+    public void ToConnectResult_OfAFailure_NumbersNoConnectionOnlyWhenRefusedBeforeOpening(bool refused, int expectedNumber)
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("refused before opening", refused);
+        var result = refused
+            ? MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.UrlMalformat, "no")
+            : MultiplexedConnectResult.Failed(CurlExitCode.UrlMalformat, "no");
+
+        var connect = result.ToConnectResult(_ => throw new AssertFailedException("opened"));
+
+        diagnostics.Assert("connection number", expectedNumber, connect.ConnectionNumber);
+        Assert.AreEqual(refused, result.IsRefusedBeforeOpening);
+        Assert.AreEqual(expectedNumber, connect.ConnectionNumber);
+        Assert.AreEqual(CurlExitCode.UrlMalformat, connect.ExitCode);
+        Assert.AreEqual("no", connect.ErrorMessage);
+    }
+
+    [TestMethod]
+    public void RefusedBeforeOpening_WithOk_ThrowsArgumentOutOfRangeException()
+    {
+        var exception = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.Ok, "unused"));
+
+        TestDiagnostics.For(TestContext).Assert("param name", "exitCode", exception.ParamName);
+        Assert.AreEqual("exitCode", exception.ParamName);
+    }
+
+    [TestMethod]
     public void ToConnectResult_WithoutASessionBuilder_Throws()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
