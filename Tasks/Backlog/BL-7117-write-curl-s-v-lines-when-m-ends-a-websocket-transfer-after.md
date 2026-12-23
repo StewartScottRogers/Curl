@@ -1,5 +1,5 @@
 ---
-id: BL-7115
+id: BL-7117
 title: Write curl's -v lines when -m ends a WebSocket transfer after the 101
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7115 — Write curl's -v lines when -m ends a WebSocket transfer after the 101
+# BL-7117 — Write curl's -v lines when -m ends a WebSocket transfer after the 101
 
 ## Goal
 
