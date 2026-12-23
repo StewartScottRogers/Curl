@@ -46,3 +46,4 @@ sub-CA with name constraints, and that sub-CA signs a certificate for a name it 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: f757613d 29b18501 54bab415 efc6e1b7.
