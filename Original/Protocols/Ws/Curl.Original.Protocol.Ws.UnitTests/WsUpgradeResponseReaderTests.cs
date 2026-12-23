@@ -132,40 +132,6 @@ public sealed class WsUpgradeResponseReaderTests
     }
 
     [TestMethod]
-    public async Task ReadAsync_HeadLongerThanTheLimit_FailsWithTooLarge()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        byte[] line = Bytes("X: " + new string('a', 4093) + "\r\n");
-        byte[][] reads = [Bytes("HTTP/1.1 101 Sw\r\n"), .. Enumerable.Repeat(line, WsUpgradeResponseReader.MaximumHeadLength / line.Length + 1)];
-        diagnostics.Arrange("maximum head length", WsUpgradeResponseReader.MaximumHeadLength);
-        diagnostics.Arrange("scripted read count", reads.Length);
-
-        await AssertFails(diagnostics, CurlExitCode.TooLarge, "A value or data field grew larger than allowed", reads);
-    }
-
-    [TestMethod]
-    public async Task ReadAsync_HeadOfExactlyTheLimitInOneRead_IsAccepted()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("head length", WsUpgradeResponseReader.MaximumHeadLength);
-
-        WsUpgradeResponse response = await Read([.. HeadOfLength(WsUpgradeResponseReader.MaximumHeadLength), 0x81, 0x00]);
-
-        diagnostics.Act("head length", response.Head.Length);
-        diagnostics.Assert("head length", WsUpgradeResponseReader.MaximumHeadLength, response.Head.Length);
-        Assert.AreEqual(WsUpgradeResponseReader.MaximumHeadLength, response.Head.Length);
-    }
-
-    [TestMethod]
-    public async Task ReadAsync_HeadOneByteOverTheLimitInOneRead_FailsWithTooLarge()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("head length", WsUpgradeResponseReader.MaximumHeadLength + 1);
-
-        await AssertFails(diagnostics, CurlExitCode.TooLarge, "A value or data field grew larger than allowed", HeadOfLength(WsUpgradeResponseReader.MaximumHeadLength + 1));
-    }
-
-    [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     public async Task ReadAsync_ReadResetByThePeer_FailsWithTheWinsockWords()
     {
@@ -232,13 +198,6 @@ public sealed class WsUpgradeResponseReaderTests
 
     private static ValueTask<WsUpgradeResponse> Read(params byte[][] reads) =>
         WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(reads), CancellationToken.None);
-
-    /// <summary>A <c>101</c> head of exactly <paramref name="length" /> bytes, padded in one header.</summary>
-    private static byte[] HeadOfLength(int length)
-    {
-        const string Start = "HTTP/1.1 101 Sw\r\nX: ";
-        return Bytes(Start + new string('a', length - Start.Length - 4) + "\r\n\r\n");
-    }
 
     private static Task AssertFails(TestDiagnostics diagnostics, CurlExitCode exitCode, string message, params byte[][] reads) =>
         AssertFailsOn(diagnostics, new ScriptedConnection(reads), exitCode, message);

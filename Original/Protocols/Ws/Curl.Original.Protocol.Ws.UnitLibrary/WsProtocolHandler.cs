@@ -381,7 +381,26 @@ public sealed class WsProtocolHandler(
         context.Events.ReportInfo(WsInfoLines.RequestSent);
         var log = new WsTransferLog(context.DiagnosticLog);
         log.UpgradeRequested(method, WsUpgradeRequestFormatter.RequestTarget(context.Url));
-        WsUpgradeResponse response = await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, connected.Started).ConfigureAwait(false);
+        WsUpgradeResponse response;
+        try
+        {
+            response = await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, connected.Started).ConfigureAwait(false);
+        }
+        catch (WsTransferException failure) when (failure.ReceivedHeads is { } heads)
+        {
+            EndSentAuthorization(authorization);
+            TransferReport cutReport = new()
+            {
+                ResponseCode = failure.StatusCode,
+                HttpVersion = HttpVersion.Version11,
+                Method = method,
+                HeaderSize = heads.Length,
+                RequestSize = request.Length,
+                Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = context.TimeProvider.GetTimestamp() },
+            };
+            return WithoutConnection((await EndAtHeadLimitAsync(context, failure, heads, connectionNumber).ConfigureAwait(false)) with { Report = cutReport });
+        }
+
         long headReceived = context.TimeProvider.GetTimestamp();
         EndSentAuthorization(authorization);
         ReportHead(context.Events, response.InterimHeads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
@@ -405,6 +424,19 @@ public sealed class WsProtocolHandler(
         ReportHead(context.Events, response.Head, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
         log.UpgradeAccepted();
         return await AcceptAsync(connection, context, response.Remaining, report, connectionNumber, exchangesFrames).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ends an upgrade whose reply passed a head limit as curl 8.24.0 does: the lines read are reported and written,
+    /// then the failure and <c>closing connection #N</c> (STD-538).
+    /// </summary>
+    private static async ValueTask<TransferResult> EndAtHeadLimitAsync(ITransferContext context, WsTransferException failure, byte[] heads, long connectionNumber)
+    {
+        ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        await WriteHeadAsync(context.HeaderOutput, heads, context.CancellationToken).ConfigureAwait(false);
+        context.Events.ReportInfo(failure.Message);
+        context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
+        return TransferResult.Failure(failure.ExitCode, failure.Message);
     }
 
     /// <summary>
