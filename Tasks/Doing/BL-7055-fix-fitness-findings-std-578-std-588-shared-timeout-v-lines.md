@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Core/Curl.Core.UnitLibrary/LowSpeedWatchdog.cs, Transfer/Core/Curl.Core.UnitLibrary/MaxTimeWatchdog.cs]
+touches: [Transfer/Core/Curl.Core.UnitLibrary/LowSpeedWatchdog.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferPerformer.cs, Transfer/Engine/Curl.Engine.UnitLibrary/AbortedHeadRecordingTransferEvents.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseExchange.cs, Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitLibrary, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpProtocolHandler.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapProtocolHandler.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ProtocolHandler.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.UrlSetup.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -71,3 +71,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 8b8af35d f3b7de3b be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Partly done: DICT and GOPHER fixed; the rest of STD-578 and all of STD-588 remain (see Notes)
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 8b8af35d f3b7de3b be179a8f 06ae493a c271975f efc6e1b7.
