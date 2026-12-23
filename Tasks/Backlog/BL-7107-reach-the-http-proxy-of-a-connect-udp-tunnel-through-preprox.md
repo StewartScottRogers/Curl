@@ -29,7 +29,21 @@ Found by reading while working on BL-7094 (ADR-1716), not measured: `TcpConnecto
 
 ## Notes
 
+- 2026-12-22 (lane 2, stopped for a PC reboot): the change is on branch `factory/wip-BL-7107` (commit f067c93578), written but NOT built,
+  tested or measured with the gates.
+  - Measured before the change, built Windows `curl.exe` against stand-in proxies: with `--preproxy socks5h://` and `-x http://`,
+    `--http3-only` and `--http3` sent CONNECT-UDP straight to the HTTP proxy. The leak is real.
+  - curl 8.24.0 (curl.se Windows build, ngtcp2) never opens that tunnel: `--http3-only` exits 3 with `HTTP/3 is not supported over a SOCKS
+    proxy` and dials nothing; `--http3` writes that `-v` line and does a TCP CONNECT through both proxies.
+  - Written: `TcpConnector.ConnectMultiplexedAsync` refuses as curl does; `OpenUdpTunnelAsync` (the extensions' tunnels) goes through
+    the pre-proxy; the SOCKS5 relay and pre-proxy honour `UnixSocketPath`; `--dns-over-quic` lost its refusal; new
+    `TcpConnectorUdpTunnelPreProxyTests.cs`, ADR-1720, ADR-1716 and ADR-0250 amended, Internals.md.
+  - Next: rebase the branch, build `Curl.Networking` and `Curl.Extension.EncryptedDns` with their tests, then run the consumers
+    (Conformance.Extended, Curl.Conformance, Curl.Console), the gates on both libraries and `dotnet format`. Then re-run the built
+    `curl.exe` and compare with curl: watch the `-v` lines (no `closing connection` after the exit 3) and the `--http3` error text.
+
 ## Log
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 1f2b4c0c 16fa59d1 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Backlog. PC reboot
