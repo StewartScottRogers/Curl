@@ -26,14 +26,29 @@ If a double close is in `SocketCallbackConnection`, `SocketCallbackConnector` or
 
 ## Acceptance criteria
 
-- [ ] Notes name the cause with evidence, or list each place that closes a raw handle and why it can close it only once.
-- [ ] A focused unit test that failed before the fix pins the cause; if only a test was at fault, that test no longer closes a handle it does not own.
-- [ ] The failure is not hidden by catching the exception or by a retry.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Notes name the cause with evidence, or list each place that closes a raw handle and why it can close it only once.
+- [x] A focused unit test that failed before the fix pins the cause; if only a test was at fault, that test no longer closes a handle it does not own.
+- [x] The failure is not hidden by catching the exception or by a retry.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Done by session lane 4 in the two commits titled `fix(engine): BL-7216 ...` and `fix(networking): BL-7216 ...`. Lane 3's patch (below) was
+checked on its own and taken; ADR-0842 point 3 is reworded, no new ADR.
+
+- Cause: two defects, each able to shut down or close a socket number that now belongs to something else. The CI failure itself was not caught
+  in the act, so which of them (if either) hit it is not known.
+  1. The engine closed its own socket before the connection that borrows it, so the connection's `shutdown` went to a freed number.
+  2. A happy-eyeballs attempt that connected after another had won was closed without `ITcpSocketOpener.SocketClosed`. The opener then took
+     the last socket it had opened for the winner's, so the wrong socket could be closed. `AddressFamilyRace` now tells it.
+- Measured on Linux (Ubuntu under WSL, .NET 10.0.401) with a small program that uses the same socket calls: closing the owned socket first, the
+  next listener got the same number, 45, and its `AcceptAsync` threw `SocketException: Invalid argument`, CI's message. Closing the connection
+  first, the listener also got 45 and waited undisturbed.
+- Three tests fail on the old libraries and pass now: two in `CurlSocketCloserTests`, one in `TcpConnectorTests.HappyEyeballs`.
+- The order callback, connection, socket keeps ADR-0610 and ADR-0842 point 2: the callback still sees the socket open.
+- Engine 3,633 passed, Networking 6,601, Console 3,927, Conformance 4,712; no failing member in the Engine and Networking gates. All on Windows:
+  the engine tests were not run on Linux here. `Cgr145Tests` is unchanged, with no catch or retry.
 Findings of session lane 3 (2026-12-23), which had worked on this before it became lane 4's. Nothing of it is on the branch yet.
 
 - Likely cause, found by reading, not caught in the act: `SocketCallbackConnection.DisposeAsync` closes the engine's own socket
