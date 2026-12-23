@@ -30,3 +30,4 @@ Measured during BL-7053 with curl 8.24.0 (`Record-CurlExchange.ps1 -Tftp -TftpRe
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 7a34522c c271975f.
