@@ -435,6 +435,24 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets a value indicating whether the connector refused the target before it opened anything, so there is no connection to
+    /// number or close: <see cref="ConnectionNumber" /> is <c>-1</c>. <see cref="RefusedBeforeOpening" /> creates one, and so
+    /// does <see cref="MultiplexedConnectResult.ToConnectResult" /> of a <see cref="MultiplexedConnectResult.IsRefusedBeforeOpening" /> result.
+    /// </summary>
+    public bool IsRefusedBeforeOpening => ConnectionNumber < 0;
+
+    /// <summary>
+    /// Creates the result of a connect the connector refused before opening anything, such as TCP under an option whose
+    /// tunnel carries only UDP (ADR-1813).
+    /// </summary>
+    /// <param name="exitCode">The curl exit code the transfer fails with.</param>
+    /// <param name="errorMessage">The message curl prints for the failure.</param>
+    /// <returns>A result with no <see cref="Connection" /> and <see cref="IsRefusedBeforeOpening" /> set.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="exitCode" /> is <see cref="CurlExitCode.Ok" />.</exception>
+    public static ConnectResult RefusedBeforeOpening(CurlExitCode exitCode, string errorMessage) =>
+        Failed(exitCode, errorMessage, null, connectionNumber: -1);
+
+    /// <summary>
     /// Creates the result of a failed resolve, connect or TLS handshake.
     /// </summary>
     /// <param name="exitCode">

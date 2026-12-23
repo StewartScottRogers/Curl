@@ -19,6 +19,12 @@ public sealed record EngineExtensionHooks
     /// <summary>Gets what gives the activated connection hook's connector over curl's connector and TLS provider (ADR-1010, ADR-1055).</summary>
     public Func<IConnector, ITlsProvider, IConnector>? ConnectorOver { get; init; }
 
+    /// <summary>
+    /// Gets the option of the activated connection hook with its value, or <see langword="null" /> when none is active. The
+    /// connection pool compares it, so a connection opened past a tunnel never serves a transfer that asked for one (ADR-1813).
+    /// </summary>
+    public string? ConnectionIdentity { get; init; }
+
     /// <summary>Gets what gives the activated connection hook's datagram connector over curl's (ADR-1010).</summary>
     public Func<IDatagramConnector, IDatagramConnector>? DatagramConnectorOver { get; init; }
 

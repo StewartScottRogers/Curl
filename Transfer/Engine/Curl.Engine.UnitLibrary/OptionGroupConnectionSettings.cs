@@ -34,6 +34,7 @@ namespace Curl.Engine;
 /// <param name="Socks5AuthenticationRequired">Whether <c>CURLAUTH_ONLY</c> is set on <c>CURLOPT_SOCKS5_AUTH</c>: a connection that did not authenticate to the SOCKS5 proxy is not reused for it (test1744).</param>
 /// <param name="SslLevel">Whether the group asks for TLS on a cleartext scheme: a cleartext HTTP connection never serves a group that requires it (<c>--ssl-reqd</c>, <c>--ftp-ssl-control</c>, BL-6236), and an <c>ftp://</c> control connection is compared by its TLS options for a group that asks for it at all (BL-7098).</param>
 /// <param name="Delegation">The group's <c>--delegation</c> level.</param>
+/// <param name="ExtensionConnection">The extension option that supplies the group's connections with its value, such as <c>--wireguard wg.conf</c>, or <see langword="null" />: a connection opened past a tunnel never serves a group that asked for one, nor the other way round (ADR-1813).</param>
 internal sealed record OptionGroupConnectionSettings(
     TlsClientOptions Tls,
     TlsClientOptions ProxyTls,
@@ -44,7 +45,8 @@ internal sealed record OptionGroupConnectionSettings(
     ProxyEndpoint? PreProxy,
     bool Socks5AuthenticationRequired = false,
     TransportSecurityLevel SslLevel = TransportSecurityLevel.None,
-    GssApiDelegation Delegation = GssApiDelegation.None) : IPoolingConfiguration
+    GssApiDelegation Delegation = GssApiDelegation.None,
+    string? ExtensionConnection = null) : IPoolingConfiguration
 {
     /// <summary>Reads the settings of one option group.</summary>
     /// <param name="tool">The curl tool's own settings, for its <c>--ssl-sessions</c> option.</param>

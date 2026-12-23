@@ -84,6 +84,16 @@ public sealed class ConnectionHooksTests
         Assert.AreSame(curls, hook.GivenConnector);
     }
 
+    [TestMethod]
+    public void Identity_NamesTheActivatedOptionAndItsValue()
+    {
+        ExtensionOptionValues values = new(new Dictionary<string, string> { [Pipe.Name] = "one" });
+
+        Assert.AreEqual("--example-pipe one", ConnectionHooks.ActivatedBy(values, [ExampleHook.ActivatedBy(Pipe, new ExampleHook(Pipe))]).Identity);
+        Assert.IsNull(ConnectionHooks.ActivatedBy(ExtensionOptionValues.None, [ExampleHook.ActivatedBy(Pipe, new ExampleHook(Pipe))]).Identity);
+        Assert.IsNull(ConnectionHooks.None.Identity);
+    }
+
     private static ExtensionOptionValues ValuesOf(params ExtensionOption[] options) =>
         new(options.ToDictionary(option => option.Name, _ => ""));
 

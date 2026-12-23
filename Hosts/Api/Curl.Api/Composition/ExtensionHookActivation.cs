@@ -134,6 +134,7 @@ internal sealed class ExtensionHookActivation(
         {
             HandlerHooks = transferHooks.Around,
             ConnectorOver = connectionHooks.ConnectorOver,
+            ConnectionIdentity = connectionHooks.Identity,
             DatagramConnectorOver = connectionHooks.DatagramConnectorOver,
             ResolverOver = resolverHooks.ResolverOver,
             CertificateCheckOptions = [.. certificateChecks.Hooks.SelectMany(hook => (string[])[$"--{hook.Option.Name}", values.ValueOf(hook.Option)!])],

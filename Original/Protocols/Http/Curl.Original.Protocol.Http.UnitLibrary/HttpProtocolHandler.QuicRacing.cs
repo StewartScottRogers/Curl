@@ -21,7 +21,8 @@ public sealed partial class HttpProtocolHandler
     /// and the other is cancelled, its connection disposed should it still complete; when both
     /// fail the transfer fails with the QUIC attempt's exit code and the TCP attempt's message (measured with curl
     /// 8.24.0, BL-7129, ADR-1781), listing the certificates the QUIC attempt refused (BL-7102), or through a proxy with both of the TCP <c>CONNECT</c>'s, as curl 8.22.0 does after a refused CONNECT-UDP (measured,
-    /// BL-942).
+    /// BL-942). A TCP attempt the connector refused before opening anything, as <c>--masque</c>'s does, leaves the QUIC attempt's
+    /// result as it is, which says why its tunnel failed (ADR-1813).
     /// </summary>
     private async ValueTask<ConnectResult> RaceQuicAgainstTcpAsync(HttpRequestPlan plan, ConnectTarget target)
     {
@@ -50,7 +51,17 @@ public sealed partial class HttpProtocolHandler
             return quicResult;
         }
 
-        ConnectResult tcpResult = await tcp.ConfigureAwait(false);
+        return AfterQuicFailed(target, quicResult, await tcp.ConfigureAwait(false));
+    }
+
+    // What the race gives once its QUIC attempt has failed: TCP's connection, or the failure of both attempts.
+    private static ConnectResult AfterQuicFailed(ConnectTarget target, ConnectResult quicResult, ConnectResult tcpResult)
+    {
+        if (tcpResult.IsRefusedBeforeOpening)
+        {
+            return quicResult;
+        }
+
         return tcpResult.Connection is null && target.Proxy is null
             ? ConnectResult.Failed(quicResult.ExitCode, tcpResult.ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
                 .WithPeerCertificates(quicResult.PeerCertificates.Count > 0 ? quicResult.PeerCertificates : tcpResult.PeerCertificates)
@@ -63,7 +74,8 @@ public sealed partial class HttpProtocolHandler
     /// <c>h1</c> (<c>cf_hc_get_pref_alpn</c>, BL-948): <see cref="RaceQuicAgainstTcpAsync" /> with the
     /// two attempts swapped, so the QUIC connect starts when the TCP connect fails or once the
     /// happy-eyeballs timeout has passed, and when both fail the transfer fails with the TCP
-    /// attempt's result, the first attempt's, as curl's <c>cf_hc_connect</c> reports it.
+    /// attempt's result, the first attempt's, as curl's <c>cf_hc_connect</c> reports it, unless the connector refused it
+    /// before opening anything (ADR-1813).
     /// Both attempts get one target naming the TCP attempt's version (<see cref="ConnectTarget.TcpFirstAttemptVersion" />),
     /// so a connector can write the <c>[HTTPS-CONNECT]</c> lines of the race (BL-1360).
     /// </summary>
@@ -96,7 +108,7 @@ public sealed partial class HttpProtocolHandler
         }
 
         ConnectResult quicResult = await quic.ConfigureAwait(false);
-        return quicResult.Connection is not null ? quicResult : tcpResult;
+        return quicResult.Connection is not null || tcpResult.IsRefusedBeforeOpening ? quicResult : tcpResult;
     }
 
     /// <summary>

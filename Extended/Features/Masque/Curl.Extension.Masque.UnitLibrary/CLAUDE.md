@@ -16,8 +16,9 @@ and `MasqueExtension` is the option (ADR-1153).
   `target_host` or `target_port` opens CONNECT-UDP, any other CONNECT-IP, and one that does not expand is
   refused with an `ArgumentException`. It is registered in `Curl.Extension.Composition`'s option, description and
   connection hook catalogues.
-- `Tunnel/MasqueConnectionHook` keeps curl's stream connector and replaces curl's datagram connector with a
-  `MasqueDatagramConnector`, so QUIC and TFTP run through the proxy. The engine takes the datagram connector before
+- `Tunnel/MasqueConnectionHook` replaces curl's datagram connector with a `MasqueDatagramConnector`, so QUIC and TFTP
+  run through the proxy, and its stream connector with a `TcpRefusingConnector`, which refuses TCP, and QUIC beside
+  another proxy, with exit 7: nothing may go past the proxy (ADR-1813). The engine takes the datagram connector before
   it hands over the stream connector, so the proxy is reached through a `LateBoundConnector` that
   `ConnectorOver` binds; an open before then fails with exit 7.
 

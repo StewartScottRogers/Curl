@@ -8,13 +8,24 @@ namespace Curl.Extension.Abstractions.Connection;
 /// </summary>
 public sealed class ConnectionHooks
 {
-    private ConnectionHooks(IConnectionHook? hook) => Hook = hook;
+    private ConnectionHooks(IConnectionHook? hook, string? identity)
+    {
+        Hook = hook;
+        Identity = identity;
+    }
 
     /// <summary>Gets the hooks of an option group that activated no extension.</summary>
-    public static ConnectionHooks None { get; } = new(null);
+    public static ConnectionHooks None { get; } = new(null, null);
 
     /// <summary>Gets the activated hook, or <see langword="null" /> when none was.</summary>
     public IConnectionHook? Hook { get; }
+
+    /// <summary>
+    /// Gets the activated hook's option with its value, such as <c>--wireguard wg.conf</c>, or <see langword="null" /> without
+    /// a hook. The host hands it to the connection pool, so a connection an option group without the option opened never
+    /// serves a group that gave it (ADR-1813).
+    /// </summary>
+    public string? Identity { get; }
 
     /// <summary>Gives the hook the extensions' activators return for <paramref name="values" />.</summary>
     /// <param name="values">The extension options the option group gave.</param>
@@ -26,7 +37,7 @@ public sealed class ConnectionHooks
         IConnectionHook[] hooks = [.. activators.Select(activator => activator(values)).OfType<IConnectionHook>()];
         return hooks.Length > 1
             ? throw new ExtensionHookConflictException($"the options {string.Join(" and ", hooks.Select(hook => $"--{hook.Option.Name}"))} each supply the connection a transfer runs over; give only one of them")
-            : new ConnectionHooks(hooks.SingleOrDefault());
+            : new ConnectionHooks(hooks.SingleOrDefault(), hooks.Select(hook => $"--{hook.Option.Name} {values.ValueOf(hook.Option)}").SingleOrDefault());
     }
 
     /// <summary>Gives the connector a transfer's stream connections open through.</summary>

@@ -30,6 +30,7 @@ internal static partial class EngineComposition
     /// <param name="timeProvider">The clock a pool of its own measures idle time on.</param>
     /// <param name="runConnections">The run's connection cache, or <see langword="null" />.</param>
     /// <param name="featureMask">The features the run behaves as built without, which its <c>--connect-to</c> mappings parse under (<see cref="ConnectToMappingsOf" />).</param>
+    /// <param name="extensionConnection">The extension option that supplies the group's connections, which the pool's settings hold (ADR-1813); <see langword="null" /> for none.</param>
     /// <returns>The pooling connector.</returns>
     internal static PoolingConnector CreatePoolingConnector(
         EngineToolOptions tool,
@@ -41,13 +42,14 @@ internal static partial class EngineComposition
         IConnector connector,
         TimeProvider timeProvider,
         ConnectionCache? runConnections,
-        EngineFeatureMask featureMask = EngineFeatureMask.None)
+        EngineFeatureMask featureMask = EngineFeatureMask.None,
+        string? extensionConnection = null)
     {
         bool waitsForMultiplexing = WaitsForMultiplexing(tool);
         bool plainTcpMayMultiplex = http.HttpVersion is HttpVersion.Http2 or HttpVersion.Http2PriorKnowledge;
         return runConnections is null
             ? new PoolingConnector(connector, timeProvider) { WaitsForMultiplexing = waitsForMultiplexing, PlainTcpMayMultiplex = plainTcpMayMultiplex, MaximumConnectionLifetime = network.MaxConnectionLifetime, FreshConnect = network.FreshConnect, ForbidReuse = network.ForbidReuse, ReusableHttpVersions = HttpVersionMapping.ReusableHttpVersionsOf(http.HttpVersion), ProxyAuthSchemes = HttpRequestOptionsMapping.ProxyAuthSchemesOf(authentication) }
-            : new PoolingConnector(connector, runConnections, OptionGroupConnectionSettings.Of(tool, network, tls, http, proxy, authentication), ConnectToMappingsOf(network, featureMask)) { WaitsForMultiplexing = waitsForMultiplexing, PlainTcpMayMultiplex = plainTcpMayMultiplex, MaximumConnectionLifetime = network.MaxConnectionLifetime, FreshConnect = network.FreshConnect, ForbidReuse = network.ForbidReuse, ReusableHttpVersions = HttpVersionMapping.ReusableHttpVersionsOf(http.HttpVersion), ProxyAuthSchemes = HttpRequestOptionsMapping.ProxyAuthSchemesOf(authentication) };
+            : new PoolingConnector(connector, runConnections, OptionGroupConnectionSettings.Of(tool, network, tls, http, proxy, authentication) with { ExtensionConnection = extensionConnection }, ConnectToMappingsOf(network, featureMask)) { WaitsForMultiplexing = waitsForMultiplexing, PlainTcpMayMultiplex = plainTcpMayMultiplex, MaximumConnectionLifetime = network.MaxConnectionLifetime, FreshConnect = network.FreshConnect, ForbidReuse = network.ForbidReuse, ReusableHttpVersions = HttpVersionMapping.ReusableHttpVersionsOf(http.HttpVersion), ProxyAuthSchemes = HttpRequestOptionsMapping.ProxyAuthSchemesOf(authentication) };
     }
 
     /// <summary>

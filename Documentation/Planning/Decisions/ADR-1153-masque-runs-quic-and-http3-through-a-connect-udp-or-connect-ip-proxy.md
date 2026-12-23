@@ -4,6 +4,7 @@
 - **Date:** 2026-10-30
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-4144.
+Amended by [ADR-1813](ADR-1813-masque-opens-no-tcp-connection-past-its-proxy.md) (2026-12-23, BL-7161): the hook now refuses TCP transfers rather than keeping curl's stream connector for them.
 
 ## Context
 
