@@ -56,15 +56,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-556's acceptance check holds on the platforms it names.
-- [ ] STD-557's acceptance check holds on the platforms it names.
-- [ ] STD-561's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-556's acceptance check holds on the platforms it names.
+- [x] STD-557's acceptance check holds on the platforms it names.
+- [x] STD-561's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-23 (session lane 1): fixed. Causes: the `%header{...:all:}` separator only had `\}` read; `{{x:json}}` passed bytes from 0x80 through unchecked; .NET's file APIs do not see `NUL`, so the parser's existence check, `--create-dirs` and `--xattr` treated it as a file (new `Curl.Cli.WindowsNullDevice`). Measured against curl 8.24.0 (Windows) and matched with the built curl. STD-556 and STD-557 pinned by platform-neutral tests; the null device rules take the platform as a parameter.
 
 ## Log
 

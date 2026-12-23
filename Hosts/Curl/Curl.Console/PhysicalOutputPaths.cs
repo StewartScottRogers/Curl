@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Curl.Cli;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
@@ -147,7 +148,7 @@ internal sealed class PhysicalOutputPaths(
             return true;
         }
 
-        if (ParentIsRegularFile(path))
+        if (ParentCannotHoldADirectory(path))
         {
             errorNumber = CRuntimeErrorNumbers.NotADirectory;
 
@@ -197,7 +198,19 @@ internal sealed class PhysicalOutputPaths(
     /// <inheritdoc />
     public bool Exists(string path) => rawByteFiles is { } raw && RawByteFileName.HoldsEscapedByte(path)
         ? raw.FileTypeOf(RawByteFileName.NullTerminatedBytes(path)) >= 0
-        : File.Exists(path) || Directory.Exists(path) || (findsDosDevices && IsDosDeviceName(path));
+        : File.Exists(path) || Directory.Exists(path) || (findsDosDevices && IsDosDevice(path));
+
+    /// <summary>Whether <paramref name="path" /> is a DOS device name, or a spelling of the null device (<see cref="WindowsNullDevice" />).</summary>
+    private static bool IsDosDevice(string path) => IsDosDeviceName(path) || NamesNullDevice(path);
+
+    private static bool NamesNullDevice(string path) => WindowsNullDevice.IsNamedBy(path, Directory.Exists);
+
+    /// <summary>Whether <paramref name="path" />'s parent is a file or the null device.</summary>
+    private bool ParentCannotHoldADirectory(string path) => ParentIsRegularFile(path) || ParentIsNullDevice(path);
+
+    /// <summary>Whether <paramref name="path" /> would be made inside the null device, where Windows' <c>mkdir</c> fails.</summary>
+    private bool ParentIsNullDevice(string path) =>
+        findsDosDevices && NamesNullDevice(Path.GetDirectoryName(path.AsSpan()).ToString());
 
     /// <inheritdoc />
     public bool IsSpecialFile(string path) => isRegularFile is { } test && File.Exists(path) && !test(path);

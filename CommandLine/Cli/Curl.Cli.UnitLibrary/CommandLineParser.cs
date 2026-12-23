@@ -801,7 +801,18 @@ public static class CommandLineParser
     /// </summary>
     /// <param name="path">The path to look for.</param>
     /// <param name="readLinkTarget">Gives the target a link names as written, or <see langword="null"/> for a path that is not one.</param>
-    public static bool PathExistsFollowingLinks(string path, Func<string, string?> readLinkTarget)
+    public static bool PathExistsFollowingLinks(string path, Func<string, string?> readLinkTarget) =>
+        PathExistsFollowingLinks(path, readLinkTarget, OperatingSystem.IsWindows());
+
+    /// <summary><see cref="PathExistsFollowingLinks(string, Func{string, string})"/> with the chosen platform's rules.</summary>
+    /// <param name="path">The path to look for.</param>
+    /// <param name="readLinkTarget">Gives the target a link names as written, or <see langword="null"/> for a path that is not one.</param>
+    /// <param name="runsOnWindows">Whether a spelling of <c>NUL</c> names the null device, which exists (<see cref="WindowsNullDevice"/>).</param>
+    /// <returns><see langword="true" /> when something is there.</returns>
+    public static bool PathExistsFollowingLinks(string path, Func<string, string?> readLinkTarget, bool runsOnWindows) =>
+        (runsOnWindows && WindowsNullDevice.IsNamedBy(path, Directory.Exists)) || LinkedPathExists(path, readLinkTarget);
+
+    private static bool LinkedPathExists(string path, Func<string, string?> readLinkTarget)
     {
         string current = path;
         for (int linksFollowed = 0; linksFollowed < MaximumLinksFollowed; linksFollowed++)

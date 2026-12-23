@@ -707,3 +707,5 @@ logs under `cli` the files the parse tried to read (`RecordingDataFileReader`), 
 prints, each transfer's start and end (`TransferDiagnosticLines`: never a credential, only
 `credentials given`), a failing exit code with its `CurlExitCode` name, and the `-Z` scheduler
 starting and finishing each transfer.
+
+Where the output is the Windows null device, `--xattr` stores nothing, and `--create-dirs` makes no folder named `NUL`: the device counts as existing, and a folder under it fails as curl's does (STD-561).
