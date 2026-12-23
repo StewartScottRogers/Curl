@@ -18,6 +18,8 @@ namespace Curl.Engine;
 /// </param>
 internal sealed class CurlSocketCloser(CurlSocket socket, CloseSocketCallback? close, bool isTheConnectionsOwnSocket = false, IDisposable? ownedSocket = null)
 {
+    private int told;
+
     private int closed;
 
     /// <summary>Gets the socket the callbacks saw.</summary>
@@ -30,14 +32,27 @@ internal sealed class CurlSocketCloser(CurlSocket socket, CloseSocketCallback? c
     internal bool IsTheConnectionsOwnSocket => isTheConnectionsOwnSocket;
 
     /// <summary>
-    /// Calls the close-socket callback with <see cref="Socket" /> the first time, then closes the socket the engine
-    /// owns, if any; later calls do nothing.
+    /// Calls the close-socket callback with <see cref="Socket" /> the first time, leaving the socket open for the
+    /// connection over it to shut down; later calls do nothing.
+    /// </summary>
+    internal void TellCallback()
+    {
+        if (Interlocked.Exchange(ref told, 1) == 0)
+        {
+            close?.Invoke(socket);
+        }
+    }
+
+    /// <summary>
+    /// Calls the close-socket callback unless it has been called (<see cref="TellCallback" />), then closes the socket the
+    /// engine owns, if any; later calls do nothing. A connection over that socket must be disposed first: it holds the
+    /// socket's number, not the socket, and once this has freed the number another socket may be given it (BL-7216).
     /// </summary>
     internal void Close()
     {
+        TellCallback();
         if (Interlocked.Exchange(ref closed, 1) == 0)
         {
-            close?.Invoke(socket);
             ownedSocket?.Dispose();
         }
     }

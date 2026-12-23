@@ -109,11 +109,38 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     {
         try
         {
-            return socket.Poll(0, SelectMode.SelectRead) && socket.Receive(new byte[1], SocketFlags.Peek) == 0;
+            return socket.Poll(0, SelectMode.SelectRead) && PeeksEnd(socket);
         }
         catch (SocketException)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether a one-byte peek finds the peer's FIN next. It never waits: the read the connection keeps
+    /// pending can take the bytes that made the socket readable before the peek runs, and a waiting peek then
+    /// blocks the write, and the peer waiting for that write, for good (BL-7156, ADR-1807).
+    /// </summary>
+    /// <param name="socket">The connection's socket.</param>
+    /// <returns><see langword="true" /> when the FIN is next, <see langword="false" /> when bytes, a reset or nothing is.</returns>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    internal static bool PeeksEnd(Socket socket) =>
+        ReceiveWithoutWaiting(socket, new byte[1], SocketFlags.Peek, out SocketError error) == 0 && error is SocketError.Success;
+
+    // Puts the socket in non-blocking mode for the one receive and back, as NonBlockingSocketSend does for a send.
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static int ReceiveWithoutWaiting(Socket socket, byte[] buffer, SocketFlags flags, out SocketError error)
+    {
+        bool wasBlocking = socket.Blocking;
+        socket.Blocking = false;
+        try
+        {
+            return socket.Receive(buffer, 0, buffer.Length, flags, out error);
+        }
+        finally
+        {
+            socket.Blocking = wasBlocking;
         }
     }
 
@@ -221,7 +248,7 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
         try
         {
             byte[] discard = new byte[4096];
-            while (network.Socket.Available > 0 && network.Socket.Receive(discard) > 0)
+            while (network.Socket.Available > 0 && ReceiveWithoutWaiting(network.Socket, discard, SocketFlags.None, out _) > 0)
             {
             }
 

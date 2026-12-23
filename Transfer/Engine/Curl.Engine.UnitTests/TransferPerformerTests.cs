@@ -90,6 +90,27 @@ public sealed partial class TransferPerformerTests
     }
 
     [TestMethod]
+    public async Task FollowWatchingSpeedAsync_HandlerStuckWhateverItsToken_Exits28OnceTheEndingLimitPassed_BL7156()
+    {
+        TransferPerformer performer = new(clock, EasyErrorText);
+        EngineTransferState state = NewState();
+        MaxTimeWatchdog? watchdog = performer.StartMaxTimeWatchdog(state, new EasyTransferOptions { Timeout = TimeSpan.FromSeconds(1) }, NoDiagnosticLog.Instance);
+        StallingHandler handler = new() { IgnoresCancellation = true };
+        TransferContext context = new() { Url = CurlUrl.Parse(First), Output = Stream.Null, CancellationToken = watchdog!.Token };
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        Task<TransferResult> attempt = TransferPerformer.FollowWatchingSpeedAsync(state, Follower(handler), context, new RedirectPolicy());
+        bool endedBeforeTheLimit = attempt.IsCompleted;
+        clock.Advance(MaxTimeWatchdog.EndingLimit);
+        TransferResult result = await attempt;
+
+        Assert.IsFalse(endedBeforeTheLimit);
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
+        Assert.HasCount(1, handler.Told);
+    }
+
+    [TestMethod]
     public async Task FollowWatchingSpeedAsync_StalledBelowSpeedLimit_TellsTheHandlerOnceWithTheExit28Result()
     {
         TransferPerformer performer = new(clock, EasyErrorText);
@@ -502,6 +523,8 @@ public sealed partial class TransferPerformerTests
 
         public bool Succeeds { get; init; }
 
+        public bool IgnoresCancellation { get; init; }
+
         public TransferReport? CarriedReport { get; init; }
 
         public long BytesToReport { get; init; }
@@ -534,7 +557,7 @@ public sealed partial class TransferPerformerTests
 
             try
             {
-                await Task.Delay(Timeout.Infinite, context.CancellationToken);
+                await Task.Delay(Timeout.Infinite, IgnoresCancellation ? CancellationToken.None : context.CancellationToken);
             }
             catch (OperationCanceledException cancelled) when (CarriedReport is not null)
             {
