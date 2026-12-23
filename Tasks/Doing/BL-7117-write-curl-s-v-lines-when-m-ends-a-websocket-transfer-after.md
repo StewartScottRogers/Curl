@@ -30,3 +30,4 @@ Found in BL-7010. Measured 2026-12-22 on Windows with curl -sS -v -m 2 -I agains
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: a5b81dec 9d90c317.

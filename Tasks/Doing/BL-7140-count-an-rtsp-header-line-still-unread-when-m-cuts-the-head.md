@@ -22,10 +22,12 @@ Found by BL-7109. Measured with curl 8.24.0 (Windows): `RTSP/1.0 200 OK\r\nCSeq:
 
 ## Acceptance criteria
 
-- [ ] The measured case reports `num_headers` 1, pinned by a unit test in `Curl.Original.Protocol.Rtsp.UnitTests`.
+- [x] The measured case reports `num_headers` 1, pinned by a unit test in `Curl.Original.Protocol.Rtsp.UnitTests`.
 
 
 ## Notes
+
+- 2026-12-23 (lane 7). Commit 90620f46e4: the held line, when whole and after a status line, is counted in num_headers. The two new unit test rows failed before the fix and pass after; Rtsp 483 passed; library at 100% line and branch, 0 failing members. The measurement is the task's (not repeated). The solution-wide build and test were not run.
 
 ## Log
 
