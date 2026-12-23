@@ -134,6 +134,7 @@ internal sealed class ExtensionHookActivation(
         {
             HandlerHooks = transferHooks.Around,
             ConnectorOver = connectionHooks.ConnectorOver,
+            ExtensionRequestConnectorOver = connectionHooks.ExtensionRequestConnectorOver,
             ConnectionIdentity = connectionHooks.Identity,
             DatagramConnectorOver = connectionHooks.DatagramConnectorOver,
             ResolverOver = resolverHooks.ResolverOver,

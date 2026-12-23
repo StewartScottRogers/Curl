@@ -56,6 +56,16 @@ public sealed class ConnectionHooks
     public IConnector ConnectorOver(IConnector curlConnector, ITlsProvider curlTlsProvider) =>
         Hook is null ? curlConnector : Hook.ConnectorOver(curlConnector, curlTlsProvider);
 
+    /// <summary>
+    /// Gives the connector an extension's own requests open through (<see cref="Transfer.TransferHookServices.Connector" />): the
+    /// hook's, so a tunnel carries them too, unless the hook reaches one endpoint only (ADR-1815).
+    /// </summary>
+    /// <param name="curlConnector">The connector curl would use.</param>
+    /// <param name="curlTlsProvider">The TLS provider curl built from the option group's TLS options.</param>
+    /// <returns><paramref name="curlConnector" /> itself without a hook or with a one-endpoint one, otherwise the hook's connector.</returns>
+    public IConnector ExtensionRequestConnectorOver(IConnector curlConnector, ITlsProvider curlTlsProvider) =>
+        Hook is null || Hook.ReachesOneEndpointOnly ? curlConnector : Hook.ConnectorOver(curlConnector, curlTlsProvider);
+
     /// <summary>Gives the connector a transfer's datagram sockets open through.</summary>
     /// <param name="curlDatagramConnector">The datagram connector curl would use.</param>
     /// <returns><paramref name="curlDatagramConnector" /> itself without a hook, otherwise the hook's datagram connector.</returns>

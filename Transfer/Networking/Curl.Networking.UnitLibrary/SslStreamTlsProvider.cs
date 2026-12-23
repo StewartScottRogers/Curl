@@ -267,6 +267,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
+    public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);
+
+    /// <inheritdoc />
     public ITlsProvider WithSystemStoreOnlyTrust() => WithOptions(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options));
 
     /// <inheritdoc />

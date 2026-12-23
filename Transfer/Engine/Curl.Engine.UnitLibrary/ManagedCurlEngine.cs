@@ -293,7 +293,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
         EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector }, extensionHooksFor);
         CurlTransports transports = CreateTransports(options, shared, hooks);
         IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
-        hooksConnector.Bind(EngineComposition.ThroughExtension(connector, hooks.CertificateCheckingConnectorOver));
+        hooksConnector.Bind(EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, OverTls(hooks.ExtensionRequestConnectorOver, transports.TlsProvider)), hooks.CertificateCheckingConnectorOver));
         return new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
             connector,
             transports.UdpDatagramConnector,
@@ -318,7 +318,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
             socketWait: shared.SocketWait,
             extensionHandlers: extensionHandlers,
             extensionTransferHooks: hooks.HandlerHooks,
-            extensionConnector: ExtensionConnectorOf(hooks, transports.TlsProvider),
+            extensionConnector: OverTls(hooks.ConnectorOver, transports.TlsProvider),
             extensionDatagramConnector: connector => EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, hooks.DatagramConnectorOver), hooks.ResolverRefusalNamingDatagramConnectorOver),
             extensionResolver: hooks.ResolverOver,
             extensionCertificateConnector: hooks.CertificateCheckingConnectorOver,
@@ -340,12 +340,12 @@ public sealed class ManagedCurlEngine : ICurlEngine
     private static EngineExtensionHooks ExtensionHooksOf(EngineExtensionTransfer transfer, Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor) =>
         extensionHooksFor is null ? EngineExtensionHooks.None : extensionHooksFor(transfer);
 
-    /// <summary>The engine's <c>extensionConnector</c> for a transfer's hooks: their connection hook's connector over curl's, handed curl's TLS provider (ADR-1055).</summary>
-    /// <param name="hooks">The transfer's hooks.</param>
+    /// <summary>Hands curl's TLS provider (ADR-1055) to what gives a connection hook's connector over curl's, for the transfer or for the extensions' own requests (ADR-1815).</summary>
+    /// <param name="connectorOver">What gives the hook's connector, or <see langword="null" /> without a connection hook.</param>
     /// <param name="tlsProvider">The transfer's TLS provider.</param>
     /// <returns>What gives the hook's connector, or <see langword="null" /> without a connection hook, so curl's connector stays.</returns>
-    private static Func<IConnector, IConnector>? ExtensionConnectorOf(EngineExtensionHooks hooks, ITlsProvider tlsProvider) =>
-        hooks.ConnectorOver is { } connectorOver ? curlConnector => connectorOver(curlConnector, tlsProvider) : null;
+    private static Func<IConnector, IConnector>? OverTls(Func<IConnector, ITlsProvider, IConnector>? connectorOver, ITlsProvider tlsProvider) =>
+        connectorOver is null ? null : curlConnector => connectorOver(curlConnector, tlsProvider);
 
     /// <summary>
     /// Gives whether <c>CURLOPT_WS_OPTIONS</c> holds <c>CURLWS_RAW_MODE</c>, under which a WebSocket transfer that

@@ -279,7 +279,7 @@ internal sealed class WireGuardConnector(
 
         WireGuardConnection connection = new(stream, udp, tunnel, destination);
         return target.UseTls
-            ? await tlsProvider!.AuthenticateAsClientAsync(connection, TlsServerNameOf(target), target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
+            ? await tlsProvider!.TrustedFor(target).AuthenticateAsClientAsync(connection, TlsServerNameOf(target), target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
             : ConnectResult.Connected(connection);
     }
 

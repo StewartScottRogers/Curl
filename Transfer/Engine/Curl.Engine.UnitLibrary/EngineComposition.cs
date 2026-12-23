@@ -97,7 +97,8 @@ internal static partial class EngineComposition
     /// <param name="ftpDataConnector">
     /// Opens FTP's passive data connections, recorded like <paramref name="connector" />'s:
     /// <see cref="FtpDataConnectorOf" />'s in production, which holds them to no limit of its own:
-    /// the FTP handler applies <c>--connect-timeout</c> (ADR-1738); <paramref name="connector" /> when not given.
+    /// the FTP handler applies <c>--connect-timeout</c> (ADR-1738); <paramref name="connector" /> when not given, or when <paramref name="extensionConnector" /> replaces it, so a tunnel
+    /// carries the data connections too (ADR-1815).
     /// </param>
     /// <returns>Every registered handler, each built on its first transfer (<see cref="LazyProtocolHandler" />, BL-1715).</returns>
     /// <param name="diagnosticLog">The run's diagnostic log, which the authenticators and security contexts write their choices to (BL-923); <see langword="null" /> for none.</param>
@@ -171,7 +172,9 @@ internal static partial class EngineComposition
         bool tlsUsesCustomCertificateAuthority = false)
     {
         dnsResolver = ThroughExtension(dnsResolver, extensionResolver);
-        connector = ThroughExtension(ThroughExtension(connector, extensionConnector), extensionCertificateConnector);
+        IConnector hookConnector = ThroughExtension(connector, extensionConnector);
+        IConnector? curlFtpDataConnector = ReferenceEquals(hookConnector, connector) ? ftpDataConnector : null;
+        connector = ThroughExtension(hookConnector, extensionCertificateConnector);
         tlsProvider = ThroughExtension(tlsProvider, extensionTlsProvider);
         datagramConnector = ThroughExtension(datagramConnector, extensionDatagramConnector);
         Func<RtspRequestSettings?> rtspSettingsOf = rtspRequestSettings ?? (() => null);
@@ -206,7 +209,7 @@ internal static partial class EngineComposition
             http,
             new LazyProtocolHandler(["ftp", "ftps"], () => new RoutingFtpProtocolHandler(
                 http,
-                CreateFtpProtocolHandler(recordingConnector, new EndPointRecordingConnector(ftpDataConnector ?? connector, recorder), tlsProvider, dnsResolver, tracesFtp, ftpListener, ftpWildcardHooks, ftpStopsBeforeEntryPath))),
+                CreateFtpProtocolHandler(recordingConnector, new EndPointRecordingConnector(curlFtpDataConnector ?? connector, recorder), tlsProvider, dnsResolver, tracesFtp, ftpListener, ftpWildcardHooks, ftpStopsBeforeEntryPath))),
             .. ExtensionHandlersOver(new ProtocolHandlerServices(recordingConnector, recordingDatagramConnector, tlsProvider, dnsResolver, extensionProcessStarter), extensionHandlers),
         ];
 

@@ -191,12 +191,14 @@ public sealed class SshJumpConnectorTests
         InMemoryJumpHost jump = new(ConfirmThenCloseAsync);
         RecordingTlsProvider tls = new();
 
-        ConnectResult result = await new SshJumpConnector(JumpHost, jump, home.Services, tls)
-            .ConnectAsync(new ConnectTarget("mail.example", 993, UseTls: true) { PoolScheme = "imaps" }, CancellationToken.None);
+        ConnectTarget target = new("mail.example", 993, UseTls: true) { PoolScheme = "imaps", IgnoresInsecure = true };
+
+        ConnectResult result = await new SshJumpConnector(JumpHost, jump, home.Services, tls).ConnectAsync(target, CancellationToken.None);
         await result.Connection!.DisposeAsync();
         await jump.Session!;
 
         Assert.AreEqual("mail.example", tls.TargetHost);
+        Assert.AreSame(target, tls.TrustedTarget);
         Assert.IsEmpty(tls.ApplicationProtocols!);
     }
 
@@ -279,6 +281,14 @@ public sealed class SshJumpConnectorTests
 
     private sealed class RecordingTlsProvider : ITlsProvider
     {
+        public ConnectTarget? TrustedTarget { get; private set; }
+
+        public ITlsProvider TrustedFor(ConnectTarget target)
+        {
+            TrustedTarget = target;
+            return this;
+        }
+
         public string? TargetHost { get; private set; }
 
         public IConnection? Plaintext { get; private set; }

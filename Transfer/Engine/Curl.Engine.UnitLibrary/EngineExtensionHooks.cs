@@ -20,6 +20,12 @@ public sealed record EngineExtensionHooks
     public Func<IConnector, ITlsProvider, IConnector>? ConnectorOver { get; init; }
 
     /// <summary>
+    /// Gets what gives the connector the extensions' own requests open through over curl's connector and TLS provider: the
+    /// activated connection hook's, so a tunnel carries a token request as it carries the transfer (ADR-1815).
+    /// </summary>
+    public Func<IConnector, ITlsProvider, IConnector>? ExtensionRequestConnectorOver { get; init; }
+
+    /// <summary>
     /// Gets the option of the activated connection hook with its value, or <see langword="null" /> when none is active. The
     /// connection pool compares it, so a connection opened past a tunnel never serves a transfer that asked for one (ADR-1813).
     /// </summary>

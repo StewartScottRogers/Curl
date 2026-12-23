@@ -38,11 +38,11 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   reflection request (ADR-1454). A hook puts one on the transfer with `context.WithRequestSigner(signer)` and the handler
   asks `context.SignedHeadersFor(method, url, headers)` (`TransferContextRequestSigning`), which finds it through every
   context that implements `IWrappingTransferContext`; a hook listed after `--dpop`'s that wraps a context implements it.
-- `Connection/IConnectionHook` supplies the connector (and optionally the datagram connector) a
+- `Connection/IConnectionHook` supplies the connector (and maybe the datagram connector) a
   transfer runs over in place of curl's, given curl's so it can reach a first hop through it.
-  `ConnectionHooks.ActivatedBy` keeps the one hook whose option was given and throws an
-  `ArgumentException` naming every option when two or more were; a host passes `ConnectorOver` and
-  `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's connectors when no hook is active.
+  `ConnectionHooks.ActivatedBy` keeps the one given and throws an `ArgumentException` naming every option for
+  two; a host passes `ConnectorOver` and `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's
+  without one, and `ExtensionRequestConnectorOver` to other hooks (ADR-1815).
 - `Resolution/IResolverHook` supplies the `IDnsResolver` a transfer looks host names up with in place
   of curl's (DNS-over-TLS, DNS-over-QUIC, Oblivious DoH), given curl's. `ResolverHooks.ActivatedBy`
   keeps the one hook whose option was given and throws an `ArgumentException` naming every option when

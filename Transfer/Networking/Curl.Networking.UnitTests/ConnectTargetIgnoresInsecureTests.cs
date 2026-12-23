@@ -95,6 +95,23 @@ public sealed class ConnectTargetIgnoresInsecureTests
         Assert.IsNull(chosen.Options.CaCertificateFile);
     }
 
+    // ADR-1815: a tunnel's connector runs the handshake itself and asks the provider for the target's trust.
+    [TestMethod]
+    public void TrustedFor_ATargetIgnoringInsecure_GivesACheckingProviderOfTheSameKindAndItselfOtherwise()
+    {
+        var checking = new ConnectTarget("localhost", 443, UseTls: true) { IgnoresInsecure = true };
+        var plain = new ConnectTarget("localhost", 443, UseTls: true);
+        var sslStream = new SslStreamTlsProvider(InsecureWithACaFile, false);
+        var handBuilt = NewHandBuilt(InsecureWithACaFile, false);
+
+        AssertChecksTheServerWithTheGivenCas(((SslStreamTlsProvider)sslStream.TrustedFor(checking)).Options);
+        AssertChecksTheServerWithTheGivenCas(((HandBuiltTlsProvider)handBuilt.TrustedFor(checking)).Options);
+        Assert.AreSame(sslStream, sslStream.TrustedFor(plain));
+        Assert.AreSame(handBuilt, handBuilt.TrustedFor(plain));
+        ITlsProvider fixedTrust = new FakeTlsProvider();
+        Assert.AreSame(fixedTrust, fixedTrust.TrustedFor(checking));
+    }
+
     private static void AssertChecksTheServerWithTheGivenCas(TlsClientOptions options)
     {
         Assert.IsFalse(options.Insecure);

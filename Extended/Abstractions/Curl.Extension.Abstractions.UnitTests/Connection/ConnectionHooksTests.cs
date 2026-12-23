@@ -94,6 +94,19 @@ public sealed class ConnectionHooksTests
         Assert.IsNull(ConnectionHooks.None.Identity);
     }
 
+    [TestMethod]
+    public void ExtensionRequestConnectorOver_GivesATunnelsConnectorButCurlsForAHookThatReachesOneEndpoint()
+    {
+        NamedConnector curls = new();
+        NamedTlsProvider curlsTls = new();
+        TlsLayeringHook tunnel = new(Tunnel);
+
+        Assert.AreSame(tunnel.Connector, ConnectionHooks.ActivatedBy(ValuesOf(Tunnel), [_ => tunnel]).ExtensionRequestConnectorOver(curls, curlsTls));
+        Assert.AreSame(curlsTls, tunnel.GivenTlsProvider);
+        Assert.AreSame(curls, ConnectionHooks.ActivatedBy(ValuesOf(Pipe), [_ => new OneEndpointHook(Pipe)]).ExtensionRequestConnectorOver(curls, curlsTls));
+        Assert.AreSame(curls, ConnectionHooks.None.ExtensionRequestConnectorOver(curls, curlsTls));
+    }
+
     private static ExtensionOptionValues ValuesOf(params ExtensionOption[] options) =>
         new(options.ToDictionary(option => option.Name, _ => ""));
 
@@ -120,6 +133,11 @@ public sealed class ConnectionHooksTests
         public NamedDatagramConnector DatagramConnector { get; } = new();
 
         public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) => DatagramConnector;
+    }
+
+    private sealed class OneEndpointHook(ExtensionOption option) : ExampleHook(option), IConnectionHook
+    {
+        public bool ReachesOneEndpointOnly => true;
     }
 
     private sealed class TlsLayeringHook(ExtensionOption option) : ExampleHook(option), IConnectionHook

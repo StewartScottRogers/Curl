@@ -134,6 +134,32 @@ public sealed class ManagedCurlEngineExtensionTransportTests
         Assert.IsNotEmpty(asked.Connector.HttpOverTlsApplicationProtocols);
     }
 
+    // ADR-1815 (EXT-268): an extension's own request goes through the tunnel the transfer goes through.
+    [TestMethod]
+    public async Task PerformAsync_WithAConnectionHook_LendsTheExtensionsAConnectorThatGoesThroughIt()
+    {
+        EngineExtensionTransfer? asked = null;
+        RefusingConnector tunnel = new();
+        ITlsProvider? givenTls = null;
+        await using ManagedCurlEngine engine = new(
+            null,
+            transfer =>
+            {
+                asked = transfer;
+                return new EngineExtensionHooks { ExtensionRequestConnectorOver = (_, tls) => { givenTls = tls; return tunnel; } };
+            });
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = "unsupported-scheme://host/" } };
+        ConnectTarget tokenEndpoint = new("idp.example", 443, true);
+
+        _ = await easy.PerformAsync(TestContext.CancellationToken);
+        ConnectResult result = await asked!.Connector.ConnectAsync(tokenEndpoint, TestContext.CancellationToken);
+
+        Assert.AreEqual(Refused, result.ErrorMessage);
+        Assert.AreSame(tokenEndpoint, tunnel.Targets.Single());
+        Assert.IsNotNull(givenTls);
+    }
+
     /// <summary>A connector that records every target and connects none.</summary>
     private sealed class RefusingConnector : IConnector
     {

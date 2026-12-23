@@ -73,7 +73,7 @@ internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConn
 
         target.Events.ReportInfo($"Connected to {target.Host} port {target.Port} through the SSH jump host {jumpHost}");
         return target.UseTls
-            ? await tlsProvider!.AuthenticateAsClientAsync(tunnel, target.TlsServerName ?? target.Host, target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
+            ? await tlsProvider!.TrustedFor(target).AuthenticateAsClientAsync(tunnel, target.TlsServerName ?? target.Host, target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
             : ConnectResult.Connected(tunnel);
     }
 

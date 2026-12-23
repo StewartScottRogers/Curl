@@ -363,13 +363,16 @@ public sealed class WireGuardConnectorTests
         RecordingTlsProvider tls = new();
         WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, new ManualTimeProvider(), RandomNumberGenerator.Create(), tls, ["h2", "http/1.1"]);
 
-        var connecting = connector.ConnectAsync(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "https", TlsServerName = tlsServerName }, CancellationToken.None).AsTask();
+        ConnectTarget target = new("10.0.0.1", 443, true) { PoolScheme = "https", TlsServerName = tlsServerName, IgnoresInsecure = true };
+
+        var connecting = connector.ConnectAsync(target, CancellationToken.None).AsTask();
         await peer.AcceptHandshakeAsync();
         await peer.AcceptTcpAsync();
         ConnectResult result = await connecting;
 
         Assert.IsInstanceOfType<WireGuardConnection>(result.Connection);
         Assert.AreEqual(expectedTargetHost, tls.TargetHost);
+        Assert.AreSame(target, tls.TrustedTarget);
         CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, tls.ApplicationProtocols!.ToArray());
     }
 
@@ -393,6 +396,14 @@ public sealed class WireGuardConnectorTests
 
     private sealed class RecordingTlsProvider : ITlsProvider
     {
+        public ConnectTarget? TrustedTarget { get; private set; }
+
+        public ITlsProvider TrustedFor(ConnectTarget target)
+        {
+            TrustedTarget = target;
+            return this;
+        }
+
         public string? TargetHost { get; private set; }
 
         public IReadOnlyList<string>? ApplicationProtocols { get; private set; }

@@ -4,6 +4,7 @@ using Curl.Engine;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Connection;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
@@ -159,6 +160,29 @@ public sealed class ExtensionConnectionHookTests
         Assert.AreSame(CurlTls, hook.GivenTlsProvider);
     }
 
+    // ADR-1815 (EXT-268): what an extension requests of its own goes through the tunnel its transfer goes through.
+    [TestMethod]
+    [DataRow(true, DisplayName = "a tunnel")]
+    [DataRow(false, DisplayName = "no connection hook")]
+    public async Task RunAsync_WithATransferHook_LendsItTheConnectorOfTheActivatedConnectionHook(bool isTunnelled)
+    {
+        ServicesRecordingHook transferHook = new();
+
+        int exitCode = await CurlComposition.CreateRunner(
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                curlServer,
+                curlDatagrams,
+                extensionOptions: [PipeOption, TunnelOption],
+                extensionTransferHookActivators: [_ => transferHook],
+                extensionConnectionHookActivators: [ActivatedByTunnel])
+            .RunAsync(isTunnelled ? ["-sS", "--test-tunnel", "http://127.0.0.1:20602/"] : ["-sS", "http://127.0.0.1:20602/"]);
+
+        Assert.AreEqual(0, exitCode, StandardErrorText);
+        Assert.AreSame(isTunnelled ? hookServer : curlServer, transferHook.Services!.Connector);
+    }
+
     private IConnectionHook? ActivatedByPipe(ExtensionOptionValues values) =>
         values.ValueOf(PipeOption) is not null ? new ConnectorReplacingHook(PipeOption, hookServer) : null;
 
@@ -175,6 +199,17 @@ public sealed class ExtensionConnectionHookTests
                 extensionOptions: [PipeOption, TunnelOption],
                 extensionConnectionHookActivators: [ActivatedByPipe, ActivatedByTunnel])
             .RunAsync(arguments);
+
+    private sealed class ServicesRecordingHook : ITransferHook
+    {
+        public TransferHookServices? Services { get; private set; }
+
+        public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, TransferHookServices services, Func<ITransferContext, ValueTask<TransferResult>> next)
+        {
+            Services = services;
+            return next(context);
+        }
+    }
 
     private sealed class ConnectorReplacingHook(ExtensionOption option, IConnector connector) : IConnectionHook
     {
