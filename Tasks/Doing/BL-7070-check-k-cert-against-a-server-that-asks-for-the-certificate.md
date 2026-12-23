@@ -31,3 +31,4 @@ Suspected by the review of BL-6974 (22a77fc4d4): `-k` with a client certificate 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: f781ff31 c271975f efc6e1b7.
