@@ -42,13 +42,17 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-266's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-266's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: a trust anchor record (usage 0 or 2) was compared with every certificate sent after the server's own. It is now compared only with those that issued it: name, signature, CA flag, `keyCertSign`, path length and dates, in whatever order they were sent (ADR-1803, amends ADR-1128). Name constraints on the sent path are not checked.
+
+Run with the built curl against `openssl s_server` on loopback, with real DNSSEC answers from 1.1.1.1. An impostor certificate for ripe.net alone: 60. The same with ripe.net's real intermediates appended: 200 before, 60 now, on Linux and Windows. For internet.nl the same on Linux. `curl --dane 1.1.1.1` to the real https://ripe.net/ succeeds on both platforms, and to https://internet.nl/ on Linux (the resolver gave no usable answer on two earlier tries, one of them with the old build).
 
 ## Log
 

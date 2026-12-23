@@ -1,6 +1,6 @@
 # ADR-1128: The DANE TLSA matcher compares records with the chain as the server sent it
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR-1803](ADR-1803-a-dane-trust-anchor-record-matches-only-a-certificate-that-issued-the-servers.md): usages 0 and 2 match only a sent certificate on the server certificate's own certification path, whose signatures, CA flags and dates the matcher checks
 - Date: 2026-10-29
 - Task: BL-4334
 - Decided by Claude under Stewart's delegation

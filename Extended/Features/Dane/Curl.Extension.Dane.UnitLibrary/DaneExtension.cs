@@ -40,7 +40,7 @@ public static class DaneExtension
     public static ICertificateCheckHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.ValueOf(Option) is { } resolver ? new DaneCheckHook(resolver, LookupThrough) : null;
+        return values.ValueOf(Option) is { } resolver ? new DaneCheckHook(resolver, TimeProvider.System, LookupThrough) : null;
     }
 
     /// <summary>Builds a lookup that queries <paramref name="resolver" /> over the network, checked against the system clock.</summary>

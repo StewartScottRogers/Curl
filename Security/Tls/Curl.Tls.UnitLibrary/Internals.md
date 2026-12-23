@@ -203,6 +203,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   `SystemTlsRandomSource` is the production one.
 - `IServerCertificateVerifier` gets the chain as a `ServerCertificateChain` (DER
   certificates, SNI name, stapled OCSP response) and answers a `ServerCertificateVerdict`.
+- `CertificateIssuance.IsIssuedBy(certificate, issuer)` tells whether one certificate issued another, by name and
+  signature; `--dane` finds the server's certification path with it (ADR-1803).
 - OCSP stapling (ADR-0173): `OcspStapleVerifier.Verify(response, chain, now)` checks a
   stapled response (RFC 6960) in curl's OpenSSL order and returns an
   `OcspStapleOutcome` (`OcspStapleStatus` and the CRL reason or `responseStatus`); an

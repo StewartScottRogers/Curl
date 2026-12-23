@@ -13,8 +13,9 @@ namespace Curl.Extension.Dane;
 /// with no usable records and a server named by an IP address leave the chain to curl's own verification.
 /// </summary>
 /// <param name="resolver">The <c>--dane</c> value naming the recursive resolver.</param>
+/// <param name="timeProvider">The clock the certificates that issued the server's are checked against.</param>
 /// <param name="lookupThrough">Builds the lookup that queries a resolver.</param>
-internal sealed class DaneCheckHook(string resolver, Func<DaneResolverAddress, TlsaLookup> lookupThrough) : ICertificateCheckHook
+internal sealed class DaneCheckHook(string resolver, TimeProvider timeProvider, Func<DaneResolverAddress, TlsaLookup> lookupThrough) : ICertificateCheckHook
 {
     /// <inheritdoc />
     public ExtensionOption Option => DaneExtension.Option;
@@ -61,7 +62,7 @@ internal sealed class DaneCheckHook(string resolver, Func<DaneResolverAddress, T
     {
         if (result.Status == TlsaLookupStatus.Secure)
         {
-            return TlsaCertificateMatcher.Match([.. peerCertificates.Select(certificate => certificate.ToArray())], result.Records) == TlsaMatchResult.NoMatch
+            return TlsaCertificateMatcher.Match([.. peerCertificates.Select(certificate => certificate.ToArray())], result.Records, timeProvider.GetUtcNow()) == TlsaMatchResult.NoMatch
                 ? $"DANE: no TLSA record of {name} matches the server's certificate chain"
                 : null;
         }
