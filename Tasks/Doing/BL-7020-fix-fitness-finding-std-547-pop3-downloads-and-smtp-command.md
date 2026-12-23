@@ -38,13 +38,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-547's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-547's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit 53474d0a7c. Cause: the `IOException` of an `-o` file that cannot be created escaped `Pop3Session` and `SmtpCommandTransfer`; both now end with exit 23, no `QUIT` and `closing connection`, as curl 8.24.0 does (measured with `Record-CurlExchange.ps1 -Pop3`/`-Smtp`, Windows; the handlers are platform-neutral, so Linux was not run). The built binary gave the same output as curl 8.24.0, and with a second `file://` URL printed `[23]` then `[0]` and wrote `good` (POP3, and SMTP under `-Z`). No ADR.
 
 ## Log
 
