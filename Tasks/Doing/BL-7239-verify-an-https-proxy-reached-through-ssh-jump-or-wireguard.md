@@ -36,3 +36,4 @@ So `-k`, meant for the origin, turns off the proxy's certificate check. The conn
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: a0ffcc8b.
