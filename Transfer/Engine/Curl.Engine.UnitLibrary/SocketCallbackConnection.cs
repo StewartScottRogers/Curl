@@ -77,17 +77,24 @@ internal sealed class SocketCallbackConnection(IConnection inner, CurlSocketClos
 
     /// <summary>
     /// Closes the inner connection, then calls the close-socket callback once; the callback runs first when the
-    /// socket is the engine's own operating system socket, so it sees the socket open (CGR-129, ADR-0842).
+    /// socket is the engine's own operating system socket, so it sees the socket open (CGR-129, ADR-0842). The engine's
+    /// socket is closed last, as closing the inner connection still shuts it down by number (BL-7216).
     /// </summary>
     /// <returns>A task that completes once both are done.</returns>
     public async ValueTask DisposeAsync()
     {
         if (closer.IsTheConnectionsOwnSocket)
         {
-            closer.Close();
+            closer.TellCallback();
         }
 
-        await inner.DisposeAsync().ConfigureAwait(false);
-        closer.Close();
+        try
+        {
+            await inner.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            closer.Close();
+        }
     }
 }
