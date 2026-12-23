@@ -22,6 +22,14 @@ public sealed class OptionGroupConnectionSettingsTests
             SettingsOf(new EasyTlsOptions(), new EasyHttpOptions { SslEnableAlpn = true }),
             SettingsOf(new EasyTlsOptions(), new EasyHttpOptions { SslEnableAlpn = false }));
 
+    // A connection whose --cert-status the Schannel build ignored never serves a group whose --http3 has it checked (ADR-1822).
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void Of_CertStatusGroupsOnlyOneOfWhichAsksForHttp3_AreNotEqualOnSchannelBuild() =>
+        Assert.AreNotEqual(
+            SettingsOf(new EasyTlsOptions { VerifyStatus = true }, new EasyHttpOptions()),
+            SettingsOf(new EasyTlsOptions { VerifyStatus = true }, new EasyHttpOptions { HttpVersion = HttpVersion.Http3 }));
+
     [TestMethod]
     public void Of_CertificateTypesDifferingOnlyInCase_AreEqual() =>
         Assert.AreEqual(SettingsOf(Origin(certificateType: "PEM")), SettingsOf(Origin(certificateType: "pem")));

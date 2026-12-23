@@ -60,13 +60,24 @@ public sealed class TlsFailureEchoVerificationFailuresTests
         CollectionAssert.AreEqual(new[] { failure.ErrorMessage }, events.Info);
     }
 
+    // The Schannel build checks --cert-status only where --http3 falls back to TCP, as curl's LibreSSL build, which writes the refusal (curl 8.24.0, ADR-1822).
     [TestMethod]
-    [DataRow(CurlExitCode.SslPinnedPubKeyNotMatch)]
-    [DataRow(CurlExitCode.SslInvalidCertStatus)]
-    public void Report_AFailureThatIsNeitherExit35NorExit60_IsNotEchoed(CurlExitCode exitCode)
+    public void Report_ARefusedStapledStatusInTheSchannelBuild_IsEchoedAsAnInfoLine()
     {
         var events = new RecordingTransferEvents();
-        var failure = ConnectResult.Failed(exitCode, "schannel: some other failure");
+        var failure = ConnectResult.Failed(CurlExitCode.SslInvalidCertStatus, "No OCSP response received");
+
+        var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: true, failure);
+
+        Assert.IsTrue(reported.IsErrorMessageEchoed);
+        CollectionAssert.AreEqual(new[] { "No OCSP response received" }, events.Info);
+    }
+
+    [TestMethod]
+    public void Report_AFailureThatIsNoneOfExits35And60And91_IsNotEchoed()
+    {
+        var events = new RecordingTransferEvents();
+        var failure = ConnectResult.Failed(CurlExitCode.SslPinnedPubKeyNotMatch, "schannel: some other failure");
 
         TlsFailureEcho.Report(events, matchesSchannelBuild: true, failure);
 

@@ -289,6 +289,59 @@ public sealed class Tls13ResumptionConnectionTests
         Assert.AreEqual(TlsHandshakeFailureOrigin.TransportClosed, result.Failure!.Origin);
     }
 
+    /// <summary>
+    /// A server may answer accepted early data and close before the client's Finished reaches it, so the client's last
+    /// handshake flight fails; its answer has arrived and is read (BL-7169).
+    /// </summary>
+    [TestMethod]
+    public async Task AnswerToAcceptedEarlyDataIsReadWhenTheServerHasClosedBeforeTheClientsFinished()
+    {
+        byte[] answer = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        Tls13TestTicketCache tickets = new();
+        TlsSessionRecord session = await TimedFirstSessionAsync(tickets);
+        Tls13TestServer testServer = new(TestServerCredential.Ed25519()) { Tickets = tickets };
+        Diagnostics.Arrange("server", "accepts early data, answers it and is gone before the client's Finished");
+
+        Tls13ConnectResult result = await ResumeWithServerGoneBeforeFinishedAsync(testServer, Resuming(session), answer);
+        byte[] received = await Tls13PipeDriver.ReadAsync(result.Stream!, answer.Length);
+
+        Diagnostics.Diff("answer", answer, received);
+        Assert.IsNull(result.Failure);
+        Assert.IsTrue(result.Stream!.Handshake.EarlyDataAccepted);
+        CollectionAssert.AreEqual(answer, received);
+    }
+
+    [TestMethod]
+    [DataRow(false, uint.MaxValue, DisplayName = "early data rejected")]
+    [DataRow(true, 4u, DisplayName = "early data cut at the ticket's limit")]
+    public async Task ServerGoneBeforeTheClientsFinishedFailsTheConnectWhenItDoesNotHaveTheWholeRequest(bool acceptEarlyData, uint maxEarlyDataSize)
+    {
+        Tls13TestTicketCache tickets = new();
+        TlsSessionRecord session = await TimedFirstSessionAsync(tickets, new Tls13TestServer(TestServerCredential.Ed25519()) { Tickets = tickets, MaxEarlyDataSize = maxEarlyDataSize });
+        Tls13TestServer testServer = new(TestServerCredential.Ed25519()) { Tickets = tickets, AcceptEarlyData = acceptEarlyData };
+        Diagnostics.Arrange("server accepts early data, of at most", $"{acceptEarlyData}, {maxEarlyDataSize}");
+
+        IOException thrown = await Assert.ThrowsExactlyAsync<IOException>(() => ResumeWithServerGoneBeforeFinishedAsync(testServer, Resuming(session), [1]));
+
+        Diagnostics.Assert("thrown", "The transport is closed.", thrown.Message);
+        Assert.AreEqual("The transport is closed.", thrown.Message);
+    }
+
+    // The client's writes fail once its hello and early data are out, and what the server sent is still there to read, as on a socket the peer has closed.
+    private static async Task<Tls13ConnectResult> ResumeWithServerGoneBeforeFinishedAsync(Tls13TestServer testServer, Tls13ClientSettings settings, byte[] answer)
+    {
+        (Stream clientEnd, Stream serverEnd) = InMemoryPipe.Create();
+        WriteFailingTransport transport = new(clientEnd) { FailWritesOnceRead = true };
+        Tls13RecordTestServer server = new(serverEnd, testServer);
+        Task<Tls13ConnectResult> pending = Tls13ClientConnection.ConnectWithEarlyDataAsync(
+            transport, settings, SystemTlsRandomSource.Instance, new RecordingCertificateVerifier(), Request, CancellationToken.None);
+        TestServerFlight flight = await server.SendServerHelloAsync();
+        await server.SendAsync(TlsContentType.Handshake, flight.Handshake);
+        await server.SendBeforeClientFinishedAsync(answer);
+        await serverEnd.DisposeAsync();
+        return await pending;
+    }
+
     /// <summary>Runs a full handshake with a server that keeps its tickets in <paramref name="tickets" />, and returns the session its first ticket records.</summary>
     internal static async Task<TlsSessionRecord> FirstSessionAsync(Tls13TestTicketCache tickets, Tls13TestServer? testServer = null)
     {

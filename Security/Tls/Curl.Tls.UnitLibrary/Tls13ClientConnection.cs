@@ -209,7 +209,7 @@ public sealed class Tls13ClientConnection
             Tls13HandshakeOutput? output = Receive(record);
             if (output is not null)
             {
-                await ApplyAsync(output, cancellationToken).ConfigureAwait(false);
+                await ApplyServerFlightAsync(output, cancellationToken).ConfigureAwait(false);
             }
 
             if (output?.Failure is { } failure)
@@ -263,6 +263,20 @@ public sealed class Tls13ClientConnection
                 throw TlsAlertRecord.FromServer(content.Content);
             default:
                 throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };
+        }
+    }
+
+    // Accepted early data went out before the server answered, so the server may have sent its response and closed
+    // before this last flight reaches it (nginx does for "Connection: close"). The flight then fails, but the server
+    // is authenticated and its response has arrived, so the stream is returned for it to be read (BL-7169).
+    private async Task ApplyServerFlightAsync(Tls13HandshakeOutput output, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ApplyAsync(output, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException) when (handshake.EarlyDataAccepted && earlyDataSent == earlyData.Length)
+        {
         }
     }
 

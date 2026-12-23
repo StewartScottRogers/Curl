@@ -209,10 +209,12 @@ public sealed class Http2Connection
             .. Http2FrameCodec.Serialize(settings),
             .. Http2FrameCodec.Serialize(windowUpdate),
         ];
-        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        ReportSent([settings, windowUpdate]);
+
+        // Counted before the write: a caller that gives up on the write may leave it to finish (ADR-1824).
         _ = ConnectionReceiveWindow.TryAdjust(ClientConnectionWindowIncrement);
         connectionReceiveWindowTarget = ConnectionReceiveWindow.Size;
+        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+        ReportSent([settings, windowUpdate]);
     }
 
     /// <summary>
@@ -340,9 +342,11 @@ public sealed class Http2Connection
             return 0;
         }
 
-        await WriteFramesAsync(CreateDataFrames(streamId, data[..count], isLastFrameEndStream), cancellationToken).ConfigureAwait(false);
+        // Taken from the windows before the write: a caller that gives up on the write may leave it to finish, and
+        // what other streams send next must not overrun the connection's window (ADR-1824).
         _ = ConnectionSendWindow.TryConsume(count);
         _ = sendingStream.SendWindow.TryConsume(count);
+        await WriteFramesAsync(CreateDataFrames(streamId, data[..count], isLastFrameEndStream), cancellationToken).ConfigureAwait(false);
         EndLocally(streamId, sendingStream, isLastFrameEndStream);
         return count;
     }
