@@ -22,10 +22,12 @@ Found in BL-7010. Measured 2026-12-22 on Windows with curl -sS -v -m 2 -I agains
 
 ## Acceptance criteria
 
-- [ ] A unit test pins both lines, in curl's order, for a WebSocket transfer cancelled after the 101 under -v.
-- [ ] Changed libraries stay inside the four quality gates and their fast tests pass.
+- [x] A unit test pins both lines, in curl's order, for a WebSocket transfer cancelled after the 101 under -v.
+- [x] Changed libraries stay inside the four quality gates and their fast tests pass.
 
 ## Notes
+
+- 2026-12-23 (lane 7). Commit c941cfba5d: the handler puts `closing connection #n` on the cancellation and the engine writes it after the timeout message; this covers -m and -Y, before and after the 101. Measured on curl 8.24.0 (Windows) during BL-7055: both lines in every such case. Unit tests: WsCancelledTransferClosingLineTests (Ws) and CurlCommandRunnerWsTimeLimitTests (both lines in order); both failed before the fix. Ws 529, Console 3914, Conformance 4711 passed; library at 100% line and branch, 0 failing members. The solution-wide build and test were not run.
 
 ## Log
 
