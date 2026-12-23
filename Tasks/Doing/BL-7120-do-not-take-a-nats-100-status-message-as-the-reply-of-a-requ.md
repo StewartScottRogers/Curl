@@ -22,10 +22,12 @@ Seen while fixing BL-7033; read from `NatsSession.DeliverAsync`, not measured. O
 
 ## Acceptance criteria
 
-- [ ] A unit test in `Curl.Extended.Protocol.Nats.UnitTests` pins what a `?request` answered by a 100 status does.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A unit test in `Curl.Extended.Protocol.Nats.UnitTests` pins what a `?request` answered by a 100 status does.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+- 2026-12-22 (session lane 6): proved by test first: a 100 status was written as an empty reply with exit 0 (2 tests failed before the fix). A `?request` now passes over 100 statuses and sends no `UNSUB` limit, which the status would have used up (ADR-1764). Commit: `fix(nats): BL-7120`. Gates: 0 failing members in the Nats library.
+
 ## Log
 
 - 2026-12-22: Created.

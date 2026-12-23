@@ -8,7 +8,7 @@ namespace Curl.Extended.Protocol.Nats;
 /// <summary>
 /// Runs one NATS transfer over an open connection (NATS client protocol): reads INFO, sends CONNECT,
 /// the request's SUB, UNSUB and PUB lines and a PING, answers the server's PINGs, and writes the
-/// messages the request asks for to the output (ADR-1065).
+/// messages the request asks for to the output (ADR-1065). A request sets no <c>UNSUB</c> limit and passes over a status 100 message (ADR-1764).
 /// </summary>
 /// <param name="connection">The connection.</param>
 /// <param name="context">The transfer, for its credentials, output and cancellation.</param>
@@ -159,7 +159,7 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     private byte[] RequestLines(NatsRequest request)
     {
         string inbox = newInbox();
-        return [.. SubscribeLines(inbox, 1), .. PublishLines(request.Subject, inbox, request.Payload ?? ReadOnlyMemory<byte>.Empty)];
+        return [.. SubscribeLines(inbox, null), .. PublishLines(request.Subject, inbox, request.Payload ?? ReadOnlyMemory<byte>.Empty)];
     }
 
     private byte[] PublishLines(string subject, string? replyTo, ReadOnlyMemory<byte> payload) =>
@@ -196,18 +196,35 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
             : null;
     }
 
-    private async ValueTask<bool> DeliverAsync(NatsMessageLine message, NatsRequest request)
+    /// <summary>Gives whether a message is a status to wait past for the reply; a status that is a failure throws.</summary>
+    private static bool IsPassedOver(ReadOnlySpan<byte> headers, NatsRequestKind kind)
     {
-        byte[] body = await reader.ReadPayloadAsync(message.HeaderLength + message.PayloadLength, context.CancellationToken).ConfigureAwait(false);
-        if (body.AsSpan(0, message.HeaderLength).StartsWith(NoRespondersStatus))
+        if (headers.StartsWith(NoRespondersStatus))
         {
             throw new NatsException(CurlExitCode.RecvError, NatsMessages.NoResponders);
         }
 
-        if (request.Kind == NatsRequestKind.Request && ErrorStatusOf(body.AsSpan(0, message.HeaderLength)) is { } status)
+        if (kind != NatsRequestKind.Request)
+        {
+            return false;
+        }
+
+        if (ErrorStatusOf(headers) is { } status)
         {
             // A JetStream pull that ends without a message answers 404 or 408, which is not an empty message (ADR-1749).
             throw new NatsException(CurlExitCode.RecvError, $"NATS server answered the request with status {status}");
+        }
+
+        // A JetStream idle heartbeat is not the reply, which is still to come (ADR-1764).
+        return headers.StartsWith("NATS/1.0 100"u8);
+    }
+
+    private async ValueTask<bool> DeliverAsync(NatsMessageLine message, NatsRequest request)
+    {
+        byte[] body = await reader.ReadPayloadAsync(message.HeaderLength + message.PayloadLength, context.CancellationToken).ConfigureAwait(false);
+        if (IsPassedOver(body.AsSpan(0, message.HeaderLength), request.Kind))
+        {
+            return false;
         }
 
         byte[] payload = body[message.HeaderLength..];

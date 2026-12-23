@@ -41,7 +41,7 @@ CRLF-ended text lines with length-prefixed payloads, so the wire code is written
   - `-d data`: `PUB subject n` and the data, then `PING`; the server's `PONG` confirms it was processed
     and ends the transfer with exit 0 and no output. Data over the INFO's `max_payload` is exit 63 before
     anything is sent.
-  - `-d data` with `?request`: subscribes `_INBOX.<32 hex digits>` as sid 1 with `UNSUB 1 1`, publishes
+  - `-d data` with `?request`: subscribes `_INBOX.<32 hex digits>` as sid 1 with no `UNSUB` limit (ADR-1764), publishes
     the data with that reply subject, and writes the first reply's payload as it is; without `-d` an empty
     payload is sent. `?count` has no effect on a request.
 - Every server `PING` is answered with `PONG`; `+OK` and a later `INFO` are ignored. `-ERR
