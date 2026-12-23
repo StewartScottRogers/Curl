@@ -54,9 +54,9 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - [ ] STD-578's acceptance check holds on the platforms it names.
 - [ ] STD-588's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -66,9 +66,12 @@ The `touches` above are the review's likely source files, or the nearest match w
 - STD-588 not looked at: it needs a Linux curl 8.24.0 to measure against.
 - The `touches` list needs the protocol libraries named above before the next claim.
 
+- 2026-12-23 (lane 7, second claim). Commit d4217d3e22 does the rest of STD-578 that was measured against curl 8.24.0 on Windows: closing lines for HTTP -Y, SMTP/IMAP/POP3 -m at the greeting and MQTT -m; MQTT is never speed-checked; through a silent proxy MQTT reports num_connects 1, and no CONNECT counts in size_request; --proto-default writes its -v line; a stalled PUBLISH writes `mqtt_doing: state [6]` and `EEEE AAAAGAIN` once a second rather than at once. TFTP matches already; WebSocket is BL-7117; SFTP and STD-588 are filed as their own tasks (STD-588 was measured on Linux, see it). Unit tests failed before the fix and pass after; all changed libraries inside the gates. The STD-578 and STD-588 boxes stay unticked because SFTP, WebSocket and STD-588 are in those tasks.
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 8b8af35d f3b7de3b be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Partly done: DICT and GOPHER fixed; the rest of STD-578 and all of STD-588 remain (see Notes)
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 8b8af35d f3b7de3b be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Deferred. Claimed twice: the rest is BL-7117 (WebSocket), BL-7219 (STD-588) and BL-7222 (SFTP); nothing is left to do here (ADR-1155)
