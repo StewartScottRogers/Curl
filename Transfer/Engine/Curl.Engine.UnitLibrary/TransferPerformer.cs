@@ -209,7 +209,8 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// Performs one attempt through <paramref name="follower" /> under the <c>-Y</c>/<c>-y</c> and
     /// <c>-m</c> watchdogs its context was created with, stopping both when the attempt ends. An
     /// attempt either watchdog cancelled ends with that watchdog's exit 28 failure, which
-    /// <c>--retry</c> counts as transient.
+    /// <c>--retry</c> counts as transient; one still running <see cref="MaxTimeWatchdog.EndingLimit" /> after
+    /// <c>-m</c> cancelled it is given up on with the same failure (BL-7156, ADR-1807).
     /// </summary>
     /// <param name="state">The running transfer, holding the attempt's watchdogs.</param>
     /// <param name="follower">Performs the attempt, following redirects under <c>-L</c>.</param>
@@ -232,7 +233,8 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
         Exception? hopFailure = null;
         try
         {
-            result = await follower.FollowWithoutNotifyingAsync(context, redirectPolicy).ConfigureAwait(false);
+            Task<TransferResult> attempt = follower.FollowWithoutNotifyingAsync(context, redirectPolicy).AsTask();
+            result = await (maxTimeWatchdog?.WaitForAttemptAsync(attempt) ?? attempt).ConfigureAwait(false);
         }
         catch (OperationCanceledException cancelled) when (HasStoppedTheTransfer(watchdog))
         {

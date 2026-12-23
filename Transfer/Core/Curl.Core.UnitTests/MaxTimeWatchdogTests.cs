@@ -337,6 +337,50 @@ public sealed class MaxTimeWatchdogTests
         Assert.AreEqual("data", recorded.Last);
     }
 
+    [TestMethod]
+    public async Task WaitForAttemptAsync_AttemptEndsBeforeMaxTime_GivesItsResult()
+    {
+        using MaxTimeWatchdog watchdog = new(OneSecond, clock);
+        Assert.AreSame(TimeProvider.System, watchdog.EndingClock);
+
+        TransferResult result = await watchdog.WaitForAttemptAsync(Task.FromResult(TransferResult.Success(6)));
+
+        Assert.AreEqual(6, result.BytesTransferred);
+        Assert.HasCount(1, clock.DueTimes);
+    }
+
+    [TestMethod]
+    public async Task WaitForAttemptAsync_AttemptEndsWithinTheLimitAfterMaxTime_KeepsWhatItThrew()
+    {
+        using MaxTimeWatchdog watchdog = new(OneSecond, clock) { EndingClock = clock };
+        TaskCompletionSource<TransferResult> attempt = new();
+        OperationCanceledException carried = new("carries the report");
+        clock.Advance(OneSecond);
+        clock.Fire();
+
+        Task<TransferResult> waiting = watchdog.WaitForAttemptAsync(attempt.Task);
+        attempt.SetException(carried);
+
+        Assert.AreSame(carried, await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => waiting));
+    }
+
+    // Whatever holds the attempt, -m ends the wait for it (BL-7156).
+    [TestMethod]
+    public async Task WaitForAttemptAsync_AttemptDeafToItsCancellation_IsGivenUpAfterTheEndingLimit()
+    {
+        using MaxTimeWatchdog watchdog = new(OneSecond, clock) { EndingClock = clock };
+        clock.Advance(OneSecond);
+        clock.Fire();
+
+        Task<TransferResult> waiting = watchdog.WaitForAttemptAsync(new TaskCompletionSource<TransferResult>().Task);
+        bool endedBeforeTheLimit = waiting.IsCompleted;
+        clock.Fire();
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => waiting);
+        Assert.IsFalse(endedBeforeTheLimit);
+        CollectionAssert.AreEqual(new[] { OneSecond, MaxTimeWatchdog.EndingLimit }, clock.DueTimes.ToArray());
+    }
+
     private sealed class RecordingProgress : ITransferProgress
     {
         public string Last { get; private set; } = string.Empty;

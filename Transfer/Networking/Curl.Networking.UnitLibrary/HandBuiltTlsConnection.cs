@@ -285,8 +285,15 @@ internal sealed class HandBuiltTlsConnection(
         }
     }
 
-    public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
-        tlsStream.WriteAsync(buffer, cancellationToken);
+    private bool _isWriteUnfinished;
+
+    public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _isWriteUnfinished = true;
+        await tlsStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        _isWriteUnfinished = false;
+    }
 
     public ValueTask FlushAsync(CancellationToken cancellationToken) =>
         new(tlsStream.FlushAsync(cancellationToken));
@@ -347,7 +354,8 @@ internal sealed class HandBuiltTlsConnection(
 
     private async ValueTask SendCloseNotifyAsync()
     {
-        if (_tlsEnded)
+        // close_notify could only follow part of a record, or wait behind it (BL-7156).
+        if (_tlsEnded || _isWriteUnfinished)
         {
             return;
         }

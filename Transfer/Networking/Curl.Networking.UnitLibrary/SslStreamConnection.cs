@@ -274,9 +274,20 @@ internal sealed class SslStreamConnection(
         }
     }
 
+    private bool _isWriteUnfinished;
+
     /// <inheritdoc />
-    public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
-        sslStream.WriteAsync(buffer, cancellationToken);
+    /// <remarks>
+    /// A cancelled write returns at once, whatever <see cref="SslStream" /> does with the token: it waits without one
+    /// while it answers a TLS 1.3 post-handshake message, and <c>-m</c> must end that wait too (BL-7156, ADR-1807).
+    /// </remarks>
+    public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _isWriteUnfinished = true;
+        await sslStream.WriteAsync(buffer, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+        _isWriteUnfinished = false;
+    }
 
     /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) =>
@@ -337,7 +348,8 @@ internal sealed class SslStreamConnection(
     /// <remarks>
     /// Sends <c>close_notify</c> first, as curl 8.18.0's OpenSSL build and curl 8.22.0's Schannel
     /// build both do when they close a connection (BL-3984, ADR-0959), unless TLS has already
-    /// ended or the server has closed the transport; a failure to send it is ignored, as curl's is.
+    /// ended, the server has closed the transport or a write was left unfinished, which <c>close_notify</c> could only
+    /// follow part of a record or wait behind (BL-7156); a failure to send it is ignored, as curl's is.
     /// </remarks>
     public async ValueTask DisposeAsync()
     {
@@ -363,7 +375,7 @@ internal sealed class SslStreamConnection(
 
     private async ValueTask SendCloseNotifyAsync()
     {
-        if (_tlsEnded || transport.TransportEnded)
+        if (_tlsEnded || _isWriteUnfinished || transport.TransportEnded)
         {
             return;
         }

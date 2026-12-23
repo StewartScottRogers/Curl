@@ -15,7 +15,8 @@ the log through their constructor; `Curl.Console`'s runner passes the run's log.
 takes it per `TrySelect` call (`proxy`: the proxy chosen as `info`, by scheme, host and port only;
 a no-proxy match naming its entry, or no proxy text, as `verbose`), and `AltSvc\AltSvcCache`
 (`altsvc`) and `Hsts\HstsCache` (`hsts`: entries stored and expired) through their constructors
-(ADR-0302, BL-1072).
+(ADR-0302, BL-1072). `MaxTimeWatchdog.WaitForAttemptAsync` waits for an attempt no longer than 2 s past `-m`, so one
+stuck where its cancellation does not reach still ends (ADR-1807, BL-7156).
 
 Never construct a `Socket`, `SslStream` or `HttpClient` here. Take `IConnection`
 so the tests in the matching `.UnitTests` project can drive this code from a
