@@ -34,6 +34,22 @@ If a double close is in `SocketCallbackConnection`, `SocketCallbackConnector` or
 
 ## Notes
 
+Findings of session lane 3 (2026-12-23), which had worked on this before it became lane 4's. Nothing of it is on the branch yet.
+
+- Likely cause, found by reading, not caught in the act: `SocketCallbackConnection.DisposeAsync` closes the engine's own socket
+  (`closer.Close()`) first and the inner connection second. The inner connection holds only that socket's number (`ownsHandle: false`),
+  so its closing `shutdown` goes to a number the system may by then have given to another socket. On Linux, `shutdown` on a listener
+  makes `accept` answer EINVAL, which would explain the CI failure. That last step was not measured on Linux.
+- A finished patch is commit 7ba416b5b8, reachable from `origin/lane-work/lane-3` (`git cherry-pick 7ba416b5b8`): the callback is told,
+  then the connection is closed, then the socket; `TcpDialer.DialSuppliedSocketAsync` also drops its view of the socket when the connect
+  is cancelled, not only when it fails; ADR-0842 point 3 reworded. Two of its three new tests in `CurlSocketCloserTests.cs` fail on the old code. With the
+  patch and lane 3's two other fixes together, on 7db7d35449, the engine tests (3,634), the consumer tests and the Engine and Networking
+  gates passed. It has not been checked on its own.
+- Places that own a raw handle: `DarwinFastOpenConnect` (its own duplicate), `PhysicalFileSystem`, `RawByteFileName` and
+  `WindowsFileTimeReader` (each the handle it just opened). Every other `SafeSocketHandle` is `ownsHandle: false`.
+  `SocketCallbackMultiplexedConnection` and `CallbackPendingConnection` already close the inner connection first.
+- Left open by ADR-0842 point 3: a program whose own close callback closes the handle, which the engine then closes too.
+
 ## Log
 
 - 2026-12-23: Created.
