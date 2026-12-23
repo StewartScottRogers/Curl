@@ -39,6 +39,9 @@ Read first: `DarkFactory/LaneRules.md` (the rules; where it says a lane never pu
 - Take a new task ID only right after `git fetch` and rebase, and run `dedupe` before every push: two duplicate IDs were pushed on 2026-12-22. Never `git reset` onto a remote ref to regroup commits: it nearly reverted other lanes' work that day.
 - Raise no permission prompts: never run `git merge` (fetch and rebase instead), and start scripts with `pwsh -NoProfile -File <literal path>`, never `& "$variable"`.
 - Never use `git stash`: stashes are shared by all worktrees.
+- PowerShell traps: `R` is an alias of `Invoke-History`, so never name a function `R`; variable names ignore case, so `$T` and `$t` are one variable.
+- `Copy-Item` keeps the old timestamp. After you put a source file back that way, set its `LastWriteTime` to now, or the next build skips it.
+- If other lanes push while you retest after a rebase, look at what the new commits change: retest only when they touch your projects or what those use.
 - Do not measure while guessing: no long repeated runs unless the task's criteria ask for them.
 
 ## Before pushing code: all of these
