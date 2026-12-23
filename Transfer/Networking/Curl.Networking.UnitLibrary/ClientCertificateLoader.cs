@@ -75,7 +75,7 @@ internal static class ClientCertificateLoader
         bool matchesSchannelBuild,
         IClientCertificateStore certificateStore) =>
         options.ClientCertificate is not { } path || options.ClientCertificateBlob is not null || !matchesSchannelBuild
-            ? LoadAsOpenSslBuild(options)
+            ? LoadAsOpenSslBuild(options, matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(options))
             : LoadAsSchannelBuild(path, options.Passphrase, options.CertificateType, certificateStore);
 
     /// <summary>
@@ -84,15 +84,16 @@ internal static class ClientCertificateLoader
     /// (ADR-0290). The path and its pass phrase arrive already split from <c>--cert</c> (ADR-0514).
     /// </summary>
     /// <param name="options">The handshake's settings.</param>
+    /// <param name="securityLevel">The OpenSSL security level the certificates' keys must reach (ADR-1734), 0 for none.</param>
     /// <returns>
     /// No certificate and no failure without <c>--cert</c>; otherwise the certificate with its
-    /// key, or the exit 58 or exit 43 failure <see cref="LoadAsOpenSslBuild(string, string?, string?, string?, string?, IPemPassPhrasePrompt?)" /> reports.
+    /// key, or the exit 58 or exit 43 failure <see cref="LoadAsOpenSslBuild(string, string?, string?, string?, string?, IPemPassPhrasePrompt?, int)" /> reports.
     /// </returns>
-    public static (X509Certificate2? Certificate, ConnectResult? Failure) LoadAsOpenSslBuild(TlsClientOptions options) =>
+    public static (X509Certificate2? Certificate, ConnectResult? Failure) LoadAsOpenSslBuild(TlsClientOptions options, int securityLevel = OpenSslSecurityLevel.Default) =>
         options.ClientCertificateBlob is not null
-            ? LoadFromBlobsAsOpenSslBuild(options)
+            ? LoadFromBlobsAsOpenSslBuild(options, securityLevel)
             : options.ClientCertificate is { } path
-            ? LoadAsOpenSslBuild(path, options.Passphrase, options.PrivateKey, options.CertificateType, options.PrivateKeyType, options.PemPassPhrasePrompt)
+            ? LoadAsOpenSslBuild(path, options.Passphrase, options.PrivateKey, options.CertificateType, options.PrivateKeyType, options.PemPassPhrasePrompt, securityLevel)
             : (null, null);
 
     /// <summary>
@@ -201,7 +202,8 @@ internal static class ClientCertificateLoader
     /// read as <c>--key-type</c> says; an encrypted PKCS#8 PEM key is decrypted with the
     /// passphrase. A PKCS#12 file holds its own key, and <c>--key</c> and <c>--key-type</c>
     /// are not read. The other certificates of a PEM or PKCS#12 file are kept with it, in a
-    /// <see cref="ClientCertificateWithChain" /> (STD-518).
+    /// <see cref="ClientCertificateWithChain" /> (STD-518). A certificate whose key is below the security level is refused
+    /// before the private key is read; one beside a PKCS#12 file's own is refused only once the server asks (ADR-1734).
     /// </summary>
     /// <param name="path">The certificate file, as split from the <c>--cert</c> value.</param>
     /// <param name="passphrase">The <c>--pass</c> or <c>--cert</c> passphrase, or <see langword="null" />.</param>
@@ -213,6 +215,7 @@ internal static class ClientCertificateLoader
     /// callback does (ADR-0948): once when a line is read, twice at the end of the input; or
     /// <see langword="null" /> to ask nothing.
     /// </param>
+    /// <param name="securityLevel">The OpenSSL security level the certificates' keys must reach, 0 for none.</param>
     /// <returns>
     /// The certificate with its key, or the exit 58 or exit 43
     /// (<see cref="CurlExitCode.BadFunctionArgument" />) failure curl's OpenSSL build reports.
@@ -223,18 +226,19 @@ internal static class ClientCertificateLoader
         string? privateKeyPath,
         string? certificateType,
         string? privateKeyType,
-        IPemPassPhrasePrompt? passPhrasePrompt = null)
+        IPemPassPhrasePrompt? passPhrasePrompt = null,
+        int securityLevel = OpenSslSecurityLevel.Default)
     {
         var certificateFileType = ClientCertificateFileTypeName.Parse(certificateType);
         if (certificateFileType == ClientCertificateFileType.Pkcs12)
         {
-            return LoadPkcs12AsOpenSslBuild(path, passphrase);
+            return LoadPkcs12AsOpenSslBuild(path, passphrase, securityLevel);
         }
 
         var (certificatePem, failure) = certificateFileType switch
         {
-            ClientCertificateFileType.Pem => ReadPemCertificate(path),
-            ClientCertificateFileType.Der => ReadDerCertificate(path),
+            ClientCertificateFileType.Pem => PemCertificate(path, ReadCertificateChainPem(path), securityLevel),
+            ClientCertificateFileType.Der => DerCertificate(path, DerCertificateFile.Read(path), securityLevel),
             _ => (null, OpenSslCertificateTypeRefused(certificateFileType, certificateType!, path)),
         };
 
@@ -245,19 +249,19 @@ internal static class ClientCertificateLoader
 
     // CURLOPT_SSLCERT_BLOB and CURLOPT_SSLKEY_BLOB (BL-6300): the certificate and its key from memory, in the format
     // --cert-type and --key-type name, the key taken from the certificate's own bytes when no key blob is given.
-    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadFromBlobsAsOpenSslBuild(TlsClientOptions options)
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadFromBlobsAsOpenSslBuild(TlsClientOptions options, int securityLevel)
     {
         byte[] certificate = options.ClientCertificateBlob!.Value.ToArray();
         var certificateFileType = ClientCertificateFileTypeName.Parse(options.CertificateType);
         if (certificateFileType == ClientCertificateFileType.Pkcs12)
         {
-            return LoadPkcs12Contents(MemoryBlobName, certificate, options.Passphrase);
+            return LoadPkcs12Contents(MemoryBlobName, certificate, options.Passphrase, securityLevel);
         }
 
         var (certificatePem, failure) = certificateFileType switch
         {
-            ClientCertificateFileType.Pem => BlobPemCertificate(certificate),
-            ClientCertificateFileType.Der => BlobDerCertificate(certificate),
+            ClientCertificateFileType.Pem => PemCertificate(MemoryBlobName, CertificateChainPem(Encoding.UTF8.GetString(certificate)), securityLevel),
+            ClientCertificateFileType.Der => DerCertificate(MemoryBlobName, DerCertificateFile.Read(certificate), securityLevel),
             _ => (null, OpenSslCertificateTypeRefused(certificateFileType, options.CertificateType!, MemoryBlobName)),
         };
         byte[] key = options.PrivateKeyBlob is { } keyBlob ? keyBlob.ToArray() : certificate;
@@ -266,20 +270,31 @@ internal static class ClientCertificateLoader
             : CombineWithPrivateKey(certificatePem, MemoryBlobName, () => key, options.PrivateKeyType, options.Passphrase);
     }
 
-    private static (string? CertificatePem, ConnectResult? Failure) BlobPemCertificate(byte[] certificate)
-    {
-        var (certificatePem, openSslError) = CertificateChainPem(Encoding.UTF8.GetString(certificate));
-        return certificatePem is null
-            ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(MemoryBlobName, openSslError!)))
-            : (certificatePem, null);
-    }
+    // The certificates read from a PEM file or blob, or the exit 58 failure: they did not load, or one is too weak.
+    private static (string? CertificatePem, ConnectResult? Failure) PemCertificate(string name, (string? CertificatePem, string? OpenSslError) read, int securityLevel) =>
+        (read.OpenSslError ?? KeyBelowSecurityLevelError(read.CertificatePem!, securityLevel)) is { } openSslError
+            ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(name, openSslError)))
+            : (read.CertificatePem, null);
 
-    private static (string? CertificatePem, ConnectResult? Failure) BlobDerCertificate(byte[] certificate)
+    private static (string? CertificatePem, ConnectResult? Failure) DerCertificate(string name, (string? CertificatePem, string? OpenSslError) read, int securityLevel) =>
+        (read.OpenSslError ?? KeyBelowSecurityLevelError(read.CertificatePem!, securityLevel)) is { } openSslError
+            ? (null, SslCertProblem(TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(name, openSslError)))
+            : (read.CertificatePem, null);
+
+    // OpenSSL's error for the first certificate whose key is below the security level, the client's own first, or
+    // null. Signatures are not judged: curl 8.24.0 (OpenSSL 4.1.1) sends a SHA-1 or MD5 one (measured, ADR-1734).
+    private static string? KeyBelowSecurityLevelError(string certificatePem, int securityLevel)
     {
-        var (certificatePem, openSslError) = DerCertificateFile.Read(certificate);
-        return certificatePem is null
-            ? (null, SslCertProblem(TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(MemoryBlobName, openSslError!)))
-            : (certificatePem, null);
+        var certificates = new X509Certificate2Collection();
+        certificates.ImportFromPem(certificatePem);
+        var weak = certificates.ToList().FindIndex(certificate => CertificateSecurityLevel.OfKey(certificate) < securityLevel);
+        SslStreamTlsProvider.DisposeAll(certificates);
+        return weak switch
+        {
+            < 0 => null,
+            0 => TlsFailureMessages.OpenSslClientKeyTooSmall,
+            _ => TlsFailureMessages.OpenSslIssuerKeyTooSmall,
+        };
     }
 
     // curl 8.18.0's OpenSSL build asks once when a line is read and again at the end of the
@@ -305,21 +320,6 @@ internal static class ClientCertificateLoader
         }
     }
 
-    private static (string? CertificatePem, ConnectResult? Failure) ReadPemCertificate(string path)
-    {
-        var (certificatePem, openSslError) = ReadCertificateChainPem(path);
-        return certificatePem is null
-            ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(path, openSslError!)))
-            : (certificatePem, null);
-    }
-
-    private static (string? CertificatePem, ConnectResult? Failure) ReadDerCertificate(string path)
-    {
-        var (certificatePem, openSslError) = DerCertificateFile.Read(path);
-        return certificatePem is null
-            ? (null, SslCertProblem(TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(path, openSslError!)))
-            : (certificatePem, null);
-    }
 
     // ENG and PROV name keys held outside a file, which this build has no engine or
     // provider for; any other unknown type is a bad argument. A pkcs11: URI of either type
@@ -384,7 +384,7 @@ internal static class ClientCertificateLoader
 
     // A directory is opened and then cannot be read; anything else that cannot be read is
     // not opened.
-    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12AsOpenSslBuild(string path, string? passphrase)
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12AsOpenSslBuild(string path, string? passphrase, int securityLevel)
     {
         byte[] contents;
         try
@@ -398,10 +398,10 @@ internal static class ClientCertificateLoader
                 : TlsFailureMessages.OpenSslPkcs12NotOpened(path));
         }
 
-        return LoadPkcs12Contents(path, contents, passphrase);
+        return LoadPkcs12Contents(path, contents, passphrase, securityLevel);
     }
 
-    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12Contents(string name, byte[] contents, string? passphrase)
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12Contents(string name, byte[] contents, string? passphrase, int securityLevel)
     {
         if (contents.Length == 0 || !IsPkcs12(contents))
         {
@@ -411,7 +411,13 @@ internal static class ClientCertificateLoader
         try
         {
             var certificate = X509CertificateLoader.LoadPkcs12(contents, passphrase, Pkcs12KeyStorage);
-            return (WithFurtherCertificates(certificate, FurtherPkcs12Certificates(contents, passphrase, certificate)), null);
+            if (CertificateSecurityLevel.OfKey(certificate) < securityLevel)
+            {
+                certificate.Dispose();
+                return Failed(TlsFailureMessages.OpenSslPkcs12ClientKeyTooSmall);
+            }
+
+            return (WithFurtherCertificates(certificate, FurtherPkcs12Certificates(contents, passphrase, certificate), securityLevel), null);
         }
         catch (CryptographicException)
         {
@@ -439,8 +445,15 @@ internal static class ClientCertificateLoader
         return further;
     }
 
-    // The certificate carrying those sent after it; one that stands alone is returned as it is.
-    private static X509Certificate2 WithFurtherCertificates(X509Certificate2 certificate, byte[][] furtherCertificates)
+    private static bool IsKeyBelow(byte[] certificateDer, int securityLevel)
+    {
+        using var certificate = X509CertificateLoader.LoadCertificate(certificateDer);
+        return CertificateSecurityLevel.OfKey(certificate) < securityLevel;
+    }
+
+    // The certificate carrying those sent after it; one that stands alone is returned as it is. A PEM file's were judged
+    // when it was read, so its level here is 0.
+    private static X509Certificate2 WithFurtherCertificates(X509Certificate2 certificate, byte[][] furtherCertificates, int securityLevel)
     {
         if (furtherCertificates.Length == 0)
         {
@@ -449,7 +462,10 @@ internal static class ClientCertificateLoader
 
         using (certificate)
         {
-            return new ClientCertificateWithChain(certificate, furtherCertificates);
+            return new ClientCertificateWithChain(certificate, furtherCertificates)
+            {
+                HasFurtherKeyBelowSecurityLevel = furtherCertificates.Any(der => IsKeyBelow(der, securityLevel)),
+            };
         }
     }
 
@@ -525,7 +541,7 @@ internal static class ClientCertificateLoader
         using var withKey = isDer
             ? CombineWithDerKey(certificatePem, key)
             : CombineWithKey(certificatePem, Encoding.UTF8.GetString(key), passphrase);
-        return WithFurtherCertificates(Reimport(withKey), FurtherPemCertificates(certificatePem));
+        return WithFurtherCertificates(Reimport(withKey), FurtherPemCertificates(certificatePem), securityLevel: 0);
     }
 
     // The first PKCS#8 block in the file: an unencrypted one, or with a passphrase an

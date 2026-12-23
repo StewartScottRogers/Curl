@@ -72,7 +72,9 @@ level 2 or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSe
 `CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the
 server's key, ahead of every other fault, and reported under `-k` too), 67 (an issuer's key) or 68 (a signature below
 the trust anchor's), ahead of dates, names, name constraints and `--crlfile` lists but after an untrusted chain, a wrong purpose and a
-non-CA issuer.
+non-CA issuer. Per ADR-1734 (BL-7074) `ClientCertificateLoader` holds the keys of a `--cert` file to the same level, not its signatures: a
+weak one is exit 58 before the private key is read, but a PKCS#12 file's weak further certificate only ends the handshake
+(`TlsClientCertificate.IsChainRefused`, exit 35) once the server asks.
 Every chain build this project makes
 itself goes through `CertificateChainBuild`: .NET on Linux throws for OpenSSL's error 1 (a name
 constraint that does not decode), which it answers as a refused, empty chain whose verify result is

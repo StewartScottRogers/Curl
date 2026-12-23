@@ -565,6 +565,22 @@ public sealed class Tls12ClientHandshakeTests
     }
 
     [TestMethod]
+    public void ARequestedCertificateWhoseChainIsRefusedEndsTheHandshakeWithInternalErrorAndSendsNothing()
+    {
+        TestServerCredential clientCredential = Credential("ecdsa");
+        Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256)) { RequestClientCertificate = true };
+        Tls12ClientHandshake client = Client(DefaultSettings with { ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey) { IsChainRefused = true } });
+
+        Tls12HandshakeOutput output = Run(client, server);
+
+        Assert.IsFalse(output.IsComplete);
+        Assert.AreEqual(TlsAlertDescription.InternalError, output.Failure!.Alert);
+        Assert.IsTrue(output.Failure.ClientCertificateChainRefused);
+        Assert.IsFalse(client.ClientCertificateSent);
+        Assert.IsEmpty(output.MessagesToSend);
+    }
+
+    [TestMethod]
     public void TheChooserIsGivenTheRequestedAuthoritiesAndItsCertificateIsSentAndSigned()
     {
         TestServerCredential clientCredential = Credential("ecdsa");

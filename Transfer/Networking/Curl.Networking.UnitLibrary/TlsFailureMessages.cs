@@ -607,6 +607,11 @@ internal static class TlsFailureMessages
             return OpenSslWrongVersionNumber;
         }
 
+        if (failure.ClientCertificateChainRefused)
+        {
+            return OpenSslIssuerKeyTooSmall;
+        }
+
         return failure.Origin == TlsHandshakeFailureOrigin.AlertSent ? OpenSslErrorsOfAlertsSent.GetValueOrDefault(failure.Alert) : null;
     }
 
@@ -1228,6 +1233,18 @@ internal static class TlsFailureMessages
     /// </summary>
     public const string OpenSslPkcs12PassphraseBad =
         "could not parse PKCS12 file, check password, OpenSSL error error:11800071:PKCS12 routines::mac verify failure";
+
+    /// <summary>OpenSSL's error string for a <c>--cert</c> certificate whose own key is below the security level.</summary>
+    public const string OpenSslClientKeyTooSmall = "error:0A00018F:SSL routines::ee key too small";
+
+    /// <summary>OpenSSL's error string for a certificate sent after the client's own whose key is below the security level.</summary>
+    public const string OpenSslIssuerKeyTooSmall = "error:0A00018D:SSL routines::ca key too small";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when the <c>--cert-type P12</c> file opens but its certificate's key is below the
+    /// security level (measured with curl 8.24.0, ADR-1734).
+    /// </summary>
+    public const string OpenSslPkcs12ClientKeyTooSmall = $"could not load PKCS12 client certificate, OpenSSL error {OpenSslClientKeyTooSmall}";
 
     /// <summary>
     /// The OpenSSL build's message for exit 43: <c>--cert-type</c> names no type it knows.

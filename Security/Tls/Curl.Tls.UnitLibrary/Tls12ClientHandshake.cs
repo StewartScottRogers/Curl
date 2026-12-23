@@ -70,6 +70,7 @@ public sealed class Tls12ClientHandshake
     private Tls12NewSessionTicket? newTicket;
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
+    private bool clientCertificateChainRefused;
     private bool tls13Offered;
 
     /// <summary>Creates a handshake that has not started.</summary>
@@ -752,6 +753,11 @@ public sealed class Tls12ClientHandshake
         }
 
         ClientSignature? signature = certificateRequest is null ? null : SendClientCertificate(output);
+        if (clientCertificateChainRefused)
+        {
+            return TlsAlertDescription.InternalError;
+        }
+
         Send(new Tls12ClientKeyExchange(CipherSuite!.KeyExchange, clientExchangeKeys).Encode(), output);
         masterSecret = ComputeMasterSecret();
         SendCertificateVerify(signature, output);
@@ -786,6 +792,11 @@ public sealed class Tls12ClientHandshake
             ? choose(certificateRequest!.CertificateAuthorities)
             : settings.ClientCertificate;
         ClientSignature? signature = certificate is null ? null : ChooseClientSignature(certificate.SigningKey);
+        if (signature is not null && certificate!.IsChainRefused)
+        {
+            clientCertificateChainRefused = true;
+            return null;
+        }
 
         // RFC 5246 section 7.4.6: with no suitable certificate the client sends an empty one and no CertificateVerify.
         Send(new Tls12CertificateMessage(signature is null ? [] : certificate!.CertificateChain).Encode(), output);
@@ -899,7 +910,7 @@ public sealed class Tls12ClientHandshake
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>

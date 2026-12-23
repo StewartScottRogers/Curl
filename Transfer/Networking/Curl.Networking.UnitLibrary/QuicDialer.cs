@@ -312,10 +312,10 @@ public sealed class QuicDialer
             return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
-        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options);
+        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options, _matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default);
         if (certificateFailure is not null)
         {
-            return (null, null, MultiplexedConnectResult.Failed(certificateFailure.ExitCode, certificateFailure.ErrorMessage!));
+            return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));
         }
 
         var tls = profile with

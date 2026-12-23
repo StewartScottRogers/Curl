@@ -849,7 +849,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <returns>The client certificate, or <see langword="null" /> when there is none or its key is of another kind.</returns>
     internal static TlsClientCertificate? ToTlsClientCertificate(X509Certificate2? certificate) =>
         certificate is not null && SigningKeyOf(certificate) is { } key
-            ? new TlsClientCertificate([certificate.RawData, .. FurtherCertificatesOf(certificate)], key)
+            ? new TlsClientCertificate([certificate.RawData, .. FurtherCertificatesOf(certificate)], key) { IsChainRefused = certificate is ClientCertificateWithChain { HasFurtherKeyBelowSecurityLevel: true } }
             : null;
 
     private static IReadOnlyList<byte[]> FurtherCertificatesOf(X509Certificate2 certificate) =>

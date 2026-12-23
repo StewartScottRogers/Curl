@@ -62,4 +62,4 @@ The Schannel build is held to no level: Windows' own policy judges the chain the
 - The binary-field curves (`sect*`) are rated by the same rule but were not measured: OpenSSL in the
   measuring image is built without them.
 - The level is still not applied to the cipher suites, groups and signature algorithms offered, which
-  OpenSSL also cuts above level 2, nor to a client certificate.
+  OpenSSL also cuts above level 2. A client certificate is ADR-1734's.
