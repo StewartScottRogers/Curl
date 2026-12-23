@@ -7,7 +7,9 @@ namespace Curl.Extension.HttpCache;
 /// stored response is fresh (§4.2), and no older than the request's <c>max-age</c> (§5.2.1.1), is answered from the directory without contacting the origin. Otherwise
 /// the request goes out, conditional on the stored response's validators when there is one (§4.3.1); a 304
 /// that selects it (§4.3.3) updates it (§4.3.4) and the stored response is written in the 304's place; any
-/// other response is written as received and stored when §3 allows and it has no <c>Vary</c> (§4.1).
+/// other response is written as received and stored when §3 allows, it has no <c>Vary</c> (§4.1) and its status is
+/// not one <c>--retry</c> retries. A stored response written from the directory is held to <c>-f</c>,
+/// <c>--fail-with-body</c> and <c>--max-filesize</c> (ADR-1740).
 /// A cache that cannot be written leaves the transfer as it was.
 /// </summary>
 /// <param name="directory">Where the responses are stored.</param>
@@ -15,6 +17,9 @@ namespace Curl.Extension.HttpCache;
 internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? optionCredentialMaterial) : ITransferHook
 {
     private const int NotModified = 304;
+
+    /// <summary>The statuses <c>--retry</c> retries. None is stored, so a retry reaches the origin (ADR-1740).</summary>
+    private static readonly HashSet<int> RetriedStatuses = [408, 429, 500, 502, 503, 504, 522, 524];
 
     private static readonly ResponseStorability Storability = new(isSharedCache: false);
 
@@ -101,14 +106,14 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         directives.TryGetDeltaSeconds("max-age", out var maxAge)
         && (maxAge == TimeSpan.Zero || freshness.CurrentAge(stored) > maxAge);
 
-    private static TransferResult Answered(StoredResponse stored, (long BodyLength, long HeadLength) written, ITransferContext context) =>
-        TransferResult.Success(written.BodyLength) with
+    private static TransferResult Answered(StoredResponse stored, (TransferResult Result, long HeadLength) written, ITransferContext context) =>
+        written.Result with
         {
             Report = new TransferReport
             {
                 ResponseCode = stored.StatusCode,
                 ResponseHeaders = stored.Headers,
-                DownloadSize = written.BodyLength,
+                DownloadSize = written.Result.BytesTransferred,
                 HeaderSize = written.HeadLength,
                 Method = "GET",
                 EffectiveUrl = context.Url.OriginalString,
@@ -127,6 +132,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
 
     private static bool IsStorable(IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TransferResult result) =>
         result is { IsSuccess: true, Report: { } report }
+        && !RetriedStatuses.Contains(report.ResponseCode)
         && HttpHeaderValues.FindFirst(report.ResponseHeaders, "Vary") is null
         && Storability.IsStorable("GET", report.ResponseCode, requestHeaders, report.ResponseHeaders);
 
@@ -164,8 +170,9 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         var report = received.Result.Report!;
         var updated = CacheValidation.ApplyNotModified(lookup.Stored!, report.ResponseHeaders, received.RequestTime, received.ResponseTime);
         await TryStoreAsync(lookup.Key, updated, context.CancellationToken);
-        var written = await StoredResponseOutput.WriteAsync(updated, context);
-        return received.Result with { BytesTransferred = written.BodyLength, Report = report with { ResponseCode = updated.StatusCode, ResponseHeaders = updated.Headers, DownloadSize = written.BodyLength, HeaderSize = written.HeadLength } };
+        var (written, headLength) = await StoredResponseOutput.WriteAsync(updated, context);
+        var outcome = written.IsSuccess ? received.Result with { BytesTransferred = written.BytesTransferred } : written;
+        return outcome with { Report = report with { ResponseCode = updated.StatusCode, ResponseHeaders = updated.Headers, DownloadSize = written.BytesTransferred, HeaderSize = headLength } };
     }
 
     private async Task TryStoreAsync(string key, StoredResponse response, CancellationToken cancellationToken)
