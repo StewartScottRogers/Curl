@@ -74,3 +74,4 @@ Still open: (1) the false "Reusing existing" line for a second URL with other cr
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 269d3c0c 6486377f be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Part of STD-589 pushed; reuse line, SSPI line, Linux DIGEST-MD5 line and STD-590 still open (see Notes)
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 269d3c0c 6486377f be179a8f 06ae493a c271975f efc6e1b7.
