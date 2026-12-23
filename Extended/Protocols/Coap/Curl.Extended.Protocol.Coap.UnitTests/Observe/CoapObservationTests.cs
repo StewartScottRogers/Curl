@@ -37,6 +37,21 @@ public sealed class CoapObservationTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_RetriedObservation_KeepsTheNotificationsAndAppendsTheRepeats_Adr1750()
+    {
+        using var output = new RetriedOutputStream();
+
+        foreach (string payload in new[] { "first", "second" })
+        {
+            var channel = Channel(request => [Piggybacked(request, 5, payload), Notification(CoapMessageType.NonConfirmable, 2, null, "gone")]);
+            output.CutBackForRetry();
+            await Handler(channel).ExecuteAsync(Observed(output));
+        }
+
+        Assert.AreEqual("first\ngone\nsecond\ngone\n", output.Text);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AServerIgnoringObserve_GivesOnePlainResponse()
     {
         var channel = Channel(request => [

@@ -253,7 +253,8 @@ internal sealed class CoapObservation(IDatagramChannel channel, TimeProvider tim
 
         await context.Output.WriteAsync(notification.Payload, context.CancellationToken).ConfigureAwait(false);
         await context.Output.WriteAsync(NotificationEnd, context.CancellationToken).ConfigureAwait(false);
-        await context.Output.FlushAsync(context.CancellationToken).ConfigureAwait(false);
+        // A new registration answers with the current state only, so --retry must not empty this from the output (ADR-1750).
+        await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(context.Output, context.CancellationToken).ConfigureAwait(false);
         written += notification.Payload.Length + NotificationEnd.Length;
         context.Progress.ReportDownloaded(written, null);
     }

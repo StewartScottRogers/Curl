@@ -44,4 +44,4 @@ Who declares:
 
 A kept file can hold a retained `mqtt5` message twice when the same attempt also received a message without the
 retain flag. `--remove-on-error` still deletes the file when the last attempt fails, as the user asked.
-Other extensions that stream live events (`socketio`, `signalr`, CoAP observe) declare nothing yet.
+`socketio`, `signalr` and CoAP observe declare their live events too (ADR-1750).

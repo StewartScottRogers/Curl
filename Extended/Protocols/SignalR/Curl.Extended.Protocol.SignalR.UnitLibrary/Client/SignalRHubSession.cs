@@ -207,7 +207,8 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
     {
         if (LineFor(message) is { } line)
         {
-            await WriteLineAsync(line, cancellationToken);
+            // A Completion result is asked for again by the repeat; a hub call or stream item has passed (ADR-1750).
+            await WriteLineAsync(line, message is not CompletionMessage, cancellationToken);
         }
 
         if (message is InvocationMessage { InvocationId: { } invocationId })
@@ -219,11 +220,13 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
         return Ends(message);
     }
 
-    private async Task WriteLineAsync(string json, CancellationToken cancellationToken)
+    private async Task WriteLineAsync(string json, bool isUnrepeatable, CancellationToken cancellationToken)
     {
         byte[] line = Encoding.UTF8.GetBytes(json + "\n");
         await output.WriteAsync(line, cancellationToken);
-        await output.FlushAsync(cancellationToken);
+        await (isUnrepeatable
+            ? UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken)
+            : output.FlushAsync(cancellationToken));
         bytesWritten += line.Length;
         progress.ReportDownloaded(bytesWritten, null);
     }

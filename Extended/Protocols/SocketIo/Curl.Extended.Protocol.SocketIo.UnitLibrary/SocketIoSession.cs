@@ -236,6 +236,8 @@ internal sealed class SocketIoSession(WebSocketMessageChannel channel, string na
     {
         byte[] line = Encoding.UTF8.GetBytes(packet.Data + "\n");
         await output.WriteAsync(line, cancellationToken).ConfigureAwait(false);
+        // The server does not send an event again, so --retry must not empty it from the output (ADR-1750).
+        await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
         written += line.Length;
         progress.ReportDownloaded(written, null);
         if (emit is not null && (isEchoSeen |= packet.Data == emit))

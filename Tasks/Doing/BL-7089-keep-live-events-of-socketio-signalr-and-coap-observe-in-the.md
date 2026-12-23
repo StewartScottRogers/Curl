@@ -22,12 +22,13 @@ Left over from BL-6989 (96060129f6, ADR-1692), which added `UnrepeatableOutput` 
 
 ## Acceptance criteria
 
-- [ ] A test for each scheme shows the received events are kept and the repeat appends after them.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test for each scheme shows the received events are kept and the repeat appends after them.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- 2026-12-22 (session lane 6): `socketio` events, `signalr` hub calls and stream items (not a call's result) and CoAP observe notifications are now declared unrepeatable (ADR-1750). Each library's new test failed before the fix; it cuts the output back to the declared bytes between two runs, which is what the runner does (pinned by `CurlCommandRunnerRetryUnrepeatableOutputTests`); no `curl --retry` run was made end to end. Commit: `fix(extensions): BL-7089`.
 ## Log
 
 - 2026-12-22: Created.
