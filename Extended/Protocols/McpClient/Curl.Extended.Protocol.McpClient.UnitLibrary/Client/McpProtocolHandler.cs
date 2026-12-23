@@ -113,7 +113,7 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
         }
         catch (Exception failure) when (ExitCodeOf(failure) is { } exitCode)
         {
-            return new TransferResult(exitCode, flow.BytesWritten, failure.Message) { Report = UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten } };
+            return new TransferResult(exitCode, flow.BytesWritten, ServerTextEscaping.EscapeControlCharacters(failure.Message)) { Report = UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten } };
         }
     }
 

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Curl.Extended.Protocol.McpClient.StreamableHttp;
 using Curl.Extended.Protocol.McpClient.Wire;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.McpClient.Client;
@@ -57,7 +58,8 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
 
     /// <summary>
     /// Lists every tool, following <c>nextCursor</c> ("Utilities &gt; Pagination"), one line each: its name, then a tab and its
-    /// description with line breaks turned into spaces when it has one.
+    /// description with line breaks turned into spaces when it has one. Other control characters in either are escaped
+    /// (<see cref="ServerTextEscaping" />), so a tool is one line.
     /// A <c>nextCursor</c> the server already gave means the listing cannot end, so it ends with exit 8 naming the cursor.
     /// </summary>
     public async Task ListToolsAsync()
@@ -70,7 +72,7 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
             McpToolsListResult page = McpResponseReader.ReadToolsListResult(result);
             foreach (McpTool tool in page.Tools)
             {
-                await WriteLineAsync(tool.Description is null ? tool.Name : $"{tool.Name}\t{tool.Description.ReplaceLineEndings(" ")}").ConfigureAwait(false);
+                await WriteLineAsync(ToolLineOf(tool)).ConfigureAwait(false);
             }
 
             cursor = page.NextCursor;
@@ -80,6 +82,12 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
             }
         }
         while (cursor is not null);
+    }
+
+    private static string ToolLineOf(McpTool tool)
+    {
+        string name = ServerTextEscaping.EscapeControlCharacters(tool.Name);
+        return tool.Description is null ? name : name + "\t" + ServerTextEscaping.EscapeControlCharacters(tool.Description.ReplaceLineEndings(" "));
     }
 
     /// <summary>Calls the tool and writes each content item on its own line: a text item's text, any other item as its JSON.</summary>
