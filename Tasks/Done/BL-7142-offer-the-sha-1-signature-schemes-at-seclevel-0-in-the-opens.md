@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7142 — Offer the SHA-1 signature schemes at @SECLEVEL=0 in the OpenSSL build
 
@@ -41,3 +41,4 @@ Found in BL-7075 (ADR-1783), measured on 2026-12-23 on Linux against curl 8.24.0
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 1557c2c7 43c91196 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51411693992 passed
