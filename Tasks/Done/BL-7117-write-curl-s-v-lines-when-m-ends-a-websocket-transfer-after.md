@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsProtocolHandler.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7117 — Write curl's -v lines when -m ends a WebSocket transfer after the 101
 
@@ -33,3 +33,4 @@ Found in BL-7010. Measured 2026-12-22 on Windows with curl -sS -v -m 2 -I agains
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a5b81dec 9d90c317.
+- 2026-12-23: Doing -> Done. CI run 51392849257 passed
