@@ -219,7 +219,7 @@ public static class CurlAiHelpText
 
     /// <summary>What curl 8.23.0 does under <c>--no-clobber</c>, beyond what the manual text above it says (BL-6192).</summary>
     private const string NoClobberNamingLine =
-        "Beyond the manual text, as curl 8.23.0 does: a taken name gets a dash and a number before its last extension (`a.txt` becomes `a-1.txt`, `x.tar.gz` becomes `x.tar-1.gz`); a name with no extension, or only a leading dot, gets a dot and the number after it (`noext.1`, `.hidden.1`); a dot in a directory part is not an extension; numbers up to 9999 are tried, after which no file is created.";
+        "Beyond the manual text, as curl 8.23.0 does: a taken name gets a dash and a number before its last extension (`a.txt` becomes `a-1.txt`, `x.tar.gz` becomes `x.tar-1.gz`); a name with no extension, or only a leading dot, gets a dot and the number after it (`noext.1`, `.hidden.1`); a dot in a directory part is not an extension; numbers up to 9999 are tried, after which no file is created. A taken name is an existing file or, off Windows, a directory (Windows fails with exit 23 at a directory).";
 
     /// <summary>The lines saying which reference builds refuse the option for want of a feature, when any do.</summary>
     private static IEnumerable<string> ReferenceBuildRefusalLines(string longName)

@@ -23,6 +23,11 @@ namespace Curl.Console;
 /// and not a <c>-J</c> one.
 /// </param>
 /// <param name="lastNumberedName">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default.</param>
+/// <param name="numbersPastDirectories">
+/// Whether <c>--no-clobber</c> takes a directory for a taken name, as Linux and macOS curl does, whose exclusive
+/// create of a directory fails with <c>EEXIST</c>; <see langword="false" />, the default, as on Windows, where it
+/// fails with <c>EACCES</c> and curl gives up (STD-535, BL-7008).
+/// </param>
 /// <param name="refusesEscapedByteNames">Whether a name holding an escaped byte is refused without a warning, as on Windows, where argument bytes are never escaped; <see langword="false" />, the default.</param>
 /// <param name="openUnderRawBytes">
 /// Opens a name holding an argument byte that is not valid UTF-8 under its raw bytes
@@ -58,7 +63,7 @@ namespace Curl.Console;
 /// curl's <c>fwrite</c> does (BL-1675).
 /// </para>
 /// </remarks>
-internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber, bool refusesEscapedByteNames = false) : Stream
+internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber, bool refusesEscapedByteNames = false, bool numbersPastDirectories = false) : Stream
 {
     /// <summary>
     /// The mode a newly created <c>-o</c> file receives on a POSIX system, before the umask:
@@ -741,7 +746,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         string requestedPath = Path;
         FileWriteMode mode = clobber == false && openMode == FileWriteMode.Truncate ? FileWriteMode.CreateNew : openMode;
         FileOpenResult opened = await OpenAsync(mode, cancellationToken).ConfigureAwait(false);
-        if (clobber == false && opened.Status == FileAccessStatus.AlreadyExists)
+        if (clobber == false && IsTakenName(opened.Status))
         {
             opened = await OpenFirstFreeNumberedNameAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -755,6 +760,12 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
 
         return file;
     }
+
+    /// <summary>Tells whether an exclusive create failed because the name is taken, so <c>--no-clobber</c> numbers on.</summary>
+    /// <param name="status">The open's status.</param>
+    /// <returns><see langword="true" /> for an existing file, and for a directory under <c>numbersPastDirectories</c>.</returns>
+    private bool IsTakenName(FileAccessStatus status) =>
+        status == FileAccessStatus.AlreadyExists || (numbersPastDirectories && status == FileAccessStatus.IsDirectory);
 
     /// <summary>
     /// Opens <see cref="Path" /> with <paramref name="mode" /> and <see cref="CreateMode" />, under
@@ -786,7 +797,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             Path = NoClobberFileName.Numbered(takenPath, number);
             opened = await OpenAsync(FileWriteMode.CreateNew, cancellationToken).ConfigureAwait(false);
         }
-        while (opened.Status == FileAccessStatus.AlreadyExists && number < lastNumberedName);
+        while (IsTakenName(opened.Status) && number < lastNumberedName);
 
         if (!opened.IsOpen)
         {

@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/NoClobberFileName.cs, Hosts/Curl/Curl.Console/DeferredOutputFileStream.cs]
+touches: [Hosts/Curl/Curl.Console/DeferredOutputFileStream.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console.UnitTests/NoClobberDirectoryNameTests.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/CurlAiHelpText.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -37,13 +37,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-535's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-535's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Still reproduced off Windows. Cause: `--no-clobber` numbered on only for `AlreadyExists`, and an exclusive create of a directory answers `IsDirectory`. Off Windows a directory is now a taken name (curl 8.24.0's `tool_cb_wrt.c` numbers on `EEXIST` or `EISDIR`; measured with curl 8.18.0 on WSL). On Windows curl 8.23.0 exits 23 at a directory, so Curl keeps doing that. Published linux-x64 binary saves `d.1`, exit 0. No ADR: curl's behaviour.
 
 ## Log
 
