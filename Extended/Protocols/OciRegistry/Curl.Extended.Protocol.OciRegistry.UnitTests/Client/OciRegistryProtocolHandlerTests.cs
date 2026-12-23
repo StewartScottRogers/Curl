@@ -90,6 +90,16 @@ public sealed class OciRegistryProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_RegistryErrorWithControlCharacters_EscapesThem()
+    {
+        var connector = new SequenceConnector(SequenceConnector.Respond("401 Unauthorized", """{"errors":[{"code":"UNAUTHORIZED","message":"a\u001b\nb"}]}"""));
+
+        var (result, _) = await PullAsync(connector, "oci://reg.example/alpine");
+
+        Assert.AreEqual("The requested URL returned error: 401 (UNAUTHORIZED: a\\x1B\\x0Ab)", result.ErrorMessage);
+    }
+
+    [TestMethod]
     [DataRow("401 Unauthorized")]
     [DataRow("401 Unauthorized\r\nWWW-Authenticate: Bearer realm=\"not a url\"")]
     public async Task ExecuteAsync_UnauthorizedWithoutUsableChallenge_FailsAsLoginDenied(string head)

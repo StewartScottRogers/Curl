@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extended.Protocol.Amqp1.Frames;
 using Curl.Extended.Protocol.Amqp1.Types;
 using Curl.Protocol.Abstractions;
@@ -94,6 +95,6 @@ internal static class Amqp1ClientMessages
         var condition = composite["condition"] is Amqp1Symbol symbol
             ? symbol.Value
             : throw new Amqp1MalformedEncodingException("An AMQP error's condition is not a symbol.");
-        return (condition, composite["description"] is string description ? $"{condition}: {description}" : condition);
+        return (condition, ServerTextEscaping.EscapeControlCharacters(composite["description"] is string description ? $"{condition}: {description}" : $"{condition}"));
     }
 }

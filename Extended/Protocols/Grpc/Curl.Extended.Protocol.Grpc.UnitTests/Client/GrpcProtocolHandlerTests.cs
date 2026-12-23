@@ -214,6 +214,17 @@ public sealed class GrpcProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_GrpcMessageWithControlCharacters_EscapesThem()
+    {
+        using var proto = new ProtoFixture();
+        var call = new Call(GrpcServerReply.Of(GrpcServerReply.Headers(false, GrpcServerReply.OkHeaders), GrpcServerReply.Trailers(5, "no%1B%0Auser")));
+
+        TransferResult result = await call.RunAsync(GreeterUrl, proto.GreeterPath, "{}");
+
+        Assert.AreEqual("grpc-status 5 (NOT_FOUND): no\\x1B\\x0Auser", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_NonZeroGrpcStatus_WritesTheMessagesAndFailsWithExit22AndGrpcMessage()
     {
         using var proto = new ProtoFixture();

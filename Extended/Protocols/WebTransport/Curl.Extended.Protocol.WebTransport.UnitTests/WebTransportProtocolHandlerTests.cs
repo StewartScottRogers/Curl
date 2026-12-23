@@ -359,6 +359,20 @@ public sealed class WebTransportProtocolHandlerTests
 
     [TestMethod]
     [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ExecuteAsync_CloseReasonWithControlCharacters_EscapesThem()
+    {
+        ScriptedHttp3Connection connection = new()
+        {
+            ConnectAnswer = [.. ScriptedHttp3Connection.Headers("200"), .. new Http3DataFrame(new WebTransportCloseSession(7, "go\u001b\naway").ToCapsuleBytes()).ToBytes()],
+        };
+
+        (TransferResult result, _) = await RunAsync(connection, "webtransport://example.com/", "hi");
+
+        Assert.AreEqual("The server closed the WebTransport session: code 7, go\\x1B\\x0Aaway", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task ExecuteAsync_Section6_ServerClose_EndsTheTransferWithExit56AndTheClientSendsOnlyFin()
     {
         byte[] otherCapsule = CapsuleCodec.Encode(new Capsule(0x99, new byte[] { 1 }));

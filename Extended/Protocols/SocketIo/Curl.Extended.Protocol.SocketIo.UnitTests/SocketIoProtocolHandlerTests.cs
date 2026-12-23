@@ -45,6 +45,16 @@ public sealed class SocketIoProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ConnectErrorWithControlCharacters_EscapesThem()
+    {
+        ScriptedConnection connection = Server(Open, "44{\"message\":\"a\u007fb\"}");
+
+        TransferResult result = await ExecuteAsync(connection, "socketio://example.com", new MemoryStream());
+
+        Assert.AreEqual("Socket.IO server refused namespace /: {\"message\":\"a\\x7Fb\"}", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ConnectError_FailsWithExit22AndTheServersData()
     {
         ScriptedConnection connection = Server(Open, "44{\"message\":\"Not authorized\"}");

@@ -95,6 +95,17 @@ public sealed class S3ProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorBodyWithControlCharacters_EscapesThemInTheMessage()
+    {
+        const string Body = "<Error><Code>Bad&#10;Code</Code><Message>a&#x9B;2J</Message></Error>";
+        QueuedS3Connector connector = new($"HTTP/1.1 404 Not Found\r\nContent-Length: {Body.Length}\r\n\r\n{Body}");
+
+        TransferResult result = await Handler(connector, Minio).ExecuteAsync(Context("s3://bucket/k", new MemoryStream()));
+
+        Assert.AreEqual("S3 returned error 404: Bad\\x0ACode: a\\x9B2J", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ErrorResponse_FailsWithExit22NamingTheS3Code()
     {
         QueuedS3Connector connector = new("HTTP/1.1 404 Not Found\r\nContent-Length: 78\r\n\r\n<Error><Code>NoSuchKey</Code><Message>The key does not exist</Message></Error>");

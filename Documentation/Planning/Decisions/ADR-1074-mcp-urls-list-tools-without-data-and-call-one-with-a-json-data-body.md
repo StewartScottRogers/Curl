@@ -15,6 +15,9 @@ in the library; this decision covers the URL forms, what a transfer does, its ou
 
 ## Decision
 
+- **Whole results only** (EXT-293, BL-7185): `-r`, and `-C` other than from offset 0, fail with exit 4 before the
+  server is used, since MCP cannot ask for part of a result.
+
 - **Schemes.** `mcp://host[:port]/endpoint[?query]` speaks Streamable HTTP over plain TCP (default port 80);
   `mcps://` adds TLS (default port 443). Both connect through curl's connector, so `--proxy`, `-v` connection events and
   `%{remote_ip}` behave as for curl's own schemes. The path and query are sent as the request target, unchanged.
