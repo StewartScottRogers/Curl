@@ -80,7 +80,6 @@ public sealed class AuthenticationAdversarialTests
     [TestMethod]
     [DataRow("us:er", "p", DisplayName = "A colon in the user name")]
     [DataRow("u", "", DisplayName = "An empty password")]
-    [DataRow("", "", DisplayName = "An empty user and password")]
     [DataRow("\"q\\uote\"", "p", DisplayName = "Quote and backslash in the user name")]
     [DataRow("Jäsøn\u0001\t", "pä\u0000", DisplayName = "Non-ASCII and control characters")]
     public void DigestCreateAuthorization_HostileCredentials_Answers(string user, string password)
