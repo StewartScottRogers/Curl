@@ -662,6 +662,12 @@ internal static class HttpTransferMessages
     internal const string ResumeNotSupported = "HTTP server does not seem to support byte ranges. Cannot resume.";
 
     /// <summary>
+    /// The exit 33 message for a <c>-C</c> resume a 416 refuses while its <c>Content-Range</c> gives another size than
+    /// the offset (curl 8.24.0, STD-607).
+    /// </summary>
+    internal const string RemoteSizeDiffersFromOffset = "Cannot resume: remote file size differs from offset";
+
+    /// <summary>
     /// The exit 63 message for a Content-Length over the <c>--max-filesize</c> limit.
     /// </summary>
     internal const string MaximumFileSizeExceeded = "Maximum file size exceeded";
