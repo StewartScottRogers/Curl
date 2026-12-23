@@ -11,13 +11,12 @@ namespace Curl.Console;
 /// Pins <c>-m</c> and <c>--connect-timeout</c> ending an <c>ftp://</c> transfer end to end
 /// (BL-512): the production handler set over a connector whose server answers from a script
 /// and then goes silent, on a <see cref="SteppingTimeProvider" /> so no second is real.
-/// Measured on 2026-09-28 with curl 8.21.0 (mingw, Schannel) through
-/// <c>Record-CurlExchange.ps1 -Ftp</c> (BL-512 Notes): every stall after the TCP connect -
-/// before the greeting, after <c>USER</c>, after <c>EPSV</c> or <c>PASV</c>, while the data
-/// connection connects, and while an active-mode data connection is awaited - ended with exit
-/// 28 and <c>Operation timed out after N milliseconds with 0 bytes received</c>, and a stall
-/// mid-<c>RETR</c> after 5 of the 100 bytes <c>SIZE</c> announced with <c>with 5 out of 100
-/// bytes received</c>.
+/// Measured on 2026-12-23 with curl 8.24.0 through <c>Record-CurlExchange.ps1 -Ftp</c> (BL-7052): before the login is
+/// done <c>-m</c> ends with <c>Connection timed out after N milliseconds</c> and <c>--connect-timeout</c> with
+/// <c>server response timeout</c>; after it (BL-512, curl 8.21.0: after <c>EPSV</c> or <c>PASV</c>, while the data
+/// connection connects, and while an active-mode data connection is awaited) <c>-m</c> ends with
+/// <c>Operation timed out after N milliseconds with 0 bytes received</c>, and a stall mid-<c>RETR</c> after 5 of the
+/// 100 bytes <c>SIZE</c> announced with <c>with 5 out of 100 bytes received</c>.
 /// </summary>
 [TestClass]
 public sealed class CurlCommandRunnerFtpTimeLimitTests
@@ -39,7 +38,7 @@ public sealed class CurlCommandRunnerFtpTimeLimitTests
     private string StandardErrorText => Encoding.ASCII.GetString(standardError.ToArray());
 
     [TestMethod]
-    public async Task RunAsync_NoGreetingAtMaxTime_EndsWithTheOperationMessage()
+    public async Task RunAsync_NoGreetingAtMaxTime_EndsWithTheConnectionMessage()
     {
         ScriptedFtpConnector connector = new([]);
 
@@ -47,12 +46,12 @@ public sealed class CurlCommandRunnerFtpTimeLimitTests
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.OperationTimedOut, exitCode);
         Assert.AreEqual((int)CurlExitCode.OperationTimedOut, exitCode);
-        Diagnostics.Assert("stderr", Lf("curl: (28) Operation timed out after 1000 milliseconds with 0 bytes received" + NewLine), Lf(StandardErrorText));
-        Assert.AreEqual("curl: (28) Operation timed out after 1000 milliseconds with 0 bytes received" + NewLine, StandardErrorText);
+        Diagnostics.Assert("stderr", Lf("curl: (28) Connection timed out after 1000 milliseconds" + NewLine), Lf(StandardErrorText));
+        Assert.AreEqual("curl: (28) Connection timed out after 1000 milliseconds" + NewLine, StandardErrorText);
     }
 
     [TestMethod]
-    public async Task RunAsync_UserUnansweredAtTheConnectTimeout_EndsWithTheOperationMessage()
+    public async Task RunAsync_UserUnansweredAtTheConnectTimeout_EndsWithServerResponseTimeout()
     {
         ScriptedFtpConnector connector = new([Greeting]);
 
@@ -60,8 +59,8 @@ public sealed class CurlCommandRunnerFtpTimeLimitTests
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.OperationTimedOut, exitCode);
         Assert.AreEqual((int)CurlExitCode.OperationTimedOut, exitCode);
-        Diagnostics.Assert("stderr", Lf("curl: (28) Operation timed out after 1000 milliseconds with 0 bytes received" + NewLine), Lf(StandardErrorText));
-        Assert.AreEqual("curl: (28) Operation timed out after 1000 milliseconds with 0 bytes received" + NewLine, StandardErrorText);
+        Diagnostics.Assert("stderr", Lf("curl: (28) server response timeout" + NewLine), Lf(StandardErrorText));
+        Assert.AreEqual("curl: (28) server response timeout" + NewLine, StandardErrorText);
     }
 
     [TestMethod]

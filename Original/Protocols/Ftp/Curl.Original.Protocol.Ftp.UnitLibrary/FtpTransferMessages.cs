@@ -87,13 +87,13 @@ internal static class FtpTransferMessages
     internal const string ServerResponseTimeout = "server response timeout";
 
     /// <summary>
-    /// The exit 28 message for <c>--connect-timeout</c> passing after the TCP connect, while
-    /// the greeting, the login or <c>PWD</c> is still unanswered (BL-512).
+    /// The exit 28 message for <c>--connect-timeout</c> passing in the control connection's TLS handshake
+    /// (BL-7052); passing while a reply is awaited it is <see cref="ServerResponseTimeout" />.
     /// </summary>
     /// <param name="milliseconds">The time since the request started.</param>
     /// <returns>The message curl prints.</returns>
-    internal static string OperationTimedOut(long milliseconds) =>
-        string.Create(CultureInfo.InvariantCulture, $"Operation timed out after {milliseconds} milliseconds with 0 bytes received");
+    internal static string ConnectionTimedOut(long milliseconds) =>
+        string.Create(CultureInfo.InvariantCulture, $"Connection timed out after {milliseconds} milliseconds");
 
     /// <summary>
     /// The <c>-v</c> line curl 8.22.0's <c>ftp_done</c> writes when the control reply it waits
@@ -492,7 +492,19 @@ internal static class FtpTransferMessages
     /// <summary>The <c>-v</c> line once an upload has been written and its data connection closed (BL-931).</summary>
     /// <param name="bytesSent">The bytes written.</param>
     /// <returns>The line, such as <c>upload completely sent off: 14 bytes</c>.</returns>
-    internal static string UploadSent(long bytesSent) => Format($"upload completely sent off: {bytesSent} bytes");
+    internal static string UploadSent(long bytesSent) =>
+        bytesSent == 0 ? "Request completely sent off" : Format($"upload completely sent off: {bytesSent} bytes");
+
+    /// <summary>
+    /// The control connection's <c>Established connection</c> line, held until the login is done; curl writes a Unix
+    /// domain socket's path for the address, with no local end.
+    /// </summary>
+    /// <param name="opened">The facts about the connection.</param>
+    /// <returns>The line.</returns>
+    internal static string ControlConnectionEstablished(ConnectionOpenedEvent opened) =>
+        opened.UnixSocketRemoteIp is { } path
+            ? Format($"Established connection to {opened.HostName} ({path} port 0) from  port 0 ")
+            : Format($"Established connection to {opened.HostName} ({opened.RemoteEndPoint.Address} port {opened.RemoteEndPoint.Port}) from {opened.LocalEndPoint.Address} port {opened.LocalEndPoint.Port} ");
 
     /// <summary>The <c>-v</c> line for a <c>257</c> reply to <c>PWD</c> that names no directory (BL-945).</summary>
     internal const string FailedToFigureOutPath = "Failed to figure out path";

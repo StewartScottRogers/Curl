@@ -88,7 +88,10 @@ public sealed class TraceTransferEventWriter(
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
-        WriteInfoLine(TransferEventInfoText.ConnectionOpened(opened));
+        if (!opened.IsInfoLineHeld)
+        {
+            WriteInfoLine(TransferEventInfoText.ConnectionOpened(opened));
+        }
     }
 
     /// <inheritdoc />

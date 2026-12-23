@@ -168,7 +168,7 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
             "/file.txt",
             LoggedIn + "200 EPRT command successful\r\n" + Retrieved,
             context => context.FtpPort = "-",
-            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(accepted)));
+            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(accepted)) { ConnectsAfterTheReply = true });
 
         string[] expected =
         [
@@ -210,7 +210,7 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
             "/file.txt",
             LoggedIn + "200 EPRT command successful\r\n" + Retrieved,
             context => context.FtpPort = "-",
-            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes(File)))));
+            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes(File)))) { ConnectsAfterTheReply = true });
 
         string[] expected = ["Connection accepted from server", "Remembering we are in directory \"\""];
         string[] actual = run.Events.Info.Skip(7).Take(2).ToArray();

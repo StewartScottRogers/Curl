@@ -112,6 +112,10 @@ internal sealed class FtpDataConnectLimit : IDisposable
     internal TransferResult Failure() =>
         TransferResult.Failure(CurlExitCode.OperationTimedOut, FtpTransferMessages.DataConnectTimeout);
 
+    /// <summary>Cancels <see cref="Token" /> without the limit having passed, so a TLS handshake no transfer used ends.</summary>
+    /// <returns>A task that completes when the token's callbacks have run.</returns>
+    internal Task AbandonAsync() => source.CancelAsync();
+
     /// <summary>Stops the timer and releases the token's source.</summary>
     public void Dispose()
     {

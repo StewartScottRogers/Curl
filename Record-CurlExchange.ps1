@@ -204,6 +204,15 @@
     sending FtpData, before it closes it and sends the 226. Default 0. With a SIZE override
     larger than FtpData it stalls a download midway, to measure -m mid-RETR (BL-512).
 
+.PARAMETER FtpDataReset
+    In -Ftp mode, end a RETR, LIST or NLST data connection with a TCP reset instead of a
+    close, after FtpData and FtpDataHoldMilliseconds, to measure a reset after the last byte
+    (BL-7052).
+
+.PARAMETER FtpDialBeforeOpening
+    In -Ftp mode after EPRT or PORT, dial curl's data connection before sending RETR's, LIST's
+    or NLST's 150 rather than after it, as a server that connects first does (BL-7052).
+
 .PARAMETER Smtp
     Serve one SMTP session instead of HTTP responses (BL-529): send a greeting, then read
     curl's command lines one at a time and answer each from a table of replies, as -Ftp
@@ -788,6 +797,8 @@ param(
     [string] $FtpData = '',
     [ValidateRange(1, 600000)] [int] $FtpIdleMilliseconds = 5000,
     [ValidateRange(0, 600000)] [int] $FtpDataHoldMilliseconds = 0,
+    [switch] $FtpDataReset,
+    [switch] $FtpDialBeforeOpening,
     [switch] $Smtp,
     [string[]] $SmtpReply = @(),
     [ValidateRange(1, 600000)] [int] $SmtpIdleMilliseconds = 5000,
@@ -1103,7 +1114,7 @@ $sessionHelpers = {
 # one array, writes the two-way transcript into $Transcript, and the bytes uploaded on
 # STOR and APPE data connections into $UploadedData.
 $serveFtpSession = {
-    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify)
+    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify, [bool] $DataReset, [bool] $DialBeforeOpening)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1280,8 +1291,10 @@ $serveFtpSession = {
                     'PASV' { Send-Reply -Stream $stream -Reply "227 Entering Passive Mode ($($ListenAddress.ToString().Replace('.', ',')),$([Math]::Floor($dataPort / 256)),$($dataPort % 256))" }
                     { $_ -eq 'RETR' -or $_ -eq 'LIST' -or $_ -eq 'NLST' } {
                         $opening = if ($Overrides.ContainsKey('RETROPEN')) { Get-Override -Verb 'RETROPEN' } else { '150 Opening BINARY mode data connection' }
-                        Send-Reply -Stream $stream -Reply $opening
+                        $dialsFirst = $DialBeforeOpening -and $null -ne $activeEndPoint
+                        if (-not $dialsFirst) { Send-Reply -Stream $stream -Reply $opening }
                         $dataClient, $dataStream = Open-DataConnection -Verb $verb -ActiveEndPoint $activeEndPoint -Protect $protectData
+                        if ($dialsFirst) { [System.Threading.Thread]::Sleep(200); Send-Reply -Stream $stream -Reply $opening }
                         try {
                             $start = [int] [Math]::Max(0, [Math]::Min($restOffset, $DataBytes.Length))
                             $dataStream.Write($DataBytes, $start, $DataBytes.Length - $start)
@@ -1293,6 +1306,7 @@ $serveFtpSession = {
                         } catch [System.IO.IOException] {
                             # curl closed the data connection early, as it does once a range is read.
                         } finally {
+                            if ($DataReset) { $dataClient.Client.LingerState = New-Object System.Net.Sockets.LingerOption($true, 0); $dataClient.Client.Close() }
                             $dataClient.Close()
                         }
                         $done = if ($Overrides.ContainsKey('RETRDONE')) { Get-Override -Verb 'RETRDONE' } else { '226 Transfer complete' }
@@ -3835,7 +3849,7 @@ try {
         $serverRun = $null
         $http2Proxy.Start()
     } elseif ($Ftp) {
-        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify)
+        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify).AddArgument([bool] $FtpDataReset).AddArgument([bool] $FtpDialBeforeOpening)
     } elseif ($Smtp) {
         [void] $server.AddScript($serveSmtpSession).AddArgument($listener).AddArgument($smtpOverrides).AddArgument($transcript).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($SmtpIdleMilliseconds).AddArgument($sessionHelpers.ToString())
     } elseif ($Imap) {
