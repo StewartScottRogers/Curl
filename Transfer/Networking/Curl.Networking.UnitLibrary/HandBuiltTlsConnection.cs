@@ -145,6 +145,12 @@ internal sealed class HandBuiltTlsConnection(
 
             throw OpenSslAlertReadFailure(alert.Alert);
         }
+        catch (TlsAlertException alert) when (!alert.IsFromServer && AlertReadFailureMessage is null && TlsFailureMessages.OpenSslHandBuiltRecordReadFailure(alert.Alert) is { } recordFailure)
+        {
+            ReportAlertSentInOpenSslTrace(alert.Alert);
+            TraceEvents?.ReportInfo(recordFailure);
+            throw new MissingCloseNotifyException(recordFailure);
+        }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
             ReportAlertReceivedInOpenSslTrace(alert);
@@ -195,6 +201,16 @@ internal sealed class HandBuiltTlsConnection(
             ContentType = Protocol.Abstractions.TlsContentType.Alert,
             Sent = false,
             Bytes = new byte[] { alert.IsWarning ? (byte)1 : (byte)2, (byte)alert.Alert },
+        });
+
+    // The alert curl's OpenSSL build sends, and prints, for a record it refuses after the handshake (STD-497).
+    private void ReportAlertSentInOpenSslTrace(TlsAlertDescription alert) =>
+        TraceEvents?.ReportTlsMessage(new TlsMessageEvent
+        {
+            ProtocolVersion = TraceWireVersion,
+            ContentType = Protocol.Abstractions.TlsContentType.Alert,
+            Sent = true,
+            Bytes = new byte[] { 2, (byte)alert },
         });
 
     private void ReportCloseNotifyInOpenSslTrace(int read, bool bufferIsEmpty)

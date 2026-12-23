@@ -222,7 +222,7 @@ internal static class TlsFailureMessages
         var reason = OpenSslErrorStringIn(failure) is { } named
             ? OpenSslReadError(named)
             : presentedClientCertificate ? OpenSslUnknownCaAlert : OpenSslCertificateRequiredAlert;
-        return $"OpenSSL SSL_read: OpenSSL/3.5.5: {reason}, errno 0";
+        return OpenSslReadFailureOf(reason);
     }
 
     // The error string OpenSSL gave, as .NET on Linux carries it in the exception chain: a record that fails to decrypt is
@@ -417,6 +417,22 @@ internal static class TlsFailureMessages
     }
 
     /// <summary>
+    /// The OpenSSL build's exit 56 message for a record the client itself refused after the
+    /// handshake, by the alert it sends for it, or <see langword="null" /> for an alert whose text
+    /// is unmeasured (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-497).
+    /// </summary>
+    /// <param name="alert">The alert the client sends.</param>
+    /// <returns>The message curl prints, or <see langword="null" />.</returns>
+    internal static string? OpenSslHandBuiltRecordReadFailure(TlsAlertDescription alert) => alert switch
+    {
+        TlsAlertDescription.BadRecordMac => OpenSslReadFailureOf("error:0A000119:SSL routines::decryption failed or bad record mac"),
+        TlsAlertDescription.RecordOverflow => OpenSslReadFailureOf(OpenSslEncryptedLengthTooLong),
+        _ => null,
+    };
+
+    private static string OpenSslReadFailureOf(string reason) => $"OpenSSL SSL_read: OpenSSL/3.5.5: {reason}, errno 0";
+
+    /// <summary>
     /// The Schannel build's message for exit 35 when the hand-built client's handshake fails
     /// for a reason other than verification (ADR-0140, "Failures and text"; ADR-0987): the
     /// server closing, or an alert the client sent under a ceiling of TLS 1.0 or 1.1, is
@@ -607,6 +623,7 @@ internal static class TlsFailureMessages
             return OpenSslWrongVersionNumber;
         }
 
+
         if (failure.ClientCertificateChainRefused)
         {
             return OpenSslIssuerKeyTooSmall;
@@ -617,14 +634,23 @@ internal static class TlsFailureMessages
             return OpenSslDhKeyTooSmall;
         }
 
-        return failure.Origin == TlsHandshakeFailureOrigin.AlertSent ? OpenSslErrorsOfAlertsSent.GetValueOrDefault(failure.Alert) : null;
+        return OpenSslErrorOfAlert(failure);
     }
+
+    // The error OpenSSL queues for the alert itself: its own for one the client sent, and none at all for a
+    // close_notify the server sent in the middle of the handshake (STD-497). Any other received alert is null here.
+    private static string? OpenSslErrorOfAlert(TlsHandshakeFailure failure) => failure.Origin switch
+    {
+        TlsHandshakeFailureOrigin.AlertSent => OpenSslErrorsOfAlertsSent.GetValueOrDefault(failure.Alert),
+        _ => failure.Alert == TlsAlertDescription.CloseNotify ? OpenSslEmptyErrorQueue : null,
+    };
 
     // The error OpenSSL queues when the client sends the alert, not the text of the alert as a server sends it.
     private static readonly FrozenDictionary<TlsAlertDescription, string> OpenSslErrorsOfAlertsSent = new Dictionary<TlsAlertDescription, string>
     {
         [TlsAlertDescription.ProtocolVersion] = OpenSslUnsupportedProtocol,
         [TlsAlertDescription.UnexpectedMessage] = OpenSslUnexpectedMessage,
+        [TlsAlertDescription.RecordOverflow] = OpenSslDataLengthTooLong,
         [TlsAlertDescription.DecodeError] = OpenSslLengthMismatch,
     }.ToFrozenDictionary();
 
