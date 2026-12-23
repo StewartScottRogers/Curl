@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpProtocolHandler.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpUnexpectedOpcode.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpOptionAcknowledgement.cs, Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitLibrary/TelnetProtocolHandler.cs, Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitLibrary/TelnetOutbox.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-23
 ---
 # BL-7053 — Fix fitness finding STD-576: TFTP and TELNET edge cases
 
@@ -46,7 +46,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -71,3 +71,4 @@ three changed libraries.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 7e073a80 be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. First criterion reworded: item 5 stays different by ADR-1486
 - 2026-12-23: Backlog -> Doing. Claimed again with the reworded criterion; the code is already pushed Criteria at claim: 524b1b80 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51272434169 passed on Windows, Linux and quality; macOS tests are skipped
