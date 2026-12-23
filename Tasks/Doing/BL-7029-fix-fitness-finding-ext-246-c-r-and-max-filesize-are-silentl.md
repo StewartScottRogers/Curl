@@ -50,6 +50,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22 (session lane 6): commit da720e4e9c (green in CI run 51259872135) covers every protocol group the finding names: redis, amqp, amqp1, stomp, kafka, coap, dns, nats, curl-proto helpers, grpc, mcp and signalr. They run through `WholeResultTransfer` (ADR-1765): `-r` and `-C` are exit 4, `--max-filesize` exit 63. No protocol group remains. Each has a unit test of `-C` and `--max-filesize`; `-r` is pinned in `WholeResultTransferTests`. Gates: 0 failing members in the twelve libraries; `WholeResultTransfer` 100% lines and branches.
+- Remaining: only the first criterion, the end-to-end run of the three redis commands with the built program on Windows and Linux.
+
 ## Log
 
 - 2026-12-21: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 82974ed3 be179a8f 06ae493a c271975f efc6e1b7.
