@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/GoogleCloudStorage]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7227 — gs:// -T with a sub-resource query is not known to leave the object intact
 
@@ -25,7 +25,7 @@ Found while working BL-7163, read in the code only: `GcsOperations.UploadAsync` 
 - [x] A `?query` that the XML API does not define for PUT is refused with exit 4 before any connection.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -42,3 +42,4 @@ Done by session lane 4 in the commit titled `fix(gcs): BL-7227 ...` (ADR-1820).
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4fb20978 02a5ce78 c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51458264845 passed

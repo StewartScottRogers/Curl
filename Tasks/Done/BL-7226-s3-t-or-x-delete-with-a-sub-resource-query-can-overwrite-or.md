@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7226 — s3:// -T or -X DELETE with a sub-resource query can overwrite or delete the object
 
@@ -30,7 +30,7 @@ Decide which queries each verb sends (S3 operations that exist on an object: `ta
 - [x] No query listed above can overwrite or delete the object; each refusal ends with exit 4 before any connection.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -48,3 +48,4 @@ Done by session lane 4 in the commit titled `fix(s3): BL-7226 ...` (ADR-1819).
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a4a98db2 02a5ce78 c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51458264845 passed

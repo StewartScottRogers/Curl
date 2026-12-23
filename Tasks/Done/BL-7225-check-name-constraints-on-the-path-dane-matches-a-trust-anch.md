@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary/Tlsa/ServerCertificateIssuers.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7225 — Check name constraints on the path --dane matches a trust anchor record with
 
@@ -39,7 +39,7 @@ sub-CA with name constraints, and that sub-CA signs a certificate for a name it 
 - [x] A TLSA usage 0 or 2 record that matches an anchor reached only through a sub-CA whose name constraints exclude the server's names, or do not permit them, is `NoMatch`; permitted names still match.
 - [x] An issuer with a name constraint form Curl does not evaluate, or an unknown critical extension, is left out (fail closed); an ADR amends ADR-1803.
 - [x] A focused unit test in `Curl.Extension.Dane.UnitTests` pins each of these; changed libraries stay inside the four quality gates.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -58,3 +58,4 @@ Done by session lane 4 in the commit titled `fix(dane): BL-7225 ...` (ADR-1821, 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: f757613d 29b18501 54bab415 efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51458264845 passed

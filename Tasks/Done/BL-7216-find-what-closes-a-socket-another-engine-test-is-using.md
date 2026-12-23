@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitTests/Cgr145Tests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketCallbackConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketCallbackConnector.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7216 — Find what closes a socket another engine test is using (Cgr145Tests on Linux CI)
 
@@ -30,7 +30,7 @@ If a double close is in `SocketCallbackConnection`, `SocketCallbackConnector` or
 - [x] A focused unit test that failed before the fix pins the cause; if only a test was at fault, that test no longer closes a handle it does not own.
 - [x] The failure is not hidden by catching the exception or by a retry.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -69,3 +69,4 @@ Findings of session lane 3 (2026-12-23), which had worked on this before it beca
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: b86f77fc 1c9e336e 446c1b02 c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51458264845 passed
