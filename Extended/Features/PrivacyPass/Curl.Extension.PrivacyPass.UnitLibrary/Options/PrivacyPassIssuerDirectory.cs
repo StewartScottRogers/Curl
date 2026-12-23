@@ -8,11 +8,11 @@ namespace Curl.Extension.PrivacyPass.Options;
 
 /// <summary>
 /// An issuer's directory (RFC 9578 §4), read from <c>/.well-known/private-token-issuer-directory</c> at the issuer's
-/// origin: the request URL tokens are issued at and the issuer's Blind RSA token keys (token type <c>0x0002</c>).
+/// origin: the request URL tokens are issued at and the issuer's token keys of token types <c>0x0001</c> and <c>0x0002</c>.
 /// </summary>
 /// <param name="RequestUrl">The <c>issuer-request-uri</c>, resolved against the directory's URL.</param>
-/// <param name="TokenKeys">The decoded <c>token-key</c> of every <c>token-keys</c> entry of token type <c>0x0002</c>.</param>
-internal sealed record PrivacyPassIssuerDirectory(Uri RequestUrl, IReadOnlyList<byte[]> TokenKeys)
+/// <param name="TokenKeys">The decoded <c>token-key</c> of every <c>token-keys</c> entry of token type <c>0x0001</c> or <c>0x0002</c>, with that type.</param>
+internal sealed record PrivacyPassIssuerDirectory(Uri RequestUrl, IReadOnlyList<(int TokenType, byte[] Key)> TokenKeys)
 {
     /// <summary>The directory's path at the issuer's origin (RFC 9578 §4, §8.1).</summary>
     public const string WellKnownPath = "/.well-known/private-token-issuer-directory";
@@ -55,7 +55,7 @@ internal sealed record PrivacyPassIssuerDirectory(Uri RequestUrl, IReadOnlyList<
         {
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
-            List<byte[]> tokenKeys = [.. root.GetProperty("token-keys").EnumerateArray().Select(BlindRsaTokenKey).OfType<byte[]>()];
+            List<(int TokenType, byte[] Key)> tokenKeys = [.. root.GetProperty("token-keys").EnumerateArray().Select(TokenKeyOf).OfType<(int, byte[])>()];
             return Uri.TryCreate(directoryUrl, root.GetProperty("issuer-request-uri").GetString(), out var requestUrl)
                 ? new PrivacyPassIssuerDirectory(requestUrl, tokenKeys)
                 : null;
@@ -78,14 +78,24 @@ internal sealed record PrivacyPassIssuerDirectory(Uri RequestUrl, IReadOnlyList<
         }
     }
 
-    /// <summary>Tells whether the directory lists <paramref name="tokenKey"/> among its Blind RSA keys.</summary>
+    /// <summary>Tells whether the directory lists any key of <paramref name="tokenType"/>.</summary>
+    /// <param name="tokenType">A challenge's token type.</param>
+    /// <returns><see langword="true"/> when it lists one.</returns>
+    public bool ListsType(int tokenType) => TokenKeys.Any(listed => listed.TokenType == tokenType);
+
+    /// <summary>Tells whether the directory lists <paramref name="tokenKey"/> among its keys of <paramref name="tokenType"/>.</summary>
+    /// <param name="tokenType">A challenge's token type.</param>
     /// <param name="tokenKey">A challenge's <c>token-key</c>.</param>
     /// <returns><see langword="true"/> when it is listed.</returns>
-    public bool Lists(byte[] tokenKey) => TokenKeys.Any(key => key.AsSpan().SequenceEqual(tokenKey));
+    public bool Lists(int tokenType, byte[] tokenKey) => TokenKeys.Any(listed => listed.TokenType == tokenType && listed.Key.AsSpan().SequenceEqual(tokenKey));
 
-    // A token-keys entry: its token-key when its token-type is 2, otherwise null.
-    private static byte[]? BlindRsaTokenKey(JsonElement entry) =>
-        entry.GetProperty("token-type").GetInt32() == PrivacyPassIssuance.BlindRsaTokenType
-            ? Base64Url.Decode(entry.GetProperty("token-key").GetString() ?? string.Empty)
+    // A token-keys entry: its token-type and token-key when the type is 1 or 2 and the key is base64url, otherwise null.
+    private static (int TokenType, byte[] Key)? TokenKeyOf(JsonElement entry)
+    {
+        var tokenType = entry.GetProperty("token-type").GetInt32();
+        return tokenType is PrivacyPassIssuance.VoprfTokenType or PrivacyPassIssuance.BlindRsaTokenType
+            && Base64Url.Decode(entry.GetProperty("token-key").GetString() ?? string.Empty) is { } key
+            ? (tokenType, key)
             : null;
+    }
 }

@@ -177,6 +177,36 @@ public sealed class PrivacyPassTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_VoprfChallengeAndADirectoryWithAType1Key_IssuesAtTheDirectorysRequestUrl()
+    {
+        var issuer = new EvaluatingIssuerConnection();
+        var connector = new SequenceConnector(
+            new RecordedConnection(PrivacyPassIssuerDirectoryTests.Answer(200, Directory(VoprfTestIssuer.EncodedPublicKey, tokenType: 1))), issuer);
+        List<ITransferContext> sent = [];
+
+        var result = await OriginHook().ExecuteAsync(Context(), Services(connector), Answering(sent, Challenged(VoprfWwwAuthenticate)));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(2, sent);
+        CollectionAssert.AreEqual(new byte[] { 0, 1, SHA256.HashData(VoprfTestIssuer.EncodedPublicKey)[^1] }, issuer.TokenRequest[..3]);
+    }
+
+    [TestMethod]
+    [DataRow(2, "The issuer directory lists no token key of token type 0x0001, so no token was requested.", DisplayName = "no type 1 key")]
+    [DataRow(1, "The PrivateToken challenge's token-key is not one the issuer directory lists.", DisplayName = "another type 1 key")]
+    public async Task ExecuteAsync_VoprfChallengeAndADirectoryWithoutItsKey_SaysWhyAndIssuesNothing(int listedType, string message)
+    {
+        var connector = new SequenceConnector(new RecordedConnection(PrivacyPassIssuerDirectoryTests.Answer(200, Directory([1, 2, 3], listedType))));
+        List<ITransferContext> sent = [];
+
+        var result = await OriginHook().ExecuteAsync(Context(), Services(connector), Answering(sent, Challenged(VoprfWwwAuthenticate)));
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual(message, result.ErrorMessage);
+        Assert.HasCount(1, connector.Targets);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_WithoutServicesOrUrl_FailsInit()
     {
         var withoutServices = await Hook().ExecuteAsync(Context(), _ => throw new AssertFailedException("sent"));
@@ -208,8 +238,8 @@ public sealed class PrivacyPassTransferHookTests
 
     private static PrivacyPassTransferHook OriginHook() => new(new Uri("https://issuer.example"), RandomNumberGenerator.GetBytes);
 
-    private static string Directory(byte[] tokenKey) =>
-        $$"""{"issuer-request-uri": "/issue", "token-keys": [{"token-type": 2, "token-key": "{{Base64Url.Encode(tokenKey)}}"}]}""";
+    private static string Directory(byte[] tokenKey, int tokenType = 2) =>
+        $$"""{"issuer-request-uri": "/issue", "token-keys": [{"token-type": {{tokenType}}, "token-key": "{{Base64Url.Encode(tokenKey)}}"}]}""";
 
     private static ExtensionOptionValues Values(string value) => new(new Dictionary<string, string> { [PrivacyPassOptions.Issuer.Name] = value });
 

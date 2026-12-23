@@ -22,11 +22,13 @@ Reported by the lane that fixed BL-6987 (ADR-1691), from reading the code: the i
 
 ## Acceptance criteria
 
-- [ ] A test pins the result of a type 1 challenge with an issuer directory that offers a type 1 key, and with one that does not.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test pins the result of a type 1 challenge with an issuer directory that offers a type 1 key, and with one that does not.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Commit: `fix(privacy-pass): BL-7080`. The directory reader kept only type 2 keys. It keeps types 1 and 2 with their type; with no key of the challenge's type the message says so (ADR-1119 amended).
 
 ## Log
 
