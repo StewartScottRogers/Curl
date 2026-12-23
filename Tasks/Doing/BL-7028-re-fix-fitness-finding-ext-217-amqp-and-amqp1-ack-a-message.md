@@ -44,12 +44,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Acceptance criteria
 
 - [ ] EXT-217's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause confirmed: `Amqp0ClientFlow` and `Amqp1ClientFlow` made an ordinary flush, which `StandardOutputFailureDeferringStream` swallows below 4096 bytes. Both now call `OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync` (ADR-1688, the mechanism stomp uses), so no new ADR. Commit: `fix(amqp): BL-7028`.
+- The first criterion is not ticked: no RabbitMQ or Artemis was run. The unit tests stand in an output that loses bytes without failing a write, and assert reject-with-requeue (amqp) and released (amqp1).
 
 ## Log
 

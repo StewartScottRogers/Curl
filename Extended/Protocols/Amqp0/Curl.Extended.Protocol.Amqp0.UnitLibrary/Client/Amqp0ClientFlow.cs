@@ -310,7 +310,8 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
         try
         {
             await output.WriteAsync(body, cancellationToken).ConfigureAwait(false);
-            await output.FlushAsync(cancellationToken).ConfigureAwait(false); // a buffered output fails here, still before the acknowledgement (EXT-217)
+            // A loss the output would report only at the transfer's end must show now, before the acknowledgement (ADR-1688, EXT-217).
+            await OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync(output, cancellationToken).ConfigureAwait(false);
             // basic.ack takes the message off its queue, so --retry must not empty it from the output (ADR-1692).
             await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
         }

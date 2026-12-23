@@ -459,6 +459,25 @@ public sealed class Amqp1ClientFlowTests
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
+    [TestMethod]
+    public async Task RunAsync_OutputLosesTheBodyWithoutFailingTheWrite_SettlesTheDeliveryReleased_Ext217()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("abc"))]);
+
+        var failure = await RunAsync(connection, new BufferingLosingStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        var disposition = Written(connection).Single(frame => frame.Performative?.Type == Amqp1CompositeType.Disposition).Performative!;
+        Assert.AreEqual(Amqp1CompositeType.Released, Amqp1Composite.Read(disposition["state"]).Type);
+    }
+
+    /// <summary>A buffered output that loses its bytes: writes and ordinary flushes succeed, only a confirming flush fails.</summary>
+    private sealed class BufferingLosingStream : MemoryStream
+    {
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            OutputDeliveryConfirmation.IsRequested ? Task.FromException(new IOException("lost")) : Task.CompletedTask;
+    }
+
     private static int Heartbeats(ScriptedAmqp1Connection connection) =>
         connection.Writes.ToArray().Count(write => write.AsSpan().SequenceEqual(Heartbeat));
 

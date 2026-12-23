@@ -299,7 +299,8 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
         try
         {
             await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-            await output.FlushAsync(cancellationToken).ConfigureAwait(false); // a buffered output fails here, still before the settle (EXT-217)
+            // A loss the output would report only at the transfer's end must show now, before the settle (ADR-1688, EXT-217).
+            await OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync(output, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
