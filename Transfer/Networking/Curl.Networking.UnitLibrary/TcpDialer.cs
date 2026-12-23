@@ -363,8 +363,9 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
 
             return Connected(socket, endPoint);
         }
-        catch (SocketException)
+        catch
         {
+            // A cancelled connect too: the caller frees the number next, and this view must not touch it after that (BL-7216).
             socket.Dispose();
             throw;
         }
