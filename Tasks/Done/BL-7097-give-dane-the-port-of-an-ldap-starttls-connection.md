@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapStartTls.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/LdapStartTlsOpenLdapMeasuredTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/KeptOpenConnection.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/KeptOpenConnectionTests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckHooks.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Certificates/CertificateCheckHooksTests.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7097 — Give --dane the port of an ldap:// StartTLS connection
 
@@ -23,7 +23,7 @@ Found while working on BL-7062, by reading only; not measured. `LdapStartTls.Han
 ## Acceptance criteria
 
 - [x] A test shows a check on an `ldap://` `--ssl-reqd` transfer being given the URL's port, or Notes show it already is.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Found while working on BL-7062, by reading only; not measured. `LdapStartTls.Han
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 29657448 efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

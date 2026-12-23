@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitLibrary/SocketIoSession.cs, Extended/Protocols/SignalR/Curl.Extended.Protocol.SignalR.UnitLibrary/Client/SignalRHubSession.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsSession.cs, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitLibrary/Client/Amqp1ClientFlow.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-7033 — Fix fitness finding EXT-250: Exit 0 with a missing or partial result when a peer ends the exchange early
 
@@ -55,7 +55,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -67,3 +67,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 441ba27c be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

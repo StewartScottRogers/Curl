@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7092 — Resume the FTPS control session under a certificate check in Curl.Api too
 
@@ -24,7 +24,7 @@ Left over from BL-7069 (4c6fa1272d, ADR-1690): the console sets the new option, 
 
 - [x] A `Curl.Api` test shows the data connection offers the control connection's session while a check is active.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Left over from BL-7069 (4c6fa1272d, ADR-1690): the console sets the new option, 
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: fc2e9d0b c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

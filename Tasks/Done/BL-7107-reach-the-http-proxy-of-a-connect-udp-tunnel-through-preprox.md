@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.UdpTunnel.cs, Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary/DnsOverQuic/ProxySelectingDatagramConnector.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7107 — Reach the HTTP proxy of a CONNECT-UDP tunnel through --preproxy
 
@@ -24,8 +24,8 @@ Found by reading while working on BL-7094 (ADR-1716), not measured: `TcpConnecto
 
 - [x] A unit test shows a CONNECT-UDP tunnel with a pre-proxy dials the pre-proxy only and asks it for the HTTP proxy, or an ADR records curl's measured behaviour that differs.
 - [x] `--dns-over-quic` behind `--preproxy` and an HTTP proxy goes through both, and ADR-1716 says so.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -58,3 +58,4 @@ Found by reading while working on BL-7094 (ADR-1716), not measured: `TcpConnecto
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 1f2b4c0c 16fa59d1 c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. PC reboot
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 1f2b4c0c 16fa59d1 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

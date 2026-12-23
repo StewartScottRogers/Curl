@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Har, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CredentialQueryRedactor.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/CredentialQueryRedactorTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7084 — Decide what --har does with Authorization headers and posted credentials
 
@@ -25,7 +25,7 @@ Reported by the lane that fixed BL-6994 (ADR-1689): URLs in HAR files are redact
 - [x] Tests pin what is written for `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and a form field named `password`.
 - [x] The option help and `--ai-help` say it.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Done in 13f6d9b91c. Decided (ADR-1747): cookie and credential-named header value
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: fcfaba42 e632e97a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

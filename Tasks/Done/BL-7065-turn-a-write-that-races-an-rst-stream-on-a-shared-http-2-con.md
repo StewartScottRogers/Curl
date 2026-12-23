@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Http2/Curl.Http2.UnitLibrary/Http2Connection.cs, Wire/Http2/Curl.Http2.UnitTests/Http2ConnectionTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2WriteAfterResetTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7065 — Turn a write that races an RST_STREAM on a shared HTTP/2 connection into a transfer failure
 
@@ -24,7 +24,7 @@ Found by reading the code while fixing BL-6978, which closed the same race for G
 
 - [x] A deterministic test resets a stream between its writes and gets a transfer result with curl's exit code, not an exception.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -34,3 +34,4 @@ Found by reading the code while fixing BL-6978, which closed the same race for G
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 88b08cf6 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

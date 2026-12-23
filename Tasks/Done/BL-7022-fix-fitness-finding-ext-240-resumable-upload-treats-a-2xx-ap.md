@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitLibrary, Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-7022 — Fix fitness finding EXT-240: `--resumable-upload` treats a 2xx append that states a smaller offset as complete
 
@@ -41,7 +41,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -53,3 +53,4 @@ ends with exit 22 (ADR-1742). Commit `fix(resumable-upload): BL-7022`.
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 4df94b3b be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

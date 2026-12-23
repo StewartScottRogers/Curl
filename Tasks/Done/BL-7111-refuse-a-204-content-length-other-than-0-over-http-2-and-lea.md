@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2ResponseHead.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2NoContentContentLengthTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2IgnoredBodyLengthTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2EmptyResponseDataLineTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7111 — Refuse a 204 content-length other than 0 over HTTP/2, and leave content-length: 0 out of its head
 
@@ -34,3 +34,4 @@ Measured while doing BL-7014 with curl 8.24.0 (win64 mingw) and `Record-CurlExch
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 08bd9757 a67445c4 ea11ad42.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

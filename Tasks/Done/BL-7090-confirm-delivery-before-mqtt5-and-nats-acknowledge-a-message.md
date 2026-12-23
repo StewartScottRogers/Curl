@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Mqtt5, Extended/Protocols/Nats]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7090 — Confirm delivery before mqtt5 and nats acknowledge a message
 
@@ -24,7 +24,7 @@ Left over from BL-6989 (ADR-1692). ADR-1688 gave stomp `OutputDeliveryConfirmati
 
 - [x] A test for each shows no acknowledgement is sent when the write to stdout or to `-o` fails.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -36,3 +36,4 @@ Left over from BL-6989 (ADR-1692). ADR-1688 gave stomp `OutputDeliveryConfirmati
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 017e6dc5 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

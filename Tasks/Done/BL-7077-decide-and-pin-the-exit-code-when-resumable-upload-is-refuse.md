@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitLibrary, Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7077 — Decide and pin the exit code when --resumable-upload is refused at creation
 
@@ -24,7 +24,7 @@ Left over from BL-6986 (ADR-1685), which made a refused append or HEAD exit 22 w
 
 - [x] A test pins the exit code for a 403, 413 and 500 creation, with and without `-f`, and ADR-1685 or its successor states the rule.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ A creation not answered 2xx was returned as the transfer's success without `-f`;
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 0b3f5b22 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped

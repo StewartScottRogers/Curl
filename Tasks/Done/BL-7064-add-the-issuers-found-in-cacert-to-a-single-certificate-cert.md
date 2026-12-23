@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7064 — Add the issuers found in --cacert to a single-certificate --cert chain on the OpenSSL build
 
@@ -24,8 +24,8 @@ Found while fixing BL-6974 (ADR-1676). Measured on Linux with curl 8.24.0: when 
 
 - [x] A client certificate issued by an intermediate that is only in `--cacert` is sent with that intermediate, pinned by a unit test in `Curl.Networking.UnitTests`.
 - [x] A `--cert` PEM with a malformed second certificate prints curl 8.24.0's exit 58 text.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -43,3 +43,4 @@ Found while fixing BL-6974 (ADR-1676). Measured on Linux with curl 8.24.0: when 
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 827eb481 870fc655 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51243180663 passed on Windows, Linux and quality; macOS tests are skipped
