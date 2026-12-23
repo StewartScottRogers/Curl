@@ -49,6 +49,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-22: Done. Cause: the gateway rewrite drops a path of `/`, and the `-T` name was appended after it. curl 8.24.0 appends first (`setup_transfer_upload` before `url_proto_and_rewrite`); measured the same on 8.23.0. `TryRewriteIpfsUrl` now does so. The HTTP-options row is recorded in `Known-Upstream-Curl-Defects.md`. No ADR.
 
+- 2026-12-22 recheck on curl 8.24.0: `-T` with one file and a two-file set to `ipfs://CID/`, `CID`, `ipns://name/`, `CID/sub/`, `CID/sub`, `CID/?x=1`, `CID?x=1` and a gateway with a path (15 cases): requests, exit code, stdout and stderr identical. No change. BL-7006 (STD-533) was rechecked too (set, delete, delete with `-c` on the first group, three groups, three URLs): all identical, `-c` bringing the deleted cookie back in both.
+
 ## Log
 
 - 2026-12-21: Created.

@@ -50,6 +50,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-22: Done. Cause: all three handlers read any non-base64 text starting `=` as an empty challenge. curl 8.23.0 (measured, SMTP) and 8.24.0 (`get_server_message`, read) read only empty text so; `=` cancels with `*`. Fixed; the tests that pinned the old reading were corrected (ADR-1733).
 
+- 2026-12-22 recheck on curl 8.24.0: SMTP, POP3 and IMAP, with CRAM-MD5 alone and CRAM-MD5 PLAIN, challenges `=`, `=!!`, `!!!` and empty (24 cases): Curl at 4ce5667b50 matches curl 8.24.0 in bytes sent, exit code, stdout and stderr (`-sS`). No change.
+
 ## Log
 
 - 2026-12-21: Created.
