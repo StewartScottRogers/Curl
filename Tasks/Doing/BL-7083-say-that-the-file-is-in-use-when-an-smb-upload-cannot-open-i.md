@@ -31,3 +31,4 @@ Reported by the lane that fixed BL-6990 (ADR-1694), not tested: append uploads n
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: adf40afb c271975f efc6e1b7.
