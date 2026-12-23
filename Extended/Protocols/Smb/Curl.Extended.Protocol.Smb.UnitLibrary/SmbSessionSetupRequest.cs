@@ -28,7 +28,10 @@ internal static class SmbSessionSetupRequest
     private const ushort MaxBufferSize = 0x9000;
 
     // SMB_CAP_LARGE_FILES.
-    private const uint Capabilities = 0x08;
+    private const uint LargeFilesCapability = 0x08;
+
+    // CAP_UNICODE.
+    private const uint UnicodeCapability = 0x04;
 
     private const string ClientName = "curl";
 
@@ -40,8 +43,12 @@ internal static class SmbSessionSetupRequest
     /// <param name="identity">The user and domain to send.</param>
     /// <param name="operatingSystem">curl's host triple, such as <c>x86_64-pc-linux-gnu</c>.</param>
     /// <param name="negotiate">The challenge and session key the negotiate response carried.</param>
+    /// <param name="declaresUnicode">
+    /// Whether to declare <c>CAP_UNICODE</c>, for a transfer whose names are sent as UTF-16LE
+    /// (ADR-1745). The strings of this request are bytes either way.
+    /// </param>
     /// <returns>The bytes to send, or <see langword="null" /> when they would not fit.</returns>
-    public static byte[]? Encode(string password, SmbIdentity identity, string operatingSystem, SmbNegotiateResponse negotiate)
+    public static byte[]? Encode(string password, SmbIdentity identity, string operatingSystem, SmbNegotiateResponse negotiate, bool declaresUnicode = false)
     {
         byte[] user = Encoding.UTF8.GetBytes(identity.User);
         byte[] domain = Encoding.UTF8.GetBytes(identity.Domain);
@@ -53,7 +60,7 @@ internal static class SmbSessionSetupRequest
 
         var message = new byte[SmbMessageHeader.Length + ParametersLength + byteCount];
         SmbMessageHeader.Write(message, SmbMessageHeader.SessionSetupAndXCommand, 0, 0, ParametersLength + byteCount);
-        WriteParameters(message.AsSpan(SmbMessageHeader.Length, ParametersLength), negotiate.SessionKey, byteCount);
+        WriteParameters(message.AsSpan(SmbMessageHeader.Length, ParametersLength), negotiate.SessionKey, byteCount, declaresUnicode ? LargeFilesCapability | UnicodeCapability : LargeFilesCapability);
         Span<byte> bytes = message.AsSpan(SmbMessageHeader.Length + ParametersLength);
         WriteResponses(bytes, password, negotiate.Challenge);
         int offset = 2 * ResponseLength;
@@ -64,7 +71,7 @@ internal static class SmbSessionSetupRequest
         return message;
     }
 
-    private static void WriteParameters(Span<byte> parameters, uint sessionKey, int byteCount)
+    private static void WriteParameters(Span<byte> parameters, uint sessionKey, int byteCount, uint capabilities)
     {
         parameters[0] = WordCount;
         parameters[1] = SmbMessageHeader.NoAndXCommand;
@@ -74,7 +81,7 @@ internal static class SmbSessionSetupRequest
         BinaryPrimitives.WriteUInt32LittleEndian(parameters[11..], sessionKey);
         BinaryPrimitives.WriteUInt16LittleEndian(parameters[15..], ResponseLength);
         BinaryPrimitives.WriteUInt16LittleEndian(parameters[17..], ResponseLength);
-        BinaryPrimitives.WriteUInt32LittleEndian(parameters[23..], Capabilities);
+        BinaryPrimitives.WriteUInt32LittleEndian(parameters[23..], capabilities);
         BinaryPrimitives.WriteUInt16LittleEndian(parameters[27..], (ushort)byteCount);
     }
 
