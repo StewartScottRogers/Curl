@@ -22,11 +22,13 @@ Left over from BL-6973 (STD-517). With `--resolve zz.example:P:127.0.0.1`, the W
 
 ## Acceptance criteria
 
-- [ ] Either a test pins exit 38 for the case on Windows, or the known-defects document states the difference with both measurements.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Either a test pins exit 38 for the case on Windows, or the known-defects document states the difference with both measurements.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-23, session lane 5: a plain curl defect (ADR-1611), recorded in `Documentation/Known-Upstream-Curl-Defects.md` with both measurements for `ldap://` and `ldaps://`. No code changed, so no library was measured and the solution-wide build and tests were not run for this task.
 
 ## Log
 
