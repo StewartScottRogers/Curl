@@ -32,3 +32,4 @@ What remains of EXT-301 after BL-7167, which fixed `--graphql`, `--connect-rpc s
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 5701b5fc 02a5ce78 c271975f efc6e1b7.
