@@ -51,6 +51,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Notes
 
 - 2026-12-22 (lane 3): fixed in `fix(ws): BL-7011` (4b2afbd13a before rebase). Cause: `WsUpgradeResponseReader` limited each head to 102400 bytes; the limits are now 102399 bytes a line (exit 100) and 307200 bytes over all heads (exit 56), and the lines read are reported, written to `-D` and counted in `%{size_header}`, so `touches` widened to `WsProtocolHandler.cs` and `WsTransferException.cs`. The three cases replayed with the built `curl.exe` on Windows print the same `-w` line, stderr and `-D` size as Git for Windows curl 8.22.0 (no 8.24.0 binary was to hand; 360184 differs from the finding's 360154 only by the mock's header sizes). Passed: Ws 464 (5 skipped), Conformance 4710; library inside the four gates. Not run: Linux (CI). `dotnet format` reports a charset error on `WsProtocolHandler.cs`, whose byte order mark was there before. No ADR: parity with curl.
+- 2026-12-22 (lane 3 recheck): the three cases through the built `curl.exe` and curl 8.24.0 (official Windows build) give the same exit code, stdout, stderr and `-D` size (200096, 200074, 360184).
 
 ## Log
 

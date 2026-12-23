@@ -47,6 +47,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Notes
 
 - 2026-12-22 (lane 3): fixed in `fix(ws): BL-7010` (d0a2482301 before rebase). Cause: under `-I` the handler failed with 52 without reading after the `101`. curl reads once when nothing came with the head (close or data then gives 52, silence waits for `-m`); with bytes in the head's read it ends at once. Measured with Git for Windows curl 8.22.0, which agrees with the finding's 8.24.0 repro; the built `curl.exe` gives `[101 28]` for the held case and the same `-w` line for four others on `ws`. `wss` is pinned by the unit test only, not replayed, and Linux is left to CI. Passed: Ws 468 (5 skipped), Conformance 4710; library inside the four gates. `dotnet format` still reports the charset error `WsProtocolHandler.cs` had before. No ADR: parity with curl.
+- 2026-12-22 (lane 3 recheck): built `curl.exe` against curl 8.24.0 (official Windows build) and one stand-in, `ws` and `wss`, five cases each (held, closed, frame then close, frame then held, close frame then held): same exit code, stdout and stderr, apart from the timeout's milliseconds and, for `wss` closed without `close_notify` (exit 56 both), Curl's Schannel text `schannel: server closed abruptly (missing close_notify)` for that build's LibreSSL text `Connection closed abruptly`.
 
 ## Log
 
