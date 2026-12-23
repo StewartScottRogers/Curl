@@ -32,3 +32,4 @@ An error answer (4.xx) there is pinned as the response today (`ExecuteAsync_AnEr
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 00a61d4d 6e7315c4 67b50437.
