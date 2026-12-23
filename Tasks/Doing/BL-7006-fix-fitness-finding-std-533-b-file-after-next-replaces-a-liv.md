@@ -48,6 +48,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-22: Stopped for a PC reboot. No code or test changed, no wip branch, nothing built or run. Read so far: `CookieEngine.cs` (one `CookieStore` is shared by every `--next` group, and each group's engine loads its own `-b` files into it through `cookieFilesLoaded`). Next step: reproduce, read `CookieStore.LoadCookieFileAsync` for how a file cookie replaces one already stored, measure curl 8.24.0, then write the failing test.
 
+- 2026-12-22: Done. Cause: `-b` files were read once per group and a file cookie replaced the one a response had set. Fix (ADR-1732, measured curl 8.23.0, matching 8.24.0's `lib/cookie.c`): files are read before each transfer, a received cookie is never replaced by a file's, and a received expired cookie stays until the store next removes expired cookies. curl sends nothing after `max-age=0` without `-c`; with `-c` on the first group the jar write removes it and the old value returns, as Curl now does too.
+
 ## Log
 
 - 2026-12-21: Created.
