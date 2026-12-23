@@ -48,7 +48,7 @@ public sealed class TlsClientOptionsMappingTests
 
         Diagnostics.Arrange("verify peer, verify host", $"{verifyPeer}, {verifyHost}");
 
-        var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null);
+        var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null, HttpVersion.None);
         var proxy = TlsClientOptionsMapping.ProxyOf(tls, useAlpn: true);
 
         Diagnostics.Act("target, proxy", $"{target.ChecksHostNameWhenInsecure}, {proxy.ChecksHostNameWhenInsecure}");
@@ -68,7 +68,7 @@ public sealed class TlsClientOptionsMappingTests
             Proxy = new TlsPeerOptions { CertificateAuthorityBlob = proxyBlob },
         };
 
-        var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null);
+        var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null, HttpVersion.None);
         var proxy = TlsClientOptionsMapping.ProxyOf(tls, useAlpn: true);
         var doh = TlsClientOptionsMapping.DohOf(tls);
 
@@ -95,7 +95,7 @@ public sealed class TlsClientOptionsMappingTests
         byte[] key = [3];
         var tls = new EasyTlsOptions { Origin = new TlsPeerOptions { CertificateBlob = certificate, KeyBlob = key } };
 
-        var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null);
+        var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null, HttpVersion.None);
 
         CollectionAssert.AreEqual(certificate, target.ClientCertificateBlob!.Value.ToArray());
         CollectionAssert.AreEqual(key, target.PrivateKeyBlob!.Value.ToArray());
@@ -244,7 +244,7 @@ public sealed class TlsClientOptionsMappingTests
     {
         var tls = new EasyTlsOptions { ResumesOnlyFtpControlSession = resumesOnlyFtpControlSession };
 
-        Assert.AreEqual(resumesOnlyFtpControlSession, TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null).ResumesOnlyFtpControlSession);
+        Assert.AreEqual(resumesOnlyFtpControlSession, TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null, HttpVersion.None).ResumesOnlyFtpControlSession);
         Assert.AreEqual(resumesOnlyFtpControlSession, TlsClientOptionsMapping.ProxyOf(tls, useAlpn: true).ResumesOnlyFtpControlSession);
     }
 
@@ -432,6 +432,50 @@ public sealed class TlsClientOptionsMappingTests
         Assert.AreEqual(Expect(new TlsClientOptions()), Map("--cert-status", Url));
     }
 
+    // --http3 falling back to TCP is curl's LibreSSL build, the only one on Windows with --http3, so blocked UDP does not turn
+    // the check off (measured with curl 8.24.0, ADR-1822).
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow("--http3")]
+    [DataRow("--http3-only")]
+    public void FromCommandLine_CertStatusUnderHttp3OnSchannelBuild_RequiresTheStatusOverTcp(string httpVersionOption)
+    {
+        Assert.AreEqual(Expect(new TlsClientOptions(RequireCertificateStatus: true)), Map(httpVersionOption, "--cert-status", Url));
+    }
+
+    [TestMethod]
+    [DataRow(true, HttpVersion.Http3, true, true)]
+    [DataRow(true, HttpVersion.Http3Only, true, true)]
+    [DataRow(true, HttpVersion.None, true, false)]
+    [DataRow(true, HttpVersion.Http2, true, false)]
+    [DataRow(true, HttpVersion.Http3, false, false)]
+    [DataRow(false, HttpVersion.Http3, true, false)]
+    public void WithStatusCheckedUnderHttp3_VerifyStatusVersionAndBuild_ChecksOverTcpOnlyForHttp3OnSchannel(bool verifyStatus, HttpVersion httpVersion, bool matchesSchannelBuild, bool expected)
+    {
+        TlsClientOptions overTcp = new(CaCertificateDirectory: "roots");
+
+        TlsClientOptions mapped = TlsClientOptionsMapping.WithStatusCheckedUnderHttp3(overTcp, verifyStatus, httpVersion, matchesSchannelBuild);
+
+        Diagnostics.Act("TCP settings", mapped);
+        Assert.AreEqual(overTcp with { RequireCertificateStatus = expected }, mapped);
+    }
+
+    // The stapled status answers for a --cacert chain's revocation, as over QUIC; the Windows stores' chain keeps its online check.
+    [TestMethod]
+    [DataRow("roots.pem", false, false, true)]
+    [DataRow(null, true, false, true)]
+    [DataRow(null, false, true, true)]
+    [DataRow(null, false, false, false)]
+    public void WithStatusCheckedUnderHttp3_CaCertificates_ReplacesTheOnlineRevocationCheck(string? caCertificateFile, bool hasBlob, bool skipsRevocationCheck, bool expected)
+    {
+        TlsClientOptions overTcp = new(CaCertificateFile: caCertificateFile, CaCertificateBlob: hasBlob ? new byte[] { 1 } : null, SkipRevocationCheck: skipsRevocationCheck);
+
+        TlsClientOptions mapped = TlsClientOptionsMapping.WithStatusCheckedUnderHttp3(overTcp, verifyStatus: true, HttpVersion.Http3, matchesSchannelBuild: true);
+
+        Diagnostics.Act("TCP settings", mapped);
+        Assert.AreEqual(overTcp with { RequireCertificateStatus = true, SkipRevocationCheck = expected }, mapped);
+    }
+
     // curl's Windows build runs QUIC on LibreSSL, which checks what Schannel ignores over TCP (measured with curl 8.24.0, ADR-1795).
     [TestMethod]
     [DataRow(true)]
@@ -585,7 +629,7 @@ public sealed class TlsClientOptionsMappingTests
 
     // The target's options through the whole command line, as the engine maps them from the TLS record.
     private static TlsClientOptions MapTarget(CommandLineOptions options) =>
-        TlsClientOptionsMapping.Of(EasyOptionsFromCommandLine.TlsOf(options), options.UseAlpn, options.SslSessionsFile);
+        TlsClientOptionsMapping.Of(EasyOptionsFromCommandLine.TlsOf(options), options.UseAlpn, options.SslSessionsFile, EasyOptionsFromCommandLine.HttpOf(options).HttpVersion);
 
     // The HTTPS proxy's options through the whole command line, as the engine maps them from the TLS record.
     private static TlsClientOptions MapProxyOf(CommandLineOptions options) =>
@@ -645,7 +689,7 @@ public sealed class TlsClientOptionsMappingTests
     [TestMethod]
     public void Of_GivenAnEnvironmentReader_TakesTheKeyLogFileFromIt()
     {
-        TlsClientOptions mapped = Mapped("target", [Url], TlsClientOptionsMapping.Of(EasyOptionsFromCommandLine.TlsOf(Parse([Url])), useAlpn: true, sslSessionsFile: null, KeyLogEnvironment));
+        TlsClientOptions mapped = Mapped("target", [Url], TlsClientOptionsMapping.Of(EasyOptionsFromCommandLine.TlsOf(Parse([Url])), useAlpn: true, sslSessionsFile: null, HttpVersion.None, KeyLogEnvironment));
 
         Diagnostics.Assert("key log file", KeyLogFileOffWindows, mapped.KeyLogFile);
         Assert.AreEqual(KeyLogFileOffWindows, mapped.KeyLogFile);

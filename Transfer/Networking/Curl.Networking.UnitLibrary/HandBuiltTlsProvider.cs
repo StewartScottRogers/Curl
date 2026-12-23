@@ -1169,7 +1169,6 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             ClientCertificateChooser = clientCertificate.Chooser,
             RequestOcspStatus = _options.RequireCertificateStatus,
-            DefersCertificateStatusRejection = !_matchesSchannelBuild,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
@@ -1238,6 +1237,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // With --cacert curl's Schannel build validates the server certificate once the handshake is
     // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).
+    // The stapled status every build judges here, from the chain that verified, which holds an issuer the server did not send (ADR-1822).
     // curl's OpenSSL build judges the host name, the pin and the stapled status only after SSL_connect, so it holds
     // those refusals back, the staple's included, and keeps what the completed handshake negotiated (STD-401, BL-6710);
     // a chain that fails verification it refuses inside the handshake (STD-471, BL-6880, ADR-1661).
@@ -1437,9 +1437,6 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
         internal int MinimumDhPrimeBits { get; init; }
 
-        // The OpenSSL build judges the staple once the handshake is over (STD-401, BL-6710).
-        internal bool DefersCertificateStatusRejection { get; init; }
-
         // --ssl-auto-client-cert in the Schannel build: chooses the certificate at the server's request (BL-6614).
         internal TlsClientCertificateChooser? ClientCertificateChooser { get; init; }
 
@@ -1485,7 +1482,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificate = ClientCertificate,
             ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
-            DefersCertificateStatusRejection = DefersCertificateStatusRejection,
+            DefersCertificateStatusRejection = RequestOcspStatus,
             TimeProvider = TimeProvider,
             ResumptionSession = ResumptionSession,
             OfferEarlyData = OfferEarlyData,
@@ -1532,7 +1529,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificate = ClientCertificate,
             ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
-            DefersCertificateStatusRejection = DefersCertificateStatusRejection,
+            DefersCertificateStatusRejection = RequestOcspStatus,
             TimeProvider = TimeProvider,
             CipherSuites = [.. OfferedSuites.Where(IsTls12Suite)],
             SupportedGroups = ClientHelloProfileMapping.Tls12SupportedGroups(Profile),

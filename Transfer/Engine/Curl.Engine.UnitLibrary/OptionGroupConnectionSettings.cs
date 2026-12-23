@@ -59,7 +59,7 @@ internal sealed record OptionGroupConnectionSettings(
     /// <c>curl_strequal</c>, so <c>PEM</c> and <c>pem</c> share a connection (BL-2974).</returns>
     internal static OptionGroupConnectionSettings Of(EngineToolOptions tool, EasyNetworkOptions network, EasyTlsOptions tls, EasyHttpOptions http, EasyProxyOptions proxy, EasyAuthenticationOptions? authentication = null) =>
         new(
-            AsCompared(TlsClientOptionsMapping.Of(tls, http.SslEnableAlpn, tool.SslSessionsFile, tracesHandshakeMessages: tool.TracesTransfer)),
+            AsCompared(TlsClientOptionsMapping.Of(tls, http.SslEnableAlpn, tool.SslSessionsFile, http.HttpVersion, tracesHandshakeMessages: tool.TracesTransfer)),
             AsCompared(TlsClientOptionsMapping.ProxyOf(tls, http.SslEnableAlpn, tracesHandshakeMessages: tool.TracesTransfer)),
             EngineComposition.UnixSocketOf(network),
             EngineComposition.LocalBindingOf(network),

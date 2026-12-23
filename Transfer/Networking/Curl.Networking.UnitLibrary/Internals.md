@@ -37,8 +37,9 @@ a refused value is exit 59 and an empty list exit 35, with OpenSSL's text. With 
 client asks for the stapled OCSP response and a rejected one is exit 91 with
 `CertificateStatusFailureMessages`' text on every platform; a good, revoked or unknown status is
 also reported as `-v`'s `SSL certificate status: ...` info line by `CertificateStatusText`
-(ADR-0335), after the handshake event or before the exit 91 failure. `StapledCertificateStatus` looks for the issuer in the
-chain that verified, so a server need not send it (ADR-1795). Per ADR-0191 `--ssl-auto-client-cert`
+(ADR-0335), after the handshake event or before the exit 91 failure, whose text is an info line on every build too.
+`StapledCertificateStatus` looks for the issuer in the chain that verified, so a server need not send it (ADR-1795). On Windows
+`RequireCertificateStatus` is set over TCP only when the group asks for HTTP/3 (ADR-1822). Per ADR-0191 `--ssl-auto-client-cert`
 (`TlsClientOptions.AutoClientCertificate`) without `--cert` makes `ClientCertificateLoader.Load`
 present the certificate `AutomaticClientCertificate.Choose` takes from `CurrentUser\MY` in the
 OpenSSL build; the Schannel build keeps every qualifying certificate (`ChooseAll`) and chooses at the
