@@ -137,7 +137,16 @@ public sealed class GopherProtocolHandler : IProtocolHandler
         TransferResult result;
         await using (connection.ConfigureAwait(false))
         {
-            result = await ExchangeAsync(connection, context, log).ConfigureAwait(false);
+            try
+            {
+                result = await ExchangeAsync(connection, context, log).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException cancelled)
+            {
+                // -m or -Y ended the transfer: the engine writes this after its own line, as curl does (STD-578).
+                cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(CultureInfo.InvariantCulture, $"closing connection #{connected.ConnectionNumber}");
+                throw;
+            }
         }
 
         ReportConnectionEnd(context.Events, result, connected.ConnectionNumber);
@@ -213,9 +222,20 @@ public sealed class GopherProtocolHandler : IProtocolHandler
         // lib/transfer.c: gopher has no response-header writer, so under -I curl never
         // receives and the transfer ends once the selector is sent.
         // curl 8.22.0 prints the selector and CRLF it sent as %{size_request} (CGR-107, BL-3959).
-        TransferResult result = context.NoBody
-            ? TransferResult.Success(0)
-            : await CopyReplyAsync(connection, context).ConfigureAwait(false);
+        TransferResult result;
+        try
+        {
+            result = context.NoBody
+                ? TransferResult.Success(0)
+                : await CopyReplyAsync(connection, context).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            // The engine's report of a cancelled transfer keeps the bytes sent, curl's %{size_request} (STD-578).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { RequestSize = selector.Length + LineEnd.Length };
+            throw;
+        }
+
         return result with { Report = new TransferReport { DownloadSize = result.BytesTransferred, RequestSize = selector.Length + LineEnd.Length } };
     }
 
