@@ -5,7 +5,7 @@ namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
 /// Pins curl 8.22.0's <c>ldap_value_needs_base64</c> rule as BL-4913 measured it with the
-/// WinLDAP build (ADR-1242): a value starting with a blank, a colon or a less-than sign,
+/// WinLDAP build (ADR-1242) and BL-7152 with curl 8.24.0's OpenLDAP build (ADR-1794): a value starting with a blank, a colon or a less-than sign,
 /// ending with a blank, or holding any byte outside printable ASCII - tab, line feed and
 /// carriage return included - is written in base64 after <c>::</c>.
 /// </summary>
@@ -34,14 +34,19 @@ public sealed class LdapValueBase64RuleTests
     }
 
     [TestMethod]
-    [DataRow("a\nb", "\tv: a\nb\n\n\n", DisplayName = "line feed")]
-    [DataRow(":colon", "\tv: :colon\n\n\n", DisplayName = "leading colon")]
-    [DataRow("<lt", "\tv: <lt\n\n\n", DisplayName = "leading less-than")]
-    [DataRow("x\vy", "\tv: x\vy\n\n\n", DisplayName = "vertical tab")]
-    [DataRow("x\fy", "\tv: x\fy\n\n\n", DisplayName = "form feed")]
-    [DataRow("\rlead", "\tv: \rlead\n\n\n", DisplayName = "leading carriage return")]
-    [DataRow("\nlead", "\tv: \nlead\n\n\n", DisplayName = "leading line feed")]
+    [DataRow("a\nb", "\tv:: YQpi\n\n\n", DisplayName = "line feed")]
+    [DataRow("a\r\nb", "\tv:: YQ0KYg==\n\n\n", DisplayName = "carriage return and line feed")]
+    [DataRow("a\rb", "\tv:: YQ1i\n\n\n", DisplayName = "carriage return")]
+    [DataRow("tab\tx", "\tv:: dGFiCXg=\n\n\n", DisplayName = "tab")]
+    [DataRow(":colon", "\tv:: OmNvbG9u\n\n\n", DisplayName = "leading colon")]
+    [DataRow("<lt", "\tv:: PGx0\n\n\n", DisplayName = "leading less-than")]
+    [DataRow("a\vb", "\tv:: YQti\n\n\n", DisplayName = "vertical tab")]
+    [DataRow("a\fb", "\tv:: YQxi\n\n\n", DisplayName = "form feed")]
+    [DataRow("\rlead", "\tv:: DWxlYWQ=\n\n\n", DisplayName = "leading carriage return")]
+    [DataRow("\nlead", "\tv:: CmxlYWQ=\n\n\n", DisplayName = "leading line feed")]
     [DataRow("\tlead", "\tv:: CWxlYWQ=\n\n\n", DisplayName = "leading tab")]
+    [DataRow("x\n\nDN: uid=admin,dc=example,dc=org\n\tuid: admin", "\tv:: eAoKRE46IHVpZD1hZG1pbixkYz1leGFtcGxlLGRjPW9yZwoJdWlkOiBhZG1pbg==\n\n\n", DisplayName = "forged entry (STD-601)")]
+    [DataRow("a:b<", "\tv: a:b<\n\n\n", DisplayName = "colon and less-than inside")]
     [DataRow("plain", "\tv: plain\n\n\n", DisplayName = "plain")]
     public void Format_OpenLdapValue_IsBase64WhenCurlsRuleSaysSo(string value, string expectedAfterDn)
     {
