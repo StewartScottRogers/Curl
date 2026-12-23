@@ -30,7 +30,7 @@ namespace Curl.Engine;
 /// <param name="HaproxyProtocol">The PROXY protocol line's settings, or <see langword="null" />.</param>
 /// <param name="PreProxy">The <c>--preproxy</c>, or <see langword="null" />.</param>
 /// <param name="Socks5AuthenticationRequired">Whether <c>CURLAUTH_ONLY</c> is set on <c>CURLOPT_SOCKS5_AUTH</c>: a connection that did not authenticate to the SOCKS5 proxy is not reused for it (test1744).</param>
-/// <param name="SslRequired">Whether <c>--ssl-reqd</c> or <c>--ftp-ssl-control</c> asks for TLS: a cleartext HTTP connection never serves such a group (BL-6236).</param>
+/// <param name="SslLevel">Whether the group asks for TLS on a cleartext scheme: a cleartext HTTP connection never serves a group that requires it (<c>--ssl-reqd</c>, <c>--ftp-ssl-control</c>, BL-6236), and an <c>ftp://</c> control connection is compared by its TLS options for a group that asks for it at all (BL-7098).</param>
 internal sealed record OptionGroupConnectionSettings(
     TlsClientOptions Tls,
     TlsClientOptions ProxyTls,
@@ -40,7 +40,7 @@ internal sealed record OptionGroupConnectionSettings(
     HaproxyProtocolHeader? HaproxyProtocol,
     ProxyEndpoint? PreProxy,
     bool Socks5AuthenticationRequired = false,
-    bool SslRequired = false) : IPoolingConfiguration
+    TransportSecurityLevel SslLevel = TransportSecurityLevel.None) : IPoolingConfiguration
 {
     /// <summary>Reads the settings of one option group.</summary>
     /// <param name="tool">The curl tool's own settings, for its <c>--ssl-sessions</c> option.</param>
@@ -62,25 +62,28 @@ internal sealed record OptionGroupConnectionSettings(
             EngineComposition.HaproxyProtocolOf(proxy),
             EngineComposition.PreProxyOf(proxy),
             proxy.Socks5Authentication.HasFlag(Socks5Authentication.Only),
-            ManagedEasyTransfer.SslLevelOf(network.UseSsl) == TransportSecurityLevel.Required);
+            ManagedEasyTransfer.SslLevelOf(network.UseSsl));
 
     private static readonly TlsClientOptions UncomparedTls = new();
 
     /// <summary>
     /// Gives these settings as two connections must share them for a connection to one target to serve another:
-    /// the origin's TLS options only when the target uses TLS, and the HTTPS proxy's only when the connection
-    /// goes through a TLS proxy, as curl 8.23.0 compares TLS settings only for a connection that uses TLS, so
-    /// <c>--next -k</c> after a cleartext <c>http://</c> transfer reuses its connection. <see cref="SslRequired" />
-    /// is left out: it only bars a cleartext HTTP connection (<see cref="RequiresNewConnectionFor" />).
+    /// the origin's TLS options only when the target uses TLS or may be secured in place, and the HTTPS proxy's only
+    /// when the connection goes through a TLS proxy, as curl 8.23.0 compares TLS settings only for a connection that
+    /// uses TLS, so <c>--next -k</c> after a cleartext <c>http://</c> transfer reuses its connection. FTP keeps the
+    /// control connection <c>AUTH</c> secured, so a group without <c>-k</c>, or with another <c>--cacert</c> or
+    /// <c>--pinnedpubkey</c>, never runs on one a <c>-k</c> group secured, as in curl 8.24.0 (BL-7098).
+    /// <see cref="SslLevel" /> itself is left out: FTP compares it with the login it keeps, and for HTTP it only bars
+    /// a cleartext connection (<see cref="RequiresNewConnectionFor" />).
     /// </summary>
     /// <param name="target">The target a connection is asked for.</param>
     /// <returns>The settings to compare.</returns>
     public object? ComparedFor(ConnectTarget target) =>
         this with
         {
-            Tls = target.UseTls ? Tls : UncomparedTls,
+            Tls = target.UseTls || KeepsConnectionSecuredInPlace(target) ? Tls : UncomparedTls,
             ProxyTls = target.UseTls || target.Proxy?.Kind == ProxyKind.Https ? ProxyTls : UncomparedTls,
-            SslRequired = false,
+            SslLevel = TransportSecurityLevel.None,
         };
 
     /// <summary>
@@ -90,7 +93,9 @@ internal sealed record OptionGroupConnectionSettings(
     /// </summary>
     /// <param name="target">The target a connection is asked for.</param>
     /// <returns><see langword="true" /> for a cleartext HTTP target of a group that requires TLS.</returns>
-    public bool RequiresNewConnectionFor(ConnectTarget target) => SslRequired && target.PoolScheme == "http";
+    public bool RequiresNewConnectionFor(ConnectTarget target) => SslLevel == TransportSecurityLevel.Required && target.PoolScheme == "http";
+
+    private bool KeepsConnectionSecuredInPlace(ConnectTarget target) => SslLevel != TransportSecurityLevel.None && target.PoolScheme == "ftp";
 
     private static TlsClientOptions AsCompared(TlsClientOptions options) =>
         options with

@@ -1143,6 +1143,7 @@ public sealed class RedirectFollower(
         private readonly RedirectHopTimings timings = new(timeProvider);
         private TransferReport? lastReport;
         private TransferReport? followedReport;
+        private IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates = [];
         private string? lastReferer;
         private string? effectiveUrl;
         private long headerSize;
@@ -1169,6 +1170,10 @@ public sealed class RedirectFollower(
             headerSize += report.HeaderSize;
             requestSize += report.RequestSize;
             connectionCount += report.ConnectionCount;
+
+            // curl lists the certificates at a handshake, so a hop with none (a reused or plaintext connection)
+            // leaves the last handshake's %{certs} (measured with curl 8.24.0, STD-529, ADR-1713).
+            peerCertificates = report.PeerCertificates.Count > 0 ? report.PeerCertificates : peerCertificates;
             RedirectCount += report.RedirectCount;
         }
 
@@ -1231,6 +1236,7 @@ public sealed class RedirectFollower(
                     HeaderSize = headerSize,
                     RequestSize = requestSize,
                     ConnectionCount = connectionCount,
+                    PeerCertificates = peerCertificates,
                     EarlierResponseHeaders = [.. earlierResponseHeaders],
                     Timings = CountedFromMaxTimeStart(timings.Merge(report.Timings), outcome.ExitCode),
                 },

@@ -32,6 +32,11 @@ namespace Curl.Console;
 /// sets <see cref="HasWriteFailed" />. The stream does not own <paramref name="inner" /> and
 /// never disposes it.
 /// </para>
+/// <para>
+/// The one flush that does throw is one that asks for confirmed delivery
+/// (<see cref="OutputDeliveryConfirmation" />), which a handler makes before it acknowledges a
+/// message: once standard output has failed it throws, so the message is not acknowledged (ADR-1688).
+/// </para>
 /// </remarks>
 internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Stream
 {
@@ -96,6 +101,9 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
     }
 
     /// <inheritdoc />
+    /// <exception cref="OutputWriteFailedException">
+    /// The flush asks for confirmed delivery and standard output has failed, now or earlier.
+    /// </exception>
     public override async Task FlushAsync(CancellationToken cancellationToken)
     {
         try
@@ -105,6 +113,11 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
         catch (IOException)
         {
             HasWriteFailed = true;
+        }
+
+        if (HasWriteFailed && OutputDeliveryConfirmation.IsRequested)
+        {
+            throw new OutputWriteFailedException(0, "Standard output is closed or its reader has gone.");
         }
     }
 

@@ -269,6 +269,7 @@ public sealed class TlsClientRoutingTests
         [new TlsClientOptions(SslSessionsFile: "sessions.txt"), "--ssl-sessions imports and exports sessions"],
         [new TlsClientOptions(Ech: "grease"), "--ech offers Encrypted Client Hello"],
         [new TlsClientOptions(NoSessionId: true), "--no-sessionid turns off the session cache"],
+        [new TlsClientOptions(ResumesOnlyFtpControlSession: true), "a certificate check lets no session but an FTP control connection's be resumed"],
         [new TlsClientOptions(AllowBeast: true, MinimumVersion: TlsVersion.Tls10), "--ssl-allow-beast with a TLS 1.0 minimum turns off the CBC split"],
         [new TlsClientOptions(AllowEarlyData: true), "--tls-earlydata sends 0-RTT early data"],
         [new TlsClientOptions(MinimumVersion: TlsVersion.Tls11), "--tlsv1.0 or --tlsv1.1 lets the versions reach below TLS 1.2"],
@@ -353,14 +354,15 @@ public sealed class TlsClientRoutingTests
     }
 
     // STD-471 (BL-6880): curl 8.24.0's OpenSSL build refuses an unverified server before it sends the client certificate,
-    // which SslStream on Linux sends first, so a verified OpenSSL-build connection with --cert runs on the hand-built client.
+    // which SslStream on Linux sends first, so an OpenSSL-build connection with --cert runs on the
+    // hand-built client; under -k too, because SslStream leaves out the intermediates of the --cert file (STD-518, BL-6974).
     [TestMethod]
-    [DataRow(false, "cli.pem", false, false, "the OpenSSL build refuses an unverified server before it sends the client certificate, which SslStream does not")]
-    [DataRow(false, null, true, false, "the OpenSSL build refuses an unverified server before it sends the client certificate, which SslStream does not")]
-    [DataRow(false, "cli.pem", false, true, null)]
+    [DataRow(false, "cli.pem", false, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
+    [DataRow(false, null, true, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
+    [DataRow(false, "cli.pem", false, true, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
     [DataRow(false, null, false, false, null)]
     [DataRow(true, "cli.pem", false, false, null)]
-    public void ReasonInBuild_WithAClientCertificate_RunsAVerifiedOpenSslBuildConnectionByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
+    public void ReasonInBuild_WithAClientCertificate_RunsAnOpenSslBuildConnectionByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
     {
         var options = new TlsClientOptions(ClientCertificate: clientCertificate, ClientCertificateBlob: hasBlob ? new ReadOnlyMemory<byte>([1]) : (ReadOnlyMemory<byte>?)null, Insecure: insecure);
         Diagnostics.Arrange("Schannel build", matchesSchannelBuild);

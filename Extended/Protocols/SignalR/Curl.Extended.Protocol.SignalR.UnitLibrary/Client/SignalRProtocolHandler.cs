@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Curl.Extended.Protocol.SignalR.Transport;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 
@@ -26,6 +27,11 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         var callBytesSent = new StrongBox<long>();
         try
         {

@@ -292,7 +292,8 @@ from the vendored `.prm` files (read by `UpstreamCertificateParameters`) and the
 P-256 test CA from `test-ca.prm` (`.key`, `.cacert`, `.crt`, `.der`, 6000 days), then for every
 other `test-*.prm` a P-256 key and a 300-day certificate the CA signs (`.key`, `.pub.pem`,
 `.pub.der`, `.crt`, `.der`, a `.crl` revoking it, and the `.pem` of prm text, key and
-certificate), with the subject and `x509v3` extensions the `.prm` names, including
+certificate), with the subject and `x509v3` extensions the `.prm` names but `authorityInfoAccess` and `crlDistributionPoints`,
+whose URLs Windows would download while it builds a chain, blocking a pool thread (ADR-1709), including
 `test-localhost0h.prm`'s raw `DER:` subject alternative name. `.cacert` and `.crt` hold the PEM
 block without OpenSSL's text dump. An extension, key usage or name form it does not write
 throws `FormatException`. `UpstreamCertificateFolder.Prepare(certsSourceDirectory,
@@ -337,7 +338,10 @@ only when `CurlTimerOptions` finds a curl timer that races the server (`-m`, `-y
 moves on by each wait at once, so `writedelay` and `<postcmd>` `wait` keep their order and take
 no real time (ADR-0404, BL-1355). The run is under a time limit from an injected
 `TimeProvider` (a run past it cannot be stopped, since curl's runner takes no cancellation
-token, so the case fails and the run is abandoned). `UpstreamCaseVerification` compares the `UpstreamCaseRun` against
+token, so the case fails and the run is abandoned). `CaseThreadPoolSampler` samples the thread pool (`ThreadPoolSample`:
+threads, pending and completed work items, processor time, memory load) at the times its caller gives, on a thread of its own
+since a timer needs a pool thread, and adds the samples to the failure of a case that ran past the first (ADR-1709); the test
+project starts one per case attempt, at 10, 20 and 30 seconds. `UpstreamCaseVerification` compares the `UpstreamCaseRun` against
 `<verify>` (protocol after `<strip>` / `<strippart>`, run as `UpstreamPerlSubstitution`s
 compiled by `UpstreamRegex`; stdout; stderr; exit code; `<verify><file>`).
 When the expected `<stderr>` names the case's `%LOGDIR` (`UpstreamCaseRun.LogDirectory`), both sides first have curl's 79-column-wrapped `Note:` and `Warning:` lines joined (`UpstreamWrappedMessageLines`, ADR-0475), since the absolute `%LOGDIR` wraps a note `runtests.pl`'s short `log` keeps on one line (test994, test996, test1491). `UpstreamFirstDifference` names the first differing byte and line, then `UpstreamLineDifference` shows the lines that differ (up to two lines of context each side, expected lines marked `-` and produced lines `+`, at most five of each, control characters escaped). `UpstreamCaseDisplayName` names each test row `test<N> [<servers>]: <name>` from `<client><server>` and `<client><name>`, at most 80 characters (BL-2154). `UpstreamCaseDebugSettings` reads `CURL_UPSTREAM_CASE` (the one case the manual test runs) and `CURL_UPSTREAM_KEEP_LOGS=1` (keep every case's log folder) for debugging a case (BL-2155).

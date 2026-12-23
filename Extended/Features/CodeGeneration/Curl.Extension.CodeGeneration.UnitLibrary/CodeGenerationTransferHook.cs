@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using System.Text;
+using Curl.Core.FileSystem;
 using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.CodeGeneration;
@@ -12,13 +13,16 @@ namespace Curl.Extension.CodeGeneration;
 /// </summary>
 /// <param name="files">The files the options asked for.</param>
 /// <param name="setsOwnerOnlyMode">Whether a file this hook creates gets the owner-only Unix mode <c>0600</c>, which throws on Windows.</param>
-internal sealed class CodeGenerationTransferHook(IReadOnlyList<CodeFile> files, bool setsOwnerOnlyMode) : ITransferHook
+/// <param name="restrictToOwner">Restricts an opened file, which may have existed with a wider mode; <see cref="OwnerOnlyFile.RestrictToOwner(Stream)"/> when <see langword="null"/>.</param>
+internal sealed class CodeGenerationTransferHook(IReadOnlyList<CodeFile> files, bool setsOwnerOnlyMode, Action<Stream>? restrictToOwner = null) : ITransferHook
 {
+    private readonly Action<Stream> _restrictToOwner = restrictToOwner ?? OwnerOnlyFile.RestrictToOwner;
+
     private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
     private readonly List<GeneratedRequest> requests = [];
 
-    /// <summary>Initializes a new instance of the <see cref="CodeGenerationTransferHook"/> class; the files are owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-221).</summary>
+    /// <summary>Initializes a new instance of the <see cref="CodeGenerationTransferHook"/> class; the files, new or existing, are owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-221).</summary>
     /// <param name="files">The files the options asked for.</param>
     public CodeGenerationTransferHook(IReadOnlyList<CodeFile> files)
         : this(files, !OperatingSystem.IsWindows())
@@ -60,6 +64,7 @@ internal sealed class CodeGenerationTransferHook(IReadOnlyList<CodeFile> files, 
         {
             var bytes = new UTF8Encoding(false).GetBytes(file.Writer(requests));
             await using var stream = new FileStream(file.Path, CreateOptions());
+            _restrictToOwner(stream);
             await stream.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

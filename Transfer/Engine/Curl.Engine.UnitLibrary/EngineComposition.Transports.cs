@@ -137,16 +137,24 @@ internal static partial class EngineComposition
     /// earlier perform built from the same settings (ADR-1453); <see langword="null" />, as for the curl tool, to build one.
     /// Its owner closes it, so such transports are not disposed.
     /// </param>
+    /// <param name="extensionCertificateConnector">
+    /// Puts the <c>--doh-url</c> resolver's connections through the certificate checks of the extensions a host's options
+    /// activated (ADR-1703); <see langword="null" /> for none. The transfer's own connections go through them in the handlers' composition.
+    /// </param>
+    /// <param name="certificateCheckOptions">
+    /// The options of those checks, each with its value, which tell <paramref name="keptDohResolver" /> apart a resolver whose
+    /// connections they judged; <see langword="null" /> for none.
+    /// </param>
     /// <returns>The connectors and the pieces they were built from.</returns>
-    internal static CurlTransports CreateTransports(EngineToolOptions tool, EasyNetworkOptions network, EasyTlsOptions tls, EasyHttpOptions http, EasyProxyOptions proxy, EasyAuthenticationOptions authentication, TimeProvider timeProvider, ConnectionCache? runConnections, TlsSessionCache? tlsSessions, IDiagnosticLog? diagnosticLog, DnsCache? runDnsCache, Func<CurlExitCode, string>? easyErrorText, EngineTraceComponents? traces, Func<IDnsResolver, IDnsResolver> wrapLookUps, EngineDialing? dialing = null, TransferSocketWait? socketWait = null, Func<long>? takeDohConnectionId = null, Func<IDatagramConnector, IDatagramConnector>? extensionDatagramConnector = null, KeptDohResolver? keptDohResolver = null)
+    internal static CurlTransports CreateTransports(EngineToolOptions tool, EasyNetworkOptions network, EasyTlsOptions tls, EasyHttpOptions http, EasyProxyOptions proxy, EasyAuthenticationOptions authentication, TimeProvider timeProvider, ConnectionCache? runConnections, TlsSessionCache? tlsSessions, IDiagnosticLog? diagnosticLog, DnsCache? runDnsCache, Func<CurlExitCode, string>? easyErrorText, EngineTraceComponents? traces, Func<IDnsResolver, IDnsResolver> wrapLookUps, EngineDialing? dialing = null, TransferSocketWait? socketWait = null, Func<long>? takeDohConnectionId = null, Func<IDatagramConnector, IDatagramConnector>? extensionDatagramConnector = null, KeptDohResolver? keptDohResolver = null, Func<IConnector, IConnector>? extensionCertificateConnector = null, IReadOnlyList<string>? certificateCheckOptions = null)
     {
         traces ??= EngineTraceComponents.None;
         TcpDialer tcpDialer = new(TcpSocketOptionsOf(network));
         FlowScopedTransferEvents? resolverEvents = TracesDns(traces) ? new() : null;
         Func<IDnsResolver> createResolver = () => dialing is null
-            ? CreateDnsResolver(network, tls, timeProvider, tcpDialer, resolverEvents, easyErrorText, traces, takeDohConnectionId: takeDohConnectionId)
-            : DialingResolverOf(dialing, network, tls, timeProvider, resolverEvents, easyErrorText, traces);
-        IDnsResolver dnsResolver = keptDohResolver?.ResolverFor(network, tls, createResolver) ?? createResolver();
+            ? CreateDnsResolver(network, tls, timeProvider, tcpDialer, resolverEvents, easyErrorText, traces, takeDohConnectionId: takeDohConnectionId, extensionCertificateConnector: extensionCertificateConnector)
+            : DialingResolverOf(dialing, network, tls, timeProvider, resolverEvents, easyErrorText, traces, extensionCertificateConnector);
+        IDnsResolver dnsResolver = keptDohResolver?.ResolverFor(network, tls, createResolver, certificateCheckOptions) ?? createResolver();
         IDnsResolver lookUps = LookUpsOf(dnsResolver, network, resolver => wrapLookUps(SocketActionGatedResolver.Over(resolver, socketWait)));
         TlsClientOptions tlsClientOptions = TlsClientOptionsMapping.Of(tls, http.SslEnableAlpn, tool.SslSessionsFile, tracesHandshakeMessages: tool.TracesTransfer);
         ITlsProviderWithWarnings tlsProvider = CreateTlsProvider(tlsClientOptions, timeProvider, tlsSessions, dnsResolver as IEchConfigListLookup);
@@ -156,7 +164,7 @@ internal static partial class EngineComposition
         HttpProxyTunnelOptions proxyTunnelOptions = CreateProxyTunnelOptions(http, proxy, authentication, proxyContexts, diagnosticLog);
         (QuicDialer quicDialer, ITcpDialer connectorDialer, IDatagramConnector udpDatagramConnector) = DialersOf(dialing, tcpDialer, tlsClientOptions, traces, timeProvider, () => CreateUdpDatagramConnector(network, lookUps, timeProvider, diagnosticLog), extensionDatagramConnector);
         TcpConnector tcpConnector = CreateTcpConnector(tool, traces, network, http, proxy, authentication, lookUps, SocketActionGatedTcpDialer.Over(connectorDialer, socketWait), tlsProvider, timeProvider, proxyTunnelOptions, proxyTlsProvider, quicDialer, proxyContexts, runDnsCache, resolverEvents);
-        PoolingConnector poolingConnector = CreatePoolingConnector(tool, network, tls, http, proxy, tcpConnector, timeProvider, runConnections);
+        PoolingConnector poolingConnector = CreatePoolingConnector(tool, network, tls, http, proxy, authentication, tcpConnector, timeProvider, runConnections);
 
         // The tunnel answers --proxy-ntlm and --proxy-negotiate on the same router the origin's
         // contexts come from, which can only be made once the connectors exist (BL-604).

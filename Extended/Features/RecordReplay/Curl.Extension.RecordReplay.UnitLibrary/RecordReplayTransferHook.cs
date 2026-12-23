@@ -59,17 +59,21 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         {
             if (await replay.ReadAsync(key, context.CancellationToken) is { } exchange)
             {
-                return await ReplayAsync(exchange, context);
+                return await ReplayAsync(WithUnredactedUrl(exchange, url), context);
             }
 
             if (record is null)
             {
-                return TransferResult.Failure(CurlExitCode.CouldntConnect, $"No recorded exchange for {method} {url} in {replay.Path}");
+                return TransferResult.Failure(CurlExitCode.CouldntConnect, $"No recorded exchange for {method} {CredentialQueryRedactor.Redacted(url)} in {replay.Path}");
             }
         }
 
         return await RecordAsync(record!, new RecordedExchange(method, url, 0, [], []), key, context, next);
     }
+
+    // The file holds the URL with its credential values redacted; a replay reports the URL the transfer was given.
+    private static RecordedExchange WithUnredactedUrl(RecordedExchange exchange, string url) =>
+        exchange.Url == CredentialQueryRedactor.Redacted(url) ? exchange with { Url = url } : exchange;
 
     private static async Task<TransferResult> ReplayAsync(RecordedExchange exchange, ITransferContext context)
     {
@@ -140,7 +144,7 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         await context.Output.WriteAsync(body.ToArray(), context.CancellationToken);
         if (result is { IsSuccess: true, Report: { } report })
         {
-            var failure = await TryRecordAsync(directory, key, request with { StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, context.CancellationToken);
+            var failure = await TryRecordAsync(directory, key, request with { Url = CredentialQueryRedactor.Redacted(request.Url), StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, context.CancellationToken);
             if (failure is not null)
             {
                 return failure;

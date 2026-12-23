@@ -4,9 +4,12 @@ using Curl.Api.Options;
 using Curl.Cli;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Connection;
+using Curl.Extension.Abstractions.Resolution;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.Composition;
+using Curl.Extension.EncryptedDns;
 using Curl.Extension.NamedPipe;
 using Curl.Protocol.Abstractions;
 
@@ -67,6 +70,52 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.AreSame(handler, hooks.HandlerHooks!(handler));
         Assert.AreSame(connector, hooks.ConnectorOver!(connector, new UnusedTlsProvider()));
         Assert.AreSame(connector, hooks.CertificateCheckingConnectorOver!(connector));
+    }
+
+    [TestMethod]
+    public void HooksFor_CertificateCheckOption_HandsTheChecksToTheResolverHook()
+    {
+        UnusedResolver resolver = new();
+        CheckTakingResolverHook hook = new(resolver);
+        ExtensionHookActivation activation = new(
+            ExtensionTransferHookCatalogue.Entries,
+            ExtensionConnectionHookCatalogue.Entries,
+            [_ => hook],
+            ExtensionCertificateCheckHookCatalogue.Entries);
+
+        EngineExtensionHooks hooks = activation.HooksFor(Transfer(new Dictionary<string, string> { ["mldsa-verify"] = "" }));
+
+        Assert.AreSame(resolver, hooks.ResolverOver!(new UnusedResolver()));
+        Assert.AreEqual("mldsa-verify", hook.GivenChecks!.Hooks.Single().Option.Name);
+    }
+
+    // ADR-1703: what tells the engine that checks are active, and which.
+    [TestMethod]
+    public void HooksFor_CertificateCheckOptions_GivesTheEngineTheirNamesAndValues()
+    {
+        ExtensionHookActivation registered = ExtensionHookActivation.Registered;
+
+        EngineExtensionHooks hooks = registered.HooksFor(Transfer(new Dictionary<string, string> { ["mldsa-verify"] = "", ["dane"] = "192.0.2.53" }));
+
+        CollectionAssert.AreEquivalent(new[] { "--mldsa-verify", "", "--dane", "192.0.2.53" }, hooks.CertificateCheckOptions.ToArray());
+        Assert.IsNotNull(hooks.ResolverRefusalNamingDatagramConnectorOver);
+        Assert.IsEmpty(registered.HooksFor(Transfer(new Dictionary<string, string>())).CertificateCheckOptions);
+    }
+
+    // EXT-237 (ADR-1701): the handle's proxy reaches the resolver's own requests.
+    [TestMethod]
+    public void HooksFor_ProxyOption_LendsTheResolverHookTheProxyForEachUrl()
+    {
+        CheckTakingResolverHook hook = new(new UnusedResolver());
+        ExtensionHookActivation activation = new([], [], [_ => hook], []);
+        EasyOptions options = new() { Proxy = new() { Proxy = "socks5://127.0.0.1:1080", NoProxy = "exempt.example" } };
+
+        _ = activation.HooksFor(new EngineExtensionTransfer(options, new RefusingConnector(), new UnusedListener())).ResolverOver!(new UnusedResolver());
+
+        Assert.IsTrue(hook.GivenSelector!(new Uri("http://target.example/"), out ProxyEndpoint? proxy, out _));
+        Assert.AreEqual((ProxyKind.Socks5, 1080), (proxy!.Kind, proxy.Port));
+        Assert.IsTrue(hook.GivenSelector!(new Uri("http://exempt.example/"), out ProxyEndpoint? exempt, out _));
+        Assert.IsNull(exempt);
     }
 
     [TestMethod]
@@ -347,6 +396,30 @@ public sealed class CurlRequestExtensionOptionsTests
         public ExtensionOption Option => NamedPipeExtension.Option;
 
         public IConnector ConnectorOver(IConnector curlConnector) => connector;
+    }
+
+    private sealed class CheckTakingResolverHook(IDnsResolver resolver) : IResolverHook
+    {
+        public ExtensionOption Option => EncryptedDnsExtension.DnsOverQuicOption;
+
+        public CertificateCheckHooks? GivenChecks { get; private set; }
+
+        public EndpointProxySelector? GivenSelector { get; private set; }
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services)
+        {
+            GivenChecks = services.CertificateChecks;
+            GivenSelector = services.SelectProxy;
+            return resolver;
+        }
+    }
+
+    private sealed class UnusedResolver : IDnsResolver
+    {
+        public ValueTask<IReadOnlyList<System.Net.IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class PlainExpander : Curl.Extension.Abstractions.Arguments.IArgumentExpander

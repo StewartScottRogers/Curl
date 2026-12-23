@@ -1,6 +1,6 @@
 using System.Globalization;
-using Curl.Protocol.Abstractions;
 using Curl.Extension.OpenTelemetry.TraceContext;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.OpenTelemetry.Otlp;
 
@@ -28,8 +28,11 @@ internal static class OtlpHttpClientSpan
         var statusCode = result.Report?.ResponseCode ?? 0;
         var errorType = ErrorTypeOf(result.ExitCode, statusCode);
         var attributes = AttributesOf(method, context.Url, result.Report, statusCode, errorType);
-        return new OtlpSpan(sent.TraceId, sent.ParentId, method, UnixNanoOf(start), UnixNanoOf(end), attributes, errorType is not null, result.ErrorMessage);
+        return new OtlpSpan(sent.TraceId, sent.ParentId, method, UnixNanoOf(start), UnixNanoOf(end), attributes, errorType is not null, RedactedStatusMessage(result.ErrorMessage));
     }
+
+    private static string? RedactedStatusMessage(string? message) =>
+        message is null ? null : CredentialQueryRedactor.RedactedInText(message);
 
     private static List<OtlpAttribute> AttributesOf(string method, CurlUrl url, TransferReport? report, int statusCode, string? errorType)
     {
@@ -57,7 +60,7 @@ internal static class OtlpHttpClientSpan
 
     private static int ServerPortOf(CurlUrl url, TransferReport? report) => report?.ServerHost is null ? url.Port : report.ServerPort;
 
-    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />.</summary>
+    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />, and redacts its credential parameters (ADR-1689).</summary>
     /// <param name="url">The URL as given.</param>
     /// <returns>The URL with no credentials.</returns>
     internal static string Redacted(string url) => CredentialQueryRedactor.Redacted(RedactedAuthority(url));

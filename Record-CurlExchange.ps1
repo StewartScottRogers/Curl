@@ -118,6 +118,9 @@
     HEADERS, and no WINDOW_UPDATE is sent until then; 65535, the initial window, answers
     an upload curl has stopped to wait for window, so the DATA recorded after the answer
     shows whether curl goes on sending (BL-5973).
+    With -Http2 as a proxy, the tunnel's Response (or its reset, Http2ResetCode) waits until this
+    many bytes have come through the tunnel, the request's head included; WINDOW_UPDATEs are sent
+    meanwhile, so an upload past the window can be measured (BL-7072).
 
 .PARAMETER RequestReadMilliseconds
     How long each read of an HTTP request waits for its next byte before the request is
@@ -544,6 +547,8 @@
     instead of a HEADERS frame, and serve every connection curl opens rather than one, so a
     retry on a new connection is recorded too (BL-3561: 13, HTTP_1_1_REQUIRED, makes curl
     resend over HTTP/1.1, which gets the first Response). Default -1, no reset.
+    With -Http2 and RespondAfterBodyBytes, the CONNECT is answered with ProxyStatus and its
+    tunnel is reset with this code once that many bytes have come through it (BL-7072).
     Example: pwsh -File .\Record-CurlExchange.ps1 -Http2Origin prior-knowledge -Http2ResetCode 13 -Port 18080 -Response 'HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nh1 hello\n' -Curl <nghttp2 curl> -CurlArgs '--http2-prior-knowledge','-sS','http://127.0.0.1:18080/x' -OutDirectory fixtures\h2-reset-13
 
 .PARAMETER Http2Answer
@@ -2639,9 +2644,10 @@ public sealed class RecorderHttp2Proxy
                         WriteFrame(stream, 8, 0, 0, BigEndian32(length));
                         WriteFrame(stream, 8, 0, streamId, BigEndian32(length));
                     }
-                    if (!answered && streamId == tunnelStream && _status / 100 == 2 && Encoding.Latin1.GetString(tunnel.ToArray()).Contains("\r\n\r\n"))
+                    if (!answered && streamId == tunnelStream && _status / 100 == 2 && tunnel.Length >= AnswerAfterDataBytes && Encoding.Latin1.GetString(tunnel.ToArray()).Contains("\r\n\r\n"))
                     {
                         answered = true;
+                        if (_resetCode >= 0) { ResetStream(stream, streamId); break; }
                         WriteFrame(stream, 0, 1, streamId, _tunnelResponse);
                         Note("< DATA stream " + streamId + " flags 0x01 " + _tunnelResponse.Length + " bytes: " + Escape(_tunnelResponse, 0, _tunnelResponse.Length));
                     }
@@ -2703,12 +2709,7 @@ public sealed class RecorderHttp2Proxy
     // request that is not a CONNECT (a forwarded GET), has no body and ends the stream.
     private void AnswerConnect(Stream stream, int streamId, bool connect)
     {
-        if (_resetCode >= 0)
-        {
-            WriteFrame(stream, 3, 0, streamId, BigEndian32(_resetCode));
-            Note("< RST_STREAM stream " + streamId + " error " + _resetCode);
-            return;
-        }
+        if (_resetCode >= 0 && !(connect && AnswerAfterDataBytes >= 0)) { ResetStream(stream, streamId); return; }
         if (Answer.Length > 0 && !connect) { AnswerScenario(stream, streamId); return; }
         if (Frames.Length > 0) { SendFrames(stream, streamId); return; }
         var block = new List<byte> { 0x08 };
@@ -2735,6 +2736,12 @@ public sealed class RecorderHttp2Proxy
         Note("<   :status: " + _status);
         foreach (string headerField in _headerFields) { Note("<   " + headerField); }
         if (refused) { Note("<   content-length: 0"); }
+    }
+
+    private void ResetStream(Stream stream, int streamId)
+    {
+        WriteFrame(stream, 3, 0, streamId, BigEndian32(_resetCode));
+        Note("< RST_STREAM stream " + streamId + " error " + _resetCode);
     }
 
     // BL-3912: push, status:<value> and nostatus answers; each ends the stream with content-length 0.

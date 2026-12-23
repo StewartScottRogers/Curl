@@ -51,11 +51,12 @@ namespace Curl.Core.FileSystem;
 /// </para>
 /// <para>
 /// Off Windows a <see cref="FileWriteMode.Replace" /> open of a regular file, or of a path
-/// naming nothing yet, opens and closes the path as a truncating open does, then writes a
-/// temporary file beside it, created with the old file's mode and its owner's read and write
-/// bits, narrowed by the umask, which a <see cref="ReplacementFileStream" /> renames over the
-/// path when it closes: libcurl's <c>Curl_fopen</c> (ADR-1368). A device or pipe is written in
-/// place.
+/// naming nothing yet, opens the path for writing without truncating it, creating a missing
+/// file, closes it, then writes a temporary file beside it, created with the old file's mode
+/// and its owner's read and write bits, narrowed by the umask, which a
+/// <see cref="ReplacementFileStream" /> renames over the path when it closes, as curl 8.24.0
+/// does (ADR-1368, ADR-1678). So a file that cannot be replaced, and a link's target, keep
+/// their content. A device or pipe is written in place.
 /// </para>
 /// <para>
 /// On Windows a <see cref="FileWriteMode.Replace" /> open of an existing file never opens
@@ -342,8 +343,9 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
 
     /// <summary>
     /// A <see cref="FileWriteMode.Replace" /> open: a temporary file beside a path replaced
-    /// unopened, otherwise a truncating open of the path, then replaced as
-    /// <see cref="OpenReplacementOf" /> decides where this instance reads a file's mode.
+    /// unopened; otherwise, where this instance reads a file's mode, an open of the path that
+    /// keeps its content, then replaced as <see cref="OpenReplacementOf" /> decides, and where
+    /// it does not, a truncating open.
     /// </summary>
     /// <param name="path">The file to replace.</param>
     /// <param name="createMode">The mode a newly created file receives, before the umask.</param>
@@ -355,9 +357,11 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
             return OpenTemporaryBeside(path, createMode, WindowsRenameRetryWindow);
         }
 
-        FileOpenResult opened = Open(path, WriteOptionsFor(FileMode.Create, createMode));
-
-        return readReplaceableMode is null ? opened : OpenReplacementOf(path, opened, readReplaceableMode);
+        // Never truncate before the temporary file exists: when it cannot be created, or the path
+        // is a link, the old content must survive.
+        return readReplaceableMode is null
+            ? Open(path, WriteOptionsFor(FileMode.Create, createMode))
+            : OpenReplacementOf(path, Open(path, WriteOptionsFor(FileMode.OpenOrCreate, createMode)), readReplaceableMode);
     }
 
     /// <summary>
@@ -366,7 +370,7 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     /// it is closed and a new temporary file beside the path is opened in its stead.
     /// </summary>
     /// <param name="path">The file to replace.</param>
-    /// <param name="target">The truncating open of <paramref name="path" />.</param>
+    /// <param name="target">The non-truncating open of <paramref name="path" />.</param>
     /// <param name="readMode">Gives a regular file's mode, or <see langword="null" />.</param>
     /// <returns>The handle to write to, or the reason there is none.</returns>
     private FileOpenResult OpenReplacementOf(string path, FileOpenResult target, Func<SafeFileHandle, UnixFileMode?> readMode)

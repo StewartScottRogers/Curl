@@ -216,7 +216,9 @@ public sealed class MultipartFormBodyBuilder(
     /// Builds the MIME mail message curl 8.21.0 sends for <c>-F</c> parts to an <c>smtp://</c> or
     /// <c>imap://</c> URL, as libcurl's <c>MIMESTRATEGY_MAIL</c> lays it out (measured, BL-1988):
     /// <c>Content-Type: multipart/mixed; boundary=&lt;boundary&gt;</c>, <c>Mime-Version: 1.0</c>
-    /// and <paramref name="messageHeaders" /> head the message, a part falls back to
+    /// and <paramref name="messageHeaders" /> head the message, where a <c>Content-Type</c> or
+    /// <c>Mime-Version</c> header among them replaces the default as
+    /// <see cref="MultipartMailMessageHeaders" /> describes; a part falls back to
     /// <c>attachment</c> only for a name or a file name, a default <c>text/plain</c> goes
     /// unlabelled, a labelled part without an encoder is <c>Content-Transfer-Encoding: 8bit</c>,
     /// and a <c>7bit</c> file is never read ahead, so a byte above 127 fails the read that
@@ -224,12 +226,12 @@ public sealed class MultipartFormBodyBuilder(
     /// </summary>
     /// <param name="parts">The message's parts, in the order given on the command line.</param>
     /// <param name="nameEscaping">How names and file names are escaped in <c>Content-Disposition</c>.</param>
-    /// <param name="messageHeaders">The <c>-H</c> headers, each sent as given, after <c>Mime-Version</c>.</param>
+    /// <param name="messageHeaders">The <c>-H</c> headers, sent as given except a <c>Content-Type</c>, as <see cref="MultipartMailMessageHeaders" /> describes.</param>
     /// <param name="cancellationToken">Cancels the file opens.</param>
     /// <param name="fileSizesBeforeTrace">The sizes form files had before the run's trace file opened, by path, as <see cref="BuildAsync(IReadOnlyList{MultipartFormPart}, MultipartNameEscaping, string?, CancellationToken, IReadOnlyDictionary{string, long}?, Func{string, FileOpenResult?}?)" /> takes them; <see langword="null" /> for none.</param>
     /// <param name="takeFileOpenedBeforeTrace">Gives the open of a message file made before the run's trace file opened, as that overload takes it; <see langword="null" /> when no file was kept open.</param>
     /// <returns>
-    /// The message, its headers included, with the outermost multipart's content type; or the
+    /// The message, its headers included, with its <c>Content-Type</c> and boundary; or the
     /// failure, as <see cref="BuildAsync(IReadOnlyList{MultipartFormPart}, CancellationToken)" /> gives it.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="parts" /> or <paramref name="messageHeaders" /> is <see langword="null" />.</exception>
@@ -244,7 +246,9 @@ public sealed class MultipartFormBodyBuilder(
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(messageHeaders);
         FilesBeforeTrace beforeTrace = new(fileSizesBeforeTrace, takeFileOpenedBeforeTrace);
-        return BuildBodyAsync(parts, "multipart/mixed", messageHeaders, null, nameEscaping, true, beforeTrace, cancellationToken);
+        string contentType = MultipartMailMessageHeaders.ContentTypeOf(messageHeaders);
+        string? disposition = MultipartPartHeaders.IsContentType(contentType, "multipart/form-data") ? FormDataDisposition : null;
+        return BuildBodyAsync(parts, contentType, messageHeaders, disposition, nameEscaping, true, beforeTrace, cancellationToken);
     }
 
     /// <summary>
@@ -266,8 +270,7 @@ public sealed class MultipartFormBodyBuilder(
         string labelledContentType = $"{contentType}; boundary={boundary}";
         if (messageHeaders is not null)
         {
-            segments.AddText($"Content-Type: {labelledContentType}\r\nMime-Version: 1.0\r\n"
-                + string.Concat(messageHeaders.Select(header => header + "\r\n")) + "\r\n");
+            segments.AddText(MultipartMailMessageHeaders.Format(labelledContentType, messageHeaders));
         }
 
         TransferResult? failure = await AddPartsAsync(segments, parts, boundary, disposition, nameEscaping, forMail, beforeTrace, cancellationToken)

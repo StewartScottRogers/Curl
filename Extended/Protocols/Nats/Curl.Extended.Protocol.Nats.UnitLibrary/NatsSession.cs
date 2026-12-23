@@ -1,4 +1,5 @@
 using System.Globalization;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Nats;
@@ -46,13 +47,14 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     public async ValueTask<long> RunAsync(NatsRequest request, bool isSecure, NatsTlsUpgrade? upgrade = null)
     {
         NatsServerInfo info = NatsServerInfo.Parse(await ReadInfoLineAsync(upgrade).ConfigureAwait(false));
-        if (!isSecure && info.TlsRequired)
+        bool isEncrypted = isSecure || TlsUpgradeCompletedAt is not null;
+        if (!isEncrypted && info.TlsRequired)
         {
             throw new NatsException(CurlExitCode.SslConnectError, NatsMessages.TlsRequired);
         }
 
         maxPayload = info.MaxPayload;
-        await SendAsync([.. NatsConnect.LineFor(isSecure, context.Credentials, request.Kind == NatsRequestKind.Request), .. OpeningLinesOf(request), .. NatsConnect.Line(NatsOperations.Ping)]).ConfigureAwait(false);
+        await SendAsync([.. NatsConnect.LineFor(isEncrypted, context.Credentials, request.Kind == NatsRequestKind.Request), .. OpeningLinesOf(request), .. NatsConnect.Line(NatsOperations.Ping)]).ConfigureAwait(false);
         PayloadBytesSent = request.Payload?.Length ?? 0;
         while (await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) is { } line)
         {
@@ -74,6 +76,11 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
             return await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) ?? string.Empty;
         }
 
+        if (upgrade.OnlyWhenOffered)
+        {
+            return await UpgradeWhenOfferedAsync(upgrade).ConfigureAwait(false);
+        }
+
         string? plainInfo = await ReadPlainInfoLineAsync(upgrade).ConfigureAwait(false);
         if (plainInfo is not null)
         {
@@ -82,6 +89,21 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
 
         await UpgradeAsync(upgrade).ConfigureAwait(false);
         return plainInfo ?? await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) ?? string.Empty;
+    }
+
+    /// <summary>Reads the plain <c>INFO</c> line and starts TLS when it offers it; otherwise the transfer ends before <c>CONNECT</c> (ADR-1704).</summary>
+    private async ValueTask<string> UpgradeWhenOfferedAsync(NatsTlsUpgrade upgrade)
+    {
+        string line = await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) ?? string.Empty;
+        NatsServerInfo info = NatsServerInfo.Parse(line);
+        if (!info.TlsRequired && !info.TlsAvailable)
+        {
+            TransferResult refusal = SslRequiredRefusal.Result(context.Url.Scheme, NatsProtocolHandler.SecureScheme);
+            throw new NatsException(refusal.ExitCode, refusal.ErrorMessage!);
+        }
+
+        await UpgradeAsync(upgrade).ConfigureAwait(false);
+        return line;
     }
 
     /// <summary>Reads the plain <c>INFO</c> line, or gives <see langword="null"/> when the server stays silent: it waits for the client's hello.</summary>
@@ -182,6 +204,8 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         }
 
         await context.Output.WriteAsync("\n"u8.ToArray(), context.CancellationToken).ConfigureAwait(false);
+        // Core NATS keeps no message for a later subscriber, so --retry must not empty it from the output (ADR-1692).
+        await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(context.Output, context.CancellationToken).ConfigureAwait(false);
         written++;
         context.Progress.ReportDownloaded(written, null);
         received++;

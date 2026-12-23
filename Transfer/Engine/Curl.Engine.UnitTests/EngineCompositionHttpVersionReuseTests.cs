@@ -58,6 +58,7 @@ public sealed class EngineCompositionHttpVersionReuseTests
             EasyOptionsFromCommandLine.TlsOf(parsed.Options),
             EasyOptionsFromCommandLine.HttpOf(parsed.Options),
             EasyOptionsFromCommandLine.ProxyOf(parsed.Options),
+            EasyOptionsFromCommandLine.AuthenticationOf(parsed.Options),
             inner,
             TimeProvider.System,
             cache);

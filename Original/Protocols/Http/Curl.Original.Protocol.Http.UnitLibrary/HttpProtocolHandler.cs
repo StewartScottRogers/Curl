@@ -327,7 +327,7 @@ public sealed partial class HttpProtocolHandler(
         HttpInfoLineRecorder authorizationLines = new();
         HttpInfoLineRecorder proxyAuthorizationLines = new();
         string? proxyAuthorization = await CreateFirstProxyAuthorizationAsync(proxyAuthRequest, options.KeptProxyDigestAuthorization, proxyAuthorizationLines, context.CancellationToken).ConfigureAwait(false);
-        (string? authorization, HttpTransferException? authorizationFailure) = await CreateFirstAuthorizationAsync(authRequest with { Events = authorizationLines }, context.CancellationToken).ConfigureAwait(false);
+        (string? authorization, HttpTransferException? authorizationFailure) = await CreateFirstAuthorizationAsync(authRequest with { Events = authorizationLines }, options, context.CancellationToken).ConfigureAwait(false);
         (string? keptAuthorization, bool answersKeptChallenges) = authorization is null
             ? await KeptDigestAuthorizationAsync(options, authRequest, context.CancellationToken).ConfigureAwait(false)
             : (null, false);

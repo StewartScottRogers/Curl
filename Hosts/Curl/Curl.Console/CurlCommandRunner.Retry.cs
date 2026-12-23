@@ -205,7 +205,7 @@ internal sealed partial class CurlCommandRunner
         await WriteWarningUnlessSilentAsync(options, warning).ConfigureAwait(false);
         if (outputFile is not null)
         {
-            await KeepOrThrowAwayAttemptBytesAsync(options, attempt, outputFile, keeps: offsets.Next != offsets.Retried).ConfigureAwait(false);
+            await KeepOrThrowAwayAttemptBytesAsync(options, attempt, outputFile, keeps: offsets.Next != offsets.Retried || outputFile.HoldsUnrepeatableBytes).ConfigureAwait(false);
         }
     }
 
@@ -244,7 +244,10 @@ internal sealed partial class CurlCommandRunner
     /// <param name="options">The accepted command line.</param>
     /// <param name="attempt">The retried attempt's result.</param>
     /// <param name="outputFile">The <c>-o</c> file.</param>
-    /// <param name="keeps">Whether the attempt's bytes are kept (<see cref="AttemptBytesKeptForResume" />).</param>
+    /// <param name="keeps">
+    /// Whether the attempt's bytes are kept: for a resume (<see cref="AttemptBytesKeptForResume" />), or because the
+    /// next attempt cannot fetch them again (<see cref="DeferredOutputFileStream.HoldsUnrepeatableBytes" />, ADR-1692).
+    /// </param>
     /// <returns>A task that completes when the note is written.</returns>
     private async Task KeepOrThrowAwayAttemptBytesAsync(CommandLineOptions options, TransferResult attempt, DeferredOutputFileStream outputFile, bool keeps)
     {

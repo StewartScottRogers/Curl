@@ -53,6 +53,24 @@ public sealed class Cgr165Tests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ControlConnectionSecuredByAuth_KeepsItsChainForEveryLaterUrl()
+    {
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30, 0x01 }];
+        var plain = new KeepingConnection(Scripted(Greeting));
+        var secured = Scripted(LoggedInAndProtected + EntryPath + Epsv + "200 Type set\r\n213 5\r\n" + Sent + Epsv + "213 5\r\n" + Sent);
+        var firstTls = new QueuedTlsProvider(ConnectResult.Connected(secured, null, peerCertificates: chain), ConnectResult.Connected(Scripted("hello")));
+
+        await RunAsync(plain, reused: false, firstTls, "a.txt");
+        InPlaceTlsUpgrade? afterFirst = plain.Session!.TlsUpgrade;
+        await RunAsync(plain, reused: true, new QueuedTlsProvider(ConnectResult.Connected(Scripted("world"))), "b.txt");
+        InPlaceTlsUpgrade? afterSecond = plain.Session.TlsUpgrade;
+
+        Assert.AreSame(secured, afterFirst!.Connection);
+        Assert.AreSame(chain, afterFirst.PeerCertificates);
+        Assert.AreSame(afterFirst, afterSecond);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ControlConnectionCccCleared_IsNotKept()
     {
         var plain = new KeepingConnection(new ScriptedConnection(

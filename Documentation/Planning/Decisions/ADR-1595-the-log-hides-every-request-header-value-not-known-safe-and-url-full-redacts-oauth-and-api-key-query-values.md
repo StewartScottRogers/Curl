@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
+- **Superseded in part:** the `url.full` key list of decision 3 is replaced by ADR-1689.
 - **Task:** BL-6664
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6664.

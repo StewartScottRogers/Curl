@@ -50,8 +50,11 @@ public sealed class CacheValidationTests
     [TestMethod]
     [DataRow("ETag", "\"v1\"")]
     [DataRow("Last-Modified", "Thu, 29 Oct 2026 02:00:00 GMT")]
-    public void Section4_3_4_NoValidatorInTheResponseButOneStored_DoesNotSelect(string name, string value) =>
-        Assert.IsFalse(CacheValidation.SelectsStoredResponse(Stored(name, value), Headers()));
+    public void Section4_3_4_NoValidatorInTheResponseButOneStored_SelectsUnlessTheRequestHasItsOwnCondition(string name, string value)
+    {
+        Assert.IsTrue(CacheValidation.SelectsStoredResponse(Stored(name, value), Headers()));
+        Assert.IsFalse(CacheValidation.SelectsStoredResponse(Stored(name, value), Headers(), requestHasOwnCondition: true));
+    }
 
     [TestMethod]
     public void Section4_3_4_NotModified_ReplacesStoredFieldsAndKeepsTheRest()

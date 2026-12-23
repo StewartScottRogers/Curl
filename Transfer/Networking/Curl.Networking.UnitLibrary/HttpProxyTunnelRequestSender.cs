@@ -37,14 +37,20 @@ internal static class HttpProxyTunnelRequestSender
         }
         catch (IOException failure) when (CurlSocketErrorText.SendFailure(failure) is { } sendFailure)
         {
-            return await PendingAlertFailureAsync(connection, cancellationToken).ConfigureAwait(false)
-                ?? HttpProxyTunnelReply.Failed(sendFailure) with { FailureExitCode = CurlExitCode.SendError };
+            return await PendingAlertTextAsync(connection, cancellationToken).ConfigureAwait(false) is { } alertText
+                ? HttpProxyTunnelReply.Failed(alertText)
+                : HttpProxyTunnelReply.Failed(sendFailure) with { FailureExitCode = CurlExitCode.SendError };
         }
     }
 
-    // The exit 56 failure for a TLS alert (or an end without close_notify) a read meets on the
-    // broken connection, or null when the read meets anything else.
-    private static async ValueTask<HttpProxyTunnelReply?> PendingAlertFailureAsync(IConnection connection, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads once from a connection whose write failed, and gives the message of the TLS alert (or the end
+    /// without <c>close_notify</c>) the read meets.
+    /// </summary>
+    /// <param name="connection">The connection whose write failed.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The alert's message, or <see langword="null" /> when the read meets anything else.</returns>
+    internal static async ValueTask<string?> PendingAlertTextAsync(IConnection connection, CancellationToken cancellationToken)
     {
         try
         {
@@ -52,7 +58,7 @@ internal static class HttpProxyTunnelRequestSender
         }
         catch (MissingCloseNotifyException alert)
         {
-            return HttpProxyTunnelReply.Failed(alert.Message);
+            return alert.Message;
         }
         catch (IOException)
         {

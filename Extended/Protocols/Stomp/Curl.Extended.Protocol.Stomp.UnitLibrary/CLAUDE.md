@@ -11,7 +11,7 @@ is registered by one line in `ExtensionCatalogue.cs` and described in `Extension
 - `StompProtocolHandler` serves `stomp://` (port 61613) and `stomps://` (port 61614, TLS); the URL path is the
   destination, and `--user` gives `CONNECT`'s `login` and `passcode`.
 - `StompClientFlow` runs `CONNECT`/`CONNECTED`, then a receipted `SEND` (ADR-1565) and a receipted `DISCONNECT` with a body, or `SUBSCRIBE`
-  and each `MESSAGE` body to the output until the server closes. `StompClientMessages` holds the error texts and
+  and each `MESSAGE` body to the output, declared unrepeatable so `--retry` keeps it (ADR-1692) and acknowledged only after a confirming flush (ADR-1688), until the server closes. `StompClientMessages` holds the error texts and
   `StompClientException` carries the exit code.
 
 `Wire/` (namespace `Curl.Extended.Protocol.Stomp.Wire`):

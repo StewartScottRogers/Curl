@@ -536,4 +536,33 @@ public sealed class Amqp0ProtocolHandlerTests
         new Amqp0ProtocolHandler(new ScriptedAmqp0Connector(ConnectResult.Connected(connection))).ExecuteAsync(Context(url, output));
 
     private static TransferContext Context(string url, Stream output) => new() { Url = CurlUrl.Parse(url), Output = output };
+
+    [TestMethod]
+    public async Task ExecuteAsync_AcknowledgedMessage_IsDeclaredUnrepeatableSoRetryKeepsIt_Ext235()
+    {
+        ScriptedAmqp0Connection connection = new(
+            [.. Handshake(0, 0), .. Frame(new Amqp0BasicGetOk(1, false, string.Empty, "q", 0), 1),
+             .. Amqp0Content.ToFrames(1, 60, Amqp0BasicProperties.None, "abc"u8.ToArray(), 0).SelectMany(frame => frame.ToBytes()), .. Closes()]);
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "amqp://broker/v/q", output);
+
+        Assert.AreEqual("abc", output.Declared);
+    }
+
+    /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
+    private sealed class DeclaredOutputStream : MemoryStream
+    {
+        public string Declared { get; private set; } = string.Empty;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            if (UnrepeatableOutput.IsDeclared)
+            {
+                Declared = System.Text.Encoding.UTF8.GetString(ToArray());
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 }

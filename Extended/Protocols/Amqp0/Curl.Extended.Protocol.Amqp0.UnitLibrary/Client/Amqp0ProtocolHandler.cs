@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Amqp0.Client;
@@ -24,6 +25,11 @@ public sealed class Amqp0ProtocolHandler(IConnector connector) : IProtocolHandle
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
             return await TransferAsync(context, Amqp0UrlQueue.Decode(context.Url)).ConfigureAwait(false);

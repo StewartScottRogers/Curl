@@ -12,4 +12,4 @@ Fitness finding EXT-094: `--cache-dir "<>:|bad"` printed `curl: (2) The filename
 
 ## Decision
 
-`CacheDirectory` validates its path when it is built (full-path resolution and each name checked for characters the platform refuses) and throws `ArgumentException("--cache-dir cannot use '<path>'")`. `SigstoreExtension.HookFor` refuses a bundle without `--sigstore-identity` and `--sigstore-root` the same way. Both follow ADR-1289: `curl: <message>`, the try-help line, exit 2, no OS text.
+`CacheDirectory` validates its path when it is built (full-path resolution and each name checked for characters the platform refuses) and throws `ArgumentException("--cache-dir cannot use '<path>'")`. `SigstoreExtension.HookFor` refuses a bundle without `--sigstore-identity` and `--sigstore-root` (or `--sigstore-trusted-root`, ADR-1696) the same way. Both follow ADR-1289: `curl: <message>`, the try-help line, exit 2, no OS text.

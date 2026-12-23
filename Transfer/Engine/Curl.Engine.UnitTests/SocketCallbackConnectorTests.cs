@@ -141,7 +141,7 @@ public sealed class SocketCallbackConnectorTests
     {
         FakeConnection inner = new();
         IPEndPoint local = new(IPAddress.Loopback, 5000);
-        ConnectResult original = ConnectResult.Connected(inner, null, local, 200, [new byte[] { 1 }], true, 7, "h2", "/s", "m", 81, 2, 30);
+        ConnectResult original = ConnectResult.Connected(inner, null, local, 200, [new byte[] { 1 }], true, 7, "h2", "/s", "m", 81, 2, 30).WithProxyAuthenticatedWithNegotiate(true);
         SocketCallbackConnector connector = Create(new FakeConnector(original), new EasyCallbackOptions { CloseSocket = _ => 0 });
 
         ConnectResult connect = await connector.ConnectAsync(Target, CancellationToken.None);
@@ -157,6 +157,7 @@ public sealed class SocketCallbackConnectorTests
         Assert.AreEqual(81, connect.MappedPort);
         Assert.AreEqual(2, connect.ConnectReplyHeadersStored);
         Assert.AreEqual(30, connect.ProxyConnectHeaderBytes);
+        Assert.IsTrue(connect.IsProxyAuthenticatedWithNegotiate);
     }
 
     [TestMethod]
@@ -165,8 +166,9 @@ public sealed class SocketCallbackConnectorTests
         List<string> calls = [];
         FakeMultiplexedConnection quic = new() { RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, 443) };
         ConnectTimings timings = new(1, null, 2, 2);
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
         CurlSocketAddress? seen = null;
-        SocketCallbackConnector connector = Create(new FakeConnector(MultiplexedConnectResult.Connected(quic, timings)), new EasyCallbackOptions
+        SocketCallbackConnector connector = Create(new FakeConnector(MultiplexedConnectResult.Connected(quic, timings, chain)), new EasyCallbackOptions
         {
             OpenSocket = (purpose, address) =>
             {
@@ -192,6 +194,7 @@ public sealed class SocketCallbackConnectorTests
         await connection.DisposeAsync();
 
         Assert.AreSame(timings, connect.Timings);
+        Assert.AreSame(chain, connect.PeerCertificates);
         Assert.AreEqual(new CurlSocket(9), connection.Socket);
         Assert.IsTrue(quic.Disposed);
         CollectionAssert.AreEqual(new[] { "open IpConnection", "sockopt 9", "close 9" }, calls);

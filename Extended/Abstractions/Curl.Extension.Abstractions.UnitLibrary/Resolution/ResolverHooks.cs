@@ -1,3 +1,6 @@
+using Curl.Extension.Abstractions.Certificates;
+using Curl.Extension.Abstractions.Connection;
+
 namespace Curl.Extension.Abstractions.Resolution;
 
 /// <summary>
@@ -8,10 +11,16 @@ namespace Curl.Extension.Abstractions.Resolution;
 /// </summary>
 public sealed class ResolverHooks
 {
-    private ResolverHooks(IResolverHook? hook) => Hook = hook;
+    private readonly ResolverHookServices _services;
+
+    private ResolverHooks(IResolverHook? hook, ResolverHookServices services)
+    {
+        Hook = hook;
+        _services = services;
+    }
 
     /// <summary>Gets the hooks of an option group that activated no extension.</summary>
-    public static ResolverHooks None { get; } = new(null);
+    public static ResolverHooks None { get; } = new(null, ResolverHookServices.None);
 
     /// <summary>Gets the activated hook, or <see langword="null" /> when none was.</summary>
     public IResolverHook? Hook { get; }
@@ -28,12 +37,25 @@ public sealed class ResolverHooks
         string[] claimants = [.. hooks.Select(hook => $"--{hook.Option.Name}"), .. dohUrlGiven ? (string[])["--doh-url"] : []];
         return claimants.Length > 1
             ? throw new ExtensionHookConflictException($"the options {string.Join(" and ", claimants)} each supply the resolver a transfer looks host names up with; give only one of them")
-            : new ResolverHooks(hooks.SingleOrDefault());
+            : new ResolverHooks(hooks.SingleOrDefault(), ResolverHookServices.None);
     }
+
+    /// <summary>Gives the same hook, handed <paramref name="certificateChecks" /> for its resolver's connection to its own server (ADR-1695).</summary>
+    /// <param name="certificateChecks">The certificate checks the option group activated.</param>
+    /// <returns>The hooks.</returns>
+    public ResolverHooks CheckedBy(CertificateCheckHooks certificateChecks) => new(Hook, _services with { CertificateChecks = certificateChecks });
+
+    /// <summary>
+    /// Gives the same hook, handed <paramref name="selectProxy" /> to choose the proxy its resolver's own requests go
+    /// through (ADR-1701). Without one those requests connect directly, so a host with proxy options always lends one.
+    /// </summary>
+    /// <param name="selectProxy">Chooses the proxy for a request by its URL.</param>
+    /// <returns>The hooks.</returns>
+    public ResolverHooks Through(EndpointProxySelector selectProxy) => new(Hook, _services with { SelectProxy = selectProxy });
 
     /// <summary>Gives the resolver a transfer's host names are looked up with.</summary>
     /// <param name="curlResolver">The resolver curl would use.</param>
     /// <returns><paramref name="curlResolver" /> itself without a hook, otherwise the hook's resolver.</returns>
     public IDnsResolver ResolverOver(IDnsResolver curlResolver) =>
-        Hook is null ? curlResolver : Hook.ResolverOver(curlResolver);
+        Hook is null ? curlResolver : Hook.ResolverOver(curlResolver, _services);
 }

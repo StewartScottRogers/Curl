@@ -91,13 +91,15 @@ public sealed partial class HttpProtocolHandler
             && CanSendAgainOnFreshConnection(plan, reusedConnection);
 
     /// <summary>
-    /// Decides whether <paramref name="plan" /> may be sent again on a fresh connection: it went
+    /// Decides whether <paramref name="plan" /> may be sent again on a fresh connection: its
+    /// options allow it (<see cref="Curl.Protocol.Abstractions.HttpRequestOptions.ResendsOnDeadReusedConnection" />), it went
     /// out on a reused one, it has not already been sent again, and its body, if any, is bytes
     /// that can be sent again or an empty stream, which has nothing to rewind (a libcurl handle's
     /// zero-byte MIME post, upstream test584, BL-2620).
     /// </summary>
     private static bool CanSendAgainOnFreshConnection(HttpRequestPlan plan, bool reusedConnection) =>
         reusedConnection
+            && plan.Options.ResendsOnDeadReusedConnection
             && plan.ConnectionDeathResends < MaximumConnectionDeathResends
             && BodyCanBeSentAgain(plan.Framing.Body);
 }

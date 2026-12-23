@@ -159,7 +159,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
 
         SocketOpening opening = await OpenSocketAsync(target, started, connection, DatagramAddressOf(connection.RemoteEndPoint), socketHandle: null).ConfigureAwait(false);
         return opening.Closer is { } closer
-            ? MultiplexedConnectResult.Connected(new SocketCallbackMultiplexedConnection(connection, closer), connect.Timings)
+            ? MultiplexedConnectResult.Connected(new SocketCallbackMultiplexedConnection(connection, closer), connect.Timings, connect.PeerCertificates)
             : MultiplexedConnectResult.Failed(opening.ExitCode, opening.ErrorMessage);
     }
 
@@ -284,7 +284,8 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
             connect.MappedHost,
             connect.MappedPort,
             connect.ConnectReplyHeadersStored,
-            connect.ProxyConnectHeaderBytes);
+            connect.ProxyConnectHeaderBytes)
+            .WithProxyAuthenticatedWithNegotiate(connect.IsProxyAuthenticatedWithNegotiate);
 
     /// <summary>
     /// The <see cref="ITcpSocketOpener" /> one <see cref="ConnectAsync" /> puts on its target: for each TCP attempt it

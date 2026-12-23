@@ -380,6 +380,29 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ReusedConnectionResetForARequestNotToResend_FailsWithoutSendingAgain()
+    {
+        // BL-6986, ADR-1685: a resumable upload's append states an offset, so the engine must not send it again.
+        ScriptedConnection dead = new([], 65536, failureAfterResponse: new IOException("Connection reset."));
+        QueueConnector connector = new(ConnectResult.Connected(dead, null, isReused: true));
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse(ReuseUrl),
+            Output = new MemoryStream(),
+            Events = new RecordingTransferEvents(),
+            Http = new HttpRequestOptions { ResendsOnDeadReusedConnection = false },
+        };
+        Diagnostics.Arrange("url, reused connection failure", $"{ReuseUrl}, Connection reset.");
+
+        TransferResult result = await Handler(connector).ExecuteAsync(context);
+
+        WriteResult(result);
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(1, connector.Targets.Count);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_OpenedConnectionGetsNoReply_FailsWithoutSendingAgain()
     {
         RecordingTransferEvents events = new();

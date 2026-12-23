@@ -91,6 +91,57 @@ public sealed class ResumableUploadTransferHookTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ExecuteAsync_AppendAnswers409_RetrievesTheOffsetAgainAndAppendsFromIt(bool tus)
+    {
+        // EXT-233: tus 1.0 "PATCH" and the draft's "Upload Append" answer a mismatched offset with 409; the server may
+        // have stored more of a broken append since its offset was retrieved.
+        var next = new ScriptedNext(
+            tus ? TusOptions : IetfOptions, tus ? TusCreated : IetfCreated, Failure(CurlExitCode.RecvError),
+            Response(204, "", "Upload-Offset: 2"), Response(409), Response(204, "", "Upload-Offset: 3"), tus ? TusPatched : IetfAppended);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("HEAD", next.Sent[5].Method);
+        Assert.AreEqual("lo", next.Sent[6].Upload);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_Append409WithNoResumptionLeft_EndsWithHttpReturnedErrorAndSaysTheUploadIsIncomplete()
+    {
+        var next = new ScriptedNext(TusOptions, TusCreated, Response(409, "mismatch"));
+        var context = Context("http://up.example.com/files");
+
+        var result = await new ResumableUploadTransferHook(maxResumptions: 0).ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("The upload is incomplete: the server answered PATCH with 409.", result.ErrorMessage);
+        Assert.AreEqual(409, result.Report!.ResponseCode);
+        Assert.AreEqual("mismatch", Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+    }
+
+    [TestMethod]
+    [DataRow(false, 500, "PATCH")]
+    [DataRow(true, 404, "HEAD")]
+    [DataRow(false, 307, "PATCH")]
+    public async Task ExecuteAsync_AppendOrOffsetRetrievalRefused_NeverExitsZero(bool broken, int status, string method)
+    {
+        // EXT-233, ADR-1685: an upload resource exists and does not hold the whole upload.
+        Answer[] script = broken
+            ? [IetfOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(status)]
+            : [IetfOptions, IetfCreated, Response(status)];
+        var next = new ScriptedNext(script);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual($"The upload is incomplete: the server answered {method} with {status}.", result.ErrorMessage);
+        Assert.HasCount(script.Length, next.Sent);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_IetfServer_CreatesWithUploadCompleteFalseAndWritesTheLastResponse()
     {
         // draft-ietf-httpbis-resumable-upload "Upload Creation" and "Upload Append"; -H lines follow the flow's fields,

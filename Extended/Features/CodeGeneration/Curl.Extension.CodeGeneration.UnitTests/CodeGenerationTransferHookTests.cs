@@ -99,6 +99,32 @@ public sealed class CodeGenerationTransferHookTests
 
     private static TransferContext Context(string url) => new() { Url = CurlUrl.Parse(url), Output = Stream.Null };
 
+    [TestMethod]
+    public async Task ExecuteAsync_CodeFilesAlreadyThere_RestrictsEachToItsOwnerBeforeWritingIt_Ext221()
+    {
+        var folder = Directory.CreateTempSubdirectory("curl-codegen-");
+        try
+        {
+            var csharp = Path.Combine(folder.FullName, "a.cs");
+            var powershell = Path.Combine(folder.FullName, "a.ps1");
+            await File.WriteAllTextAsync(csharp, "old");
+            await File.WriteAllTextAsync(powershell, "old");
+            List<(string Name, long Length)> restricted = [];
+            var hook = new CodeGenerationTransferHook(
+                [new CodeFile(csharp, CSharpProgram.For), new CodeFile(powershell, PowerShellScript.For)],
+                setsOwnerOnlyMode: false,
+                stream => restricted.Add((((FileStream)stream).Name, stream.Length)));
+
+            await hook.ExecuteAsync(Context("https://example.test/"), _ => ValueTask.FromResult(TransferResult.Success(0)));
+
+            CollectionAssert.AreEqual(new[] { (csharp, 0L), (powershell, 0L) }, restricted);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private sealed class RecordingLog : IDiagnosticLog
     {
         public List<string> Messages { get; } = [];

@@ -185,7 +185,7 @@ internal static class HarDocument
 
     private static KeyValuePair<string, string> RedactedHeader(KeyValuePair<string, string> header) =>
         UrlHeaderNames.Contains(header.Key) ? new(header.Key, HarTransferHook.Redacted(header.Value))
-        : new(header.Key, RedactedInEachUrl(header.Value));
+        : new(header.Key, CredentialQueryRedactor.RedactedInText(RedactedInEachUrl(header.Value)));
 
     /// <summary>Puts <see cref="HarTransferHook.RedactedUserInfo" /> in place of the user information of every absolute URL in <paramref name="value" />, a <c>Link</c> or <c>Refresh</c> value.</summary>
     private static string RedactedInEachUrl(string value)

@@ -349,6 +349,18 @@ public sealed class HarTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ArchiveFileAlreadyThere_RestrictsItToItsOwnerBeforeWritingIt_Ext221()
+    {
+        await File.WriteAllTextAsync(_path, "old");
+        List<(string Name, long Length)> restricted = [];
+        var hook = new HarTransferHook(_path, setsOwnerOnlyMode: false, stream => restricted.Add((((FileStream)stream).Name, stream.Length)));
+
+        await hook.ExecuteAsync(Context(), Origin(200, "x"));
+
+        CollectionAssert.AreEqual(new[] { (Path.GetFullPath(_path), 0L) }, restricted);
+    }
+
+    [TestMethod]
     public void ArchiveCreateOptions_WithoutOwnerOnlyMode_CreatesAWriteOnlyFile_Ext206()
     {
         var options = new HarTransferHook(_path, setsOwnerOnlyMode: false).ArchiveCreateOptions();

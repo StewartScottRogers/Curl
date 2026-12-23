@@ -10,7 +10,10 @@ internal static class ResumableUploadOutcome
     /// <param name="context">The transfer.</param>
     /// <param name="response">The last exchange.</param>
     /// <param name="uploadSize">The upload's length in bytes.</param>
-    /// <returns>Success, or with <c>-f</c> and a status of 400 or more <see cref="CurlExitCode.HttpReturnedError" /> (22), as curl's handler gives it.</returns>
+    /// <returns>
+    /// Success; or <see cref="CurlExitCode.HttpReturnedError" /> (22) with <c>-f</c> and a status of 400 or more, as curl's
+    /// handler gives it, and whenever <see cref="ResumableUploadExchange.LeavesUploadIncomplete" />.
+    /// </returns>
     public static async Task<TransferResult> WriteAsync(ITransferContext context, ResumableUploadExchange response, long uploadSize)
     {
         var fail = context.Http?.Fail ?? HttpFailMode.None;
@@ -31,9 +34,21 @@ internal static class ResumableUploadOutcome
             UploadSize = uploadSize,
             DownloadSize = response.Body.Length,
         };
-        return failed
-            ? TransferResult.Failure(CurlExitCode.HttpReturnedError, $"The requested URL returned error: {response.StatusCode}") with { Report = report }
+        return ErrorOf(response, failed) is { } error
+            ? TransferResult.Failure(CurlExitCode.HttpReturnedError, error) with { Report = report }
             : TransferResult.Success(response.Body.Length) with { Report = report };
+    }
+
+    private static string? ErrorOf(ResumableUploadExchange response, bool failed)
+    {
+        if (failed)
+        {
+            return $"The requested URL returned error: {response.StatusCode}";
+        }
+
+        return response.LeavesUploadIncomplete
+            ? $"The upload is incomplete: the server answered {response.Method} with {response.StatusCode}."
+            : null;
     }
 
     /// <summary>

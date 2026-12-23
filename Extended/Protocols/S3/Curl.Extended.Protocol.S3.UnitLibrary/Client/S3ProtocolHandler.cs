@@ -1,4 +1,4 @@
-﻿using Curl.Extended.Protocol.S3.Http;
+using Curl.Extended.Protocol.S3.Http;
 using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
@@ -84,7 +84,7 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
     {
         context.Progress.ReportTransferStarted();
         return context.Upload is { } upload
-            ? UploadObjectAsync(operations, upload, key, context.Progress)
+            ? UploadObjectAsync(operations, context, upload, key)
             : context.Http?.CustomMethod == "DELETE" ? DeleteObjectAsync(operations, context, key) : ReadAsync(operations, context, key, output);
     }
 
@@ -93,10 +93,10 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
             ? operations.ListAsync(key, S3Endpoint.QueryOf(context.Url.Query), output, context.Progress)
             : operations.DownloadAsync(key, S3Endpoint.QueryOf(context.Url.Query), output, context.Progress, context.ResumeFrom, context.RangeText);
 
-    private static Task<long> UploadObjectAsync(S3Operations operations, Stream upload, string key, ITransferProgress progress) =>
+    private static Task<long> UploadObjectAsync(S3Operations operations, ITransferContext context, Stream upload, string key) =>
         IsPrefix(key)
             ? throw new S3TransferException(CurlExitCode.UrlMalformat, "An S3 upload needs an object key in the URL")
-            : operations.UploadAsync(key, upload, progress);
+            : operations.UploadAsync(key, S3Endpoint.QueryOf(context.Url.Query), upload, context.Progress);
 
     private static bool IsPrefix(string key) => key.Length == 0 || key.EndsWith('/');
 }

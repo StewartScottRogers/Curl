@@ -63,9 +63,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private readonly TlsClientOptions _options;
 
-    // The stream of the last completed handshake with each host and port, whose session an FTP
-    // data connection resumes.
-    private readonly ConcurrentDictionary<string, Stream> _sessionSources = new(StringComparer.Ordinal);
+    // The last completed handshake with each host and port, or under ResumesOnlyFtpControlSession on
+    // each connection, whose session an FTP data connection resumes.
+    private readonly ConcurrentDictionary<string, SessionSource> _sessionSources = new(StringComparer.Ordinal);
 
     private readonly bool _matchesSchannelBuild;
 
@@ -197,28 +197,20 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // build has nothing to offer under a lower ceiling (measured, BL-1152, ADR-0364), unless
     // --ciphers ends at @SECLEVEL=0 (measured against curl 8.18.0 OpenSSL 3.5.5, BL-3879, ADR-0364).
     private bool RefusesItsVersionRange =>
-        !_matchesSchannelBuild && OffersOnlyVersionsBelowTls12 && !LowersSecurityLevelToZero(_options.Ciphers);
+        !_matchesSchannelBuild && OffersOnlyVersionsBelowTls12 && OpenSslSecurityLevel.Of(_options) != 0;
 
     // Under a TLS 1.2 or later ceiling, the same security level raises a --tlsv1.0 or
     // --tlsv1.1 minimum to TLS 1.2 in the OpenSSL build, unless --ciphers ends at
     // @SECLEVEL=0: a server speaking only TLS 1.1 then alerts protocol_version (measured
     // against curl 8.18.0 OpenSSL 3.5.5, BL-3623, ADR-0364).
     private static TlsClientOptions WithSecurityLevelMinimum(TlsClientOptions options, bool matchesSchannelBuild) =>
-        !matchesSchannelBuild && HasALegacyMinimumUnderAModernCeiling(options) && !LowersSecurityLevelToZero(options.Ciphers)
+        !matchesSchannelBuild && HasALegacyMinimumUnderAModernCeiling(options) && OpenSslSecurityLevel.Of(options) != 0
             ? options with { MinimumVersion = TlsVersion.Tls12 }
             : options;
 
     private static bool HasALegacyMinimumUnderAModernCeiling(TlsClientOptions options) =>
         options.MinimumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
         && options.MaximumVersion is not (TlsVersion.Tls10 or TlsVersion.Tls11);
-
-    // OpenSSL applies a cipher string's @SECLEVEL=n commands in turn, so the last one counts.
-    private static bool LowersSecurityLevelToZero(string? ciphers)
-    {
-        const string command = "@SECLEVEL=";
-        var at = ciphers?.LastIndexOf(command, StringComparison.Ordinal) ?? -1;
-        return at >= 0 && ciphers!.AsSpan(at + command.Length).StartsWith("0", StringComparison.Ordinal);
-    }
 
     /// <inheritdoc />
     public ValueTask<ConnectResult> AuthenticateAsClientAsync(
@@ -316,10 +308,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// handshake receives are kept in the run's cache under that port, as curl keys an FTP data
     /// connection's session by the control connection's. With no such handshake, or none that
     /// left a session, it offers the cache's session for that port; under
-    /// <c>--no-sessionid</c> it offers none.
+    /// <c>--no-sessionid</c> it offers none. Under
+    /// <see cref="TlsClientOptions.ResumesOnlyFtpControlSession" /> it offers the session of the
+    /// handshake that secured <paramref name="sessionSource" /> itself, known by both its addresses,
+    /// and no other, so a connection that names itself starts afresh (ADR-1690). A server that
+    /// resumes such a session sends no certificate; the result then reports the chain of the
+    /// handshake the session came from.
     /// </summary>
     /// <param name="plaintext">The connection to upgrade; ownership transfers to the provider.</param>
-    /// <param name="sessionSource">The connection whose session to resume; only its address is read.</param>
+    /// <param name="sessionSource">The connection whose session to resume; only its addresses are read.</param>
     /// <param name="targetHost">The host name to validate the server certificate against.</param>
     /// <param name="events">Where the trust and the completed handshake are reported.</param>
     /// <param name="cancellationToken">Cancels the handshake.</param>
@@ -358,12 +355,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, offeredApplicationProtocols, cancellationToken).ConfigureAwait(false);
         }
 
-        var (peerKey, session, tls12Session) = SessionsToOffer(plaintext, targetHost, sessionSource);
+        var (peerKey, session, tls12Session, sessionChain) = SessionsToOffer(plaintext, targetHost, sessionSource);
         messageTrace?.ReportAlpnOffer();
         ReportReusedSession(events, session, tls12Session);
         prepared = prepared with { Settings = prepared.Settings with { ResumptionSession = session, Tls12ResumptionSession = tls12Session, HandshakeMessageObserver = ObserverOf(messageTrace) } };
         var handshakeStarted = _timeProvider.GetTimestamp();
-        var handshakeRun = new HandshakeRun(plaintext, targetHost, events, isProxy, prepared, offeredApplicationProtocols, peerKey) { MessageTrace = messageTrace };
+        var handshakeRun = new HandshakeRun(plaintext, targetHost, events, isProxy, prepared, offeredApplicationProtocols, peerKey) { MessageTrace = messageTrace, OfferedSessionChain = sessionChain };
         if (prepared.TrustAnchorFailure is { } trustAnchorFailure)
         {
             return await FailTrustAnchorsAfterHelloAsync(handshakeRun, trustAnchorFailure, cancellationToken).ConfigureAwait(false);
@@ -472,8 +469,16 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ConnectResult.Connected(
             ConnectionOver(handshake, run),
             new ConnectTimings(handshakeStarted, null, handshakeStarted, _timeProvider.GetTimestamp()),
-            peerCertificates: run.Prepared.Verifier.PeerCertificates,
+            peerCertificates: AuthenticatingChain(handshake.Stream!, run),
             applicationProtocol: handshake.ApplicationProtocol);
+
+    // The chain the server proved itself with: what it sent, or, when it resumed the session offered and so sent
+    // none, the chain of the handshake that session came from (none for a session from the run's cache).
+    private static IReadOnlyList<ReadOnlyMemory<byte>> AuthenticatingChain(Stream stream, HandshakeRun run) =>
+        ResumedTheOfferedSession(stream) ? run.OfferedSessionChain : run.Prepared.Verifier.PeerCertificates;
+
+    private static bool ResumedTheOfferedSession(Stream stream) =>
+        stream is Tls13ClientStream tls13 ? tls13.Handshake.IsResumed : ((Tls12ClientStream)stream).Handshake.IsResumed;
 
     // Runs the prepared handshake, sending earlyData first (as 0-RTT early data when the hello
     // offers it), and reports it as a connect does: the verify result, then on success the
@@ -490,13 +495,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ReportVerifyResult(run, Completed(handshake));
         if (!Completed(handshake))
         {
-            ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
-            run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
-            return (null, run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false)));
+            return (null, await RefuseHandshakeAsync(run, handshake, thrown).ConfigureAwait(false));
         }
 
         KeepReceivedSessions(run.PeerKey, handshake.Stream!);
-        RememberSessionSource(run.TargetHost, run.Plaintext.RemoteEndPoint, handshake.Stream!);
+        RememberSessionSource(run, handshake.Stream!);
         run.ReportedHandshake = DescribeHandshake(handshake, run.Prepared.Verifier, run.OfferedApplicationProtocols) with
         {
             IsProxy = run.IsProxy,
@@ -510,6 +513,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         run.Events.ReportTlsHandshake(run.ReportedHandshake);
         CertificateStatusText.Report(run.Events, handshake.CertificateStatus);
         return (handshake, null);
+    }
+
+    // The OpenSSL build lists the certificates a server sent even when they are refused after the handshake (ADR-1713).
+    private async ValueTask<ConnectResult> RefuseHandshakeAsync(HandshakeRun run, HandBuiltHandshake? handshake, Exception? thrown)
+    {
+        ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
+        run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
+        var failed = run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
+        return _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, run.Prepared.Verifier.PeerCertificates);
     }
 
     // curl 8.24.0's OpenSSL build traces the alert it sends for a failure it finds itself: an unexpected_message for a record
@@ -653,39 +665,56 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // Remembers a completed handshake so a later one, an FTP data connection's, can resume it;
     // nothing is remembered under --no-sessionid.
-    private void RememberSessionSource(string targetHost, EndPoint? remoteEndPoint, Stream stream)
+    private void RememberSessionSource(HandshakeRun run, Stream stream)
     {
-        if (!_options.NoSessionId)
+        if (!_options.NoSessionId && SessionSourceKey(run.TargetHost, run.Plaintext) is { } key)
         {
-            _sessionSources[SessionSourceKey(targetHost, remoteEndPoint)] = stream;
+            _sessionSources[key] = new SessionSource(stream, AuthenticatingChain(stream, run));
         }
     }
 
     // The session cache key and the session to offer: the session source's TLS 1.2 session, else
-    // its newest TLS 1.3 ticket, else the cache's session for the source's (or this) peer.
-    private (string? PeerKey, TlsSessionRecord? Session, Tls12Session? Tls12Session) SessionsToOffer(
+    // its newest TLS 1.3 ticket, else the cache's session for the source's (or this) peer; and the
+    // chain the session source's server proved itself with, none for a session from the cache.
+    private (string? PeerKey, TlsSessionRecord? Session, Tls12Session? Tls12Session, IReadOnlyList<ReadOnlyMemory<byte>> Chain) SessionsToOffer(
         IConnection plaintext,
         string targetHost,
         IConnection? sessionSource)
     {
         var peerKey = SessionPeerKey(targetHost, (sessionSource ?? plaintext).RemoteEndPoint);
-        var source = SessionSourceStream(targetHost, sessionSource);
-        var tls12Session = Tls12SessionOf(source);
-        var session = tls12Session is null ? NewestSessionOf(source) ?? OfferedSession(peerKey) : null;
-        return (peerKey, session, tls12Session);
+        if (SessionSourceOf(plaintext, targetHost, sessionSource) is { } source)
+        {
+            if (source.Stream is Tls12ClientStream tls12)
+            {
+                return (peerKey, null, tls12.Handshake.Session, source.PeerCertificates);
+            }
+
+            if (((Tls13ClientStream)source.Stream).Handshake.ReceivedSessions.LastOrDefault() is { } session)
+            {
+                return (peerKey, session, null, source.PeerCertificates);
+            }
+        }
+
+        return (peerKey, OfferedSession(peerKey), null, []);
     }
 
-    private Stream? SessionSourceStream(string targetHost, IConnection? sessionSource) =>
-        sessionSource is null ? null : _sessionSources.GetValueOrDefault(SessionSourceKey(targetHost, sessionSource.RemoteEndPoint));
+    // A completed handshake a later one can resume: its stream, and the chain its server proved itself with.
+    private sealed record SessionSource(Stream Stream, IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates);
 
-    private static string SessionSourceKey(string targetHost, EndPoint? remoteEndPoint) =>
-        string.Create(CultureInfo.InvariantCulture, $"{targetHost}:{PortOf(remoteEndPoint)}");
+    // The remembered handshake of the session source; none for a connection that names itself under
+    // ResumesOnlyFtpControlSession, whose addresses can only be those of an earlier, closed connection.
+    private SessionSource? SessionSourceOf(IConnection plaintext, string targetHost, IConnection? sessionSource) =>
+        sessionSource is null || (_options.ResumesOnlyFtpControlSession && ReferenceEquals(plaintext, sessionSource)) ? null
+            : SessionSourceKey(targetHost, sessionSource) is { } key ? _sessionSources.GetValueOrDefault(key)
+            : null;
 
-    private static TlsSessionRecord? NewestSessionOf(Stream? stream) =>
-        stream is Tls13ClientStream tls13 ? tls13.Handshake.ReceivedSessions.LastOrDefault() : null;
-
-    private static Tls12Session? Tls12SessionOf(Stream? stream) =>
-        stream is Tls12ClientStream tls12 ? tls12.Handshake.Session : null;
+    // What a handshake is remembered by: its host and port, as curl keys its cache, or, under
+    // ResumesOnlyFtpControlSession, the one connection it ran on, by both ends' addresses; null, so
+    // never remembered or found, when that connection does not know its own address (ADR-1690).
+    private string? SessionSourceKey(string targetHost, IConnection connection) =>
+        !_options.ResumesOnlyFtpControlSession ? string.Create(CultureInfo.InvariantCulture, $"{targetHost}:{PortOf(connection.RemoteEndPoint)}")
+            : connection.LocalEndPoint is { } local ? $"{targetHost} {connection.RemoteEndPoint} {local}"
+            : null;
 
     // --tls-earlydata (BL-1105): the ALPN protocol of a resumed TLS 1.3 session that allows
     // early data, when the connection offers it, as curl's Curl_on_session_reuse decides; else null.
@@ -761,6 +790,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // The OpenSSL build's handshake message trace; the Schannel build reports none (BL-4009).
         internal HandBuiltHandshakeMessageTrace? MessageTrace { get; init; }
 
+        // The chain of the handshake the offered session came from; none when no session is offered or it is the cache's.
+        internal IReadOnlyList<ReadOnlyMemory<byte>> OfferedSessionChain { get; init; } = [];
+
         // The handshake event the run reported once it completed; the Schannel build's renegotiation lines for a
         // TLS 1.3 ticket name it, as it checks the same certificate again (BL-4067, BL-6395).
         internal TlsHandshakeEvent? ReportedHandshake { get; set; }
@@ -809,15 +841,19 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     /// <summary>
     /// Turns the <c>--cert</c> certificate into what the hand-built client presents: the
-    /// certificate and a signing key for its RSA or ECDSA private key, or the Ed25519, Ed448
+    /// certificate, the further certificates of its file when it is a
+    /// <see cref="ClientCertificateWithChain" /> (STD-518), and a signing key for its RSA or ECDSA private key, or the Ed25519, Ed448
     /// or ML-DSA signing key a <see cref="HandBuiltKeyCertificate" /> carries.
     /// </summary>
     /// <param name="certificate">The loaded certificate with its key, or <see langword="null" />.</param>
     /// <returns>The client certificate, or <see langword="null" /> when there is none or its key is of another kind.</returns>
     internal static TlsClientCertificate? ToTlsClientCertificate(X509Certificate2? certificate) =>
         certificate is not null && SigningKeyOf(certificate) is { } key
-            ? new TlsClientCertificate([certificate.RawData], key)
+            ? new TlsClientCertificate([certificate.RawData, .. FurtherCertificatesOf(certificate)], key)
             : null;
+
+    private static IReadOnlyList<byte[]> FurtherCertificatesOf(X509Certificate2 certificate) =>
+        certificate is ClientCertificateWithChain withChain ? withChain.FurtherCertificates : [];
 
     private static TlsSigningKey? SigningKeyOf(X509Certificate2 certificate) =>
         certificate is HandBuiltKeyCertificate handBuilt ? handBuilt.SigningKey
@@ -826,9 +862,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             : null;
 
     // The connection's peer key in the run's session cache, or null when there is no cache or,
-    // under --no-sessionid, sessions are neither offered nor kept (BL-713).
+    // under --no-sessionid or ResumesOnlyFtpControlSession, sessions are neither offered from it nor kept (BL-713, ADR-1690).
     private string? SessionPeerKey(string targetHost, EndPoint? remoteEndPoint) =>
-        _sessions is null || _options.NoSessionId ? null : TlsSessionCache.PeerKey(targetHost, PortOf(remoteEndPoint), _options);
+        _sessions is null || _options.NoSessionId || _options.ResumesOnlyFtpControlSession ? null : TlsSessionCache.PeerKey(targetHost, PortOf(remoteEndPoint), _options);
 
     // The session the ClientHello offers to resume: taken out of the cache, as curl takes a TLS 1.3 one.
     private TlsSessionRecord? OfferedSession(string? peerKey) => peerKey is null ? null : _sessions!.Take(peerKey);
@@ -1289,7 +1325,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         : TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(failure);
 
     // Exit 35, except that the Schannel build reads a server's unknown_ca alert as SEC_E_UNTRUSTED_ROOT, exit 60 (STD-331),
-    // and the OpenSSL build reads a server's certificate_expired alert as a failed verification, exit 60 (BL-6971).
+    // and the OpenSSL build reads a server's certificate_expired alert as a failed verification, exit 60 (BL-6971), and its
+    // certificate_required alert as a client-certificate problem, exit 98 (STD-526).
     private CurlExitCode HandshakeFailureExitCode(TlsHandshakeFailure failure) =>
         _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltHandshakeExitCode(failure, _options.MinimumVersion, _options.MaximumVersion)
         : TlsFailureMessages.OpenSslHandBuiltHandshakeExitCode(failure);

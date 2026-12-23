@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Dane.Dnssec;
 using Curl.Extension.Dane.Lookup;
 using Curl.Extension.Dane.Wire;
@@ -128,6 +129,26 @@ public sealed class DaneCheckHookTests
     }
 
     [TestMethod]
+    public async Task RefusalOfAsync_UdpServiceWhoseSecureRecordMatches_LetsItStand_Rfc6698Section3()
+    {
+        const string Name = "_853._udp.example.test.";
+        SignedTree tree = new();
+        tree.Server.Reply(Name, DnssecRecordType.Tlsa, new DnsReply(0, tree.Example.Signed(TlsaFor(3, LeafSpkiSha256, Name)), []));
+
+        Assert.IsNull(await UdpRefusalAsync(tree));
+    }
+
+    [TestMethod]
+    public async Task RefusalOfAsync_UdpServiceWhoseSecureRecordMatchesNothing_RefusesNamingTheUdpName_Rfc6698Section3()
+    {
+        const string Name = "_853._udp.example.test.";
+        SignedTree tree = new();
+        tree.Server.Reply(Name, DnssecRecordType.Tlsa, new DnsReply(0, tree.Example.Signed(TlsaFor(3, new byte[32], Name)), []));
+
+        Assert.AreEqual("DANE: no TLSA record of _853._udp.example.test matches the server's certificate chain", await UdpRefusalAsync(tree));
+    }
+
+    [TestMethod]
     public async Task RefusalOfAsync_HostNotADnsName_Refuses()
     {
         SignedTree tree = new();
@@ -166,8 +187,11 @@ public sealed class DaneCheckHookTests
     private static Task<string?> RefusalAsync(SignedTree tree) =>
         new DaneCheckHook("192.0.2.53", _ => tree.Lookup()).RefusalOfAsync([Leaf], "example.test", 443, CancellationToken.None).AsTask();
 
-    private static DnsResourceRecord TlsaFor(byte usage, byte[] association) =>
-        DnssecTestRecords.Record(SignedTree.TlsaName, DnssecRecordType.Tlsa, [usage, 1, 1, .. association], new TlsaRecordData(usage, 1, 1, association));
+    private static Task<string?> UdpRefusalAsync(SignedTree tree) =>
+        new DaneCheckHook("192.0.2.53", _ => tree.Lookup()).RefusalOfAsync([Leaf], "example.test", 853, ServerTransport.Udp, CancellationToken.None).AsTask();
+
+    private static DnsResourceRecord TlsaFor(byte usage, byte[] association, string name = SignedTree.TlsaName) =>
+        DnssecTestRecords.Record(name, DnssecRecordType.Tlsa, [usage, 1, 1, .. association], new TlsaRecordData(usage, 1, 1, association));
 
     private static (byte[] Der, byte[] SpkiSha256) CreateLeaf()
     {

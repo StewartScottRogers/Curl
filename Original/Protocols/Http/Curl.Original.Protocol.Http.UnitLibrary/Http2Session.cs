@@ -24,7 +24,8 @@ namespace Curl.Original.Protocol.Http;
 /// <c>-Z</c> transfers (BL-717): every use of the frame layer holds one lock, a stream waits
 /// for the connection's next bytes without it (<see cref="ReadAheadConnectionStream" />), and
 /// whichever stream then reads a frame hands it to the stream it belongs to. A failure of the
-/// connection itself is kept and given to every stream that reads after it.
+/// connection itself is kept and given to every stream that reads after it; a GOAWAY that only
+/// leaves some streams unprocessed fails those and lets the others finish (STD-522).
 /// </para>
 /// </remarks>
 internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
@@ -436,7 +437,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// it and hands it to the stream it belongs to: the header blocks of every stream are decoded
     /// here, in the order they arrive, as HPACK requires, and frames for a stream no longer open
     /// are dropped. A reset of another stream goes to that stream while it is open, and is
-    /// dropped after.
+    /// dropped after. A GOAWAY goes to each stream it leaves unprocessed.
     /// </summary>
     /// <param name="receiver">The stream reading, or <see langword="null" /> for none.</param>
     /// <param name="cancellationToken">Cancels the wait and the read; a frame not yet whole stays to be read.</param>
@@ -562,6 +563,11 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             receiver!.FrameLog.ResetReceived(reset);
             throw;
         }
+        catch (Http2GoAwayException goAway) when (!goAway.EndsConnection)
+        {
+            HandTheGoAwayToUnprocessedStreams(goAway);
+            return;
+        }
         catch (Http2ProtocolException error) when (!wasSettingsReceived && error.ErrorCode == Http2ErrorCode.FrameSizeError)
         {
             // An HTTP/1.1 reply's first bytes read as a huge frame length; nghttp2 checks the
@@ -596,6 +602,19 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         {
             owner.FrameLog.ResetReceived(reset);
             owner.TakeReset(reset);
+        }
+    }
+
+    /// <summary>
+    /// Hands a GOAWAY to each stream above its last stream ID, the reading one included, whose next read fails with it and
+    /// whose request may then go again on a new connection; the streams it covers are read on to their end (STD-522).
+    /// </summary>
+    private void HandTheGoAwayToUnprocessedStreams(Http2GoAwayException goAway)
+    {
+        foreach ((int streamId, Http2StreamConnection owner) in openStreams.Where(stream => stream.Key % 2 == 1 && stream.Key > goAway.GoAway.LastStreamId).ToList())
+        {
+            _ = openStreams.Remove(streamId);
+            owner.TakeGoAway(goAway);
         }
     }
 

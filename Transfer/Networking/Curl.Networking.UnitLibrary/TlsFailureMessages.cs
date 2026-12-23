@@ -330,6 +330,14 @@ internal static class TlsFailureMessages
         [OpenSslVerifyResult.InvalidCaCertificate] = "invalid CA certificate",
     }.ToFrozenDictionary();
 
+    // OpenSSL's X509_verify_cert_error_string for each security level refusal, measured with curl 8.24.0 (STD-519, BL-6975).
+    private static readonly FrozenDictionary<long, string> OpenSslSecurityLevelErrorTexts = new Dictionary<long, string>
+    {
+        [OpenSslVerifyResult.ServerKeyTooWeak] = "EE certificate key too weak",
+        [OpenSslVerifyResult.IssuerKeyTooWeak] = "CA certificate key too weak",
+        [OpenSslVerifyResult.SignatureDigestTooWeak] = "CA signature digest algorithm too weak",
+    }.ToFrozenDictionary();
+
     private const int SecEIllegalMessage = unchecked((int)0x80090326);
 
     private const int SecEUntrustedRoot = unchecked((int)0x80090325);
@@ -530,17 +538,13 @@ internal static class TlsFailureMessages
     /// <c>wrong version number</c>, an <c>unexpected_message</c> or <c>decode_error</c> alert the client sent is the local
     /// reason OpenSSL gave for it (<c>unexpected message</c>, <c>length mismatch</c>), and any other alert is OpenSSL's
     /// error string for it, reason code 1000 plus the alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL
-    /// prints a reason it has no string for.
+    /// prints a reason it has no string for. A server's <c>certificate_expired</c> and <c>certificate_required</c> alerts
+    /// have the lines <see cref="OpenSslSslConnectError" /> gives them.
     /// </summary>
     /// <param name="failure">Why the hand-built handshake failed.</param>
     /// <returns>The message curl prints.</returns>
     public static string OpenSslHandBuiltHandshakeFailure(TlsHandshakeFailure failure)
     {
-        if (ServerSentCertificateExpired(failure))
-        {
-            return OpenSslCertificateVerificationFailed;
-        }
-
         if (OpenSslLocalFailureError(failure) is { } localError)
         {
             return $"TLS connect error: {localError}";
@@ -548,26 +552,45 @@ internal static class TlsFailureMessages
 
         var reason = 1000 + (int)failure.Alert;
         var text = OpenSslAlertReasons.GetValueOrDefault(failure.Alert, $"reason({reason})");
-        return $"TLS connect error: error:{0x0A000000 | reason:X8}:SSL routines::{text}";
+        var error = $"error:{0x0A000000 | reason:X8}:SSL routines::{text}";
+        return failure.Origin == TlsHandshakeFailureOrigin.AlertReceived ? OpenSslHandshakeErrorLine(error) : $"TLS connect error: {error}";
     }
 
     /// <summary>
     /// The OpenSSL build's exit 60 message for a server's <c>certificate_expired</c> alert: curl 8.24.0 (OpenSSL 3.5.10)
-    /// reads that alert as a failed verification, where every other certificate alert is exit 35 (measured, BL-6971).
+    /// reads that alert as a failed verification, where every other certificate alert but
+    /// <c>certificate_required</c> is exit 35 (measured, BL-6971).
     /// </summary>
     internal const string OpenSslCertificateVerificationFailed = "SSL certificate verification failed";
 
     /// <summary>
     /// The exit code of the OpenSSL build's failed hand-built handshake: <see cref="CurlExitCode.PeerFailedVerification" />
-    /// for a server's <c>certificate_expired</c> alert, <see cref="CurlExitCode.SslConnectError" /> for every other failure.
+    /// for a server's <c>certificate_expired</c> alert, <see cref="CurlExitCode.SslClientCert" /> for its
+    /// <c>certificate_required</c> alert, <see cref="CurlExitCode.SslConnectError" /> for every other failure.
     /// </summary>
     /// <param name="failure">Why the hand-built handshake failed.</param>
     /// <returns>The exit code that goes with <see cref="OpenSslHandBuiltHandshakeFailure" />'s message.</returns>
     public static CurlExitCode OpenSslHandBuiltHandshakeExitCode(TlsHandshakeFailure failure) =>
-        ServerSentCertificateExpired(failure) ? CurlExitCode.PeerFailedVerification : CurlExitCode.SslConnectError;
+        OpenSslExitCodeOf(OpenSslHandBuiltHandshakeFailure(failure));
 
-    private static bool ServerSentCertificateExpired(TlsHandshakeFailure failure) =>
-        failure.Origin == TlsHandshakeFailureOrigin.AlertReceived && failure.Alert == TlsAlertDescription.CertificateExpired;
+    // The reason codes of the two received alerts curl's OpenSSL build reads apart, 1000 plus alerts 45 and 116. The code is
+    // matched, not the wording: OpenSSL 3.0 says "sslv3 alert certificate expired" where 3.5 says "ssl/tls alert ...".
+    private const string OpenSslCertificateExpiredAlertCode = "error:0A000415:";
+
+    private const string OpenSslCertificateRequiredAlertCode = "error:0A00045C:";
+
+    private const string OpenSslClientCertificateProblemPrefix = "TLS cert problem: ";
+
+    // The line curl 8.24.0 prints for the error OpenSSL queued during the handshake (STD-526, BL-6997, measured).
+    private static string OpenSslHandshakeErrorLine(string openSslError) =>
+        openSslError.StartsWith(OpenSslCertificateExpiredAlertCode, StringComparison.Ordinal) ? OpenSslCertificateVerificationFailed
+        : openSslError.StartsWith(OpenSslCertificateRequiredAlertCode, StringComparison.Ordinal) ? $"{OpenSslClientCertificateProblemPrefix}{openSslError}"
+        : $"TLS connect error: {openSslError}";
+
+    private static CurlExitCode OpenSslExitCodeOf(string message) =>
+        message == OpenSslCertificateVerificationFailed ? CurlExitCode.PeerFailedVerification
+        : message.StartsWith(OpenSslClientCertificateProblemPrefix, StringComparison.Ordinal) ? CurlExitCode.SslClientCert
+        : CurlExitCode.SslConnectError;
 
     // The error OpenSSL queues for a failure it found itself, as opposed to the text of an alert the server sent
     // (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-434, BL-6911): an HTTP reply to the ClientHello is a wrong version
@@ -874,6 +897,8 @@ internal static class TlsFailureMessages
     /// exception, a bare <see cref="IOException" /> innermost, which is how
     /// <see cref="SslStream" /> reports the server closing mid-handshake, is OpenSSL's
     /// unexpected-EOF error string; any other innermost exception's message stands in for one.
+    /// The error string of a received <c>certificate_expired</c> alert is <c>SSL certificate verification failed</c>
+    /// instead, and that of a <c>certificate_required</c> alert follows <c>TLS cert problem: </c> (STD-526).
     /// </returns>
     public static string OpenSslSslConnectError(Exception exception)
     {
@@ -892,7 +917,7 @@ internal static class TlsFailureMessages
         {
             if (OpenSslNamedError(current) is { } named)
             {
-                return $"TLS connect error: {named}";
+                return OpenSslHandshakeErrorLine(named);
             }
 
             innermost = current;
@@ -903,6 +928,14 @@ internal static class TlsFailureMessages
             : $"TLS connect error: {innermost.Message}";
     }
 
+    /// <summary>
+    /// The exit code of a failed OpenSSL-build handshake <see cref="SslStream" /> ran, as
+    /// <see cref="OpenSslHandBuiltHandshakeExitCode" /> gives it for the hand-built client.
+    /// </summary>
+    /// <param name="exception">What the handshake threw.</param>
+    /// <returns>The exit code that goes with <see cref="OpenSslSslConnectError" />'s message.</returns>
+    public static CurlExitCode OpenSslSslConnectExitCode(Exception exception) => OpenSslExitCodeOf(OpenSslSslConnectError(exception));
+
     // The first record the server sent was no record the handshake can use: an SSLv2-format header, one declaring more than a
     // record may hold, or any other bytes SslStream names a malformed frame (STD-497, BL-1950).
     private static string? OpenSslMalformedRecordError(Exception exception) =>
@@ -912,11 +945,12 @@ internal static class TlsFailureMessages
         : null;
 
     // The error string an exception of the handshake's chain carries, as curl prints it. .NET's OpenSSL words an oversized
-    // record "packet length too long", where curl's says "data length too long"; the server's close_notify is an empty error queue.
+    // record "packet length too long", where curl's says "data length too long"; the server's close_notify is an empty error queue,
+    // and so is a proxy that closed the HTTP/2 tunnel under the handshake (STD-523, measured with curl 8.24.0).
     private static string? OpenSslNamedError(Exception exception) =>
         exception.Message.StartsWith(OpenSslPacketLengthTooLongCode, StringComparison.Ordinal) ? OpenSslDataLengthTooLong
         : exception.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal) ? exception.Message
-        : exception.Message.Contains(OpenSslZeroReturnNamed, StringComparison.Ordinal) ? OpenSslEmptyErrorQueue
+        : exception is HttpProxyTunnelEndedException || exception.Message.Contains(OpenSslZeroReturnNamed, StringComparison.Ordinal) ? OpenSslEmptyErrorQueue
         : null;
 
     /// <summary>
@@ -976,6 +1010,14 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string OpenSslRevocationListRefusal(long verifyResult) =>
         $"SSL certificate OpenSSL verify result: {OpenSslRevocationListErrorTexts[verifyResult]} ({verifyResult})";
+
+    /// <summary>
+    /// OpenSSL's text for a chain with a key or signature below the security level, e.g.
+    /// <c>EE certificate key too weak</c> (STD-519, BL-6975).
+    /// </summary>
+    /// <param name="verifyResult">The refusal's <see cref="OpenSslVerifyResult" /> code, 66, 67 or 68.</param>
+    /// <returns>The text, without the code.</returns>
+    internal static string OpenSslSecurityLevelError(long verifyResult) => OpenSslSecurityLevelErrorTexts[verifyResult];
 
     /// <summary>
     /// The Schannel build's message for exit 58 when the <c>--cert</c> file cannot be opened:
@@ -1401,8 +1443,15 @@ internal static class TlsFailureMessages
     private static X509SubjectAlternativeNameExtension? FindAlternativeNames(X509Certificate2 certificate) =>
         certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>().FirstOrDefault();
 
+    // The message of the failed read that ended the handshake: the proxy's end of the HTTP/2 tunnel it ran in (STD-523),
+    // or a socket error.
     private static string? RecvFailure(Exception exception, FrozenDictionary<SocketError, string> socketErrorTexts)
     {
+        if (FindInnerException<HttpProxyTunnelEndedException>(exception) is { } tunnelEnd)
+        {
+            return tunnelEnd.CurlMessage;
+        }
+
         var socketError = FindInnerException<SocketException>(exception);
         return socketError is null
             ? null

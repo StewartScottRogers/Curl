@@ -18,7 +18,7 @@ namespace Curl.Networking;
 /// <c>TLS connect error: ...</c> and a socket error's <c>Recv failure</c> line included
 /// (curl 8.23.0, STD-372, BL-6559), every exit 60 refusal, such as
 /// <c>SSL certificate problem: unable to get local issuer certificate</c> (curl 8.24.0, STD-471) or the host name
-/// mismatch, every exit 91 stapled-status refusal, such as <c>No OCSP response received</c>, and every setup step's
+/// mismatch, the exit 98 <c>TLS cert problem</c> of a <c>certificate_required</c> alert (curl 8.24.0, STD-526), every exit 91 stapled-status refusal, such as <c>No OCSP response received</c>, and every setup step's
 /// failure (curl 8.23.0, STD-401, STD-451, BL-6710); its exit 90 pin refusal has a line of its own.
 /// </remarks>
 internal static class TlsFailureEcho
@@ -55,7 +55,12 @@ internal static class TlsFailureEcho
     // build, only exit 60's generic one, so it is not echoed (STD-443, measured with curl 8.23.0).
     private static bool IsEchoed(bool matchesSchannelBuild, ConnectResult failure) =>
         failure.ExitCode == CurlExitCode.SslConnectError
-        || (matchesSchannelBuild
-            ? failure.ExitCode == CurlExitCode.PeerFailedVerification && failure.ErrorMessage != TlsFailureMessages.SchannelIpAddressNotAmongAlternativeNames
-            : failure.ExitCode is CurlExitCode.PeerFailedVerification or CurlExitCode.SslInvalidCertStatus);
+        || (matchesSchannelBuild ? IsEchoedBySchannelBuild(failure) : OpenSslEchoedRefusals.Contains(failure.ExitCode));
+
+    private static bool IsEchoedBySchannelBuild(ConnectResult failure) =>
+        failure.ExitCode == CurlExitCode.PeerFailedVerification && failure.ErrorMessage != TlsFailureMessages.SchannelIpAddressNotAmongAlternativeNames;
+
+    // What the OpenSSL build echoes beside exit 35.
+    private static readonly CurlExitCode[] OpenSslEchoedRefusals =
+        [CurlExitCode.PeerFailedVerification, CurlExitCode.SslInvalidCertStatus, CurlExitCode.SslClientCert];
 }

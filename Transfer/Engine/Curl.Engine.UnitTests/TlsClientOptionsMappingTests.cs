@@ -79,6 +79,16 @@ public sealed class TlsClientOptionsMappingTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void DohOf_ResumesOnlyFtpControlSession_IsCarried(bool resumesOnlyFtpControlSession)
+    {
+        TlsClientOptions doh = TlsClientOptionsMapping.DohOf(new EasyTlsOptions { ResumesOnlyFtpControlSession = resumesOnlyFtpControlSession });
+
+        Assert.AreEqual(resumesOnlyFtpControlSession, doh.ResumesOnlyFtpControlSession);
+    }
+
+    [TestMethod]
     public void Of_ClientCertificateAndKeyBlobs_CarryTheOriginsBlobs()
     {
         byte[] certificate = [1, 2];
@@ -225,6 +235,17 @@ public sealed class TlsClientOptionsMappingTests
         Assert.AreEqual(Expect(new TlsClientOptions(NoSessionId: true)), Map("--no-sessionid", Url));
         Assert.AreEqual(Expect(new TlsClientOptions(AllowBeast: true)), Map("--ssl-allow-beast", Url));
         Assert.AreEqual(Expect(new TlsClientOptions()), Map("--proxy-ssl-allow-beast", Url));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OfAndProxyOf_ResumesOnlyFtpControlSession_ReachesTheTargetsAndTheProxysHandshakes(bool resumesOnlyFtpControlSession)
+    {
+        var tls = new EasyTlsOptions { ResumesOnlyFtpControlSession = resumesOnlyFtpControlSession };
+
+        Assert.AreEqual(resumesOnlyFtpControlSession, TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null).ResumesOnlyFtpControlSession);
+        Assert.AreEqual(resumesOnlyFtpControlSession, TlsClientOptionsMapping.ProxyOf(tls, useAlpn: true).ResumesOnlyFtpControlSession);
     }
 
     [TestMethod]

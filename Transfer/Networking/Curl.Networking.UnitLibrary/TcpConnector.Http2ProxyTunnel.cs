@@ -11,7 +11,7 @@ public sealed partial class TcpConnector
     /// <summary>
     /// The <c>%{http_connect}</c> an HTTP/2 tunnel records: none. curl 8.23.0's <c>cf-h2-proxy.c</c>
     /// never sets <c>data->info.httpproxycode</c> (STD-258), so it prints <c>000</c> after a
-    /// <c>200</c> answer; a refused CONNECT is exit 7 and records none either.
+    /// <c>200</c> answer; a CONNECT refused or never answered records none either.
     /// </summary>
     private const int NoRecordedConnectCode = 0;
 
@@ -20,8 +20,10 @@ public sealed partial class TcpConnector
     /// (<see cref="Http2ProxyTunnelConnection" />, ADR-0408), with curl 8.18.0's <c>-v</c> lines
     /// (measured, BL-1413 Notes): <c>Establish HTTP/2 proxy tunnel to</c> first; on a <c>2xx</c>
     /// <c>CONNECT tunnel established, response</c> then <c>CONNECT phase completed</c>, the reverse
-    /// of the HTTP/1.1 tunnel's order. Any other answer, or none, is exit 7 with curl's
-    /// <c>Could not connect to server</c> and no line for the proxy's reply.
+    /// of the HTTP/1.1 tunnel's order. Any other answer is exit 7 with curl's
+    /// <c>Could not connect to server</c> and no line for the proxy's reply; a proxy that closes its
+    /// connection first is exit 7 with <c>proxy closed connection</c>, and one that resets or refuses the
+    /// stream, or whose connection fails, is exit 56 (STD-523, ADR-1686).
     /// </summary>
     private async ValueTask<ConnectResult> OpenHttp2TunnelAsync(
         DialedSocket dialed,
@@ -35,10 +37,15 @@ public sealed partial class TcpConnector
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelRequested(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port);
         var headerFields = Http2ProxyTunnelConnection.ConnectHeaderFields(authority, proxyAuthorization, _proxyTunnelOptions.UserAgent);
         (int StatusCode, Http2ProxyTunnelConnection? Tunnel) opened = default;
+        string? unansweredMessage = null;
         ExceptionDispatchInfo? exception = null;
         try
         {
             opened = await Http2ProxyTunnelConnection.OpenAsync(dialed.Connection, headerFields, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Http2ProxyConnectFailedException failure)
+        {
+            unansweredMessage = failure.Message;
         }
         catch (Exception caught)
         {
@@ -51,7 +58,9 @@ public sealed partial class TcpConnector
             // The proxy's connection goes whether the CONNECT was refused or could not be exchanged.
             await dialed.Connection.DisposeAsync().ConfigureAwait(false);
             exception?.Throw();
-            return ConnectResult.Failed(CurlExitCode.CouldntConnect, "Could not connect to server");
+            return UnopenedHttp2Tunnel(unansweredMessage, statusCode, events)
+                .WithTcpConnectedBeforeFailure(true)
+                .WithEndPointsBeforeFailure(dialed.LocalEndPoint, dialed.RemoteEndPoint);
         }
 
         EndProxyAuthorization(proxyAuthorization);
@@ -60,6 +69,29 @@ public sealed partial class TcpConnector
         var timings = new ConnectTimings(tunnel.Started, tunnel.NameResolved, timeProvider.GetTimestamp(), null);
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelEstablished(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port, statusCode);
         var securing = SecureWhenAskedAsync(dialed with { Connection = tunnelConnection }, tunnel.Target, timings, NoRecordedConnectCode, cancellationToken);
-        return await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(NoRecordedConnectCode, 0, 0)).ConfigureAwait(false);
+        var secured = await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(NoRecordedConnectCode, 0, 0)).ConfigureAwait(false);
+        return secured.WithProxyAuthenticatedWithNegotiate(IsNegotiateValue(proxyAuthorization));
+    }
+
+    /// <summary>
+    /// Gives the failure of a CONNECT that opened no tunnel: exit 56 with <paramref name="unansweredMessage" /> when the
+    /// proxy failed the exchange, else exit 7, the proxy having closed its connection before any status (<c>0</c>) or
+    /// answered another one. A message curl words itself, not the exit code's own text, is a <c>-v</c> line too
+    /// (measured with curl 8.24.0, BL-6979 Notes).
+    /// </summary>
+    private static ConnectResult UnopenedHttp2Tunnel(string? unansweredMessage, int statusCode, ITransferEvents events)
+    {
+        if (unansweredMessage is null && statusCode != 0)
+        {
+            return ConnectResult.Failed(CurlExitCode.CouldntConnect, "Could not connect to server");
+        }
+
+        var message = unansweredMessage ?? "proxy closed connection";
+        if (message != Http2ProxyTunnelConnection.ReceiveFailed)
+        {
+            events.ReportInfo(message);
+        }
+
+        return ConnectResult.Failed(unansweredMessage is null ? CurlExitCode.CouldntConnect : CurlExitCode.RecvError, message);
     }
 }

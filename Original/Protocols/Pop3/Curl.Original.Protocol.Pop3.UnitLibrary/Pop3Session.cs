@@ -286,7 +286,12 @@ internal sealed class Pop3Session(
             .ConfigureAwait(false);
         if (secured.Connection is not { } connection)
         {
-            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!) with { IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
+            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!) with
+            {
+                IsErrorMessageEchoed = secured.IsErrorMessageEchoed,
+                // A refused certificate's chain is still %{certs} (STD-529, ADR-1713).
+                Report = secured.PeerCertificates.Count > 0 ? new TransferReport { PeerCertificates = secured.PeerCertificates } : null,
+            };
         }
 
         if (opened is not null)

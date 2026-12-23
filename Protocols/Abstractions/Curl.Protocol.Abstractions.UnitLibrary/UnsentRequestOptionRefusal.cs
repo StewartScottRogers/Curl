@@ -5,6 +5,8 @@ namespace Curl.Protocol.Abstractions;
 /// <c>-e</c>/<c>--referer</c> for a cloud-storage scheme whose requests are built and signed from the URL alone, so an
 /// option a script asks for is never silently dropped (EXT-170), as <see cref="RequestHeaderOptionRefusal"/> does for <c>-H</c>.
 /// An empty user agent, which asks for no <c>User-Agent</c> line, is not refused (BL-6547).
+/// Also refuses <c>-a</c>/<c>--append</c> on an upload, which these schemes can only send as a replacement of the whole
+/// object (EXT-231, ADR-1699); without <c>-T</c> there is nothing to append, so the option is let through.
 /// </summary>
 public static class UnsentRequestOptionRefusal
 {
@@ -12,9 +14,16 @@ public static class UnsentRequestOptionRefusal
     /// Gives why <paramref name="context"/> asks for an option its scheme cannot send, naming the option, or
     /// <see langword="null"/> when it carries none.
     /// </summary>
-    /// <param name="context">The transfer, whose time condition, cookies, user agent and referer are read.</param>
+    /// <param name="context">The transfer, whose append flag, upload, time condition, cookies, user agent and referer are read.</param>
     /// <returns>The refusal's message, or <see langword="null"/>.</returns>
-    public static string? RefusalOf(ITransferContext context) =>
+    public static string? RefusalOf(ITransferContext context) => AppendRefusalOf(context) ?? HeaderOptionRefusalOf(context);
+
+    private static string? AppendRefusalOf(ITransferContext context) =>
+        context.Append && context.Upload is not null
+            ? $"{context.Url.Scheme}:// does not support -a/--append; an upload replaces the whole object"
+            : null;
+
+    private static string? HeaderOptionRefusalOf(ITransferContext context) =>
         (context.TimeCondition is not null ? "-z/--time-cond" : HttpOptionOf(context.Http)) is { } option
             ? $"{context.Url.Scheme}:// does not support {option}; it signs its own request and sends no conditional, cookie, user-agent or referer header"
             : null;

@@ -21,6 +21,7 @@ public sealed partial class TcpConnector
         string? sentAuthorization,
         bool sentAnswersChallenge,
         HttpAuthSchemes triedSchemes,
+        ProxyNegotiateStep? negotiate,
         CancellationToken cancellationToken)
     {
         if (reply.StatusCode != 407)
@@ -29,7 +30,29 @@ public sealed partial class TcpConnector
             return (null, false, null);
         }
 
-        var (answer, authenticationFailure) = await AskAuthenticatorToAnswer407Async(reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false);
+        if (negotiate is { Failed: true })
+        {
+            // curl's authproblem: it reads none of the refusal's body and writes no Ignore line (measured, BL-6998).
+            return (null, false, negotiate.Failure);
+        }
+
+        return await AnswerUnfailed407Async(connection, reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, negotiate, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Answers a 407 that Negotiate did not fail on: with the step Negotiate already took, else with what the authenticator says now.
+    private async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> AnswerUnfailed407Async(
+        IConnection connection,
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string? sentAuthorization,
+        bool sentAnswersChallenge,
+        HttpAuthSchemes triedSchemes,
+        ProxyNegotiateStep? negotiate,
+        CancellationToken cancellationToken)
+    {
+        var (answer, authenticationFailure) = negotiate is null
+            ? await AskAuthenticatorToAnswer407Async(reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false)
+            : (negotiate.Answer, null);
         if (authenticationFailure is not null)
         {
             return (null, false, authenticationFailure);

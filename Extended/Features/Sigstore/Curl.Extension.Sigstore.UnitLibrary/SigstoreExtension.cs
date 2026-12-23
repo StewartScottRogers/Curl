@@ -33,14 +33,20 @@ public static class SigstoreExtension
     public static ExtensionOption RootOption { get; } = new(
         "sigstore-root",
         ExtensionOptionArgument.Value,
-        "PEM file of the Fulcio CA certificates to trust (needed with --sigstore-bundle)");
+        "PEM file of the Fulcio CA certificates to trust (needed with --sigstore-bundle unless --sigstore-trusted-root is given)");
+
+    /// <summary>Gets the <c>--sigstore-trusted-root &lt;json-file&gt;</c> option.</summary>
+    public static ExtensionOption TrustedRootOption { get; } = new(
+        "sigstore-trusted-root",
+        ExtensionOptionArgument.Value,
+        "Sigstore trusted_root.json of the Fulcio CAs, transparency logs and timestamp authorities to trust (default: the public Rekor v1 log, with the CAs of --sigstore-root)");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "sigstore",
-        "Verifies a download against a Sigstore bundle - digest, signature, Fulcio certificate chain and signer identity - before writing it.",
+        "Verifies a download against a Sigstore bundle - digest, signature, signing time, Fulcio certificate chain and signer identity - before writing it. The signing time must be proven by a trusted log's signed entry timestamp or a trusted authority's RFC 3161 timestamp. Log inclusion proofs are not verified.",
         [],
-        [BundleOption, IdentityOption, IssuerOption, RootOption],
+        [BundleOption, IdentityOption, IssuerOption, RootOption, TrustedRootOption],
         new Uri("https://docs.sigstore.dev/about/bundle/"));
 
     /// <summary>
@@ -52,22 +58,12 @@ public static class SigstoreExtension
     public static ITransferHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        SigstoreExpectation expectation = new(values.ValueOf(BundleOption), values.ValueOf(IdentityOption), values.ValueOf(IssuerOption), values.ValueOf(RootOption));
-        var companions = CompanionsGiven(expectation);
+        SigstoreExpectation expectation = new(values.ValueOf(BundleOption), values.ValueOf(IdentityOption), values.ValueOf(IssuerOption), values.ValueOf(RootOption), values.ValueOf(TrustedRootOption));
         if (expectation.BundlePath is null)
         {
-            return companions.Length == 0 ? null : throw new ArgumentException($"{companions} needs --sigstore-bundle");
+            return expectation.CompanionsGiven.Length == 0 ? null : throw new ArgumentException($"{expectation.CompanionsGiven} needs --sigstore-bundle");
         }
 
-        if (expectation.Identity is null)
-        {
-            throw new ArgumentException(BundleNeedsCompanions);
-        }
-
-        return expectation.RootPath is null ? throw new ArgumentException(BundleNeedsCompanions) : new SigstoreTransferHook(expectation);
+        return expectation.IsComplete ? new SigstoreTransferHook(expectation) : throw new ArgumentException(SigstoreExpectation.BundleNeedsCompanions);
     }
-
-    private const string BundleNeedsCompanions = "--sigstore-bundle needs --sigstore-identity and --sigstore-root";
-    private static string CompanionsGiven(SigstoreExpectation expectation) =>
-        string.Join(", ", new[] { (expectation.Identity, "--sigstore-identity"), (expectation.RootPath, "--sigstore-root"), (expectation.Issuer, "--sigstore-issuer") }.Where(option => option.Item1 is not null).Select(option => option.Item2));
 }

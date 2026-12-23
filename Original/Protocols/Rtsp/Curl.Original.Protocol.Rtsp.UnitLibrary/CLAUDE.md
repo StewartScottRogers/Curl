@@ -20,6 +20,9 @@ above: exit 22, `The requested URL returned error: <status>`, or `HTTP response 
 error` after a `407`'s authentication problem. `ConnectTarget.FailsOnHttpErrorStatus` tells
 the connector which `-v` line to write (measured against curl 8.22.0, BL-6086).
 
+A reply whose `Connection` header names `close` has its connection shut down after the transfer, so the
+next URL connects anew (STD-542).
+
 Diagnostic log (`--log-level`, ADR-0222, BL-929): `RtspTransferLog` writes under the
 `rtsp` component - the request's method and `CSeq` and the reply's status, `CSeq` and
 session ID (`info`), each reply header's name (`verbose`), a head the server closed before

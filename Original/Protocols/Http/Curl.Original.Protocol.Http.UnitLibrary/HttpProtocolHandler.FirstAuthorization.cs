@@ -309,10 +309,17 @@ public sealed partial class HttpProtocolHandler
     /// Asks the authenticator for the value the transfer's first request is sent with, before
     /// any challenge; a refusal (<see cref="HttpAuthenticationFailedException" />) is given
     /// back instead, to fail the exchange once connected, where curl 8.21.0 signs with
-    /// <c>--aws-sigv4</c> and reports its failure (measured, BL-629 Notes).
+    /// <c>--aws-sigv4</c> and reports its failure (measured, BL-629 Notes). Nothing is asked
+    /// where Negotiate is the one scheme allowed and an <c>-H</c> value names
+    /// <c>Authorization</c>, as curl then makes no token (measured, BL-6999).
     /// </summary>
-    private async ValueTask<(string? Authorization, HttpTransferException? Failure)> CreateFirstAuthorizationAsync(HttpAuthRequest request, CancellationToken cancellationToken)
+    private async ValueTask<(string? Authorization, HttpTransferException? Failure)> CreateFirstAuthorizationAsync(HttpAuthRequest request, HttpRequestOptions options, CancellationToken cancellationToken)
     {
+        if (request.AllowedSchemes == HttpAuthSchemes.Negotiate && NamesAuthorizationHeader(options))
+        {
+            return (null, null);
+        }
+
         try
         {
             return (await Authenticator.CreateAuthorizationAsync(request, [], cancellationToken).ConfigureAwait(false), null);

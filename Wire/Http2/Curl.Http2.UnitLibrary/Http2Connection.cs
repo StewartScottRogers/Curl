@@ -413,7 +413,7 @@ public sealed class Http2Connection
     /// <returns>The stream frame, or <see langword="null" /> when the peer closed the connection between frames.</returns>
     /// <exception cref="Http2ProtocolException">The peer broke RFC 9113; GOAWAY has been sent with the error code.</exception>
     /// <exception cref="Http2StreamResetException">The peer reset a stream this endpoint has open.</exception>
-    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY leaving an open stream unprocessed (its last stream ID below the stream), whatever its error code; a stream it still covers goes on to its end (STD-420).</exception>
+    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY leaving an open stream unprocessed (its last stream ID below the stream), whatever its error code: that stream is forgotten and, unless <see cref="Http2GoAwayException.EndsConnection" />, the next read goes on with the streams it still covers (STD-420, STD-522).</exception>
     /// <exception cref="EndOfStreamException">The peer closed the connection part way through a frame or header block.</exception>
     /// <exception cref="InvalidOperationException">The connection already failed with a protocol error.</exception>
     public async Task<Http2StreamFrame?> ReadStreamFrameAsync(CancellationToken cancellationToken)
@@ -441,7 +441,7 @@ public sealed class Http2Connection
     /// </returns>
     /// <exception cref="Http2ProtocolException">The peer broke RFC 9113; GOAWAY has been sent with the error code.</exception>
     /// <exception cref="Http2StreamResetException">The peer reset a stream this endpoint has open.</exception>
-    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY leaving an open stream unprocessed (its last stream ID below the stream), whatever its error code; a stream it still covers goes on to its end (STD-420).</exception>
+    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY leaving an open stream unprocessed (its last stream ID below the stream), whatever its error code: that stream is forgotten and, unless <see cref="Http2GoAwayException.EndsConnection" />, the next read goes on with the streams it still covers (STD-420, STD-522).</exception>
     /// <exception cref="EndOfStreamException">The peer closed the connection part way through a frame or header block.</exception>
     /// <exception cref="InvalidOperationException">The connection already failed with a protocol error.</exception>
     public async Task<Http2StreamFrame?> ReadFrameAsync(CancellationToken cancellationToken)
@@ -875,19 +875,39 @@ public sealed class Http2Connection
     {
         var goAway = Http2FramePayloadParser.ParseGoAway(frame);
         PeerGoAway = goAway;
-        if (IsGoAwayFatal(goAway))
+        var isAnyLeftUnprocessed = ForgetUnprocessedStreams(goAway.LastStreamId);
+        var endsConnection = EndsConnection(goAway);
+        if (isAnyLeftUnprocessed || endsConnection)
         {
-            throw new Http2GoAwayException(goAway);
+            throw new Http2GoAwayException(goAway, endsConnection);
         }
     }
 
     /// <summary>
-    /// A GOAWAY is fatal when it leaves an open stream unprocessed, or carries an error while a stream is still without its head
-    /// (or none is open); an error GOAWAY that covers streams whose head is already in lets them run to their end (STD-420).
+    /// Forgets every stream this client opened above <paramref name="lastStreamId" />, which the peer will not process, as
+    /// nghttp2 closes each of them on a GOAWAY and leaves the others open (STD-522); one whose response has already ended
+    /// has nothing left to lose and stays.
     /// </summary>
-    private bool IsGoAwayFatal(Http2GoAwayPayload goAway) =>
-        streams.Keys.Any(streamId => streamId % 2 == 1 && streamId > goAway.LastStreamId)
-        || (goAway.ErrorCode != Http2ErrorCode.NoError && !(streams.Count > 0 && streams.Values.All(openStream => openStream.IsHeadReceived)));
+    /// <returns>Whether there was any.</returns>
+    private bool ForgetUnprocessedStreams(int lastStreamId)
+    {
+        int[] unprocessed = [.. streams.Where(open => IsAboveLastStream(open.Key, lastStreamId) && !open.Value.IsRemoteEnded).Select(open => open.Key)];
+        foreach (var streamId in unprocessed)
+        {
+            _ = streams.Remove(streamId);
+        }
+
+        return unprocessed.Length > 0;
+    }
+
+    private static bool IsAboveLastStream(int streamId, int lastStreamId) => streamId % 2 == 1 && streamId > lastStreamId;
+
+    /// <summary>
+    /// A GOAWAY ends the connection when it carries an error while a stream it covers is still without its head, or no
+    /// stream is left open; one that covers streams whose head is already in lets them run to their end (STD-420).
+    /// </summary>
+    private bool EndsConnection(Http2GoAwayPayload goAway) =>
+        goAway.ErrorCode != Http2ErrorCode.NoError && !(streams.Count > 0 && streams.Values.All(openStream => openStream.IsHeadReceived));
 
     private void ReceiveWindowUpdate(Http2Frame frame)
     {
@@ -932,12 +952,21 @@ public sealed class Http2Connection
         ? streamId == 0 || streamId > highestPromisedStreamId
         : streamId >= nextStreamId;
 
+    /// <summary>
+    /// Gives an open stream; fails with the peer's GOAWAY for one it left unprocessed, which a caller that did not read the
+    /// GOAWAY itself still writes to (STD-522).
+    /// </summary>
     private Http2Stream GetOpenStream(int streamId)
     {
         ThrowIfFailed();
-        return streams.TryGetValue(streamId, out var openStream)
-            ? openStream
-            : throw new InvalidOperationException($"HTTP/2 stream {streamId} is not open.");
+        if (streams.TryGetValue(streamId, out var openStream))
+        {
+            return openStream;
+        }
+
+        throw PeerGoAway is { } goAway && IsAboveLastStream(streamId, goAway.LastStreamId)
+            ? new Http2GoAwayException(goAway, EndsConnection(goAway))
+            : new InvalidOperationException($"HTTP/2 stream {streamId} is not open.");
     }
 
     private Http2Stream GetSendingStream(int streamId)

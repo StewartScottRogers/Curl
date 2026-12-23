@@ -342,6 +342,14 @@ public sealed record HttpRequestOptions
     public bool KeepSendingOnError { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the HTTP handler sends the request again on a new connection when a reused one
+    /// dies before any byte of the response (ADR-1564). <see langword="true" />, as curl does, by default; a resumable
+    /// upload's append, whose content starts at an offset the server may since have passed, sets it to
+    /// <see langword="false" /> (ADR-1685).
+    /// </summary>
+    public bool ResendsOnDeadReusedConnection { get; init; } = true;
+
+    /// <summary>
     /// Gets the request line's target from <c>--request-target</c>, verbatim, or
     /// <see langword="null" /> to derive it from <see cref="ITransferContext.Url" />.
     /// </summary>

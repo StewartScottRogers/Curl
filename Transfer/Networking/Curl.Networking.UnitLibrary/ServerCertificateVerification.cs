@@ -307,7 +307,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// exception: it judges the pin first, so a certificate that fails both is exit 90
     /// (ADR-0504, BL-2270). Before the pin, a certificate
     /// <see cref="VerifyPeer" /> accepts is checked against the <c>--crlfile</c> lists, when
-    /// there are any: a refusal is exit 60 with OpenSSL's verify result (ADR-0197, BL-609).
+    /// there are any: a refusal is exit 60 with OpenSSL's verify result (ADR-0197, BL-609). The OpenSSL
+    /// build also refuses a key or signature below <see cref="SecurityLevel" />, exit 60 (ADR-1684, BL-6975).
     /// </summary>
     /// <param name="errors">What was found wrong with the chain, as <see cref="SslStream" /> reports it.</param>
     /// <param name="chain">The chain built, if a certificate was presented.</param>
@@ -324,7 +325,22 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         X509Certificate2Collection anchorsBesideSystemStore,
         CertificateRevocationListFile? revocationLists,
         ReadOnlyMemory<byte>[] peerCertificates,
-        byte[]? stapledResponse = null)
+        byte[]? stapledResponse = null) =>
+        WithSecurityLevelRefusal(
+            JudgeAtAnySecurityLevel(errors, chain, targetHost, anchorsBesideSystemStore, revocationLists, peerCertificates, stapledResponse),
+            chain,
+            anchorsBesideSystemStore,
+            peerCertificates);
+
+    // Every check but OpenSSL's security level.
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) JudgeAtAnySecurityLevel(
+        SslPolicyErrors errors,
+        X509Chain? chain,
+        string targetHost,
+        X509Certificate2Collection anchorsBesideSystemStore,
+        CertificateRevocationListFile? revocationLists,
+        ReadOnlyMemory<byte>[] peerCertificates,
+        byte[]? stapledResponse)
     {
         if (RelyingOnAnUnsentIntermediate(chain, anchorsBesideSystemStore, peerCertificates))
         {
@@ -370,6 +386,22 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// <returns><see langword="true" /> for a refusal made inside the handshake.</returns>
     internal static bool IsRefusedInHandshake(string message) =>
         message.StartsWith(OpenSslHandshakeVerifyFailurePrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Returns <paramref name="failed" /> carrying <paramref name="peerCertificates" /> when curl's OpenSSL build
+    /// has listed them before the refusal it gives: a certificate for another name, a public key that is not
+    /// pinned or an OCSP status <c>--cert-status</c> refuses, all judged once the handshake is over. A chain
+    /// refused inside the handshake, and any other failure, lists none (measured with curl 8.24.0, STD-529,
+    /// ADR-1713).
+    /// </summary>
+    /// <param name="failed">The failed handshake's result.</param>
+    /// <param name="peerCertificates">The DER of what the server sent, its own certificate first.</param>
+    /// <returns>The result, with the certificates or as it was.</returns>
+    internal static ConnectResult ListingCertificatesRefusedAfterHandshake(ConnectResult failed, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        failed.ExitCode is CurlExitCode.PeerFailedVerification or CurlExitCode.SslPinnedPubKeyNotMatch or CurlExitCode.SslInvalidCertStatus
+            && !IsRefusedInHandshake(failed.ErrorMessage!)
+            ? failed.WithPeerCertificates(peerCertificates)
+            : failed;
 
     // curl 8.24.0's OpenSSL build refuses a chain inside the handshake, so OpenSSL's verify result is worded
     // "SSL certificate problem: <reason>", without the code, in place of the "SSL certificate OpenSSL verify

@@ -170,12 +170,17 @@ public sealed partial class HttpProtocolHandler
                 ProxyConnectResponseCode = connect.ProxyConnectResponseCode,
                 UsedProxy = UsedProxy,
                 LocalEndPoint = connect.LocalEndPoint ?? connection.LocalEndPoint as IPEndPoint,
-                PeerCertificates = connect.PeerCertificates,
+                PeerCertificates = PeerCertificatesSoFar(),
                 RemoteEndPoint = connection.RemoteEndPoint as IPEndPoint,
                 Timings = TimingsNow(),
             };
             return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
         }
+
+        // curl lists the certificates at a handshake, so a reused connection adds none: the transfer keeps
+        // what an earlier attempt's handshake listed, or has none (STD-529, ADR-1713).
+        private IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificatesSoFar() =>
+            connect.IsReused ? earlier?.PeerCertificates ?? [] : connect.PeerCertificates;
 
         private long RequestSizeSoFar() => earlier?.RequestSize ?? 0;
 

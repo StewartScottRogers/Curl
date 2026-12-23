@@ -87,21 +87,29 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
 
     /// <summary>
     /// Uploads <paramref name="upload"/> to <paramref name="key"/>: in one PutObject when it is shorter than a part, otherwise in
-    /// parts of <c>partSize</c> bytes, the last one shorter.
+    /// parts of <c>partSize</c> bytes, the last one shorter. A URL query names what the PutObject writes (for example
+    /// <c>?tagging</c>, PutObjectTagging), so it goes on that request, and an upload that would need parts is refused (ADR-1687).
     /// </summary>
     /// <param name="key">The object key.</param>
     /// <param name="upload">The bytes to upload.</param>
+    /// <param name="query">The URL's own query parameters, sent and signed with the PutObject, which then carries <c>Content-MD5</c> too.</param>
     /// <param name="progress">Told the bytes sent so far after each request, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
-    internal async Task<long> UploadAsync(string key, Stream upload, ITransferProgress progress)
+    /// <exception cref="S3TransferException">Exit 4, before any request, when there is a query and the upload fills a part.</exception>
+    internal async Task<long> UploadAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query, Stream upload, ITransferProgress progress)
     {
         string path = endpoint.PathOf(bucket, key);
         byte[] first = await ReadPartAsync(upload);
         if (first.Length < partSize)
         {
-            long sentWhole = await client.ExchangeAsync("PUT", path, [], first, _ => Task.FromResult((long)first.Length));
+            long sentWhole = await client.ExchangeAsync("PUT", path, query, first, _ => Task.FromResult((long)first.Length), sendContentMd5: query.Count > 0);
             progress.ReportUploaded(sentWhole, null);
             return sentWhole;
+        }
+
+        if (query.Count > 0)
+        {
+            throw new S3TransferException(CurlExitCode.NotBuiltIn, string.Create(CultureInfo.InvariantCulture, $"s3:// does not support a ?query on an upload of {partSize} bytes or more, which would be a multipart upload"));
         }
 
         S3MultipartUpload started = await client.ExchangeAsync("POST", path, [new("uploads", string.Empty)], [], ReadInitiatedAsync);
@@ -110,8 +118,8 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
         for (byte[] part = first; part.Length > 0; part = await ReadPartAsync(upload))
         {
             int number = parts.Count + 1;
-            KeyValuePair<string, string>[] query = [new("partNumber", number.ToString(CultureInfo.InvariantCulture)), new("uploadId", started.UploadId)];
-            parts.Add(new S3UploadedPart(number, await client.ExchangeAsync("PUT", path, query, part, ETagOf)));
+            KeyValuePair<string, string>[] partQuery = [new("partNumber", number.ToString(CultureInfo.InvariantCulture)), new("uploadId", started.UploadId)];
+            parts.Add(new S3UploadedPart(number, await client.ExchangeAsync("PUT", path, partQuery, part, ETagOf)));
             sent += part.Length;
             progress.ReportUploaded(sent, null);
         }

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Curl.Extended.Protocol.Kafka.Wire;
 using Curl.Extended.Protocol.Kafka.Wire.KafkaSasl;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Kafka.Client;
@@ -36,6 +37,11 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         KafkaAddress address;
         try
         {

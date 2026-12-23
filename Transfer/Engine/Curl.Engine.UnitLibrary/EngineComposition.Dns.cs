@@ -34,14 +34,15 @@ internal static partial class EngineComposition
     /// 8.22.0's release build, makes such a URL an <see cref="UnusableDohUrlResolver" /> (CGR-163, ADR-0859).
     /// </param>
     /// <param name="dnsDatagramConnector">Carries the hand-built resolver's UDP queries; <see langword="null" /> for real sockets. A test passes a recording one.</param>
+    /// <param name="extensionCertificateConnector">Puts the DoH connections through the activated certificate checks (ADR-1016, ADR-1703); <see langword="null" /> for none.</param>
     /// <returns>The resolver.</returns>
-    internal static IDnsResolver CreateDnsResolver(EasyNetworkOptions network, EasyTlsOptions tls, TimeProvider timeProvider, ITcpDialer tcpDialer, ITransferEvents? dohTrace = null, Func<CurlExitCode, string>? easyErrorText = null, EngineTraceComponents? traces = null, bool allowsPlainHttpDohUrl = false, Func<long>? takeDohConnectionId = null, IDatagramConnector? dnsDatagramConnector = null)
+    internal static IDnsResolver CreateDnsResolver(EasyNetworkOptions network, EasyTlsOptions tls, TimeProvider timeProvider, ITcpDialer tcpDialer, ITransferEvents? dohTrace = null, Func<CurlExitCode, string>? easyErrorText = null, EngineTraceComponents? traces = null, bool allowsPlainHttpDohUrl = false, Func<long>? takeDohConnectionId = null, IDatagramConnector? dnsDatagramConnector = null, Func<IConnector, IConnector>? extensionCertificateConnector = null)
     {
         if (network.DohUrl is { } dohUrl)
         {
             return !allowsPlainHttpDohUrl && !IsHttpsDohUrl(dohUrl)
                 ? new UnusableDohUrlResolver()
-                : CreateDohResolver(dohUrl, CreateDohConnector(traces ?? EngineTraceComponents.None, tls, tcpDialer, timeProvider, DohServerNameResolverOf(network, timeProvider, dnsDatagramConnector), ResolveOverrides.Parse(network.Resolve)), AddressFamilyOf(network), dohTrace, easyErrorText, traces, takeConnectionId: takeDohConnectionId);
+                : CreateDohResolver(dohUrl, ThroughExtension(CreateDohConnector(traces ?? EngineTraceComponents.None, tls, tcpDialer, timeProvider, DohServerNameResolverOf(network, timeProvider, dnsDatagramConnector), ResolveOverrides.Parse(network.Resolve)), extensionCertificateConnector), AddressFamilyOf(network), dohTrace, easyErrorText, traces, takeConnectionId: takeDohConnectionId);
         }
 
         DnsServerResolverOptions resolverOptions = new(
@@ -267,10 +268,11 @@ internal static partial class EngineComposition
     /// <param name="dohTrace">Receives the DoH resolver's <c>--trace-config doh</c> lines; <see langword="null" /> for none.</param>
     /// <param name="easyErrorText">Curl's easy error text for each exit code; <see langword="null" /> for an empty text.</param>
     /// <param name="traces">The run's <c>--trace-config</c> components.</param>
+    /// <param name="extensionCertificateConnector">Puts the DoH connections through the activated certificate checks (ADR-1703); <see langword="null" /> for none.</param>
     /// <returns>The resolver.</returns>
-    private static IDnsResolver DialingResolverOf(EngineDialing dialing, EasyNetworkOptions network, EasyTlsOptions tls, TimeProvider timeProvider, ITransferEvents? dohTrace, Func<CurlExitCode, string>? easyErrorText, EngineTraceComponents traces) =>
+    private static IDnsResolver DialingResolverOf(EngineDialing dialing, EasyNetworkOptions network, EasyTlsOptions tls, TimeProvider timeProvider, ITransferEvents? dohTrace, Func<CurlExitCode, string>? easyErrorText, EngineTraceComponents traces, Func<IConnector, IConnector>? extensionCertificateConnector) =>
         network.DohUrl is { } dohUrl
-            ? CreateDohResolver(dohUrl, CreateDohConnector(traces, tls, dialing.TcpDialer, timeProvider, dialing.DnsResolver, ResolveOverrides.Parse(network.Resolve)), AddressFamilyOf(network), dohTrace, easyErrorText, traces)
+            ? CreateDohResolver(dohUrl, ThroughExtension(CreateDohConnector(traces, tls, dialing.TcpDialer, timeProvider, dialing.DnsResolver, ResolveOverrides.Parse(network.Resolve)), extensionCertificateConnector), AddressFamilyOf(network), dohTrace, easyErrorText, traces)
             : dialing.DnsResolver;
 
     /// <summary>The variable curl's debug build reads the DNS server to ask from (<c>override-dns</c>).</summary>

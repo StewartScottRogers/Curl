@@ -1,0 +1,33 @@
+---
+id: BL-7085
+title: Redact the CRL fetch warning where Networking writes it
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7085 — Redact the CRL fetch warning where Networking writes it
+
+## Goal
+
+The CRL fetch warning carries no credential from its URL, whichever sink receives it.
+
+## Context
+
+Reported by the lane that fixed BL-6994 (ADR-1689): only the log sink redacts this line today.
+
+## Acceptance criteria
+
+- [ ] A Networking unit test shows a credential in the CRL URL never reaches the warning text.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.

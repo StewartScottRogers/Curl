@@ -31,7 +31,10 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
         CurlExitCode.PartialFile,
     ];
 
-    /// <summary>Sends one request and reads its final response whole.</summary>
+    /// <summary>
+    /// Sends one request and reads its final response whole. A request with content is not sent again by curl's handler
+    /// when its reused connection dies: the server may hold some of it, so only a retrieved offset may follow (ADR-1685).
+    /// </summary>
     /// <param name="method">The request method.</param>
     /// <param name="uri">Where the request goes.</param>
     /// <param name="headers">The flow's header fields; <c>-H</c>'s follow, except one naming a flow field or <c>Content-Length</c>, and, on a request without a body, <c>Transfer-Encoding</c>.</param>
@@ -124,6 +127,7 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
             Body = null,
             RequestTarget = null,
             Fail = HttpFailMode.None,
+            ResendsOnDeadReusedConnection = !hasContent,
             BearerToken = sameOrigin ? http.BearerToken : null,
             SendsCookieStrings = sameOrigin && http.SendsCookieStrings,
         };

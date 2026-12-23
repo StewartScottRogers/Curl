@@ -67,6 +67,20 @@ public sealed class ResumableUploadSessionTests
     }
 
     [TestMethod]
+    public async Task SendAsync_RequestWithContent_IsNotResentByTheEngineWhenItsReusedConnectionDies()
+    {
+        // EXT-233, ADR-1685: the server may hold some of the content, so only a retrieved offset may follow.
+        var next = new ScriptedNext(ScriptedNext.Response(204), ScriptedNext.Response(204));
+        var session = SessionOver(next.SendAsync);
+
+        await session.SendAsync("PATCH", Target, [], new MemoryStream("hello"u8.ToArray()));
+        await session.SendAsync("HEAD", Target, []);
+
+        Assert.IsFalse(next.Sent[0].Context.Http!.ResendsOnDeadReusedConnection);
+        Assert.IsTrue(next.Sent[1].Context.Http!.ResendsOnDeadReusedConnection);
+    }
+
+    [TestMethod]
     public async Task SendAsync_WithoutABody_SendsNoContent()
     {
         var next = new ScriptedNext(ScriptedNext.Response(204));

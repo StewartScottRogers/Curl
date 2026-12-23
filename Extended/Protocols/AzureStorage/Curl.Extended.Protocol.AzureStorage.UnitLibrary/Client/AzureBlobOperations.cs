@@ -10,7 +10,8 @@ namespace Curl.Extended.Protocol.AzureStorage.Client;
 /// <summary>
 /// What an <c>az://account/container/blob</c> URL does (ADR-1105), each as the Blob service REST API names it: Get Blob,
 /// Put Blob or, once the upload fills a block, Put Block for each block and Put Block List, and List Blobs with the
-/// <c>/</c> delimiter, following <c>NextMarker</c> to the last page.
+/// <c>/</c> delimiter, following <c>NextMarker</c> to the last page. An upload sent in blocks whose URL query selects a
+/// sub-resource or another copy of the blob is refused with exit 4, since its blocks would write the blob (ADR-1700).
 /// </summary>
 /// <param name="client">Sends each request.</param>
 /// <param name="blockSize">The size of each block, and the size from which an upload is sent in blocks.</param>
@@ -19,6 +20,9 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
 {
     /// <summary>The most blocks Put Block List commits a blob from (Blob service REST API 2025-01-05).</summary>
     internal const int MaxBlockCount = 50_000;
+
+    // The query parameters that make a request act on something other than the blob's own content.
+    private static readonly string[] NotTheBlobSelectors = ["comp", "restype", "snapshot", "versionid"];
 
     /// <summary>
     /// Gives the block size an upload of <paramref name="length"/> bytes is sent in: <paramref name="blockSize"/>, or the
@@ -148,6 +152,8 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
             return sentWhole;
         }
 
+        RefuseBlocksForSelector(endpoint.Query, size);
+
         List<AzureBlockListEntry> blocks = [];
         long sent = 0;
         for (byte[] block = first; block.Length > 0; block = await client.ReadBlockAsync(upload, size))
@@ -168,6 +174,14 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
 
         byte[] blockList = Encoding.UTF8.GetBytes(AzureBlockListWriter.Write(blocks));
         return await client.ExchangeAsync("PUT", AzureStorageClient.Operation(endpoint, endpoint.Path, "comp=blocklist"), [], blockList, _ => Task.FromResult(sent));
+    }
+
+    private static void RefuseBlocksForSelector(string query, int size)
+    {
+        if (AzureStorageClient.SelectorIn(query, NotTheBlobSelectors) is { } selector)
+        {
+            throw new AzureStorageTransferException(CurlExitCode.NotBuiltIn, $"az:// does not support ?{selector} on an upload of {size} bytes or more, which is sent in blocks that write the blob");
+        }
     }
 
     private async Task<AzureBlobListing> ReadListingAsync(AzureStorageHttpResponse response) =>

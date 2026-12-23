@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Cli;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Connection;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
@@ -132,6 +133,20 @@ public sealed class ExtensionConnectionHookTests
         Assert.AreSame(hookServer, CurlComposition.ExtensionConnectorOf(hooks, CurlTls)!(curlServer));
     }
 
+    // ADR-1703: the overload the handlers use, which also names a check that refused the DNS resolver.
+    [TestMethod]
+    public void ExtensionDatagramConnectorOf_WithChecks_WrapsTheHooksConnectorOnlyWhileACheckIsActive()
+    {
+        ConnectionHooks hooks = CurlComposition.ExtensionConnectionHooksOf(new CommandLineOptions(), [_ => new ConnectorReplacingHook(TunnelOption, hookServer)]);
+        CertificateCheckHooks active = CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, [_ => new AcceptingCheck()]);
+
+        Assert.IsNull(CurlComposition.ExtensionDatagramConnectorOf(null, null));
+        Assert.IsNull(CurlComposition.ExtensionDatagramConnectorOf(null, CertificateCheckHooks.None));
+        Assert.AreSame(curlDatagrams, CurlComposition.ExtensionDatagramConnectorOf(hooks, CertificateCheckHooks.None)!(curlDatagrams));
+        Assert.AreNotSame(curlDatagrams, CurlComposition.ExtensionDatagramConnectorOf(hooks, active)!(curlDatagrams));
+        Assert.AreNotSame(curlDatagrams, CurlComposition.ExtensionDatagramConnectorOf(null, active)!(curlDatagrams));
+    }
+
     [TestMethod]
     public void ExtensionConnectorOf_HookActivated_HandsTheHookTheGroupsTlsProvider()
     {
@@ -187,5 +202,13 @@ public sealed class ExtensionConnectionHookTests
     {
         public ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, CancellationToken cancellationToken) =>
             throw new NotSupportedException("never authenticates");
+    }
+
+    private sealed class AcceptingCheck : ICertificateCheckHook
+    {
+        public ExtensionOption Option => TunnelOption;
+
+        public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<string?>(null);
     }
 }

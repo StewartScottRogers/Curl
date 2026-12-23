@@ -311,6 +311,8 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
         {
             await output.WriteAsync(body, cancellationToken).ConfigureAwait(false);
             await output.FlushAsync(cancellationToken).ConfigureAwait(false); // a buffered output fails here, still before the acknowledgement (EXT-217)
+            // basic.ack takes the message off its queue, so --retry must not empty it from the output (ADR-1692).
+            await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {

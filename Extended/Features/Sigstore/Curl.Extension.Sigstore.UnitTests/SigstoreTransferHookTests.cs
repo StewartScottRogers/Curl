@@ -103,6 +103,44 @@ public sealed class SigstoreTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ARootFileBesideATrustedRoot_TakesTheCertificateAuthoritiesFromTheRootFile()
+    {
+        using SigstoreFixture other = new();
+        var bundle = ValidBundle();
+
+        var ownRoot = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, RootFile(), TrustedRootFile())).ExecuteAsync(Context(), Serve(Artifact));
+        var otherRoot = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, Write("other.pem", SigstoreFixture.RootPem(other.Root)), TrustedRootFile())).ExecuteAsync(Context(), Serve(Artifact));
+
+        Assert.AreEqual((CurlExitCode.Ok, CurlExitCode.PeerFailedVerification), (ownRoot.ExitCode, otherRoot.ExitCode));
+        StringAssert.Contains(otherRoot.ErrorMessage, "chain");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_OnlyARootFileAndALogThatIsNotThePublicOne_FailsWith60OnTheUnprovenTime_Ext239()
+    {
+        var context = Context();
+
+        var result = await new SigstoreTransferHook(new(ValidBundle(), SigstoreFixture.Email, null, RootFile())).ExecuteAsync(context, Serve(Artifact));
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, "--sigstore-bundle: the bundle does not prove when it was signed");
+        Assert.AreEqual(0, context.Output.Length);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ATrustedRootMissingOrMalformed_FailsWith26BeforeTransferring()
+    {
+        var bundle = ValidBundle();
+        var missingPath = Path.Combine(directory, "missing.json");
+
+        var missing = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, null, missingPath)).ExecuteAsync(Context(), NoServer);
+        var malformed = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, null, Write("malformed.json", "{}"))).ExecuteAsync(Context(), NoServer);
+
+        Assert.AreEqual((CurlExitCode.ReadError, CurlExitCode.ReadError), (missing.ExitCode, malformed.ExitCode));
+        Assert.AreEqual($"--sigstore-trusted-root: {missingPath} is not a readable Sigstore trusted root", missing.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ARootFileWithoutCertificatesOrMissing_FailsWith26BeforeTransferring()
     {
         var bundle = ValidBundle();
@@ -192,11 +230,13 @@ public sealed class SigstoreTransferHookTests
     private string ValidBundle()
     {
         using var certificate = fulcio.Issue(signer);
-        return Write("artifact.sigstore.json", SigstoreFixture.Bundle(certificate, Artifact, SigstoreFixture.Sign(signer, Artifact)));
+        return Write("artifact.sigstore.json", fulcio.Bundle(certificate, Artifact, SigstoreFixture.Sign(signer, Artifact)));
     }
 
     private SigstoreTransferHook Hook(string bundlePath, string identity = SigstoreFixture.Email) =>
-        new(new(bundlePath, identity, SigstoreFixture.Issuer, RootFile()));
+        new(new(bundlePath, identity, SigstoreFixture.Issuer, null, TrustedRootFile()));
+
+    private string TrustedRootFile() => Write("trusted_root.json", fulcio.TrustedRootJson);
 
     private string RootFile() => Write("fulcio.pem", SigstoreFixture.RootPem(fulcio.Root));
 

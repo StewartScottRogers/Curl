@@ -260,7 +260,9 @@ that group's options through a `Curl.Engine` `TransferDispatch` the factory buil
 disposes when the group ends. Every group's `PoolingConnector` shares the run's one
 `ConnectionCache` (`EngineComposition.CreatePoolingConnector`), keyed on the group's
 `Curl.Engine`'s `OptionGroupConnectionSettings`, so a later group reuses an earlier group's connection when their
-TLS, proxy TLS and other connection settings are equal, and the runner closes the cache when the
+TLS, proxy TLS and other connection settings are equal - the TLS options only for a target that uses TLS, or an
+`ftp://` one of a group asking for TLS, whose kept control connection `AUTH` has secured, so a verifying group never
+runs on one a `-k` group opened (BL-7098) - and the runner closes the cache when the
 run ends (ADR-0285, BL-754).
 `%{urlnum}` (`UrlTransfer.UrlNumber`), `%{xfer_id}` and `%{conn_id}` count on across groups, the
 `-v`/trace output stays open for the whole run, `--fail-early` stops every group, and the exit
@@ -416,7 +418,10 @@ whose `-o` file could not be opened is reported for itself (`DeferredOutputFileS
 its `Warning: Failed to open the file` line and `client returned ERROR on write of N bytes`, before
 the retry warning. A `-J` name lasts for the whole transfer (`NamedByContentDisposition`, curl's
 `honor_cd_filename`), so a later attempt opens that file at its first body write. Each attempt's
-progress meter starts once the retry wait is over (upstream test 3036, BL-1849).
+progress meter starts once the retry wait is over (upstream test 3036, BL-1849). The attempt's
+`-o` bytes are cut back before the next one, as curl does, unless a `-C -` resume keeps them or the
+handler declared them unrepeatable (`UnrepeatableOutput`, `DeferredOutputFileStream.HoldsUnrepeatableBytes`;
+ADR-1692): then the next attempt writes after them.
 
 `Curl.Engine`'s `TransferPerformer` is libcurl's half of an attempt, split out of the runner (ADR-0506, BL-2282) and moved to the engine (BL-2291):
 it performs one attempt through `RedirectFollower` under the attempt's `-Y`/`-y` and `-m` watchdogs
@@ -619,7 +624,10 @@ a runner given none uses `RefusingWriteOutFileOpener`, which opens none.
 A URL with no `-o` writes through `StandardOutputFailureDeferringStream`, which
 models curl's 4096-byte stdio buffer: a failed standard output is reported as
 `curl: Failed writing body` (exit 23) while the body fits the buffer, and as the
-handler's own `(23)` write failure once it would not.
+handler's own `(23)` write failure once it would not. A flush that asks for confirmed delivery
+(`OutputDeliveryConfirmation`, which `stomp` makes before it acknowledges a message, ADR-1688) is
+the exception: there that stream throws once standard output has failed, and
+`DeferredOutputFileStream` throws once a flush of the `-o` file has failed.
 
 `Program.Main` opens standard output with `StandardOutputOpener`, not
 `System.Console.OpenStandardOutput()`, because the latter hides both failures that
@@ -685,7 +693,8 @@ composition, because its level and file come from the command line: after an acc
 at `--log-level none` (no file created, no byte changed), otherwise a `Curl.Output`
 `DiagnosticLogWriter` over `StandardErrorLogTarget` (the runner's standard error at each write, so
 it follows `--stderr`) or over the `--log-file`, truncated, UTF-8 without a byte order mark, and
-closed when the run ends. Every line goes through `GatedDiagnosticLog`, which takes the run's
+closed when the run ends. Off Windows the `--log-file`, new or existing, is left `0600`
+(`OwnerOnlyFile.RestrictToOwner`, ADR-1705). Every line goes through `GatedDiagnosticLog`, which takes the run's
 `WriteGate` before the writer's lock. A `--log-file` that cannot be opened prints
 `Warning: Failed to open the --log-file <path>`, even under `-s`, and the run carries on without a
 log. `Curl.Engine`'s `TransferContextFactory.DiagnosticLog` puts the log on every transfer's context. The runner

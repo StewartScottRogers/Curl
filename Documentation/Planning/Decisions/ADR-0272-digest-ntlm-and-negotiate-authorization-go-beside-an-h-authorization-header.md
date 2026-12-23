@@ -1,6 +1,6 @@
 # ADR-0272 — Digest, NTLM and Negotiate Authorization values go beside an -H Authorization header
 
-- **Status:** Accepted
+- **Status:** Accepted (Negotiate amended by ADR-1721)
 - **Date:** 2026-09-30
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-986.

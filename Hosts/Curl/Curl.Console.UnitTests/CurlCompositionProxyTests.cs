@@ -41,7 +41,7 @@ public sealed partial class CurlCompositionProxyTests
 
     private static readonly ConnectTarget Proxy = new("127.0.0.1", 18238, false);
 
-    private static readonly ConnectTarget ForwardProxy = Proxy with { PoolScheme = "http", IsForwardProxy = true };
+    private static readonly ConnectTarget ForwardProxy = Proxy with { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", IsForwardProxy = true };
 
     [TestMethod]
     public async Task RunAsync_HttpUrlWithProxyOption_ForwardsTheRequestInAbsoluteFormToTheProxy()
@@ -114,8 +114,8 @@ public sealed partial class CurlCompositionProxyTests
         Assert.AreEqual(
             "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18238\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n",
             Latin1(server.Written));
-        Diagnostics.Assert("server.Targets.Single()", Proxy with { PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
-        Assert.AreEqual(Proxy with { PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
+        Diagnostics.Assert("server.Targets.Single()", Proxy with { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
+        Assert.AreEqual(Proxy with { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
     }
 
     [TestMethod]
@@ -313,8 +313,8 @@ public sealed partial class CurlCompositionProxyTests
         Assert.AreEqual(0, run.ExitCode);
         Diagnostics.Assert("Latin1(server.Written)", ForwardedGet, Latin1(server.Written));
         Assert.AreEqual(ForwardedGet, Latin1(server.Written));
-        Diagnostics.Assert("server.Targets.Single()", new ConnectTarget("127.0.0.1", 18238, true) { PoolScheme = "http", IsForwardProxy = true }, server.Targets.Single() with { ForwardProxy = null });
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18238, true) { PoolScheme = "http", IsForwardProxy = true }, server.Targets.Single() with { ForwardProxy = null });
+        Diagnostics.Assert("server.Targets.Single()", new ConnectTarget("127.0.0.1", 18238, true) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", IsForwardProxy = true }, server.Targets.Single() with { ForwardProxy = null });
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18238, true) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", IsForwardProxy = true }, server.Targets.Single() with { ForwardProxy = null });
     }
 
     [TestMethod]
@@ -479,8 +479,8 @@ public sealed partial class CurlCompositionProxyTests
 
         await RunAsync(connector, new Dictionary<string, string>(), ["-sS", "-x", "http://proxy:3128", "http://example.com/a"]);
 
-        Diagnostics.Assert("connector.Targets.Single()", new ConnectTarget("proxy", 3128, false) { PoolScheme = "http", IsForwardProxy = true }, connector.Targets.Single() with { ForwardProxy = null });
-        Assert.AreEqual(new ConnectTarget("proxy", 3128, false) { PoolScheme = "http", IsForwardProxy = true }, connector.Targets.Single() with { ForwardProxy = null });
+        Diagnostics.Assert("connector.Targets.Single()", new ConnectTarget("proxy", 3128, false) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", IsForwardProxy = true }, connector.Targets.Single() with { ForwardProxy = null });
+        Assert.AreEqual(new ConnectTarget("proxy", 3128, false) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", IsForwardProxy = true }, connector.Targets.Single() with { ForwardProxy = null });
     }
 
     [TestMethod]

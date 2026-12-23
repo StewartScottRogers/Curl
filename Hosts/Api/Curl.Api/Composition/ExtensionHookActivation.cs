@@ -60,7 +60,8 @@ internal sealed class ExtensionHookActivation(
 
     /// <summary>
     /// The hooks the engine puts <paramref name="transfer"/> through, the transfer hooks lent its connector and listener
-    /// (ADR-1039) and its proxy choice for their own requests (<see cref="EngineExtensionTransfer.TrySelectEndpointProxy"/>, ADR-1662).
+    /// (ADR-1039), and they and the resolver hook its proxy choice for their own requests
+    /// (<see cref="EngineExtensionTransfer.TrySelectEndpointProxy"/>, ADR-1662, ADR-1701).
     /// </summary>
     /// <param name="transfer">The transfer.</param>
     /// <returns>The hooks.</returns>
@@ -73,13 +74,14 @@ internal sealed class ExtensionHookActivation(
                 StandardInput = transfer.Options.ExtensionStandardInput ?? Stream.Null,
                 StandardError = transfer.Options.ExtensionStandardError ?? TextWriter.Null,
                 EndpointProxySelector = transfer.TrySelectEndpointProxy,
-            });
+            },
+            transfer.TrySelectEndpointProxy);
 
     /// <summary>Activates the hooks for <paramref name="options"/> and drops them, so a request the composition refuses fails before its transfer starts.</summary>
     /// <param name="options">The transfer's options.</param>
     /// <exception cref="CurlException">The composition refuses the options' extension options.</exception>
     internal void RefuseWhatTheCompositionRefuses(EasyOptions options) =>
-        _ = Activated(options, null);
+        _ = Activated(options, null, EndpointProxySelection.Always(null));
 
     /// <summary>
     /// The extension option values the hooks read, as <c>Curl.Console</c>'s <c>ExtensionOptionValuesOf</c> gives an option
@@ -105,11 +107,11 @@ internal sealed class ExtensionHookActivation(
             !tls.Origin.VerifyPeer, tls.Origin.CertificateAuthorityFile, tls.Origin.CertificateAuthorityPath, (tls.Origin.SslOptions & SslOptions.NoRevoke) != 0, tls.Origin.PinnedPublicKey,
             !tls.Proxy.VerifyPeer, tls.Proxy.CertificateAuthorityFile, tls.Proxy.CertificateAuthorityPath, tls.Proxy.PinnedPublicKey);
 
-    private EngineExtensionHooks Activated(EasyOptions options, TransferHookServices? services)
+    private EngineExtensionHooks Activated(EasyOptions options, TransferHookServices? services, EndpointProxySelector selectProxy)
     {
         try
         {
-            return HooksOf(ValuesOf(options), options.Network, services);
+            return HooksOf(ValuesOf(options), options.Network, services, selectProxy);
         }
         catch (ExtensionHookConflictException conflict)
         {
@@ -121,19 +123,21 @@ internal sealed class ExtensionHookActivation(
         }
     }
 
-    private EngineExtensionHooks HooksOf(ExtensionOptionValues values, EasyNetworkOptions network, TransferHookServices? services)
+    private EngineExtensionHooks HooksOf(ExtensionOptionValues values, EasyNetworkOptions network, TransferHookServices? services, EndpointProxySelector selectProxy)
     {
         TransferHooks transferHooks = TransferHooks.ActivatedBy(values, transferActivators, services);
         ConnectionHooks connectionHooks = ConnectionHooks.ActivatedBy(values, connectionActivators);
         CurlSocketConnectionConflict.RefuseBesideCurlSocket(connectionHooks, CurlSocketOptionOf(network));
-        ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null);
         CertificateCheckHooks certificateChecks = CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators);
+        ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null).CheckedBy(certificateChecks).Through(selectProxy);
         return new EngineExtensionHooks
         {
             HandlerHooks = transferHooks.Around,
             ConnectorOver = connectionHooks.ConnectorOver,
             DatagramConnectorOver = connectionHooks.DatagramConnectorOver,
             ResolverOver = resolverHooks.ResolverOver,
+            CertificateCheckOptions = [.. certificateChecks.Hooks.SelectMany(hook => (string[])[$"--{hook.Option.Name}", values.ValueOf(hook.Option)!])],
+            ResolverRefusalNamingDatagramConnectorOver = certificateChecks.DatagramConnectorOver,
             CertificateCheckingConnectorOver = certificateChecks.ConnectorOver,
             CertificateCheckingTlsProviderOver = certificateChecks.TlsProviderOver,
         };

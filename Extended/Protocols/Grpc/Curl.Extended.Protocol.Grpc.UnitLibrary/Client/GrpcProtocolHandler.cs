@@ -1,5 +1,6 @@
 using Curl.Extended.Protocol.Grpc.Reflection;
 using Curl.Extended.Protocol.Grpc.Wire;
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Http2;
 using Curl.Protocol.Abstractions;
@@ -38,6 +39,11 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
             return await CallAsync(context).ConfigureAwait(false);

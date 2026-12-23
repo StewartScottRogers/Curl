@@ -64,6 +64,42 @@ public sealed class ManagedCurlEngineExtensionTransportTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CreateTransports_UnderACertificateCheck_JudgesTheDohConnectionsAndLimitsSessionResumption(bool isCheckActive)
+    {
+        await using ManagedCurlEngine engine = new(null);
+        RefusingConnector checking = new();
+        EasyOptions options = new() { Network = new EasyNetworkOptions { DohUrl = "https://127.0.0.1:1/dns-query" } };
+        EngineExtensionHooks hooks = isCheckActive
+            ? new EngineExtensionHooks { CertificateCheckOptions = ["--mldsa-verify", ""], CertificateCheckingConnectorOver = _ => checking }
+            : EngineExtensionHooks.None;
+
+        CurlTransports transports = ManagedCurlEngine.CreateTransports(options, engine.Shared, hooks);
+        Assert.AreEqual(isCheckActive, transports.TlsClientOptions.ResumesOnlyFtpControlSession);
+        if (isCheckActive)
+        {
+            Assert.IsEmpty(await transports.DnsResolver.ResolveAsync("hook.example", TestContext.CancellationToken));
+            Assert.IsNotEmpty(checking.Targets);
+            Assert.IsTrue(checking.Targets.TrueForAll(target => target is { Host: "127.0.0.1", Port: 1, UseTls: true }));
+        }
+    }
+
+    [TestMethod]
+    public async Task PerformAsync_TftpWithARefusalNamingDatagramConnector_ReportsTheNamedFailure()
+    {
+        RecordingDatagramConnector naming = new(CurlExitCode.CouldntResolveHost, "Could not resolve host: hook.example (DNS resolver refused: --dane: no match)");
+        await using ManagedCurlEngine engine = new(null, _ => new EngineExtensionHooks { ResolverRefusalNamingDatagramConnectorOver = _ => naming });
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = "tftp://hook.example/file" } };
+
+        CurlCode code = await easy.PerformAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(CurlCode.CouldntResolveHost, code);
+        CollectionAssert.AreEqual(new[] { ("hook.example", 69) }, naming.Opens);
+    }
+
+    [TestMethod]
     public async Task PerformAsync_WithAResolverHook_TheTransfersConnectLooksTheHostUpThroughIt()
     {
         RecordingResolver hookResolver = new();
@@ -96,6 +132,22 @@ public sealed class ManagedCurlEngineExtensionTransportTests
 
         Assert.IsNotNull(asked);
         Assert.IsNotEmpty(asked.Connector.HttpOverTlsApplicationProtocols);
+    }
+
+    /// <summary>A connector that records every target and connects none.</summary>
+    private sealed class RefusingConnector : IConnector
+    {
+        public List<ConnectTarget> Targets { get; } = [];
+
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
+        {
+            lock (Targets)
+            {
+                Targets.Add(target);
+            }
+
+            return ValueTask.FromResult(ConnectResult.Failed(CurlExitCode.PeerFailedVerification, Refused));
+        }
     }
 
     /// <summary>A resolver that records every host it is asked for and resolves none, so the connect fails with exit 6.</summary>

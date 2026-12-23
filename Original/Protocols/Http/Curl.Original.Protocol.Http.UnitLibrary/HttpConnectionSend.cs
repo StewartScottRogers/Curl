@@ -100,9 +100,12 @@ internal static class HttpConnectionSend
     }
 
     // A TLS handshake deferred to the first write (--tls-earlydata, BL-1105) fails as the
-    // connect would have; any other failed write is exit 55.
-    private static HttpTransferException SendFailed(IOException exception) =>
-        exception is DeferredTlsHandshakeFailedException handshake
-            ? new(handshake.ExitCode, handshake.Message)
-            : new(CurlExitCode.SendError, HttpTransferMessages.SendFailure(exception));
+    // connect would have, and a proxy's end of an HTTP/2 tunnel as the receive that met it,
+    // exit 56 (STD-523); any other failed write is exit 55.
+    private static HttpTransferException SendFailed(IOException exception) => exception switch
+    {
+        DeferredTlsHandshakeFailedException handshake => new(handshake.ExitCode, handshake.Message),
+        HttpProxyTunnelEndedException => HttpTransferException.OfReceiveFailure(exception),
+        _ => new(CurlExitCode.SendError, HttpTransferMessages.SendFailure(exception)),
+    };
 }

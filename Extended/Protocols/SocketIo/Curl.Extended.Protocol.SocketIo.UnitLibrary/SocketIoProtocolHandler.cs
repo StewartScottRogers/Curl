@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 
@@ -26,6 +27,11 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
             return await TransferAsync(context).ConfigureAwait(false);

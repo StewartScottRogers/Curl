@@ -203,12 +203,48 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets a value indicating whether the CONNECT that opened the connection's tunnel carried a Negotiate
+    /// value, so the proxy knows the connection by that identity and a pool hands it out only to a transfer
+    /// that may answer the proxy with Negotiate (ADR-1677); <see langword="false" /> otherwise.
+    /// </summary>
+    public bool IsProxyAuthenticatedWithNegotiate { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="IsProxyAuthenticatedWithNegotiate" /> set to
+    /// <paramref name="isProxyAuthenticatedWithNegotiate" />, every other property as it is.
+    /// </summary>
+    /// <param name="isProxyAuthenticatedWithNegotiate">Whether the CONNECT carried a Negotiate value.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithProxyAuthenticatedWithNegotiate(bool isProxyAuthenticatedWithNegotiate)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.IsProxyAuthenticatedWithNegotiate = isProxyAuthenticatedWithNegotiate;
+        return copy;
+    }
+
+    /// <summary>
     /// Gets the DER encoding of every certificate the server sent in the TLS handshake,
     /// its own certificate first and the rest in the order sent, the source of
     /// <c>%{certs}</c> and <c>%{num_certs}</c> (ADR-0054); empty for a connection without
-    /// TLS or a failed connect.
+    /// TLS, and for a failed connect except one <see cref="WithPeerCertificates" /> marked.
     /// </summary>
-    public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; private init; } = [];
+    public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; private set; } = [];
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="PeerCertificates" /> set to
+    /// <paramref name="peerCertificates" />, every other property as it is. A handshake that fails after
+    /// curl has listed the server's certificates carries them this way, so <c>%{certs}</c> still prints
+    /// them (ADR-1713).
+    /// </summary>
+    /// <param name="peerCertificates">The DER of what the server sent, its own certificate first.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithPeerCertificates(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates)
+    {
+        ArgumentNullException.ThrowIfNull(peerCertificates);
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.PeerCertificates = peerCertificates;
+        return copy;
+    }
 
     /// <summary>
     /// Gets a value indicating whether the connection was taken from a pool rather than

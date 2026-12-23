@@ -250,6 +250,9 @@ internal sealed class FtpSession(
     /// <summary>The control connection <c>AUTH</c> upgraded to TLS, which the session owns.</summary>
     private IConnection? securedControl;
 
+    /// <summary>The TLS <c>AUTH</c> put on the control connection, by this transfer or by the one that kept it.</summary>
+    private InPlaceTlsUpgrade? controlUpgrade = reused?.SecuredControl;
+
     /// <summary>Whether <c>CCC</c> cleared TLS from the control connection, which is then never kept (CGR-165).</summary>
     private bool controlCleared;
 
@@ -420,6 +423,13 @@ internal sealed class FtpSession(
         };
     }
 
+    /// <summary>
+    /// Gets what the server sent in the control connection's handshake, <c>%{certs}</c> (STD-529, ADR-1713):
+    /// the implicit TLS connect's, or <c>AUTH</c>'s; none for a plaintext or a reused control connection. A data
+    /// connection's handshake, which resumes this one's session, adds none, as curl 8.24.0's does not.
+    /// </summary>
+    internal IReadOnlyList<ReadOnlyMemory<byte>> ControlPeerCertificates { get; set; } = [];
+
     /// <summary>The report of a transfer that ended with <paramref name="result" />.</summary>
     private TransferReport EndedReport(TransferResult result)
     {
@@ -429,6 +439,7 @@ internal sealed class FtpSession(
             ResponseCode = lastReplyCode,
             FtpEntryPath = entryPath,
             PseudoHeaders = CountedPseudoHeaders(),
+            PeerCertificates = ControlPeerCertificates,
             DownloadSize = uploaded ? 0 : result.BytesTransferred,
             UploadSize = uploaded ? result.BytesTransferred : 0,
             RequestSize = uploaded ? result.BytesTransferred : 0,
@@ -505,7 +516,7 @@ internal sealed class FtpSession(
             failed = lost.Result;
         }
 
-        var report = new TransferReport { ResponseCode = lastReplyCode, FtpEntryPath = entryPath };
+        var report = new TransferReport { ResponseCode = lastReplyCode, FtpEntryPath = entryPath, PeerCertificates = ControlPeerCertificates };
         if (failed is not null)
         {
             trace.Ended(failed.ExitCode);
@@ -592,7 +603,7 @@ internal sealed class FtpSession(
         connectPhaseFinished = true;
         if (reused.SecuredControl is { } secured)
         {
-            control.SwitchTo(secured);
+            control.SwitchTo(secured.Connection);
         }
 
         control.ReadFirst(reused.UnreadBytes);
@@ -823,6 +834,7 @@ internal sealed class FtpSession(
         ConnectResult secured = await connections.TlsProvider
             .AuthenticateAsClientResumingSessionOfAsync(control.Connection, control.Connection, context.Url.IdnHost, context.Events, control.CancellationToken)
             .ConfigureAwait(false);
+        ControlPeerCertificates = secured.PeerCertificates;
         if (secured.Connection is not { } connection)
         {
             return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!);
@@ -834,6 +846,7 @@ internal sealed class FtpSession(
         }
 
         securedControl = connection;
+        controlUpgrade = new InPlaceTlsUpgrade(connection, secured.PeerCertificates);
         control.SwitchTo(connection);
         controlSecured = true;
         log.ControlSecured();
@@ -2577,7 +2590,7 @@ internal sealed class FtpSession(
     {
         if (window.Offset == 0)
         {
-            expectedSize = LimitToWindow(fileSize);
+            expectedSize = LimitToWindow(SizeToExpect(fileSize));
             return null;
         }
 
@@ -2629,6 +2642,12 @@ internal sealed class FtpSession(
         long remaining = window.Offset < 0 ? -window.Offset : size - window.Offset;
         return remaining < 0 || remaining > size ? null : remaining;
     }
+
+    /// <summary>
+    /// The bytes a download from the start expects for a <c>SIZE</c> count of <paramref name="size" />: a count of
+    /// 0 is unknown, so the data is read to its end, as curl 8.24.0 and 8.23.0 do (measured, BL-6980).
+    /// </summary>
+    private static long? SizeToExpect(long? size) => size is 0 ? null : size;
 
     private long? LimitToWindow(long? count) =>
         count is { } known && window.MaxDownload is { } max ? Math.Min(known, max) : count;
@@ -2725,8 +2744,8 @@ internal sealed class FtpSession(
         expectedSize == 0 ? AwaitEmptyDownloadAsync() : CopyDataAsync();
 
     /// <summary>
-    /// Waits for the data connection of a file <c>SIZE</c> announced as 0 bytes to send or end, and
-    /// takes none of what it sends, as curl 8.22.0 does (measured, BL-6125).
+    /// Waits for the data connection of a file the opening reply announced as <c>(0 bytes)</c> to send or end,
+    /// and takes none of what it sends, as curl 8.23.0 does (measured, BL-6980).
     /// </summary>
     private async ValueTask<TransferResult?> AwaitEmptyDownloadAsync()
     {
@@ -3333,7 +3352,7 @@ internal sealed class FtpSession(
             return false;
         }
 
-        kept.SecuredControl = ReferenceEquals(control.Connection, originalControl) ? null : control.Connection;
+        kept.SecuredControl = controlUpgrade;
 
         // The kept session owns AUTH's secured connection now, so disposing the session leaves it open.
         securedControl = null;

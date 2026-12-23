@@ -111,6 +111,11 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     private bool locationNamedNothing;
 
     /// <summary>
+    /// Whether a flush after a write failed, so bytes a write accepted may never reach the file.
+    /// </summary>
+    private bool lostWrittenBytes;
+
+    /// <summary>
     /// The file's length when it was opened, or the end of the bytes <see cref="KeepForRetry" />
     /// last kept: where <see cref="TruncateForRetry" /> cuts back to.
     /// </summary>
@@ -121,6 +126,12 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// (<see cref="LeaveForRetry" />), which <see cref="AttemptBytesWritten" /> does not count.
     /// </summary>
     private long bytesLeftByEarlierAttempts;
+
+    /// <summary>
+    /// Gets a value indicating whether this attempt wrote bytes its handler declared unrepeatable
+    /// (<see cref="UnrepeatableOutput" />, ADR-1692), so <c>--retry</c> keeps them. <see cref="KeepForRetry" /> clears it.
+    /// </summary>
+    internal bool HoldsUnrepeatableBytes { get; private set; }
 
     /// <summary>
     /// Gets the file this stream writes: the path it was created with, until
@@ -214,9 +225,28 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     }
 
     /// <inheritdoc />
-    /// <remarks>A file a failed flush has already closed is left alone; <see cref="CompleteAsync" /> reports it.</remarks>
-    public override Task FlushAsync(CancellationToken cancellationToken) =>
-        file is { CanWrite: true } open ? open.FlushAsync(cancellationToken) : Task.CompletedTask;
+    /// <remarks>
+    /// A file a failed flush has already closed is left alone; <see cref="CompleteAsync" /> reports it.
+    /// A flush that asks for confirmed delivery (<see cref="OutputDeliveryConfirmation" />, ADR-1688) instead
+    /// throws for such a file, and for one a flush after an earlier write failed on. A flush that declares the bytes
+    /// unrepeatable (<see cref="UnrepeatableOutput" />, ADR-1692) is recorded in <see cref="HoldsUnrepeatableBytes" />.
+    /// </remarks>
+    /// <exception cref="IOException">The flush failed, or confirmed delivery was asked for and bytes were lost.</exception>
+    public override Task FlushAsync(CancellationToken cancellationToken)
+    {
+        HoldsUnrepeatableBytes |= UnrepeatableOutput.IsDeclared;
+        if (file is not { } open)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (OutputDeliveryConfirmation.IsRequested && (lostWrittenBytes || !open.CanWrite))
+        {
+            return Task.FromException(new IOException($"Could not write the output file {Path}."));
+        }
+
+        return open.CanWrite ? open.FlushAsync(cancellationToken) : Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
@@ -262,7 +292,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <param name="buffer">The bytes to write.</param>
     /// <param name="cancellationToken">Cancels the write before it starts.</param>
     /// <returns>A task that has already completed.</returns>
-    private static ValueTask WriteToOpenFile(Stream open, ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    private ValueTask WriteToOpenFile(Stream open, ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
@@ -306,7 +336,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <see cref="CompleteAsync" />'s flush to report, as curl reports it at <c>fclose</c> (CGR-026).
     /// </summary>
     /// <param name="open">The open file.</param>
-    private static void FlushIgnoringFailure(Stream open)
+    private void FlushIgnoringFailure(Stream open)
     {
         try
         {
@@ -314,6 +344,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         }
         catch (IOException)
         {
+            lostWrittenBytes = true;
         }
     }
 
@@ -624,6 +655,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     {
         lengthAtAttemptStart += BytesPastAttemptStart;
         bytesLeftByEarlierAttempts = 0;
+        HoldsUnrepeatableBytes = false;
     }
 
     /// <summary>

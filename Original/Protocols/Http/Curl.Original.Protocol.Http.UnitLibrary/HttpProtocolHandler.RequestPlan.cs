@@ -72,7 +72,7 @@ public sealed partial class HttpProtocolHandler
         /// Gets the request as the authenticator is asked about it for <see cref="ForwardProxy" />,
         /// or <see langword="null" /> when there is none.
         /// </summary>
-        public HttpAuthRequest? ProxyAuthRequest { get; init; }
+        public HttpAuthRequest? ProxyAuthRequest { get; set; }
 
         /// <summary>
         /// Gets the <c>Proxy-Authorization</c> value to send, or <see langword="null" /> to
@@ -431,6 +431,15 @@ public sealed partial class HttpProtocolHandler
         /// <param name="state">The connection's Negotiate state, or <see langword="null" /> when it keeps none.</param>
         public void TakeNegotiateConnectionFrom(HttpNegotiateConnectionState? state) =>
             AuthRequest = AuthRequest with { NegotiateConnection = state };
+
+        /// <summary>
+        /// Sets <see cref="HttpAuthRequest.NegotiateConnection" /> on <see cref="ProxyAuthRequest" />, when
+        /// there is one, to <paramref name="state" />, the state of the Negotiate token this request sends the
+        /// forward proxy, so a context that fails on the proxy's answer can mark the connection closed (STD-527).
+        /// </summary>
+        /// <param name="state">The request's proxy Negotiate state, or <see langword="null" /> when it sends no token.</param>
+        public void TakeProxyNegotiateConnectionFrom(HttpNegotiateConnectionState? state) =>
+            ProxyAuthRequest = ProxyAuthRequest is { } request ? request with { NegotiateConnection = state } : null;
 
         /// <summary>
         /// Marks this retry to go out as HTTP/1.0 when <paramref name="head" />, the response it

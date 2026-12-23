@@ -200,7 +200,8 @@ internal static class ClientCertificateLoader
     /// certificate takes its key from <c>--key</c> or, without it, from the certificate file,
     /// read as <c>--key-type</c> says; an encrypted PKCS#8 PEM key is decrypted with the
     /// passphrase. A PKCS#12 file holds its own key, and <c>--key</c> and <c>--key-type</c>
-    /// are not read.
+    /// are not read. The other certificates of a PEM or PKCS#12 file are kept with it, in a
+    /// <see cref="ClientCertificateWithChain" /> (STD-518).
     /// </summary>
     /// <param name="path">The certificate file, as split from the <c>--cert</c> value.</param>
     /// <param name="passphrase">The <c>--pass</c> or <c>--cert</c> passphrase, or <see langword="null" />.</param>
@@ -267,7 +268,7 @@ internal static class ClientCertificateLoader
 
     private static (string? CertificatePem, ConnectResult? Failure) BlobPemCertificate(byte[] certificate)
     {
-        var (certificatePem, openSslError) = FirstCertificatePem(Encoding.UTF8.GetString(certificate));
+        var (certificatePem, openSslError) = CertificateChainPem(Encoding.UTF8.GetString(certificate));
         return certificatePem is null
             ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(MemoryBlobName, openSslError!)))
             : (certificatePem, null);
@@ -306,7 +307,7 @@ internal static class ClientCertificateLoader
 
     private static (string? CertificatePem, ConnectResult? Failure) ReadPemCertificate(string path)
     {
-        var (certificatePem, openSslError) = ReadFirstCertificatePem(path);
+        var (certificatePem, openSslError) = ReadCertificateChainPem(path);
         return certificatePem is null
             ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(path, openSslError!)))
             : (certificatePem, null);
@@ -409,7 +410,8 @@ internal static class ClientCertificateLoader
 
         try
         {
-            return (X509CertificateLoader.LoadPkcs12(contents, passphrase, Pkcs12KeyStorage), null);
+            var certificate = X509CertificateLoader.LoadPkcs12(contents, passphrase, Pkcs12KeyStorage);
+            return (WithFurtherCertificates(certificate, FurtherPkcs12Certificates(contents, passphrase, certificate)), null);
         }
         catch (CryptographicException)
         {
@@ -417,9 +419,43 @@ internal static class ClientCertificateLoader
         }
     }
 
+    // The certificates of a PKCS#12 file beside the client's own. .NET lists the file's last one
+    // first, the order curl's OpenSSL build sends them in (measured with curl 8.24.0, ADR-1676).
+    private static byte[][] FurtherPkcs12Certificates(byte[] contents, string? passphrase, X509Certificate2 clientCertificate)
+    {
+        var certificates = X509CertificateLoader.LoadPkcs12Collection(contents, passphrase);
+        byte[][] further = [.. certificates.Select(certificate => certificate.RawData).Where(der => !der.AsSpan().SequenceEqual(clientCertificate.RawDataMemory.Span))];
+        SslStreamTlsProvider.DisposeAll(certificates);
+        return further;
+    }
+
+    // The certificates after the first of a PEM text.
+    private static byte[][] FurtherPemCertificates(string certificatePem)
+    {
+        var certificates = new X509Certificate2Collection();
+        certificates.ImportFromPem(certificatePem);
+        byte[][] further = [.. certificates.Skip(1).Select(certificate => certificate.RawData)];
+        SslStreamTlsProvider.DisposeAll(certificates);
+        return further;
+    }
+
+    // The certificate carrying those sent after it; one that stands alone is returned as it is.
+    private static X509Certificate2 WithFurtherCertificates(X509Certificate2 certificate, byte[][] furtherCertificates)
+    {
+        if (furtherCertificates.Length == 0)
+        {
+            return certificate;
+        }
+
+        using (certificate)
+        {
+            return new ClientCertificateWithChain(certificate, furtherCertificates);
+        }
+    }
+
     // A missing file is OpenSSL's "No such file or directory"; a directory, an unreadable
     // file or one with no PEM certificate in it, its "no start line".
-    private static (string? CertificatePem, string? OpenSslError) ReadFirstCertificatePem(string path)
+    private static (string? CertificatePem, string? OpenSslError) ReadCertificateChainPem(string path)
     {
         string text;
         try
@@ -435,10 +471,12 @@ internal static class ClientCertificateLoader
             text = string.Empty;
         }
 
-        return FirstCertificatePem(text);
+        return CertificateChainPem(text);
     }
 
-    private static (string? CertificatePem, string? OpenSslError) FirstCertificatePem(string text)
+    // Every certificate of the file, the client's own first, as OpenSSL's
+    // SSL_CTX_use_certificate_chain_file reads it (STD-518).
+    private static (string? CertificatePem, string? OpenSslError) CertificateChainPem(string text)
     {
         var certificates = new X509Certificate2Collection();
         try
@@ -455,7 +493,7 @@ internal static class ClientCertificateLoader
             return (null, TlsFailureMessages.OpenSslNoStartLine);
         }
 
-        return (certificates[0].ExportCertificatePem(), null);
+        return (certificates.ExportCertificatePems(), null);
     }
 
     // GetCertContentType throws for bytes that are no certificate format at all.
@@ -481,13 +519,13 @@ internal static class ClientCertificateLoader
         {
             var privateKeyInfo = isDer ? key : PemPrivateKeyInfo(Encoding.UTF8.GetString(key), passphrase);
             var signingKey = HandBuiltPrivateKeyReader.Read(privateKeyInfo, keyAlgorithm!, certificate.PublicKey.EncodedKeyValue.RawData);
-            return new HandBuiltKeyCertificate(certificate, signingKey);
+            return new HandBuiltKeyCertificate(certificate, FurtherPemCertificates(certificatePem), signingKey);
         }
 
         using var withKey = isDer
             ? CombineWithDerKey(certificatePem, key)
             : CombineWithKey(certificatePem, Encoding.UTF8.GetString(key), passphrase);
-        return Reimport(withKey);
+        return WithFurtherCertificates(Reimport(withKey), FurtherPemCertificates(certificatePem));
     }
 
     // The first PKCS#8 block in the file: an unencrypted one, or with a passphrase an

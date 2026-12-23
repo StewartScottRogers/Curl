@@ -9,10 +9,10 @@ namespace Curl.Networking;
 /// Each row of ADR-0140's table is one condition here. Only the rows whose options reach
 /// <see cref="TlsClientOptions" /> are present; the option tasks that carry the others
 /// add a condition each; <c>--no-sessionid</c>'s and <c>--ssl-allow-beast</c>'s are ADR-0151's (BL-713):
-/// <c>SslStream</c> can neither stop the system's session cache nor the TLS 1.0 CBC split; <c>--cert-status</c>'s row is ADR-0191's and <c>--curves</c> and
+/// <c>SslStream</c> can neither stop the system's session cache nor the TLS 1.0 CBC split, and so the certificate checks' row is ADR-1690's (BL-7069); <c>--cert-status</c>'s row is ADR-0191's and <c>--curves</c> and
 /// <c>--sigalgs</c>' is ADR-0151's (BL-709), and <c>--ssl-sessions</c>' is ADR-0319's (BL-710):
 /// <c>SslStream</c> can neither export nor import a session, and <c>--ech</c>'s is ADR-0327's (BL-711): <c>SslStream</c> offers no
-/// Encrypted Client Hello, and <c>--tls-earlydata</c>'s is BL-1105's: <c>SslStream</c> sends no 0-RTT early data, and a TLS 1.0 or 1.1 minimum's is ADR-0360's (BL-1143): an operating-system stack may refuse those versions, and <c>SSLKEYLOGFILE</c>'s is BL-2327's: <c>SslStream</c> cannot log its secrets, and the OpenSSL build's traced handshake messages' is ADR-0985's (BL-4010): <c>SslStream</c> shows none of them, and a verified OpenSSL-build connection with a client certificate's is BL-6880's: <c>SslStream</c> on Linux sends the certificate before it judges the server's chain. QUIC is not routed here: it has no
+/// Encrypted Client Hello, and <c>--tls-earlydata</c>'s is BL-1105's: <c>SslStream</c> sends no 0-RTT early data, and a TLS 1.0 or 1.1 minimum's is ADR-0360's (BL-1143): an operating-system stack may refuse those versions, and <c>SSLKEYLOGFILE</c>'s is BL-2327's: <c>SslStream</c> cannot log its secrets, and the OpenSSL build's traced handshake messages' is ADR-0985's (BL-4010): <c>SslStream</c> shows none of them, and an OpenSSL-build connection with a client certificate's is BL-6880's and BL-6974's: <c>SslStream</c> on Linux sends the certificate before it judges the server's chain, and without the intermediates its file held. QUIC is not routed here: it has no
 /// <c>SslStream</c> route at all.
 /// </remarks>
 public static class TlsClientRouting
@@ -27,6 +27,7 @@ public static class TlsClientRouting
         (options => options.SslSessionsFile is not null, "--ssl-sessions imports and exports sessions"),
         (options => EchModes.Of(options) != EchMode.Off, "--ech offers Encrypted Client Hello"),
         (options => options.NoSessionId, "--no-sessionid turns off the session cache"),
+        (options => options.ResumesOnlyFtpControlSession, "a certificate check lets no session but an FTP control connection's be resumed"),
         (AllowsBeastOnTls10, "--ssl-allow-beast with a TLS 1.0 minimum turns off the CBC split"),
         (options => options.AllowEarlyData, "--tls-earlydata sends 0-RTT early data"),
         (LetsVersionsReachBelowTls12, "--tlsv1.0 or --tlsv1.1 lets the versions reach below TLS 1.2"),
@@ -76,18 +77,19 @@ public static class TlsClientRouting
 
     private static string? OpenSslBuildRow(TlsClientOptions options, bool matchesSchannelBuild) =>
         TracesHandshakeMessagesInOpenSslBuild(options, matchesSchannelBuild) ? HandshakeMessageTraceReason
-        : SendsClientCertificateAfterVerifyingInOpenSslBuild(options, matchesSchannelBuild) ? ClientCertificateAfterVerificationReason
+        : SendsClientCertificateInOpenSslBuild(options, matchesSchannelBuild) ? ClientCertificateReason
         : null;
 
-    private const string ClientCertificateAfterVerificationReason =
-        "the OpenSSL build refuses an unverified server before it sends the client certificate, which SslStream does not";
+    private const string ClientCertificateReason =
+        "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not";
 
     // The client-certificate row (STD-471, BL-6880): curl 8.24.0's OpenSSL build verifies the server's chain inside the
     // handshake and refuses a chain that fails with an alert, before it sends a client certificate. SslStream on Linux
     // judges the chain only once the handshake is over, having sent the certificate to a server it then refuses, so a
-    // verified connection that carries a client certificate runs on the hand-built client, which refuses the chain first.
-    private static bool SendsClientCertificateAfterVerifyingInOpenSslBuild(TlsClientOptions options, bool matchesSchannelBuild) =>
-        !matchesSchannelBuild && !options.Insecure && (options.ClientCertificate is not null || options.ClientCertificateBlob is not null);
+    // connection that carries a client certificate runs on the hand-built client, which refuses the chain first. Under -k
+    // too: SslStream sends the client's own certificate without the others its file held (STD-518, BL-6974, ADR-1676).
+    private static bool SendsClientCertificateInOpenSslBuild(TlsClientOptions options, bool matchesSchannelBuild) =>
+        !matchesSchannelBuild && (options.ClientCertificate is not null || options.ClientCertificateBlob is not null);
 
     private static string? SchannelAlgorithmListRow(TlsClientOptions options, bool matchesSchannelBuild) =>
         matchesSchannelBuild && options.Ciphers is not null ? SchannelAlgorithmListReason : null;

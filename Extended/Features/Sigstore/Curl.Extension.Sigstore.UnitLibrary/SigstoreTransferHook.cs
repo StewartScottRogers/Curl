@@ -19,12 +19,12 @@ internal sealed class SigstoreTransferHook(SigstoreExpectation expectation) : IT
     {
         if (expectation.BundlePath is not { } bundlePath)
         {
-            return TransferResult.Failure(CurlExitCode.FailedInit, $"{CompanionsGiven()} needs --sigstore-bundle");
+            return TransferResult.Failure(CurlExitCode.FailedInit, $"{expectation.CompanionsGiven} needs --sigstore-bundle");
         }
 
-        if (expectation.Identity is not { } identity || expectation.RootPath is not { } rootPath)
+        if (!expectation.IsComplete)
         {
-            return TransferResult.Failure(CurlExitCode.FailedInit, "--sigstore-bundle needs --sigstore-identity and --sigstore-root");
+            return TransferResult.Failure(CurlExitCode.FailedInit, SigstoreExpectation.BundleNeedsCompanions);
         }
 
         if (await ReadBundleAsync(bundlePath, context.CancellationToken) is not { } bundle)
@@ -32,16 +32,22 @@ internal sealed class SigstoreTransferHook(SigstoreExpectation expectation) : IT
             return TransferResult.Failure(CurlExitCode.ReadError, $"--sigstore-bundle: {bundlePath} is not a readable Sigstore bundle");
         }
 
+        if (await ReadTrustedRootAsync(context.CancellationToken) is not { } trustedRoot)
+        {
+            return TransferResult.Failure(CurlExitCode.ReadError, $"--sigstore-trusted-root: {expectation.TrustedRootPath} is not a readable Sigstore trusted root");
+        }
+
+        if (expectation.RootPath is not { } rootPath)
+        {
+            return await VerifiedTransferAsync(context, next, bundle, trustedRoot);
+        }
+
         return ReadRoots(rootPath) is { Count: > 0 } roots
-            ? await VerifiedTransferAsync(context, next, bundle, roots, identity)
+            ? await VerifiedTransferAsync(context, next, bundle, trustedRoot with { CertificateAuthorities = [new(roots, ValidityPeriod.Always)] })
             : TransferResult.Failure(CurlExitCode.ReadError, $"--sigstore-root: {rootPath} holds no readable PEM certificate");
     }
 
-    private string CompanionsGiven() =>
-        string.Join(", ", new[] { (expectation.Identity, "--sigstore-identity"), (expectation.RootPath, "--sigstore-root"), (expectation.Issuer, "--sigstore-issuer") }
-            .Where(option => option.Item1 is not null).Select(option => option.Item2));
-
-    private async Task<TransferResult> VerifiedTransferAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next, SigstoreBundle bundle, X509Certificate2Collection roots, string identity)
+    private async Task<TransferResult> VerifiedTransferAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next, SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot)
     {
         using MemoryStream body = new();
         var result = await next(context.WithOutputs(body, context.HeaderOutput, context.DumpHeaderOutput));
@@ -50,7 +56,7 @@ internal sealed class SigstoreTransferHook(SigstoreExpectation expectation) : IT
             return result;
         }
 
-        if (SigstoreVerification.FailureOf(body.GetBuffer().AsSpan(0, (int)body.Length), bundle, roots, identity, expectation.Issuer) is { } failure)
+        if (SigstoreVerification.FailureOf(body.GetBuffer().AsSpan(0, (int)body.Length), bundle, trustedRoot, expectation.Identity!, expectation.Issuer) is { } failure)
         {
             return TransferResult.Failure(CurlExitCode.PeerFailedVerification, $"--sigstore-bundle: {failure}", result.BytesTransferred);
         }
@@ -70,11 +76,24 @@ internal sealed class SigstoreTransferHook(SigstoreExpectation expectation) : IT
     private static bool IsRedirect(TransferResult result) =>
         result.Report is { ResponseCode: >= 300 and < 400, RedirectUrl: not null };
 
-    private async Task<SigstoreBundle?> ReadBundleAsync(string bundlePath, CancellationToken cancellationToken)
+    private static async Task<SigstoreBundle?> ReadBundleAsync(string bundlePath, CancellationToken cancellationToken) =>
+        await ReadFileAsync(bundlePath, cancellationToken) is { } json ? SigstoreBundle.Parse(json) : null;
+
+    private async Task<SigstoreTrustedRoot?> ReadTrustedRootAsync(CancellationToken cancellationToken)
+    {
+        if (expectation.TrustedRootPath is not { } path)
+        {
+            return SigstoreTrustedRoot.PublicRekorOnly;
+        }
+
+        return await ReadFileAsync(path, cancellationToken) is { } json ? SigstoreTrustedRoot.Parse(json) : null;
+    }
+
+    private static async Task<byte[]?> ReadFileAsync(string path, CancellationToken cancellationToken)
     {
         try
         {
-            return SigstoreBundle.Parse(await File.ReadAllBytesAsync(bundlePath, cancellationToken));
+            return await File.ReadAllBytesAsync(path, cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {

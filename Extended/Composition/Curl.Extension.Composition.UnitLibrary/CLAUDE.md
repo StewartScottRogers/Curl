@@ -41,7 +41,7 @@ Namespace `Curl.Extension.Composition`.
   file. `CurlComposition.ExtensionCertificateCheckHooksOf` passes them to `CertificateCheckHooks.ActivatedBy` for each
   option group and hands the engine its `ConnectorOver` and `TlsProviderOver` as `extensionCertificateConnector` and
   `extensionTlsProvider`, or `null` for both without a hook; every activated check runs, and the first refusal fails
-  the transfer with exit 60. FTPS data connections are not checked yet (ADR-1016).
+  the transfer with exit 60. The connector lent to the transfer and scheme hooks is checked too (ADR-1682). FTPS data connections are not checked yet (ADR-1016).
 - `ExtensionArgumentExpanderCatalogue.Entries` holds each extension's `IArgumentExpander`, one line each, also
   `merge=union` and a shared list file. `CurlCommandRunner.RunAsync` hands them to `ArgumentExpansion.Expand`, which
   replaces each expander's option and value with the expander's curl arguments before the command line is parsed,

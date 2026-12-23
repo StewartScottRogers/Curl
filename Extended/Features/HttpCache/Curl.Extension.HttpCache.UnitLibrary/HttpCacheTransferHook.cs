@@ -4,7 +4,7 @@ namespace Curl.Extension.HttpCache;
 
 /// <summary>
 /// The <c>--cache-dir</c> transfer hook (ADR-1069), a private cache (RFC 9111 §1). A cacheable GET whose
-/// stored response is fresh (§4.2) is answered from the directory without contacting the origin. Otherwise
+/// stored response is fresh (§4.2), and no older than the request's <c>max-age</c> (§5.2.1.1), is answered from the directory without contacting the origin. Otherwise
 /// the request goes out, conditional on the stored response's validators when there is one (§4.3.1); a 304
 /// that selects it (§4.3.3) updates it (§4.3.4) and the stored response is written in the 304's place; any
 /// other response is written as received and stored when §3 allows and it has no <c>Vary</c> (§4.1).
@@ -84,9 +84,22 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
     private static bool IsSameOrigin(Uri target, Uri other) =>
         other.GetLeftPart(UriPartial.Authority) == target.GetLeftPart(UriPartial.Authority);
 
-    private static bool IsFreshFor(StoredResponse stored, IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TimeProvider timeProvider) =>
-        !CacheControlDirectives.Parse(requestHeaders).Has("no-cache")
-        && new FreshnessCalculator(timeProvider, isSharedCache: false).Evaluate(stored) == CacheEntryUsability.Fresh;
+    private static bool IsFreshFor(StoredResponse stored, IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TimeProvider timeProvider)
+    {
+        var directives = CacheControlDirectives.Parse(requestHeaders);
+        var freshness = new FreshnessCalculator(timeProvider, isSharedCache: false);
+        return !directives.Has("no-cache")
+            && freshness.Evaluate(stored) == CacheEntryUsability.Fresh
+            && !IsOlderThanAsked(directives, freshness, stored);
+    }
+
+    /// <summary>
+    /// Whether the request's <c>max-age</c> refuses the stored response's age (RFC 9111 §5.2.1.1); <c>max-age=0</c>
+    /// refuses every age, so it always revalidates.
+    /// </summary>
+    private static bool IsOlderThanAsked(CacheControlDirectives directives, FreshnessCalculator freshness, StoredResponse stored) =>
+        directives.TryGetDeltaSeconds("max-age", out var maxAge)
+        && (maxAge == TimeSpan.Zero || freshness.CurrentAge(stored) > maxAge);
 
     private static TransferResult Answered(StoredResponse stored, (long BodyLength, long HeadLength) written, ITransferContext context) =>
         TransferResult.Success(written.BodyLength) with
@@ -103,9 +116,14 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
             },
         };
 
-    private static bool SelectsStored(StoredResponse stored, TransferResult result) =>
+    private static bool SelectsStored(CacheLookup lookup, TransferResult result) =>
         result is { IsSuccess: true, Report: { ResponseCode: NotModified } report }
-        && CacheValidation.SelectsStoredResponse(stored, report.ResponseHeaders);
+        && CacheValidation.SelectsStoredResponse(lookup.Stored!, report.ResponseHeaders, HasOwnCondition(lookup.RequestHeaders));
+
+    /// <summary>Whether the request carries a condition a 304 could be answering, apart from the ones the cache adds.</summary>
+    private static bool HasOwnCondition(IReadOnlyList<KeyValuePair<string, string>> requestHeaders) =>
+        HttpHeaderValues.FindFirst(requestHeaders, "If-None-Match") is not null
+        || HttpHeaderValues.FindFirst(requestHeaders, "If-Modified-Since") is not null;
 
     private static bool IsStorable(IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TransferResult result) =>
         result is { IsSuccess: true, Report: { } report }
@@ -120,7 +138,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         var requestTime = context.TimeProvider.GetUtcNow();
         var result = await next(ConditionalOn(lookup.Stored, context).WithOutputs(body, headers, context.DumpHeaderOutput is null ? null : dumpedHeaders));
         var received = new ReceivedResponse(result, headers.ToArray(), body.ToArray(), requestTime, context.TimeProvider.GetUtcNow());
-        if (lookup.Stored is not null && SelectsStored(lookup.Stored, result))
+        if (lookup.Stored is not null && SelectsStored(lookup, result))
         {
             return await AnswerWithUpdatedAsync(lookup, received, context);
         }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -12,14 +11,21 @@ namespace Curl.Extension.Sigstore;
 /// <param name="DigestAlgorithm">The <c>messageSignature.messageDigest.algorithm</c>, such as <c>SHA2_256</c>.</param>
 /// <param name="Digest">The <c>messageSignature.messageDigest.digest</c> bytes.</param>
 /// <param name="Signature">The <c>messageSignature.signature</c> bytes.</param>
-/// <param name="IntegratedTime">The first transparency log entry's <c>integratedTime</c>: when Rekor logged the signature.</param>
-internal sealed record SigstoreBundle(byte[] Certificate, string DigestAlgorithm, byte[] Digest, byte[] Signature, DateTimeOffset IntegratedTime)
+/// <param name="LogEntries">The <c>verificationMaterial.tlogEntries</c>, none of them verified.</param>
+/// <param name="TimestampResponses">The DER RFC 3161 responses of <c>verificationMaterial.timestampVerificationData.rfc3161Timestamps</c>, none of them verified.</param>
+internal sealed record SigstoreBundle(
+    byte[] Certificate,
+    string DigestAlgorithm,
+    byte[] Digest,
+    byte[] Signature,
+    IReadOnlyList<TransparencyLogEntry> LogEntries,
+    IReadOnlyList<byte[]> TimestampResponses)
 {
     private const string MediaTypePrefix = "application/vnd.dev.sigstore.bundle";
 
     /// <summary>Reads a bundle.</summary>
     /// <param name="json">The bundle's JSON bytes.</param>
-    /// <returns>The bundle, or <see langword="null" /> when it is not a Sigstore bundle holding a message signature, a certificate and a transparency log entry.</returns>
+    /// <returns>The bundle, or <see langword="null" /> when it is not a Sigstore bundle holding a message signature, a certificate and at least one transparency log entry or RFC 3161 timestamp.</returns>
     public static SigstoreBundle? Parse(ReadOnlyMemory<byte> json)
     {
         try
@@ -34,12 +40,14 @@ internal sealed record SigstoreBundle(byte[] Certificate, string DigestAlgorithm
             var material = root.GetProperty("verificationMaterial");
             var signature = root.GetProperty("messageSignature");
             var digest = signature.GetProperty("messageDigest");
-            return new SigstoreBundle(
+            SigstoreBundle bundle = new(
                 CertificateOf(material),
                 digest.GetProperty("algorithm").GetString() ?? string.Empty,
                 digest.GetProperty("digest").GetBytesFromBase64(),
                 signature.GetProperty("signature").GetBytesFromBase64(),
-                DateTimeOffset.FromUnixTimeSeconds(Int64Of(material.GetProperty("tlogEntries").EnumerateArray().First().GetProperty("integratedTime"))));
+                [.. Proto3Json.ItemsOf(material, "tlogEntries").Select(LogEntryOf)],
+                TimestampResponsesOf(material));
+            return bundle.LogEntries.Count + bundle.TimestampResponses.Count > 0 ? bundle : null;
         }
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or OverflowException or ArgumentException)
         {
@@ -59,9 +67,16 @@ internal sealed record SigstoreBundle(byte[] Certificate, string DigestAlgorithm
             : material.GetProperty("x509CertificateChain").GetProperty("certificates").EnumerateArray().First())
         .GetProperty("rawBytes").GetBytesFromBase64();
 
-    // proto3 JSON writes an int64 as a string; a JSON number is accepted too.
-    private static long Int64Of(JsonElement element) =>
-        element.ValueKind == JsonValueKind.String
-            ? long.Parse(element.GetString()!, NumberStyles.None, CultureInfo.InvariantCulture)
-            : element.GetInt64();
+    private static TransparencyLogEntry LogEntryOf(JsonElement entry) =>
+        new(
+            Proto3Json.BytesOf(Proto3Json.MemberOf(entry, "logId"), "keyId"),
+            Proto3Json.Int64Of(entry, "logIndex"),
+            DateTimeOffset.FromUnixTimeSeconds(Proto3Json.Int64Of(entry, "integratedTime")),
+            Proto3Json.BytesOf(entry, "canonicalizedBody"),
+            Proto3Json.BytesOf(Proto3Json.MemberOf(entry, "inclusionPromise"), "signedEntryTimestamp"));
+
+    private static IReadOnlyList<byte[]> TimestampResponsesOf(JsonElement material) =>
+        Proto3Json.MemberOf(material, "timestampVerificationData") is { } timestamps
+            ? [.. Proto3Json.ItemsOf(timestamps, "rfc3161Timestamps").Select(timestamp => timestamp.GetProperty("signedTimestamp").GetBytesFromBase64())]
+            : [];
 }

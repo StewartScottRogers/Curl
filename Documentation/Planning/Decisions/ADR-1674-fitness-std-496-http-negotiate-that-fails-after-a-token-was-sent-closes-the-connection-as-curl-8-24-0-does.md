@@ -55,6 +55,6 @@ The platform switch is the `wordsFailuresAsSspi` flag the authenticator already 
 Windows branch are each pinned on every host (`NegotiateHttpAuthenticatorConnectionClosureTests` and the
 `HttpProtocolHandlerTests.NegotiatePersistence` cases). Not done here: the upstream case test4702 (a successful
 context whose 401 must not leave a connection reusable by a transfer without credentials) is curl 8.24.0 tying a
-connection to the credentials it authenticated (`conn->creds`), a connection-matching change of its own; and
+connection to the credentials it authenticated (`conn->creds`), a connection-matching change of its own, made since in ADR-1677 (test4702 still fails: curl also closes that connection); and
 `Negotiate re-authentication failed, closing connection`, which `Curl_output_negotiate` writes when a new context
 fails after a no-persistent-authentication cleanup.

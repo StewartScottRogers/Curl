@@ -142,6 +142,30 @@ public interface IConnection : IAsyncDisposable
     HttpNegotiateConnectionState? NegotiateState => null;
 
     /// <summary>
+    /// Notes that a request about to go out carries an NTLM or Negotiate value for the origin, which
+    /// authenticates the connection rather than the request: from now on it carries only requests of
+    /// <paramref name="identity" /> (STD-520, ADR-1677).
+    /// </summary>
+    /// <remarks>
+    /// Only a pooled connection, which outlives a transfer, keeps it; every other implementation ignores
+    /// it, which is what the default does.
+    /// </remarks>
+    /// <param name="identity">Who the request acts as.</param>
+    /// <param name="scheme"><see cref="HttpAuthSchemes.Negotiate" /> or <see cref="HttpAuthSchemes.Ntlm" />.</param>
+    void MarkAuthenticatedAs(HttpRequestIdentity identity, HttpAuthSchemes scheme)
+    {
+    }
+
+    /// <summary>
+    /// Notes that a request about to go out carries a Negotiate value for the forward proxy the connection
+    /// goes to: from now on it carries only requests that may answer the proxy with Negotiate (ADR-1677).
+    /// The default ignores it, as <see cref="MarkAuthenticatedAs" />'s does.
+    /// </summary>
+    void MarkProxyAuthenticatedWithNegotiate()
+    {
+    }
+
+    /// <summary>
     /// Shuts TLS down on this connection and hands back the plaintext connection it ran over,
     /// as FTP's <c>CCC</c> clears the control connection (BL-636, ADR-0280).
     /// </summary>

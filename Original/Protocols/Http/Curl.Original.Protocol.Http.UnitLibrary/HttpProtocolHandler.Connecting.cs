@@ -92,7 +92,7 @@ public sealed partial class HttpProtocolHandler
             return CountedOnIfResent(retry, resentAfterConnectionDied);
         }
 
-        (string? first, HttpTransferException? failure) = await CreateFirstAuthorizationAsync(retry.AuthRequest, CancellationToken.None).ConfigureAwait(false);
+        (string? first, HttpTransferException? failure) = await CreateFirstAuthorizationAsync(retry.AuthRequest, retry.Options, CancellationToken.None).ConfigureAwait(false);
         return failure is null ? retry.WithHandshakeRestarted(first) : CountedOnIfResent(retry, resentAfterConnectionDied);
     }
 
@@ -264,6 +264,7 @@ public sealed partial class HttpProtocolHandler
             ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored,
             Timings = new TransferTimings(plan.Started, connect.Timings, null, null, null, failed),
             ConnectionCount = ReachedAPeer(connect) ? 1 : 0,
+            PeerCertificates = connect.PeerCertificates,
         };
     }
 

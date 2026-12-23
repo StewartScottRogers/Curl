@@ -11,6 +11,17 @@ public sealed class OtlpHttpClientSpanTests
     private static readonly DateTimeOffset Start = DateTimeOffset.UnixEpoch.AddSeconds(1);
 
     [TestMethod]
+    public void For_CredentialQueryValues_AreRedactedInUrlFullAndTheStatusMessage_Adr1689()
+    {
+        var result = TransferResult.Failure(CurlExitCode.CouldntConnect, "no answer for http://h/x?private_token=SECRET1 in time");
+
+        var span = OtlpHttpClientSpan.For(Sent, Context("http://h/x?access%5Ftoken=SECRET2;pwd=SECRET3"), result, Start, Start);
+
+        Assert.AreEqual(OtlpAttribute.String("url.full", "http://h/x?access%5Ftoken=REDACTED"), span.Attributes[1]);
+        Assert.AreEqual("no answer for http://h/x?private_token=REDACTED in time", span.StatusMessage);
+    }
+
+    [TestMethod]
     public void For_ASuccessfulTransfer_GivesAClientSpanWithTheHttpAttributes_SemanticConventionsHttpClientSpan()
     {
         var result = TransferResult.Success(5) with { Report = new TransferReport { Method = "POST", ResponseCode = 201 } };

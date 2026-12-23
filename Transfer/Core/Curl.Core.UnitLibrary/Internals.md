@@ -28,6 +28,10 @@ and run in the fast suite, so the coverage gate measures every line of it.
 It is also the `IFileTimeSetter` `Curl.Console` stamps an `-o` file's last-write time
 through under `-R`; a time it cannot set comes back as `false`, never as an exception.
 
+`FileSystem\OwnerOnlyFile.RestrictToOwner` sets an open output that receives credentials to `0600` off
+Windows (ADR-1705): regular files only, and a refusal (another user's file) leaves the file as it is.
+`--har`, `--csharp`, `--powershell` and `--log-file` call it after opening and before writing.
+
 `ProtocolDispatcher` hands a transfer to the `IProtocolHandler` registered for its URL's
 scheme (case-insensitive) and returns exit 1, `Protocol "<scheme>" not supported`, when
 none is, or `Protocol "<scheme>" is disabled` when `--proto` excludes it; either refusal is
@@ -128,6 +132,12 @@ fill without reading it again, and an encoded `Reader` part (`EncodedReadStream.
 callback once per fill: a fill it stops with nothing yet given starts again, as `Curl_mime_read` loops on
 `STOP_FILLING`, and `Base64DataEncoding` encodes each complete 3-byte group at once (upstream test667 and test668,
 BL-2630).
+
+`BuildMailMessageAsync` builds the MIME mail message `smtp` and `imap` URLs upload instead (BL-1988). Its header
+block is `MultipartMailMessageHeaders`: `Content-Type` is the first `-H "Content-Type:..."` value, even an empty
+one, or `multipart/mixed`, always with the boundary; `Mime-Version: 1.0` is written only when no `-H` header names
+`Mime-Version` followed by `:` or `;`; then the `-H` headers as given, every `Content-Type:` left out. A message
+typed `multipart/form-data` gives its parts a `form-data` disposition (curl 8.24.0, BL-6981).
 
 `Globbing\UrlGlob` is curl 8.21.0's URL globbing (ADR-0032): `TryParse` reads `{a,b}` sets
 and `[1-10]`, `[01-10]`, `[a-z:2]` ranges as `tool_urlglob.c` does, failing with exit 3 and

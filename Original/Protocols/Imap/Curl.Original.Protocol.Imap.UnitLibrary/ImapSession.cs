@@ -506,6 +506,8 @@ internal sealed class ImapSession(
         ConnectResult secured = await tlsProvider
             .AuthenticateAsClientAsync(channel.Connection, context.Url.IdnHost, context.Events, channel.CancellationToken)
             .ConfigureAwait(false);
+        // A refused certificate's failure lists what the server sent too (STD-529, ADR-1713).
+        UpgradePeerCertificates = secured.PeerCertificates;
         if (secured.Connection is not { } connection)
         {
             return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!) with { IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
@@ -517,7 +519,6 @@ internal sealed class ImapSession(
         }
 
         UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
-        UpgradePeerCertificates = secured.PeerCertificates;
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;

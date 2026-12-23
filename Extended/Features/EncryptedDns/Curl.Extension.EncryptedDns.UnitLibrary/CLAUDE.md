@@ -9,8 +9,8 @@ RFC 7858 and RFC 9250, not against curl.
   and `--dns-over-quic <host[:port]>` (port 853 by default, read by the internal `EncryptedDnsServerAddress`), each
   with its own resolver hook activator in `Curl.Extension.Composition`'s `ExtensionResolverHookCatalogue`
   (ADR-1012). `DnsOverTlsResolverHook` verifies the server certificate with the transfer's `--cacert`, `--capath`, `-k` and `--ssl-no-revoke` (`ExtensionOptionValues.TlsTrust`, as `--doh-url` does; no `--dns-over-tls` override exists) and builds the DoT resolver over `Curl.Networking.UnitLibrary`'s `TcpConnector`
-  and `SslStreamTlsProvider`; `DnsOverQuicResolverHook` builds the DoQ resolver over `UdpDatagramConnector`, its
-  certificate judged by `TlsProviderCertificateVerifier` through `ITlsProvider.VerifyServerCertificateChain`. Both
+  and `SslStreamTlsProvider`, or under the group's certificate checks, which then judge the server, `HandBuiltTlsProvider` without session resumption (ADR-1703); `DnsOverQuicResolverHook` builds the DoQ resolver over `UdpDatagramConnector`, its
+  certificate judged by `TlsProviderCertificateVerifier` as curl's TLS does and then by the group's certificate checks (ADR-1695). Both
   resolve the server's own name with curl's resolver.
 
 - `Wire/`: `DnsQueryEncoder` writes an A or AAAA query (`DnsRecordType`) as RFC 1035 section 4.1 lays it out
@@ -25,7 +25,7 @@ RFC 7858 and RFC 9250, not against curl.
   the two-octet length prefix, and reads two answers matched by ID, returning AAAA addresses then A. A name that
   cannot be encoded, a failed connect or handshake, or a server that closes inside a message gives no addresses,
   which a connector reports as exit 6.
-- `DnsOverQuic/` (ADR-1029): `DnsOverQuicResolver` takes an `IDatagramConnector`, an `IServerCertificateVerifier`,
+- `DnsOverQuic/` (ADR-1029): `DnsOverQuicResolver` takes an `IDatagramConnector`, an `ITlsProvider`,
   a `DnsOverQuicServer` (port 853 by default, an optional TLS server name) and a `TimeProvider`, and runs
   `Curl.Quic.UnitLibrary`'s client offering only the ALPN token `doq` (RFC 9250 section 4.1.1). It sends the AAAA
   and the A query each on its own client bidirectional stream with Message ID 0, the two-octet length prefix and

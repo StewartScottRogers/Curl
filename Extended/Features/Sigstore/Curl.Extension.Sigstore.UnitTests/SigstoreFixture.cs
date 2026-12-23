@@ -8,7 +8,8 @@ namespace Curl.Extension.Sigstore.UnitTests;
 /// <summary>
 /// A stand-in Fulcio: a self-signed CA, and signing certificates it issues as Fulcio's certificate specification
 /// describes them (an e-mail or URI subject alternative name, the issuer extensions, the code-signing usage, ten
-/// minutes of validity), with Sigstore bundles over an artifact signed by their keys.
+/// minutes of validity), with Sigstore bundles over an artifact signed by their keys and logged by a stand-in Rekor v1
+/// log, whose key signs each entry's timestamp.
 /// </summary>
 internal sealed class SigstoreFixture : IDisposable
 {
@@ -20,6 +21,8 @@ internal sealed class SigstoreFixture : IDisposable
 
     private readonly ECDsa rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
 
+    private readonly ECDsa logKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
     public SigstoreFixture()
     {
         CertificateRequest request = new("CN=sigstore-test-root", rootKey, HashAlgorithmName.SHA256);
@@ -29,6 +32,36 @@ internal sealed class SigstoreFixture : IDisposable
     }
 
     public X509Certificate2 Root { get; }
+
+    public byte[] LogPublicKey => logKey.ExportSubjectPublicKeyInfo();
+
+    public byte[] LogId => SHA256.HashData(LogPublicKey);
+
+    /// <summary>Gets a trusted root holding this Fulcio and this log, and no timestamp authority.</summary>
+    public SigstoreTrustedRoot TrustedRoot => new([new([Root], ValidityPeriod.Always)], [new(LogId, LogPublicKey, ValidityPeriod.Always)], []);
+
+    /// <summary>Writes <see cref="TrustedRoot" /> as <c>trusted_root.json</c>.</summary>
+    public string TrustedRootJson => $$"""
+        {
+          "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
+          "tlogs": [ { "publicKey": { "rawBytes": "{{Convert.ToBase64String(LogPublicKey)}}", "validFor": { "start": "2021-01-12T11:53:27.000Z" } }, "logId": { "keyId": "{{Convert.ToBase64String(LogId)}}" } } ],
+          "certificateAuthorities": [ { "certChain": { "certificates": [ { "rawBytes": "{{Convert.ToBase64String(Root.RawData)}}" } ] }, "validFor": { "start": "2021-01-12T11:53:27.000Z" } } ]
+        }
+        """;
+
+    /// <summary>Signs an entry timestamp as Rekor v1 does.</summary>
+    public byte[] SignEntryTimestamp(byte[] body, string integratedTime, string logIndex)
+    {
+        var canonicalJson = $"{{\"body\":\"{Convert.ToBase64String(body)}\",\"integratedTime\":{integratedTime},\"logID\":\"{Convert.ToHexString(LogId).ToLowerInvariant()}\",\"logIndex\":{logIndex}}}";
+        return logKey.SignData(Encoding.ASCII.GetBytes(canonicalJson), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+    }
+
+    /// <summary>Writes the body Rekor stores for a signature: a <c>hashedrekord</c> 0.0.1 entry.</summary>
+    public static byte[] HashedRekord(X509Certificate2 certificate, byte[] artifact, byte[] signature)
+    {
+        var pem = Convert.ToBase64String(Encoding.ASCII.GetBytes(certificate.ExportCertificatePem() + "\n"));
+        return Encoding.ASCII.GetBytes($$$$$"""{"apiVersion":"0.0.1","kind":"hashedrekord","spec":{"data":{"hash":{"algorithm":"sha256","value":"{{{{{Convert.ToHexString(SHA256.HashData(artifact)).ToLowerInvariant()}}}}}"}},"signature":{"content":"{{{{{Convert.ToBase64String(signature)}}}}}","publicKey":{"content":"{{{{{pem}}}}}"}}}}""");
+    }
 
     public static string RootPem(params X509Certificate2[] certificates) =>
         string.Concat(certificates.Select(certificate => certificate.ExportCertificatePem() + "\n"));
@@ -68,9 +101,11 @@ internal sealed class SigstoreFixture : IDisposable
         return request.Create(Root.SubjectName, X509SignatureGenerator.CreateForECDsa(rootKey), IssuedAt, IssuedAt.AddMinutes(10), [1, 2, 3, 4]);
     }
 
-    /// <summary>Writes a v0.3 bundle (or a v0.2 one with an <c>x509CertificateChain</c>) as cosign does.</summary>
-    public static string Bundle(X509Certificate2 certificate, byte[] artifact, byte[] signature, string mediaVersion = "v0.3", string algorithm = "SHA2_256", string integratedTime = "\"1790856300\"")
+    /// <summary>Writes a v0.3 bundle (or an older one with an <c>x509CertificateChain</c>) as cosign does, its log entry signed by this log.</summary>
+    public string Bundle(X509Certificate2 certificate, byte[] artifact, byte[] signature, string mediaVersion = "v0.3", string algorithm = "SHA2_256", string integratedTime = "\"1790856300\"")
     {
+        var body = HashedRekord(certificate, artifact, signature);
+        var signedEntryTimestamp = SignEntryTimestamp(body, integratedTime.Trim('"'), "1");
         var raw = Convert.ToBase64String(certificate.RawData);
         var material = mediaVersion == "v0.3"
             ? $"\"certificate\": {{ \"rawBytes\": \"{raw}\" }}"
@@ -80,7 +115,10 @@ internal sealed class SigstoreFixture : IDisposable
               "mediaType": "application/vnd.dev.sigstore.bundle.{{mediaVersion}}+json",
               "verificationMaterial": {
                 {{material}},
-                "tlogEntries": [ { "logIndex": "1", "integratedTime": {{integratedTime}} } ]
+                "tlogEntries": [ {
+                  "logIndex": "1", "logId": { "keyId": "{{Convert.ToBase64String(LogId)}}" }, "integratedTime": {{integratedTime}},
+                  "inclusionPromise": { "signedEntryTimestamp": "{{Convert.ToBase64String(signedEntryTimestamp)}}" }, "canonicalizedBody": "{{Convert.ToBase64String(body)}}"
+                } ]
               },
               "messageSignature": {
                 "messageDigest": { "algorithm": "{{algorithm}}", "digest": "{{Convert.ToBase64String(SHA256.HashData(artifact))}}" },
@@ -97,5 +135,6 @@ internal sealed class SigstoreFixture : IDisposable
     {
         Root.Dispose();
         rootKey.Dispose();
+        logKey.Dispose();
     }
 }

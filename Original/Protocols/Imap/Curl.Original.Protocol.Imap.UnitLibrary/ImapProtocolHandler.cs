@@ -284,7 +284,12 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
         }
 
-        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
+        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage)
+        {
+            IsConnectionRefused = connected.IsConnectionRefused,
+            // A refused certificate's chain is still %{certs} (STD-529, ADR-1713).
+            Report = connected.PeerCertificates.Count > 0 ? new TransferReport { PeerCertificates = connected.PeerCertificates } : null,
+        };
     }
 
     /// <summary>
@@ -365,6 +370,6 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             timings = timings with { FirstByteReceived = timings.RequestReady };
         }
 
-        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.PeerCertificates } };
+        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.IsReused ? [] : connected.PeerCertificates } };
     }
 }

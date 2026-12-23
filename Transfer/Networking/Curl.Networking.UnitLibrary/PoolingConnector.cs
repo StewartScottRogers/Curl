@@ -109,7 +109,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// <param name="innerConnector">Opens a connection when the cache has none for the key.</param>
     /// <returns>The connector.</returns>
     public PoolingConnector Over(IConnector innerConnector) =>
-        new(innerConnector, _cache, _configuration, _connectTo) { WaitsForMultiplexing = WaitsForMultiplexing, PlainTcpMayMultiplex = PlainTcpMayMultiplex, MaximumConnectionLifetime = MaximumConnectionLifetime, FreshConnect = FreshConnect, ForbidReuse = ForbidReuse, ReusableHttpVersions = ReusableHttpVersions };
+        new(innerConnector, _cache, _configuration, _connectTo) { WaitsForMultiplexing = WaitsForMultiplexing, PlainTcpMayMultiplex = PlainTcpMayMultiplex, MaximumConnectionLifetime = MaximumConnectionLifetime, FreshConnect = FreshConnect, ForbidReuse = ForbidReuse, ReusableHttpVersions = ReusableHttpVersions, ProxyAuthSchemes = ProxyAuthSchemes };
 
     /// <summary>
     /// Gets the HTTP versions a pooled TCP connection may speak for this connector's <c>http</c> and
@@ -138,6 +138,13 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// returning it to the pool, and let no other transfer share it meanwhile: curl's <c>CURLOPT_FORBID_REUSE</c> (BL-3326).
     /// </summary>
     public bool ForbidReuse { get; init; }
+
+    /// <summary>
+    /// Gets the schemes this connector's transfers may answer their proxy with, as <c>--proxy-negotiate</c> and
+    /// <c>--proxy-anyauth</c> pick them: a connection Negotiate authenticated to its proxy is handed out only when
+    /// they include <see cref="HttpAuthSchemes.Negotiate" /> (ADR-1677). <see cref="HttpAuthSchemes.Basic" />, libcurl's default, unless set.
+    /// </summary>
+    public HttpAuthSchemes ProxyAuthSchemes { get; init; } = HttpAuthSchemes.Basic;
 
     /// <summary>
     /// Gets the longest since it was opened that a connection may be reused by this connector's
@@ -425,12 +432,16 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         connect.ApplicationProtocol == "h2"
             || (!target.IsForwardProxy && target.Proxy is null && (PlainTcpMayMultiplex || connect.ApplicationProtocol is not null || connect.PeerCertificates.Count > 0));
 
-    private bool CanCarry(PoolEntry entry, ConnectionPoolKey key) =>
+    private bool CanCarry(PoolEntry entry, ConnectionPoolKey key, ConnectTarget target) =>
         key.Equals(entry.Key)
-            && (key.IsQuic || key.Scheme is not ("http" or "https") || ReusableHttpVersions.HasFlag(entry.HttpVersionSpoken));
+            && entry.ServesIdentityOf(target, ProxyAuthSchemes)
+            && MayReuseVersionOf(entry, key);
 
-    private int? ConcurrentTransferLimitOf(PoolEntry entry, ConnectionPoolKey key) =>
-        CanCarry(entry, key) && IsShareable(entry) && IsConcurrentTransferLimitSettled(entry)
+    private bool MayReuseVersionOf(PoolEntry entry, ConnectionPoolKey key) =>
+        key.IsQuic || key.Scheme is not ("http" or "https") || ReusableHttpVersions.HasFlag(entry.HttpVersionSpoken);
+
+    private int? ConcurrentTransferLimitOf(PoolEntry entry, ConnectionPoolKey key, ConnectTarget target) =>
+        CanCarry(entry, key, target) && IsShareable(entry) && IsConcurrentTransferLimitSettled(entry)
             ? entry.Session?.ConcurrentTransferLimit
             : null;
 
@@ -440,7 +451,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     private static bool IsConcurrentTransferLimitSettled(PoolEntry entry) =>
         entry.Session?.ConcurrentTransferLimitSettled.IsCompleted != false;
 
-    private async ValueTask<PoolEntry?> ShareAsync(ConnectionPoolKey? key, ITransferEvents events, CancellationToken cancellationToken)
+    private async ValueTask<PoolEntry?> ShareAsync(ConnectionPoolKey? key, ConnectTarget target, CancellationToken cancellationToken)
     {
         if (key is null)
         {
@@ -450,9 +461,9 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         MultiplexingNegotiation? released = null;
         while (true)
         {
-            var (shared, fullLeaseCount, negotiation) = FindShareable(key);
+            var (shared, fullLeaseCount, negotiation) = FindShareable(key, target);
             released?.ReleaseNext();
-            ReportFullLeases(fullLeaseCount, events);
+            ReportFullLeases(fullLeaseCount, target.Events);
 
             if (shared is not null || negotiation is null)
             {
@@ -472,14 +483,14 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         }
     }
 
-    private (PoolEntry? Shared, int? FullLeaseCount, MultiplexingNegotiation? Negotiation) FindShareable(ConnectionPoolKey key)
+    private (PoolEntry? Shared, int? FullLeaseCount, MultiplexingNegotiation? Negotiation) FindShareable(ConnectionPoolKey key, ConnectTarget target)
     {
         lock (_cache.Gate)
         {
             int? fullLeaseCount = null;
             foreach (var entry in _cache.Leased)
             {
-                var limit = ConcurrentTransferLimitOf(entry, key);
+                var limit = ConcurrentTransferLimitOf(entry, key, target);
                 if (limit > entry.LeaseCount)
                 {
                     entry.LeaseCount++;
@@ -548,18 +559,18 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         negotiation.Decide();
     }
 
-    private async ValueTask<PoolEntry?> TakeIdleAsync(ConnectionPoolKey? key, ITransferEvents events)
+    private async ValueTask<PoolEntry?> TakeIdleAsync(ConnectionPoolKey? key, ConnectTarget target)
     {
         if (key is null)
         {
             return null;
         }
 
-        var match = await TakeMatchAsync(key);
-        while (match is not null && (IsTooOld(match, events) || (!IsRtspKey(key) && IsFoundDead(match, events))))
+        var match = await TakeMatchAsync(key, target);
+        while (match is not null && (IsTooOld(match, target.Events) || (!IsRtspKey(key) && IsFoundDead(match, target.Events))))
         {
             await match.CloseAsync();
-            match = await TakeMatchAsync(key);
+            match = await TakeMatchAsync(key, target);
         }
 
         return match;
@@ -603,7 +614,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     private static bool HoldsStrayInput(PoolEntry match) =>
         match.HttpVersionSpoken == ReusableHttpVersions.Http1 && match.Connection.HasInputPending;
 
-    private async ValueTask<PoolEntry?> TakeMatchAsync(ConnectionPoolKey key)
+    private async ValueTask<PoolEntry?> TakeMatchAsync(ConnectionPoolKey key, ConnectTarget target)
     {
         List<PoolEntry> expired;
         PoolEntry? match;
@@ -611,7 +622,8 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         lock (_cache.Gate)
         {
             expired = RemoveExpired();
-            match = _cache.Idle.Find(entry => CanCarry(entry, key));
+            match = _cache.Idle.Find(entry => entry.IsAuthenticated && CanCarry(entry, key, target))
+                ?? _cache.Idle.Find(entry => CanCarry(entry, key, target));
 
             if (match is not null)
             {
@@ -639,7 +651,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             return await OpenAsync(target, key, openAsync, isQuic, cancellationToken);
         }
 
-        var shared = await ShareAsync(key, target.Events, cancellationToken);
+        var shared = await ShareAsync(key, target, cancellationToken);
         if (shared is not null)
         {
             new NetworkDiagnosticLog(target.DiagnosticLog).PoolShare(target, shared.ConnectionNumber);
@@ -647,7 +659,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             return Reuse(target, shared);
         }
 
-        var idle = await TakeIdleAsync(key, target.Events);
+        var idle = await TakeIdleAsync(key, target);
         new NetworkDiagnosticLog(target.DiagnosticLog).PoolDecision(target, idle?.ConnectionNumber);
 
         return idle is null
@@ -692,6 +704,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             connect.MappedHost,
             connect.MappedPort)
         {
+            IsProxyAuthenticatedWithNegotiate = IsProxyAuthenticatedWithNegotiate(target, connect, isQuic),
             Session = isQuic ? connect.Connection as IConnectionSession : null,
             Owner = _cache.OpeningOwner,
             OpenedAsHttp2 = OpensAsHttp2(target, connect),
@@ -723,6 +736,12 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             lastSocketError: connect.LastSocketError)
             .WithReconnectCount(connect.ReconnectCount);
     }
+
+    // A QUIC session's result does not say what its CONNECT-UDP was answered with, so one opened through a proxy
+    // that Negotiate may have answered counts as authenticated: at worst another transfer opens its own (ADR-1677).
+    private bool IsProxyAuthenticatedWithNegotiate(ConnectTarget target, ConnectResult connect, bool isQuic) =>
+        connect.IsProxyAuthenticatedWithNegotiate
+            || (isQuic && target.Proxy is not null && (ProxyAuthSchemes & HttpAuthSchemes.Negotiate) != 0);
 
     // Prior knowledge says HTTP/2 only of a cleartext connection straight to the origin: curl ignores it for a
     // forwarding proxy, and TLS settles its version with ALPN. Any other connection is HTTP/2 once its session says so.

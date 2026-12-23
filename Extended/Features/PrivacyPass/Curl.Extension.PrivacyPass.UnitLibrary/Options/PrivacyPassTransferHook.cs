@@ -13,7 +13,8 @@ namespace Curl.Extension.PrivacyPass.Options;
 /// </summary>
 /// <remarks>
 /// The first response is held back, so the 401 that is answered never reaches the output; any other first response,
-/// including a 401 with no challenge this extension can answer, is written out as curl received it.
+/// including a 401 with no challenge this extension can answer, is written out as curl received it. The issuer's requests go
+/// through the proxy chosen for each one's own URL, as curl chooses one (ADR-1662, ADR-1691).
 /// </remarks>
 /// <param name="issuerUrl">The issuer's request URL or origin (discovered through its directory, RFC 9578 §4), or <see langword="null"/> when <c>--privacy-pass</c>'s value is not an absolute URL.</param>
 /// <param name="randomBytes">Gives cryptographically random octets.</param>
@@ -55,7 +56,7 @@ internal sealed class PrivacyPassTransferHook(Uri? issuerUrl, Func<int, byte[]> 
 
         try
         {
-            var client = new PrivacyPassHttpClient(services.Connector);
+            var client = new PrivacyPassHttpClient(services.Connector) { SelectProxy = services.EndpointProxySelectorFor(context), NoProxy = context.NoProxy };
             var requestUrl = await IssuerRequestUrlAsync(client, issuerUrl, challenge, context.CancellationToken);
             var issuance = new PrivacyPassIssuance(client, requestUrl, randomBytes);
             var authorization = await issuance.RedeemAsync(challenge, context.CancellationToken);

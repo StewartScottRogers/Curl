@@ -140,7 +140,7 @@ public sealed partial class HttpProtocolHandler
         }
         else if (HttpNegotiateInfoLines.IsNegotiateChallenge(plan.AuthRequest, statusLine, header))
         {
-            ReadNegotiateChallenge(plan.Context.Events, state, header.Value);
+            ReadNegotiateChallenge(plan.Context.Events, state, HttpNegotiateConnectionState.NegotiateTokenIn(header.Value)!);
         }
     }
 
@@ -162,9 +162,9 @@ public sealed partial class HttpProtocolHandler
     /// curl 8.24.0's <c>http_auth_nego_fail</c> does (<see cref="HttpNegotiateConnectionState.FailAfterTokenSent" />); otherwise the
     /// challenge is <see cref="HttpNegotiateStage.Received" />, noting whether it carried a token.
     /// </summary>
-    private static void ReadNegotiateChallenge(ITransferEvents events, HttpNegotiateConnectionState state, string challenge)
+    private static void ReadNegotiateChallenge(ITransferEvents events, HttpNegotiateConnectionState state, string token)
     {
-        bool carriesToken = challenge[NegotiateScheme.Length..].Trim().Length > 0;
+        bool carriesToken = token.Length > 0;
         if (!carriesToken && state.Stage == HttpNegotiateStage.Succeeded)
         {
             events.ReportInfo(NegotiateAuthRestartedLine);

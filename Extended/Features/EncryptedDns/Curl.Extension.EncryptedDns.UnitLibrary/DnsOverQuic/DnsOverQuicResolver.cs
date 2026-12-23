@@ -16,10 +16,10 @@ namespace Curl.Extension.EncryptedDns.DnsOverQuic;
 /// connection with DOQ_PROTOCOL_ERROR; otherwise it closes with DOQ_NO_ERROR (sections 4.3 and 4.5).
 /// </summary>
 /// <param name="connector">Opens the UDP datagram channel to the server.</param>
-/// <param name="verifier">Checks the certificate chain the server presents.</param>
+/// <param name="tlsProvider">Judges the certificate chain the server presents, and puts it to the option group's certificate checks when it carries them (ADR-1695).</param>
 /// <param name="server">The server to ask.</param>
 /// <param name="timeProvider">Times the QUIC handshake, loss recovery and idle timeout.</param>
-public sealed class DnsOverQuicResolver(IDatagramConnector connector, IServerCertificateVerifier verifier, DnsOverQuicServer server, TimeProvider timeProvider) : IDnsResolver
+public sealed class DnsOverQuicResolver(IDatagramConnector connector, ITlsProvider tlsProvider, DnsOverQuicServer server, TimeProvider timeProvider) : IDnsResolver
 {
     /// <summary>The ALPN token RFC 9250 section 4.1.1 assigns to DNS over QUIC.</summary>
     public const string ApplicationProtocol = "doq";
@@ -46,7 +46,7 @@ public sealed class DnsOverQuicResolver(IDatagramConnector connector, IServerCer
     /// <param name="cancellationToken">Cancels the lookup.</param>
     /// <returns>
     /// The AAAA answer's addresses, then the A answer's; none when the name cannot be encoded, the channel or
-    /// handshake fails, the connection fails, or an answer breaks the protocol.
+    /// handshake fails, a certificate check refuses the server, the connection fails, or an answer breaks the protocol.
     /// </returns>
     public async ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken)
     {
@@ -98,6 +98,7 @@ public sealed class DnsOverQuicResolver(IDatagramConnector connector, IServerCer
             return [];
         }
 
+        TlsProviderCertificateVerifier verifier = new(tlsProvider, server.AuthenticationName);
         QuicClientConnectionState state = new(CreateQuicSettings(server), SystemTlsRandomSource.Instance, verifier, timeProvider);
         if (!await HandshakeSucceedsAsync(state, channel, cancellationToken).ConfigureAwait(false))
         {
@@ -109,7 +110,9 @@ public sealed class DnsOverQuicResolver(IDatagramConnector connector, IServerCer
         await using QuicConnection connection = new(state, channel, timeProvider);
         try
         {
-            return await ExchangeAsync(connection, queries, cancellationToken).ConfigureAwait(false);
+            return await verifier.RefusalOfChecksAsync(server.Port, cancellationToken).ConfigureAwait(false) is null
+                ? await ExchangeAsync(connection, queries, cancellationToken).ConfigureAwait(false)
+                : [];
         }
         catch (IOException)
         {

@@ -349,7 +349,7 @@ W, search (exit 0, stdout `DN: dc=example\n\tou: x\n\n`):
   `* schannel: using IP address, SNI is not supported by OS.`, Established, vendor, URL,
   `* LDAP local: trying to establish encrypted connection`; WinLDAP's own TLS then refuses the
   recorder's self-signed certificate (`-k` does not reach it), exit 38 `bind via ldap_win_bind
-  Server Down`.
+  Server Down`. (No longer Curl's rule: `-k` reaches this handshake, ADR-0992 and ADR-1675.)
 - W, URL line: `LDAP://a:b@127.0.0.1:18389?x??bogus#frag` is written
   `ldap://a:b@127.0.0.1:18389/?x??bogus#frag`; `ldap://LocalHost:389/%41?x??bogus` as typed.
 

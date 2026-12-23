@@ -5,6 +5,7 @@
 - Task: BL-6880 (fitness finding STD-471); supersedes, for a chain that fails verification, the post-handshake
   refusal of BL-6710 (STD-401, STD-449) and the in-handshake trace lines of ADR-0371
 - Decided by Claude under Stewart's delegation.
+- Amended by: ADR-1676 (BL-6974): the client-certificate row below holds under `-k` too.
 
 ## Context
 

@@ -249,7 +249,7 @@ internal static class HttpProxyTunnel
 
     // The text curl reports for a failed read of the reply, or null when the failure is neither
     // a socket error nor a TLS end without close_notify (BL-5092: that is exit 56, not 2).
-    private static string? ReadFailureText(IOException failure) =>
+    internal static string? ReadFailureText(IOException failure) =>
         failure is MissingCloseNotifyException ? failure.Message : CurlSocketErrorText.ReceiveFailure(failure);
 
     // The reply once the byte just added ends it, or null while more is to be read; a line

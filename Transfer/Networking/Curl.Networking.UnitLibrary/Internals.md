@@ -9,7 +9,10 @@ production implementations of the transport contracts in
 `Curl.Protocol.Abstractions.UnitLibrary` (ADR-0005). It references that project,
 `Curl.Tls.UnitLibrary`, the hand-built TLS client (ADR-0120, ADR-0140), `Curl.Quic.UnitLibrary`,
 the hand-built QUIC client (ADR-0180), `Curl.Http2.UnitLibrary`, whose `Http2Connection` carries the CONNECT stream of
-an h2 HTTPS proxy tunnel (`Http2ProxyTunnelConnection`), and `Curl.Kerberos.UnitLibrary`, whose KDC transport and SRV lookup it implements, and nothing
+an h2 HTTPS proxy tunnel (`Http2ProxyTunnelConnection`; a proxy that resets, refuses or closes that stream fails the connect with
+exit 56 or 7, or an open tunnel's reads and writes with `HttpProxyTunnelEndedException`, ADR-1686; a read and a write may run at
+the same time: both wait on the tunnel's one receive of the next frame, a write for window and a read for data, and
+`Http2TunnelFrameConnection` queues what is sent so that no receive waits for a send, ADR-1710), and `Curl.Kerberos.UnitLibrary`, whose KDC transport and SRV lookup it implements, and nothing
 else: `KerberosKdcSocketTransport` moves a KDC's UDP datagram through an `IDatagramConnector`
 (one-second reply wait) and its TCP stream through an `IConnector` (the stream owns and
 disposes the connection, `ConnectionStream`'s `ownsConnection`), and `KerberosDnsSrvLookup`
@@ -25,8 +28,8 @@ anchor that cannot be loaded included, is an `IOException`, so the sender tries 
 Per ADR-0140 and ADR-0162 (BL-708) there are two TLS providers, and `TlsClientRouting.Choose`
 picks one from a `TlsClientOptions` as one pure function: `HandBuiltTlsProvider` when a row of
 ADR-0140's table holds (today a `MaximumVersion` of TLS 1.0 or 1.1, `RequireCertificateStatus`
-for `--cert-status` by ADR-0191, and `Curves` or `SignatureAlgorithms` by ADR-0151, and `SslSessionsFile` for `--ssl-sessions` by ADR-0319, whose `TlsSessionCache` the hand-built provider offers and keeps TLS 1.3 sessions in, and `Ech` (any mode `EchModes.Of` does not read as `Off`) for `--ech` by ADR-0327, where `EchOffer` decides the TLS 1.3 hello's GREASE or ECH configuration (the `ecl:` list, else the host's HTTPS record through `IEchConfigListLookup`, which `DohDnsResolver` implements), `hard` without a usable one is exit 35 and a rejected offer exit 101 (per ADR-0359, BL-1107, measured with curl 8.21.0 on OpenSSL 4.0.0: `pn:` or `ecl:` without a mode is `hard`, a usable list below TLS 1.3 is exit 35 with OpenSSL's `no protocols available`, and per ADR-0461 (BL-1950) a usable list makes the hello TLS 1.3 alone, so a TLS 1.2 ServerHello is exit 35 with OpenSSL's `unsupported protocol`, `EchOffer.InfoLines` are curl's `ECH:` setup lines written before the hello, and exit 101 writes `EchRetryConfigsText.Rejected`'s lines, the server's `retry_configs` in base64 and `for <inner> from <outer>, 424 -106` or `ECH: no retry_configs (rv = 1)`, and OpenSSL's `ech required` text; GREASE a server answers with `retry_configs` puts `got retry-configs` in the result and `EchRetryConfigsText.Grease`'s lines in `TlsHandshakeEvent.EchRetryConfigLines`, BL-1171), and `NoSessionId` for `--no-sessionid` and `AllowBeast` with a TLS 1.0 minimum for `--ssl-allow-beast` by ADR-0330 (BL-713): the hand-built provider offers and keeps the run's `TlsSessionCache` sessions by default, `--ssl-sessions` or not, none under `NoSessionId`, and `AllowBeast` turns off the TLS 1.0 CBC empty fragment (`InsertsEmptyFragment`), and `AllowEarlyData` for `--tls-earlydata` by ADR-0337 (BL-1105): on a resumed TLS 1.3 session allowing early data with an offered ALPN protocol the provider returns an `EarlyDataTlsConnection`, whose first write runs the handshake carrying it as 0-RTT early data, a failure thrown as `DeferredTlsHandshakeFailedException`; each option task
-adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSSL build's `SSLKEYLOGFILE`, is ADR-0518's row (BL-2327): the provider hands `Curl.Tls`'s TLS 1.2 and TLS 1.3 settings one `NssKeyLogFile`, which appends each `CLIENT_RANDOM` line and each TLS 1.3 traffic secret line (BL-2339) and skips a file it cannot write; a verified OpenSSL-build connection with a client certificate (`ClientCertificate` or `ClientCertificateBlob`, not `-k`) is ADR-1661's row (BL-6880), because `SslStream` on Linux sends the certificate before it judges the server's chain), `SslStreamTlsProvider` otherwise. Per
+for `--cert-status` by ADR-0191, and `Curves` or `SignatureAlgorithms` by ADR-0151, and `SslSessionsFile` for `--ssl-sessions` by ADR-0319, whose `TlsSessionCache` the hand-built provider offers and keeps TLS 1.3 sessions in, and `Ech` (any mode `EchModes.Of` does not read as `Off`) for `--ech` by ADR-0327, where `EchOffer` decides the TLS 1.3 hello's GREASE or ECH configuration (the `ecl:` list, else the host's HTTPS record through `IEchConfigListLookup`, which `DohDnsResolver` implements), `hard` without a usable one is exit 35 and a rejected offer exit 101 (per ADR-0359, BL-1107, measured with curl 8.21.0 on OpenSSL 4.0.0: `pn:` or `ecl:` without a mode is `hard`, a usable list below TLS 1.3 is exit 35 with OpenSSL's `no protocols available`, and per ADR-0461 (BL-1950) a usable list makes the hello TLS 1.3 alone, so a TLS 1.2 ServerHello is exit 35 with OpenSSL's `unsupported protocol`, `EchOffer.InfoLines` are curl's `ECH:` setup lines written before the hello, and exit 101 writes `EchRetryConfigsText.Rejected`'s lines, the server's `retry_configs` in base64 and `for <inner> from <outer>, 424 -106` or `ECH: no retry_configs (rv = 1)`, and OpenSSL's `ech required` text; GREASE a server answers with `retry_configs` puts `got retry-configs` in the result and `EchRetryConfigsText.Grease`'s lines in `TlsHandshakeEvent.EchRetryConfigLines`, BL-1171), and `NoSessionId` for `--no-sessionid` and `AllowBeast` with a TLS 1.0 minimum for `--ssl-allow-beast` by ADR-0330 (BL-713): the hand-built provider offers and keeps the run's `TlsSessionCache` sessions by default, `--ssl-sessions` or not, none under `NoSessionId`, only an FTP control connection's to its own data connections under `ResumesOnlyFtpControlSession` (a certificate check of an extension is active, ADR-1690), and `AllowBeast` turns off the TLS 1.0 CBC empty fragment (`InsertsEmptyFragment`), and `AllowEarlyData` for `--tls-earlydata` by ADR-0337 (BL-1105): on a resumed TLS 1.3 session allowing early data with an offered ALPN protocol the provider returns an `EarlyDataTlsConnection`, whose first write runs the handshake carrying it as 0-RTT early data, a failure thrown as `DeferredTlsHandshakeFailedException`; each option task
+adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSSL build's `SSLKEYLOGFILE`, is ADR-0518's row (BL-2327): the provider hands `Curl.Tls`'s TLS 1.2 and TLS 1.3 settings one `NssKeyLogFile`, which appends each `CLIENT_RANDOM` line and each TLS 1.3 traffic secret line (BL-2339) and skips a file it cannot write; an OpenSSL-build connection with a client certificate (`ClientCertificate` or `ClientCertificateBlob`) is ADR-1661's row (BL-6880), which ADR-1676 widened to `-k` (BL-6974), because `SslStream` on Linux sends the certificate before it judges the server's chain, and without the intermediates its file held), `SslStreamTlsProvider` otherwise. Per
 ADR-0284 (BL-709) `CurvesAndSignatureAlgorithms.Apply` reads `--curves` through `OpenSslGroupList`
 and `--sigalgs` through `OpenSslSignatureAlgorithmList` (OpenSSL 3.5's syntax on every platform)
 and swaps the result into the profile's `supported_groups`, `key_share` and `signature_algorithms` in the OpenSSL build; the Schannel build ignores both, as curl 8.22.0 Schannel does (ADR-0874, BL-3305);
@@ -64,6 +67,12 @@ inside the handshake, as curl 8.24.0's `SSL_VERIFY_PEER` does: `Judge` words its
 `AlertRefusingChainInHandshake`, so the `-v` trace holds the sent alert in place of its record header
 (`HoldAlertRefusingChainInHandshake`, `HoldSentAlertInPlaceOfItsRecordHeader`) and the
 failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends.
+Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's
+level 2 or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; HTTP/3 always runs at 2):
+`CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the
+server's key, ahead of every other fault, and reported under `-k` too), 67 (an issuer's key) or 68 (a signature below
+the trust anchor's), ahead of dates, names, name constraints and `--crlfile` lists but after an untrusted chain, a wrong purpose and a
+non-CA issuer.
 Every chain build this project makes
 itself goes through `CertificateChainBuild`: .NET on Linux throws for OpenSSL's error 1 (a name
 constraint that does not decode), which it answers as a refused, empty chain whose verify result is
@@ -141,7 +150,8 @@ server authentication, the first copy of a certificate winning, the `--cacert` f
 without `--cacert`, a rejected `--capath` certificate that is the root of a system store chain built without fault is not refused. With `--cert` (`TlsClientOptions.ClientCertificate`, split into
 file and passphrase by `ClientCertificateArgument` as curl splits it) it presents a client
 certificate that `ClientCertificateLoader` loads: PKCS#12 in the Schannel build, PEM with
-`--key` (`TlsClientOptions.PrivateKey`) in the OpenSSL build. Per ADR-0066 the Schannel build
+`--key` (`TlsClientOptions.PrivateKey`) in the OpenSSL build, where the other certificates of a PEM or
+PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). Per ADR-0066 the Schannel build
 first reads the value as a store path (`CurrentUser\MY\<thumbprint>`, parsed by
 `ClientCertificateStorePath`) and finds the certificate in the store `IClientCertificateStore`
 opens (`SystemClientCertificateStore`, through `X509Store`, in production; a fake in tests). A certificate that does not
@@ -150,7 +160,7 @@ it. `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
 the hand-written OpenSSL-name table in OpenSSL's `ALL` order, `--ciphers` expanded as an OpenSSL
-cipher string by `OpenSslCipherString` (ADR-0817), and a list left with no suite is exit 59. On
+cipher string by `OpenSslCipherString` (ADR-0817; its `@SECLEVEL=` cuts no suite), and a list left with no suite is exit 59. On
 Windows `CipherSuitesPolicy` cannot be constructed, so there the OpenSSL build (reached
 only from tests) reports exit 59 instead of throwing. The provider builds the policy through
 `ICipherSuitesPolicyFactory` (`CipherSuitesPolicyFactory.ForThisPlatform` in production, whose
@@ -172,7 +182,7 @@ and below a TLS 1.3 ceiling the Schannel build's hello is in a record of the cei
 (`ClientHelloProfile.Tls12RecordVersionIsTheCeiling`), OpenSSL's in a TLS 1.0 one.
 The messages for its exit 35, exit 43, exit 58, exit 59, exit 60 and exit 77 live in
 `TlsFailureMessages` and nowhere else; the `More details here` block after an exit 60 is
-the console's to print. Only `RevocationListDownload` constructs an `HttpClient`, to fetch a certificate revocation list from a CRL distribution point (ADR-1294) or an OCSP response. Below a non-self-signed `--cacert` or `--proxy-cacert` anchor each certificate is asked about by OCSP first (`ServerCertificateVerification.AnchorOcsp.cs`, an RFC 6960 GET checked by `OcspStapleVerifier`) and looked up in its CRL only when no responder says good or revoked (ADR-1355, BL-5877).
+the console's to print. In the OpenSSL build a server's `certificate_expired` alert that ends the handshake is exit 60 and its `certificate_required` alert exit 98 with `TLS cert problem:`, on both clients: `TlsFailureMessages` tells them apart by OpenSSL's reason code (ADR-1711). Only `RevocationListDownload` constructs an `HttpClient`, to fetch a certificate revocation list from a CRL distribution point (ADR-1294) or an OCSP response. Below a non-self-signed `--cacert` or `--proxy-cacert` anchor each certificate is asked about by OCSP first (`ServerCertificateVerification.AnchorOcsp.cs`, an RFC 6960 GET checked by `OcspStapleVerifier`) and looked up in its CRL only when no responder says good or revoked (ADR-1355, BL-5877).
 
 `TcpConnector` dials a host's or proxy's addresses through `AddressFamilyRace` (ADR-0254): the
 first address's family in turn, the other family beside it once `happyEyeballsTimeout`
@@ -191,7 +201,9 @@ the `DialedTcpConnection` that `ITcpDialer` returns, and `TlsHandshakeCompleted`
 timings `SslStreamTlsProvider` reports on its own `TimeProvider`. Per ADR-0054 the provider
 also reports `ConnectResult.PeerCertificates`, the DER of every certificate the server sent
 (its own first, then the validation callback's `ChainPolicy.ExtraStore` in the order sent),
-and `TcpConnector` passes them on. Per ADR-0085's BL-404 amendment a successful handshake is
+and `TcpConnector` passes them on. A failed handshake carries them too in the OpenSSL build when the
+`refusal is made after the handshake (host name, pinned public key, `--cert-status`; ADR-1713).
+Per ADR-0085's BL-404 amendment a successful handshake is
 also reported as a `TlsHandshakeEvent` through the provider's four-argument overload
 (`IHandshakeReportingTlsProvider`), to which `TcpConnector` passes the target's `Events`; the
 event's `CertificateVerifyResult` is OpenSSL's `X509_V_` code as `OpenSslVerifyResult` maps it.
@@ -285,10 +297,10 @@ comes from `HttpProxyTunnelOptions.ProxyAuthenticator` (`PreemptiveBasicProxyAut
 when none is given) for `ProxyAuthSchemes`: asked first with no challenge, and after a `407` to a
 CONNECT that sent none with its `Proxy-Authenticate` values, the answer sent on the same
 connection after the `Content-Length` body unless the reply closes it or is chunked, else on a
-newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. Per BL-863 each
+newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). Per BL-863 each
 CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `ConnectTunnelVerboseLines`:
-`Proxy auth using <scheme> with user '<user>'` when a scheme is picked (Digest before the first
-`--proxy-digest` CONNECT too), `Establishing HTTP proxy tunnel to <host>:<port>`, the request head
+`Proxy auth using <scheme> with user '<user>'` when a scheme is picked (Digest or Negotiate before the first
+`--proxy-digest` or `--proxy-negotiate` CONNECT too), `Establishing HTTP proxy tunnel to <host>:<port>`, the request head
 (`ReportRequestHeader`), each reply line (`ReportResponseHeader`) with `<scheme> authentication
 problem, ignoring.` after a `407`'s `Proxy-Authenticate` line refusing a sent Basic or Digest value,
 and `Connect me again please` before a redial. Per ADR-0342 (BL-964) a `2xx` reply is followed by
@@ -396,6 +408,7 @@ A `--doh-url` connection takes its number through `NumberSubTransferConnection`,
 Per ADR-0604 (BL-2427) `ConnectionCache.CloseIdleAsync` closes the idle connections and leaves the
 cache open, and `DnsCache.Clear` drops every entry, `--resolve` ones included: libcurl's
 `CURLMNWC_CLEAR_CONNS` and `CURLMNWC_CLEAR_DNS`, which the engine's multi handle runs.
+Per ADR-1677 (BL-6976) a connection Negotiate or NTLM authenticated goes only to a target of the same `RequestIdentity` (`PoolEntry.ServesIdentityOf`), and one Negotiate authenticated to its proxy only when `PoolingConnector.ProxyAuthSchemes` includes Negotiate; an authenticated match is taken before a plain one.
 Per BL-2468 (ADR-0605) `ConnectionCache.CloseIdleBeyondAsync(keep)` closes the oldest idle connections
 until no more than `keep`, idle and in use, remain, never one in use: the multi handle's `CURLMOPT_MAXCONNECTS`.
 Per BL-2730 `PoolingConnector.MaximumConnectionLifetime` (`CURLOPT_MAXLIFETIME_CONN`, 24 hours by default, zero for no limit; `Over` keeps it, and `EngineComposition.CreatePoolingConnector` sets it from `EasyNetworkOptions.MaxConnectionLifetime`) retires an idle connection opened longer ago (`PoolEntry.OpenedAt`): it is closed with `shutting down connection #N` and the next idle one tried, as curl's connection cache does (upstream test1542).
@@ -604,6 +617,7 @@ to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 5
 recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
+A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).
 `PoolingConnector.ConnectMultiplexedAsync` passes straight through to its inner connector.
 Per BL-2260 `DatagramConnectorUdpChannelOpener` is the `IUdpChannelOpener` over an `IDatagramConnector`,
 which `QuicDialer`'s public `(IUdpChannelOpener, TlsClientOptions, TimeProvider)` constructor takes: each

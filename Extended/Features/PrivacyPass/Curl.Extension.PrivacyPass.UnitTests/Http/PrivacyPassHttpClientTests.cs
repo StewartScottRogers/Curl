@@ -31,7 +31,7 @@ public sealed class PrivacyPassHttpClientTests
             connection.Written);
         Assert.AreEqual(1, connection.FlushCount);
         Assert.IsTrue(connection.IsDisposed);
-        Assert.AreEqual(new ConnectTarget("issuer.example.com", 443, true), connector.Target);
+        Assert.AreEqual(new ConnectTarget("issuer.example.com", 443, true) { IgnoresInsecure = true }, connector.Target);
     }
 
     [TestMethod]
@@ -48,7 +48,7 @@ public sealed class PrivacyPassHttpClientTests
             "PUT /v2/a/blobs/uploads/1?digest=sha256:x HTTP/1.1\r\nHost: [::1]:5000\r\nContent-Type: application/octet-stream\r\n"
             + "Content-Length: 3\r\nConnection: close\r\n\r\nabc",
             connection.Written);
-        Assert.AreEqual(new ConnectTarget("::1", 5000, false), connector.Target);
+        Assert.AreEqual(new ConnectTarget("::1", 5000, false) { IgnoresInsecure = true }, connector.Target);
         Assert.AreEqual(201, result.Response?.StatusCode);
         Assert.AreEqual("/v2/a/blobs/sha256:x", result.Response?.FindHeader("location"));
     }

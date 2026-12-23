@@ -7,7 +7,7 @@ namespace Curl.Protocol.Abstractions;
 /// (ADR-0144).
 /// </summary>
 /// <remarks>
-/// A result is built only through <see cref="Connected(IMultiplexedConnection, ConnectTimings?)" />
+/// A result is built only through <see cref="Connected(IMultiplexedConnection, ConnectTimings?, IReadOnlyList{ReadOnlyMemory{byte}}?)" />
 /// and <see cref="Failed(CurlExitCode, string)" />, so a success always carries a
 /// connection and a failure always carries an exit code other than
 /// <see cref="CurlExitCode.Ok" />. The HTTP handler reads it for <c>--http3</c> and
@@ -19,12 +19,14 @@ public sealed class MultiplexedConnectResult
         IMultiplexedConnection? connection,
         CurlExitCode exitCode,
         string? errorMessage,
-        ConnectTimings? timings)
+        ConnectTimings? timings,
+        IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates)
     {
         Connection = connection;
         ExitCode = exitCode;
         ErrorMessage = errorMessage;
         Timings = timings;
+        PeerCertificates = peerCertificates;
     }
 
     /// <summary>
@@ -55,19 +57,30 @@ public sealed class MultiplexedConnectResult
     public ConnectTimings? Timings { get; }
 
     /// <summary>
+    /// Gets the DER encoding of every certificate the server sent in the QUIC handshake, its own
+    /// first, as <see cref="ConnectResult.PeerCertificates" /> gives a TCP connection's (ADR-1682);
+    /// empty when the connector reported none or the connect failed.
+    /// </summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; }
+
+    /// <summary>
     /// Creates the result of a successful QUIC connect.
     /// </summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="timings">The points in time the connector recorded, or <see langword="null" />.</param>
+    /// <param name="peerCertificates">The DER of every certificate the server sent, its own first, or <see langword="null" /> when the connector does not report them.</param>
     /// <returns>A result whose <see cref="ExitCode" /> is <see cref="CurlExitCode.Ok" />.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="connection" /> is <see langword="null" />.
     /// </exception>
-    public static MultiplexedConnectResult Connected(IMultiplexedConnection connection, ConnectTimings? timings)
+    public static MultiplexedConnectResult Connected(
+        IMultiplexedConnection connection,
+        ConnectTimings? timings,
+        IReadOnlyList<ReadOnlyMemory<byte>>? peerCertificates = null)
     {
         ArgumentNullException.ThrowIfNull(connection);
 
-        return new MultiplexedConnectResult(connection, CurlExitCode.Ok, null, timings);
+        return new MultiplexedConnectResult(connection, CurlExitCode.Ok, null, timings, peerCertificates ?? []);
     }
 
     /// <summary>
@@ -92,13 +105,13 @@ public sealed class MultiplexedConnectResult
                 "A failed connect cannot report CurlExitCode.Ok; use MultiplexedConnectResult.Connected instead.");
         }
 
-        return new MultiplexedConnectResult(null, exitCode, errorMessage, null);
+        return new MultiplexedConnectResult(null, exitCode, errorMessage, null, []);
     }
 
     /// <summary>
     /// Gives this result as a <see cref="ConnectResult" />: a success carries the session
     /// <paramref name="openSession" /> builds over <see cref="Connection" />, with
-    /// <see cref="Timings" />, the connection's local endpoint and its ALPN protocol; a failure
+    /// <see cref="Timings" />, the connection's local endpoint, <see cref="PeerCertificates" /> and its ALPN protocol; a failure
     /// carries <see cref="ExitCode" /> and <see cref="ErrorMessage" />.
     /// </summary>
     /// <param name="openSession">Builds the session over the connection, which it then owns.</param>
@@ -112,6 +125,7 @@ public sealed class MultiplexedConnectResult
                 openSession(connection),
                 Timings,
                 connection.LocalEndPoint as System.Net.IPEndPoint,
+                peerCertificates: PeerCertificates,
                 applicationProtocol: connection.ApplicationProtocol)
             : ConnectResult.Failed(ExitCode, ErrorMessage!);
     }

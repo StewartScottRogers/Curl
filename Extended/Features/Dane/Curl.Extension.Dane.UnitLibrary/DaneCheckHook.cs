@@ -20,7 +20,11 @@ internal sealed class DaneCheckHook(string resolver, Func<DaneResolverAddress, T
     public ExtensionOption Option => DaneExtension.Option;
 
     /// <inheritdoc />
-    public async ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken)
+    public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
+        RefusalOfAsync(peerCertificates, host, port, ServerTransport.Tcp, cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, ServerTransport transport, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(peerCertificates);
         ArgumentNullException.ThrowIfNull(host);
@@ -34,16 +38,16 @@ internal sealed class DaneCheckHook(string resolver, Func<DaneResolverAddress, T
             return null;
         }
 
-        if (port is not { } tcpPort)
+        if (port is not { } serverPort)
         {
             return $"DANE: the port of the connection to {host} is unknown, so its TLSA records cannot be looked up";
         }
 
-        string name = $"_{tcpPort}._tcp.{host}";
+        string name = TlsaLookup.NameOf(host, serverPort, transport);
         TlsaLookupResult result;
         try
         {
-            result = await lookupThrough(address).LookupAsync(host, tcpPort, cancellationToken).ConfigureAwait(false);
+            result = await lookupThrough(address).LookupAsync(host, serverPort, transport, cancellationToken).ConfigureAwait(false);
         }
         catch (ArgumentException)
         {

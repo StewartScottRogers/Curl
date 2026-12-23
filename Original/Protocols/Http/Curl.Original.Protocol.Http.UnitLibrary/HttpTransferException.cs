@@ -105,7 +105,7 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     /// <summary>
     /// Builds the exit 56 failure of a receive that threw <paramref name="exception" />, carrying
     /// the message <see cref="HttpTransferMessages.ReceiveFailure" /> words and the socket error's
-    /// operating system error number.
+    /// operating system error number. The message of an HTTP/2 proxy tunnel's end is a <c>-v</c> line too (STD-523).
     /// </summary>
     /// <param name="exception">The failure the receive threw.</param>
     /// <returns>The failure.</returns>
@@ -120,6 +120,7 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
         return new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.ReceiveFailure(exception))
         {
             OsErrno = (current as SocketException)?.NativeErrorCode ?? 0,
+            InfoLines = exception is HttpProxyTunnelEndedException { CurlMessage: { } tunnelEnd } ? [tunnelEnd] : [],
         };
     }
 }

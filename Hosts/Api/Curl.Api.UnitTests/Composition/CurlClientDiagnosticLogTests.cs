@@ -134,6 +134,17 @@ public sealed class CurlClientDiagnosticLogTests
     }
 
     [TestMethod]
+    public async Task Open_WithALogFile_RestrictsTheOpenedFileToItsOwner_Ext221()
+    {
+        List<string> restricted = [];
+
+        await using ClientDiagnosticLog log = ClientDiagnosticLog.Open(
+            CurlLogLevel.Info, LogPath, TimeProvider.System, () => TextWriter.Null, stream => restricted.Add(((FileStream)stream).Name));
+
+        CollectionAssert.AreEqual(new[] { Path.GetFullPath(LogPath) }, restricted);
+    }
+
+    [TestMethod]
     public void LogLevel_NamesAndNumbers_AreTheDiagnosticLogLevels()
     {
         foreach (CurlLogLevel level in Enum.GetValues<CurlLogLevel>())

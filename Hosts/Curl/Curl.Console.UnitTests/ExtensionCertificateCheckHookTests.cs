@@ -84,6 +84,16 @@ public sealed class ExtensionCertificateCheckHookTests
         Assert.AreNotSame(server, CurlComposition.ExtensionCertificateConnectorOf(hooks)!(server));
     }
 
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TlsOptionsUnderChecks_LetsOnlyAnFtpControlSessionBeResumedUnderACheck(bool isCheckActive)
+    {
+        CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [_ => isCheckActive ? new RecordingCheck(DaneOption, null, checkedHosts) : null]);
+
+        Assert.AreEqual(isCheckActive, CurlComposition.TlsOptionsUnderChecks(new CommandLineOptions(), hooks).ResumesOnlyFtpControlSession);
+    }
+
     private ICertificateCheckHook? ActivatedByDane(ExtensionOptionValues values) =>
         values.ValueOf(DaneOption) is not null ? new RecordingCheck(DaneOption, "TLSA records do not match the certificate", checkedHosts) : null;
 

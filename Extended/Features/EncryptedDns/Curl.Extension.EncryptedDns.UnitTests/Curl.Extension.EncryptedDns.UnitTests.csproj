@@ -13,4 +13,8 @@
     <ProjectReference Include="..\..\..\Composition\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\..\..\Conformance\Harness\Curl.Conformance.UnitLibrary\InMemoryDuplexStream.cs" Link="Fakes\InMemoryDuplexStream.cs" />
+  </ItemGroup>
+
 </Project>
