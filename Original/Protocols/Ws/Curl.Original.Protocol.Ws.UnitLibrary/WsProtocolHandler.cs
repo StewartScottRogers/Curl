@@ -191,6 +191,12 @@ public sealed class WsProtocolHandler(
                 context.Events.ReportInfo(WsInfoLines.Closing(connect.ConnectionNumber));
                 outcome = WithoutConnection(TransferResult.Failure(failure.ExitCode, failure.Message));
             }
+            catch (OperationCanceledException cancelled)
+            {
+                // -m and -Y: the engine writes curl's message line and then this one (BL-7117).
+                cancelled.Data["Curl.Engine.ClosingConnectionLine"] = WsInfoLines.Closing(connect.ConnectionNumber);
+                throw;
+            }
 
             lease.IsHandedBack = outcome.Connection is not null;
         }
