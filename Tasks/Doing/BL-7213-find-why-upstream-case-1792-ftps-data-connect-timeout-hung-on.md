@@ -24,9 +24,9 @@ Not proven, a place to start: since BL-7143 (5233fd61b0) `FtpDataConnectLimit.Ex
 
 ## Acceptance criteria
 
-- [ ] Notes name the cause with evidence, or say what was ruled out and how many repeats showed no hang.
-- [ ] If Curl was at fault, a focused unit test that failed before the fix pins it, and the other users of the same pattern from BL-7143 (IMAP, POP3, SMTP, `ParallelRun`) are checked for it.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Notes name the cause with evidence, or say what was ruled out and how many repeats showed no hang.
+- [x] If Curl was at fault, a focused unit test that failed before the fix pins it, and the other users of the same pattern from BL-7143 (IMAP, POP3, SMTP, `ParallelRun`) are checked for it.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -58,6 +58,14 @@ Not proven:
 - That the CI runner stood still. The 25-second gap in that job's output is no evidence for it: the green run 51329611172 has a 20-second gap at the same place, and the test durations match.
 - What stalled the BL-7052 measurement run. Its output was overwritten by the rerun.
 
+Fix, session lane 5, 2026-12-23, commit `fix(tls): BL-7213 fetch no certificate under -k, so -m and --connect-timeout hold`, ADR-1804:
+
+- Cause of the overrun: under `-k` the Schannel build gave `SslStream` no chain policy, so Windows fetched the issuer the certificate names during the handshake. Both builds now get a policy that downloads nothing and checks no revocation. The harness's TLS server (`TlsServerStream`) no longer fetches either, for its own certificate.
+- With the fix built, against the same server: `-k -m 2` ends after 3.2 s and `-k --connect-timeout 2 -m 20` after 3.9 s, with no fetch. Without `-k` nothing changed (17.3 s, as curl's Schannel build overruns too).
+- With the old behaviour put back, four tests fail, three of them after 15 to 16 s: `ReadTrustAnchors_InsecureInTheSchannelBuild_...`, `VerifyChain_InsecureAndTheCertificateNamesItsIssuersUrl_...`, `AuthenticateAsClientAsync_InsecureAndTheCertificateNamesItsIssuersUrl_...` and the harness's `AuthenticateAsync_CertificateNamingItsIssuersUrl_FetchesNothing`. All pass with the fix.
+- Tests also pin that disposing an FTP limit from its own cancellation callback on the same thread returns, and that a cancelled transfer ends while the control connection's TLS handshake is stalled. They guard BL-7143's lock, which this fix does not touch; they were not run without the fix.
+- Gates: 0 failing members in `Curl.Networking.UnitLibrary` and `Curl.Conformance.UnitLibrary`.
+- Still not proven: what stalled case 1792 on CI. The fix removes one possible cause (Windows going to the network from either end of that handshake), which was never shown to be the cause.
 ## Log
 
 - 2026-12-23: Created.
