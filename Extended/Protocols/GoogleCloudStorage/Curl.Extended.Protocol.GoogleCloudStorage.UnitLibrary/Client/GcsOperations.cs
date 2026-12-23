@@ -65,12 +65,14 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
 
     /// <summary>Uploads <paramref name="upload"/> as the object <paramref name="objectName"/> in one PUT Object, read whole first so its SHA-256 can be signed.</summary>
     /// <param name="objectName">The object name.</param>
-    /// <param name="urlQuery">The URL's query parameters (<c>?generation=N</c> is a precondition), sent with the request and signed.</param>
+    /// <param name="urlQuery">The URL's query parameters (<c>?acl</c> writes the object's access control list), sent with the request and signed.</param>
     /// <param name="upload">The bytes to upload.</param>
     /// <param name="progress">Told the bytes sent once the object is uploaded, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
+    /// <exception cref="GcsTransferException">Exit 4, before any request, when the XML API defines no such query for a PUT to an object (ADR-1820).</exception>
     internal async Task<long> UploadAsync(string objectName, IReadOnlyList<KeyValuePair<string, string>> urlQuery, Stream upload, ITransferProgress progress)
     {
+        GcsUploadQueryRefusal.RefuseUnknownUploadQuery(urlQuery);
         using MemoryStream buffered = new();
         await upload.CopyToAsync(buffered, cancellationToken);
         byte[] body = buffered.ToArray();

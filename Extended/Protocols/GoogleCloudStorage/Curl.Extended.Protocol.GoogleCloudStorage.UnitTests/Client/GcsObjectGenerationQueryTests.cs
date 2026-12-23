@@ -5,8 +5,8 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
 
 /// <summary>
-/// The URL's query on an object download and upload (EXT-134): Cloud Storage's "GET Object" and "PUT Object" take
-/// <c>generation</c> and the other query parameters, so <c>gs://bucket/object?generation=N</c> sends them, and the V4
+/// The URL's query on an object download and upload (EXT-134): Cloud Storage's "GET Object" takes <c>generation</c> and
+/// the other query parameters, and a PUT of an ACL takes it too, so <c>gs://bucket/object?generation=N</c> sends them, and the V4
 /// signing process's canonical query string includes them.
 /// </summary>
 [TestClass]
@@ -28,14 +28,14 @@ public sealed class GcsObjectGenerationQueryTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UploadWithGeneration_SendsTheQuery()
+    public async Task ExecuteAsync_UploadOfAGenerationsAcl_SendsTheQuery()
     {
         QueuedGcsConnector connector = new(QueuedGcsConnector.Ok(string.Empty));
 
-        TransferResult result = await Run(connector, Context("gs://bkt/obj2?generation=5", new MemoryStream(), upload: "abc"));
+        TransferResult result = await Run(connector, Context("gs://bkt/obj2?acl&generation=5", new MemoryStream(), upload: "abc"));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.StartsWith("PUT /bkt/obj2?generation=5 HTTP/1.1\r\n", connector.Connections[0].Written);
+        Assert.StartsWith("PUT /bkt/obj2?acl=&generation=5 HTTP/1.1\r\n", connector.Connections[0].Written);
     }
 
     [TestMethod]
@@ -73,13 +73,13 @@ public sealed class GcsObjectGenerationQueryTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UploadWithGenerationAndHmacKey_SignsTheQuery()
+    public async Task ExecuteAsync_UploadOfAGenerationsAclWithHmacKey_SignsTheQuery()
     {
         QueuedGcsConnector withQuery = new(QueuedGcsConnector.Ok(string.Empty));
         QueuedGcsConnector withoutQuery = new(QueuedGcsConnector.Ok(string.Empty));
         NetworkCredential key = new("GOOGID", "secret");
 
-        await Run(withQuery, Context("gs://bkt/obj?generation=5", new MemoryStream(), key, "abc"));
+        await Run(withQuery, Context("gs://bkt/obj?acl&generation=5", new MemoryStream(), key, "abc"));
         await Run(withoutQuery, Context("gs://bkt/obj", new MemoryStream(), key, "abc"));
 
         Assert.AreNotEqual(SignatureOf(withoutQuery.Connections[0].Written), SignatureOf(withQuery.Connections[0].Written));
