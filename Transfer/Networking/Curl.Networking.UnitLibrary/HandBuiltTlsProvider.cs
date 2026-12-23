@@ -1128,7 +1128,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             var (chainPolicy, anchorsBesideSystemStore, revocationLists) = verification.ReadTrustAnchors();
             return (new PreparedHandshake(
-                settings with { ClientCertificate = WithIssuer(settings.ClientCertificate, chainPolicy, anchorsBesideSystemStore) },
+                settings with { ClientCertificate = verification.WithIssuer(settings.ClientCertificate, chainPolicy, anchorsBesideSystemStore, OpenSslSecurityLevel.Of(_options)) },
                 clientCertificate.Owned,
                 new HandBuiltCertificateVerifier(verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost, UntrustedStapleClock) { DefersRejectionUntilHandshakeEnds = verification.JudgesCertificateAfterHandshake || !_matchesSchannelBuild, DefersStapleRefusal = !_matchesSchannelBuild, RefusesBrokenDigestSignatures = _matchesSchannelBuild }), null, null);
         }
@@ -1138,12 +1138,6 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
     }
 
-    // The OpenSSL build sends a --cert certificate that stands alone with its issuer when --cacert or --capath lists it
-    // (ADR-1735); under -k neither is read, so nothing is added.
-    private TlsClientCertificate? WithIssuer(TlsClientCertificate? presented, X509ChainPolicy? chainPolicy, X509Certificate2Collection anchorsBesideSystemStore) =>
-        _matchesSchannelBuild
-            ? presented
-            : ClientCertificateIssuer.Complete(presented, [.. chainPolicy!.CustomTrustStore, .. anchorsBesideSystemStore], OpenSslSecurityLevel.Of(_options), _timeProvider.GetUtcNow());
 
     // Trust anchors that could not be loaded: curl's OpenSSL build loads them only once its ClientHello is out, so its
     // handshake is prepared to send the hello and carries the failure (STD-451, BL-6710); any other fails here.

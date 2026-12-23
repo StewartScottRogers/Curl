@@ -16,6 +16,13 @@ one, a root included, and nothing above it. An expired issuer and one that is no
 - when the file holds a further certificate, or the certificate is self-signed,
 - when the issuer is not listed, or the listed certificate of that name has another key.
 
+The default trust store counts too (BL-7118, measured with `/etc/ssl/certs` replaced in a mount namespace): `--cacert` leaves the hashed
+directory `/etc/ssl/certs` in use, and `--capath` leaves the bundle `/etc/ssl/certs/ca-certificates.crt` in use. Ubuntu's curl 8.18.0 on
+OpenSSL 3.5.5 added no issuer in the three such cases tried; Curl follows 8.24.0.
+
+Over HTTP/3 the same build sends the issuer too, from `--cacert`, `--capath` and the default store, and not under `-k`. An issuer below the
+security level gives exit 60 with only the two `failed` lines. curl.se's Windows build, on LibreSSL, sends the certificate alone.
+
 An added issuer whose key is below the security level ends the handshake with exit 35,
 `TLS connect error: error:0A00018D:SSL routines::ca key too small`. A SHA-1 signed one is sent.
 
@@ -38,7 +45,8 @@ Blocks of other labels, a further `TRUSTED CERTIFICATE` and text between blocks 
 
 ## Decision
 
-- `ClientCertificateIssuer` completes a lone certificate from the `--cacert` and `--capath` anchors before the handshake, and sets
+- `ClientCertificateIssuer` completes a lone certificate from the `--cacert` and `--capath` anchors and the default trust store
+  before the handshake, over TCP and QUIC, and sets
   `TlsClientCertificate.IsChainRefused` when the issuer's key is below the level.
 - `PemClientCertificateChain` reads the file block by block, and `CertificateFramingError` names the first framing fault of the DER.
 - Neither applies to the Schannel build.
@@ -48,5 +56,7 @@ Blocks of other labels, a further `TRUSTED CERTIFICATE` and text between blocks 
 - OpenSSL gives further errors for damage inside a well-framed certificate, such as
   `error:03000072:digital envelope routines::decode error` for a key it cannot decode. Curl answers `wrong tag` for what .NET cannot load
   and accepts what .NET can, so the text, and for some damage the exit code, still differ there.
-- curl takes the issuer from its default trust store too (measured with a replaced `/etc/ssl/certs`); Curl does not yet (BL-7118).
-- What curl does over HTTP/3 was not measured. Curl adds nothing there.
+- The bundle and directory are read again for the issuer, as .NET's chain engine reads its store by itself. The bundle is parsed on each
+  handshake with a lone `--cert`.
+- The curl measured has its bundle built in, so the bundle file with no trust option was not measured; Curl reads it as with `--capath`.
+- macOS was not measured.

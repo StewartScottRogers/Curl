@@ -31,6 +31,9 @@ internal sealed class QuicTestTlsServer : IDisposable
         RequestClientCertificate = requestClientCertificate;
     }
 
+    /// <summary>Gets the DER of the self-signed certificate every server presents.</summary>
+    public static byte[] ServerCertificate => Credential.Value.Certificate;
+
     /// <summary>Gets a value indicating whether the flight asks for a client certificate.</summary>
     public bool RequestClientCertificate { get; }
 
@@ -101,7 +104,11 @@ internal sealed class QuicTestTlsServer : IDisposable
     private static (byte[] Certificate, ECDsa Key) CreateCredential()
     {
         ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using var certificate = new X509CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        X509CertificateRequest request = new("CN=localhost", key, HashAlgorithmName.SHA256);
+        System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder names = new();
+        names.AddDnsName("localhost");
+        request.CertificateExtensions.Add(names.Build());
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
         return (certificate.RawData, key);
     }
 

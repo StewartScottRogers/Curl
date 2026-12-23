@@ -74,7 +74,7 @@ public sealed class ClientCertificateIssuerTests
     {
         AssertSent([s_client, s_root], Presented(s_client, s_root), s_intermediate);
         AssertSent([s_root], Presented(s_root), s_root);
-        Assert.IsNull(ClientCertificateIssuer.Complete(null, [s_root], 2, Now));
+        Assert.IsNull(ClientCertificateIssuer.Complete(null, _ => [s_root], 2, Now));
     }
 
     [TestMethod]
@@ -131,7 +131,7 @@ public sealed class ClientCertificateIssuerTests
         using var client = new CertificateRequest("CN=client", _clientKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
             .Create(weak.SubjectName, X509SignatureGenerator.CreateForRSA(key, RSASignaturePadding.Pkcs1), Now.AddHours(-1), Now.AddHours(1), [4]);
 
-        Assert.AreEqual(refused, ClientCertificateIssuer.Complete(Presented(client), [weak], securityLevel, Now)!.IsChainRefused);
+        Assert.AreEqual(refused, ClientCertificateIssuer.Complete(Presented(client), _ => [weak], securityLevel, Now)!.IsChainRefused);
     }
 
     [TestMethod]
@@ -169,9 +169,59 @@ public sealed class ClientCertificateIssuerTests
         }
     }
 
+    [TestMethod]
+    [DataRow("bundle", "", 2, DisplayName = "built-in bundle")]
+    [DataRow("bundle", "--capath", 2, DisplayName = "built-in bundle, with --capath")]
+    [DataRow("bundle", "--cacert", 1, DisplayName = "built-in bundle, which --cacert replaces")]
+    [DataRow("directory", "", 2, DisplayName = "default directory")]
+    [DataRow("directory", "--cacert", 2, DisplayName = "default directory, with --cacert")]
+    [DataRow("directory", "--capath", 1, DisplayName = "default directory, which --capath replaces")]
+    [DataRow("directory", "-k", 1, DisplayName = "default directory, under -k")]
+    [DataRow("directory", "Schannel", 1, DisplayName = "default directory, Schannel build")]
+    [DataRow("neither", "", 1, DisplayName = "no default store on this machine")]
+    public void WithIssuer_AnIssuerOnlyTheDefaultTrustStoreLists_IsAddedWhereCurlLooksThere(string listedIn, string option, int sent)
+    {
+        // curl 8.24.0 on OpenSSL 4.1.1 with /etc/ssl/certs replaced in a mount namespace (BL-7118).
+        var directory = Directory.CreateTempSubdirectory("curl-default-store-").FullName;
+        try
+        {
+            var bundle = Path.Combine(directory, "bundle.crt");
+            var hashed = Directory.CreateDirectory(Path.Combine(directory, "certs")).FullName;
+            var otherRoot = Path.Combine(directory, "root.pem");
+            File.WriteAllText(otherRoot, s_root.ExportCertificatePem());
+            if (listedIn != "neither")
+            {
+                File.WriteAllText(listedIn == "bundle" ? bundle : Path.Combine(hashed, OpenSslSubjectNameHash.Of(s_intermediate.SubjectName) + ".0"), s_intermediate.ExportCertificatePem());
+            }
+
+            var options = new TlsClientOptions(
+                Insecure: option == "-k",
+                CaCertificateFile: option == "--cacert" ? otherRoot : null,
+                CaCertificateDirectory: option == "--capath" ? Path.Combine(directory, "missing") : null);
+            var verification = new ServerCertificateVerification(options, matchesSchannelBuild: option == "Schannel", TimeProvider.System)
+            {
+                ReadEnvironmentVariable = _ => null,
+                DefaultCaBundleCandidates = [bundle],
+                DefaultCaCertificateDirectory = hashed,
+            };
+            var (chainPolicy, anchorsBesideSystemStore, _) = verification.ReadTrustAnchors();
+
+            var completed = verification.WithIssuer(Presented(s_client), chainPolicy, anchorsBesideSystemStore, securityLevel: 2)!;
+
+            TestDiagnostics.For(TestContext).Assert("certificates", sent, completed.CertificateChain.Count);
+            CollectionAssert.AreEqual(
+                new[] { s_client, s_intermediate }.Take(sent).Select(certificate => certificate.Thumbprint).ToArray(),
+                completed.CertificateChain.Select(der => Convert.ToHexString(SHA1.HashData(der))).ToArray());
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private void AssertSent(X509Certificate2[] expected, TlsClientCertificate presented, params X509Certificate2[] anchors)
     {
-        var completed = ClientCertificateIssuer.Complete(presented, anchors, 2, Now)!;
+        var completed = ClientCertificateIssuer.Complete(presented, _ => anchors, 2, Now)!;
 
         string[] sent = [.. completed.CertificateChain.Select(Convert.ToHexString)];
         TestDiagnostics.For(TestContext).Assert("certificates", expected.Length, sent.Length);

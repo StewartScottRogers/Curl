@@ -259,14 +259,14 @@ public sealed class QuicDialer
         }
 
         request.Target.Events.ReportTlsTrust(DescribeTrust(request.Target.Host));
-        var (verifier, unusable) = CreateVerifier(request.Target.Host);
+        var (verifier, clientCertificate, unusable) = CreateVerifier(request.Target.Host, tls.ClientCertificate);
         if (verifier is null)
         {
             return (await TrustAnchorsUnusableAsync(channel, tunnel, unusable!).ConfigureAwait(false), false);
         }
 
         var handshakeStarted = _timeProvider.GetTimestamp();
-        var handshake = new QuicClientConnectionState(new QuicClientSettings { Tls = tls }, _random, verifier, _timeProvider);
+        var handshake = new QuicClientConnectionState(new QuicClientSettings { Tls = tls with { ClientCertificate = clientCertificate } }, _random, verifier, _timeProvider);
         var (failure, cancellation) = await RunHandshakeAsync(request, endPoint, handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false);
         if (failure is null && cancellation is null)
         {
@@ -376,18 +376,21 @@ public sealed class QuicDialer
             : (offered, null);
     }
 
-    // The verifier over the --cacert or system anchors and the --crlfile lists, or what
-    // reading them threw.
-    private (HandBuiltCertificateVerifier? Verifier, Exception? Unusable) CreateVerifier(string targetHost)
+    // The verifier over the --cacert or system anchors and the --crlfile lists, and the --cert certificate with the
+    // issuer those anchors list (ADR-1735), or what reading them threw.
+    private (HandBuiltCertificateVerifier? Verifier, TlsClientCertificate? ClientCertificate, Exception? Unusable) CreateVerifier(string targetHost, TlsClientCertificate? clientCertificate)
     {
         try
         {
             var (chainPolicy, anchorsBesideSystemStore, revocationLists) = _verification.ReadTrustAnchors();
-            return (new HandBuiltCertificateVerifier(_verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost), null);
+            return (
+                new HandBuiltCertificateVerifier(_verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost),
+                _verification.WithIssuer(clientCertificate, chainPolicy, anchorsBesideSystemStore, OpenSslSecurityLevel.Default),
+                null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            return (null, exception);
+            return (null, null, exception);
         }
     }
 
@@ -640,16 +643,26 @@ public sealed class QuicDialer
         var (exitCode, message) = ReportedExitAndMessage(failure);
         var words = failure.ClosingWords ?? WordsOf(exitCode);
         var events = request.Target.Events;
-        events.ReportInfo(message);
-        if (exitCode != CurlExitCode.SendError)
-        {
-            events.ReportInfo($"QUIC connect to {endPoint.Address} port {endPoint.Port} failed: {words}");
-        }
+        ReportFailedAttempt(events, endPoint, exitCode, message, words);
 
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
         var failedToConnect = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {words}";
         events.ReportInfo(failedToConnect);
         return MultiplexedConnectResult.Failed(exitCode, failure.EndsWithFailedToConnect ? failedToConnect : message);
+    }
+
+    // The attempt's own lines: its reason, where curl gives one, then "QUIC connect to" unless it was the handshake timeout.
+    private static void ReportFailedAttempt(ITransferEvents events, IPEndPoint endPoint, CurlExitCode exitCode, string reason, string words)
+    {
+        if (reason.Length != 0)
+        {
+            events.ReportInfo(reason);
+        }
+
+        if (exitCode != CurlExitCode.SendError)
+        {
+            events.ReportInfo($"QUIC connect to {endPoint.Address} port {endPoint.Port} failed: {words}");
+        }
     }
 
     // --connect-timeout counts from the connect's start, across every address (ADR-0117), and the
