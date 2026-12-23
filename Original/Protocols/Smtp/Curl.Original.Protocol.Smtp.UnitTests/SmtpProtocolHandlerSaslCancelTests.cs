@@ -136,7 +136,6 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
     [TestMethod]
     [DataRow("334 \r\n", DisplayName = "Empty text")]
     [DataRow("334\r\n", DisplayName = "No text")]
-    [DataRow("334 =!!\r\n", DisplayName = "Text starting =")]
     public async Task ExecuteAsync_EmptyCramMd5Challenge_IsHandedOverEmpty(string challenge)
     {
         var sasl = new RankedSaslAuthenticator(CramMd5, Plain);
@@ -147,6 +146,20 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
         Assert.AreEqual(Ehlo + "AUTH CRAM-MD5\r\ndSBkaWdlc3Q=\r\n" + HelpAndQuit, run.Sent);
         Diagnostics.AssertValues("challenge length handed over", 0, sasl.Challenges.Single().Challenge.Length);
         Assert.IsEmpty(sasl.Challenges.Single().Challenge);
+    }
+
+    [TestMethod]
+    [DataRow("334 =\r\n", DisplayName = "=")]
+    [DataRow("334 =!!\r\n", DisplayName = "Text starting =")]
+    public async Task ExecuteAsync_CramMd5ChallengeStartingWithEquals_CancelsAndUsesTheNextMechanism(string challenge)
+    {
+        var sasl = new RankedSaslAuthenticator(CramMd5, Plain);
+
+        SmtpRun run = await RunAsync(
+            Offering("CRAM-MD5 PLAIN") + challenge + Cancelled + "334 \r\n235 ok\r\n" + HelpReplyAndBye, sasl);
+
+        Diagnostics.Diff("sent", Ehlo + "AUTH CRAM-MD5\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
+        Assert.AreEqual(Ehlo + "AUTH CRAM-MD5\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
     }
 
     [TestMethod]

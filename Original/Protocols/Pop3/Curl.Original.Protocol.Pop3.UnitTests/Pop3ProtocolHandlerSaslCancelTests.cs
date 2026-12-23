@@ -163,6 +163,22 @@ public sealed class Pop3ProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
+    [DataRow("+ =\r\n", DisplayName = "=")]
+    [DataRow("+ =!!!\r\n", DisplayName = "= then not base64")]
+    public async Task ExecuteAsync_CramMd5ChallengeStartingWithEquals_IsCancelled(string challenge)
+    {
+        RankedSaslAuthenticator sasl = CramMd5();
+
+        (TransferResult result, _, string sent, _) = await RunAsync(
+            TimestampGreeting + "+OK\r\nSASL CRAM-MD5\r\nUSER\r\n.\r\n" + challenge + Cancelled, sasl, loginOptions: "AUTH=CRAM-MD5");
+
+        Diagnostics.AssertValues("sent", CancelSent, sent);
+        Assert.AreEqual(CancelSent, sent);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), result);
+        Assert.IsEmpty(sasl.Challenges);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_CancelledMechanismNotAmongTheOffered_StopsWithAuthenticationCancelled()
     {
         var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, [])) { ChoosesUnoffered = true };
@@ -180,9 +196,7 @@ public sealed class Pop3ProtocolHandlerSaslCancelTests
     [TestMethod]
     [DataRow("+\r\n", DisplayName = "no text")]
     [DataRow("+ \r\n", DisplayName = "empty text")]
-    [DataRow("+ =\r\n", DisplayName = "=")]
-    [DataRow("+ =!!!\r\n", DisplayName = "= then not base64")]
-    public async Task ExecuteAsync_CramMd5ChallengeEmptyOrStartingWithEquals_IsHandedOverEmpty(string challenge)
+    public async Task ExecuteAsync_CramMd5ChallengeEmpty_IsHandedOverEmpty(string challenge)
     {
         RankedSaslAuthenticator sasl = CramMd5();
 

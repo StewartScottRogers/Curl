@@ -201,9 +201,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     private static string EncodeDeferredInitialResponse(byte[] message) => message.Length == 0 ? string.Empty : Convert.ToBase64String(message);
 
     /// <summary>
-    /// Decodes a <c>334</c> challenge. One that is not base64 is empty when its text starts
-    /// with <c>=</c> or <paramref name="mechanism" /> ignores it (ADR-0133), and cancels the
-    /// exchange otherwise (BL-774).
+    /// Decodes a <c>334</c> challenge. One that is not base64, <c>=</c> included, is empty when
+    /// <paramref name="mechanism" /> ignores it (ADR-0133), and cancels the exchange otherwise
+    /// (BL-774, ADR-1733).
     /// </summary>
     /// <param name="reply">The <c>334</c> reply.</param>
     /// <param name="mechanism">The exchange's mechanism.</param>
@@ -219,7 +219,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
             return buffer[..written];
         }
 
-        return text.StartsWith('=') || !ReadsChallenge(mechanism, index) ? [] : null;
+        return ReadsChallenge(mechanism, index) ? null : [];
     }
 
     /// <summary>
