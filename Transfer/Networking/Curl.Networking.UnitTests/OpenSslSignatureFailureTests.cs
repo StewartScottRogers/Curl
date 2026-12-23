@@ -1,7 +1,9 @@
+using System.Formats.Asn1;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using Curl.Cryptography;
 using Curl.Protocol.Abstractions;
 using ServerCertificateChain = Curl.Tls.ServerCertificateChain;
 using TlsAlertDescription = Curl.Tls.TlsAlertDescription;
@@ -13,6 +15,8 @@ namespace Curl.Networking;
 public sealed class OpenSslSignatureFailureTests
 {
     private const string Prefix = "TLS connect error: error:";
+    private const string Sha256WithRsaOid = "1.2.840.113549.1.1.11";
+    private const string RsassaPssOid = "1.2.840.113549.1.1.10";
 
     [TestMethod]
     public void MessageOf_AnEcdsaIssuerWithAnotherKey_IsTheProvidersFailure()
@@ -26,23 +30,88 @@ public sealed class OpenSslSignatureFailureTests
         Assert.AreEqual(Prefix + "030000EA:digital envelope routines::provider signature failure", OpenSslSignatureFailure.MessageOf(leaf, impostor));
     }
 
+    // What an RSA signature decrypts to under another key is chance, so each block is made, not drawn: a public exponent
+    // of 1 leaves the signature as it is. Each error is curl 8.24.0's on OpenSSL 4.1.1 for that block (BL-7244).
     [TestMethod]
-    [DataRow(false, "0200008A:rsa routines::invalid padding")]
-    [DataRow(true, "invalid")]
-    public void MessageOf_AnRsaIssuerWithAnotherKey_NamesWhatTheDecryptedBlockShows(bool isPss, string expected)
+    [DataRow("8000", 0x00, "0200008A:rsa routines::invalid padding", DisplayName = "first octet not 00")]
+    [DataRow("0002", 0x00, "0200006A:rsa routines::block type is not 01", DisplayName = "second octet not 01")]
+    [DataRow("000105", 0x00, "02000066:rsa routines::bad fixed header decrypt", DisplayName = "fill not FF")]
+    [DataRow("0001", 0xFF, "02000071:rsa routines::null before block missing", DisplayName = "fill never ends")]
+    [DataRow("0001FFFFFFFFFFFFFF", 0x00, "02000067:rsa routines::bad pad byte count", DisplayName = "seven octets of fill")]
+    [DataRow("0001FFFFFFFFFFFFFFFF", 0x00, "02000068:rsa routines::bad signature", DisplayName = "eight octets of fill")]
+    public void RsaMessageOf_APkcs1Block_NamesTheFirstCheckItFails(string start, int fill, string expected)
+    {
+        var block = new byte[256];
+        Array.Fill(block, (byte)fill);
+        Convert.FromHexString(start).CopyTo(block.AsSpan());
+
+        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(2048), Sha256WithRsaOid, new byte[] { 5, 0 }, block);
+
+        Assert.AreEqual(Prefix + expected, message);
+        Assert.IsTrue(OpenSslSignatureFailure.Is(message));
+    }
+
+    [TestMethod]
+    [DataRow(2048, 0x80, 0xBC, "02000085:rsa routines::first octet invalid", DisplayName = "a bit above the encoding")]
+    [DataRow(2041, 0x01, 0xBC, "02000085:rsa routines::first octet invalid", DisplayName = "an octet above the encoding")]
+    [DataRow(2048, 0x7F, 0xBD, "02000086:rsa routines::last octet invalid", DisplayName = "no trailer")]
+    public void RsaMessageOf_APssBlockWithAWrongEnd_NamesTheOctet(int modulusBits, int first, int last, string expected)
+    {
+        var block = new byte[256];
+        block[0] = (byte)first;
+        block[^1] = (byte)last;
+
+        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(modulusBits), RsassaPssOid, PssParameters(32), block);
+
+        Assert.AreEqual(Prefix + expected, message);
+        Assert.IsTrue(OpenSslSignatureFailure.Is(message));
+    }
+
+    [TestMethod]
+    [DataRow(2048, 32, 1, "02000068:rsa routines::bad signature", DisplayName = "the declared salt")]
+    [DataRow(2041, 32, 1, "02000068:rsa routines::bad signature", DisplayName = "the declared salt, an octet above the encoding")]
+    [DataRow(2048, 20, 1, "02000088:rsa routines::salt length check failed", DisplayName = "a shorter salt")]
+    [DataRow(2048, 33, 1, "02000088:rsa routines::salt length check failed", DisplayName = "a longer salt")]
+    [DataRow(2048, 32, 5, "02000087:rsa routines::salt length recovery failed", DisplayName = "no 01 before the salt")]
+    [DataRow(2048, 32, 0, "02000087:rsa routines::salt length recovery failed", DisplayName = "only zeros")]
+    public void RsaMessageOf_APssBlockWithBothEndsRight_JudgesTheSalt(int modulusBits, int saltLength, int marker, string expected)
+    {
+        var encoding = new byte[(modulusBits + 6) / 8];
+        var maskedLength = encoding.Length - 33;
+        encoding[maskedLength - 1 - saltLength] = (byte)marker;
+        RsaPssVerification.ApplyMgf1Mask(encoding.AsSpan(0, maskedLength), encoding.AsSpan(maskedLength, 32), HashAlgorithmName.SHA256);
+        encoding[0] &= (byte)(0xFF >> (8 * encoding.Length - (modulusBits - 1)));
+        encoding[^1] = 0xBC;
+        byte[] block = [.. new byte[256 - encoding.Length], .. encoding];
+
+        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(modulusBits), RsassaPssOid, PssParameters(32), block);
+
+        Assert.AreEqual(Prefix + expected, message);
+        Assert.IsTrue(OpenSslSignatureFailure.Is(message));
+    }
+
+    [TestMethod]
+    [DataRow(2048, false, DisplayName = "no parameters")]
+    [DataRow(256, true, DisplayName = "a key too small for the hash")]
+    public void RsaMessageOf_APssBlockWhoseSaltCannotBeRead_IsABadSignature(int modulusBits, bool hasParameters)
+    {
+        var block = new byte[modulusBits / 8];
+        block[^1] = 0xBC;
+
+        var message = OpenSslSignatureFailure.RsaMessageOf(
+            KeyLeavingTheSignatureAsItIs(modulusBits), RsassaPssOid, hasParameters ? PssParameters(32) : default, block);
+
+        Assert.AreEqual(Prefix + "02000068:rsa routines::bad signature", message);
+    }
+
+    [TestMethod]
+    public void MessageOf_ACertificateWhoseSignatureAlgorithmHasNoParameters_ReadsItsSignature()
     {
         using var signer = RSA.Create(2048);
         using var root = Root(signer);
-        using var leaf = Leaf(root, isPss);
-        var signature = new BigInteger(leaf.RawData.AsSpan(leaf.RawData.Length - 256), isUnsigned: true, isBigEndian: true);
-        using var other = KeyWithModulusAbove(signature);
-        using var impostor = Root(other);
+        using var leaf = Leaf(root, new Sha256WithRsaWithoutParameters(signer));
 
-        var message = OpenSslSignatureFailure.MessageOf(leaf, impostor);
-
-        StringAssert.StartsWith(message, Prefix + "020000");
-        StringAssert.Contains(message, expected);
-        Assert.IsTrue(OpenSslSignatureFailure.Is(message));
+        Assert.AreEqual(Prefix + "02000068:rsa routines::bad signature", OpenSslSignatureFailure.MessageOf(leaf, root));
     }
 
     [TestMethod]
@@ -57,25 +126,6 @@ public sealed class OpenSslSignatureFailureTests
         Assert.AreEqual(Prefix + expected, OpenSslSignatureFailure.MessageOf(leaf, root));
     }
 
-    [TestMethod]
-    public void MessageOf_APssSignatureUnderOtherKeys_NamesTheFirstOrTheLastOctet()
-    {
-        using var signer = RSA.Create(2048);
-        using var root = Root(signer);
-        using var leaf = Leaf(root, isPss: true);
-        var signature = new BigInteger(leaf.RawData.AsSpan(leaf.RawData.Length - 256), isUnsigned: true, isBigEndian: true);
-        var seen = new HashSet<string>();
-
-        while (seen.Count < 2)
-        {
-            using var other = KeyWithModulusAbove(signature);
-            using var impostor = Root(other);
-            seen.Add(OpenSslSignatureFailure.MessageOf(leaf, impostor));
-        }
-
-        CollectionAssert.AreEquivalent(
-            new[] { Prefix + "02000085:rsa routines::first octet invalid", Prefix + "02000086:rsa routines::last octet invalid" }, seen.ToArray());
-    }
 
     [TestMethod]
     public void MessageOf_AChainWithAWronglySignedCertificate_JudgesItByItsIssuersKey()
@@ -169,17 +219,44 @@ public sealed class OpenSslSignatureFailureTests
         Assert.AreEqual(OpenSslVerifyResult.Unspecified, verifier.Observed.VerifyResult);
     }
 
-    private static RSA KeyWithModulusAbove(BigInteger value)
+    // The modulus is the largest number of its length, so every block below it is its own decryption.
+    private static RSAParameters KeyLeavingTheSignatureAsItIs(int modulusBits) => new()
     {
-        while (true)
+        Modulus = ((BigInteger.One << modulusBits) - 1).ToByteArray(isUnsigned: true, isBigEndian: true),
+        Exponent = [1],
+    };
+
+    private static byte[] PssParameters(int saltLength)
+    {
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        using (writer.PushSequence())
         {
-            var key = RSA.Create(2048);
-            if (new BigInteger(key.ExportParameters(false).Modulus, isUnsigned: true, isBigEndian: true) > value)
+            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0)))
             {
-                return key;
+                WriteSha256(writer);
             }
 
-            key.Dispose();
+            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 1)))
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier("1.2.840.113549.1.1.8");
+                WriteSha256(writer);
+            }
+
+            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 2)))
+            {
+                writer.WriteInteger(saltLength);
+            }
+        }
+
+        return writer.Encode();
+    }
+
+    private static void WriteSha256(AsnWriter writer)
+    {
+        using (writer.PushSequence())
+        {
+            writer.WriteObjectIdentifier("2.16.840.1.101.3.4.2.1");
         }
     }
 
@@ -196,16 +273,39 @@ public sealed class OpenSslSignatureFailureTests
     // Signed by the issuer's key, with no key identifiers, so only the signature tells two roots of one name apart.
     private static X509Certificate2 Leaf(X509Certificate2 issuer, bool isPss = false)
     {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256);
-        var names = new SubjectAlternativeNameBuilder();
-        names.AddDnsName("localhost");
-        request.CertificateExtensions.Add(names.Build());
         using var rsa = issuer.GetRSAPrivateKey();
         using var ecdsa = issuer.GetECDsaPrivateKey();
         var generator = rsa is null
             ? X509SignatureGenerator.CreateForECDsa(ecdsa!)
             : X509SignatureGenerator.CreateForRSA(rsa, isPss ? RSASignaturePadding.Pss : RSASignaturePadding.Pkcs1);
+        return Leaf(issuer, generator);
+    }
+
+    private static X509Certificate2 Leaf(X509Certificate2 issuer, X509SignatureGenerator generator)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName("localhost");
+        request.CertificateExtensions.Add(names.Build());
         return request.Create(issuer.SubjectName, generator, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(10), [1, 2, 3]);
+    }
+
+    private sealed class Sha256WithRsaWithoutParameters(RSA key) : X509SignatureGenerator
+    {
+        public override byte[] GetSignatureAlgorithmIdentifier(HashAlgorithmName hashAlgorithm)
+        {
+            var writer = new AsnWriter(AsnEncodingRules.DER);
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier(Sha256WithRsaOid);
+            }
+
+            return writer.Encode();
+        }
+
+        public override byte[] SignData(byte[] data, HashAlgorithmName hashAlgorithm) => key.SignData(data, hashAlgorithm, RSASignaturePadding.Pkcs1);
+
+        protected override PublicKey BuildPublicKey() => CreateForRSA(key, RSASignaturePadding.Pkcs1).PublicKey;
     }
 }

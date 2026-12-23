@@ -80,7 +80,7 @@ public static class RsaPssVerification
 
         var block = encoded[..^(hashLength + 1)];
         var embeddedHash = encoded.AsSpan(block.Length, hashLength);
-        ApplyMask(block, embeddedHash, maskHash);
+        ApplyMgf1Mask(block, embeddedHash, maskHash);
         block[0] &= (byte)~unusedBits;
         if (block.AsSpan(0, (int)paddingLength).ContainsAnyExcept((byte)0) || block[(int)paddingLength] != 0x01)
         {
@@ -91,8 +91,11 @@ public static class RsaPssVerification
         return embeddedHash.SequenceEqual(CryptographicOperations.HashData(hash, saltedMessage));
     }
 
-    // MGF1 (RFC 8017, B.2.1), exclusive-ored over the block.
-    private static void ApplyMask(byte[] block, ReadOnlySpan<byte> seed, HashAlgorithmName maskHash)
+    /// <summary>Exclusive-ors MGF1's mask (RFC 8017, appendix B.2.1) over <paramref name="block" />, which masks or unmasks it.</summary>
+    /// <param name="block">The bytes to change.</param>
+    /// <param name="seed">The seed of the mask: a PSS encoding's hash.</param>
+    /// <param name="maskHash">The hash MGF1 uses.</param>
+    public static void ApplyMgf1Mask(Span<byte> block, ReadOnlySpan<byte> seed, HashAlgorithmName maskHash)
     {
         byte[] input = [.. seed, 0, 0, 0, 0];
         var offset = 0;
