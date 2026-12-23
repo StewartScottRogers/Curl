@@ -31,3 +31,4 @@ Left over from BL-6993 (ADR-1696): two valid P-384 bundles of the sigstore-confo
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 5ffa0d8e c271975f efc6e1b7.
