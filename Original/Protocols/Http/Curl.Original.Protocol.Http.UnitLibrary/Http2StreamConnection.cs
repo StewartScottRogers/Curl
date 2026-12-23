@@ -80,6 +80,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private bool isResponseEnded;
 
+    private bool isResetByPeer;
+
     /// <summary>Whether the response is being given up (<see cref="AbandonResponseAsync" />), whose body curl reports no data of.</summary>
     private bool isBodyAbandoned;
 
@@ -284,8 +286,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return;
         }
 
-        await FailingAtGoAwayAsync(session.WriteDataAsync(streamId, ReadOnlyMemory<byte>.Empty, isEndStream: true, cancellationToken).AsTask()).ConfigureAwait(false);
-        FrameLog.FrameSent("DATA", streamId, 0);
+        if (await IsWrittenBeforeResetAsync(session.WriteDataAsync(streamId, ReadOnlyMemory<byte>.Empty, isEndStream: true, cancellationToken).AsTask()).ConfigureAwait(false))
+        {
+            FrameLog.FrameSent("DATA", streamId, 0);
+        }
+
         isRequestEnded = true;
         await GrowReceiveWindowOnceAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -557,7 +562,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             int framesSeen = framesTaken;
             int sent = await WriteDataFrameAsync(data, cancellationToken).ConfigureAwait(false);
             data = data[sent..];
-            if (sent == 0)
+            if (sent == 0 && !StopsSendingData)
             {
                 if (IsUploadStopped)
                 {
@@ -586,8 +591,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         bodyBytesNotSent += Math.Max(0, remaining - restOfChunk);
     }
 
-    /// <summary>Whether the response's end has stopped the request's DATA.</summary>
-    private bool StopsSendingData => isResponseEnded && !sendsAfterResponseEnd;
+    /// <summary>Whether the response's end, or the peer's RST_STREAM a write came across, has stopped the request's DATA.</summary>
+    private bool StopsSendingData => isResetByPeer || (isResponseEnded && !sendsAfterResponseEnd);
 
     /// <summary>Resets the stream with STREAM_CLOSED, which ends it both ways.</summary>
     private async ValueTask ResetAsClosedAsync(CancellationToken cancellationToken)
@@ -612,18 +617,27 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
 
         isReceiveWindowGrown = true;
-        await FailingAtGoAwayAsync(session.GrowStreamReceiveWindowAsync(streamId, ReceiveBytesPerSecond, cancellationToken).AsTask()).ConfigureAwait(false);
+        _ = await IsWrittenBeforeResetAsync(session.GrowStreamReceiveWindowAsync(streamId, ReceiveBytesPerSecond, cancellationToken).AsTask()).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Awaits a write on the stream. When another stream has read a GOAWAY that leaves this one unprocessed, the write
-    /// fails the transfer as reading that GOAWAY does (STD-522).
+    /// fails the transfer as reading that GOAWAY does (STD-522). When another stream has read this one's RST_STREAM,
+    /// nothing is written and nothing more will be: the stream's next read takes the reset in the order it arrived, after
+    /// any response before it (BL-7065).
     /// </summary>
-    private async ValueTask FailingAtGoAwayAsync(Task write)
+    /// <returns><see langword="false" /> when the stream had been reset and nothing went out.</returns>
+    private async ValueTask<bool> IsWrittenBeforeResetAsync(Task write)
     {
         try
         {
             await write.ConfigureAwait(false);
+            return true;
+        }
+        catch (Http2StreamResetException)
+        {
+            isResetByPeer = true;
+            return false;
         }
         catch (Http2GoAwayException goAway)
         {
@@ -713,7 +727,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     {
         bool isLast = bodyBytesSent + data.Length == bodyLength;
         Task<int> write = session.WriteBodyDataAsync(this, data, isLast, cancellationToken).AsTask();
-        await FailingAtGoAwayAsync(write).ConfigureAwait(false);
+        if (!await IsWrittenBeforeResetAsync(write).ConfigureAwait(false))
+        {
+            return 0;
+        }
+
         int sent = await write.ConfigureAwait(false);
         bodyBytesSent += sent;
         isRequestEnded = isLast && sent == data.Length;

@@ -57,6 +57,7 @@ public sealed class Http2Connection
 
     private readonly Stream stream;
     private readonly Dictionary<int, Http2Stream> streams = [];
+    private readonly Dictionary<int, Http2ErrorCode> streamsResetByPeer = [];
     private long nextStreamId;
     private readonly int streamReceiveWindowSize;
     private long connectionReceiveWindowTarget;
@@ -805,6 +806,7 @@ public sealed class Http2Connection
         var errorCode = Http2FramePayloadParser.ParseRstStream(frame);
         if (streams.Remove(frame.StreamId, out var resetStream))
         {
+            streamsResetByPeer[frame.StreamId] = errorCode;
             if (errorCode == Http2ErrorCode.NoError && resetStream.IsRemoteEnded)
             {
                 return;
@@ -953,7 +955,8 @@ public sealed class Http2Connection
 
     /// <summary>
     /// Gives an open stream; fails with the peer's GOAWAY for one it left unprocessed, which a caller that did not read the
-    /// GOAWAY itself still writes to (STD-522).
+    /// GOAWAY itself still writes to (STD-522), and with its RST_STREAM for one it reset, which a write can follow
+    /// before the stream's owner has seen it (BL-7065).
     /// </summary>
     private Http2Stream GetOpenStream(int streamId)
     {
@@ -961,6 +964,11 @@ public sealed class Http2Connection
         if (streams.TryGetValue(streamId, out var openStream))
         {
             return openStream;
+        }
+
+        if (streamsResetByPeer.TryGetValue(streamId, out var resetCode))
+        {
+            throw new Http2StreamResetException(streamId, resetCode);
         }
 
         throw PeerGoAway is { } goAway && IsAboveLastStream(streamId, goAway.LastStreamId)
