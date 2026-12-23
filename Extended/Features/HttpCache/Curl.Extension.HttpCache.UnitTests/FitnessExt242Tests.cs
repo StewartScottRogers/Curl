@@ -40,7 +40,7 @@ public sealed class FitnessExt242Tests
         Assert.AreEqual("The requested URL returned error: 404", result.ErrorMessage);
         Assert.AreEqual(404, result.Report!.ResponseCode);
         Assert.AreEqual(0, result.Report.DownloadSize);
-        Assert.AreEqual(Head404, Text(context.HeaderOutput!));
+        Assert.AreEqual(Head404.Replace("\r\n\r\n", "\r\nAge: 0\r\n\r\n", StringComparison.Ordinal), Text(context.HeaderOutput!));
         Assert.AreEqual(string.Empty, Text(context.Output));
     }
 

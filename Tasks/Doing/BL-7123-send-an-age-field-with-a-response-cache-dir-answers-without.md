@@ -22,11 +22,14 @@ RFC 9111 section 4 says a cache MUST generate `Age` when it reuses a stored resp
 
 ## Acceptance criteria
 
-- [ ] A test pins the `Age` field, its value from an injected clock, on a reused stored response.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test pins the `Age` field, its value from an injected clock, on a reused stored response.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+A response reused without validation now carries one `Age` field with its current age in whole seconds (`StoredResponse.WithAge`), in place of any it arrived with; a 304-revalidated answer and the cache's own 504 get none. Spec conformance (RFC 9111 §4, §5.1), no ADR. `ReusedResponseAgeTests` failed (3 of 4) before the fix.
+Verified on Windows: HttpCache.UnitTests 245 passed, 1 skipped; Conformance.Extended 1751 passed, 1 skipped; Composition 90 passed; no failing member.
 
 ## Log
 

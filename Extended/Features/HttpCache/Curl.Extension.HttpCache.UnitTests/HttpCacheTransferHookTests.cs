@@ -38,7 +38,7 @@ public sealed class HttpCacheTransferHookTests
 
         Assert.IsFalse(contacted);
         Assert.AreEqual("fresh body", Text(later.Output));
-        Assert.AreEqual("HTTP/1.1 200 OK\r\nCache-Control: max-age=60\r\n\r\n", Text(later.HeaderOutput!));
+        Assert.AreEqual("HTTP/1.1 200 OK\r\nCache-Control: max-age=60\r\nAge: 30\r\n\r\n", Text(later.HeaderOutput!));
         Assert.AreEqual(string.Empty, Text(later.DumpHeaderOutput!));
         Assert.AreEqual(10, result.BytesTransferred);
         Assert.AreEqual(200, result.Report!.ResponseCode);
@@ -51,7 +51,7 @@ public sealed class HttpCacheTransferHookTests
     public async Task ExecuteAsync_FreshHits_ReportTheBytesWrittenAsSizes_Adr1069()
     {
         await RunAsync(Noon, Origin(200, "OK", "fresh body", "Cache-Control: max-age=600").Invoke);
-        var headLength = "HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\n\r\n".Length;
+        var headLength = "HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nAge: 1\r\n\r\n".Length;
 
         for (var hit = 1; hit <= 2; hit++)
         {
