@@ -22,6 +22,9 @@ From [sigstore/sigstore-conformance](https://github.com/sigstore/sigstore-confor
   `rekor2-dsse-happy-path`, `rekor2-ephemeral-ecdsa-p384`: staging Rekor v2 and timestamp authority.
 - `rekor2-dsse-trusted-root.json` and `rekor2-p384-trusted-root.json` are the `trusted_root.json` of the last two.
 - `staging-trusted-root.json` is `test/assets/bundle-verify/rekor2-happy-path/trusted_root.json`.
+- `managed-key-happy-path`, `managed-key-happy-path-ecdsa-p384`, `managed-key-wrong-key_fail`, `managed-key-no-key_fail`,
+  `managed-key-timestamp-payload-mismatch_fail`: signed with a managed key, public Rekor v1. `managed-key-and-trusted-root`:
+  the same with the logs of `managed-key-trusted-root.json`, its `trusted_root.json`. `<name>.pub` is the `key.pub` of each that has one.
 
 From [sigstore/root-signing](https://github.com/sigstore/root-signing) at commit
 `c9bda74ad2221f938f7d2e0295ca3aad2da710a8`:

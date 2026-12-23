@@ -33,5 +33,5 @@ other curves with other hashes, and the bundle format forbids root certificates.
 
 ## Still left out
 
-- Bundles signed with a managed key, which hold a key hint in place of a certificate (BL-7122).
+- Bundles signed with a managed key, which hold a key hint in place of a certificate (BL-7122; added by ADR-1772).
 - RSA and Ed25519 signing certificates.

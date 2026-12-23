@@ -13,11 +13,12 @@ internal static class SignedEntryTimestamp
 {
     /// <summary>Gives the time a trusted log logged the bundle's signature.</summary>
     /// <param name="entry">One of the bundle's transparency log entries.</param>
-    /// <param name="bundle">The bundle, whose digest, signature and certificate the entry must be for.</param>
+    /// <param name="bundle">The bundle, whose digest and signature the entry must be for.</param>
+    /// <param name="verifier">The DER signing certificate, or the DER managed key, the entry must name.</param>
     /// <param name="logs">The trusted logs.</param>
     /// <returns>The entry's integrated time, or <see langword="null" /> when no trusted log signed it for this bundle.</returns>
-    public static DateTimeOffset? AuthenticatedTimeOf(TransparencyLogEntry entry, SigstoreBundle bundle, IReadOnlyList<TransparencyLogKey> logs) =>
-        IsByOneOf(logs, entry) && LoggedSignature.IsFor(entry.CanonicalizedBody, bundle) ? entry.IntegratedTime : null;
+    public static DateTimeOffset? AuthenticatedTimeOf(TransparencyLogEntry entry, SigstoreBundle bundle, byte[] verifier, IReadOnlyList<TransparencyLogKey> logs) =>
+        IsByOneOf(logs, entry) && LoggedSignature.IsFor(entry.CanonicalizedBody, bundle, verifier) ? entry.IntegratedTime : null;
 
     /// <summary>Tells whether a trusted log signed an entry's timestamp.</summary>
     /// <param name="logs">The trusted logs.</param>

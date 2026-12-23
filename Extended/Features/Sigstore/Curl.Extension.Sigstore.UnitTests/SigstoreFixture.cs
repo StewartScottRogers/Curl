@@ -84,11 +84,19 @@ internal sealed class SigstoreFixture : IDisposable
         Encoding.ASCII.GetBytes($$$$$$"""{"apiVersion":"0.0.2","kind":"hashedrekord","spec":{"hashedRekordV002":{"data":{"algorithm":"SHA2_256","digest":"{{{{{{Convert.ToBase64String(SHA256.HashData(artifact))}}}}}}"},"signature":{"content":"{{{{{{Convert.ToBase64String(signature)}}}}}}","verifier":{"keyDetails":"PKIX_ECDSA_P256_SHA_256","x509Certificate":{"rawBytes":"{{{{{{Convert.ToBase64String(certificate.RawData)}}}}}}"} } } } } }""");
 
     /// <summary>Writes the body Rekor stores for a signature: a <c>hashedrekord</c> 0.0.1 entry.</summary>
-    public static byte[] HashedRekord(X509Certificate2 certificate, byte[] artifact, byte[] signature)
+    public static byte[] HashedRekord(X509Certificate2 certificate, byte[] artifact, byte[] signature) =>
+        HashedRekord(certificate.ExportCertificatePem(), artifact, signature);
+
+    /// <summary>Writes the body Rekor stores for a signature that verifies with a certificate or public key in PEM.</summary>
+    public static byte[] HashedRekord(string verifierPem, byte[] artifact, byte[] signature)
     {
-        var pem = Convert.ToBase64String(Encoding.ASCII.GetBytes(certificate.ExportCertificatePem() + "\n"));
+        var pem = Convert.ToBase64String(Encoding.ASCII.GetBytes(verifierPem + "\n"));
         return Encoding.ASCII.GetBytes($$$$$"""{"apiVersion":"0.0.1","kind":"hashedrekord","spec":{"data":{"hash":{"algorithm":"sha256","value":"{{{{{Convert.ToHexString(SHA256.HashData(artifact)).ToLowerInvariant()}}}}}"}},"signature":{"content":"{{{{{Convert.ToBase64String(signature)}}}}}","publicKey":{"content":"{{{{{pem}}}}}"}}}}""");
     }
+
+    /// <summary>Writes the body Rekor v2 stores for a signature by a managed key.</summary>
+    public static byte[] HashedRekordVersion2(byte[] publicKey, byte[] artifact, byte[] signature) =>
+        Encoding.ASCII.GetBytes($$$$$$"""{"apiVersion":"0.0.2","kind":"hashedrekord","spec":{"hashedRekordV002":{"data":{"algorithm":"SHA2_256","digest":"{{{{{{Convert.ToBase64String(SHA256.HashData(artifact))}}}}}}"},"signature":{"content":"{{{{{{Convert.ToBase64String(signature)}}}}}}","verifier":{"keyDetails":"PKIX_ECDSA_P256_SHA_256","publicKey":{"rawBytes":"{{{{{{Convert.ToBase64String(publicKey)}}}}}}"} } } } } }""");
 
     public static string RootPem(params X509Certificate2[] certificates) =>
         string.Concat(certificates.Select(certificate => certificate.ExportCertificatePem() + "\n"));
@@ -140,13 +148,23 @@ internal sealed class SigstoreFixture : IDisposable
     /// <summary>Writes a v0.3 bundle (or an older one with an <c>x509CertificateChain</c>) as cosign does, its log entry signed by this log.</summary>
     public string Bundle(X509Certificate2 certificate, byte[] artifact, byte[] signature, string mediaVersion = "v0.3", string algorithm = "SHA2_256", string integratedTime = "\"1790856300\"")
     {
-        var body = HashedRekord(certificate, artifact, signature);
-        var signedEntryTimestamp = SignEntryTimestamp(body, integratedTime.Trim('"'), "1");
         var raw = Convert.ToBase64String(certificate.RawData);
-        var proof = ProofOf(body);
         var material = mediaVersion == "v0.3"
             ? $"\"certificate\": {{ \"rawBytes\": \"{raw}\" }}"
             : $"\"x509CertificateChain\": {{ \"certificates\": [ {{ \"rawBytes\": \"{raw}\" }} ] }}";
+        return Bundle(material, HashedRekord(certificate, artifact, signature), artifact, signature, mediaVersion, algorithm, integratedTime);
+    }
+
+    /// <summary>Writes a v0.3 bundle signed with a managed key, as cosign does: with a hint at the key, the SHA-256 of its DER.</summary>
+    public string KeyBundle(byte[] publicKey, byte[] artifact, byte[] signature) =>
+        Bundle($$"""
+            "publicKey": { "hint": "{{Convert.ToBase64String(SHA256.HashData(publicKey))}}" }
+            """, HashedRekord(PemEncoding.WriteString("PUBLIC KEY", publicKey), artifact, signature), artifact, signature, "v0.3", "SHA2_256", "\"1790856300\"");
+
+    private string Bundle(string material, byte[] body, byte[] artifact, byte[] signature, string mediaVersion, string algorithm, string integratedTime)
+    {
+        var signedEntryTimestamp = SignEntryTimestamp(body, integratedTime.Trim('"'), "1");
+        var proof = ProofOf(body);
         return $$"""
             {
               "mediaType": "application/vnd.dev.sigstore.bundle.{{mediaVersion}}+json",

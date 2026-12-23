@@ -11,23 +11,24 @@ internal static class TransparencyLogEntryVerification
 
     /// <summary>Verifies every transparency log entry of a bundle.</summary>
     /// <param name="bundle">The bundle.</param>
+    /// <param name="verifier">The DER signing certificate, or the DER managed key, each entry must name.</param>
     /// <param name="logs">The trusted logs. When there are none, a bundle without entries passes: the trusted root's owner runs no log.</param>
     /// <param name="signingTimes">The bundle's authenticated signing times, when a log's key must have been in use.</param>
     /// <returns>Why the bundle fails, or <see langword="null" /> when every entry verifies.</returns>
-    public static string? FailureOf(SigstoreBundle bundle, IReadOnlyList<TransparencyLogKey> logs, IReadOnlyList<DateTimeOffset> signingTimes)
+    public static string? FailureOf(SigstoreBundle bundle, byte[] verifier, IReadOnlyList<TransparencyLogKey> logs, IReadOnlyList<DateTimeOffset> signingTimes)
     {
         if (bundle.LogEntries.Count == 0)
         {
             return logs.Count == 0 ? null : "the bundle has no transparency log entry";
         }
 
-        var reason = bundle.LogEntries.Select(entry => ReasonAgainst(entry, bundle, logs, signingTimes)).FirstOrDefault(found => found is not null);
+        var reason = bundle.LogEntries.Select(entry => ReasonAgainst(entry, bundle, verifier, logs, signingTimes)).FirstOrDefault(found => found is not null);
         return reason is null ? null : $"the bundle's transparency log entry does not verify: {reason}";
     }
 
-    private static string? ReasonAgainst(TransparencyLogEntry entry, SigstoreBundle bundle, IReadOnlyList<TransparencyLogKey> logs, IReadOnlyList<DateTimeOffset> signingTimes)
+    private static string? ReasonAgainst(TransparencyLogEntry entry, SigstoreBundle bundle, byte[] verifier, IReadOnlyList<TransparencyLogKey> logs, IReadOnlyList<DateTimeOffset> signingTimes)
     {
-        if (!LoggedSignature.IsFor(entry.CanonicalizedBody, bundle))
+        if (!LoggedSignature.IsFor(entry.CanonicalizedBody, bundle, verifier))
         {
             return "it is not for the bundle's signature";
         }

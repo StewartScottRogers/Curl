@@ -164,14 +164,57 @@ public sealed class GenuineBundleTests
         Assert.AreEqual("the bundle contains a root certificate, which the Sigstore bundle format forbids", Failure("bundle-with-root-cert_fail", TrustedRoot("public-good-trusted-root")));
     }
 
+    [TestMethod]
+    [DataRow("managed-key-happy-path", "public-good-trusted-root")]
+    [DataRow("managed-key-happy-path-ecdsa-p384", "public-good-trusted-root")]
+    [DataRow("managed-key-and-trusted-root", "managed-key-trusted-root")]
+    public void FailureWithKeyOf_ABundleSignedWithAManagedKey_Verifies(string name, string trustedRoot)
+    {
+        Assert.IsNull(FailureWithKey(name, name, TrustedRoot(trustedRoot)));
+    }
+
+    [TestMethod]
+    public void FailureWithKeyOf_AManagedKeyBundle_VerifiesWithTheBuiltInLogKeys()
+    {
+        Assert.IsNull(FailureWithKey("managed-key-happy-path", "managed-key-happy-path", SigstoreTrustedRoot.PublicLogsOnly));
+    }
+
+    [TestMethod]
+    [DataRow("managed-key-wrong-key_fail", "managed-key-happy-path-ecdsa-p384", "does not verify with the key of --sigstore-key")]
+    [DataRow("managed-key-timestamp-payload-mismatch_fail", "managed-key-timestamp-payload-mismatch_fail", "RFC 3161 timestamp is not one a trusted authority made")]
+    public void FailureWithKeyOf_AWrongKeyOrTimestamp_Fails(string name, string key, string reason)
+    {
+        StringAssert.Contains(FailureWithKey(name, key, TrustedRoot("public-good-trusted-root")), reason);
+    }
+
+    // Its key.pub is damaged: not a point of the curve, which a platform may notice when it reads the key or only when it verifies.
+    [TestMethod]
+    public void Parse_TheDamagedKeyOfTheWrongKeyBundle_IsUnreadableOrVerifiesNothing()
+    {
+        Assert.IsTrue(
+            ManagedKey.Parse(Encoding.ASCII.GetString(Resource("managed-key-wrong-key_fail.pub"))) is not { } key
+            || SigstoreVerification.FailureWithKeyOf(Artifact, SigstoreBundle.Parse(Sample("managed-key-wrong-key_fail"))!, TrustedRoot("public-good-trusted-root"), key) is not null);
+    }
+
+    [TestMethod]
+    public void FailureOf_AManagedKeyBundleWithoutAKeyFromTheUser_Fails()
+    {
+        Assert.AreEqual("the bundle is signed with a managed key, and --sigstore-key does not name it", Failure("managed-key-no-key_fail", TrustedRoot("public-good-trusted-root")));
+    }
+
+    private static string? FailureWithKey(string name, string key, SigstoreTrustedRoot trustedRoot) =>
+        SigstoreVerification.FailureWithKeyOf(Artifact, SigstoreBundle.Parse(Sample(name))!, trustedRoot, ManagedKey.Parse(Encoding.ASCII.GetString(Resource(key + ".pub")))!);
+
     private static string? Failure(string name, SigstoreTrustedRoot trustedRoot, string identity = Workflow, string issuer = WorkflowIssuer) =>
         SigstoreVerification.FailureOf(Artifact, SigstoreBundle.Parse(Sample(name))!, trustedRoot, identity, issuer);
 
     private static SigstoreTrustedRoot TrustedRoot(string name) => SigstoreTrustedRoot.Parse(Sample(name))!;
 
-    private static byte[] Sample(string name)
+    private static byte[] Sample(string name) => Resource(name + ".json");
+
+    private static byte[] Resource(string file)
     {
-        using var stream = typeof(GenuineBundleTests).Assembly.GetManifestResourceStream(name + ".json")!;
+        using var stream = typeof(GenuineBundleTests).Assembly.GetManifestResourceStream(file)!;
         using MemoryStream bytes = new();
         stream.CopyTo(bytes);
         return bytes.ToArray();

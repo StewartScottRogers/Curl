@@ -136,6 +136,21 @@ public sealed class SigstoreBundleTests
         Assert.IsNull(SigstoreBundle.Parse(Encoding.UTF8.GetBytes(json)));
     }
 
+    [TestMethod]
+    [DataRow("\"publicKey\": {}", 0, DisplayName = "a key without a hint")]
+    [DataRow("\"publicKey\": {\"hint\": \"a\"}, \"certificate\": null", 0, DisplayName = "a key")]
+    [DataRow("\"publicKey\": \"a\"", null, DisplayName = "a key that is no message")]
+    [DataRow("\"publicKey\": {\"hint\": \"a\"}, \"certificate\": {\"rawBytes\": \"AA==\"}", null, DisplayName = "a key and a certificate")]
+    [DataRow("\"publicKey\": {\"hint\": \"a\"}, \"x509CertificateChain\": {\"certificates\": [{\"rawBytes\": \"AA==\"}]}", null, DisplayName = "a key and a chain")]
+    [DataRow("\"certificate\": {\"rawBytes\": \"AA==\"}, \"x509CertificateChain\": {\"certificates\": [{\"rawBytes\": \"AA==\"}]}", null, DisplayName = "a certificate and a chain")]
+    [DataRow("\"publicKey\": null", null, DisplayName = "none")]
+    public void Parse_NotExactlyOneKindOfVerifier_GivesNone_BundleSpecVerificationMaterial(string verifier, int? certificates)
+    {
+        var json = $$"""{"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json", "verificationMaterial": { {{verifier}}, "tlogEntries": [{}]}, "messageSignature": {"messageDigest": {"algorithm": "SHA2_256", "digest": "AA=="}, "signature": "AA=="} }""";
+
+        Assert.AreEqual(certificates, SigstoreBundle.Parse(Encoding.UTF8.GetBytes(json))?.Certificates.Count);
+    }
+
     private static byte[] WithContent(string content) =>
         Encoding.UTF8.GetBytes("{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{}]}, " + content + "}");
 }

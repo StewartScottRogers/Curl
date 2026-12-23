@@ -7,7 +7,7 @@ namespace Curl.Extension.Sigstore;
 /// <c>sigstore_bundle.proto</c> in its proto3 JSON form) its signature is verified with.
 /// </summary>
 /// <param name="NeedsInclusionProof">Whether each log entry must carry an inclusion proof with a checkpoint: from v0.2 on. A v0.1 entry must carry a signed entry timestamp instead.</param>
-/// <param name="Certificates">The DER certificates, the signing one first: <c>verificationMaterial.certificate</c> (v0.3), or <c>verificationMaterial.x509CertificateChain.certificates</c> (v0.1, v0.2).</param>
+/// <param name="Certificates">The DER certificates, the signing one first: <c>verificationMaterial.certificate</c> (v0.3), or <c>verificationMaterial.x509CertificateChain.certificates</c> (v0.1, v0.2). None when the bundle is signed with a managed key: its <c>verificationMaterial.publicKey</c> holds only an unauthenticated hint at which.</param>
 /// <param name="Content">The <c>messageSignature</c> or <c>dsseEnvelope</c>, not verified.</param>
 /// <param name="LogEntries">The <c>verificationMaterial.tlogEntries</c>, none of them verified.</param>
 /// <param name="TimestampResponses">The DER RFC 3161 responses of <c>verificationMaterial.timestampVerificationData.rfc3161Timestamps</c>, none of them verified.</param>
@@ -29,7 +29,9 @@ internal sealed record SigstoreBundle(
         ["application/vnd.dev.sigstore.bundle.v0.3+json"] = true,
     };
 
-    /// <summary>Gets the DER signing certificate.</summary>
+    private static readonly string[] VerifierKinds = ["certificate", "x509CertificateChain", "publicKey"];
+
+    /// <summary>Gets the DER signing certificate of a bundle that has one.</summary>
     public byte[] Certificate => Certificates[0];
 
     /// <summary>Gets the signature's bytes.</summary>
@@ -37,7 +39,7 @@ internal sealed record SigstoreBundle(
 
     /// <summary>Reads a bundle.</summary>
     /// <param name="json">The bundle's JSON bytes.</param>
-    /// <returns>The bundle, or <see langword="null" /> when it is not a Sigstore bundle of a version from v0.1 to v0.3 holding either a message signature or a DSSE envelope with one signature, a certificate and at least one transparency log entry or RFC 3161 timestamp.</returns>
+    /// <returns>The bundle, or <see langword="null" /> when it is not a Sigstore bundle of a version from v0.1 to v0.3 holding either a message signature or a DSSE envelope with one signature, a certificate or key hint, and at least one transparency log entry or RFC 3161 timestamp.</returns>
     public static SigstoreBundle? Parse(ReadOnlyMemory<byte> json)
     {
         try
@@ -64,14 +66,22 @@ internal sealed record SigstoreBundle(
         }
     }
 
+    // The three are one protobuf "oneof": a bundle holds exactly one.
     private static List<byte[]> CertificatesOf(JsonElement material)
     {
-        if (material.TryGetProperty("certificate", out var certificate))
+        var kind = VerifierKinds.Single(name => Proto3Json.MemberOf(material, name) is not null);
+        var verifier = material.GetProperty(kind);
+        return kind switch
         {
-            return [RawBytesOf(certificate)];
-        }
+            "certificate" => [RawBytesOf(verifier)],
+            "x509CertificateChain" => CertificatesInChain(verifier),
+            _ => verifier.ValueKind == JsonValueKind.Object ? [] : throw new FormatException(),
+        };
+    }
 
-        List<byte[]> chain = [.. material.GetProperty("x509CertificateChain").GetProperty("certificates").EnumerateArray().Select(RawBytesOf)];
+    private static List<byte[]> CertificatesInChain(JsonElement x509CertificateChain)
+    {
+        List<byte[]> chain = [.. x509CertificateChain.GetProperty("certificates").EnumerateArray().Select(RawBytesOf)];
         return chain.Count > 0 ? chain : throw new FormatException();
     }
 
