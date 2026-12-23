@@ -22,11 +22,13 @@ Found in BL-7013 (ADR-1756). Measured against the official curl 8.24.0 Windows b
 
 ## Acceptance criteria
 
-- [ ] The cases above give curl 8.24.0's exit code, `-w` line, stderr and `-D` file through `curl.exe`, over `ws` and HTTP/1.1.
-- [ ] A close in the middle of a header line, and a cut head with status 404, are measured on 8.24.0 and matched.
-- [ ] A focused unit test in each changed library's `.UnitTests` project, seen to fail first.
+- [x] The cases above give curl 8.24.0's exit code, `-w` line, stderr and `-D` file through `curl.exe`, over `ws` and HTTP/1.1.
+- [x] A close in the middle of a header line, and a cut head with status 404, are measured on 8.24.0 and matched.
+- [x] A focused unit test in each changed library's `.UnitTests` project, seen to fail first.
 
 ## Notes
+
+Done in 1aba7abbc5 (ADR-1778). Cause: `ws` failed every close before the empty line with 52, and HTTP did so for every cut `101` and cut interim head, and let `-f` fail a cut head. Re-measured on 8.24.0: the context's `103` plus cut `101` with `Upgrade` and `Connection` is exit 52, not 0; a `103` plus cut status line alone is 0. Curl matches the measurement. Left over: BL-7134.
 
 ## Log
 
