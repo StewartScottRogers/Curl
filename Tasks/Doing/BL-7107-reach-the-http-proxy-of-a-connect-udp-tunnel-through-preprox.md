@@ -22,8 +22,8 @@ Found by reading while working on BL-7094 (ADR-1716), not measured: `TcpConnecto
 
 ## Acceptance criteria
 
-- [ ] A unit test shows a CONNECT-UDP tunnel with a pre-proxy dials the pre-proxy only and asks it for the HTTP proxy, or an ADR records curl's measured behaviour that differs.
-- [ ] `--dns-over-quic` behind `--preproxy` and an HTTP proxy goes through both, and ADR-1716 says so.
+- [x] A unit test shows a CONNECT-UDP tunnel with a pre-proxy dials the pre-proxy only and asks it for the HTTP proxy, or an ADR records curl's measured behaviour that differs.
+- [x] `--dns-over-quic` behind `--preproxy` and an HTTP proxy goes through both, and ADR-1716 says so.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
@@ -41,6 +41,16 @@ Found by reading while working on BL-7094 (ADR-1716), not measured: `TcpConnecto
   - Next: rebase the branch, build `Curl.Networking` and `Curl.Extension.EncryptedDns` with their tests, then run the consumers
     (Conformance.Extended, Curl.Conformance, Curl.Console), the gates on both libraries and `dotnet format`. Then re-run the built
     `curl.exe` and compare with curl: watch the `-v` lines (no `closing connection` after the exit 3) and the `--http3` error text.
+- 2026-12-22 (lane 2, finished): commit "fix(networking): BL-7107 reach a CONNECT-UDP tunnel's proxy through --preproxy", ADR-1720.
+  - Cause: `TcpConnector.UdpTunnel.cs` dialled `ProxyEndpoint` itself instead of the first hop.
+  - Also changed: curl 8.24.0 prints no `closing connection #-1` for an HTTP/3 refusal, and a failed `--http3` keeps its own message.
+  - Tested on Windows: Networking 6257, Http 3314, Abstractions 2121, EncryptedDns 144, Conformance.Extended 1749, Conformance 4710 and
+    Console 3890 passed. Gates: every changed member is inside; four members this task did not touch show short of branch or line coverage
+    when only those seven test projects run, so the gates box waits for CI's quality job (`DohDnsResolver.ForwardsThroughProxy`, `ConnectionCache.CloseIdleToMakeRoomAsync`,
+    `StorageDownloadVerification.DeclaredBy`, `HttpRequestOptions.AllowsRedirectTo`).
+  - Measured with the built `curl.exe` against curl 8.24.0 (ngtcp2): the refusals match, and only the SOCKS proxy is dialled. A real
+    HTTP/3 or CONNECT-UDP server through both proxies was not tried: the stand-in proxy answers 403.
+  - Not looked into: `--connect-timeout 1 --http3-only` to a closed UDP port on Windows exits 28 after about 3 s with curl, 56 after 0.4 s here.
 
 ## Log
 
