@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Extension.Abstractions.Arguments;
 
 namespace Curl.Extension.HttpFile;
@@ -7,20 +8,25 @@ namespace Curl.Extension.HttpFile;
 /// requests separated by lines starting with <c>###</c>; before a request line, blank lines, <c>#</c> and <c>//</c>
 /// comments and <c>@name = value</c> file variables; the request line <c>[METHOD] URL [HTTP/version]</c>; <c>?</c> and
 /// <c>&amp;</c> query lines right after it; header lines up to the first blank line; and the body up to the next
-/// separator, its trailing blank lines dropped, or a single <c>&lt; path</c> line naming a file to send.
+/// separator, its trailing blank lines dropped, or a single <c>&lt; path</c> line naming a file to send, or a single
+/// <c>&lt;@ path</c> line naming a UTF-8 file to send with its variables substituted. A method is read in any case (ADR-1776).
 /// </summary>
 internal sealed class HttpFileParser
 {
     private const string Separator = "###";
 
-    private static readonly HashSet<string> Methods = new(StringComparer.Ordinal)
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    private static readonly HashSet<string> Methods = new(StringComparer.OrdinalIgnoreCase)
     {
-        "GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "TRACE", "CONNECT",
+        "QUERY", "GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "TRACE", "CONNECT",
     };
 
     private readonly HttpFileVariables variables;
 
     private readonly string lineEnding;
+
+    private readonly Func<string, byte[]?>? readFile;
 
     private readonly List<HttpFileRequest> requests = [];
 
@@ -34,8 +40,9 @@ internal sealed class HttpFileParser
 
     private bool inBody;
 
-    private HttpFileParser(HttpFileVariables variables, string lineEnding)
+    private HttpFileParser(HttpFileVariables variables, string lineEnding, Func<string, byte[]?>? readFile)
     {
+        this.readFile = readFile;
         this.variables = variables;
         this.lineEnding = lineEnding;
     }
@@ -43,11 +50,12 @@ internal sealed class HttpFileParser
     /// <summary>Gives the requests in <paramref name="text" />, in file order, with their variables substituted.</summary>
     /// <param name="text">The file's text.</param>
     /// <param name="variables">The environment's variables; the file's own are added as they are read.</param>
+    /// <param name="readFile">Gives the bytes of a file a <c>&lt;@</c> body line names, or <see langword="null" /> when it cannot be read; none can be read when this is <see langword="null" />.</param>
     /// <returns>The requests.</returns>
-    /// <exception cref="ArgumentExpansionException">A header line has no colon, or a reference names no variable (exit 2).</exception>
-    public static IReadOnlyList<HttpFileRequest> Parse(string text, HttpFileVariables variables)
+    /// <exception cref="ArgumentExpansionException">A header line has no colon, or a reference names no variable, or a <c>&lt;@</c> body line cannot be sent (exit 2).</exception>
+    public static IReadOnlyList<HttpFileRequest> Parse(string text, HttpFileVariables variables, Func<string, byte[]?>? readFile = null)
     {
-        HttpFileParser parser = new(variables, text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n");
+        HttpFileParser parser = new(variables, text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n", readFile);
         foreach (string line in text.Split('\n'))
         {
             parser.Read(line.TrimEnd('\r'));
@@ -102,7 +110,7 @@ internal sealed class HttpFileParser
     {
         List<string> words = SplitOutsideReferences(line);
         bool named = words.Count > 1 && Methods.Contains(words[0]);
-        method = named ? words[0] : "GET";
+        method = named ? words[0].ToUpperInvariant() : "GET";
         url = variables.Substitute(named ? words[1] : words[0]);
     }
 
@@ -182,10 +190,46 @@ internal sealed class HttpFileParser
         bodyLines.Clear();
     }
 
+    private string TemplateBody(string line)
+    {
+        if (!line.StartsWith("<@ ", StringComparison.Ordinal))
+        {
+            throw new ArgumentExpansionException($"http-file: '{line}' is not supported; only '<@ file', alone in its body, is", CurlExitCode.FailedInit);
+        }
+
+        string path = variables.Substitute(line[3..].Trim());
+        byte[] bytes = readFile?.Invoke(path) ?? throw new ArgumentExpansionException($"http-file: cannot read '{path}'", CurlExitCode.FailedInit);
+        try
+        {
+            return variables.Substitute(StrictUtf8.GetString(bytes).TrimStart('\uFEFF'));
+        }
+        catch (DecoderFallbackException)
+        {
+            throw new ArgumentExpansionException($"http-file: '{path}' is not UTF-8 text; use '< file' to send it as it is", CurlExitCode.FailedInit);
+        }
+    }
+
+    private string? InlineBody(List<string> body)
+    {
+        if (body.Count == 0)
+        {
+            return null;
+        }
+
+        if (body.Count == 1 && body[0].StartsWith("<@", StringComparison.Ordinal))
+        {
+            return TemplateBody(body[0]);
+        }
+
+        return body.Find(line => line.StartsWith("<@", StringComparison.Ordinal)) is { } template
+            ? throw new ArgumentExpansionException($"http-file: '{template}' is not supported; only '<@ file', alone in its body, is", CurlExitCode.FailedInit)
+            : variables.Substitute(string.Join(lineEnding, body));
+    }
+
     private void AddRequest(List<string> body)
     {
         string? bodyFile = body.Count == 1 && body[0].StartsWith("< ", StringComparison.Ordinal) ? variables.Substitute(body[0][2..].Trim()) : null;
-        string? inline = body.Count == 0 || bodyFile is not null ? null : variables.Substitute(string.Join(lineEnding, body));
+        string? inline = bodyFile is not null ? null : InlineBody(body);
         requests.Add(new HttpFileRequest(method!, url, [.. headers], inline, bodyFile));
     }
 }
