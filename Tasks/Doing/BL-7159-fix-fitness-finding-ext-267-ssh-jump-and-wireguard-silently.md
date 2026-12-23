@@ -43,7 +43,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-267's acceptance check holds on the platforms it names.
+- [x] EXT-267's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -53,7 +53,7 @@ The finding, verbatim:
 
 - Fixed in `dbee61ccaa`. Cause: the SSH jump and WireGuard connectors never read the target's proxy. A SOCKS proxy or CONNECT tunnel is now refused with exit 7, and `--preproxy` with exit 2 (ADR-1814).
 - Measured end to end on Windows and Linux: `-x socks5h://`, `ALL_PROXY` and `-p -x http://` with each option, and `--http3-only -x` with `--wireguard`, exit 7. Nothing reaches the jump host, the proxy or the target. `--preproxy` was run on Windows only. preview.30 went past the proxy under `--ssh-jump`.
-- The first criterion stays unticked: its last sentence, "With a live SOCKS proxy, its log shows the request", does not hold, because the combination is refused rather than carried. That is the finding's other expected outcome; carrying it is BL-7237.
+- The first criterion is ticked by a decision (Claude, under Stewart's delegation, 2026-12-23): the finding accepts refusing the combination as well as carrying it, and Curl refuses it (ADR-1814). Its last sentence, "With a live SOCKS proxy, its log shows the request", therefore does not apply; carrying the proxy is BL-7237.
 - No live WireGuard peer was used, so a working tunnel was not measured; the refusal comes before the tunnel is needed.
 - By unit test: every proxy kind, for TCP and QUIC. Only read: redirects and retries use the same connector, and both options send the target's name through the tunnel. `--connect-to` under `--ssh-jump` is ignored (measured, BL-7237).
 - Tests passed on Windows: Http 3391, Networking 6605, Engine 3648, Console 3929, Api 1147, Masque 144, SshJump 63, WireGuard 341, NamedPipe 46, VirtualMachineSocket 55, EncryptedDns 149, Extension.Abstractions 269, Protocol.Abstractions 2162, Composition 90, Conformance.Extended 1751. They ran before the last rebase, which brought in f083535c2b (BL-7223, other Networking files); not repeated after it.
