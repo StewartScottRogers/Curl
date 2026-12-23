@@ -65,6 +65,22 @@ public static class CredentialQueryRedactor
     /// <returns>The text with no credential values in its URLs.</returns>
     public static string RedactedInText(string text) => WithValuesRedacted(text, ValueEndsInText);
 
+    /// <summary>
+    /// As <see cref="Redacted" />, for an <c>application/x-www-form-urlencoded</c> body: a field ends only at the next
+    /// <c>&amp;</c>, so a <c>#</c>, <c>;</c> or <c>?</c> inside a secret is redacted with it.
+    /// </summary>
+    /// <param name="body">The body as sent.</param>
+    /// <returns>The body with no credential field values.</returns>
+    public static string RedactedInForm(string body) => string.Join('&', body.Split('&').Select(RedactedFormField));
+
+    private static string RedactedFormField(string field)
+    {
+        int valueStart = field.IndexOf('=') + 1;
+        return valueStart > 0 && (IsCredentialName(field[..(valueStart - 1)]) || HoldsEncodedCredential(field, valueStart))
+            ? field[..valueStart] + RedactedValue
+            : field;
+    }
+
     private static string WithValuesRedacted(string text, SearchValues<char> valueEnds)
     {
         StringBuilder redacted = new();
@@ -135,7 +151,10 @@ public static class CredentialQueryRedactor
         return false;
     }
 
-    private static bool IsCredentialName(string name)
+    /// <summary>Whether a parameter, form field or header field of this name carries a credential (ADR-1689).</summary>
+    /// <param name="name">The name; percent-decoded and compared by its ASCII letters and digits, in any case.</param>
+    /// <returns><see langword="true" /> for a credential's name.</returns>
+    public static bool IsCredentialName(string name)
     {
         string key = ComparisonKey(name);
         return !HarmlessNames.Contains(key) && (CredentialNames.Contains(key) || HasCredentialWord(key));

@@ -61,7 +61,7 @@ public sealed class HarTransferHookTests
 
         var request = (await EntryOfAsync(Context(http), Origin(200, string.Empty))).GetProperty("request");
 
-        CollectionAssert.AreEqual(new[] { "User-Agent: " + HarTransferHook.DefaultUserAgent, "Cookie: sid=abc", "X-One: 1" }, NameValues(request.GetProperty("headers")));
+        CollectionAssert.AreEqual(new[] { "User-Agent: " + HarTransferHook.DefaultUserAgent, "Cookie: REDACTED", "X-One: 1" }, NameValues(request.GetProperty("headers")));
         Assert.AreEqual(0, request.GetProperty("cookies").GetArrayLength());
     }
 
@@ -72,7 +72,7 @@ public sealed class HarTransferHookTests
 
         var request = (await EntryOfAsync(Context(http), Origin(200, string.Empty))).GetProperty("request");
 
-        CollectionAssert.AreEqual(new[] { "User-Agent: mine/1", "cookie: x=y" }, NameValues(request.GetProperty("headers")));
+        CollectionAssert.AreEqual(new[] { "User-Agent: mine/1", "cookie: REDACTED" }, NameValues(request.GetProperty("headers")));
     }
 
     [TestMethod]

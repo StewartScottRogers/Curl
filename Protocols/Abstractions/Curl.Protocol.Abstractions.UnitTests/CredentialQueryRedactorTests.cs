@@ -105,4 +105,23 @@ public sealed class CredentialQueryRedactorTests
     {
         Assert.AreEqual(expected, CredentialQueryRedactor.RedactedInText(text));
     }
+
+    [TestMethod]
+    [DataRow("password=ab#c;d?e", "password=REDACTED")]
+    [DataRow("user=bob&Access%5FToken=SECRET&x=1", "user=bob&Access%5FToken=REDACTED&x=1")]
+    [DataRow("next=%2Fcb%3Ftoken%3DSECRET&flag", "next=REDACTED&flag")]
+    [DataRow("password&q=a?token=kept", "password&q=a?token=kept")]
+    [DataRow("", "")]
+    public void RedactedInForm_Body_ReplacesEachCredentialFieldsValueUpToTheNextAmpersand(string body, string expected)
+    {
+        Assert.AreEqual(expected, CredentialQueryRedactor.RedactedInForm(body));
+    }
+
+    [TestMethod]
+    public void IsCredentialName_HeaderAndFieldNames_AreReadByWord()
+    {
+        Assert.IsTrue(CredentialQueryRedactor.IsCredentialName("Proxy-Authorization"));
+        Assert.IsTrue(CredentialQueryRedactor.IsCredentialName("X-Api-Key"));
+        Assert.IsFalse(CredentialQueryRedactor.IsCredentialName("Content-Type"));
+    }
 }

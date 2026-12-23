@@ -29,7 +29,7 @@ written in clear, and the WebSocket upgrade line never called it. This replaces 
   `--replay`'s message redact too. `--record`'s key is still made from the unredacted URL, so two values stay two
   recordings.
 - **Not redacted.** curl's own `-v` and `--trace` output stays curl's bytes. Recorded response heads and bodies and
-  HAR header values that are not URLs, bodies and `postData` are the capture itself, kept in owner-only files (EXT-206).
+  HAR header values that are not URLs, bodies and `postData` are the capture itself, kept in owner-only files (EXT-206). For HAR header values and form `postData` this is amended by ADR-1747.
 
 ## Consequences
 
