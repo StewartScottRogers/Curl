@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Extended.Protocol.S3.Http;
 using Curl.Extended.Protocol.S3.Signing;
 using Curl.Extended.Protocol.S3.Xml;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.S3.Client;
@@ -91,7 +92,7 @@ internal sealed class S3Client(IConnector connector, ITransferContext context, S
     /// <returns>The failure.</returns>
     internal static S3TransferException ErrorOf(int statusCode, string body) =>
         S3ErrorResponseParser.Parse(body).Value is { } error
-            ? new S3TransferException(CurlExitCode.HttpReturnedError, $"S3 returned error {statusCode}: {error.Code}: {error.Message}")
+            ? new S3TransferException(CurlExitCode.HttpReturnedError, ServerTextEscaping.EscapeControlCharacters($"S3 returned error {statusCode}: {error.Code}: {error.Message}"))
             : new S3TransferException(CurlExitCode.HttpReturnedError, $"S3 returned error {statusCode}");
 
     private S3HttpRequest RequestFor(string method, string path, IReadOnlyList<KeyValuePair<string, string>> query, byte[]? body, string? range, bool sendContentMd5)

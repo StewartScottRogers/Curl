@@ -1,5 +1,6 @@
 using System.Net.Sockets;
 using Curl.Extended.Protocol.WebTransport.Session;
+using Curl.Extension.Abstractions;
 using Curl.Http3;
 using Curl.HttpDatagram;
 using Curl.Protocol.Abstractions;
@@ -74,7 +75,7 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         }
         catch (WebTransportException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
         catch (SocketException failure) when (failure.SocketErrorCode == SocketError.ConnectionReset && !DatagramAddressWalk.IsPortUnreachable(failure))
         {
@@ -83,7 +84,7 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         }
         catch (Exception failure) when (failure is IOException or Http3Exception or QpackException or HttpDatagramException)
         {
-            return TransferResult.Failure(CurlExitCode.RecvError, $"WebTransport session failed: {failure.Message}");
+            return TransferResult.Failure(CurlExitCode.RecvError, ServerTextEscaping.EscapeControlCharacters($"WebTransport session failed: {failure.Message}"));
         }
     }
 

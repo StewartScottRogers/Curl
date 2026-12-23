@@ -54,7 +54,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         }
         catch (GrpcWireException failure)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, failure.Message);
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
         catch (Http2StreamResetException reset)
         {
@@ -89,7 +89,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
     };
 
     private static TransferResult StatusFailure(GrpcStatusCode code, string message) =>
-        TransferResult.Failure(CurlExitCode.HttpReturnedError, $"grpc-status {(int)code} ({GrpcStatus.NameOf(code)}): {message}");
+        TransferResult.Failure(CurlExitCode.HttpReturnedError, $"grpc-status {(int)code} ({GrpcStatus.NameOf(code)}): {ServerTextEscaping.EscapeControlCharacters(message)}");
 
     private static bool IsSecure(CurlUrl url) => string.Equals(url.Scheme, SecureScheme, StringComparison.OrdinalIgnoreCase);
 
@@ -254,7 +254,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         GrpcStatus status = result.Status;
         return status.Code == GrpcStatusCode.Ok
             ? TransferResult.Success(written) with { Report = report }
-            : TransferResult.Failure(CurlExitCode.HttpReturnedError, $"grpc-status {(int)status.Code} ({status.CodeName}): {status.Message}", written) with { Report = report };
+            : TransferResult.Failure(CurlExitCode.HttpReturnedError, $"grpc-status {(int)status.Code} ({status.CodeName}): {ServerTextEscaping.EscapeControlCharacters(status.Message)}", written) with { Report = report };
     }
 
     // A grpcs:// target carries PoolScheme https, the one scheme whose TLS handshake offers the

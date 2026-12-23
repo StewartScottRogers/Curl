@@ -53,7 +53,7 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         }
         catch (NatsException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
     }
 
@@ -131,7 +131,7 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         }
         catch (NatsException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = new TransferReport { UploadSize = session.PayloadBytesSent, UploadSizeIsFinal = true, TlsUpgradeCompletedAt = session.TlsUpgradeCompletedAt } };
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message)) with { Report = new TransferReport { UploadSize = session.PayloadBytesSent, UploadSizeIsFinal = true, TlsUpgradeCompletedAt = session.TlsUpgradeCompletedAt } };
         }
     }
 }

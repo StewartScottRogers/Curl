@@ -1,4 +1,5 @@
 using Curl.Extended.Protocol.Mqtt5.Packets;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Mqtt5.Client;
@@ -62,7 +63,7 @@ internal sealed class Mqtt5PacketChannel(IConnection transport, CancellationToke
         }
         catch (Mqtt5MalformedPacketException malformed)
         {
-            throw new Mqtt5ClientException(CurlExitCode.WeirdServerReply, Mqtt5ClientMessages.MalformedPacket(malformed.Message), malformed.ReasonCode);
+            throw new Mqtt5ClientException(CurlExitCode.WeirdServerReply, ServerTextEscaping.EscapeControlCharacters(Mqtt5ClientMessages.MalformedPacket(malformed.Message)), malformed.ReasonCode);
         }
     }
 

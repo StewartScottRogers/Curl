@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.OAuth2.Cache;
 using Curl.Extension.OAuth2.Flows;
@@ -170,13 +171,13 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
         var result = await GetTokenAsync(context, services, key);
         if (result.Token is not { } token)
         {
-            return TransferResult.Failure(result.ExitCode, result.Message!);
+            return TransferResult.Failure(result.ExitCode, ServerTextEscaping.EscapeControlCharacters(result.Message!));
         }
 
         var scheme = key is null ? "Bearer" : "DPoP";
         if (!string.Equals(token.TokenType, scheme, StringComparison.OrdinalIgnoreCase))
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, WrongTokenTypeMessage(token.TokenType, key));
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, WrongTokenTypeMessage(ServerTextEscaping.EscapeControlCharacters(token.TokenType), key));
         }
 
         return await next(WithToken(context, scheme, token.AccessToken));

@@ -61,7 +61,7 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
 
     // A call the hub received and then failed still sent its body: %{size_upload} counts those bytes (EXT-224, as EXT-198 did for the brokers).
     private static TransferResult FailureAfterCall(CurlExitCode exitCode, string message, StrongBox<long> callBytesSent) =>
-        TransferResult.Failure(exitCode, message) with { Report = new TransferReport { UploadSize = callBytesSent.Value } };
+        TransferResult.Failure(exitCode, ServerTextEscaping.EscapeControlCharacters(message)) with { Report = new TransferReport { UploadSize = callBytesSent.Value } };
 
     /// <summary>
     /// Gives the hub's endpoint URL for <paramref name="url"/>: <c>http</c> for <c>signalr</c> and <c>https</c> for

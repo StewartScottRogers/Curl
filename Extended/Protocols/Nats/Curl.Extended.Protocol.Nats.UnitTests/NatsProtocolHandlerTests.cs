@@ -95,6 +95,7 @@ public sealed class NatsProtocolHandlerTests
     [DataRow("-ERR 'Authorization Violation'", CurlExitCode.LoginDenied, "NATS server refused the login: Authorization Violation")]
     [DataRow("-ERR 'Permissions Violation for Publish to a'", CurlExitCode.WeirdServerReply, "NATS server error: Permissions Violation for Publish to a")]
     [DataRow("HELLO there", CurlExitCode.WeirdServerReply, "NATS server sent an unexpected line: HELLO there")]
+    [DataRow("-ERR 'bad\u001b[2J'", CurlExitCode.WeirdServerReply, "NATS server error: bad\\x1B[2J")]
     public async Task ExecuteAsync_AnErrorOrUnknownLine_FailsWithItsExitCode(string line, CurlExitCode exitCode, string message)
     {
         TransferResult result = await ExecuteAsync(ScriptedConnection.Of(Info, line + "\r\n"), "nats://al:pw@example.com/a", new MemoryStream(), "x");

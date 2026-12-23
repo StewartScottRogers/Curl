@@ -177,6 +177,16 @@ public sealed class AzureStorageProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorBodyWithControlCharacters_EscapesThemInTheMessage()
+    {
+        string body = "<Error><Code>Bad&#10;Code</Code><Message>a&#x9B;2J</Message></Error>";
+
+        TransferResult result = await Handler(new QueuedAzureStorageConnector(QueuedAzureStorageConnector.Reply(body, status: "404 Not Found"))).ExecuteAsync(Context("az://account/c/b", new MemoryStream()));
+
+        Assert.AreEqual("Azure Storage returned error 404: Bad\\x0ACode: a\\x9B2J", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ErrorWithAnErrorBody_FailsWithExit22NamingTheCode()
     {
         string body = "<?xml version=\"1.0\" encoding=\"utf-8\"?><Error><Code>BlobNotFound</Code><Message>The specified blob does not exist.</Message></Error>";
