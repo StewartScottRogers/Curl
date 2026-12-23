@@ -30,7 +30,8 @@ writes - `HTTP/2 200 \r\n`, the headers as received, the empty line, then the DA
 output, `-i`/`-D`, `-f`, redirects, authentication, cookies and progress are shared.
 A transfer `-m` ends or `-f` fails resets only its stream, and its connection carries the
 next transfer (ADR-1407, ADR-1408); `ReadAheadConnectionStream` hands the frame layer a frame only once it is
-buffered whole, so a cancelled wait loses none of it.
+buffered whole, so a cancelled wait loses none of it, and sends every frame whole and in order even
+when the transfer that wrote it gives up on the wait (ADR-1824).
 
 For `--http2` (`HttpVersionPreference.Http2`) over cleartext (BL-716), the HTTP/1.1
 request asks to upgrade to h2c (`Upgrade: h2c`, `HTTP2-Settings`, `Connection: Upgrade,
