@@ -63,6 +63,44 @@ The findings, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found them again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-495 [Low] (NOT FIXED): Certificate details in `-v` differ from Schannel
+
+- **Notation:** `P` is the server port. `port` is the .NET build. References are curl 8.24.0: `ci` = curlimages/curl, `byo` = byo-curl (both Linux, OpenSSL), `off` = the official Windows build; `sys` is Windows' own curl 8.23.0 (Schannel). `root.pem` signs `int.pem`, which signs the leaf for `localhost`; `leaf.pem` holds the leaf and the intermediate; `cli.*` is a client certificate from the same intermediate. On Linux the port uses .NET `SslStream` by default, and its hand-built TLS client with `-v`, `--trace*`, `--cert`, `--cert-status`, `--ssl-sessions` or `--tls-earlydata`.
+- **Low, Confirmed. Verbose text. Windows.**
+- **Set-up:** any HTTPS server with an RSA or EC certificate.
+- **Repro:** `curl -q -v -k -w '%{certs}' https://localhost:P/`, and `curl -q -v -k --ciphers bogus https://localhost:P/`
+- **Expected (`sys`):** `RSA Public Key (2048 bits)`, `ECC Public Key (256 bits)`; for the second command, the line `WARNING: This version of Schannel negotiates a less-secure TLS version...`.
+- **Actual:** `RSA Public Key: 2048`, `ECC Public Key: 256`, printed for the intermediate too; no WARNING line.
+- **Source:** the Schannel-style verbose writer; BL-7041.
+- **Acceptance:** lines equal `sys`.
+
+### Newer wording: STD-549 [Low] (NOT FIXED): `-v` TLS trace differs and one process does not resume sessions
+
+- **Notation:** `P` is the server port. `port` is the .NET build. References are curl 8.24.0: `ci` = curlimages/curl, `byo` = byo-curl (both Linux, OpenSSL), `off` = the official Windows build; `sys` is Windows' own curl 8.23.0 (Schannel). `root.pem` signs `int.pem`, which signs the leaf for `localhost`; `leaf.pem` holds the leaf and the intermediate; `cli.*` is a client certificate from the same intermediate. On Linux the port uses .NET `SslStream` by default, and its hand-built TLS client with `-v`, `--trace*`, `--cert`, `--cert-status`, `--ssl-sessions` or `--tls-earlydata`.
+- **Low, Confirmed. Verbose text and resumption. Linux.**
+- **Set-up:** nginx, TLS 1.2 and 1.3.
+- **Repro:** `curl -q -v --cacert root.pem -H "Connection: close" https://localhost:P/ https://localhost:P/`
+- **Expected:** the second connection resumes, with OpenSSL's trace lines.
+- **Actual:**
+  - full handshake each time
+  - extra `} [5 bytes data]` after "left intact"
+  - extra `Server key exchange (12)`
+  - ED25519 shown as 253/128 bits, not 256/128
+  - a second Trust Anchors block
+- **Source:** the hand-built client's trace; BL-7041.
+- **Acceptance:** trace equals `ci`; the second connection resumes.
+
+### Newer wording: STD-550 [Low] (NOT FIXED): `--http1.0` over TLS offers only `http/1.1` in ALPN
+
+- **Notation:** `P` and `P2` are local ports. "curl" and "Expected" are curl 8.24.0 run with the same arguments; "port" is the .NET build. A mock is a small scripted server that sends the bytes described.
+- **Severity:** Low. **Area:** TLS. **Set-up:** any TLS server.
+- **Repro:** `curl -v -sS -k --http1.0 https://localhost:P/`
+- **Expected:** `* ALPN: curl offers http/1.0,http/1.1`. **Actual:** `* ALPN: curl offers http/1.1`.
+- **Source:** the ALPN list passed to the TLS providers.
+- **Acceptance check:** the expected line appears.
+
 ## Acceptance criteria
 
 - [ ] STD-495's acceptance check holds on the platforms it names.

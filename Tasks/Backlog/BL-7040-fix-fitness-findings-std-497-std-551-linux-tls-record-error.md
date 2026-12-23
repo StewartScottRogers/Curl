@@ -66,6 +66,46 @@ The findings, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found them again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-497 [Low] (NOT FIXED): TLS record and alert error texts differ
+
+- **Notation:** `P` is the server port. `port` is the .NET build. References are curl 8.24.0: `ci` = curlimages/curl, `byo` = byo-curl (both Linux, OpenSSL), `off` = the official Windows build; `sys` is Windows' own curl 8.23.0 (Schannel). `root.pem` signs `int.pem`, which signs the leaf for `localhost`; `leaf.pem` holds the leaf and the intermediate; `cli.*` is a client certificate from the same intermediate. On Linux the port uses .NET `SslStream` by default, and its hand-built TLS client with `-v`, `--trace*`, `--cert`, `--cert-status`, `--ssl-sessions` or `--tls-earlydata`.
+- **Low, Confirmed. Error text. Linux.**
+- **Set-up:** a TCP proxy in front of a TLS server that corrupts or injects records.
+- **Repro:** `curl -q -sS -k https://localhost:P/`, with and without `--trace-ascii /dev/null`
+
+| Injected | Port | References |
+|---|---|---|
+| Random or over-long record | `0A000139 record layer failure`; with `-v`, `Failure when receiving data from the peer` | `0A000119 decryption failed or bad record mac`; `0A000096 encrypted length too long` |
+| Oversized plaintext, `-v` | `tlsv1 alert record overflow` | `0A000092 data length too long` |
+| Early EOF | `unexpected message` | `unexpected eof while reading` |
+| Malformed alert | `length mismatch` | `invalid alert` |
+| Unknown alert | `ssl/tls alert handshake failure` | `unknown alert type` |
+| Many warning alerts | `tlsv1 alert user cancelled` | `too many warn alerts` |
+| Server limited to TLS 1.0/1.1, `--tls-max 1.2` | `0A000410 handshake failure` | `0A000102 unsupported protocol` |
+
+- **Source:** OpenSSL error mapping of both routes; BL-7040.
+- **Acceptance:** texts equal the right column.
+
+### Newer wording: STD-551 [Low] (NOT FIXED): Different exit or verify codes for some bad chains
+
+- **Notation:** `P` is the server port. `port` is the .NET build. References are curl 8.24.0: `ci` = curlimages/curl, `byo` = byo-curl (both Linux, OpenSSL), `off` = the official Windows build; `sys` is Windows' own curl 8.23.0 (Schannel). `root.pem` signs `int.pem`, which signs the leaf for `localhost`; `leaf.pem` holds the leaf and the intermediate; `cli.*` is a client certificate from the same intermediate. On Linux the port uses .NET `SslStream` by default, and its hand-built TLS client with `-v`, `--trace*`, `--cert`, `--cert-status`, `--ssl-sessions` or `--tls-earlydata`.
+- **Low, Confirmed. Certificate verification. Linux.**
+- **Repro:** `curl -q -sS --cacert root.pem [--crlfile crl.pem] -w '%{exitcode} %{ssl_verify_result}' https://localhost:P/`
+
+| Case | Port | References |
+|---|---|---|
+| Damaged leaf signature | exit 60, result 7 | exit 35 |
+| Name constraint broken, plus CRL | result 47 | result 3 |
+| Expired intermediate, plus CRL | result 10 | result 3 |
+| Path length exceeded, partial chain | result 20 | result 25 |
+| Origin refused through an HTTPS-proxy tunnel (`--proxy-cacert root.pem -x https://localhost:PP`, no `--cacert`) | exit 60, result 20 | exit 35, `error:00000000:lib(0)` |
+
+- In the last row the port's answer is the more useful one.
+- **Source:** the certificate verifier's check order; BL-7040.
+- **Acceptance:** values equal the references, or the last row is recorded as deliberate.
+
 ## Acceptance criteria
 
 - [ ] STD-497's acceptance check holds on the platforms it names.

@@ -68,6 +68,40 @@ The findings, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found them again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-566 [Low] (NOT FIXED): An alt-svc entry with `ma=0` is stored and used
+
+- **Notation:** `P` and `P2` are local ports. "curl" and "Expected" are curl 8.24.0 run with the same arguments; "port" is the .NET build. A mock is a small scripted server that sends the bytes described.
+- **Severity:** Low. **Area:** alt-svc.
+- **Set-up:** h2 server that sends `Alt-Svc: h3=":P2"; ma=0` on `/set`; HTTP/3 server on P2.
+- **Repro (back to back):** `curl -sSk --alt-svc as.txt https://localhost:P/set; curl -sSk --alt-svc as.txt -w "%{http_version}" https://localhost:P/ok`
+- **Expected:** the second run uses HTTP/2. **Actual:** it uses HTTP/3.
+- **Source:** the alt-svc cache; not located.
+- **Acceptance check:** the second run prints `2`.
+
+### Newer wording: STD-567 [Low] (NOT FIXED): `--http3` through an HTTP/2 proxy uses HTTP/1.1 CONNECT-UDP
+
+- **Notation:** `P` and `P2` are local ports. "curl" and "Expected" are curl 8.24.0 run with the same arguments; "port" is the .NET build. A mock is a small scripted server that sends the bytes described.
+- **Severity:** Low. **Area:** HTTP/3 through a proxy.
+- **Set-up:** TLS proxy offering h2 and http/1.1 that refuses UDP and tunnels normal CONNECT; h2 origin on P2.
+- **Repro:** `curl -sS -m 8 -k -x https://127.0.0.1:P --proxy-insecure --proxy-http2 --http3 -D head.txt https://127.0.0.1:P2/ok`
+- **Expected:** an h2 extended CONNECT with `:protocol connect-udp`, then fallback to TCP.
+- **Actual:** an HTTP/1.1 `GET .../.well-known/masque/udp/...`. The proxy's HTTP/1.1 head lands in `head.txt`. Output and exit 0 are correct.
+- **Source:** `TcpConnector.UdpTunnel.cs`; ADR-0250 point 6.
+- **Acceptance check:** the proxy sees the extended CONNECT.
+
+### Newer wording: STD-568 [Low] (PARTLY FIXED): HTTP/3 malformed-stream results
+
+- **Notation:** `P` and `P2` are local ports. "curl" and "Expected" are curl 8.24.0 run with the same arguments; "port" is the .NET build. A mock is a small scripted server that sends the bytes described.
+- **Severity:** Low. **Area:** HTTP/3.
+- **Set-up:** HTTP/3 mock that ends the stream with no headers, or after only a 103.
+- **Repro:** `curl -sSk -m 4 --http3-only -w "[%{http_code} %{exitcode}]" https://127.0.0.1:P/`
+- **Expected:** exit 56. **Actual:** exit 95.
+- **Also:** for DATA first, bad QPACK and similar errors, both exit 56. curl's text is `ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE`; the port's is `nghttp3_conn_read_stream returned error: ...`.
+- **Source:** `Http3StreamConnection`.
+- **Acceptance check:** both FIN cases exit 56.
+
 ## Acceptance criteria
 
 - [ ] STD-566's acceptance check holds on the platforms it names.

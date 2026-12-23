@@ -38,6 +38,21 @@ The finding, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found it again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-564 [Low] (NOT FIXED): `-v`, `--libcurl` and counter differences
+
+- **Notation:** `P` is the port of any HTTP server and `U` is `http://127.0.0.1:P`. "Expected" is curl 8.24.0 run with the same arguments.
+- Low, Confirmed, Windows and Linux unless noted. Acceptance: output equals curl 8.24.0 in each case.
+- **Cut-off gzip body:** `curl --compressed U/ U/b -w "%{num_connects} %{exitcode}|"` gives `1 61|0 0|` in curl and `1 61|1 0|` in the port. The `-v` line about the gzip stream ending early is missing.
+- **CONNECT reply head with a NUL byte:** `%{http_connect}` is `200` in curl and `000` in the port.
+- **Rejected Basic on CONNECT:** the port adds `* Ignore 4 bytes of response-body`.
+- **Missing lines:** `* Carriage return found in header`, and a netrc line after a redirect to a URL with a user name.
+- **`--libcurl`:** lacks `CURLOPT_SSH_KNOWNHOSTS`, and `CURLOPT_TIMEVALUE_LARGE` for `-z 2020-01-01`. `CURLOPT_HSTS` is in a different position.
+- **`-vv`:** prints `[SETUP] added`; lacks `[SETUP] query ALPN` and `[SETUP] using HTTP/1.x`.
+- **Linux:** a refused connection shows `from 0.0.0.0 port 0` instead of the real address and port.
+- The duplicate-digest line did not differ in my test. The cut-off and oversize CONNECT heads were not retested.
+
 ## Acceptance criteria
 
 - [ ] STD-564's acceptance check holds on the platforms it names.

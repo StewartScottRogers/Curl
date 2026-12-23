@@ -46,6 +46,30 @@ The findings, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found them again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-572 [Low] (NOT FIXED): `%{proxy_used}` is 0 for WebSocket through a proxy
+
+- **Notation:** `P` and `P2` are local ports. "curl" and "Expected" are curl 8.24.0 run with the same arguments; "port" is the .NET build. A mock is a small scripted server that sends the bytes described.
+- **Severity:** Low. **Area:** `-w`. **Set-up:** any CONNECT proxy on P, WebSocket server on P2.
+- **Repro:** `curl -sS -m 5 -x http://127.0.0.1:P -w "%{proxy_used}" ws://127.0.0.1:P2/`
+- **Expected:** `1`. **Actual:** `0`. wss through an HTTP/2 proxy does the same.
+- **Also, Windows:** `%{proxy_ssl_verify_result}` is 0 with `--proxy-insecure`; curl gives 18.
+- **Source:** the transfer report in `WsProtocolHandler`.
+- **Acceptance check:** prints `1`.
+
+### Newer wording: EXT-265 [Low] (NOT FIXED): `%{proxy_used}` is 0 for extended protocols through a proxy
+
+- **Notation:** `curl` is the .NET build. Win = Windows build (Schannel); Lin = Linux build (OpenSSL).
+- **Severity / confidence:** Low, Confirmed (Win)
+- **Area:** `-w`
+- **Set-up:** A Redis server on R and an HTTP CONNECT proxy on X.
+- **Repro:** `curl -x http://127.0.0.1:X redis://127.0.0.1:R/0/PING -w '%{proxy_used}'`
+- **Expected:** `PONG` and `1`, as `http://` through a proxy prints.
+- **Actual:** `PONG` and `0`, although the proxy carried the connection. The same for `nats://` and for `socks5h://`.
+- **Likely source:** The connection facts that extended protocol handlers report to the write-out.
+- **Acceptance:** The repro prints `1`, and prints `0` without `-x`.
+
 ## Acceptance criteria
 
 - [ ] STD-572's acceptance check holds on the platforms it names.
