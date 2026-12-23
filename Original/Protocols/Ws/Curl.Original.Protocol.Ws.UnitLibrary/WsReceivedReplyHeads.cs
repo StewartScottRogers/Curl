@@ -11,7 +11,12 @@ internal sealed class WsReceivedReplyHeads
 {
     private readonly List<byte> bytes = [];
 
-    /// <summary>Gets how many bytes of whole lines have been read, <c>%{size_header}</c>.</summary>
+    private int lastHeadStart;
+
+    /// <summary>Gets the bytes of the head the last status line began.</summary>
+    internal byte[] LastHead => [.. bytes.Skip(lastHeadStart)];
+
+    /// <summary>Gets how many bytes have been read, <c>%{size_header}</c>.</summary>
     internal int Length => bytes.Count;
 
     /// <summary>Gets the status code of the last status line read, 0 when there is none.</summary>
@@ -27,9 +32,10 @@ internal sealed class WsReceivedReplyHeads
     {
         StatusCode = WsStatusLine.ParseStatusCode(statusLine);
         HttpVersion = WsStatusLine.VersionTakenFrom(statusLine);
+        lastHeadStart = bytes.Count;
     }
 
-    /// <summary>Adds one whole line, its line ending included.</summary>
+    /// <summary>Adds one line, its line ending included, or the lone carriage return a close left.</summary>
     /// <param name="line">The line.</param>
     internal void Add(ReadOnlySpan<byte> line) => bytes.AddRange(line);
 

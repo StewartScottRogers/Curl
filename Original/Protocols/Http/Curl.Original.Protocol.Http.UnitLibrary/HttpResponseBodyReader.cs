@@ -361,6 +361,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             return;
         }
 
+        headCutByClose = head.IsCutByClose;
         IReadOnlyList<HttpResponseHeader> framingHeaders = FramingHeadersOf(head);
         HttpResponseBodyFraming framing = HttpResponseBodyFraming.Of(framingHeaders, PassesTransferCoding, IgnoresContentLength, DecodesTransferCoding);
         contentDecoder = DecoderFor(framingHeaders, framing, decodeContent, decodeTransfer);
@@ -379,6 +380,8 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         ThrowIfSwitchingProtocolsBodyEmpty(head);
     }
 
+    private bool headCutByClose;
+
     /// <summary>
     /// Fails a final <c>101 Switching Protocols</c> whose body ran to the close without a byte
     /// as curl 8.22.0 does: exit 52, <c>Empty reply from server</c>, after writing its head to
@@ -386,7 +389,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// </summary>
     private void ThrowIfSwitchingProtocolsBodyEmpty(HttpResponseHead head)
     {
-        if (head.StatusLine.StatusCode == 101 && BytesWritten == 0)
+        if (head.StatusLine.StatusCode == 101 && !head.EndsCleanlyAtClose && BytesWritten == 0)
         {
             throw new HttpTransferException(CurlExitCode.GotNothing, HttpTransferMessages.EmptyReply);
         }
@@ -712,7 +715,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             throw new HttpTransferException(CurlExitCode.PartialFile, HttpTransferMessages.BodyBytesMissing(remaining));
         }
 
-        if (remaining == long.MaxValue && Http2Stream is not { EndedWithEmptyData: true })
+        if (remaining == long.MaxValue && !headCutByClose && Http2Stream is not { EndedWithEmptyData: true })
         {
             Events.ReportDataReceived([]);
         }

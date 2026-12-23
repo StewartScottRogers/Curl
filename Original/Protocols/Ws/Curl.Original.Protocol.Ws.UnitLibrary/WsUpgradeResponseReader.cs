@@ -9,8 +9,9 @@ namespace Curl.Original.Protocol.Ws;
 /// its head, keeping any bytes that arrived after it for the frame reader (ADR-0128).
 /// </summary>
 /// <remarks>
-/// Lines may end in CRLF or a bare LF. Measured (BL-580): a connection closed before the head
-/// ends, with or without bytes received, fails with 52, <c>Empty reply from server</c>; bytes
+/// Lines may end in CRLF or a bare LF. A connection closed before a status line is whole fails with 52,
+/// <c>Empty reply from server</c>; after one, the close ends the head
+/// (<see cref="EndHeadCutByClose" />, measured against curl 8.24.0, BL-7127). Bytes
 /// that cannot begin <c>HTTP/</c> fail as soon as they arrive, with 1 as the first head and with
 /// 8, <c>Invalid status line</c>, after an interim one (STD-540). Each status line is judged, and
 /// each line kept in <see cref="WsReceivedReplyHeads" />, as soon as it is whole, so a failure or
@@ -52,18 +53,12 @@ internal static class WsUpgradeResponseReader
         {
             int headStart = received.Length;
             WsUpgradeResponse head = await ReadHeadAsync(connection, pending, received, cancellationToken).ConfigureAwait(false);
-            if (!IsInterim(head.StatusCode))
+            if (head.IsCutByClose || !IsInterim(head.StatusCode))
             {
                 return head with { InterimHeads = received.BytesBefore(headStart) };
             }
 
-            int acceptedLength = WsHeaderLines.FindRefusedLine(head.Head, out string? refusal);
-            if (refusal is not null)
-            {
-                received.CutTo(headStart + acceptedLength);
-                throw new WsTransferException(CurlExitCode.WeirdServerReply, refusal);
-            }
-
+            RefuseRefusedLine(headStart, received);
             pending = head.Remaining;
         }
     }
@@ -72,7 +67,7 @@ internal static class WsUpgradeResponseReader
     /// Whether a head of this status is skipped: curl 8.24.0 reads on past any <c>1xx</c> head but
     /// <c>101</c> to the head that follows it (measured with <c>103</c> and <c>100</c>, BL-6895).
     /// </summary>
-    private static bool IsInterim(int statusCode) => statusCode is >= 100 and < 200 and not 101;
+    private static bool IsInterim(int statusCode) => IsInformational(statusCode) && statusCode != 101;
 
     /// <summary>
     /// Reads one head, starting from the bytes <paramref name="pending" /> that followed the one before it, adding
@@ -84,7 +79,8 @@ internal static class WsUpgradeResponseReader
         pending.CopyTo(buffer, 0);
         int received = pending.Length;
         int lineStart = 0;
-        bool afterInterimHead = heads.Length > 0;
+        int headStart = heads.Length;
+        bool afterInterimHead = headStart > 0;
         RefuseWhatCannotBeginAStatusLine(buffer.AsSpan(0, received), afterInterimHead);
         while (true)
         {
@@ -99,11 +95,97 @@ internal static class WsUpgradeResponseReader
                 Array.Resize(ref buffer, buffer.Length * 2);
             }
 
-            received += await ReceiveSomeAsync(connection, buffer.AsMemory(received), cancellationToken).ConfigureAwait(false);
+            int read = await ReceiveAsync(connection, buffer.AsMemory(received), cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+            {
+                return EndHeadCutByClose(buffer.AsSpan(lineStart, received - lineStart), headStart, heads);
+            }
+
+            received += read;
             if (lineStart == 0)
             {
                 RefuseWhatCannotBeginAStatusLine(buffer.AsSpan(0, received), afterInterimHead);
             }
+        }
+    }
+
+    /// <summary>
+    /// Ends a head the peer closed before its empty line, as curl 8.24.0 does (measured, BL-7127). With no whole
+    /// status line it is an empty reply. A lone carriage return stays in the head. An unfinished line starting with a
+    /// blank drops the header it would have folded into; with no unfinished line, a last header line curl refuses is
+    /// dropped unrefused, since no byte showed it whole. A <c>1xx</c> head, <c>101</c> included, is then an empty
+    /// reply when the lone carriage return ended it, or when it holds a header and the close fell between lines; any
+    /// other head is complete.
+    /// </summary>
+    /// <param name="unfinishedLine">The bytes after the last whole line.</param>
+    /// <param name="headStart">Where this head starts in <paramref name="heads" />.</param>
+    /// <param name="heads">The lines of the reply read so far.</param>
+    /// <returns>The head, marked as cut by the close.</returns>
+    /// <exception cref="WsTransferException">The reply is empty (exit 52) or a whole header line is refused (exit 8).</exception>
+    private static WsUpgradeResponse EndHeadCutByClose(ReadOnlySpan<byte> unfinishedLine, int headStart, WsReceivedReplyHeads heads)
+    {
+        if (heads.Length == headStart)
+        {
+            throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
+        }
+
+        DropHeaderNeverShownWhole(unfinishedLine, headStart, heads);
+        bool emptiesInformationalHead = EmptiesInformationalHead(unfinishedLine, heads);
+        if (unfinishedLine is [(byte)'\r'])
+        {
+            heads.Add(unfinishedLine);
+        }
+
+        if (IsInformational(heads.StatusCode) && emptiesInformationalHead)
+        {
+            throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
+        }
+
+        return new WsUpgradeResponse(heads.StatusCode, heads.LastHead, []) { IsCutByClose = true };
+    }
+
+    private static bool IsInformational(int statusCode) => statusCode / 100 == 1;
+
+    /// <summary>
+    /// Whether a close after <paramref name="unfinishedLine" /> makes a <c>1xx</c> head an empty reply: the line is a
+    /// lone carriage return, or there is none and the head holds a header.
+    /// </summary>
+    private static bool EmptiesInformationalHead(ReadOnlySpan<byte> unfinishedLine, WsReceivedReplyHeads heads) =>
+        unfinishedLine is [(byte)'\r'] || (unfinishedLine.IsEmpty && heads.LastHead.AsSpan().Count((byte)'\n') > 1);
+
+    /// <summary>
+    /// Cuts from <paramref name="heads" /> the header line of a head cut by the close that curl never takes, and
+    /// refuses any other line it would have refused (<see cref="WsHeaderLines" />).
+    /// </summary>
+    private static void DropHeaderNeverShownWhole(ReadOnlySpan<byte> unfinishedLine, int headStart, WsReceivedReplyHeads heads)
+    {
+        byte[] head = heads.LastHead;
+        int lastLineStart = head.AsSpan(0, head.Length - 1).LastIndexOf((byte)'\n') + 1;
+        if (lastLineStart > 0 && IsNeverShownWhole(unfinishedLine, head, lastLineStart))
+        {
+            heads.CutTo(headStart + lastLineStart);
+        }
+
+        RefuseRefusedLine(headStart, heads);
+    }
+
+    /// <summary>
+    /// Whether the head's last header line is one curl never takes: <paramref name="unfinishedLine" /> would have
+    /// folded into it, or nothing followed it and curl would refuse it.
+    /// </summary>
+    private static bool IsNeverShownWhole(ReadOnlySpan<byte> unfinishedLine, byte[] head, int lastLineStart) =>
+        unfinishedLine.IsEmpty
+            ? WsHeaderLines.FindRefusedLine(head, out _) == lastLineStart
+            : unfinishedLine[0] is (byte)' ' or (byte)'\t';
+
+    /// <summary>Refuses the first header line of the head from <paramref name="headStart" /> that curl refuses, keeping the lines before it.</summary>
+    private static void RefuseRefusedLine(int headStart, WsReceivedReplyHeads heads)
+    {
+        int acceptedLength = WsHeaderLines.FindRefusedLine(heads.LastHead, out string? refusal);
+        if (refusal is not null)
+        {
+            heads.CutTo(headStart + acceptedLength);
+            throw new WsTransferException(CurlExitCode.WeirdServerReply, refusal);
         }
     }
 
@@ -172,13 +254,12 @@ internal static class WsUpgradeResponseReader
         }
     }
 
-    /// <summary>Reads at least one byte, a connection closed before the head ends being an empty reply.</summary>
-    private static async ValueTask<int> ReceiveSomeAsync(IConnection connection, Memory<byte> buffer, CancellationToken cancellationToken)
+    /// <summary>Reads what has arrived, 0 meaning the peer closed.</summary>
+    private static async ValueTask<int> ReceiveAsync(IConnection connection, Memory<byte> buffer, CancellationToken cancellationToken)
     {
         try
         {
-            int read = await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-            return read > 0 ? read : throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
+            return await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException exception)
         {

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using Curl.Protocol.Abstractions;
@@ -256,7 +256,7 @@ public sealed class WsProtocolHandler(
         int lineStart = 0;
         while (lineStart < head.Length)
         {
-            int lineEnd = Array.IndexOf(head, (byte)'\n', lineStart) + 1;
+            int lineEnd = LineEnd(head, lineStart);
             ReadOnlySpan<byte> line = head.AsSpan(lineStart, lineEnd - lineStart);
             challengeLinesPending = ReportAuthLinesBefore(events, line, challengeLinesPending ? challengeLines : [], problemScheme);
             if (lineEnd == head.Length && refusal is not null)
@@ -272,6 +272,13 @@ public sealed class WsProtocolHandler(
             events.ReportResponseHeader(line);
             lineStart = lineEnd;
         }
+    }
+
+    /// <summary>Where the line from <paramref name="lineStart" /> ends: past its line feed, or at the end of a head the close cut.</summary>
+    private static int LineEnd(byte[] head, int lineStart)
+    {
+        int lineFeed = Array.IndexOf(head, (byte)'\n', lineStart);
+        return lineFeed < 0 ? head.Length : lineFeed + 1;
     }
 
     /// <summary>
@@ -391,6 +398,7 @@ public sealed class WsProtocolHandler(
             Method = method,
             HeaderSize = received.Length,
             RequestSize = request.Length,
+            PseudoHeaders = HeaderLines(received.LastHead),
             Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = context.TimeProvider.GetTimestamp() },
         };
         (WsUpgradeResponse? read, TransferResult? cutShort) = await ReadReplyHeadAsync(connection, context, connected.Started, received, ReportOfLinesReceived, authorization, connectionNumber).ConfigureAwait(false);
@@ -403,6 +411,11 @@ public sealed class WsProtocolHandler(
         long headReceived = context.TimeProvider.GetTimestamp();
         EndSentAuthorization(authorization);
         ReportHead(context.Events, response.InterimHeads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        if (response.IsCutByClose)
+        {
+            return WithoutConnection(await EndAtCutHeadAsync(context, options, response, ReportOfLinesReceived(), connectionNumber).ConfigureAwait(false));
+        }
+
         WsContentLengthCheck lengths = CheckHead(response, options, context.MaxFileSize);
         await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. response.Head[..lengths.AcceptedLength]], context.CancellationToken).ConfigureAwait(false);
         TransferReport report = new()
@@ -423,6 +436,27 @@ public sealed class WsProtocolHandler(
         ReportHead(context.Events, response.Head, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
         log.UpgradeAccepted();
         return await AcceptAsync(connection, context, response.Remaining, report, connectionNumber, exchangesFrames).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ends a transfer whose reply head the peer's close cut off, as curl 8.24.0 does (measured, BL-7127): the head is
+    /// reported and written, then <c>shutting down connection #N</c>, with no upgrade and no refusal. <c>-f</c> fails
+    /// nothing, but <c>--fail-with-body</c> fails a status of 400 or above with exit 22.
+    /// </summary>
+    private static async ValueTask<TransferResult> EndAtCutHeadAsync(ITransferContext context, HttpRequestOptions options, WsUpgradeResponse response, TransferReport report, long connectionNumber)
+    {
+        ReportHead(context.Events, response.Head, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. response.Head], context.CancellationToken).ConfigureAwait(false);
+        TransferResult result = TransferResult.Success(0);
+        if (options.Fail == HttpFailMode.FailWithBody && response.StatusCode >= 400)
+        {
+            string message = string.Create(CultureInfo.InvariantCulture, $"The requested URL returned error: {response.StatusCode}");
+            context.Events.ReportInfo(message);
+            result = TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
+        }
+
+        context.Events.ReportInfo(WsInfoLines.ShuttingDown(connectionNumber));
+        return result with { Report = report };
     }
 
     /// <summary>The upgrade request's method: <c>-X</c>'s, else <c>HEAD</c> under <c>-I</c>, else <c>GET</c>.</summary>
@@ -489,8 +523,9 @@ public sealed class WsProtocolHandler(
         ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
         await WriteHeadAsync(context.HeaderOutput, heads, context.CancellationToken).ConfigureAwait(false);
         context.Events.ReportInfo(failure.Message);
-        context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
-        return TransferResult.Failure(failure.ExitCode, failure.Message);
+        TransferResult result = TransferResult.Failure(failure.ExitCode, failure.Message);
+        ReportTransferEnd(context.Events, result, connectionNumber);
+        return result;
     }
 
     /// <summary>

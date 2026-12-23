@@ -37,6 +37,18 @@ internal sealed class HttpResponseHead(
     internal ReadOnlyMemory<byte> BodyPrefix { get; } = bodyPrefix;
 
     /// <summary>
+    /// Gets or sets whether the peer closed before this head's empty line, so curl reports no closing read
+    /// for its body (BL-7127).
+    /// </summary>
+    internal bool IsCutByClose { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the peer's close cut this head off and curl succeeds with it as it stands: no
+    /// <c>-f</c> failure, and no empty reply for a <c>101</c> with no body (BL-7127).
+    /// </summary>
+    internal bool EndsCleanlyAtClose { get; set; }
+
+    /// <summary>
     /// Cuts the head short before one of its headers: the head as curl 8.21.0 has read and
     /// written it when it refuses that header (measured, BL-412 Notes), with the headers and
     /// head lines before it, no line ending the head, and no body.
@@ -44,5 +56,9 @@ internal sealed class HttpResponseHead(
     /// <param name="headerIndex">The index in <see cref="Headers" /> of the refused header.</param>
     /// <returns>The head before that header.</returns>
     internal HttpResponseHead Before(int headerIndex) =>
-        new(StatusLine, [.. Headers.Take(headerIndex)], HeadBytes[..Headers[headerIndex].LineStart], ReadOnlyMemory<byte>.Empty);
+        new(StatusLine, [.. Headers.Take(headerIndex)], HeadBytes[..Headers[headerIndex].LineStart], ReadOnlyMemory<byte>.Empty)
+        {
+            IsCutByClose = IsCutByClose,
+            EndsCleanlyAtClose = EndsCleanlyAtClose,
+        };
 }

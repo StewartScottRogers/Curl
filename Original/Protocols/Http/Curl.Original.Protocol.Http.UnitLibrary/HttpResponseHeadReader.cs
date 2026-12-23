@@ -353,10 +353,13 @@ internal sealed class HttpResponseHeadReader
         }
 
         ThrowDeferredCodeRefusal();
-        if (!IsInterim(statusLine))
+        bool endsCleanly = closed && IsCompleteWhenCut(statusLine);
+        if (endsCleanly || !IsInterim(statusLine))
         {
             EndedAtEmptyLine = !closed;
             HttpResponseHead head = builder.Build(statusLine, closed ? [] : lines.TakeRemaining());
+            head.EndsCleanlyAtClose = endsCleanly;
+            head.IsCutByClose = closed;
             Refusal = FindRefusalOrTooMany(HeadWholeAt(head, closed));
             ReleaseHeadBeforeRefusal();
             return head;
@@ -364,6 +367,16 @@ internal sealed class HttpResponseHeadReader
 
         return closed ? throw EmptyReply() : null;
     }
+
+    /// <summary>
+    /// Whether curl 8.24.0 takes a head the peer's close cut off as complete and succeeds with it (measured,
+    /// BL-7127): any head, except a <c>1xx</c> one, <c>101</c> included, that a lone carriage return ended, or that
+    /// holds a header and was closed between lines; that one is an empty reply. An HTTP/2 or HTTP/3 stream writes
+    /// its head whole, so only an HTTP/1.x head is ever cut.
+    /// </summary>
+    private bool IsCompleteWhenCut(HttpStatusLine statusLine) => !(statusLine.IsInformational && closeEmptiesInformationalHead);
+
+    private bool closeEmptiesInformationalHead;
 
     /// <summary>
     /// Gives the part of the final head <see cref="ReadAsync" /> read that curl 8.21.0 acts on -
@@ -835,8 +848,41 @@ internal sealed class HttpResponseHeadReader
     {
         byte[] unfinishedLine = lines.TakeRemaining();
         lastHeaderShownWhole = ShowsPendingHeaderWhole(unfinishedLine);
+        DropHeaderTheCloseLeftFolding(unfinishedLine);
+        closeEmptiesInformationalHead = EmptiesInformationalHead(unfinishedLine);
         builder.EndHeadAtClose(unfinishedLine);
         ReleaseHeldHeader();
+    }
+
+    /// <summary>
+    /// Whether a close after <paramref name="unfinishedLine" /> makes a <c>1xx</c> head an empty reply: the line is a
+    /// lone carriage return, or there is none and the head holds a header.
+    /// </summary>
+    private bool EmptiesInformationalHead(byte[] unfinishedLine) =>
+        unfinishedLine is [(byte)'\r'] || (unfinishedLine.Length == 0 && builder.HeaderCountWithPending > 0);
+
+    /// <summary>
+    /// When <paramref name="unfinishedLine" /> starts with a blank, drops the header it would have folded into, which curl 8.24.0 never takes:
+    /// it is in neither <c>-D</c> nor <c>%{num_headers}</c>, and <c>-v</c> shows it with no line ending (measured,
+    /// BL-7127). The header before it, shown whole by the dropped one, is still acted on.
+    /// </summary>
+    private void DropHeaderTheCloseLeftFolding(byte[] unfinishedLine)
+    {
+        if (unfinishedLine.Length == 0 || !HttpLine.IsBlank((char)unfinishedLine[0]))
+        {
+            return;
+        }
+
+        for (int index = 0; index < heldHeaderLines.Count; index++)
+        {
+            byte[] line = heldHeaderLines[index];
+            Events.ReportResponseHeader(index == heldHeaderLines.Count - 1 ? line.AsSpan().TrimEnd("\r\n"u8) : line);
+        }
+
+        heldHeaderLines.Clear();
+        heldHeaderInfoLine = null;
+        lastHeaderShownWhole = true;
+        builder.DropPendingHeader();
     }
 
     /// <summary>
