@@ -100,8 +100,22 @@ public sealed class IssuerNameConstraintsTests
         AssertMatches(matches, Names([Host], IPAddress.Parse(address)), Constraints([], [(Ip, [192, 0, 2, 0, 255, 255, 255, 0])]));
 
     [TestMethod]
+    [DataRow("2001:db8::1", true)]
+    [DataRow("2001:db9::1", false)]
+    [DataRow("192.0.2.9", false)]
+    public void Match_ASubCaPermittedAnIpv6Network_MatchesOnlyWhenEveryAddressIsWithinIt(string address, bool matches)
+    {
+        byte[] mask = [255, 255, 255, 255, .. new byte[12]];
+        AssertMatches(matches, Names([Host], IPAddress.Parse(address)), Constraints([(Ip, [.. IPAddress.Parse("2001:db8::").GetAddressBytes(), .. mask])], []));
+    }
+
+    [TestMethod]
     public void Match_AnAddressConstraintThatIsNoAddressAndMask_IsNoMatch() =>
         AssertMatches(false, Names([Host]), Constraints([], [(Ip, [192, 0, 2, 0])]));
+
+    [TestMethod]
+    public void Match_NamesWithAHyphenAndAnUnderscore_AreCompared() =>
+        Assert.AreEqual(TlsaMatchResult.Match, MatchAnchor(2, "www.a-b_c.test", Names(["www.a-b_c.test"]), Permitting("a-b_c.test")));
 
     // rfc822Name and URI (tags 1 and 6) as strings, directoryName (tag 4) as an empty Name.
     [TestMethod]
