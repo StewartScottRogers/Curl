@@ -18,6 +18,25 @@ namespace Curl.Extended.Protocol.S3.Client;
 /// <param name="cancellationToken">Cancels the transfer.</param>
 internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string bucket, int partSize, CancellationToken cancellationToken)
 {
+    /// <summary>The most parts a multipart upload takes (API reference, "Amazon S3 multipart upload limits").</summary>
+    internal const int MaxPartCount = 10_000;
+
+    /// <summary>The largest object S3 stores, 5 TiB ("Amazon S3 multipart upload limits").</summary>
+    internal const long MaxObjectLength = 5L * 1024 * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// Gives the part size an upload of <paramref name="length"/> bytes is sent in: <paramref name="partSize"/>, or the
+    /// smallest size that keeps it within <see cref="MaxPartCount"/> parts (ADR-1775).
+    /// </summary>
+    /// <param name="length">The bytes left to upload.</param>
+    /// <param name="partSize">The part size an upload starts from.</param>
+    /// <returns>The part size.</returns>
+    /// <exception cref="S3TransferException">Exit 25 when the upload is longer than the largest object S3 stores.</exception>
+    internal static int PartSizeFor(long length, int partSize) =>
+        length <= MaxObjectLength
+            ? (int)Math.Max(partSize, (length + MaxPartCount - 1) / MaxPartCount)
+            : throw new S3TransferException(CurlExitCode.UploadFailed, string.Create(CultureInfo.InvariantCulture, $"An S3 object holds at most 5 TiB, and this upload is {length} bytes"));
+
     /// <summary>Writes the object at <paramref name="key"/> to <paramref name="output"/> (GetObject).</summary>
     /// <param name="key">The object key.</param>
     /// <param name="query">The URL's own query parameters, sent as they are (for example <c>versionId</c>).</param>
@@ -87,7 +106,8 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
 
     /// <summary>
     /// Uploads <paramref name="upload"/> to <paramref name="key"/>: in one PutObject when it is shorter than a part, otherwise in
-    /// parts of <c>partSize</c> bytes, the last one shorter. A URL query names what the PutObject writes (for example
+    /// parts of <c>partSize</c> bytes, or as many more as keep a known length within the part count (<see cref="PartSizeFor"/>),
+    /// the last one shorter. An upload of unknown length that outgrows the part count stops before the part past it (ADR-1775). A URL query names what the PutObject writes (for example
     /// <c>?tagging</c>, PutObjectTagging), so it goes on that request, and an upload that would need parts is refused (ADR-1687).
     /// </summary>
     /// <param name="key">The object key.</param>
@@ -95,11 +115,12 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// <param name="query">The URL's own query parameters, sent and signed with the PutObject, which then carries <c>Content-MD5</c> too.</param>
     /// <param name="progress">Told the bytes sent so far after each request, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
-    /// <exception cref="S3TransferException">Exit 4, before any request, when there is a query and the upload fills a part.</exception>
+    /// <exception cref="S3TransferException">Exit 4, before any request, when there is a query and the upload fills a part; exit 25 when it is too long for S3.</exception>
     internal async Task<long> UploadAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query, Stream upload, ITransferProgress progress)
     {
         string path = endpoint.PathOf(bucket, key);
-        byte[] first = await ReadPartAsync(upload);
+        int size = upload.CanSeek ? PartSizeFor(upload.Length - upload.Position, partSize) : partSize;
+        byte[] first = await ReadPartAsync(upload, size);
         if (first.Length < partSize)
         {
             long sentWhole = await client.ExchangeAsync("PUT", path, query, first, _ => Task.FromResult((long)first.Length), sendContentMd5: query.Count > 0);
@@ -112,12 +133,22 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
             throw new S3TransferException(CurlExitCode.NotBuiltIn, string.Create(CultureInfo.InvariantCulture, $"s3:// does not support a ?query on an upload of {partSize} bytes or more, which would be a multipart upload"));
         }
 
+        return await UploadInPartsAsync(path, upload, first, size, progress);
+    }
+
+    private async Task<long> UploadInPartsAsync(string path, Stream upload, byte[] first, int size, ITransferProgress progress)
+    {
         S3MultipartUpload started = await client.ExchangeAsync("POST", path, [new("uploads", string.Empty)], [], ReadInitiatedAsync);
         List<S3UploadedPart> parts = [];
         long sent = 0;
-        for (byte[] part = first; part.Length > 0; part = await ReadPartAsync(upload))
+        for (byte[] part = first; part.Length > 0; part = await ReadPartAsync(upload, size))
         {
             int number = parts.Count + 1;
+            if (number > MaxPartCount)
+            {
+                throw new S3TransferException(CurlExitCode.UploadFailed, string.Create(CultureInfo.InvariantCulture, $"An S3 upload of unknown length needs more than {MaxPartCount} parts of {size} bytes; upload a file, whose length is known"));
+            }
+
             KeyValuePair<string, string>[] partQuery = [new("partNumber", number.ToString(CultureInfo.InvariantCulture)), new("uploadId", started.UploadId)];
             parts.Add(new S3UploadedPart(number, await client.ExchangeAsync("PUT", path, partQuery, part, ETagOf)));
             sent += part.Length;
@@ -159,6 +190,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     private async Task<long> CopyAsync(S3HttpResponse response, Stream output, ITransferProgress progress, bool wholeObject)
     {
         List<DeclaredContentDigest> declared = wholeObject ? StorageDownloadVerification.DeclaredBy(response.FindHeader, EtagIsMd5(response)) : [];
+        WholeResultTransfer.RefuseDeclaredLength(output, response.FindHeader("Content-Length"));
         (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, declared, downloaded => progress.ReportDownloaded(downloaded, null), cancellationToken);
         return contradicted is null ? copied : throw new S3TransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash S3 declared in {contradicted}.");
     }
@@ -166,10 +198,10 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     // The ETag of an object stored under a KMS key is not its MD5; any other 32-digit ETag is.
     private static bool EtagIsMd5(S3HttpResponse response) => !(response.FindHeader("x-amz-server-side-encryption") ?? string.Empty).StartsWith("aws:kms", StringComparison.OrdinalIgnoreCase);
 
-    private async Task<byte[]> ReadPartAsync(Stream upload)
+    private async Task<byte[]> ReadPartAsync(Stream upload, int size)
     {
-        byte[] buffer = new byte[partSize];
-        int read = await upload.ReadAtLeastAsync(buffer, partSize, throwOnEndOfStream: false, cancellationToken);
+        byte[] buffer = new byte[size];
+        int read = await upload.ReadAtLeastAsync(buffer, size, throwOnEndOfStream: false, cancellationToken);
         return buffer[..read];
     }
 

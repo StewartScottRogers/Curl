@@ -116,6 +116,30 @@ public sealed class WholeResultTransferTests
             });
     }
 
+    [TestMethod]
+    [DataRow(5L, "11", CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, "5", CurlExitCode.Ok)]
+    [DataRow(5L, null, CurlExitCode.Ok)]
+    [DataRow(5L, "-1", CurlExitCode.Ok)]
+    [DataRow(null, "11", CurlExitCode.Ok)]
+    public async Task RunWithinMaxFileSizeAsync_ADeclaredLength_IsRefusedOnlyWhenItPassesTheLimit(long? limit, string? contentLength, CurlExitCode expected)
+    {
+        TransferContext context = new() { Url = Url, Output = new MemoryStream(), MaxFileSize = limit, ResumeFrom = 3 };
+
+        TransferResult result = await WholeResultTransfer.RunWithinMaxFileSizeAsync(
+            context,
+            context.Output,
+            stream =>
+            {
+                WholeResultTransfer.RefuseDeclaredLength(stream, contentLength);
+                return ValueTask.FromResult(TransferResult.Success(0));
+            },
+            failure => failure with { Report = new() { UploadSize = 7 } });
+
+        Assert.AreEqual(expected, result.ExitCode);
+        Assert.AreEqual(expected == CurlExitCode.Ok ? null : 7, result.Report?.UploadSize);
+    }
+
     private static readonly CurlUrl Url = CurlUrl.Parse("redis://h/0/GET/k");
 
     private static async ValueTask AssertRefusedAsync(TransferContext context, string option)

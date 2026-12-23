@@ -50,11 +50,11 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
         }
 
         return OciPullReference.Parse(context.Url.AbsolutePath) is { } reference
-            ? await TransferAsync(context, reference)
+            ? await WholeResultTransfer.RunWithinMaxFileSizeAsync(context, context.Output, output => TransferAsync(context, reference, output), failure => failure)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, NoReferenceMessage);
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, OciPullReference reference)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, OciPullReference reference, Stream output)
     {
         var headReporter = new OciHttpHeadReporter(context.Events, context.HeaderOutput);
         var session = new OciRegistrySession(new OciHttpClient(new TransferEventsConnector(new SslRequiredConnector(connector, context), context), headReporter), context.Credentials);
@@ -64,7 +64,7 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
             var body = context.Upload is { } upload
                 ? await PushAsync(context, session, reference, upload)
                 : await PullAsync(context, session, reference);
-            await context.Output.WriteAsync(body, context.CancellationToken);
+            await output.WriteAsync(body, context.CancellationToken);
             context.Progress.ReportDownloaded(body.Length, body.Length);
             return TransferResult.Success(body.Length) with { Report = headReporter.ReportWith(body.Length) };
         }

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Curl.Protocol.Abstractions;
 
 /// <summary>
@@ -27,9 +29,41 @@ public static class WholeResultTransfer
             return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support {option}; it transfers only whole results");
         }
 
+        return await RunWithinMaxFileSizeAsync(context, context.Output, transfer, failure => failure).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Holds a transfer that honours <c>-r</c> and <c>-C</c> itself, such as a storage download, to <c>--max-filesize</c>:
+    /// it ends with exit 63 rather than write past the limit (EXT-253).
+    /// </summary>
+    /// <param name="context">The transfer, whose <c>--max-filesize</c> is read.</param>
+    /// <param name="destination">Where the received bytes go.</param>
+    /// <param name="transfer">The transfer itself, writing what it receives to the stream it is given.</param>
+    /// <param name="describeFailure">Adds what the handler knows, such as its report, to the exit 63 failure of a refused write.</param>
+    /// <returns>The transfer's result, or the exit 63 failure.</returns>
+    public static async ValueTask<TransferResult> RunWithinMaxFileSizeAsync(ITransferContext context, Stream destination, Func<Stream, ValueTask<TransferResult>> transfer, Func<TransferResult, TransferResult> describeFailure)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(transfer);
+        ArgumentNullException.ThrowIfNull(describeFailure);
         return context.MaxFileSize is > 0 and long limit
-            ? await RunWithinAsync(new LimitedOutput(context.Output, limit), transfer).ConfigureAwait(false)
-            : await transfer(context.Output).ConfigureAwait(false);
+            ? await RunWithinAsync(new LimitedOutput(destination, limit), transfer, describeFailure).ConfigureAwait(false)
+            : await transfer(destination).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Refuses, before any byte of it is written, a body whose <c>Content-Length</c> would take the output past
+    /// <c>--max-filesize</c>, as curl does over https. It does nothing for an output with no limit or a length not given.
+    /// </summary>
+    /// <param name="output">The output <see cref="RunWithinMaxFileSizeAsync"/> gave the transfer.</param>
+    /// <param name="contentLength">The response's <c>Content-Length</c> value, or <see langword="null"/> when it has none.</param>
+    /// <exception cref="IOException">The body would pass the limit.</exception>
+    public static void RefuseDeclaredLength(Stream output, string? contentLength)
+    {
+        if (output is LimitedOutput limited && long.TryParse(contentLength, NumberStyles.None, CultureInfo.InvariantCulture, out long length))
+        {
+            limited.Admit(length);
+        }
     }
 
     private static string? PartialResultOptionOf(ITransferContext context)
@@ -44,7 +78,7 @@ public static class WholeResultTransfer
     }
 
     // A handler may report the refused write as its own failure, or let it through in any exception: either way the limit is the cause.
-    private static async ValueTask<TransferResult> RunWithinAsync(LimitedOutput output, Func<Stream, ValueTask<TransferResult>> transfer)
+    private static async ValueTask<TransferResult> RunWithinAsync(LimitedOutput output, Func<Stream, ValueTask<TransferResult>> transfer, Func<TransferResult, TransferResult> describeFailure)
     {
         try
         {
@@ -55,7 +89,7 @@ public static class WholeResultTransfer
         }
         catch (Exception) when (output.IsLimitPassed)
         {
-            return TransferResult.Failure(CurlExitCode.FilesizeExceeded, MaxFileSizeExceeded, output.BytesWritten);
+            return describeFailure(TransferResult.Failure(CurlExitCode.FilesizeExceeded, MaxFileSizeExceeded, output.BytesWritten));
         }
     }
 
@@ -104,7 +138,7 @@ public static class WholeResultTransfer
             BytesWritten += buffer.Length;
         }
 
-        private void Admit(int count)
+        public void Admit(long count)
         {
             if (count > limit - BytesWritten)
             {
