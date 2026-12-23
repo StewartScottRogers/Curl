@@ -32,3 +32,4 @@ Found in BL-7081. Measured: the valid sigstore-conformance (commit c1624868) bun
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: b912a2e6 3e40fe86 c271975f efc6e1b7.
