@@ -32,3 +32,4 @@ Left over from BL-6993 (ADR-1696). Five deliberately broken bundles of the publi
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: c0c53b50 3e40fe86 c271975f efc6e1b7.
