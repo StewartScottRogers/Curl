@@ -38,3 +38,4 @@ Curl gives up on the bare `NTLM` to the first Type 1: `NtlmHttpAuthenticator.Cre
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: b4feac2f 237859ae c271975f efc6e1b7.
