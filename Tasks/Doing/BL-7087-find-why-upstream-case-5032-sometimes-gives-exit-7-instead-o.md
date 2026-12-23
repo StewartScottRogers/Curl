@@ -32,3 +32,4 @@ Seen by the lane on BL-7071 (2026-12-22): in 3 of 11 full runs of `Curl.Conforma
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 7e8e7dbf 24812316 c271975f efc6e1b7.
