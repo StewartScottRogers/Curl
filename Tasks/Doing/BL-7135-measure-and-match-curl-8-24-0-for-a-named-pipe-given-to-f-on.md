@@ -29,3 +29,4 @@ Found during BL-7043. Measured once, Windows: curl 8.24.0 refused a named pipe (
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: b92e68a6.
