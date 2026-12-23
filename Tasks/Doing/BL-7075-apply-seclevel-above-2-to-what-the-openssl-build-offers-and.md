@@ -31,3 +31,4 @@ Left over from BL-6975 (ADR-1684). Levels above 2 should also restrict the suite
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 57b1fbe5 c271975f efc6e1b7.

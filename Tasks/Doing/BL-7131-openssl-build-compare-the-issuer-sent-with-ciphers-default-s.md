@@ -31,7 +31,7 @@ not tried. See ADR-1735.
 
 ## Notes
 
-- 2026-12-23 (session lane 2). The reported difference does not reproduce: no product code changed. Certificates curl 8.24.0 (Linux, OpenSSL 4.1.1)
+- 2026-12-23 (session lane 2, commit 58833cf218). The reported difference does not reproduce: no product code changed. Certificates curl 8.24.0 (Linux, OpenSSL 4.1.1)
   and Curl sent to `openssl s_server`, the same in both programs and the same over TLS 1.2 and 1.3:
 
   | `--ciphers` | 2048-bit issuer | 1024-bit issuer |
