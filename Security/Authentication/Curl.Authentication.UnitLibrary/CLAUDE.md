@@ -62,7 +62,7 @@ Tests fake the seam with `ScriptedSecurityContext` and run the hand-built route 
 
 AWS Signature Version 4 (BL-628, ADR-0178): `AwsSigV4Signer` signs an `AwsSigV4Request`
 into an `AwsSigV4SigningResult` (header lines, or curl's exit code and message) exactly as
-curl 8.21.0's `http_aws_sigv4.c`, quirks included; `AwsSigV4Scope` parses `--aws-sigv4`,
+curl 8.21.0's `http_aws_sigv4.c`, quirks included (the S3 path as 8.24.0 signs it, BL-7151); `AwsSigV4Scope` parses `--aws-sigv4`,
 `AwsSigV4Headers` and `AwsSigV4UriEncoding` canonicalize. `EngineComposition` puts `AwsSigV4HttpAuthenticator`
 (in `Curl.Engine.UnitLibrary`) in front of every HTTP transfer's authenticator; it signs a
 request with an `AwsSigV4Signer` only when `--aws-sigv4` is given (`HttpAuthRequest.AwsSigV4`
