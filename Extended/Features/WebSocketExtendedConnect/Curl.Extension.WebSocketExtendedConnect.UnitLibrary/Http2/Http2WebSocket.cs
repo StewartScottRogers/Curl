@@ -36,6 +36,9 @@ internal sealed class Http2WebSocket
     /// <summary>Gets whether the server ended the stream with END_STREAM, closing its side (RFC 8441 section 5).</summary>
     internal bool IsClosedByServer { get; private set; }
 
+    /// <summary>Gets whether the DATA decoded so far ends inside a WebSocket frame.</summary>
+    internal bool EndsInsideFrame => decoder.EndsInsideFrame;
+
     /// <summary>
     /// Sends one masked WebSocket frame (RFC 6455 section 5) in DATA frames on the stream, waiting for the server
     /// to grow the flow-control windows when they are short.

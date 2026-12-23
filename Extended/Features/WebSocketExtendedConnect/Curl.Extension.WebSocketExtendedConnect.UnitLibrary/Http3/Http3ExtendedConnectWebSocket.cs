@@ -34,6 +34,9 @@ internal sealed class Http3ExtendedConnectWebSocket : IAsyncDisposable
     /// <summary>Gets the subprotocol the server chose in <c>sec-websocket-protocol</c>, or <see langword="null" />.</summary>
     internal string? Subprotocol { get; }
 
+    /// <summary>Gets whether the DATA decoded so far ends inside a WebSocket frame.</summary>
+    internal bool EndsInsideFrame => decoder.EndsInsideFrame;
+
     /// <summary>Sends one masked WebSocket frame as one DATA frame.</summary>
     /// <param name="opcode">The frame's opcode.</param>
     /// <param name="isFinal">Whether the frame ends its message.</param>
