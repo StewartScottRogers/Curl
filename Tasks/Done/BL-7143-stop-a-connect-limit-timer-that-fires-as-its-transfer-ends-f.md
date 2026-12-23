@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapConnectPhaseLimit.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ConnectPhaseLimit.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpConnectPhaseLimit.cs, Hosts/Curl/Curl.Console/ParallelRun.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7143 — Stop a connect-limit timer that fires as its transfer ends from crashing the process
 
@@ -35,8 +35,8 @@ so the lane fixes them in the same commit and this task's `touches` leaves them 
 - [x] In all six types above, a timer callback that runs during or after `Dispose` cancels nothing and throws nothing, and a callback before it still cancels.
 - [x] A unit test for each, in its library's own test project, fires the callback after `Dispose` through a fake `TimeProvider` (no sleeping) and failed before the fix.
 - [x] Every other `CreateTimer` callback in production code was read for the same fault; the result is in Notes, and any other faulty one is fixed or filed.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -60,3 +60,4 @@ task. None can end the process.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5795b26f ebbd430b ff36f40a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51324906187 passed on Windows, Linux and quality; macOS tests are skipped
