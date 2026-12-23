@@ -1,5 +1,5 @@
 ---
-id: BL-7134
+id: BL-7139
 title: Match curl on a cut reply head's colon-less last line, dropped folded line and lone-CR header count
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7134 — Match curl on a cut reply head's colon-less last line, dropped folded line and lone-CR header count
+# BL-7139 — Match curl on a cut reply head's colon-less last line, dropped folded line and lone-CR header count
 
 ## Goal
 

@@ -28,7 +28,7 @@ Found in BL-7013 (ADR-1756). Measured against the official curl 8.24.0 Windows b
 
 ## Notes
 
-Done in 1aba7abbc5 (ADR-1778). Cause: `ws` failed every close before the empty line with 52, and HTTP did so for every cut `101` and cut interim head, and let `-f` fail a cut head. Re-measured on 8.24.0: the context's `103` plus cut `101` with `Upgrade` and `Connection` is exit 52, not 0; a `103` plus cut status line alone is 0. Curl matches the measurement. Left over: BL-7134.
+Done in 1aba7abbc5 (ADR-1778). Cause: `ws` failed every close before the empty line with 52, and HTTP did so for every cut `101` and cut interim head, and let `-f` fail a cut head. Re-measured on 8.24.0: the context's `103` plus cut `101` with `Upgrade` and `Connection` is exit 52, not 0; a `103` plus cut status line alone is 0. Curl matches the measurement. Left over: BL-7139.
 
 ## Log
 
