@@ -47,13 +47,22 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-607's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-607's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed by session lane 5 on 2026-12-23, commit `fix(http): BL-7154 fail a -C resume with exit 33 when a 416 gives another file size`.
+
+- Cause: every 416 to a resumed GET counted as "already downloaded", whatever size its `Content-Range` gave and under `--fail-with-body` too.
+- Now, as measured on curl 8.24.0: `bytes */N` with N other than the offset ends with exit 33 at that header line, whatever `-f`, `--fail-with-body` or `--max-filesize` say. An unknown or malformed size is passed over. An equal size is exit 0, with `-f` too, and exit 22 with `--fail-with-body`. `--max-filesize` does not limit the body of such a 416 (found while measuring; Curl gave exit 63).
+- The built Curl gives curl 8.24.0's output in all 78 measured cases on Windows (ports aside) and in the 10 run on Linux on the .NET runtime. macOS was not run.
+- Upstream case 1156 passed before only because its program `Lib1156` was still curl 8.23.0's. curl 8.24.0's own `lib1156.c` expects exit 33 in the two rows that failed; the port now has its 25 rows. `Curl-8.24.0-Fixes.md` is corrected.
+- The defect was reproduced with the program built before the fix; the unit tests themselves were not run without it.
+- Gates: `Curl.Original.Protocol.Http.UnitLibrary` and `Curl.Conformance.LibTest.UnitLibrary` 0 failing members.
 
 ## Log
 
