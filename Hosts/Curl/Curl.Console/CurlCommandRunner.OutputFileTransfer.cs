@@ -208,7 +208,7 @@ internal sealed partial class CurlCommandRunner
     private async Task<TransferResult> CompleteOutputFileAsync(CommandLineOptions options, DeferredOutputFileStream output, TransferResult fileResult)
     {
         TransferResult completed = await output.CompleteAsync(fileResult).ConfigureAwait(false);
-        Running.SucceededBeforeOutputFileCreationFailed = fileResult.IsSuccess && !completed.IsSuccess;
+        Running.SucceededBeforeOutputFileCreationFailed = output.EmptyFileCreationFailed || (fileResult.IsSuccess && !completed.IsSuccess);
 
         if (!options.Silent && output.OpenFailureWarning is { } warning)
         {

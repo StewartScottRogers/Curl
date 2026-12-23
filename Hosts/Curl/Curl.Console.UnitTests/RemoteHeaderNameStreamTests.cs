@@ -351,20 +351,6 @@ public sealed class RemoteHeaderNameStreamTests
     }
 
     [TestMethod]
-    public async Task RenameBeforeOpen_OpenFile_KeepsItsName()
-    {
-        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
-        await output.WriteAsync(Encoding.ASCII.GetBytes("body"));
-        Diagnostics.Arrange("file", "u.txt, already open");
-
-        output.RenameBeforeOpen("v.txt");
-        ActOutput(output);
-
-        Diagnostics.Assert("output path", "u.txt", output.Path);
-        Assert.AreEqual("u.txt", output.Path);
-    }
-
-    [TestMethod]
     public async Task WriteAsync_EarlyHintsHeadThenOkHead_OpensNothingUntilTheFinalHeadAndPassesBothOn()
     {
         DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);

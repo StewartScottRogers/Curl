@@ -152,7 +152,7 @@ internal sealed class RemoteHeaderNameStream(
     {
         if (heldHead is null && (forwardsLineByLine || !line.Span.StartsWith(StatusLinePrefix)))
         {
-            await target.WriteAsync(line, cancellationToken).ConfigureAwait(false);
+            await output.WriteHeadThroughAsync(target, line, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -162,7 +162,7 @@ internal sealed class RemoteHeaderNameStream(
         {
             byte[] head = heldHead.ToArray();
             heldHead = null;
-            await target.WriteAsync(head, cancellationToken).ConfigureAwait(false);
+            await output.WriteHeadThroughAsync(target, head, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -242,11 +242,14 @@ internal sealed class RemoteHeaderNameStream(
             : ContentDispositionFileName.Find(line, fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding);
 
     /// <summary>
-    /// Renames the not yet opened output file, with or without <c>-L</c> (curl 8.23.0, STD-307), after a 3xx response's
-    /// <c>Location</c> line, unless a <c>Content-Disposition</c> already named it.
+    /// Names the output file, with or without <c>-L</c> (curl 8.23.0, STD-307), after a 3xx response's <c>Location</c>
+    /// line, unless a <c>Content-Disposition</c> already named it. A <c>Location</c> that names no file, such as
+    /// <c>/dir/</c>, leaves the name as it is; one that names a file when the output is already open, for a <c>-C</c>
+    /// resume or by an earlier <c>--retry</c> attempt, fails the transfer (curl 8.24.0, measured, BL-7153).
     /// </summary>
     /// <param name="line">One header line, its line feed included.</param>
-    /// <returns><see langword="true" /> when the line was a <c>Location</c> that renamed the file.</returns>
+    /// <returns><see langword="true" /> when the line was such a <c>Location</c>.</returns>
+    /// <exception cref="IOException">The output file is already open.</exception>
     private bool RenamesAfterLocation(byte[] line)
     {
         if (output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line) is not { } redirected)
@@ -254,16 +257,23 @@ internal sealed class RemoteHeaderNameStream(
             return false;
         }
 
-        if (redirected.Length == 0)
+        if (redirected.Length > 0 && pathOf(redirected) is { } path)
         {
-            output.RenameBeforeOpenToNothing();
-        }
-        else if (pathOf(redirected) is { } path)
-        {
-            output.RenameBeforeOpen(path);
+            NameByLocation(path, line.Length);
         }
 
         return true;
+    }
+
+    private void NameByLocation(string path, int lineLength)
+    {
+        if (output.IsOpen)
+        {
+            output.FailOpen(null, lineLength);
+            throw new IOException($"Could not create the output file {path}.");
+        }
+
+        output.TakeRemoteName(path);
     }
 
     /// <summary>
