@@ -5,6 +5,7 @@ namespace Curl.Extension.WebDavTools.Sync;
 /// <summary>
 /// Plans the sync of one collection listed with <c>Depth: 1</c> into a local folder: each file is downloaded unless
 /// its local copy is current, each sub-collection is listed next, and each href that would leave the folder is refused.
+/// Where the local file system ignores case, a member whose name differs only by case from an earlier one's is refused.
 /// The sync never deletes a local file.
 /// </summary>
 /// <param name="fileSystem">The local file system the planner checks for current files.</param>
@@ -35,7 +36,7 @@ public sealed class WebDavSyncPlanner(IWebDavLocalFileSystem fileSystem)
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(localFolder);
         var collection = collectionPath.EndsWith('/') ? collectionPath : collectionPath + "/";
-        var lists = new PlanLists([], [], [], []);
+        var lists = new PlanLists([], [], [], [], new(StringComparer.OrdinalIgnoreCase));
         foreach (var entry in entries)
         {
             Place(entry, collection, localFolder, lists);
@@ -59,8 +60,28 @@ public sealed class WebDavSyncPlanner(IWebDavLocalFileSystem fileSystem)
             return;
         }
 
-        var item = new WebDavSyncItem(entry.Href, Path.Combine(localFolder, NameOf(path, collection)), entry.LastModified);
+        var name = NameOf(path, collection);
+        var collidingHref = HrefOfNameDifferingOnlyByCase(name, entry.Href, lists);
+        if (collidingHref is not null)
+        {
+            lists.Refusals.Add(new WebDavSyncRefusal(entry.Href, WebDavSyncRefusalKind.NameDiffersOnlyByCase, collidingHref));
+            return;
+        }
+
+        var item = new WebDavSyncItem(entry.Href, Path.Combine(localFolder, name), entry.LastModified);
         ListFor(entry, item.LocalPath, lists).Add(item);
+    }
+
+    // A listing may repeat a name; only a differently-cased one is a second member that would overwrite the first.
+    private string? HrefOfNameDifferingOnlyByCase(string name, string href, PlanLists lists)
+    {
+        if (!fileSystem.NamesIgnoreCase || lists.Members.TryAdd(name, (name, href)))
+        {
+            return null;
+        }
+
+        var first = lists.Members[name];
+        return first.Name == name ? null : first.Href;
     }
 
     // RFC 4918 section 9.1: a Depth 1 listing holds the requested collection itself, with or without its slash.
@@ -148,5 +169,6 @@ public sealed class WebDavSyncPlanner(IWebDavLocalFileSystem fileSystem)
         List<WebDavSyncItem> Downloads,
         List<WebDavSyncItem> SubCollections,
         List<WebDavSyncItem> CurrentFiles,
-        List<WebDavSyncRefusal> Refusals);
+        List<WebDavSyncRefusal> Refusals,
+        Dictionary<string, (string Name, string Href)> Members);
 }

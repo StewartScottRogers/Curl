@@ -11,6 +11,8 @@ namespace Curl.Extension.WebDavTools.Transfer;
 /// time to <c>getlastmodified</c> (RFC 4918 section 15.7), and syncs each sub-collection into its own folder the same
 /// way. It writes one tab-separated line per item to the output: <c>refused</c> and the href, <c>current</c> or
 /// <c>downloaded</c> and the local path. The first failure ends the sync with its result; it never deletes a local file.
+/// A collection with two members whose names differ only by case, on a file system that ignores case, fails with exit 23
+/// naming both before anything in it is downloaded (ADR-1746).
 /// </summary>
 /// <param name="localFolder">The local folder the transfer's collection maps to.</param>
 /// <param name="fileSystem">The local file system the planner checks for current files.</param>
@@ -62,12 +64,27 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
             await WriteLineAsync(context, "refused", refusal.Href);
         }
 
+        if (CaseCollisionOf(plan) is { } collision)
+        {
+            return collision;
+        }
+
         foreach (var current in plan.CurrentFiles)
         {
             await WriteLineAsync(context, "current", current.LocalPath);
         }
 
         return await DownloadAllAsync(context, url, plan, next) ?? await SyncSubCollectionsAsync(context, url, plan, next) ?? listing.Result;
+    }
+
+    private static TransferResult? CaseCollisionOf(WebDavSyncPlan plan)
+    {
+        var refusal = plan.Refusals.FirstOrDefault(refused => refused.Kind == WebDavSyncRefusalKind.NameDiffersOnlyByCase);
+        return refusal is null
+            ? null
+            : TransferResult.Failure(
+                CurlExitCode.WriteError,
+                $"--webdav-sync: {refusal.CollidingHref} and {refusal.Href} differ only by case and would be one local file");
     }
 
     private static async Task<TransferResult?> DownloadAllAsync(ITransferContext context, CurlUrl url, WebDavSyncPlan plan, Func<ITransferContext, ValueTask<TransferResult>> next)

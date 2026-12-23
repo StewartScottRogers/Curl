@@ -94,6 +94,22 @@ public sealed class WebDavSyncTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_MembersDifferingOnlyByCaseWhereTheFileSystemIgnoresCase_FailsWithExit23NamingBoth()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("/dav/A.txt", 5, null), DavOrigin.File("/dav/a.txt", 5, null)));
+        var output = new MemoryStream();
+        var hook = new WebDavSyncTransferHook(folder, new WebDavDiskFileSystem(namesIgnoreCase: true));
+
+        var result = await hook.ExecuteAsync(Context(output), origin.Invoke);
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual("--webdav-sync: /dav/A.txt and /dav/a.txt differ only by case and would be one local file", result.ErrorMessage);
+        Assert.AreEqual("refused\t/dav/a.txt\n", Encoding.UTF8.GetString(output.ToArray()));
+        Assert.IsEmpty(Directory.GetFileSystemEntries(folder));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AFileTheServerDoesNotServe_FailsWithExit22AndLeavesNoFile()
     {
         var origin = new DavOrigin();

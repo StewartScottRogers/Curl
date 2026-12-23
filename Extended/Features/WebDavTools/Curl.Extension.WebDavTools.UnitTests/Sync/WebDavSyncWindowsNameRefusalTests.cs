@@ -76,6 +76,8 @@ public sealed class WebDavSyncWindowsNameRefusalTests
 
     private sealed class NoLocalFiles : IWebDavLocalFileSystem
     {
+        public bool NamesIgnoreCase => true;
+
         public WebDavLocalFile? FindFile(string path) => null;
     }
 }

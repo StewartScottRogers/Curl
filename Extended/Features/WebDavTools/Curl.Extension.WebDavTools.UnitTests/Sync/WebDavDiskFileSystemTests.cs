@@ -27,6 +27,14 @@ public sealed class WebDavDiskFileSystemTests
     }
 
     [TestMethod]
+    public void NamesIgnoreCase_IsWhatWasGivenOrElseFalseOnlyOnLinux()
+    {
+        Assert.IsTrue(new WebDavDiskFileSystem(true).NamesIgnoreCase);
+        Assert.IsFalse(new WebDavDiskFileSystem(false).NamesIgnoreCase);
+        Assert.AreEqual(!OperatingSystem.IsLinux(), new WebDavDiskFileSystem().NamesIgnoreCase);
+    }
+
+    [TestMethod]
     public void FindFile_MissingFile_ReturnsNull()
     {
         var folder = Directory.CreateTempSubdirectory();
