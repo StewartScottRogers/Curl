@@ -37,3 +37,4 @@ Found in BL-7129, measured on 2026-12-23 with the published Curl and curl 8.24.0
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 30a59e69 f13a31c5 c271975f.

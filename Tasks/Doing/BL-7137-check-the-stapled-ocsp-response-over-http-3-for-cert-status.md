@@ -35,7 +35,7 @@ Not measured: a staple that is present, good, revoked or malformed.
 
 ## Notes
 
-- Cause: `QuicDialer` never asked for a staple or judged one, and on Windows the option was dropped before the QUIC connect saw it, in
+- Commit e5c758cd29. Cause: `QuicDialer` never asked for a staple or judged one, and on Windows the option was dropped before the QUIC connect saw it, in
   `EngineComposition` and again in `CurlComposition`. Decision and measurements: ADR-1795.
 - Eighteen staples were run through curl 8.24.0 and the new build on Windows and Linux, with `--cacert` and with `-k`: none, good, revoked,
   unknown, expired, from the future, wrongly signed, for another certificate, unreadable. Every `--cert-status` exit code is the same on Windows. On
