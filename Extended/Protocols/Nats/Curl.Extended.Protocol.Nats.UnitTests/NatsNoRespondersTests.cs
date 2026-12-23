@@ -46,6 +46,22 @@ public sealed class NatsNoRespondersTests
     }
 
     [TestMethod]
+    [DataRow("404 No Messages")]
+    [DataRow("408 Request Timeout")]
+    public async Task ExecuteAsync_AJetStreamPullThatEndsWithoutAMessage_FailsWithExit56AndNamesTheStatus(string status)
+    {
+        string headers = $"NATS/1.0 {status}\r\n\r\n";
+        ScriptedConnection connection = ScriptedConnection.Of(Info, $"HMSG _INBOX.t 1 {headers.Length} {headers.Length}\r\n{headers}\r\n");
+        MemoryStream output = new();
+
+        TransferResult result = await ExecuteAsync(connection, "nats://example.com/%24JS.API.CONSUMER.MSG.NEXT.S.D?request", "{\"batch\":1,\"no_wait\":true}", output);
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual($"NATS server answered the request with status {status}", result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ARequestAnsweredWithAHeaderMessage_WritesOnlyThePayload()
     {
         ScriptedConnection connection = ScriptedConnection.Of(Info, "HMSG _INBOX.t 1 _R_ 18 22\r\nNATS/1.0\r\nK: v\r\n\r\npong\r\n");

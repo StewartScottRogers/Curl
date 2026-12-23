@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
@@ -186,12 +187,27 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         }
     }
 
+    /// <summary>Gives the status of a header block whose <c>NATS/1.0</c> line states one of 400 or above, else <see langword="null"/>.</summary>
+    private static string? ErrorStatusOf(ReadOnlySpan<byte> headers)
+    {
+        string line = Encoding.ASCII.GetString(headers).Split('\r')[0];
+        return line.StartsWith("NATS/1.0 4", StringComparison.Ordinal) || line.StartsWith("NATS/1.0 5", StringComparison.Ordinal)
+            ? line["NATS/1.0 ".Length..]
+            : null;
+    }
+
     private async ValueTask<bool> DeliverAsync(NatsMessageLine message, NatsRequest request)
     {
         byte[] body = await reader.ReadPayloadAsync(message.HeaderLength + message.PayloadLength, context.CancellationToken).ConfigureAwait(false);
         if (body.AsSpan(0, message.HeaderLength).StartsWith(NoRespondersStatus))
         {
             throw new NatsException(CurlExitCode.RecvError, NatsMessages.NoResponders);
+        }
+
+        if (request.Kind == NatsRequestKind.Request && ErrorStatusOf(body.AsSpan(0, message.HeaderLength)) is { } status)
+        {
+            // A JetStream pull that ends without a message answers 404 or 408, which is not an empty message (ADR-1749).
+            throw new NatsException(CurlExitCode.RecvError, $"NATS server answered the request with status {status}");
         }
 
         byte[] payload = body[message.HeaderLength..];

@@ -265,6 +265,7 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
     /// <summary>
     /// The next transfer, which must be on the one handle the flow attached: a transfer on any other handle ends the
     /// session with error amqp:session:unattached-handle (Part 2 sections 2.7.5 and 2.8.16) and fails the transfer.
+    /// A transfer marked aborted fails the transfer too.
     /// </summary>
     private async ValueTask<(Amqp1Composite Performative, ReadOnlyMemory<byte> Payload)> ReceiveTransferAsync()
     {
@@ -276,7 +277,8 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
             throw Amqp1ClientMessages.UnattachedHandle(transfer["handle"]);
         }
 
-        return (transfer, payload);
+        // An aborted delivery is discarded: nothing of it is written or settled (ADR-1749).
+        return true.Equals(transfer["aborted"]) ? throw Amqp1ClientMessages.DeliveryAborted() : (transfer, payload);
     }
 
     private async ValueTask WriteSectionAsync(Amqp1Section section)

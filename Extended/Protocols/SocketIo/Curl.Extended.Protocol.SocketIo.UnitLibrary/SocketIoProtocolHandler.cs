@@ -8,7 +8,7 @@ namespace Curl.Extended.Protocol.SocketIo;
 /// Serves <c>socketio://host[:port]/namespace[?query]</c> and its TLS form <c>socketios://</c> (ADR-1035):
 /// connects to the host's Engine.IO v4 WebSocket transport at <c>/socket.io/</c>, the URL's query
 /// appended to the handshake's, joins the namespace the URL's path names, emits the <c>-d</c> JSON array (or the <c>-T</c> file)
-/// as an event, and writes each event received as one JSON array per line until the server disconnects.
+/// as an event, and writes each event received as one JSON array per line until the server disconnects (a cut connection is exit 8).
 /// </summary>
 /// <param name="connector">Opens the connection, with TLS for <c>socketios</c>.</param>
 /// <param name="randomSource">The source of the <c>Sec-WebSocket-Key</c> and each frame's mask.</param>

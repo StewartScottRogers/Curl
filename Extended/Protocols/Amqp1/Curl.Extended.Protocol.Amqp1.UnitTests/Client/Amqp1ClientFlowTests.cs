@@ -116,6 +116,25 @@ public sealed class Amqp1ClientFlowTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RunAsync_NoBodyTransferAborted_DiscardsItWritesNothingAndFailsWithExit8_Part2Section2_7_5(bool isFirstFrame)
+    {
+        var message = DataMessage("HALF");
+        MemoryStream output = new();
+        byte[] started = isFirstFrame ? [] : Transfer(message, more: true);
+        ScriptedAmqp1Connection connection = new([
+            .. Authenticated, .. Opened(false), .. started, .. Transfer([], aborted: true), .. Transfer(DataMessage("WHOLE")), .. Closed]);
+
+        var failure = await RunAsync(connection, output);
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, failure!.ExitCode);
+        Assert.AreEqual("Weird server reply: AMQP 1.0 sender aborted the delivery", failure.Message);
+        Assert.AreEqual(0, output.Length);
+        Assert.DoesNotContain("disposition", Names(connection));
+    }
+
+    [TestMethod]
     public async Task RunAsync_NoBodyTransferOnUnattachedHandle_EndsTheSessionWithUnattachedHandleAndWritesNothing_Part2Section2_7_5()
     {
         MemoryStream output = new();
