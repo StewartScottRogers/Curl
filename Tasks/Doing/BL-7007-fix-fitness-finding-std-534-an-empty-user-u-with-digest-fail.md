@@ -39,13 +39,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-534's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-534's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed by session lane 7 in `fix(auth): BL-7007`. Reproduced against the 8.24.0 reference on 2026-12-22: `-u :` (and `-U :`) sends one request for Digest, anyauth and Basic, even for a SHA-256 challenge; `-u :pw` still gives 67 and `-u \:` still answers. Cause: `DigestAuthenticator` treated only a missing credential as none (Basic already did both). No ADR: it matches curl. Built curl.exe re-measured: all STD-534 command lines match, `--proxy-digest -p` exit 7 included. The Linux side is pinned by the unit test only (no Linux curl here).
 
 ## Log
 
