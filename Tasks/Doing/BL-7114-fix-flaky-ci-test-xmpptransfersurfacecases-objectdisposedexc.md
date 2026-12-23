@@ -29,3 +29,4 @@ Seen once 2026-12-22 (lane 4, during BL-7017, unrelated FTP change) in a `Measur
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: eaf7ded3.
