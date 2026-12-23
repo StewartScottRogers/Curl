@@ -106,7 +106,7 @@ internal sealed partial class CurlCommandRunner
     private bool ReachesEtagFiles(TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer) =>
         !TakesRemoteNameFromIpfsUrl(transfer)
         && !AppendsQueryToIpfsUrl(options, transfer)
-        && TryRewriteIpfsUrl(options, transfer.Url, out string givenUrl, out _)
+        && TryRewriteIpfsUrl(options, transfer.Url, transfer.UploadFile, out string givenUrl, out _)
         && TryResolveTransferUrl(options, givenUrl, transfer.UploadFile, out string transferUrl)
         && RemoteNameExtractionFailureOf(dispatch.Dispatcher, options, transfer, transferUrl) is null;
 

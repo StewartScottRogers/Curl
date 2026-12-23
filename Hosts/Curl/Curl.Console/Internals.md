@@ -88,7 +88,8 @@ takes glob N's value and, on Windows and not under `-g`, the result is sanitized
 (`UrlGlobMatch.ResolveOutputFileName`); a `-D` file is truncated by its option group's first
 transfer and appended to by every later one of the group, even of the same glob. A URL that is not a well-formed glob
 prints curl's `curl: (3) bad range in position N:` lines (not under `-s`) and ends the run with
-exit 3. An `ipfs://` or `ipns://` URL is then rewritten by `IpfsGatewayRewriter` from
+exit 3. An `ipfs://` or `ipns://` URL, with its `-T` file's name appended first when its path
+names no file (as curl 8.24.0, BL-7019), is then rewritten by `IpfsGatewayRewriter` from
 `--ipfs-gateway`, `IPFS_GATEWAY` or the gateway file (read through the runner's data-file
 reader; the environment comes from the runner's `readEnvironmentVariable`, the process's in
 production and none in tests unless given), and `%{url}` prints the gateway URL; one that
