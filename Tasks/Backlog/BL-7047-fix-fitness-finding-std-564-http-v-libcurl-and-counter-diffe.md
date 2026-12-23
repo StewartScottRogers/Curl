@@ -63,7 +63,24 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 ## Notes
 
+Worked 2026-12-23 (lane 4); measured with curl 8.24.0 on Windows.
+
+Fixed:
+- Cut-off gzip body with a whole Content-Length: exit 61, the `-v` line, the connection is kept and reused.
+- `-v` `Carriage return found in header` for an origin reply.
+- CONNECT reply header line with a NUL byte or a stray CR: exit 8, `%{http_connect}` 200, the line and message in `-v`.
+
+No longer differs: rejected Basic on CONNECT (`-p -x`, 407 with a 4-byte body) adds no `Ignore` line. Duplicate digest header line: the newer review found no difference.
+
+Open, with what curl 8.24.0 does:
+- `--libcurl` (CommandLine/Cli, Hosts/Curl): `CURLOPT_SSH_KNOWNHOSTS` is written for every protocol (http, ftp, sftp), even when `~/.ssh/known_hosts` does not exist, after `CURLOPT_EXPECT_100_TIMEOUT_MS` and before `CURLOPT_SSLVERSION`. An unreadable `-z` value (`2020-01-01`) writes `CURLOPT_TIMEVALUE_LARGE, (curl_off_t)-1` with no `TIMECONDITION`. `CURLOPT_HSTS` comes right after `TIMEVALUE_LARGE`, before `FOLLOWLOCATION` and `MAXREDIRS`; ours writes it after `ALTSVC`.
+- netrc: after `-L` to `http://bob@127.0.0.2:1/`, curl writes `Could not find host 127.0.0.2 in the nrc file; using defaults` for the second hop; ours writes only the first hop's line.
+- `-vv` to a plain http URL: curl writes no `[SETUP] added`, and writes `[SETUP] query ALPN` then `[SETUP] using HTTP/1.x` after `Trying`. Proxy and TLS forms not measured. `SetupFilterTraceEvents` pins curl 8.21.0.
+- Linux refused-connection `from` address: not measurable on this Windows host.
+- Seen beside the CONNECT fix, not in the finding: for the stray-CR reply curl's `%{num_headers}` is 1, ours 0.
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4a0ef8da be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Backlog. Part of STD-564 fixed; --libcurl, netrc line, -vv SETUP lines and the Linux from address are open (see Notes)
