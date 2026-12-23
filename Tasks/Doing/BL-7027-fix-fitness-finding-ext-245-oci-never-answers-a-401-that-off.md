@@ -47,6 +47,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 Fixed in f1ee79f123. Cause: only the first WWW-Authenticate field was read, and only its first challenge. Now every field is read and the Bearer challenge is found anywhere in a field's challenge list. OciRegistry unit tests 263 passed; library inside the four gates. dotnet format reports only import ordering in files this task did not change. No ADR.
 
+Checked 2026-12-22 (lane 5): Curl.Conformance.Extended.UnitTests, not run before this task's push, built and passed on 962cf5f0ba (which holds the change): 1749 passed, 1 skipped, 0 failed. Nothing to fix.
+
 ## Log
 
 - 2026-12-21: Created.

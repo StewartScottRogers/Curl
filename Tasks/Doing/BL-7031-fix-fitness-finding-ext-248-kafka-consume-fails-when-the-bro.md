@@ -49,6 +49,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 Fixed in 12ab75974a. Cause: a throttled broker answers Fetch with no topic and a positive throttle_time_ms (KIP-219), which was read as malformed. That time is now waited on the transfer's TimeProvider and the same offset fetched again. Kafka unit tests 301 passed; library inside the four gates. Not run against a real quota broker. dotnet format reports only final newlines in files this task did not change. No ADR.
 
+Checked 2026-12-22 (lane 5): Curl.Conformance.Extended.UnitTests, not run before this task's push, built and passed on 962cf5f0ba (which holds the change): 1749 passed, 1 skipped, 0 failed. Nothing to fix.
+
 ## Log
 
 - 2026-12-21: Created.
