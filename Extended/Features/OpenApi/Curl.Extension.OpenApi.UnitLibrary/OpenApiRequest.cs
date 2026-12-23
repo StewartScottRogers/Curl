@@ -30,6 +30,11 @@ internal static class OpenApiRequest
                 continue;
             }
 
+            if (parameter.In == "path" && given.Contains(string.Empty))
+            {
+                throw OpenApiFailure.Of($"path parameter {parameter.Name} of operation {operation.Id} is empty, so the request would address another resource");
+            }
+
             string serialized = OpenApiParameterSerializer.Serialize(parameter, given);
             switch (parameter.In)
             {
@@ -48,7 +53,22 @@ internal static class OpenApiRequest
             }
         }
 
+        RefuseDotSegments(operation, path);
         return Assemble(operation.Method, Url(serverUrl ?? operation.ServerUrl, path, query), headers, cookies, Body(operation, values));
+    }
+
+    // curl removes "." and ".." segments, and an empty one names the collection, so a value that makes one would send
+    // the request to another resource (EXT-295). Values are percent-encoded, so none adds a "/" of its own.
+    private static void RefuseDotSegments(OpenApiOperation operation, string path)
+    {
+        string[] sent = path.Split('/');
+        foreach ((string template, string segment) in operation.Path.Split('/').Zip(sent))
+        {
+            if (template.Contains('{', StringComparison.Ordinal) && segment is "" or "." or "..")
+            {
+                throw OpenApiFailure.Of($"the path parameters of operation {operation.Id} turn {template} into \"{segment}\", which would address another resource");
+            }
+        }
     }
 
     private static List<string> Assemble(string method, string url, List<string> headers, List<string> cookies, IReadOnlyList<string> body)

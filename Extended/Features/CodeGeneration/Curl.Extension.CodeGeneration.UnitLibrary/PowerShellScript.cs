@@ -36,6 +36,11 @@ internal static class PowerShellScript
     internal static string For(IReadOnlyList<GeneratedRequest> requests)
     {
         var text = new StringBuilder("# Written by curl --powershell: the requests this command line sends, with Invoke-RestMethod.\n");
+        if (requests.Select(request => request.Refusal).FirstOrDefault(refusal => refusal is not null) is { } refusal)
+        {
+            return text.Append("\nthrow ").Append(Literal(refusal)).Append('\n').ToString();
+        }
+
         foreach (var request in requests)
         {
             AppendRequest(text, request);
@@ -64,7 +69,13 @@ internal static class PowerShellScript
 
     private static void AppendRequest(StringBuilder text, GeneratedRequest request)
     {
-        text.Append("\nInvoke-RestMethod -Uri ").Append(Literal(request.Url));
+        text.Append('\n');
+        foreach (var omission in request.Omissions)
+        {
+            text.Append("# Left out: ").Append(omission).Append('\n');
+        }
+
+        text.Append("Invoke-RestMethod -Uri ").Append(Literal(request.Url));
         text.Append(WebRequestMethods.TryGetValue(request.Method, out var name) ? " -Method " + name : " -CustomMethod " + Literal(request.Method));
         AppendHeaders(text, request);
         AppendBody(text, request);

@@ -48,7 +48,7 @@ public sealed class GeneratedRequestTests
         Assert.AreEqual(new KeyValuePair<string, string>("Content-Type", "text/x"), bytes.Headers.Single());
         Assert.AreEqual("b", postData.BodyText);
         Assert.AreEqual("application/x-www-form-urlencoded", postData.ContentHeaders.Single().Value);
-        Assert.IsNull(stream.Body);
+        CollectionAssert.AreEqual(Array.Empty<byte>(), stream.Body);
         Assert.AreEqual("POST", stream.Method);
     }
 
