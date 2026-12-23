@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapStartTls.cs]
+touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapStartTls.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/LdapStartTlsOpenLdapMeasuredTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/KeptOpenConnection.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/KeptOpenConnectionTests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckHooks.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Certificates/CertificateCheckHooksTests.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,12 +22,14 @@ Found while working on BL-7062, by reading only; not measured. `LdapStartTls.Han
 
 ## Acceptance criteria
 
-- [ ] A test shows a check on an `ldap://` `--ssl-reqd` transfer being given the URL's port, or Notes show it already is.
+- [x] A test shows a check on an `ldap://` `--ssl-reqd` transfer being given the URL's port, or Notes show it already is.
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
-None yet.
+- Reproduced by test: a check on a kept-open view of a checked connection was given no port (`TlsProviderOver_UpgradingAKeptOpenViewOfAConnectionTheCheckingConnectorOpened_GivesTheCheckThatConnectsPort`, seen failing). `ExecuteAsync_SslReqd_GivesTheProviderAKeptOpenViewOfTheConnectorsConnection` shows `ldap` hands the provider that view of the connector's connection.
+- Fix: `KeptOpenConnection` moved to `Curl.Protocol.Abstractions`; `CertificateCheckHooks.PortOf` looks through it (ADR-1751). Commit: fix(ldap): BL-7097.
+- Gates: changed members at 100% lines and branches, complexity at most 4, measured with the coverage collector over the three changed libraries' own test projects. `Measure-CodeQuality.ps1 -Library` was stopped: it runs every test project that reaches these libraries, over 25 minutes.
 
 ## Log
 

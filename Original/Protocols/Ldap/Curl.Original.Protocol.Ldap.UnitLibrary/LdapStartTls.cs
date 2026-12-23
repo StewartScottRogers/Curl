@@ -1,4 +1,3 @@
-using System.Net;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Ldap;
@@ -106,27 +105,5 @@ internal static class LdapStartTls
 
         TransferResult failure = LdapBind.OpenLdapMappedFailure(reply.ResultCode) ?? LdapBind.WithResponseCode(TransferResult.Failure(CurlExitCode.UseSslFailed, UseSslFailedText), reply.ResultCode);
         return await LdapBind.UnbindAndFailAsync(exchange, failure, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>The plaintext connection as the TLS provider sees it: disposing it leaves the connection open.</summary>
-    private sealed class KeptOpenConnection(IConnection plaintext) : IConnection
-    {
-        public bool IsSecure => plaintext.IsSecure;
-
-        public EndPoint? RemoteEndPoint => plaintext.RemoteEndPoint;
-
-        public EndPoint? LocalEndPoint => plaintext.LocalEndPoint;
-
-        public nint? SocketHandle => plaintext.SocketHandle;
-
-        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
-            plaintext.ReadAsync(buffer, cancellationToken);
-
-        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
-            plaintext.WriteAsync(buffer, cancellationToken);
-
-        public ValueTask FlushAsync(CancellationToken cancellationToken) => plaintext.FlushAsync(cancellationToken);
-
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

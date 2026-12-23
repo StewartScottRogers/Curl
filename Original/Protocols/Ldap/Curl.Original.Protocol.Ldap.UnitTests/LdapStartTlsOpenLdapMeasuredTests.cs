@@ -267,6 +267,18 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_SslReqd_GivesTheProviderAKeptOpenViewOfTheConnectorsConnection()
+    {
+        var server = new ScriptedConnection(StartTlsResponse("00"));
+        var tls = new FixedTlsProvider(ConnectResult.Failed(CurlExitCode.SslConnectError, "unused"));
+
+        await RunAsync(server, TransportSecurityLevel.Required, tls, null);
+
+        var given = Assert.IsInstanceOfType<KeptOpenConnection>(tls.Given);
+        Assert.AreSame(server, given.Plaintext);
+    }
+
+    [TestMethod]
     [DataRow("02", CurlExitCode.UnsupportedProtocol)]
     [DataRow("31", CurlExitCode.LoginDenied)]
     [DataRow("32", CurlExitCode.RemoteAccessDenied)]
@@ -356,7 +368,12 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
     /// <summary>Answers every handshake with one fixed result.</summary>
     private sealed class FixedTlsProvider(ConnectResult result) : ITlsProvider
     {
-        public ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(result);
+        public IConnection? Given { get; private set; }
+
+        public ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, CancellationToken cancellationToken = default)
+        {
+            Given = plaintext;
+            return ValueTask.FromResult(result);
+        }
     }
 }

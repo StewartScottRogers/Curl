@@ -323,6 +323,19 @@ public sealed class CertificateCheckHooksTests
     }
 
     [TestMethod]
+    public async Task TlsProviderOver_UpgradingAKeptOpenViewOfAConnectionTheCheckingConnectorOpened_GivesTheCheckThatConnectsPort()
+    {
+        TrackedConnection plaintext = new();
+        ExampleHook dane = new(Dane, null);
+        CertificateCheckHooks hooks = HooksOf(dane);
+        await hooks.ConnectorOver(new FixedConnector(ConnectResult.Connected(plaintext))).ConnectAsync(new ConnectTarget("ldap.example.com", 1389, UseTls: false), CancellationToken.None);
+
+        await hooks.TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain))).AuthenticateAsClientAsync(new KeptOpenConnection(plaintext), "ldap.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(1389, dane.GivenPort);
+    }
+
+    [TestMethod]
     public async Task TlsProviderOver_FtpDataConnection_GivesTheCheckTheControlConnectionsPortAndChain()
     {
         TrackedConnection plaintextControl = new();
