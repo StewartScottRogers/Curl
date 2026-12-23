@@ -1,0 +1,32 @@
+---
+id: BL-7133
+title: Send the ERROR packet curl sends after receiving a TFTP ERROR mid-transfer
+priority: Low
+assignee: Claude
+pipeline: protocol
+depends-on: []
+touches: [Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7133 — Send the ERROR packet curl sends after receiving a TFTP ERROR mid-transfer
+
+## Goal
+
+When the server answers a started TFTP transfer with an ERROR packet, Curl sends the same ERROR packet curl does before ending.
+
+## Context
+
+Measured during BL-7053 with curl 8.24.0 (`Record-CurlExchange.ps1 -Tftp -TftpReply 'ACK1=PACKET 0005...'`, and `DATA1=...` for an upload): after the server's ERROR, curl sends the datagram `00 05 00 01` (ERROR with the last block number). Read, not measured: Curl sends nothing (`FailWithErrorPacket` in `TftpDownload` and `TftpUpload`). An ERROR as the first reply was not measured.
+
+## Acceptance criteria
+
+- [ ] Unit tests pin the datagrams sent after an ERROR for a started download, a started upload and an ERROR as the first reply, as measured from curl 8.24.0.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.
