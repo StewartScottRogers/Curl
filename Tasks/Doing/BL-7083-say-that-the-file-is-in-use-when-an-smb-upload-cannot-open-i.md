@@ -22,11 +22,13 @@ Reported by the lane that fixed BL-6990 (ADR-1694), not tested: append uploads n
 
 ## Acceptance criteria
 
-- [ ] A test pins the exit code and message for a sharing violation, distinct from a missing file.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test pins the exit code and message for a sharing violation, distinct from a missing file.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Commit: `fix(smb): BL-7083`. A sharing violation was reported as Remote file not found; now exit 9, Remote file is in use by another client (ADR-1790). Not tried against a real server.
 
 ## Log
 

@@ -23,6 +23,7 @@ that cannot seek (`-T -`) is refused with exit 55, as curl refuses an upload of 
 size.
 An upload with `-a` or `-C` must never truncate or overwrite the remote file: it is opened with
 `FILE_OPEN_IF` and written at its end only (ADR-1694).
+An open refused with a sharing violation ends with exit 9, saying the file is in use (ADR-1790).
 
 This library may reference `Curl.Protocol.Abstractions.UnitLibrary` and, of the
 hand-built libraries ADR-0120 lists, `Curl.Ntlm.UnitLibrary`; nothing else horizontal.

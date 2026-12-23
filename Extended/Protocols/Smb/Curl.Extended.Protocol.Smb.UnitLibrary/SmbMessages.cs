@@ -45,6 +45,9 @@ internal static class SmbMessages
     /// <summary>Exit 9, a tree connect or open refused with the DOS error <c>ERRnoaccess</c>.</summary>
     public const string RemoteAccessDenied = "Access denied to remote resource";
 
+    /// <summary>Exit 9, an open refused because another client holds the file (ADR-1790).</summary>
+    public const string RemoteFileInUse = "Remote file is in use by another client";
+
     /// <summary>Exit 78, a tree connect or open refused with any other status, or a short open response.</summary>
     public const string RemoteFileNotFound = "Remote file not found";
 

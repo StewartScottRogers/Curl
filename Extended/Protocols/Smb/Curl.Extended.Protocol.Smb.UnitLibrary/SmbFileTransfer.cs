@@ -40,6 +40,12 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
     // SMB_ERR_NOACCESS: ERRDOS class 0x01, ERRnoaccess 0x0005, as the status reads on the wire.
     private const uint DosNoAccess = 0x00050001;
 
+    // A file another client holds open in a way that shuts this open out: ERRDOS ERRbadshare 0x0020, or
+    // STATUS_SHARING_VIOLATION from a server answering with NT statuses.
+    private const uint DosSharingViolation = 0x00200001;
+
+    private const uint NtSharingViolation = 0xC0000043;
+
     private readonly SmbTransferLog log = new(context.DiagnosticLog);
 
     /// <summary>Gets what the download has received and expects, which a timeout reports (BL-5329).</summary>
@@ -69,7 +75,7 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
         if (status != 0)
         {
             log.Refused("tree connect", status);
-            return NotFoundOrDenied(status);
+            return RefusalFailure(status);
         }
 
         ushort treeId = SmbMessageHeader.ReadTreeId(connected);
@@ -83,10 +89,12 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
     private static TransferResult ReceiveFailure(SmbReceivedMessage message) =>
         TransferResult.Failure(message.ExitCode, message.ErrorMessage!);
 
-    private static TransferResult NotFoundOrDenied(uint status) =>
-        status == DosNoAccess
-            ? TransferResult.Failure(CurlExitCode.RemoteAccessDenied, SmbMessages.RemoteAccessDenied)
-            : TransferResult.Failure(CurlExitCode.RemoteFileNotFound, SmbMessages.RemoteFileNotFound);
+    private static TransferResult RefusalFailure(uint status) => status switch
+    {
+        DosNoAccess => TransferResult.Failure(CurlExitCode.RemoteAccessDenied, SmbMessages.RemoteAccessDenied),
+        DosSharingViolation or NtSharingViolation => TransferResult.Failure(CurlExitCode.RemoteAccessDenied, SmbMessages.RemoteFileInUse),
+        _ => TransferResult.Failure(CurlExitCode.RemoteFileNotFound, SmbMessages.RemoteFileNotFound),
+    };
 
     private static int BytesAcceptedBy(IOException exception) =>
         exception is OutputWriteFailedException failed ? failed.BytesAccepted : 0;
@@ -116,7 +124,7 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
         {
             uint status = SmbMessageHeader.ReadStatus(opened);
             log.Refused("open", status);
-            return await DisconnectAsync(treeId, NotFoundOrDenied(status)).ConfigureAwait(false);
+            return await DisconnectAsync(treeId, RefusalFailure(status)).ConfigureAwait(false);
         }
 
         log.Opened(file!.EndOfFile);
