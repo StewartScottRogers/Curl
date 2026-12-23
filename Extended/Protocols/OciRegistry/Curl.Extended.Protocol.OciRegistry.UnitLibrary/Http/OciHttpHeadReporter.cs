@@ -36,7 +36,7 @@ public sealed class OciHttpHeadReporter(ITransferEvents events, Stream? headerOu
     /// <returns>The report, or <see langword="null"/>.</returns>
     public TransferReport? ReportWith(long downloadSize) => httpVersion is null
         ? null
-        : new TransferReport { ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, ResponseHeaders = headers.ToArray(), DownloadSize = downloadSize };
+        : new TransferReport { AnsweredOverHttp = true, ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, ResponseHeaders = headers.ToArray(), DownloadSize = downloadSize };
 
     /// <summary>Reports a request head exactly as written, its CRLFs and final empty line included.</summary>
     /// <param name="head">The head's bytes.</param>
