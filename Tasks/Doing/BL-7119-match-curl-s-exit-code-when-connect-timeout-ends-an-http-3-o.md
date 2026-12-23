@@ -31,3 +31,4 @@ Seen while measuring BL-7107. On Windows, `--connect-timeout 1 --http3-only` to 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 12362ca3 74ab4133 c271975f.
