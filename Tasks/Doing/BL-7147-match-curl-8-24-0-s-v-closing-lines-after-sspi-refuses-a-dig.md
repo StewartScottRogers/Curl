@@ -35,3 +35,4 @@ Read, not measured: the FTP, IMAP, POP3, RTSP and SMTP left-intact lines do not 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: cda20c3d f3ff41f7.
