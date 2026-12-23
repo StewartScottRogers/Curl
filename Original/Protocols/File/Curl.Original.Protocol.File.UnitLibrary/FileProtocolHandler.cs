@@ -110,6 +110,12 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     private const int UploadChunkSize = 65536;
 
     /// <summary>
+    /// Gets a value indicating whether <c>-B</c> turns each LF of an upload into CRLF, as curl
+    /// does everywhere but on Windows (STD-577).
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
+
+    /// <summary>
     /// The one scheme this handler serves. Checked against curl 8.21.0's
     /// <c>--version</c> protocol list, which names <c>file</c> and nothing else that
     /// belongs to this library.
@@ -1010,7 +1016,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// <param name="skip">The source bytes to skip.</param>
     /// <param name="needed">The source length measured before the destination opened, or null when unknown.</param>
     /// <returns>The outcome of the upload.</returns>
-    private static async ValueTask<TransferResult> UploadThenCloseAsync(
+    private async ValueTask<TransferResult> UploadThenCloseAsync(
         ITransferContext context,
         Stream upload,
         Stream destination,
@@ -1122,7 +1128,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// </param>
     /// <param name="needed">The source length measured before the destination opened, or null when unknown.</param>
     /// <returns>The outcome of the upload.</returns>
-    private static async ValueTask<TransferResult> UploadIntoAsync(
+    private async ValueTask<TransferResult> UploadIntoAsync(
         ITransferContext context,
         Stream upload,
         Stream destination,
@@ -1150,7 +1156,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
         // only 131072/200000, with size_upload 131062, 61072 and 0.
         int firstChunkSize = UploadChunkSize - (int)(skip % UploadChunkSize);
 
-        Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> convertUploadChunk = CreateUploadChunkConverter(context);
+        Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> convertUploadChunk = CreateUploadChunkConverter(context, ConvertsAsciiUploads);
         long bytesRead = 0;
         Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> convertChunk = chunk =>
         {
@@ -1223,14 +1229,15 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// Picks what each upload chunk goes through on its way to the destination.
     /// </summary>
     /// <param name="context">The transfer being performed.</param>
+    /// <param name="convertsAsciiUploads">Whether <c>-B</c> converts too, <see cref="ConvertsAsciiUploads" />.</param>
     /// <returns>
-    /// A fresh <c>--crlf</c> converter when <see cref="ITransferContext.ConvertLineEndings" />
-    /// is set, fresh per upload so the carriage return it remembers never leaks from one
+    /// A fresh converter when <see cref="ITransferContext.ConvertLineEndings" /> is set, or
+    /// <c>-B</c> where <paramref name="convertsAsciiUploads" />, fresh per upload so the carriage return it remembers never leaks from one
     /// transfer into the next (bytes skipped by <c>-C</c> are not seen by it); otherwise
     /// a pass-through.
     /// </returns>
-    private static Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> CreateUploadChunkConverter(ITransferContext context) =>
-        context.ConvertLineEndings
+    private static Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> CreateUploadChunkConverter(ITransferContext context, bool convertsAsciiUploads) =>
+        context.ConvertLineEndings || (context.UseAscii && convertsAsciiUploads)
             ? new CrlfUploadConverter(UploadChunkSize).Convert
             : static chunk => chunk;
 

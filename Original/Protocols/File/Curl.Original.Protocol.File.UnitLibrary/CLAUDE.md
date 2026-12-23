@@ -32,7 +32,7 @@ a negative `ResumeFrom` as exit 36 for both before either starts.
 | `NoBody` | honoured: headers only, then success (`DownloadFromAsync`) | ignored |
 | `TimeCondition` | honoured: an unmet condition is success with nothing written (`DownloadFromAsync`) | ignored |
 | `HeaderOutput` | honoured: receives the pseudo-headers (`DownloadFromAsync`) | ignored |
-| `ConvertLineEndings` | ignored | honoured: `--crlf` conversion of each chunk (`UploadIntoAsync`) |
+| `ConvertLineEndings` | ignored | honoured: `--crlf` conversion of each chunk (`UploadIntoAsync`); off Windows `-B` (`UseAscii`) converts too |
 | `TimeProvider` | read to stamp the report's timings (`%{time_*}`, `%{speed_*}`) and time the diagnostic log's transfer-end line (`ExecuteAsync`, BL-5101) | the same |
 | `DiagnosticLog` | honoured: the path opened and its size, a failed open, and the transfer's end (`FileTransferLog`) | honoured: the path opened and its mode, a failed open, and the transfer's end (`FileTransferLog`) |
 | `MaxFileSize` | honoured: exit 63 past the limit (`DownloadFromAsync`) | ignored |

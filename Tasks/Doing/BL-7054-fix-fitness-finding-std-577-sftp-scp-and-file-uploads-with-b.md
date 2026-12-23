@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileProtocolHandler.cs, Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/CrlfUploadConverter.cs]
+touches: [Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileProtocolHandler.cs, Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/CrlfUploadConverter.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary, Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/KnownHostsFile.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/SshInfoLines.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionSshVerboseTests.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -41,13 +41,25 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-577's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-577's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+All five items are fixed:
+1. `scp://` `-B -T` with a non-empty file is exit 25 `SCP cannot do CRLF conversions on upload` (libssh2.c 8.24.0 reads
+   `set.crlf || state.prefer_ascii`; read from the source, not run against a server).
+2. `-B` turns LF into CRLF on `sftp://` and `file://` uploads off Windows only. Pinned with an injected flag; not run on Linux.
+3. SFTP and SCP uploads report the bytes uploaded as `%{size_request}`.
+4. `-v` prints `* SSH: public key file '<path>'` before the private key line when `--pubkey` is given (measured with curl
+   8.24.0, Windows).
+5. A `known_hosts` byte order mark stays part of the first host name, so that host is not found (curl exit 60).
+The first criterion is ticked on unit tests, not on a live SSH server. Each new test failed before the fix. Verified on
+Windows: File.UnitTests 536 passed, 5 skipped; Ssh.UnitTests (protocol) 989; Curl.Ssh.UnitTests 1037; Console.UnitTests
+3898 passed, 42 skipped; Conformance.UnitTests 4711 passed, 1 skipped; no failing member in the three changed libraries.
 
 ## Log
 
