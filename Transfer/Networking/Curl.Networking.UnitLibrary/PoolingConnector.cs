@@ -435,7 +435,11 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     private bool CanCarry(PoolEntry entry, ConnectionPoolKey key, ConnectTarget target) =>
         key.Equals(entry.Key)
             && entry.ServesIdentityOf(target, ProxyAuthSchemes)
+            && MayReuseSessionOf(entry, target)
             && MayReuseVersionOf(entry, key);
+
+    private static bool MayReuseSessionOf(PoolEntry entry, ConnectTarget target) =>
+        entry.Session is not { } session || target.AcceptsKeptSession?.Invoke(session) != false;
 
     private bool MayReuseVersionOf(PoolEntry entry, ConnectionPoolKey key) =>
         key.IsQuic || key.Scheme is not ("http" or "https") || ReusableHttpVersions.HasFlag(entry.HttpVersionSpoken);

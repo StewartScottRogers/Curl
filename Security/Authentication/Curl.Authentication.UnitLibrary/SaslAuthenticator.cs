@@ -230,11 +230,11 @@ public sealed class SaslAuthenticator(
         }
 
         return SaslDigestMd5.AnswerAsSspi(challenge, credentialEncoding, UserOf(request), PasswordOf(request), digestUri, createClientNonce())
-            ?? throw DigestMd5Failed();
+            ?? throw DigestMd5Failed("schannel: InitializeSecurityContext failed: " + SaslDigestMd5.SspiRefusalStatusOf(challenge, UserOf(request)));
     }
 
     // An empty challenge is cancelled with * and the next mechanism tried, as curl does
-    // (BL-5033), after its -v line; so is a challenge curl's own code cannot use (no nonce,
+    // (BL-5033), after its -v line in the SSPI build alone (STD-589); so is a challenge curl's own code cannot use (no nonce,
     // a qop without auth, an algorithm other than md5-sess), with no line, since curl writes
     // none (BL-6892). The rspauth answer that follows is empty.
     private ChallengeSaslExchange BeginDigestMd5(string name, SaslRequest request)
@@ -252,8 +252,8 @@ public sealed class SaslAuthenticator(
         return exchange;
     }
 
-    // The -v line curl writes before it cancels: its own for an empty challenge, an empty one
-    // (cancel and write nothing) for a challenge curl's own code cannot use, none when an
+    // The -v line curl writes before it cancels: the SSPI build's own for an empty challenge, an empty one
+    // (cancel and write nothing) for a challenge curl's own code cannot use, an empty one included, none when an
     // answer was given or when the Schannel build's SSPI refused an empty user, which fails
     // the transfer instead (BL-5968).
     private string? CancelReasonFor(byte[] challenge, byte[]? answer)
@@ -263,20 +263,20 @@ public sealed class SaslAuthenticator(
             return null;
         }
 
-        if (challenge.Length == 0)
+        if (!answerDigestMd5AsSspi)
         {
-            return EmptyDigestMd5ChallengeReason;
+            return string.Empty;
         }
 
-        return answerDigestMd5AsSspi ? null : string.Empty;
+        return challenge.Length == 0 ? EmptyDigestMd5ChallengeReason : null;
     }
 
     private const string EmptyDigestMd5ChallengeReason = "DIGEST-MD5 handshake failure (empty challenge message)";
 
-    private SaslAuthenticationFailedException DigestMd5Failed()
+    private SaslAuthenticationFailedException DigestMd5Failed(string infoLine)
     {
         log.Failed(SaslMechanismRanking.DigestMd5, CurlExitCode.AuthError, AuthErrorMessage);
-        return new SaslAuthenticationFailedException(CurlExitCode.AuthError, AuthErrorMessage);
+        return new SaslAuthenticationFailedException(CurlExitCode.AuthError, AuthErrorMessage, infoLine);
     }
 
     // curl sends an empty user name, password or token for one that was not given.

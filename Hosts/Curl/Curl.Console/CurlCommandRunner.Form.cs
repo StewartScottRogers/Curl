@@ -176,6 +176,15 @@ internal sealed partial class CurlCommandRunner
     private static TransferResult FormRunEndingFailureOf(TransferResult failure) =>
         failure.ExitCode == CurlExitCode.ReadError && failure.ErrorMessage == MultipartFormBodyBuilder.OpenFailedMessage ? CannotOpenUploadFileFailure : failure;
 
+    private static bool IsRefusedFormEncoder(TransferResult failure) =>
+        failure.ExitCode == CurlExitCode.BadFunctionArgument && failure.ErrorMessage == MultipartFormBodyBuilder.UnknownEncoderMessage;
+
+    private static void NoteFormEncoderRefused(RunningTransferState running, CommandLineOptions options, UrlTransfer transfer)
+    {
+        running.OutputFileName = NamedOutputFileOf(options, transfer);
+        running.FormEncoderRefused = true;
+    }
+
     /// <summary>
     /// Turns a <c>-F</c> form whose file cannot be opened into <see cref="CannotOpenUploadFileFailure" />, which ends
     /// the run and leaves <c>%{conn_id}</c> and <c>%{xfer_id}</c> at -1 as for <c>-T</c> (STD-124, BL-5442).
@@ -188,6 +197,11 @@ internal sealed partial class CurlCommandRunner
     {
         Running.EndedBeforeLibcurlWasSetUp = true;
         NoteLibcurlSetupFailure(LibcurlSetupFailure.FormNotBuilt);
+        if (IsRefusedFormEncoder(failure))
+        {
+            NoteFormEncoderRefused(Running, options, transfer);
+        }
+
         if (!ReferenceEquals(FormRunEndingFailureOf(failure), CannotOpenUploadFileFailure))
         {
             return failure;

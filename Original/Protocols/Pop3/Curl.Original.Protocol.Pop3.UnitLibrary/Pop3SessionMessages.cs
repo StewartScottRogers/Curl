@@ -169,5 +169,8 @@ internal static class Pop3SessionMessages
     internal static bool IsWrittenByVerbose(string message) =>
         Array.IndexOf(MessagesThatAreOnlyTheExitCodesOwnText, message) < 0;
 
-    private static readonly string[] MessagesThatAreOnlyTheExitCodesOwnText = [WeirdServerReply, UrlMalformed, LoginDenied, ResponseLineTooLarge, SendFailed, ReceiveFailed];
+    /// <summary>Exit 94's own text, which curl writes no `failf` for (STD-589).</summary>
+    internal const string AuthenticationFunctionError = "An authentication function returned an error";
+
+    private static readonly string[] MessagesThatAreOnlyTheExitCodesOwnText = [WeirdServerReply, UrlMalformed, LoginDenied, ResponseLineTooLarge, SendFailed, ReceiveFailed, AuthenticationFunctionError];
 }

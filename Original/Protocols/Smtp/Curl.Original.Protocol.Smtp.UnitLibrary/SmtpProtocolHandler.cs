@@ -197,6 +197,8 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             Events = connectEvents,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = url.Scheme,
+            // The pool keys sessions by PoolScheme, so the one it asks about is this protocol's own.
+            AcceptsKeptSession = session => ((SmtpKeptConnection)session).Serves(SmtpKeptConnection.LoginKeyOf(context)),
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         string loginKey = SmtpKeptConnection.LoginKeyOf(context);

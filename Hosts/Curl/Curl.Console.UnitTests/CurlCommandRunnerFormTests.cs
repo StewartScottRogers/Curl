@@ -277,6 +277,20 @@ public sealed class CurlCommandRunnerFormTests
             Encoding.Latin1.GetString(server.Written));
     }
 
+    /// <summary>Measured with curl 8.24.0 (STD-590, BL-7058): the transfer is never performed, so it has no scheme, number or connection.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RunAsync_FormUnknownEncoder_WritesOutAsATransferNeverPerformed(bool parallel)
+    {
+        string[] arguments = ["-s", "-o", "out.txt", "-e", "http://r/", "-w", "[%{scheme}][%{conn_id}][%{xfer_id}][%{referer}][%{method}][%{filename_effective}]", "-F", "t=hi;encoder=bogus", Url];
+
+        int exitCode = await RunAsync(parallel ? ["-Z", .. arguments] : arguments);
+
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual("[][-1][-1][][GET][out.txt]", Encoding.UTF8.GetString(standardOutput.ToArray()));
+    }
+
     /// <summary>Measured on 2026-09-27 with curl 8.21.0 (mingw, Schannel): <c>curl -sS -F "t=hi;encoder=bogus" http://127.0.0.1:1/</c>.</summary>
     [TestMethod]
     public async Task RunAsync_FormUnknownEncoder_Exits43WithoutConnecting()

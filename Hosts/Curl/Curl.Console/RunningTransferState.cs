@@ -63,6 +63,12 @@ internal sealed class RunningTransferState(
     internal bool UploadFileCouldNotBeOpened { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the transfer's <c>-F</c> form names an encoder curl does not have, which curl 8.24.0
+    /// finds while it sets the transfer up, so <c>-w</c> prints no <c>%{scheme}</c> or number for it (STD-590).
+    /// </summary>
+    internal bool FormEncoderRefused { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the transfer's <c>-D</c> file, or a leading directory of it, could not be opened: curl
     /// stops before it hands the URL on, so <c>-w</c> prints no URL, number or connection for it (BL-6157).
     /// </summary>
@@ -81,12 +87,12 @@ internal sealed class RunningTransferState(
     internal bool OutputDirectoryCouldNotBeMade { get; set; }
 
     /// <summary>
-    /// Gets whether a file that cannot be opened, its own or another's, or its own output directory that cannot be
-    /// made, kept the transfer from being performed, so <c>-w</c> prints <c>%{conn_id}</c> -1 and no
+    /// Gets whether a file that cannot be opened, its own or another's, its own output directory that cannot be
+    /// made, or a <c>-F</c> encoder curl does not have kept the transfer from being performed, so <c>-w</c> prints <c>%{conn_id}</c> -1 and no
     /// <c>%{scheme}</c> or <c>%{referer}</c>, as curl 8.22.0 does.
     /// </summary>
-    internal bool NeverPerformedForAnUnopenedFile =>
-        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile || OutputDirectoryCouldNotBeMade;
+    internal bool NeverPerformedForASetupFailure =>
+        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile || OutputDirectoryCouldNotBeMade || FormEncoderRefused;
 
     /// <summary>
     /// Gets or sets whether a <c>--fail-early</c> failure ended the <c>-Z</c> run while this transfer, past
@@ -97,9 +103,9 @@ internal sealed class RunningTransferState(
 
     /// <summary>
     /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
-    /// (<see cref="NeverPerformedForAnUnopenedFile" />, <see cref="NeverAddedAfterEarlyFailure" />).
+    /// (<see cref="NeverPerformedForASetupFailure" />, <see cref="NeverAddedAfterEarlyFailure" />).
     /// </summary>
-    internal bool HasNoConnectionSchemeOrReferer => NeverPerformedForAnUnopenedFile || NeverAddedAfterEarlyFailure;
+    internal bool HasNoConnectionSchemeOrReferer => NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure;
 
     /// <summary>
     /// Gets or sets whether the transfer is reporting a line from the pool's search for a connection to share

@@ -289,7 +289,7 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The method.</returns>
     private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result)
     {
-        if (Running.NeverPerformedForAnUnopenedFile)
+        if (Running.NeverPerformedForASetupFailure)
         {
             return options.RequestMethod ?? "GET";
         }
@@ -341,11 +341,12 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Gets whether the running transfer's <c>%{xfer_id}</c> is <see cref="NoTransferId" /> because its <c>-D</c>,
-    /// <c>-T</c> or <c>-F</c> file could not be opened. A transfer reported only because another's file abandoned a
+    /// <c>-T</c> or <c>-F</c> file could not be opened, or whose form encoder curl refused. A transfer reported only because another's file abandoned a
     /// <c>-Z</c> run's first batch keeps its number (<see cref="stateWhoseSetupAbandonedFirstBatch" />).
     /// </summary>
     private bool LostItsTransferNumberToUnopenedFile =>
         Running.HeaderFileCouldNotBeOpened
+        || Running.FormEncoderRefused
         || (Running.UploadFileCouldNotBeOpened
             && (stateWhoseSetupAbandonedFirstBatch is null || ReferenceEquals(Running, stateWhoseSetupAbandonedFirstBatch)));
 
