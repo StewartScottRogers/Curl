@@ -58,15 +58,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-583's acceptance check holds on the platforms it names.
-- [ ] STD-585's acceptance check holds on the platforms it names.
-- [ ] STD-586's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-583's acceptance check holds on the platforms it names.
+- [x] STD-585's acceptance check holds on the platforms it names.
+- [x] STD-586's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Commit: "fix(mail): BL-7057 ...". Cause: the handlers read CurlUrl.Options still percent-encoded (now CurlUrl.DecodedOptions); ImapUrlPath stored an empty value; ImapAppend refused --crlf whatever the size. No ADR: each is curl 8.24.0's measured behaviour; its empty-parameter-followed-by-another quirk is in Documentation/Known-Upstream-Curl-Defects.md. Measure-CodeQuality on IMAP, POP3 and SMTP: 100/100; the two IMAP methods over complexity were split and re-read from Imap.UnitTests coverage (at most 8).
 
 ## Log
 
