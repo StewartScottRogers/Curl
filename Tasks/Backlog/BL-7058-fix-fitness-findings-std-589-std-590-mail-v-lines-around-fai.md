@@ -66,7 +66,11 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+Session lane 4, 2026-12-23: part of STD-589 is fixed and pushed (`fix(mail): BL-7058`); the task is back in Backlog for the rest. Done: the CR/LF in -u line; SMTP GSSAPI "no auth mechanism offered could be selected"; an over-long SMTP reply writes no `*` line; end-of-data failures end "left intact" (no "Timeout was reached" line, curl 8.24.0 writes none on Windows); SMTP close at MAIL "shutting down"; STARTTLS extra data and a cut-off POP3 body "closing". `=` and an empty DIGEST-MD5 challenge already match on Windows.
+Still open: (1) the false "Reusing existing" line for a second URL with other credentials, written by the connector (Transfer/Engine) before the mail handler rejects the pooled connection; (2) the Windows "schannel: InitializeSecurityContext failed: SEC_E_ILLEGAL_MESSAGE (0x80090326) ..." line for a refused DIGEST-MD5 challenge, all three protocols; (3) Linux: no line for an empty DIGEST-MD5 challenge (`SaslAuthenticator.CancelReasonFor`; not measurable on Windows); (4) all of STD-590.
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 269d3c0c 6486377f be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Backlog. Part of STD-589 pushed; reuse line, SSPI line, Linux DIGEST-MD5 line and STD-590 still open (see Notes)
