@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileProtocolHandler.cs, Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/CrlfUploadConverter.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary, Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/KnownHostsFile.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/SshInfoLines.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionSshVerboseTests.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-23
 ---
 # BL-7054 — Fix fitness finding STD-577: SFTP, SCP and file uploads with -B, and their counters
 
@@ -45,7 +45,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -65,3 +65,4 @@ Windows: File.UnitTests 536 passed, 5 skipped; Ssh.UnitTests (protocol) 989; Cur
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 76831ca4 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51291640321 passed on Windows, Linux and quality; macOS tests are skipped

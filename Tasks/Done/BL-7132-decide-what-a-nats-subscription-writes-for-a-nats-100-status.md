@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsSession.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7132 — Decide what a nats subscription writes for a NATS 100 status message
 
@@ -33,3 +33,4 @@ Measured with the new tests before the fix: a subscription wrote an empty line f
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 3a70782f.
+- 2026-12-23: Doing -> Done. CI run 51291640321 passed on Windows, Linux and quality; macOS tests are skipped

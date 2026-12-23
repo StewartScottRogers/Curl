@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.ServerCertificate.cs, Transfer/Networking/Curl.Networking.UnitTests/QuicDialerExitCodeWordsTests.cs, Transfer/Networking/Curl.Networking.UnitTests/Fakes/QuicTestServer.cs, Transfer/Networking/Curl.Networking.UnitTests/Fakes/QuicTestTlsServer.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.QuicRacing.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http3Race.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http3.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerHttp3Tests.cs, Hosts/Curl/Curl.Console.UnitTests/ExtensionCertificateCheckOverHttp3Tests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7129 — HTTP/3 on Windows: judge a --cacert chain without a revocation check, and word a rejected certificate as curl does
 
@@ -54,3 +54,4 @@ ADR-0144 records the older wording.
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 255039a0 db164f78 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51291640321 passed on Windows, Linux and quality; macOS tests are skipped
