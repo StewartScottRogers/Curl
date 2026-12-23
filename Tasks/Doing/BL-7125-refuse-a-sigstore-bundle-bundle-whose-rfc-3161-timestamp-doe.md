@@ -31,3 +31,4 @@ Found in BL-7082. The Sigstore client specification section 4.2.1 says a verifie
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: c52d00cd c271975f efc6e1b7.
