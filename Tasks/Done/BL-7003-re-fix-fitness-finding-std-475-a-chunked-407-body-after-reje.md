@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyChallenge.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-7003 — Re-fix fitness finding STD-475: A chunked 407 body after rejected proxy credentials is still read to the end
 
@@ -42,7 +42,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -62,8 +62,10 @@ The `touches` above are the review's likely source files, or the nearest match w
   exits 7 at once without reading an endless chunked body, and under `-f` prints exit 22 `HTTP response code said error`, so the rule covers a bare
   `NTLM` to any sent NTLM value. A refused Type 3 is still **not measured** (only read in curl's source; the antivirus blocked the script).
   Tests: `FitnessStd475Tests.cs` and rows in `TcpConnectorProxyAuthProblemTests.cs`. BL-7108 is filed for `--proxy-anyauth` sending a second Type 1.
+- 2026-12-22: CI run 51196836854 (93d56d56b8): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not finished yet.
 
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 98f2a96e be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51196836854 (93d56d56b8) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

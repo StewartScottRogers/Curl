@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspProtocolHandler.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyReader.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspRequestFormatter.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-7018 — Fix fitness finding STD-545: RTSP reply handling differs in several cases
 
@@ -79,7 +79,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 - 2026-12-22: Lead from BL-7015's lane, from reading the code, not tested: after a 1xx reply, `RtspReplyReader` waits for a full line instead of failing as soon as the bytes cannot start `RTSP/`. That may explain the 199 hang.
@@ -87,8 +87,10 @@ The `touches` above are the review's likely source files, or the nearest match w
   The `--fail-with-body` text in the finding's table was wrong: curl 8.24.0 says `The requested URL returned error: 404`, as Curl already did; only the body was lost.
   Reused-connection row not changed: measured, curl gives 55 `Send failure` for a reset that arrives before the second request and 56 `Recv failure` for one that arrives after it; Curl gives 56 for the second. Checked on Windows only; Linux not run.
   `-C` on a libcurl RTSP request is not judged (not measured). Follow-up: BL-7109. Commit: `fix(rtsp): BL-7018`.
+- 2026-12-22: CI run 51196836854 (93d56d56b8): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not finished yet.
 
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: dab83aad be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51196836854 (93d56d56b8) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

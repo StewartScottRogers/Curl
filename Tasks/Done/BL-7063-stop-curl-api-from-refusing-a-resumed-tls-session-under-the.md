@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api/Curl.Api.UnitTests, Transfer/Engine/Curl.Engine.UnitLibrary/Curl.Engine.UnitLibrary.csproj]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7063 — Stop Curl.Api from refusing a resumed TLS session under the certificate-check extensions
 
@@ -24,7 +24,7 @@ Found while fixing BL-6982 (ADR-1682): every TLS connect is now checked, even wi
 
 - [x] A test makes two connections with a check on and resumption possible, and both pass for a valid chain and both fail for an invalid one.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -38,8 +38,10 @@ Found while fixing BL-6982 (ADR-1682): every TLS connect is now checked, even wi
     with an empty one. The check here is a stand-in; `--dane`, `--require-sct` and `--mldsa-verify` were not run through Curl.Api.
   - Whether `SslStream`, which carried these transfers before BL-7088, ever reported no certificate on resuming was not measured.
   - Fast tests: Curl.Api 1146 passed. Quality gate on Curl.Engine: 0 failing members.
+- 2026-12-22: CI run 51196836854 (93d56d56b8): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not finished yet.
 
 ## Log
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: db664686 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51196836854 (93d56d56b8) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

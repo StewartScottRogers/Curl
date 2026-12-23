@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary/DnsOverTls/DnsOverTlsResolverHook.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7094 — Send --dns-over-tls lookups through the proxy given with -x, or say in the help that they connect directly
 
@@ -26,7 +26,7 @@ Found by reading while fixing BL-6991 (ADR-1701), not measured: `DnsOverTlsResol
 - [x] The help of `--dns-over-quic` says what it does with a proxy.
 - [x] A unit test shows that a proxy that fails leaves the name unresolved with no direct connection.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -41,8 +41,10 @@ Found by reading while fixing BL-6991 (ADR-1701), not measured: `DnsOverTlsResol
     real proxy; the tunnels that succeed are proven with in-memory proxies in the unit tests.
   - Fast tests: EncryptedDns 143, Console 3873, Conformance.Extended 1749 passed. Quality gates: 0 failing members.
   - Not done: `--preproxy` with an HTTP proxy for `--dns-over-quic` is refused, because the CONNECT-UDP dial skips the pre-proxy: BL-7107.
+- 2026-12-22: CI run 51196836854 (93d56d56b8): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not finished yet.
 
 ## Log
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 656d7046 2c11ed93 99e5bffd c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51196836854 (93d56d56b8) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.
