@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary, Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-7037 — Fix fitness finding EXT-259: `--ohttp-relay` without `--ohttp-keys` contacts the target directly, and help does not say so
 
@@ -41,7 +41,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -55,3 +55,4 @@ CI run 51250394245 then failed one stale test in Extension.Composition.UnitTests
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: f1fc47a0 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51253904162 passed on Windows, Linux and quality; macOS tests are skipped

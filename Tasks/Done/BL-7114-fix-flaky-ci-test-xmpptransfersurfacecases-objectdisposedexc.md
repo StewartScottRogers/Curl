@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Harness/ReferenceCertificate.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/Harness/ReferenceCertificateTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7114 — Fix flaky CI test XmppTransferSurfaceCases: ObjectDisposedException on the TLS credential handle under load
 
@@ -43,3 +43,4 @@ Verified on Windows: Curl.Conformance.Extended.UnitTests 1751 passed, 1 skipped;
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: eaf7ded3.
+- 2026-12-22: Doing -> Done. CI run 51253904162 passed on Windows, Linux and quality; macOS tests are skipped

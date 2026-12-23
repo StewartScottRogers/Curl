@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7078 — Honour max-stale, min-fresh, only-if-cached and Pragma: no-cache in --cache-dir requests
 
@@ -24,7 +24,7 @@ Left over from BL-6985 (ADR-1683), which made a request `max-age` count. These f
 
 - [x] A test pins each directive's effect, including 504 (or a stated refusal) for `only-if-cached` with nothing stored.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -36,3 +36,4 @@ Verified on Windows: HttpCache.UnitTests 241 passed, 1 skipped; Conformance.Exte
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 3cb3b430 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51253904162 passed on Windows, Linux and quality; macOS tests are skipped

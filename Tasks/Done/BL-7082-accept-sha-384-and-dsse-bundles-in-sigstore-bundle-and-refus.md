@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/SigstoreBundle.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7082 — Accept SHA-384 and DSSE bundles in --sigstore-bundle, and refuse one that contains a root certificate
 
@@ -24,7 +24,7 @@ Left over from BL-6993 (ADR-1696): two valid P-384 bundles of the sigstore-confo
 
 - [x] A test pins each of the three forms with the result the specification requires.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -37,3 +37,4 @@ Left over from BL-6993 (ADR-1696): two valid P-384 bundles of the sigstore-confo
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 5ffa0d8e c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51253904162 passed on Windows, Linux and quality; macOS tests are skipped

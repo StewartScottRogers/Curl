@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/SocketIo, Extended/Protocols/SignalR, Extended/Protocols/Coap]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7089 — Keep live events of socketio, signalr and CoAP observe in the -o file across --retry
 
@@ -24,7 +24,7 @@ Left over from BL-6989 (96060129f6, ADR-1692), which added `UnrepeatableOutput` 
 
 - [x] A test for each scheme shows the received events are kept and the repeat appends after them.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -33,3 +33,4 @@ Left over from BL-6989 (96060129f6, ADR-1692), which added `UnrepeatableOutput` 
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: c4fa29e9 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51253904162 passed on Windows, Linux and quality; macOS tests are skipped

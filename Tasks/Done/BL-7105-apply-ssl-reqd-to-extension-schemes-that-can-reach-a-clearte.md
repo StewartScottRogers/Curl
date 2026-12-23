@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/AzureStorage, Extended/Protocols/OciRegistry, Extended/Protocols/DnsQuery, Extended/Protocols/Plugin, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7105 — Apply --ssl-reqd to extension schemes that can reach a cleartext endpoint: s3, gs, az, abfs, oci, dns and plugin schemes
 
@@ -39,3 +39,4 @@ Checked 2026-12-22 by session lane 7, which ran the two consumer test projects t
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: cc9a00d9 cb4c5b96 122be11c 0d676233 39716923 c271975f.
+- 2026-12-22: Doing -> Done. CI run 51253904162 passed on Windows, Linux and quality; macOS tests are skipped

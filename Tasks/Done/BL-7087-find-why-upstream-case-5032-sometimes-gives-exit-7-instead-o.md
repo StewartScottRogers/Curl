@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitTests, Conformance/Harness/Curl.Conformance.UnitLibrary]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7087 — Find why upstream case 5032 sometimes gives exit 7 instead of 28
 
@@ -25,7 +25,7 @@ Seen by the lane on BL-7071 (2026-12-22): in 3 of 11 full runs of `Curl.Conforma
 - [x] The cause is named in Notes, with how it was reproduced.
 - [x] The case passes in 20 full runs in a row on Windows.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Commit 3538a03402. Cause: a fault of the harness, not of Curl. The sws stand-in'
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 7e8e7dbf 24812316 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51253904162 passed on Windows, Linux and quality; macOS tests are skipped
