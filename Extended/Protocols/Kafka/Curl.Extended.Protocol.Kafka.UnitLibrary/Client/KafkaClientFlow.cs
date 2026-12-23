@@ -83,7 +83,13 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
             throw new KafkaClientException(CurlExitCode.LoginDenied, KafkaSaslMessages.OAuthBearerNotEnabled(handshake.Mechanisms));
         }
 
-        await SendAuthenticateAsync(id => KafkaSaslRequests.AuthenticateOAuthBearer(id, token), KafkaSaslMechanisms.OAuthBearer).ConfigureAwait(false);
+        KafkaSaslAuthenticateResponse response = await SendAuthenticateAsync(id => KafkaSaslRequests.AuthenticateOAuthBearer(id, token), KafkaSaslMechanisms.OAuthBearer).ConfigureAwait(false);
+
+        // RFC 7628 3.2.2: a refused token is answered with a JSON challenge and no error code; success has no bytes.
+        if (!response.AuthBytes.IsEmpty)
+        {
+            throw new KafkaClientException(CurlExitCode.LoginDenied, KafkaSaslMessages.AuthenticationFailed(0, System.Text.Encoding.UTF8.GetString(response.AuthBytes.Span), KafkaSaslMechanisms.OAuthBearer));
+        }
     }
 
     private async ValueTask ScramAsync(System.Net.NetworkCredential credentials, string mechanism)

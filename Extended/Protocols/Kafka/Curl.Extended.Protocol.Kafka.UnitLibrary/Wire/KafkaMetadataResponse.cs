@@ -47,6 +47,11 @@ internal static class KafkaMetadataResponse
             int nodeId = reader.Int32();
             string host = reader.NullableString() ?? throw new FormatException("Kafka broker host is null");
             int port = reader.Int32();
+            if (port is < 0 or > ushort.MaxValue)
+            {
+                throw new FormatException($"Kafka broker port {port} is out of range");
+            }
+
             reader.NullableString();
             brokers[nodeId] = (host, port);
         }

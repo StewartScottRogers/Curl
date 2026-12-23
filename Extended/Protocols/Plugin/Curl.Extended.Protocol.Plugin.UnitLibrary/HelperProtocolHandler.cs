@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
@@ -60,13 +61,24 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
             return TransferResult.Failure(CurlExitCode.Proxy, $"{context.Url.Scheme}:// cannot go through the proxy {proxy.Host}:{proxy.Port} (-x, ALL_PROXY): a curl-proto helper cannot be handed a proxy, so it would connect directly; give --noproxy to connect directly");
         }
 
-        if (context.Credentials is not null && context.Url.User is null)
+        if (context.Credentials is { } credentials && !AreWrittenInUrl(credentials, context.Url))
         {
             return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take credentials from -u, --netrc or --netrc-file: the curl-proto helper protocol has no channel for them");
         }
 
         return BearerRefusal(context);
     }
+
+    // The helper reads the URL, so it sees only the credentials written there; -u or netrc may have given others
+    // (EXT-262).
+    private static bool AreWrittenInUrl(System.Net.NetworkCredential credentials, CurlUrl url) =>
+        url.User is { } user && IsWritten(credentials.UserName, user) && IsWritten(credentials.Password, url.Password ?? string.Empty);
+
+    // A non-ASCII percent escape is decoded with the platform's code page, which is not this library's to know, so such a
+    // value counts as the one written.
+    private static bool IsWritten(string sent, string written) =>
+        string.Equals(Uri.UnescapeDataString(written), sent, StringComparison.Ordinal)
+        || (written.Contains('%', StringComparison.Ordinal) && !Ascii.IsValid(sent));
 
     /// <summary>
     /// Gives the exit 4 failure for a <c>--oauth2-bearer</c> token, an <c>-H "Authorization: ..."</c> header (the first off the list, as Authorization is, ADR-1571), any other
