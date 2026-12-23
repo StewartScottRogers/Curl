@@ -44,3 +44,4 @@ A good staple was exit 0 everywhere. LibreSSL's stderr: `curl: (56) SSL certific
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: d04a952f edac58bc 282e402a c271975f.
