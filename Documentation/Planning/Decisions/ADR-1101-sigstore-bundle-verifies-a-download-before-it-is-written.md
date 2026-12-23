@@ -1,6 +1,6 @@
 # ADR-1101 — `--sigstore-bundle` verifies a download against a Sigstore bundle before it is written
 
-- **Status:** Accepted; its use of `integratedTime`, and what it says of timestamps, is replaced by ADR-1696
+- **Status:** Accepted; its use of `integratedTime`, and what it says of timestamps, is replaced by ADR-1696; log proofs are verified since ADR-1758, DSSE envelopes and other curves since ADR-1759
 - **Date:** 2026-10-29
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-4136.

@@ -143,6 +143,7 @@ public sealed class TransparencyLogEntryVerificationTests
         var signature = bundle.Signature;
 
         Assert.IsNull(Failure(WithVersion2Entry(SigstoreFixture.HashedRekordVersion2(certificate, Artifact, signature))));
+        StringAssert.Contains(Failure(WithVersion2Entry(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(SigstoreFixture.HashedRekordVersion2(certificate, Artifact, signature)).Replace("SHA2_256\",\"digest", "SHA2_384\",\"digest", StringComparison.Ordinal)))), "not for the bundle's signature");
         StringAssert.Contains(Failure(WithVersion2Entry(SigstoreFixture.HashedRekordVersion2(certificate, [1], signature))), "not for the bundle's signature");
         StringAssert.Contains(Failure(WithVersion2Entry(SigstoreFixture.HashedRekordVersion2(otherCertificate, Artifact, signature))), "not for the bundle's signature");
     }

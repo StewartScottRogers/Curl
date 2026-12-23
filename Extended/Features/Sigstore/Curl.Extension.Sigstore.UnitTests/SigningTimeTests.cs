@@ -93,7 +93,7 @@ public sealed class SigningTimeTests
     {
         using var certificate = fulcio.Issue(signer);
         var bundle = Bundle(certificate);
-        var body = $$$$$"""{"apiVersion":"0.0.1","kind":"hashedrekord","spec":{"data":{"hash":{"algorithm":"sha256","value":"{{{{{Convert.ToHexString(bundle.Digest)}}}}}"}},"signature":{"content":"{{{{{Convert.ToBase64String(bundle.Signature)}}}}}","publicKey":{"content":"{{{{{publicKey}}}}}"}}}}""";
+        var body = $$$$$"""{"apiVersion":"0.0.1","kind":"hashedrekord","spec":{"data":{"hash":{"algorithm":"sha256","value":"{{{{{Convert.ToHexString(SHA256.HashData(Artifact))}}}}}"}},"signature":{"content":"{{{{{Convert.ToBase64String(bundle.Signature)}}}}}","publicKey":{"content":"{{{{{publicKey}}}}}"}}}}""";
 
         Assert.AreEqual(Unproven, Failure(bundle with { LogEntries = [Logged(Encoding.UTF8.GetBytes(body))] }));
     }

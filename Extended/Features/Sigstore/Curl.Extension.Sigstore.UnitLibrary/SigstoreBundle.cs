@@ -1,25 +1,20 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Curl.Extension.Sigstore;
 
 /// <summary>
 /// The parts of a Sigstore bundle (<c>application/vnd.dev.sigstore.bundle</c> v0.1 to v0.3, protobuf-specs
-/// <c>sigstore_bundle.proto</c> in its proto3 JSON form) a <c>messageSignature</c> is verified with.
+/// <c>sigstore_bundle.proto</c> in its proto3 JSON form) its signature is verified with.
 /// </summary>
 /// <param name="NeedsInclusionProof">Whether each log entry must carry an inclusion proof with a checkpoint: from v0.2 on. A v0.1 entry must carry a signed entry timestamp instead.</param>
-/// <param name="Certificate">The DER signing certificate: <c>verificationMaterial.certificate</c> (v0.3), or the first of <c>verificationMaterial.x509CertificateChain.certificates</c> (v0.1, v0.2).</param>
-/// <param name="DigestAlgorithm">The <c>messageSignature.messageDigest.algorithm</c>, such as <c>SHA2_256</c>.</param>
-/// <param name="Digest">The <c>messageSignature.messageDigest.digest</c> bytes.</param>
-/// <param name="Signature">The <c>messageSignature.signature</c> bytes.</param>
+/// <param name="Certificates">The DER certificates, the signing one first: <c>verificationMaterial.certificate</c> (v0.3), or <c>verificationMaterial.x509CertificateChain.certificates</c> (v0.1, v0.2).</param>
+/// <param name="Content">The <c>messageSignature</c> or <c>dsseEnvelope</c>, not verified.</param>
 /// <param name="LogEntries">The <c>verificationMaterial.tlogEntries</c>, none of them verified.</param>
 /// <param name="TimestampResponses">The DER RFC 3161 responses of <c>verificationMaterial.timestampVerificationData.rfc3161Timestamps</c>, none of them verified.</param>
 internal sealed record SigstoreBundle(
     bool NeedsInclusionProof,
-    byte[] Certificate,
-    string DigestAlgorithm,
-    byte[] Digest,
-    byte[] Signature,
+    IReadOnlyList<byte[]> Certificates,
+    SignedContent Content,
     IReadOnlyList<TransparencyLogEntry> LogEntries,
     IReadOnlyList<byte[]> TimestampResponses)
 {
@@ -34,9 +29,15 @@ internal sealed record SigstoreBundle(
         ["application/vnd.dev.sigstore.bundle.v0.3+json"] = true,
     };
 
+    /// <summary>Gets the DER signing certificate.</summary>
+    public byte[] Certificate => Certificates[0];
+
+    /// <summary>Gets the signature's bytes.</summary>
+    public byte[] Signature => Content.Signature;
+
     /// <summary>Reads a bundle.</summary>
     /// <param name="json">The bundle's JSON bytes.</param>
-    /// <returns>The bundle, or <see langword="null" /> when it is not a Sigstore bundle of a version from v0.1 to v0.3 holding a message signature, a certificate and at least one transparency log entry or RFC 3161 timestamp.</returns>
+    /// <returns>The bundle, or <see langword="null" /> when it is not a Sigstore bundle of a version from v0.1 to v0.3 holding either a message signature or a DSSE envelope with one signature, a certificate and at least one transparency log entry or RFC 3161 timestamp.</returns>
     public static SigstoreBundle? Parse(ReadOnlyMemory<byte> json)
     {
         try
@@ -49,14 +50,10 @@ internal sealed record SigstoreBundle(
             }
 
             var material = root.GetProperty("verificationMaterial");
-            var signature = root.GetProperty("messageSignature");
-            var digest = signature.GetProperty("messageDigest");
             SigstoreBundle bundle = new(
                 needsInclusionProof,
-                CertificateOf(material),
-                digest.GetProperty("algorithm").GetString() ?? string.Empty,
-                digest.GetProperty("digest").GetBytesFromBase64(),
-                signature.GetProperty("signature").GetBytesFromBase64(),
+                CertificatesOf(material),
+                ContentOf(root),
                 [.. Proto3Json.ItemsOf(material, "tlogEntries").Select(LogEntryOf)],
                 TimestampResponsesOf(material));
             return bundle.LogEntries.Count + bundle.TimestampResponses.Count > 0 ? bundle : null;
@@ -67,17 +64,39 @@ internal sealed record SigstoreBundle(
         }
     }
 
-    /// <summary>Tells whether the bundle's message digest is the SHA-256 of <paramref name="artifact" />.</summary>
-    /// <param name="artifact">The downloaded bytes.</param>
-    /// <returns><see langword="true" /> when the algorithm is <c>SHA2_256</c> and the digest matches.</returns>
-    public bool DigestMatches(ReadOnlySpan<byte> artifact) =>
-        DigestAlgorithm == "SHA2_256" && CryptographicOperations.FixedTimeEquals(SHA256.HashData(artifact), Digest);
+    private static List<byte[]> CertificatesOf(JsonElement material)
+    {
+        if (material.TryGetProperty("certificate", out var certificate))
+        {
+            return [RawBytesOf(certificate)];
+        }
 
-    private static byte[] CertificateOf(JsonElement material) =>
-        (material.TryGetProperty("certificate", out var certificate)
-            ? certificate
-            : material.GetProperty("x509CertificateChain").GetProperty("certificates").EnumerateArray().First())
-        .GetProperty("rawBytes").GetBytesFromBase64();
+        List<byte[]> chain = [.. material.GetProperty("x509CertificateChain").GetProperty("certificates").EnumerateArray().Select(RawBytesOf)];
+        return chain.Count > 0 ? chain : throw new FormatException();
+    }
+
+    private static byte[] RawBytesOf(JsonElement certificate) => certificate.GetProperty("rawBytes").GetBytesFromBase64();
+
+    // The two are one protobuf "oneof": a bundle holds exactly one.
+    private static SignedContent ContentOf(JsonElement root) =>
+        (Proto3Json.MemberOf(root, "messageSignature"), Proto3Json.MemberOf(root, "dsseEnvelope")) switch
+        {
+            ({ } message, null) => MessageSignatureOf(message),
+            (null, { } envelope) => DsseEnvelopeOf(envelope),
+            _ => throw new FormatException(),
+        };
+
+    private static MessageSignature MessageSignatureOf(JsonElement message)
+    {
+        var digest = message.GetProperty("messageDigest");
+        return new(digest.GetProperty("algorithm").GetString() ?? string.Empty, digest.GetProperty("digest").GetBytesFromBase64(), message.GetProperty("signature").GetBytesFromBase64());
+    }
+
+    private static DsseEnvelope DsseEnvelopeOf(JsonElement envelope) =>
+        new(
+            envelope.GetProperty("payloadType").GetString() ?? string.Empty,
+            envelope.GetProperty("payload").GetBytesFromBase64(),
+            envelope.GetProperty("signatures").EnumerateArray().Single().GetProperty("sig").GetBytesFromBase64());
 
     private static TransparencyLogEntry LogEntryOf(JsonElement entry) =>
         new(

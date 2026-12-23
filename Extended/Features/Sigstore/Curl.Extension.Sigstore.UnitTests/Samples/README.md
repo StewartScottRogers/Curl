@@ -8,10 +8,15 @@ From [sigstore/sigstore-conformance](https://github.com/sigstore/sigstore-confor
 
 - `happy-path-v0.1`, `happy-path-v0.2`, `happy-path-v0.3`, `set-invalid-signature_fail`,
   `integrated-time-in-future_fail`, `checkpoint-bad-keyhint_fail`, `checkpoint-wrong-roothash_fail`,
-  `invalid-checkpoint-signature_fail`, `invalid-inclusion-proof_fail`, `inclusion-proof-corrupted-hash_fail`: public
-  Rekor v1.
+  `invalid-checkpoint-signature_fail`, `invalid-inclusion-proof_fail`, `inclusion-proof-corrupted-hash_fail`,
+  `bundle-with-root-cert_fail`, `happy-path-v0.3-ephemeral-ecdsa-p384`, `happy-path-intoto-in-dsse-v3`,
+  `dsse-mismatch-envelope_fail`, `dsse-mismatch-sig_fail`, `dsse-invalid-sig_fail`: public Rekor v1.
+- `intoto-with-custom-trust-root` (its artifact is `d.txt`), `dsse-sha256-subject-ephemeral-p384-key`: Rekor v1 logs of
+  their own, trusted by `intoto-trusted-root.json` and `local-p384-log-trusted-root.json`, their `trusted_root.json`.
 - `rekor2-happy-path`, `rekor2-timestamp-with-embedded-cert`, `rekor2-timestamp-with-incorrect-time_fail`,
-  `rekor2-timestamp-payload-mismatch_fail`, `rekor2-no-inclusion-proof_fail`, `rekor2-checkpoint-multiple-cosigs`: staging Rekor v2 and timestamp authority.
+  `rekor2-timestamp-payload-mismatch_fail`, `rekor2-no-inclusion-proof_fail`, `rekor2-checkpoint-multiple-cosigs`,
+  `rekor2-dsse-happy-path`, `rekor2-ephemeral-ecdsa-p384`: staging Rekor v2 and timestamp authority.
+- `rekor2-dsse-trusted-root.json` and `rekor2-p384-trusted-root.json` are the `trusted_root.json` of the last two.
 - `staging-trusted-root.json` is `test/assets/bundle-verify/rekor2-happy-path/trusted_root.json`.
 
 From [sigstore/sigstore-go](https://github.com/sigstore/sigstore-go) at commit

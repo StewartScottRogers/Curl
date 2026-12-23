@@ -45,7 +45,7 @@ public sealed class SigstoreTransferHookTests
         var result = await Hook(ValidBundle()).ExecuteAsync(context, Serve(Encoding.ASCII.GetBytes("tampered")));
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
-        StringAssert.Contains(result.ErrorMessage, "SHA-256");
+        StringAssert.Contains(result.ErrorMessage, "SHA-2 digest");
         Assert.AreEqual(0, context.Output.Length);
     }
 

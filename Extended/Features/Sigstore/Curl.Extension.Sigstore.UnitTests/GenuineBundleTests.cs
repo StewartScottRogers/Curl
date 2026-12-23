@@ -12,6 +12,9 @@ public sealed class GenuineBundleTests
     private const string Workflow = "https://github.com/sigstore-conformance/extremely-dangerous-public-oidc-beacon/.github/workflows/extremely-dangerous-oidc-beacon.yml@refs/heads/main";
     private const string WorkflowIssuer = "https://token.actions.githubusercontent.com";
 
+    private const string ServiceAccount = "untrusted-sa@sigstore-conformance.iam.gserviceaccount.com";
+    private const string ServiceAccountIssuer = "https://accounts.google.com";
+
     private static readonly byte[] Artifact = Encoding.ASCII.GetBytes(
         "DO NOT MODIFY ME!\n\nthis is \"a.txt\", a sample input for sigstore-conformance's test suite.\n\nDO NOT MODIFY ME!\n");
 
@@ -83,6 +86,55 @@ public sealed class GenuineBundleTests
     public void FailureOf_ARekorV2BundleWithoutItsInclusionProof_Fails()
     {
         Assert.AreEqual("the bundle's transparency log entry does not verify: it has no inclusion proof with a checkpoint", Failure("rekor2-no-inclusion-proof_fail", TrustedRoot("staging-trusted-root")));
+    }
+
+    [TestMethod]
+    [DataRow("happy-path-v0.3-ephemeral-ecdsa-p384", "public-good-trusted-root", DisplayName = "hashedrekord 0.0.1")]
+    [DataRow("rekor2-ephemeral-ecdsa-p384", "rekor2-p384-trusted-root", DisplayName = "hashedrekord 0.0.2")]
+    public void FailureOf_AP384Sha384Bundle_Verifies_SigstoreAlgorithmRegistry(string name, string trustedRoot)
+    {
+        Assert.IsNull(Failure(name, TrustedRoot(trustedRoot), ServiceAccount, ServiceAccountIssuer));
+    }
+
+    [TestMethod]
+    [DataRow("happy-path-intoto-in-dsse-v3", "public-good-trusted-root", DisplayName = "dsse 0.0.1")]
+    [DataRow("rekor2-dsse-happy-path", "rekor2-dsse-trusted-root", DisplayName = "hashedrekord 0.0.2")]
+    public void FailureOf_ADsseBundle_Verifies_SigstoreClientSpec4_4And4_5(string name, string trustedRoot)
+    {
+        Assert.IsNull(Failure(name, TrustedRoot(trustedRoot)));
+    }
+
+    [TestMethod]
+    public void FailureOf_AP384DsseBundleInAP384Log_Verifies()
+    {
+        Assert.IsNull(Failure("dsse-sha256-subject-ephemeral-p384-key", TrustedRoot("local-p384-log-trusted-root"), ServiceAccount, ServiceAccountIssuer));
+    }
+
+    [TestMethod]
+    public void FailureOf_ADsseBundleLoggedAsAnIntotoEntry_VerifiesOnlyForItsSubject()
+    {
+        var subject = Encoding.ASCII.GetBytes("DO NOT MODIFY ME!\n\nthis is \"d.txt\", a sample input for sigstore-conformance's test suite.\n\nDO NOT MODIFY ME!\n");
+        var bundle = SigstoreBundle.Parse(Sample("intoto-with-custom-trust-root"))!;
+
+        Assert.IsNull(SigstoreVerification.FailureOf(subject, bundle, TrustedRoot("intoto-trusted-root"), Workflow, WorkflowIssuer));
+        Assert.AreEqual(
+            "the bundle's in-toto statement does not name the download's SHA-2 digest",
+            SigstoreVerification.FailureOf(Artifact, bundle, TrustedRoot("intoto-trusted-root"), Workflow, WorkflowIssuer));
+    }
+
+    [TestMethod]
+    [DataRow("dsse-mismatch-envelope_fail")]
+    [DataRow("dsse-mismatch-sig_fail")]
+    [DataRow("dsse-invalid-sig_fail")]
+    public void FailureOf_ADsseBundleWhoseLogEntryIsForAnotherEnvelopeOrSignature_Fails(string name)
+    {
+        StringAssert.Contains(Failure(name, TrustedRoot("public-good-trusted-root")), "does not prove when it was signed");
+    }
+
+    [TestMethod]
+    public void FailureOf_ABundleWithARootCertificate_Fails_BundleSpecX509CertificateChain()
+    {
+        Assert.AreEqual("the bundle contains a root certificate, which the Sigstore bundle format forbids", Failure("bundle-with-root-cert_fail", TrustedRoot("public-good-trusted-root")));
     }
 
     private static string? Failure(string name, SigstoreTrustedRoot trustedRoot, string identity = Workflow, string issuer = WorkflowIssuer) =>

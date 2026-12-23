@@ -28,9 +28,14 @@ internal sealed record TrustedCertificateAuthority(X509Certificate2Collection Ce
         chain.ChainPolicy.ApplicationPolicy.Add(new Oid(extendedKeyUsage));
         foreach (var authority in Certificates)
         {
-            (authority.SubjectName.RawData.AsSpan().SequenceEqual(authority.IssuerName.RawData) ? chain.ChainPolicy.CustomTrustStore : chain.ChainPolicy.ExtraStore).Add(authority);
+            (IsRoot(authority) ? chain.ChainPolicy.CustomTrustStore : chain.ChainPolicy.ExtraStore).Add(authority);
         }
 
         return chain.Build(certificate);
     }
+
+    /// <summary>Tells whether a certificate is a root: one whose subject is its issuer.</summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <returns><see langword="true" /> when it is.</returns>
+    public static bool IsRoot(X509Certificate2 certificate) => certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData);
 }

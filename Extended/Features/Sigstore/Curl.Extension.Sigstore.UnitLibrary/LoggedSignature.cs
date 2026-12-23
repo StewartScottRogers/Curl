@@ -9,22 +9,34 @@ namespace Curl.Extension.Sigstore;
 /// What a transparency log entry's body says was signed. Without comparing it with the bundle, an entry lifted from
 /// anywhere in the log would vouch for this bundle.
 /// </summary>
-/// <param name="HashAlgorithm">The hash the digest was made with, in the bundle's spelling, such as <c>SHA2_256</c>.</param>
-/// <param name="Digest">The digest of the signed bytes.</param>
+/// <param name="HashAlgorithm">The name of the hash the digest was made with, in either of Sigstore's spellings.</param>
+/// <param name="Digest">The digest.</param>
+/// <param name="IsPayloadDigest">Whether the digest is of a DSSE envelope's payload, not of the bytes that were signed.</param>
 /// <param name="Signature">The signature.</param>
 /// <param name="Certificate">The DER signing certificate.</param>
-internal sealed record LoggedSignature(string HashAlgorithm, byte[] Digest, byte[] Signature, byte[] Certificate)
+internal sealed record LoggedSignature(string? HashAlgorithm, byte[] Digest, bool IsPayloadDigest, byte[] Signature, byte[] Certificate)
 {
+    private static readonly Dictionary<string, Func<JsonElement, LoggedSignature>> ReadersByKindAndVersion = new(StringComparer.Ordinal)
+    {
+        ["hashedrekord 0.0.1"] = InRekordVersion1,
+        ["rekord 0.0.1"] = InRekordVersion1,
+        ["hashedrekord 0.0.2"] = InHashedRekordVersion2,
+        ["dsse 0.0.1"] = InDsse,
+        ["intoto 0.0.2"] = InIntoto,
+    };
+
     /// <summary>Tells whether a log entry is for a bundle's signature.</summary>
-    /// <param name="canonicalizedBody">The entry's body: Rekor's <c>hashedrekord</c> 0.0.1 or 0.0.2, or <c>rekord</c> 0.0.1.</param>
+    /// <param name="canonicalizedBody">The entry's body: Rekor's <c>hashedrekord</c> 0.0.1 or 0.0.2, <c>rekord</c> 0.0.1, <c>dsse</c> 0.0.1 or <c>intoto</c> 0.0.2.</param>
     /// <param name="bundle">The bundle.</param>
-    /// <returns><see langword="true" /> when the body names the bundle's digest, signature and certificate.</returns>
+    /// <returns><see langword="true" /> when the body names the digest of what the bundle signs, its signature and its certificate.</returns>
     public static bool IsFor(byte[] canonicalizedBody, SigstoreBundle bundle) =>
         Parse(canonicalizedBody) is { } logged
-        && logged.HashAlgorithm == bundle.DigestAlgorithm
-        && logged.Digest.AsSpan().SequenceEqual(bundle.Digest)
+        && logged.HasDigestOf(bundle.Content)
         && logged.Signature.AsSpan().SequenceEqual(bundle.Signature)
         && logged.Certificate.AsSpan().SequenceEqual(bundle.Certificate);
+
+    private bool HasDigestOf(SignedContent content) =>
+        IsPayloadDigest ? content.HasPayloadDigest(HashAlgorithm, Digest) : content.HasSignedBytesDigest(HashAlgorithm, Digest);
 
     private static LoggedSignature? Parse(byte[] canonicalizedBody)
     {
@@ -32,13 +44,9 @@ internal sealed record LoggedSignature(string HashAlgorithm, byte[] Digest, byte
         {
             using var document = JsonDocument.Parse(canonicalizedBody);
             var body = document.RootElement;
-            var spec = body.GetProperty("spec");
-            return $"{body.GetProperty("kind").GetString()} {body.GetProperty("apiVersion").GetString()}" switch
-            {
-                "hashedrekord 0.0.1" or "rekord 0.0.1" => InVersion1(spec),
-                "hashedrekord 0.0.2" => InHashedRekordVersion2(spec.GetProperty("hashedRekordV002")),
-                _ => null,
-            };
+            return ReadersByKindAndVersion.TryGetValue($"{body.GetProperty("kind").GetString()} {body.GetProperty("apiVersion").GetString()}", out var read)
+                ? read(body.GetProperty("spec"))
+                : null;
         }
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentException or CryptographicException)
         {
@@ -46,31 +54,59 @@ internal sealed record LoggedSignature(string HashAlgorithm, byte[] Digest, byte
         }
     }
 
-    private static LoggedSignature InVersion1(JsonElement spec)
+    private static LoggedSignature InRekordVersion1(JsonElement spec)
     {
-        var hash = spec.GetProperty("data").GetProperty("hash");
         var signature = spec.GetProperty("signature");
         return new(
-            hash.GetProperty("algorithm").GetString() == "sha256" ? "SHA2_256" : string.Empty,
-            Convert.FromHexString(hash.GetProperty("value").GetString()!),
+            AlgorithmIn(spec.GetProperty("data").GetProperty("hash")),
+            HexDigestIn(spec.GetProperty("data").GetProperty("hash")),
+            IsPayloadDigest: false,
             signature.GetProperty("content").GetBytesFromBase64(),
-            CertificateIn(signature.GetProperty("publicKey").GetProperty("content").GetBytesFromBase64()));
+            CertificateIn(signature.GetProperty("publicKey").GetProperty("content")));
     }
 
-    private static LoggedSignature InHashedRekordVersion2(JsonElement record)
+    private static LoggedSignature InHashedRekordVersion2(JsonElement spec)
     {
-        var data = record.GetProperty("data");
+        var record = spec.GetProperty("hashedRekordV002");
         var signature = record.GetProperty("signature");
         return new(
-            data.GetProperty("algorithm").GetString()!,
-            data.GetProperty("digest").GetBytesFromBase64(),
+            AlgorithmIn(record.GetProperty("data")),
+            record.GetProperty("data").GetProperty("digest").GetBytesFromBase64(),
+            IsPayloadDigest: false,
             signature.GetProperty("content").GetBytesFromBase64(),
             signature.GetProperty("verifier").GetProperty("x509Certificate").GetProperty("rawBytes").GetBytesFromBase64());
     }
 
-    private static byte[] CertificateIn(byte[] pem)
+    private static LoggedSignature InDsse(JsonElement spec)
     {
-        using var certificate = X509Certificate2.CreateFromPem(Encoding.UTF8.GetString(pem));
+        var signature = spec.GetProperty("signatures").EnumerateArray().Single();
+        return new(
+            AlgorithmIn(spec.GetProperty("payloadHash")),
+            HexDigestIn(spec.GetProperty("payloadHash")),
+            IsPayloadDigest: true,
+            signature.GetProperty("signature").GetBytesFromBase64(),
+            CertificateIn(signature.GetProperty("verifier")));
+    }
+
+    private static LoggedSignature InIntoto(JsonElement spec)
+    {
+        var content = spec.GetProperty("content");
+        var signature = content.GetProperty("envelope").GetProperty("signatures").EnumerateArray().Single();
+        return new(
+            AlgorithmIn(content.GetProperty("payloadHash")),
+            HexDigestIn(content.GetProperty("payloadHash")),
+            IsPayloadDigest: true,
+            Convert.FromBase64String(Encoding.UTF8.GetString(signature.GetProperty("sig").GetBytesFromBase64())), // The log encodes the envelope's base64 once more.
+            CertificateIn(signature.GetProperty("publicKey")));
+    }
+
+    private static string? AlgorithmIn(JsonElement hash) => hash.GetProperty("algorithm").GetString();
+
+    private static byte[] HexDigestIn(JsonElement hash) => Convert.FromHexString(hash.GetProperty("value").GetString()!);
+
+    private static byte[] CertificateIn(JsonElement base64OfPem)
+    {
+        using var certificate = X509Certificate2.CreateFromPem(Encoding.UTF8.GetString(base64OfPem.GetBytesFromBase64()));
         return certificate.RawData;
     }
 }

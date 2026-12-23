@@ -4,11 +4,11 @@ using System.Security.Cryptography.X509Certificates;
 namespace Curl.Extension.Sigstore;
 
 /// <summary>
-/// Verifies an artifact against a Sigstore bundle's message signature in the order <c>cosign verify-blob</c> does
-/// (Sigstore client specification, "Verification"): the message digest, an authenticated signing time, the Fulcio
+/// Verifies an artifact against a Sigstore bundle in the order <c>cosign verify-blob</c> does (Sigstore client
+/// specification, "Verification"): the artifact's digest in the message signature or in-toto statement, an authenticated signing time, the Fulcio
 /// certificate's chain to a trusted root at that time with the code-signing extended key usage, the transparency log
-/// entries with their inclusion proofs and checkpoints (ADR-1758), the ECDSA P-256 SHA-256 signature over the artifact by
-/// the certificate's key, and the identity and issuer the certificate names.
+/// entries with their inclusion proofs and checkpoints (ADR-1758), the ECDSA signature over the artifact or
+/// DSSE envelope by the certificate's key, and the identity and issuer the certificate names.
 /// </summary>
 internal static class SigstoreVerification
 {
@@ -24,9 +24,9 @@ internal static class SigstoreVerification
     /// <returns>Why the artifact fails, or <see langword="null" /> when it verifies.</returns>
     public static string? FailureOf(ReadOnlySpan<byte> artifact, SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot, string identity, string? issuer)
     {
-        if (!bundle.DigestMatches(artifact))
+        if (ContentFailureOf(bundle, artifact) is { } contentFailure)
         {
-            return "the download's SHA-256 is not the bundle's message digest";
+            return contentFailure;
         }
 
         var signingTimes = AuthenticatedTimesOf(bundle, trustedRoot);
@@ -44,7 +44,19 @@ internal static class SigstoreVerification
     private static string? CertifiedSignatureFailureOf(X509Certificate2 certificate, ReadOnlySpan<byte> artifact, SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot, List<DateTimeOffset> signingTimes) =>
         ChainFailureOf(certificate, trustedRoot, signingTimes)
         ?? TransparencyLogEntryVerification.FailureOf(bundle, trustedRoot.TransparencyLogs, signingTimes)
-        ?? SignatureFailureOf(certificate, artifact, bundle.Signature);
+        ?? SignatureFailureOf(certificate, bundle.Content.SignedBytesFor(artifact), bundle.Signature);
+
+    private static string? ContentFailureOf(SigstoreBundle bundle, ReadOnlySpan<byte> artifact) =>
+        bundle.Certificates.Any(IsRoot)
+            ? "the bundle contains a root certificate, which the Sigstore bundle format forbids"
+            : bundle.Content.MismatchWith(artifact);
+
+    // A certificate that cannot be read is no root; the signing one then fails on its chain, and the others are never used.
+    private static bool IsRoot(byte[] der)
+    {
+        using var certificate = LoadCertificate(der);
+        return certificate is not null && TrustedCertificateAuthority.IsRoot(certificate);
+    }
 
     private static List<DateTimeOffset> AuthenticatedTimesOf(SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot) =>
     [
@@ -80,10 +92,10 @@ internal static class SigstoreVerification
         }
     }
 
-    private static string? SignatureFailureOf(X509Certificate2 certificate, ReadOnlySpan<byte> artifact, byte[] signature)
+    private static string? SignatureFailureOf(X509Certificate2 certificate, ReadOnlySpan<byte> signedBytes, byte[] signature)
     {
         using var key = certificate.GetECDsaPublicKey();
-        return key is not null && key.VerifyData(artifact, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)
+        return key is not null && EcdsaSignature.Verifies(key, signedBytes, signature)
             ? null
             : "the bundle's signature does not verify with its certificate's key";
     }

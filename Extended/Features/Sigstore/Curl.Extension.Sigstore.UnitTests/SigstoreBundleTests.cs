@@ -18,12 +18,13 @@ public sealed class SigstoreBundleTests
         var bundle = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(fulcio.Bundle(certificate, Artifact, [9, 8, 7])))!;
 
         CollectionAssert.AreEqual(certificate.RawData, bundle.Certificate);
-        Assert.AreEqual("SHA2_256", bundle.DigestAlgorithm);
-        CollectionAssert.AreEqual(SHA256.HashData(Artifact), bundle.Digest);
+        var message = (MessageSignature)bundle.Content;
+        Assert.AreEqual("SHA2_256", message.DigestAlgorithm);
+        CollectionAssert.AreEqual(SHA256.HashData(Artifact), message.Digest);
         CollectionAssert.AreEqual(new byte[] { 9, 8, 7 }, bundle.Signature);
         Assert.AreEqual(SigstoreFixture.IssuedAt.AddMinutes(5), bundle.LogEntries.Single().IntegratedTime);
-        Assert.IsTrue(bundle.DigestMatches(Artifact));
-        Assert.IsFalse(bundle.DigestMatches([1]));
+        Assert.IsNull(message.MismatchWith(Artifact));
+        Assert.IsNotNull(message.MismatchWith([1]));
     }
 
     [TestMethod]
@@ -102,10 +103,39 @@ public sealed class SigstoreBundleTests
     }
 
     [TestMethod]
-    public void Parse_ADsseEnvelopeBundle_GivesNone()
+    [DataRow("\"application/vnd.in-toto+json\"", "application/vnd.in-toto+json")]
+    [DataRow("null", "")]
+    public void Parse_ADsseEnvelope_ReadsItsTypePayloadAndSignature(string payloadType, string expected)
     {
-        const string json = "{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{\"integratedTime\": \"1\"}]}, \"dsseEnvelope\": {}}";
+        var bundle = SigstoreBundle.Parse(WithContent($$"""
+            "dsseEnvelope": { "payloadType": {{payloadType}}, "payload": "AQI=", "signatures": [ { "sig": "Aw==", "keyid": "" } ] }
+            """))!;
+
+        var envelope = (DsseEnvelope)bundle.Content;
+        Assert.AreEqual(expected, envelope.PayloadType);
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, envelope.Payload);
+        CollectionAssert.AreEqual(new byte[] { 3 }, bundle.Signature);
+    }
+
+    [TestMethod]
+    [DataRow("\"dsseEnvelope\": {}", DisplayName = "an empty envelope")]
+    [DataRow("\"dsseEnvelope\": {\"payloadType\": \"t\", \"payload\": \"\", \"signatures\": []}", DisplayName = "no signature")]
+    [DataRow("\"dsseEnvelope\": {\"payloadType\": \"t\", \"payload\": \"\", \"signatures\": [{\"sig\": \"AA==\"}, {\"sig\": \"AA==\"}]}", DisplayName = "two signatures")]
+    [DataRow("\"dsseEnvelope\": null", DisplayName = "no content")]
+    [DataRow("\"dsseEnvelope\": {\"payloadType\": \"t\", \"payload\": \"\", \"signatures\": [{\"sig\": \"AA==\"}]}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}", DisplayName = "both contents")]
+    public void Parse_NotExactlyOneContentWithOneSignature_GivesNone_BundleSpecContent(string content)
+    {
+        Assert.IsNull(SigstoreBundle.Parse(WithContent(content)));
+    }
+
+    [TestMethod]
+    public void Parse_AnEmptyCertificateChain_GivesNone()
+    {
+        const string json = "{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.2+json\", \"verificationMaterial\": {\"x509CertificateChain\": {\"certificates\": []}, \"tlogEntries\": [{}]}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}}";
 
         Assert.IsNull(SigstoreBundle.Parse(Encoding.UTF8.GetBytes(json)));
     }
+
+    private static byte[] WithContent(string content) =>
+        Encoding.UTF8.GetBytes("{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{}]}, " + content + "}");
 }
