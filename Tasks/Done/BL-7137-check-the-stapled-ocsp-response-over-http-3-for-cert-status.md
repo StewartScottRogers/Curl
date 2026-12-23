@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7137 — Check the stapled OCSP response over HTTP/3 for --cert-status
 
@@ -47,3 +47,4 @@ Not measured: a staple that is present, good, revoked or malformed.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 76baee8b 1f615abd c271975f.
+- 2026-12-23: Doing -> Done. CI run 51340521061 passed
