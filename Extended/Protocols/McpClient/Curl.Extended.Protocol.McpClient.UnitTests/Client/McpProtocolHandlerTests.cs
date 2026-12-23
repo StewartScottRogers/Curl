@@ -184,6 +184,25 @@ public sealed class McpProtocolHandlerTests
         Assert.IsTrue(process.Disposed);
     }
 
+    // EXT-247 (BL-7030): the tool has run by the time its result is read, so no length of event-stream line may lose it.
+    [TestMethod]
+    [DataRow(66_000)]
+    [DataRow(1_000_000)]
+    public async Task ExecuteAsync_ToolResultOnOneLongEventStreamLine_WritesItWhole(int length)
+    {
+        var text = new string('x', length);
+        var reply = "data: {\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"" + text + "\"}]}}\n\n";
+        var connection = new RecordedConnection(
+            JsonReply(InitializeResult) + Accepted + "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: " + reply.Length + "\r\n\r\n" + reply);
+        var output = new MemoryStream();
+
+        var result = await Handler(new ScriptedMcpConnector(ConnectResult.Connected(connection)))
+            .ExecuteAsync(Context("mcp://example.com/mcp", output, """{"name":"echo"}"""));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(text + "\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_ToolReportsAnError_WritesItsContentAndEndsWithExit22()
     {
