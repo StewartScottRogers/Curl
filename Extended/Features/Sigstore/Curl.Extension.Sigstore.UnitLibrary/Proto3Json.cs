@@ -31,6 +31,7 @@ internal static class Proto3Json
     /// <param name="message">The message.</param>
     /// <param name="name">The field's name.</param>
     /// <returns>The number; 0 when the field is absent or <c>null</c>.</returns>
+    /// <exception cref="FormatException">The field is not a whole number from 0 up.</exception>
     public static long Int64Of(JsonElement message, string name)
     {
         if (MemberOf(message, name) is not { } number)
@@ -38,8 +39,6 @@ internal static class Proto3Json
             return 0;
         }
 
-        return number.ValueKind == JsonValueKind.String
-            ? long.Parse(number.GetString()!, NumberStyles.None, CultureInfo.InvariantCulture)
-            : number.GetInt64();
+        return long.Parse(number.ValueKind == JsonValueKind.String ? number.GetString()! : number.GetRawText(), NumberStyles.None, CultureInfo.InvariantCulture);
     }
 }

@@ -15,7 +15,7 @@ public sealed class SigstoreTrustedRootTests
         var json = $$"""
             {
               {{MediaType}},
-              "tlogs": [ { "publicKey": { "rawBytes": "AQI=" }, "logId": { "keyId": "Aw==" } } ],
+              "tlogs": [ { "baseUrl": "http://log.example/2026/", "publicKey": { "rawBytes": "AQI=" }, "logId": { "keyId": "Aw==" } }, { "baseUrl": "log.example", "publicKey": { "rawBytes": "AQI=" }, "logId": { "keyId": "Aw==" } }, { "publicKey": { "rawBytes": "AQI=" }, "logId": { "keyId": "Aw==" } } ],
               "certificateAuthorities": [ { "certChain": { "certificates": [ { "rawBytes": "{{Convert.ToBase64String(fulcio.Root.RawData)}}" } ] }, "validFor": { "start": "2021-03-07T03:20:29.000Z", "end": "2022-12-31T23:59:59.999Z" } } ],
               "timestampAuthorities": [ { "certChain": { "certificates": [ { "rawBytes": "{{Convert.ToBase64String(authority.Certificate.RawData)}}" } ] }, "validFor": { "start": "2023-04-14T00:00:00Z" } } ]
             }
@@ -23,7 +23,8 @@ public sealed class SigstoreTrustedRootTests
 
         var trusted = SigstoreTrustedRoot.Parse(Encoding.UTF8.GetBytes(json))!;
 
-        var log = trusted.TransparencyLogs.Single();
+        CollectionAssert.AreEqual(new[] { "log.example/2026", "log.example", "" }, trusted.TransparencyLogs.Select(each => each.Name).ToArray());
+        var log = trusted.TransparencyLogs[0];
         CollectionAssert.AreEqual(new byte[] { 3 }, log.LogId);
         CollectionAssert.AreEqual(new byte[] { 1, 2 }, log.PublicKey);
         Assert.AreEqual(ValidityPeriod.Always, log.ValidFor);

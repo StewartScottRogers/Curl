@@ -2,6 +2,7 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 
 namespace Curl.Extension.Sigstore.UnitTests;
 
@@ -9,13 +10,18 @@ namespace Curl.Extension.Sigstore.UnitTests;
 /// A stand-in Fulcio: a self-signed CA, and signing certificates it issues as Fulcio's certificate specification
 /// describes them (an e-mail or URI subject alternative name, the issuer extensions, the code-signing usage, ten
 /// minutes of validity), with Sigstore bundles over an artifact signed by their keys and logged by a stand-in Rekor v1
-/// log, whose key signs each entry's timestamp.
+/// log, whose key signs each entry's timestamp and the checkpoint of a tree of two entries that holds it second.
 /// </summary>
 internal sealed class SigstoreFixture : IDisposable
 {
     public const string Email = "signer@example.com";
     public const string Workflow = "https://github.com/example/project/.github/workflows/release.yml@refs/heads/main";
     public const string Issuer = "https://accounts.example.com";
+
+    public const string LogName = "rekor.example.com";
+
+    /// <summary>The hash of the tree's first entry, the sibling of every logged one.</summary>
+    private static readonly byte[] FirstLeafHash = SHA256.HashData([0, .. "another entry"u8]);
 
     public static readonly DateTimeOffset IssuedAt = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -38,13 +44,13 @@ internal sealed class SigstoreFixture : IDisposable
     public byte[] LogId => SHA256.HashData(LogPublicKey);
 
     /// <summary>Gets a trusted root holding this Fulcio and this log, and no timestamp authority.</summary>
-    public SigstoreTrustedRoot TrustedRoot => new([new([Root], ValidityPeriod.Always)], [new(LogId, LogPublicKey, ValidityPeriod.Always)], []);
+    public SigstoreTrustedRoot TrustedRoot => new([new([Root], ValidityPeriod.Always)], [new(LogId, LogPublicKey, ValidityPeriod.Always, LogName)], []);
 
     /// <summary>Writes <see cref="TrustedRoot" /> as <c>trusted_root.json</c>.</summary>
     public string TrustedRootJson => $$"""
         {
           "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
-          "tlogs": [ { "publicKey": { "rawBytes": "{{Convert.ToBase64String(LogPublicKey)}}", "validFor": { "start": "2021-01-12T11:53:27.000Z" } }, "logId": { "keyId": "{{Convert.ToBase64String(LogId)}}" } } ],
+          "tlogs": [ { "baseUrl": "https://{{LogName}}/", "publicKey": { "rawBytes": "{{Convert.ToBase64String(LogPublicKey)}}", "validFor": { "start": "2021-01-12T11:53:27.000Z" } }, "logId": { "keyId": "{{Convert.ToBase64String(LogId)}}" } } ],
           "certificateAuthorities": [ { "certChain": { "certificates": [ { "rawBytes": "{{Convert.ToBase64String(Root.RawData)}}" } ] }, "validFor": { "start": "2021-01-12T11:53:27.000Z" } } ]
         }
         """;
@@ -55,6 +61,27 @@ internal sealed class SigstoreFixture : IDisposable
         var canonicalJson = $"{{\"body\":\"{Convert.ToBase64String(body)}\",\"integratedTime\":{integratedTime},\"logID\":\"{Convert.ToHexString(LogId).ToLowerInvariant()}\",\"logIndex\":{logIndex}}}";
         return logKey.SignData(Encoding.ASCII.GetBytes(canonicalJson), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
     }
+
+    /// <summary>Gives the proof that an entry is the second of the log's two.</summary>
+    public MerkleInclusionProof ProofOf(byte[] body)
+    {
+        var root = SHA256.HashData([1, .. FirstLeafHash, .. SHA256.HashData([0, .. body])]);
+        return new(1, 2, root, [FirstLeafHash], Checkpoint(root));
+    }
+
+    /// <summary>Writes a checkpoint and signs it with the log's key.</summary>
+    public string Checkpoint(byte[] root, string size = "2", string origin = LogName + " - 1234", string keyName = LogName)
+    {
+        var text = $"{origin}\n{size}\n{Convert.ToBase64String(root)}\nTimestamp: 1790856300\n";
+        return $"{text}\n{NoteSignature(keyName, LogId[..4], logKey.SignData(Encoding.UTF8.GetBytes(text), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))}";
+    }
+
+    /// <summary>Writes a signed note's signature line.</summary>
+    public static string NoteSignature(string keyName, byte[] keyId, byte[] signature) => $"\u2014 {keyName} {Convert.ToBase64String([.. keyId, .. signature])}\n";
+
+    /// <summary>Writes the body Rekor v2 stores for a signature: a <c>hashedrekord</c> 0.0.2 entry.</summary>
+    public static byte[] HashedRekordVersion2(X509Certificate2 certificate, byte[] artifact, byte[] signature) =>
+        Encoding.ASCII.GetBytes($$$$$$"""{"apiVersion":"0.0.2","kind":"hashedrekord","spec":{"hashedRekordV002":{"data":{"algorithm":"SHA2_256","digest":"{{{{{{Convert.ToBase64String(SHA256.HashData(artifact))}}}}}}"},"signature":{"content":"{{{{{{Convert.ToBase64String(signature)}}}}}}","verifier":{"keyDetails":"PKIX_ECDSA_P256_SHA_256","x509Certificate":{"rawBytes":"{{{{{{Convert.ToBase64String(certificate.RawData)}}}}}}"} } } } } }""");
 
     /// <summary>Writes the body Rekor stores for a signature: a <c>hashedrekord</c> 0.0.1 entry.</summary>
     public static byte[] HashedRekord(X509Certificate2 certificate, byte[] artifact, byte[] signature)
@@ -107,6 +134,7 @@ internal sealed class SigstoreFixture : IDisposable
         var body = HashedRekord(certificate, artifact, signature);
         var signedEntryTimestamp = SignEntryTimestamp(body, integratedTime.Trim('"'), "1");
         var raw = Convert.ToBase64String(certificate.RawData);
+        var proof = ProofOf(body);
         var material = mediaVersion == "v0.3"
             ? $"\"certificate\": {{ \"rawBytes\": \"{raw}\" }}"
             : $"\"x509CertificateChain\": {{ \"certificates\": [ {{ \"rawBytes\": \"{raw}\" }} ] }}";
@@ -117,7 +145,9 @@ internal sealed class SigstoreFixture : IDisposable
                 {{material}},
                 "tlogEntries": [ {
                   "logIndex": "1", "logId": { "keyId": "{{Convert.ToBase64String(LogId)}}" }, "integratedTime": {{integratedTime}},
-                  "inclusionPromise": { "signedEntryTimestamp": "{{Convert.ToBase64String(signedEntryTimestamp)}}" }, "canonicalizedBody": "{{Convert.ToBase64String(body)}}"
+                  "inclusionPromise": { "signedEntryTimestamp": "{{Convert.ToBase64String(signedEntryTimestamp)}}" },
+                  "inclusionProof": { "logIndex": "1", "rootHash": "{{Convert.ToBase64String(proof.RootHash)}}", "treeSize": "2", "hashes": [ "{{Convert.ToBase64String(FirstLeafHash)}}" ], "checkpoint": { "envelope": {{JsonSerializer.Serialize(proof.CheckpointEnvelope)}} } },
+                  "canonicalizedBody": "{{Convert.ToBase64String(body)}}"
                 } ]
               },
               "messageSignature": {

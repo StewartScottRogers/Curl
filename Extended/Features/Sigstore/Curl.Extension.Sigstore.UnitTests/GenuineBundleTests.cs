@@ -54,6 +54,7 @@ public sealed class GenuineBundleTests
     [TestMethod]
     [DataRow("rekor2-happy-path")]
     [DataRow("rekor2-timestamp-with-embedded-cert")]
+    [DataRow("rekor2-checkpoint-multiple-cosigs")]
     public void FailureOf_ARekorV2BundleWithAnRfc3161Timestamp_Verifies(string name)
     {
         Assert.IsNull(Failure(name, TrustedRoot("staging-trusted-root")));
@@ -65,6 +66,23 @@ public sealed class GenuineBundleTests
     public void FailureOf_ARekorV2BundleWithTheWrongTimestamp_Fails(string name, string reason)
     {
         StringAssert.Contains(Failure(name, TrustedRoot("staging-trusted-root")), reason);
+    }
+
+    [TestMethod]
+    [DataRow("checkpoint-bad-keyhint_fail", "its checkpoint is not signed by the log")]
+    [DataRow("checkpoint-wrong-roothash_fail", "its checkpoint does not state the log's name and the inclusion proof's tree")]
+    [DataRow("invalid-checkpoint-signature_fail", "its checkpoint is not signed by the log")]
+    [DataRow("invalid-inclusion-proof_fail", "its inclusion proof does not lead to its root hash")]
+    [DataRow("inclusion-proof-corrupted-hash_fail", "its inclusion proof does not lead to its root hash")]
+    public void FailureOf_AWrongInclusionProofOrCheckpoint_Fails_Rfc9162AndSignedNote(string name, string reason)
+    {
+        Assert.AreEqual("the bundle's transparency log entry does not verify: " + reason, Failure(name, TrustedRoot("public-good-trusted-root")));
+    }
+
+    [TestMethod]
+    public void FailureOf_ARekorV2BundleWithoutItsInclusionProof_Fails()
+    {
+        Assert.AreEqual("the bundle's transparency log entry does not verify: it has no inclusion proof with a checkpoint", Failure("rekor2-no-inclusion-proof_fail", TrustedRoot("staging-trusted-root")));
     }
 
     private static string? Failure(string name, SigstoreTrustedRoot trustedRoot, string identity = Workflow, string issuer = WorkflowIssuer) =>

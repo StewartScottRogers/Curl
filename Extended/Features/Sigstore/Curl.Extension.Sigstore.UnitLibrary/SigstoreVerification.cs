@@ -6,13 +6,14 @@ namespace Curl.Extension.Sigstore;
 /// <summary>
 /// Verifies an artifact against a Sigstore bundle's message signature in the order <c>cosign verify-blob</c> does
 /// (Sigstore client specification, "Verification"): the message digest, an authenticated signing time, the Fulcio
-/// certificate's chain to a trusted root at that time with the code-signing extended key usage, the ECDSA P-256 SHA-256
-/// signature over the artifact by the certificate's key, and the identity and issuer the certificate names. The log's
-/// inclusion proof and checkpoint are not verified: they do not date an entry (ADR-1696).
+/// certificate's chain to a trusted root at that time with the code-signing extended key usage, the transparency log
+/// entries with their inclusion proofs and checkpoints (ADR-1758), the ECDSA P-256 SHA-256 signature over the artifact by
+/// the certificate's key, and the identity and issuer the certificate names.
 /// </summary>
 internal static class SigstoreVerification
 {
     private const string CodeSigningOid = "1.3.6.1.5.5.7.3.3";
+    private const string DoesNotChain = "the bundle's certificate does not chain to a trusted Fulcio root for code signing when it was signed";
 
     /// <summary>Verifies <paramref name="artifact" />.</summary>
     /// <param name="artifact">The downloaded bytes.</param>
@@ -35,15 +36,15 @@ internal static class SigstoreVerification
         }
 
         using var certificate = LoadCertificate(bundle.Certificate);
-        if (certificate is null || !signingTimes.All(time => ChainsToFulcio(certificate, trustedRoot, time)))
-        {
-            return "the bundle's certificate does not chain to a trusted Fulcio root for code signing when it was signed";
-        }
-
-        return SignatureVerifies(certificate, artifact, bundle.Signature)
-            ? IdentityFailureOf(certificate, identity, issuer)
-            : "the bundle's signature does not verify with its certificate's key";
+        return certificate is null
+            ? DoesNotChain
+            : CertifiedSignatureFailureOf(certificate, artifact, bundle, trustedRoot, signingTimes) ?? IdentityFailureOf(certificate, identity, issuer);
     }
+
+    private static string? CertifiedSignatureFailureOf(X509Certificate2 certificate, ReadOnlySpan<byte> artifact, SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot, List<DateTimeOffset> signingTimes) =>
+        ChainFailureOf(certificate, trustedRoot, signingTimes)
+        ?? TransparencyLogEntryVerification.FailureOf(bundle, trustedRoot.TransparencyLogs, signingTimes)
+        ?? SignatureFailureOf(certificate, artifact, bundle.Signature);
 
     private static List<DateTimeOffset> AuthenticatedTimesOf(SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot) =>
     [
@@ -52,8 +53,8 @@ internal static class SigstoreVerification
             .OfType<DateTimeOffset>(),
     ];
 
-    private static bool ChainsToFulcio(X509Certificate2 certificate, SigstoreTrustedRoot trustedRoot, DateTimeOffset time) =>
-        trustedRoot.CertificateAuthorities.Any(authority => authority.Issued(certificate, time, CodeSigningOid));
+    private static string? ChainFailureOf(X509Certificate2 certificate, SigstoreTrustedRoot trustedRoot, List<DateTimeOffset> signingTimes) =>
+        signingTimes.All(time => trustedRoot.CertificateAuthorities.Any(authority => authority.Issued(certificate, time, CodeSigningOid))) ? null : DoesNotChain;
 
     private static string? IdentityFailureOf(X509Certificate2 certificate, string identity, string? issuer)
     {
@@ -79,9 +80,11 @@ internal static class SigstoreVerification
         }
     }
 
-    private static bool SignatureVerifies(X509Certificate2 certificate, ReadOnlySpan<byte> artifact, byte[] signature)
+    private static string? SignatureFailureOf(X509Certificate2 certificate, ReadOnlySpan<byte> artifact, byte[] signature)
     {
         using var key = certificate.GetECDsaPublicKey();
-        return key is not null && key.VerifyData(artifact, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        return key is not null && key.VerifyData(artifact, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)
+            ? null
+            : "the bundle's signature does not verify with its certificate's key";
     }
 }

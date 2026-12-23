@@ -18,11 +18,13 @@ internal sealed record SigstoreTrustedRoot(
 {
     private const string MediaTypePrefix = "application/vnd.dev.sigstore.trustedroot";
 
+    private const string SchemeSeparator = "://";
+
     private static readonly byte[] PublicRekorKey = Convert.FromBase64String(
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2G2Y+2tabdTV5BcGiBIx0a9fAFwrkBbmLSGtks4L3qX6yYY0zufBnhC8Ur/iy55GhWP/9A/bY2LhC30M9+RYtw==");
 
     /// <summary>Gets the trust used when no trusted root is given: only Sigstore's public Rekor v1 log, <c>rekor.sigstore.dev</c>.</summary>
-    public static SigstoreTrustedRoot PublicRekorOnly { get; } = new([], [new(SHA256.HashData(PublicRekorKey), PublicRekorKey, ValidityPeriod.Always)], []);
+    public static SigstoreTrustedRoot PublicRekorOnly { get; } = new([], [new(SHA256.HashData(PublicRekorKey), PublicRekorKey, ValidityPeriod.Always, "rekor.sigstore.dev")], []);
 
     /// <summary>Reads a trusted root.</summary>
     /// <param name="json">The <c>trusted_root.json</c> bytes.</param>
@@ -57,7 +59,15 @@ internal sealed record SigstoreTrustedRoot(
     private static TransparencyLogKey LogOf(JsonElement log)
     {
         var publicKey = log.GetProperty("publicKey");
-        return new(log.GetProperty("logId").GetProperty("keyId").GetBytesFromBase64(), publicKey.GetProperty("rawBytes").GetBytesFromBase64(), ValidityPeriodOf(publicKey));
+        return new(log.GetProperty("logId").GetProperty("keyId").GetBytesFromBase64(), publicKey.GetProperty("rawBytes").GetBytesFromBase64(), ValidityPeriodOf(publicKey), NameOf(log));
+    }
+
+    // protobuf-specs: the name in a log's checkpoints is its base URL without the scheme.
+    private static string NameOf(JsonElement log)
+    {
+        var baseUrl = Proto3Json.MemberOf(log, "baseUrl")?.GetString() ?? string.Empty;
+        var schemeEnd = baseUrl.IndexOf(SchemeSeparator, StringComparison.Ordinal);
+        return (schemeEnd < 0 ? baseUrl : baseUrl[(schemeEnd + SchemeSeparator.Length)..]).TrimEnd('/');
     }
 
     // A period may be left out, and its end; a period without a start is malformed, never one that began long ago.

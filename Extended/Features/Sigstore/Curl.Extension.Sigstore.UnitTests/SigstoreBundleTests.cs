@@ -55,6 +55,37 @@ public sealed class SigstoreBundleTests
     }
 
     [TestMethod]
+    [DataRow("+json;version=0.1", false)]
+    [DataRow(".v0.1+json", false)]
+    [DataRow("+json;version=0.2", true)]
+    [DataRow(".v0.2+json", true)]
+    [DataRow("+json;version=0.3", true)]
+    [DataRow(".v0.3+json", true)]
+    [DataRow("+json;version=99.9", null)]
+    [DataRow("", null)]
+    public void Parse_AKnownVersion_NeedsAnInclusionProofFromV02On_BundleSpecInclusionPromise(string version, bool? needsInclusionProof)
+    {
+        var json = $$"""{"mediaType": "application/vnd.dev.sigstore.bundle{{version}}", "verificationMaterial": {"certificate": {"rawBytes": "AA=="}, "tlogEntries": [{}]}, "messageSignature": {"messageDigest": {"algorithm": "SHA2_256", "digest": "AA=="}, "signature": "AA=="} }""";
+
+        Assert.AreEqual(needsInclusionProof, SigstoreBundle.Parse(Encoding.UTF8.GetBytes(json))?.NeedsInclusionProof);
+    }
+
+    [TestMethod]
+    [DataRow("null", 0L, 0L, "")]
+    [DataRow("{\"envelope\": null}", 0L, 0L, "")]
+    [DataRow("{\"envelope\": \"note\"}, \"logIndex\": 5, \"treeSize\": \"9\"", 5L, 9L, "note")]
+    public void Parse_AnInclusionProof_ReadsItsParts_Proto3Json(string checkpoint, long logIndex, long treeSize, string envelope)
+    {
+        var json = $$"""{"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json", "verificationMaterial": {"certificate": {"rawBytes": "AA=="}, "tlogEntries": [{"inclusionProof": {"rootHash": "AQ==", "hashes": ["Ag==", "Aw=="], "checkpoint": {{checkpoint}} } }] }, "messageSignature": {"messageDigest": {"algorithm": "SHA2_256", "digest": "AA=="}, "signature": "AA=="} }""";
+
+        var proof = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(json))!.LogEntries.Single().InclusionProof!;
+
+        Assert.AreEqual((logIndex, treeSize, envelope), (proof.LogIndex, proof.TreeSize, proof.CheckpointEnvelope));
+        CollectionAssert.AreEqual(new byte[] { 1 }, proof.RootHash);
+        CollectionAssert.AreEqual(new byte[] { 2, 3 }, proof.Hashes.SelectMany(hash => hash).ToArray());
+    }
+
+    [TestMethod]
     [DataRow("not json")]
     [DataRow("{\"mediaType\": \"application/json\"}")]
     [DataRow("{\"mediaType\": null}")]
@@ -63,6 +94,7 @@ public sealed class SigstoreBundleTests
     [DataRow("{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{\"integratedTime\": \"-1\"}]}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}}")]
     [DataRow("{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{\"integratedTime\": \"99999999999999999999\"}]}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}}")]
     [DataRow("{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{\"integratedTime\": 999999999999999}]}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}}")]
+    [DataRow("{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{\"logIndex\": -1}]}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}}")]
     [DataRow("{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"!!\"}, \"tlogEntries\": []}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}}")]
     public void Parse_NotABundleWithAMessageSignature_GivesNone(string json)
     {
