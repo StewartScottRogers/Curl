@@ -36,3 +36,4 @@ RST_STREAM. The writes of the other open streams do not appear to look at it, so
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 3d21b97f d1d849df 76295156 c271975f efc6e1b7.
