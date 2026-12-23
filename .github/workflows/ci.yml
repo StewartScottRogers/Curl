@@ -47,6 +47,11 @@ concurrency:
 # on master, tested-tree also accepts a passed CI push run on the head commit itself, on any
 # branch. On every other push and pull request tested-tree is skipped and adds no wait.
 
+# The macOS jobs of this workflow, integration.yml and dark-factory-unix.yml are left out while the
+# repository variable SKIP_MACOS_TESTS is 'true' (Stewart, 2026-12-22: GitHub had no macOS runners free, and
+# jobs were cancelled unstarted). `gh variable delete SKIP_MACOS_TESTS` brings them back. A run is then
+# green on Windows and Linux alone; release.yml still builds the macOS packages.
+
 jobs:
   tested-tree:
     name: Tree already tested
@@ -131,7 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(vars.SKIP_MACOS_TESTS == 'true' && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -155,7 +160,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(vars.SKIP_MACOS_TESTS == 'true' && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -192,7 +197,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(vars.SKIP_MACOS_TESTS == 'true' && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -220,10 +225,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, rid: win-x64 }
-          - { os: ubuntu-latest, rid: linux-x64, tool: true }
-          - { os: macos-latest, rid: osx-arm64 }
+        include: ${{ fromJSON(vars.SKIP_MACOS_TESTS == 'true' && '[{"os":"windows-latest","rid":"win-x64"},{"os":"ubuntu-latest","rid":"linux-x64","tool":true}]' || '[{"os":"windows-latest","rid":"win-x64"},{"os":"ubuntu-latest","rid":"linux-x64","tool":true},{"os":"macos-latest","rid":"osx-arm64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
