@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsSession.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7120 — Do not take a NATS 100 status message as the reply of a ?request
 
@@ -32,3 +32,4 @@ Seen while fixing BL-7033; read from `NatsSession.DeliverAsync`, not measured. O
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 18c6c086 c271975f.
+- 2026-12-22: Doing -> Done. CI run 51259872135 passed on Windows, Linux and quality; macOS tests are skipped
