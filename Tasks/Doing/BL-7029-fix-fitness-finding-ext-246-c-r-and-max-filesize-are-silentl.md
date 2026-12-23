@@ -42,16 +42,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-246's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-246's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22 (session lane 6): commit da720e4e9c (green in CI run 51259872135) covers every protocol group the finding names: redis, amqp, amqp1, stomp, kafka, coap, dns, nats, curl-proto helpers, grpc, mcp and signalr. They run through `WholeResultTransfer` (ADR-1765): `-r` and `-C` are exit 4, `--max-filesize` exit 63. No protocol group remains. Each has a unit test of `-C` and `--max-filesize`; `-r` is pinned in `WholeResultTransferTests`. Gates: 0 failing members in the twelve libraries; `WholeResultTransfer` 100% lines and branches.
-- Remaining: only the first criterion, the end-to-end run of the three redis commands with the built program on Windows and Linux.
+- 2026-12-22: first criterion ticked. The three redis commands were run with the built program on Windows and on Linux (WSL Ubuntu, linux-x64 self-contained, no native AOT) against a loopback stand-in (C#, not committed), not a real Redis: `-C -` and `-r 2-4` exit 4 with `f` unchanged, `--max-filesize 4` exit 63 with nothing written; a plain GET printed the value. Only the solution-wide build and test box is left, for the coordinator.
 
 ## Log
 
