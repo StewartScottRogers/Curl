@@ -29,3 +29,4 @@ Found while working BL-7018, measured on curl 8.24.0 Windows with `Record-CurlEx
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 1bcb8677.
