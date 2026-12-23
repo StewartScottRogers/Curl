@@ -66,14 +66,21 @@ internal static class Socks5Handshake
             return EchoFailure(HostNameTooLong(), events);
         }
 
-        return await AuthenticateThenRequestAsync(
+        var unreadableReply = new StrongBox<string?>();
+        var failure = await AuthenticateThenRequestAsync(
             connection,
             proxy,
             authentication,
             events,
             trace,
-            () => RequestConnectAsync(connection, destination, resolve, trace, cancellationToken),
+            () => RequestConnectAsync(connection, destination, resolve, unreadableReply, trace, cancellationToken),
             cancellationToken).ConfigureAwait(false);
+        if (unreadableReply.Value is { } followingLine)
+        {
+            events.ReportInfo(followingLine);
+        }
+
+        return failure;
     }
 
     /// <summary>
@@ -279,6 +286,7 @@ internal static class Socks5Handshake
         IConnection connection,
         Socks5Destination destination,
         Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        StrongBox<string?> unreadableReply,
         ITransferEvents? trace,
         CancellationToken cancellationToken)
     {
@@ -297,7 +305,7 @@ internal static class Socks5Handshake
         byte[] request = [5, 1, 0, .. address, .. PortBytes(port)];
         await SocksProxyTunnel.SendAsync(connection, request, CurlProxyCode.SendConnect, "Failed to send SOCKS5 connect request.", cancellationToken).ConfigureAwait(false);
         SocksProxyTunnel.Trace(trace, "adjust pollset in (15)");
-        var result = await ReadConnectReplyAsync(connection, host, cancellationToken).ConfigureAwait(false);
+        var result = await ReadConnectReplyAsync(connection, host, unreadableReply, cancellationToken).ConfigureAwait(false);
         if (result is null)
         {
             SocksProxyTunnel.Trace(trace, "SOCKS5 request granted.");
@@ -423,37 +431,51 @@ internal static class Socks5Handshake
     // the host's address; ResolvedRemotely is whether the proxy is SOCKS5h.
     private readonly record struct Socks5Destination(string Host, int Port, byte[]? HostName, IPAddress? Literal, bool ResolvedRemotely);
 
+    // curl reads ten bytes, an IPv4 reply's length, before it looks at any of them (STD-562).
+    private const int ConnectReplyFirstRead = 10;
+
     // The reply is the version, the status, a reserved byte and the bound address, whose
-    // length its type gives; all of it is read so the tunnel starts at the next byte.
-    private static async ValueTask<ConnectResult?> ReadConnectReplyAsync(IConnection connection, string host, CancellationToken cancellationToken)
+    // length its type gives; all of it is read so the tunnel starts at the next byte. A reply that
+    // is cut short or cannot be read is followed by curl's "cannot complete" line.
+    private static async ValueTask<ConnectResult?> ReadConnectReplyAsync(IConnection connection, string host, StrongBox<string?> unreadableReply, CancellationToken cancellationToken)
     {
-        if (await SocksProxyTunnel.ReadReplyAsync(connection, 5, cancellationToken).ConfigureAwait(false) is not { } header)
+        if (await SocksProxyTunnel.ReadReplyAsync(connection, ConnectReplyFirstRead, cancellationToken).ConfigureAwait(false) is not { } header)
         {
+            unreadableReply.Value = CannotComplete(host, 0);
             return SocksProxyTunnel.Failed(CurlProxyCode.Closed, SocksProxyTunnel.ProxyClosedMessage);
         }
 
         var (remainingBytes, failure) = CheckConnectReplyHeader(header, host);
         if (failure is not null)
         {
+            // A refusal's own message is the "cannot complete" line.
+            unreadableReply.Value = IsRefusal(header) ? null : CannotComplete(host, header[1]);
             return failure;
         }
 
-        return await SocksProxyTunnel.ReadReplyAsync(connection, remainingBytes, cancellationToken).ConfigureAwait(false) is null
+        // CheckConnectReplyHeader counts what follows the fifth byte, five of which are read already.
+        var unread = Math.Max(remainingBytes - (ConnectReplyFirstRead - 5), 0);
+        return await SocksProxyTunnel.ReadReplyAsync(connection, unread, cancellationToken).ConfigureAwait(false) is null
             ? SocksProxyTunnel.Failed(CurlProxyCode.Closed, SocksProxyTunnel.ProxyClosedMessage)
             : null;
     }
+
+    private static bool IsRefusal(byte[] header) => header[0] == 5 && header[1] != 0;
+
+    private static string CannotComplete(string host, byte status) =>
+        string.Create(CultureInfo.InvariantCulture, $"cannot complete SOCKS5 connection to {host}. ({status})");
 
     // Checks the reply's first five bytes, and gives the number of bytes still to read.
     private static (int RemainingBytes, ConnectResult? Failure) CheckConnectReplyHeader(byte[] header, string host)
     {
         if (header[0] != 5)
         {
-            return (0, SocksProxyTunnel.Failed(CurlProxyCode.BadVersion, "SOCKS5 reply has wrong version, version should be 5."));
+            return (0, SocksProxyTunnel.Failed(CurlProxyCode.BadVersion, string.Create(CultureInfo.InvariantCulture, $"SOCKS5 reply has version {header[0]}, version should be 5.")));
         }
 
         if (header[1] != 0)
         {
-            return (0, SocksProxyTunnel.Failed(ReplyProxyError(header[1]), $"cannot complete SOCKS5 connection to {host}. ({header[1]})"));
+            return (0, SocksProxyTunnel.Failed(ReplyProxyError(header[1]), CannotComplete(host, header[1])));
         }
 
         return RemainingAfterHeader(header[3], header[4]) is { } remainingBytes

@@ -59,20 +59,27 @@ public sealed partial class TcpConnector
         }
         catch (OperationCanceledException canceled) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            // curl 8.24.0 prints "Connection timeout after N ms" only while the TCP connect is pending (lib/cf-ip-happy.c);
-            // a limit that passes once the TCP connection is open, as in the TLS handshake, is multi.c's "Connection timed out after N milliseconds" (BL-6861).
-            var isTcpConnected = ConnectResult.CarriedBy(canceled)?.IsTcpConnectedBeforeFailure == true;
-            var isEndedByMaxTime = IsConnectLimitMaxTime || isTcpConnected;
-            var milliseconds = TimedOutMilliseconds(started, connectLimit);
-            var message = ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime);
-            target.Events.ReportInfo(message);
-            if (!isEndedByMaxTime)
-            {
-                ReportFailedToConnectAtLimit(target, destination, milliseconds);
-            }
-
-            return TimedOutFailure(canceled, message);
+            return ConnectLimitFailure(target, destination, canceled, TimedOutMilliseconds(started, connectLimit));
         }
+    }
+
+    // The exit 28 failure of a connect its limit ended, worded for what was awaited, its -v lines reported. curl 8.24.0
+    // prints "Connection timeout after N ms" only while the TCP connect is pending (lib/cf-ip-happy.c); a limit that passes
+    // once the TCP connection is open, as in the TLS handshake, is multi.c's "Connection timed out after N milliseconds" (BL-6861).
+    private ConnectResult ConnectLimitFailure(ConnectTarget target, ConnectDestination destination, OperationCanceledException canceled, long milliseconds)
+    {
+        var isTcpConnected = ConnectResult.CarriedBy(canceled)?.IsTcpConnectedBeforeFailure == true;
+        var isEndedByMaxTime = IsConnectLimitMaxTime || isTcpConnected;
+        var message = canceled.Data[AwaitingConnectReplyKey] is true && !IsConnectLimitMaxTime
+            ? ProxyConnectTimedOutMessage
+            : ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime);
+        target.Events.ReportInfo(message);
+        if (!isEndedByMaxTime)
+        {
+            ReportFailedToConnectAtLimit(target, destination, milliseconds);
+        }
+
+        return TimedOutFailure(canceled, message);
     }
 
     // The exit 28 failure of a resolve its limit ended. curl 8.24.0 prints "Resolving timed out after N milliseconds", except
@@ -108,6 +115,12 @@ public sealed partial class TcpConnector
     }
 
     private const string ConnectLimitReason = "Timeout was reached";
+
+    // curl 8.24.0's words for --connect-timeout passing while a CONNECT's reply is awaited; -m keeps multi.c's (STD-558).
+    private const string ProxyConnectTimedOutMessage = "Proxy CONNECT aborted due to timeout";
+
+    // Marks a cancellation that came while a CONNECT's reply was awaited.
+    private const string AwaitingConnectReplyKey = "Curl.TcpConnector.AwaitingConnectReply";
 
     // The exit 28 failure of a connect its limit ended, carrying the resolve's timings and whatever the cancellation
     // carried: that the TCP connection was open (STD-231), its end points, and a proxy's reply to the CONNECT (STD-238).

@@ -141,7 +141,7 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhenAKeptOpenChallengesBodyIsCutShort_AnswersOnANewConnection()
+    public async Task ConnectAsync_WhenAKeptOpenChallengesBodyIsCutShort_FailsWithProxyConnectAborted()
     {
         var first = new ScriptedConnection(Encoding.Latin1.GetBytes(
             "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Digest realm=\"r\", nonce=\"abc\", qop=\"auth\"\r\nContent-Length: 5\r\n\r\nden"));
@@ -150,9 +150,10 @@ public sealed partial class TcpConnectorTests
 
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
 
-        Diagnostics.Assert("connection is the second one", true, ReferenceEquals(second, result.Connection));
-        Assert.AreSame(second, result.Connection);
-        Assert.AreEqual(DigestConnect, Encoding.Latin1.GetString([.. second.Written]));
+        // curl 8.24.0 gives up here and does not connect again (STD-554).
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("Proxy CONNECT aborted", result.ErrorMessage);
+        Assert.IsEmpty(second.Written);
         Assert.IsTrue(first.IsDisposed);
     }
 

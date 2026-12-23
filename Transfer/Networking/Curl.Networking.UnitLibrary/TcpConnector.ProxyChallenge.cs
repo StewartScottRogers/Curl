@@ -11,7 +11,8 @@ public sealed partial class TcpConnector
     /// <see cref="IHttpAuthenticator.ContinueAuthorizationAsync" /> when it sent a credential, which
     /// only NTLM and Negotiate go on from, so curl 8.21.0's giving up on Basic or Digest sent and
     /// challenged again stays. An empty answer (<c>--proxy-anyauth</c> picking a Negotiate
-    /// context that makes no token) sends nothing more. A failure the authenticator reports,
+    /// context that makes no token) sends the CONNECT once more with no <c>Proxy-Authorization</c>,
+    /// and gives up on the <c>407</c> to that one (measured with curl 8.24.0, STD-563). A failure the authenticator reports,
     /// such as an NTLM Type 2 SSPI cannot answer, is the tunnel's failure with its exit code.
     /// </summary>
     private async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> AnswerProxyChallengeAsync(
@@ -36,6 +37,13 @@ public sealed partial class TcpConnector
             return (null, false, negotiate.Failure);
         }
 
+        if (sentAuthorization is { Length: 0 })
+        {
+            // curl steps the context once more for this 407, so -v shows its failure again, and sends nothing.
+            await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, tunnel.AuthenticatorEvents, cancellationToken).ConfigureAwait(false);
+            return await GiveUpOnUnanswered407Async(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false);
+        }
+
         return await AnswerUnfailed407Async(connection, reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, negotiate, cancellationToken).ConfigureAwait(false);
     }
 
@@ -58,7 +66,7 @@ public sealed partial class TcpConnector
             return (null, false, authenticationFailure);
         }
 
-        return string.IsNullOrEmpty(answer)
+        return answer is null
             ? await GiveUpOnUnanswered407Async(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false)
             : await SendAnswerAfterRejectedBodyAsync(connection, reply, tunnel, answer, cancellationToken).ConfigureAwait(false);
     }
@@ -146,9 +154,24 @@ public sealed partial class TcpConnector
         }
         catch (HttpAuthenticationFailedException failure)
         {
-            return (null, ConnectResult.Failed(failure.ExitCode, failure.Message));
+            return (null, FailedToAnswer407(tunnel, failure));
         }
     }
+
+    // The authenticator's failure as the tunnel's. A Digest challenge SSPI refuses (exit 94) is, to curl 8.24.0's Schannel
+    // build, the CONNECT that could not be sent (STD-563).
+    private static ConnectResult FailedToAnswer407(TunnelRequest tunnel, HttpAuthenticationFailedException failure)
+    {
+        if (!tunnel.AuthenticatorEvents.SawSchannelFailure)
+        {
+            return ConnectResult.Failed(failure.ExitCode, failure.Message);
+        }
+
+        tunnel.Target.Events.ReportInfo(FailedSendingConnectMessage);
+        return ConnectResult.Failed(failure.ExitCode, FailedSendingConnectMessage);
+    }
+
+    private const string FailedSendingConnectMessage = "Failed sending CONNECT to proxy";
 
     /// <summary>
     /// Answers a <c>407</c> to a CONNECT that sent a credential: with the Basic or Digest scheme
@@ -184,9 +207,9 @@ public sealed partial class TcpConnector
 
     /// <summary>
     /// Discards the body of a reply that leaves the connection reusable, so
-    /// <paramref name="answer" /> goes on it: a <c>Content-Length</c> body that ends early sends
-    /// the answer on a new connection instead, and a chunked body that is malformed or cut
-    /// short is the tunnel's exit 56, as curl 8.21.0 gives up on it (BL-862 Notes). The body's
+    /// <paramref name="answer" /> goes on it: a <c>Content-Length</c> body the proxy cuts short is the
+    /// tunnel's exit 56 <c>Proxy CONNECT aborted</c> (measured with curl 8.24.0, STD-554), as is a chunked
+    /// body that is malformed or cut short (BL-862 Notes). The body's
     /// <c>-v</c> lines go to <paramref name="events" /> as <see cref="ConnectTunnelVerboseLines" />
     /// words them (BL-1144, BL-1146).
     /// </summary>
@@ -200,7 +223,9 @@ public sealed partial class TcpConnector
         if (!reply.IsChunked)
         {
             ConnectTunnelVerboseLines.ReportIgnoredBody(events, reply.ContentLength);
-            return (answer, await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false), null);
+            return await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false)
+                ? (answer, true, null)
+                : (null, false, ConnectResult.Failed(CurlExitCode.RecvError, HttpProxyTunnel.ConnectAbortedMessage));
         }
 
         var failure = await DiscardChunkedBodyAsync(connection, events, cancellationToken).ConfigureAwait(false);

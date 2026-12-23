@@ -52,6 +52,12 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
     public long ContentLength { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the reply says where its body ends, by a <c>Content-Length</c>
+    /// or a chunked <c>Transfer-Encoding</c>.
+    /// </summary>
+    public bool HasBodyLength { get; init; }
+
+    /// <summary>
     /// Gets the reply's head exactly as read, from its status line to the blank line that
     /// ends it; empty for a reply curl gives up on.
     /// </summary>

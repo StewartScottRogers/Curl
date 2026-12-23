@@ -31,21 +31,30 @@ internal static class DigestSspiChallenge
     /// </summary>
     /// <param name="challenge">The header value.</param>
     /// <param name="index">The index just after the scheme name <c>Digest</c>.</param>
+    /// <param name="refusal">Why SSPI refuses it, or <see langword="null" /> when it does not.</param>
     /// <returns>
     /// The challenge, its <c>algorithm</c> named as SSPI writes it (<c>MD5</c> or
     /// <c>MD5-sess</c>); <see langword="null" /> when SSPI refuses it.
     /// </returns>
-    internal static DigestChallenge? Read(string challenge, int index) =>
-        ReadElements(challenge, index) is { } pairs ? Build(pairs, ReadCurlRealm(challenge, index)) : null;
+    internal static DigestChallenge? Read(string challenge, int index, out SspiRefusal? refusal)
+    {
+        if (ReadElements(challenge, index) is { } pairs)
+        {
+            return Build(pairs, ReadCurlRealm(challenge, index), out refusal);
+        }
 
-    private static DigestChallenge? Build(List<KeyValuePair<string, string>> pairs, string? realm)
+        refusal = SspiRefusal.IllegalMessage;
+        return null;
+    }
+
+    private static DigestChallenge? Build(List<KeyValuePair<string, string>> pairs, string? realm, out SspiRefusal? refusal)
     {
         string[] nonces = ValuesOf(pairs, "nonce");
         string? algorithmName = LastValueOf(pairs, "algorithm");
         DigestAlgorithm? algorithm = algorithmName is null ? DigestAlgorithm.Md5 : DigestAlgorithm.Find(algorithmName);
         string? qopList = LastValueOf(pairs, "qop");
         string? qop = qopList is null ? null : DigestChallengeParameters.ReadQop(qopList);
-        return IsRefused(nonces.Length, algorithm, qopList, qop)
+        return IsRefused(nonces.Length, algorithm, qopList, qop, out refusal)
             ? null
             : new DigestChallenge(
                 realm,
@@ -62,8 +71,12 @@ internal static class DigestSspiChallenge
         ValuesOf(pairs, key).LastOrDefault();
 
     // Not exactly one nonce, an algorithm SSPI does not answer, or a qop it refuses.
-    private static bool IsRefused(int nonceCount, [NotNullWhen(false)] DigestAlgorithm? algorithm, string? qopList, string? qop) =>
-        nonceCount != 1 || algorithm is not { IsAnsweredBySspi: true } || IsQopRefused(qopList, qop);
+    private static bool IsRefused(int nonceCount, [NotNullWhen(false)] DigestAlgorithm? algorithm, string? qopList, string? qop, out SspiRefusal? refusal)
+    {
+        var isUnsupported = algorithm is not { IsAnsweredBySspi: true } || IsQopRefused(qopList, qop);
+        refusal = nonceCount != 1 ? SspiRefusal.InvalidToken : isUnsupported ? SspiRefusal.UnsupportedProtection : null;
+        return algorithm is null || refusal is not null;
+    }
 
     // A qop list without auth; MD5-sess without a qop is answered (BL-5037).
     private static bool IsQopRefused(string? qopList, string? qop) =>
