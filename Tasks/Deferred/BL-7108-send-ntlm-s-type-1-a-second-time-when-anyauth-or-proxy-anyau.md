@@ -35,7 +35,12 @@ Curl gives up on the bare `NTLM` to the first Type 1: `NtlmHttpAuthenticator.Cre
 
 ## Notes
 
+- 2026-12-23 (lane 7): the behaviour asked for cannot happen in Curl, so no code changed. ADR-1641 (BL-6742) made `--anyauth` and `--proxy-anyauth` never pick NTLM, as curl 8.24.0 has none; the measurement above is from curl 8.22.0. Pinned by `CurlCompositionNtlmTests.RunAsync_AnyauthOfferedOnlyNtlmWithTheExtensionOn_SendsNoNtlmAnswer`, `..._ProxyAnyauthOfferedOnlyNtlmWithTheExtensionOn_SendsNoNtlmAnswer` and the two `...AsCurl824Does` tests (passing).
+- Measured with `Record-CurlExchange.ps1`, every request answered with a bare `NTLM`: the official curl 8.24.0 build and the built Curl agree on `%{exitcode} %{response_code} %{num_connects} %{size_header} %{size_request}` for `--anyauth` at the origin (0 401 1 61 79), `--proxy-anyauth` at a forward proxy (0 407 1 63 119, and 0 407 1 82 119 with `Connection: close`) and at a CONNECT proxy (7 000 1 63 0).
+- `--ntlm` with the extension already sends Type 1 twice then gives up, as Git for Windows curl 8.21.0 does.
+
 ## Log
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: b4feac2f 237859ae c271975f efc6e1b7.
+- 2026-12-23: Doing -> Deferred. Obsolete: ADR-1641 made --anyauth and --proxy-anyauth never pick NTLM, and Curl matches curl 8.24.0 on every case

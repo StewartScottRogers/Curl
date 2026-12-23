@@ -30,3 +30,4 @@ Found by BL-7108. Measured with Git for Windows curl 8.21.0 (Schannel; the offic
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Deferred. Obsolete: ADR-1641 means --proxy-anyauth never picks NTLM; Curl matches curl 8.24.0 on this case (0 407 1 82 119)
