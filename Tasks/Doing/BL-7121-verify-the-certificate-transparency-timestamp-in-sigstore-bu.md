@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/SigstoreVerification.cs, Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/SigstoreTrustedRoot.cs]
+touches: [Extended/Features/Sigstore, Extended/Features/CertificateTransparency, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/CertificateTransparency]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,12 +22,16 @@ Found in BL-7081. Measured: sigstore-conformance (commit c1624868) `test/assets/
 
 ## Acceptance criteria
 
-- [ ] Tests refuse `invalid-ct-key_fail`, a certificate without an SCT, and one whose SCT is by an unknown log, and accept `bundle-with-sct-with-extensions` and the genuine bundles in `Samples`.
-- [ ] The option help and `--ai-help` state what is checked.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Tests refuse `invalid-ct-key_fail`, a certificate without an SCT, and one whose SCT is by an unknown log, and accept `bundle-with-sct-with-extensions` and the genuine bundles in `Samples`.
+- [x] The option help and `--ai-help` state what is checked.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Done in session lane 4 (ADR-1770). Cause: `SigstoreTrustedRoot` never read `ctlogs`, so no signed certificate timestamp (SCT) was looked at. The SCT code of `--require-sct` moved to `Curl.Extension.Abstractions` (`CertificateTransparency/`), because extensions may not reference each other, and both use it now. A certificate without an SCT by a trusted log fails with exit 60; it passes only when the trusted root lists no certificate transparency log and it carries none. With `--sigstore-root` alone the keys of the public instance's two logs, built in, apply.
+
+Measured with sigstore-conformance c1624868: 76 of its 80 bundles are judged right (75 before); the other four are BL-7125 and BL-7122. Seen failing first: 7 tests with the check switched off. The fast tests of Sigstore (290), CertificateTransparency (28), Abstractions (262), Conformance.Extended, Composition and Console pass on Windows; the solution-wide build and tests were not run here. Two missing final newlines left by BL-6413 in `Curl.Extension.Abstractions` are fixed too, for the format check.
 
 ## Log
 
