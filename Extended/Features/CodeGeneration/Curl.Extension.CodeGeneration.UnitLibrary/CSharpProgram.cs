@@ -9,7 +9,8 @@ namespace Curl.Extension.CodeGeneration;
 /// (<c>AllowAutoRedirect</c>, <c>MaxAutomaticRedirections</c>, <c>AutomaticDecompression</c>); each request is an
 /// <c>HttpRequestMessage</c> whose fields go on <c>request.Headers</c>, or on <c>request.Content.Headers</c> for the
 /// content fields <c>HttpContentHeaders</c> holds, with <c>TryAddWithoutValidation</c> so each is sent as given; the
-/// body is a <c>ByteArrayContent</c> of curl's exact bytes, and the response body is copied to standard output.
+/// body is a <c>ByteArrayContent</c> of curl's exact bytes, and the response body is copied to standard output. When
+/// any request's body could not be written (<see cref="GeneratedRequest.Refusal" />), the program only throws.
 /// </summary>
 internal static class CSharpProgram
 {
@@ -35,6 +36,11 @@ internal static class CSharpProgram
         var text = new StringBuilder();
         text.Append("// Written by curl --csharp: the requests this command line sends, with HttpClient.\n")
             .Append("using System.Net;\nusing System.Text;\n\n");
+        if (requests.Select(request => request.Refusal).FirstOrDefault(refusal => refusal is not null) is { } refusal)
+        {
+            return text.Append("throw new NotSupportedException(").Append(Literal(refusal)).Append(");\n").ToString();
+        }
+
         AppendHandler(text, requests[0]);
         text.Append("using var client = new HttpClient(handler);\n")
             .Append("using var output = Console.OpenStandardOutput();\n");
@@ -87,7 +93,13 @@ internal static class CSharpProgram
 
     private static void AppendRequest(StringBuilder text, GeneratedRequest request)
     {
-        text.Append("\nusing (var request = new HttpRequestMessage(new HttpMethod(").Append(Literal(request.Method)).Append("), ").Append(Literal(request.Url)).Append("))\n{\n");
+        text.Append('\n');
+        foreach (var omission in request.Omissions)
+        {
+            text.Append("// Left out: ").Append(omission).Append('\n');
+        }
+
+        text.Append("using (var request = new HttpRequestMessage(new HttpMethod(").Append(Literal(request.Method)).Append("), ").Append(Literal(request.Url)).Append("))\n{\n");
         foreach (var header in request.RequestHeaders)
         {
             text.Append("    request.Headers.TryAddWithoutValidation(").Append(Literal(header.Key)).Append(", ").Append(Literal(header.Value)).Append(");\n");
