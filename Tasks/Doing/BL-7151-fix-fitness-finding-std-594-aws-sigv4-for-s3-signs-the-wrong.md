@@ -39,13 +39,15 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-594's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-594's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit edff4e7851. Cause: the S3 branch of `AwsSigV4UriEncoding.CanonicalPath` returned the path unchanged. It now encodes all but unreserved bytes and `/`, keeping existing `%XX`; the unit1979 port now has curl 8.24.0's rows. Signatures match curl 8.24.0 recordings, and the built curl stored and fetched all ten keys on a local MinIO. Real AWS not tried.
 
 ## Log
 
