@@ -52,14 +52,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-559's acceptance check holds on the platforms it names.
-- [ ] STD-560's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-559's acceptance check holds on the platforms it names.
+- [x] STD-560's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-23 (session lane 1): fixed. Cause: a followed target's effective URL only had spaces and host escapes rewritten, and a non-ASCII `xn--` label passed the hyphen rule. The rebuilding moved to `Curl.Core`'s `EffectiveUrlText`; escapes in a followed target are upper-cased (so the request carries them too, as curl 8.24.0's does). All re-measured against curl 8.24.0 (Windows) and matched with the built curl.
+- Seen, not changed: curl 8.24.0 also upper-cases path escapes of a URL given on the command line (filed as its own task).
 
 ## Log
 

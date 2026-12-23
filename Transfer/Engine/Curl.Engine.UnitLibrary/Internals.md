@@ -187,7 +187,7 @@ derives from it and adds the tool's part. curl's easy error text comes in throug
 `easyErrorText` (`CurlEasyErrorText.Of` in production, which lives in `Hosts/Libcurl/Libcurl/Misc/ErrorText` and which `Curl.Console` passes in), so
 the setup steps and the numbering are instance members and `ResolveSshOptions` is static;
 `HstsCacheFile` and `UrlEffective` (`%{url_effective}`,
-which the HSTS switch line prints) moved with it. `TransferPerformerTests` and `UrlEffectiveTests`
+which the HSTS switch line prints; it rebuilds through `Curl.Core`'s `EffectiveUrlText`) moved with it. `TransferPerformerTests` and `UrlEffectiveTests`
 are in `Curl.Engine.UnitTests`; the setup tests use their own `ReadRecordingFileSystem` fake, as
 `Curl.Console.UnitTests`' `InMemoryFileSystem` uses tool-side types.
 
