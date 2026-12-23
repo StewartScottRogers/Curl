@@ -37,3 +37,4 @@ Only read, not measured: `--dane` with `--wireguard` takes the same path; `--dns
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: c9901cbb ae49db23 444116a5 c271975f.
