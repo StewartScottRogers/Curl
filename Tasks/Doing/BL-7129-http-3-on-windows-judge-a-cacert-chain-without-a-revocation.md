@@ -38,7 +38,7 @@ ADR-0144 records the older wording.
 
 ## Notes
 
-- 2026-12-23 (session lane 2, ADR-1781). Cause: `QuicDialer` judged the certificate by the platform's TCP build, so Windows checked revocation
+- 2026-12-23 (session lane 2, commit 12c557c9e9, ADR-1781). Cause: `QuicDialer` judged the certificate by the platform's TCP build, so Windows checked revocation
   over QUIC. With `--cacert` or `-k` it now judges as the OpenSSL build does on every platform; `--crlfile` still refuses a revoked one.
 - curl 8.24.0 (Windows LibreSSL, Linux OpenSSL 4.1.1) accepts under `--cacert` a certificate its issuer revoked, never fetching the list.
   Without `--cacert` curl was not measured on a revoked certificate, so the Windows stores still refuse one there.
