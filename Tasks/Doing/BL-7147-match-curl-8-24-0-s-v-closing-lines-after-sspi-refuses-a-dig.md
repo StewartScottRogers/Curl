@@ -32,7 +32,7 @@ Read, not measured: the FTP, IMAP, POP3, RTSP and SMTP left-intact lines do not 
 
 ## Notes
 
-Commit 1e69cfc253 (`fix(http): BL-7147 ...`). Both halves reproduced against the official curl
+Commit 77cb987a40 (`fix(http): BL-7147 ...`). Both halves reproduced against the official curl
 8.24.0 Windows build, then measured again for FTP, IMAP, POP3, RTSP and SMTP with a `::1` listener: all write `[::1]`.
 
 - Cause: SSPI's refusal of a forward proxy's 407 failed the response itself, and the refusal of either left
