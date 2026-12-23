@@ -29,7 +29,7 @@ Reported by the lane that fixed BL-6994 (ADR-1689): URLs in HAR files are redact
 
 ## Notes
 
-Decided (ADR-1747): cookie and credential-named header values and credential fields of a form postData are written as REDACTED; other bodies, every response body included, are kept, and the option help and --ai-help extensions say so. No opt-out option. Har unit tests 60 passed 1 skipped, Protocol.Abstractions 2127 passed 14 skipped, Extension.Composition 90 passed, Conformance.Extended 1749 passed 1 skipped; both libraries 0 failing members.
+Done in a8da47960d. Decided (ADR-1747): cookie and credential-named header values and credential fields of a form postData are written as REDACTED; other bodies, every response body included, are kept, and the option help and --ai-help extensions say so. No opt-out option. Har unit tests 60 passed 1 skipped, Protocol.Abstractions 2127 passed 14 skipped, Extension.Composition 90 passed, Conformance.Extended 1749 passed 1 skipped; both libraries 0 failing members.
 
 ## Log
 
