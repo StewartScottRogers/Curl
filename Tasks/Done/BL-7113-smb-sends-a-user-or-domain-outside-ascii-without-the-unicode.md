@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbSessionSetupRequest.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7113 — smb sends a user or domain outside ASCII without the Unicode flag
 
@@ -32,3 +32,4 @@ Done by session lane 7 (ADR-1768). The session setup is flagged Unicode, declare
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: eff49d31.
+- 2026-12-23: Doing -> Done. CI run 51272434169 passed on Windows, Linux and quality; macOS tests are skipped

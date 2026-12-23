@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicHandshakeFailure.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7119 — Match curl's exit code when --connect-timeout ends an HTTP/3-only dial to a closed port on Windows
 
@@ -57,3 +57,4 @@ A server that never answers and a rejected certificate also differ in text; thos
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 12362ca3 74ab4133 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51272434169 passed on Windows, Linux and quality; macOS tests are skipped

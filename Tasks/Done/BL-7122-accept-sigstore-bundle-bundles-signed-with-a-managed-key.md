@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Sigstore, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionOptionCatalogue.cs, Hosts/Mcp/Curl.Mcp.UnitLibrary/McpExtensionOptionPathTable.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7122 — Accept --sigstore-bundle bundles signed with a managed key
 
@@ -25,7 +25,7 @@ Found in BL-7081. Measured: the valid sigstore-conformance (commit c1624868) bun
 - [x] Tests accept the three valid bundles with their `key.pub` and refuse `managed-key-wrong-key_fail`, `managed-key-no-key_fail` and `managed-key-timestamp-payload-mismatch_fail`.
 - [x] The option help and `--ai-help` state what is checked.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -41,3 +41,4 @@ Two `using` lines of `McpTransferOptions.cs`, out of order since BL-6611, are pu
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: b912a2e6 3e40fe86 c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51272434169 passed on Windows, Linux and quality; macOS tests are skipped
