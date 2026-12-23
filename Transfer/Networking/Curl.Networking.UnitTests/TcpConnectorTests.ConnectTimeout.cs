@@ -147,7 +147,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timeout after 2000 ms", result.ErrorMessage);
+        Assert.AreEqual("Proxy CONNECT aborted due to timeout", result.ErrorMessage);
         Assert.IsTrue(connection.IsDisposed);
     }
 

@@ -109,7 +109,7 @@ internal static class HttpProxyTunnel
     // Appends "name: value" unless value is null or a --proxy-header value names the header.
     private static void AppendUnlessNamed(StringBuilder request, HttpProxyTunnelHeader[] proxyHeaders, string name, string? value)
     {
-        if (value is not null && !proxyHeaders.Any(header => header.Names(name)))
+        if (value is { Length: > 0 } && !proxyHeaders.Any(header => header.Names(name)))
         {
             request.Append(CultureInfo.InvariantCulture, $"{name}: {value}\r\n");
         }
@@ -424,6 +424,7 @@ internal static class HttpProxyTunnel
         {
             ProxyAuthenticate = proxyAuthenticate,
             ContentLength = framing.ContentLength,
+            HasBodyLength = framing.HasBodyLength,
             IsChunked = framing.IsChunked,
             LeavesConnectionReusable = reusable & framing.EndsWithoutClosing,
             Head = header.ToArray(),

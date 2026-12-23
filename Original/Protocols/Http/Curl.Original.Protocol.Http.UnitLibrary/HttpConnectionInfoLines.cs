@@ -227,11 +227,14 @@ internal static class HttpConnectionInfoLines
     /// Formats the line for a connection left open for another transfer.
     /// </summary>
     /// <param name="connectionNumber">curl's number for the connection.</param>
-    /// <param name="host">The host the connection was opened to.</param>
+    /// <param name="host">The host the connection was opened to; an IPv6 address is written in brackets.</param>
     /// <param name="port">The port the connection was opened to.</param>
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:18231 left intact</c>.</returns>
-    internal static string LeftIntact(long connectionNumber, string host, int port) =>
-        string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {host}:{port} left intact");
+    internal static string LeftIntact(long connectionNumber, string host, int port)
+    {
+        var shown = host.Contains(':') && !host.StartsWith('[') ? $"[{host}]" : host;
+        return string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {shown}:{port} left intact");
+    }
 
     /// <summary>
     /// Formats the line for a connection closed because its response did not let it persist.

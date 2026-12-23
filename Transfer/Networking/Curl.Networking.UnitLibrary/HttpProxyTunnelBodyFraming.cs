@@ -10,11 +10,18 @@ namespace Curl.Networking;
 internal sealed class HttpProxyTunnelBodyFraming
 {
     private bool _hasTransferEncoding;
+    private bool _hasContentLength;
 
     /// <summary>
     /// Gets the body's length from the <c>Content-Length</c> read before any <c>Transfer-Encoding</c>, else 0.
     /// </summary>
     public long ContentLength { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the reply says where its body ends: a <c>Content-Length</c>,
+    /// of 0 too, or a chunked <c>Transfer-Encoding</c>.
+    /// </summary>
+    public bool HasBodyLength => IsChunked || _hasContentLength;
 
     /// <summary>
     /// Gets a value indicating whether the latest <c>Transfer-Encoding</c> names <c>chunked</c>.
@@ -45,6 +52,7 @@ internal sealed class HttpProxyTunnelBodyFraming
         }
 
         ContentLength = length;
+        _hasContentLength = true;
         return true;
     }
 
@@ -64,6 +72,7 @@ internal sealed class HttpProxyTunnelBodyFraming
 
         _hasTransferEncoding = true;
         ContentLength = 0;
+        _hasContentLength = false;
         IsChunked = HttpProxyTunnel.HasToken(value, "chunked");
     }
 }

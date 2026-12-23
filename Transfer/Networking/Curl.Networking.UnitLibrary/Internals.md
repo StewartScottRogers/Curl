@@ -305,7 +305,7 @@ comes from `HttpProxyTunnelOptions.ProxyAuthenticator` (`PreemptiveBasicProxyAut
 when none is given) for `ProxyAuthSchemes`: asked first with no challenge, and after a `407` to a
 CONNECT that sent none with its `Proxy-Authenticate` values, the answer sent on the same
 connection after the `Content-Length` body unless the reply closes it or is chunked, else on a
-newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). A `407` nothing answers is given up on at once, its body unread, when it draws curl's `authproblem`
+newly dialled one; a `Content-Length` body cut short on the same connection is exit 56 `Proxy CONNECT aborted`, and an empty answer sends the CONNECT once more with no `Proxy-Authorization` (ADR-1793). A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). A `407` nothing answers is given up on at once, its body unread, when it draws curl's `authproblem`
 (`DrawsAuthenticationProblem`: Basic or Digest sent and offered again, or NTLM sent and a bare `NTLM` offered); the body of any other is read first,
 so one that keeps arriving ends with the timeout's exit 28 and a cut or malformed one is exit 56 (`GiveUpOnUnanswered407Async`, ADR-1718, BL-7003). Per BL-863 each
 CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `ConnectTunnelVerboseLines`:
@@ -315,13 +315,13 @@ CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `Conne
 problem, ignoring.` after a `407`'s `Proxy-Authenticate` line refusing a sent Basic or Digest value,
 and `Connect me again please` before a redial. Per ADR-0342 (BL-964) a `2xx` reply is followed by
 `CONNECT phase completed for HTTP proxy` and `CONNECT tunnel established, response <code>` (curl 8.24.0 writes no `allocate connect buffer` line in
-either build, BL-6907). Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
+either build, BL-6907). `--connect-timeout` passing while a CONNECT reply is awaited is `Proxy CONNECT aborted due to timeout`, and during a SOCKS handshake `Connection timed out after N milliseconds` (ADR-1793). Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
 `Socks5Hostname`) `SocksProxyTunnel` runs curl 8.21.0's handshake, measured byte for byte
 (BL-213): `Socks4Handshake` resolves the target locally and sends its first IPv4 address,
 SOCKS4a sends the host as written; `Socks5Handshake` offers no authentication and GSSAPI (and
 user name and password with a credential), resolves locally for SOCKS5 and sends the name for
 SOCKS5h. Every read takes exactly the reply's bytes, so the tunnel's bytes stay on the
-connection. A refused or cut-short handshake is exit 97 with curl's message. ADR-0084 records
+connection, except that SOCKS5's CONNECT reply is read ten bytes first, as curl reads it, and one cut short or unreadable is followed by `cannot complete SOCKS5 connection to <host>. (0)` (ADR-1793). A refused or cut-short handshake is exit 97 with curl's message. ADR-0084 records
 these choices (first address, literals, UTF-8, disposal). Per ADR-0276 (BL-615) `TcpConnector`
 takes optional `Socks5AuthenticationOptions` (`--socks5-basic`, `--socks5-gssapi`, and the
 GSS-API service, NEC mode, delegation and `ISecurityContextFactory`): the greeting offers only

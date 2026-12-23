@@ -55,6 +55,8 @@ public sealed partial class TcpConnector
                 carrying.Data[ConnectResult.TcpConnectedOnCancellationKey] = carried;
             }
 
+            carrying.Data[AwaitingConnectReplyKey] = canceled.Data[AwaitingConnectReplyKey];
+
             throw carrying;
         }
     }

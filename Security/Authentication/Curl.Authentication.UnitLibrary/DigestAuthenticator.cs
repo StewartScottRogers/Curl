@@ -86,14 +86,22 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
     // The Schannel build's answer: the user name's domain, when it has one, is the realm.
     private string? CreateSspiAnswer(IReadOnlyList<string> challenges, NetworkCredential credential, HttpAuthRequest request)
     {
-        if (!DigestChallenge.TryReadFirst(challenges, DigestSspiChallenge.Read, out DigestChallenge? challenge))
+        SspiRefusal? refusal = null;
+        if (!DigestChallenge.TryReadFirst(challenges, (header, index) => DigestSspiChallenge.Read(header, index, out refusal), out DigestChallenge? challenge))
         {
             return null;
         }
 
         return challenge is null
-            ? throw Refuse(CurlExitCode.AuthError, NtlmHttpAuthenticator.AuthErrorMessage)
+            ? throw RefuseAsSspi(refusal!, request)
             : CreateSspiAnswer(challenge, credential, request);
+    }
+
+    // curl's Schannel build writes SSPI's status as a -v line before it gives up (measured with curl 8.24.0, STD-563).
+    private HttpAuthenticationFailedException RefuseAsSspi(SspiRefusal refusal, HttpAuthRequest request)
+    {
+        request.Events.ReportInfo(refusal.VerboseLine);
+        return Refuse(CurlExitCode.AuthError, NtlmHttpAuthenticator.AuthErrorMessage);
     }
 
     // SSPI refuses an empty user name with a password (exit 67) and one with a control character (exit 94).
@@ -106,7 +114,7 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
         }
 
         return user.AsSpan().IndexOfAnyInRange('\0', '\u001f') >= 0
-            ? throw Refuse(CurlExitCode.AuthError, NtlmHttpAuthenticator.AuthErrorMessage)
+            ? throw RefuseAsSspi(SspiRefusal.InvalidToken, request)
             : CreateFirstAnswer(challenge, user, domain is null ? challenge.Realm : ToByteString(domain), credential, request);
     }
 
