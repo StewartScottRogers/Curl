@@ -47,7 +47,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
-Fixed in 4aabb95faf (see git log; the id may change on rebase). Cause: McpEventStreamReader held each event-stream line to the response head's 65,536 bytes; the limit is gone there, as an application/json reply and stdio already had none. Response head and chunk-size lines keep it. McpClient unit tests 260 passed, Curl.Conformance.Extended.UnitTests 1749 passed 1 skipped; library inside the four gates. 66,000 and 1,000,000 characters are pinned by handler tests over a recorded connection, not run against the reference MCP server. No ADR.
+Fixed in 017a496e6c. Cause: McpEventStreamReader held each event-stream line to the response head's 65,536 bytes; the limit is gone there, as an application/json reply and stdio already had none. Response head and chunk-size lines keep it. McpClient unit tests 260 passed, Curl.Conformance.Extended.UnitTests 1749 passed 1 skipped; library inside the four gates. 66,000 and 1,000,000 characters are pinned by handler tests over a recorded connection, not run against the reference MCP server. No ADR.
 
 ## Log
 

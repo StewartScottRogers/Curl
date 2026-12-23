@@ -32,3 +32,4 @@ Reported by the lane that fixed BL-6994 (ADR-1689): URLs in HAR files are redact
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: fcfaba42 e632e97a c271975f efc6e1b7.
