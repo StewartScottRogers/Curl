@@ -39,13 +39,21 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-268's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-268's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Fixed in `33150f399d`. Cause: `CurlComposition` lent transfer hooks curl's own connector, not the one the connection hook had replaced. They now get the tunnel's connector (ADR-1815), in `Curl.Console` and in the engine behind `Curl.Api`. `--named-pipe` and `--vm-socket` reach one endpoint only, so extension requests keep curl's connector there.
+- Also found and fixed: FTP's passive data connection went directly under `--ssh-jump`.
+- Measured end to end on Windows and Linux: with `--ssh-jump`, OAuth2 and OpenTelemetry requests and FTP data show as jump host channels, and their servers see no direct connection. With `--wireguard` and a token endpoint outside `AllowedIPs`, exit 7 and nothing reaches it. preview.30 sent all of these directly on Windows. On Windows also `--masque` with OAuth2: exit 7, nothing sent.
+- Not measured: Privacy Pass, which uses the same lent connector (unit test for the connector, Privacy Pass itself only read), `--otel-endpoint` with `--wireguard`, and a live WireGuard peer.
+- Other paths measured on Windows, all the same in preview.30: `--dane` sends its lookup past the tunnel and `--dns-over-tls` is ignored (BL-7238); an `https://` proxy is checked with the origin's TLS options (BL-7239); FTP active mode offers a local listener (BL-7240). `--dns-over-quic` and `--odoh` were only read (BL-7238).
+- Tests passed on Windows: Http 3391, Networking 6605, Engine 3648, Console 3929, Api 1147, Masque 144, SshJump 63, WireGuard 341, NamedPipe 46, VirtualMachineSocket 55, EncryptedDns 149, Extension.Abstractions 269, Protocol.Abstractions 2162, Composition 90, Conformance.Extended 1751. They ran before the last rebase, which brought in f083535c2b (BL-7223, other Networking files); not repeated after it.
+- Gates, measured one rebase earlier: no changed member fails one. The members still listed for Http, Engine, Console and Protocol.Abstractions are not from this change, and this run left out other test projects that may cover them.
 
 ## Log
 

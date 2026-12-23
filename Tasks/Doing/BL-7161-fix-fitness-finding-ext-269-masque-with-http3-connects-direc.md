@@ -39,13 +39,21 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-269's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-269's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Fixed in `5dbd98cf36`. Cause: `MasqueConnectionHook` left curl's TCP connector in place, so the `--http3` race, and any transfer without HTTP/3, reached the target directly. `--masque` now opens no TCP connection (ADR-1813), and the proxy's refusal is what curl reports.
+- Measured end to end on Windows (built binary) and Linux (self-contained x64 build in WSL) against loopback servers; preview.30 gave 200 directly on Windows. A 407, a proxy that waits 2 seconds, `--http3-only`, no listener, no `--http3`, and `-x` beside `--masque` all exit 7, and the target logs no connection. On Windows also `--next` after a direct group: that connection is not reused.
+- By unit test: the race in both orders, the refusal before a socket or lookup, and that a pooled connection of another group is not reused.
+- Only read: redirects to `http://` and retries use the same connector. The MASQUE proxy itself is dialled as before.
+- Not measured: a transfer through a MASQUE proxy that accepts, with this build; the Masque unit tests cover it.
+- Tests passed on Windows: Http 3391, Networking 6605, Engine 3648, Console 3929, Api 1147, Masque 144, SshJump 63, WireGuard 341, NamedPipe 46, VirtualMachineSocket 55, EncryptedDns 149, Extension.Abstractions 269, Protocol.Abstractions 2162, Composition 90, Conformance.Extended 1751. They ran before the last rebase, which brought in f083535c2b (BL-7223, other Networking files); not repeated after it.
+- Gates, measured one rebase earlier: no changed member fails one. The members still listed for Http, Engine, Console and Protocol.Abstractions are not from this change, and this run left out other test projects that may cover them.
 
 ## Log
 
