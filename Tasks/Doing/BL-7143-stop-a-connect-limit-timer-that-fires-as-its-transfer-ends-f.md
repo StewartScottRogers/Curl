@@ -32,9 +32,9 @@ so the lane fixes them in the same commit and this task's `touches` leaves them 
 
 ## Acceptance criteria
 
-- [ ] In all six types above, a timer callback that runs during or after `Dispose` cancels nothing and throws nothing, and a callback before it still cancels.
-- [ ] A unit test for each, in its library's own test project, fires the callback after `Dispose` through a fake `TimeProvider` (no sleeping) and failed before the fix.
-- [ ] Every other `CreateTimer` callback in production code was read for the same fault; the result is in Notes, and any other faulty one is fixed or filed.
+- [x] In all six types above, a timer callback that runs during or after `Dispose` cancels nothing and throws nothing, and a callback before it still cancels.
+- [x] A unit test for each, in its library's own test project, fires the callback after `Dispose` through a fake `TimeProvider` (no sleeping) and failed before the fix.
+- [x] Every other `CreateTimer` callback in production code was read for the same fault; the result is in Notes, and any other faulty one is fixed or filed.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
@@ -53,6 +53,8 @@ Every other production `CreateTimer` callback was read: `MaxTimeWatchdog`, `LowS
 `TransferProgressRecorder` checks `finished`; `ParallelProgressMeter.DrawIfDue` and its `WriteGate` touch nothing
 disposed; the WireGuard `TcpConnection` and `WireGuardPacketTunnel` callbacks start tasks whose exceptions stay in the
 task. None can end the process.
+
+2026-12-23 (coordinator): read the diff of 5233fd61b0 and ticked the first three criteria on the evidence above.
 
 ## Log
 
