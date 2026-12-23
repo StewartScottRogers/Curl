@@ -11,7 +11,7 @@
          native symbol file exists beside it and carries the binary's identifier: Windows PDB GUID and age,
          Linux GNU build-id of the .dbg, macOS UUID of the .dSYM;
       3. disassembles a known Curl method out of the binary with the platform's own tool, using the symbol
-         file to find it: dumpbin /disasm on Windows (it reads the PDB), objdump -d on Linux and otool -tV on
+         file to find it: dumpbin /disasm on Windows (it reads the PDB), objdump -d on Linux and on
          macOS (the address and size come from the .dbg or the .dSYM symbol table). It fails when the method
          has no symbol or no instructions.
       4. reports, as information only, whether the symbols carry source line records for a Curl source file
