@@ -192,13 +192,12 @@ public sealed class FtpProtocolHandlerHeaderEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_AuthAccepted_ReportsTheHandshakeAndTheConnectionOpenedAgainBeforeUser()
+    public async Task ExecuteAsync_AuthAccepted_ReportsTheHandshakeAndOneHeldConnectionOpened()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("test", "ExecuteAsync_AuthAccepted_ReportsTheHandshakeAndTheConnectionOpenedAgainBeforeUser");
+        diagnostics.Arrange("test", "ExecuteAsync_AuthAccepted_ReportsTheHandshakeAndOneHeldConnectionOpened");
 
-        // curl 8.21.0 -k -v --ssl-reqd: between "< 234 AUTH accepted" and USER it writes the TLS
-        // lines and the connect's "Established connection" line again (measured, BL-1084).
+        // curl 8.24.0 -k -v --ssl-reqd writes the "Established connection" line once, after the login (BL-7052).
         var events = new RecordingTransferEvents();
         var securedControl = new ScriptedConnection(Encoding.Latin1.GetBytes("331 Password required\r\n230 Logged in\r\n"));
         var connector = new OpenedReportingConnector(ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes(Greeting + "234 AUTH accepted\r\n"))));
@@ -216,8 +215,7 @@ public sealed class FtpProtocolHandlerHeaderEventTests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.AreSame(events, tls.HandshakeEvents.Single());
-        Assert.HasCount(2, events.ConnectionsOpened);
-        Assert.AreSame(events.ConnectionsOpened[0], events.ConnectionsOpened[1]);
+        Assert.IsTrue(events.ConnectionsOpened.Single().IsInfoLineHeld);
     }
 
     [TestMethod]

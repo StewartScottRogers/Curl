@@ -37,10 +37,14 @@ command is sent, as curl 8.22.0 does (BL-2162). TLS: `ftps://` is TLS from the f
 (ADR-0102 and its BL-437 addendum); a refused `PROT P` is exit 64 with no `QUIT` on `ftps://` and under `--ssl-reqd`, and goes on in plaintext only under `--ssl` on `ftp://`, as curl 8.23.0 does (upstream test1790, BL-6259); under `--ftp-ssl-ccc` `CCC` follows `PROT`, a 5xx keeps
 TLS, and any other reply clears it through `IConnection.ClearTlsAsync` (plain text after it on
 the OpenSSL build, exit 81 with no `QUIT` on the Schannel build, ADR-0280, BL-636). Time limits (BL-512): the handler reports
-`ReportTransferStarted` once the control connection is up, so the runner's `-m` watchdog
-(ADR-0117) ends any later stall with curl's `Operation timed out` message, and
+`ReportTransferStarted` once the connect phase is over (ADR-1766), so the runner's `-m` watchdog
+(ADR-0117) says `Connection timed out` while it logs in and `Operation timed out` after, and
 `FtpConnectPhaseLimit` holds the greeting, login, `PBSZ`, `PROT` and `PWD` to
-`--connect-timeout` (300 s when not given), as curl holds its states before `DO`. `-v` and
+`--connect-timeout` (300 s when not given): exit 28 with `server response timeout`, or `Connection timed out`
+in the control TLS handshake. The control connection's `Established connection` line is written when the
+connect phase ends, and a `PROT P` data connection's after its handshake (ADR-1766, BL-7052). A download with
+nothing left to fetch under `-r` sends `ABOR` and reads no reply; one of unknown size that ends short of its range
+sends no `ABOR`. A data handshake a transfer never used is cancelled before its connection closes. `-v` and
 `--trace` (BL-930, BL-931): every control command and reply line is reported
 as a header, curl's `* ` lines about the data connection and the transfer as info lines, and
 every data-connection byte as data. `-D` (BL-1131, ADR-0329): the same reply lines
