@@ -31,7 +31,7 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
         ArgumentNullException.ThrowIfNull(context);
         try
         {
-            return await TransferAsync(context).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, destination => TransferAsync(context, destination)).ConfigureAwait(false);
         }
         catch (DnsQueryException failure)
         {
@@ -39,7 +39,7 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
         }
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream destination)
     {
         DnsQueryContext? options = context as DnsQueryContext;
         IDnsQueryTransport transport = DnsQueryTransportSelection.TransportFor(options?.Transport ?? DnsQueryTransportSelection.Udp, services, context);
@@ -54,7 +54,7 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
         RequireQueryId(message, id);
 
         byte[] output = Encoding.UTF8.GetBytes(options?.Json == true ? DnsJsonRenderer.Render(message) + "\n" : DnsTextRenderer.Render(message));
-        await WriteOutputAsync(context, output).ConfigureAwait(false);
+        await WriteOutputAsync(context, output, destination).ConfigureAwait(false);
         return TransferResult.Success(output.Length);
     }
 
@@ -74,11 +74,11 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
     }
 
     /// <summary>Writes the rendered answer; a file that cannot be written ends the transfer with exit 23, as it does for every other protocol (EXT-223).</summary>
-    private static async ValueTask WriteOutputAsync(ITransferContext context, byte[] output)
+    private static async ValueTask WriteOutputAsync(ITransferContext context, byte[] output, Stream destination)
     {
         try
         {
-            await context.Output.WriteAsync(output, context.CancellationToken).ConfigureAwait(false);
+            await destination.WriteAsync(output, context.CancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {

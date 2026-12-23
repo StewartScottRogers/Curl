@@ -266,4 +266,19 @@ public sealed class RedisProtocolHandlerTests
         };
         return await new RedisProtocolHandler(new ScriptedRedisConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
     }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        ScriptedRedisConnection connection = ScriptedRedisConnection.Replaying(HelloReply, "$10\r\n0123456789\r\n");
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("redis://cache/GET/k"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new RedisProtocolHandler(new ScriptedRedisConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

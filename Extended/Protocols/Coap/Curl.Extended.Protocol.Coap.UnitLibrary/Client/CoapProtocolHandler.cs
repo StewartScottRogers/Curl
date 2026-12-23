@@ -51,7 +51,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
 
         try
         {
-            return await TransferAsync(context).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, output)).ConfigureAwait(false);
         }
         catch (CoapException failure)
         {
@@ -81,7 +81,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
             ? TransferResult.Failure(CurlExitCode.Proxy, $"{context.Url.Scheme}:// cannot go through the proxy {proxy.Host}:{proxy.Port}: CoAP runs over UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP, a SOCKS5 proxy's UDP ASSOCIATE or --masque; give an HTTP or SOCKS5 proxy, --masque, or --noproxy to connect directly")
             : null;
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream output)
     {
         IDatagramConnector routed = ProxyDatagramRoute.ConnectorFor(context, connector, tunnelConnector);
         if (ProxyRefusal(context, routed) is { } refusal)
@@ -98,7 +98,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         {
             try
             {
-                return await ExchangeOverOpenedAsync(context, open, walk, request).ConfigureAwait(false);
+                return await ExchangeOverOpenedAsync(context, open, walk, request, output).ConfigureAwait(false);
             }
             catch (SocketException refused) when (DatagramAddressWalk.IsPortUnreachable(refused))
             {
@@ -118,7 +118,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         walk.Next() is { } next ? await routed.OpenAsync(next.ToString(), port, cancellationToken).ConfigureAwait(false) : null;
 
     /// <summary>Runs the transfer over the channel <paramref name="open" /> gives, or fails with its exit code; a refused channel is recorded in <paramref name="walk" /> and the refusal rethrown.</summary>
-    private async ValueTask<TransferResult> ExchangeOverOpenedAsync(ITransferContext context, DatagramOpenResult open, DatagramAddressWalk walk, CoapMessage request)
+    private async ValueTask<TransferResult> ExchangeOverOpenedAsync(ITransferContext context, DatagramOpenResult open, DatagramAddressWalk walk, CoapMessage request, Stream output)
     {
         if (open.Channel is not { } transport)
         {
@@ -137,8 +137,8 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
             try
             {
                 return CoapRequest.IsSecure(context.Url)
-                    ? await SecureExchangeAsync(context, transport, request).ConfigureAwait(false)
-                    : await ExchangeAsync(context, transport, request).ConfigureAwait(false);
+                    ? await SecureExchangeAsync(context, transport, request, output).ConfigureAwait(false)
+                    : await ExchangeAsync(context, transport, request, output).ConfigureAwait(false);
             }
             catch (SocketException)
             {
@@ -181,18 +181,18 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     }
 
     /// <summary>Runs the DTLS 1.2 handshake over <paramref name="transport" /> and the exchange over the secured channel (RFC 7252 section 9.1).</summary>
-    private async ValueTask<TransferResult> SecureExchangeAsync(ITransferContext context, IDatagramChannel transport, CoapMessage request)
+    private async ValueTask<TransferResult> SecureExchangeAsync(ITransferContext context, IDatagramChannel transport, CoapMessage request, Stream output)
     {
         DtlsDatagramChannel secured = await DtlsDatagramChannel.OpenAsync(transport, tlsProvider, context.Url.IdnHost, CoapRequest.PortOf(context.Url), context.TimeProvider, context.CancellationToken).ConfigureAwait(false);
         await using (secured.ConfigureAwait(false))
         {
             context.Events.ReportInfo($"SSL connection using DTLSv1.2 / {secured.CipherName}");
-            return await ExchangeAsync(context, secured, request).ConfigureAwait(false);
+            return await ExchangeAsync(context, secured, request, output).ConfigureAwait(false);
         }
     }
 
     /// <summary>Sends <paramref name="request" /> over <paramref name="channel" />, block-wise or as an observation, and writes the response.</summary>
-    private async ValueTask<TransferResult> ExchangeAsync(ITransferContext context, IDatagramChannel channel, CoapMessage request)
+    private async ValueTask<TransferResult> ExchangeAsync(ITransferContext context, IDatagramChannel channel, CoapMessage request, Stream output)
     {
         context.Progress.ReportTransferStarted();
         var exchange = new CoapExchange(channel, context.TimeProvider);
@@ -200,24 +200,24 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         if (context is CoapObserveContext)
         {
             CoapMessage registration = CoapObservation.RegistrationOf(request);
-            return await ObserveAsync(context, channel, registration, exchange.RunAsync(registration, initialTimeout, context.CancellationToken)).ConfigureAwait(false);
+            return await ObserveAsync(context, channel, registration, exchange.RunAsync(registration, initialTimeout, context.CancellationToken), output).ConfigureAwait(false);
         }
 
         CoapMessage response = await new CoapBlockwiseTransfer((message, stop) => exchange.RunAsync(message, initialTimeout, stop))
             .RunAsync(request, context.CancellationToken).ConfigureAwait(false);
-        return await WriteResponseAsync(context, response).ConfigureAwait(false);
+        return await WriteResponseAsync(context, response, output).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Registers an observation (RFC 7641 section 3.1, ADR-1064) and follows its notifications, or writes the
     /// response as a plain GET's when the server answers without an Observe option.
     /// </summary>
-    private static async ValueTask<TransferResult> ObserveAsync(ITransferContext context, IDatagramChannel channel, CoapMessage registration, ValueTask<CoapMessage> exchange)
+    private static async ValueTask<TransferResult> ObserveAsync(ITransferContext context, IDatagramChannel channel, CoapMessage registration, ValueTask<CoapMessage> exchange, Stream output)
     {
         CoapMessage response = await exchange.ConfigureAwait(false);
         return CoapObservation.IsNotification(response)
-            ? await new CoapObservation(channel, context.TimeProvider).FollowAsync(context, registration, response).ConfigureAwait(false)
-            : await WriteResponseAsync(context, response).ConfigureAwait(false);
+            ? await new CoapObservation(channel, context.TimeProvider, output).FollowAsync(context, registration, response).ConfigureAwait(false)
+            : await WriteResponseAsync(context, response, output).ConfigureAwait(false);
     }
 
     private async ValueTask<CoapMessage> RequestOfAsync(ITransferContext context)
@@ -234,13 +234,13 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     }
 
     /// <summary>Writes the response and gives the transfer's result carrying the response code (<c>%{response_code}</c>: class times 100 plus detail, 404 for 4.04, EXT-213).</summary>
-    private static async ValueTask<TransferResult> WriteResponseAsync(ITransferContext context, CoapMessage response)
+    private static async ValueTask<TransferResult> WriteResponseAsync(ITransferContext context, CoapMessage response, Stream output)
     {
-        TransferResult result = await WriteResponseBodyAsync(context, response).ConfigureAwait(false);
+        TransferResult result = await WriteResponseBodyAsync(context, response, output).ConfigureAwait(false);
         return result with { Report = new TransferReport { ResponseCode = (response.Code.Class * 100) + response.Code.Detail, DownloadSize = result.BytesTransferred } };
     }
 
-    private static async ValueTask<TransferResult> WriteResponseBodyAsync(ITransferContext context, CoapMessage response)
+    private static async ValueTask<TransferResult> WriteResponseBodyAsync(ITransferContext context, CoapMessage response, Stream output)
     {
         context.Events.ReportInfo($"CoAP response {response.Code}");
         HttpFailMode fail = response.Code.Class >= 4 ? context.Http?.Fail ?? HttpFailMode.None : HttpFailMode.None;
@@ -250,16 +250,16 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         }
 
         await WriteResponseCodeAsync(context, response).ConfigureAwait(false);
-        await WriteOutputAsync(context, response.Payload).ConfigureAwait(false);
+        await WriteOutputAsync(context, response.Payload, output).ConfigureAwait(false);
         return fail == HttpFailMode.FailWithBody ? ErrorResponseResult(response) : TransferResult.Success(response.Payload.Length);
     }
 
     /// <summary>Writes the payload to the output; a file that cannot be written ends the transfer with exit 23, as it does for every other protocol (EXT-223).</summary>
-    private static async ValueTask WriteOutputAsync(ITransferContext context, byte[] payload)
+    private static async ValueTask WriteOutputAsync(ITransferContext context, byte[] payload, Stream output)
     {
         try
         {
-            await context.Output.WriteAsync(payload, context.CancellationToken).ConfigureAwait(false);
+            await output.WriteAsync(payload, context.CancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {

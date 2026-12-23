@@ -365,4 +365,19 @@ public sealed class SignalRProtocolHandlerTests
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        var connector = new ScriptedConnector(ConnectResult.Connected(Negotiate()), ConnectResult.Connected(Hub("{}", "{\"type\":3,\"invocationId\":\"1\",\"result\":3}")));
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("signalr://example.com/chat"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize, PostData = "{\"target\":\"Add\",\"arguments\":[]}"u8.ToArray() };
+
+        TransferResult result = await new SignalRProtocolHandler(connector, new RepeatingRandomSource(0)).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

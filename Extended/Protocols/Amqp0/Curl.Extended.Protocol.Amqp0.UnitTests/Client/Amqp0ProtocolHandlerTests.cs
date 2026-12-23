@@ -586,4 +586,21 @@ public sealed class Amqp0ProtocolHandlerTests
             return Task.CompletedTask;
         }
     }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        ScriptedAmqp0Connection connection = new(
+            [.. Handshake(0, 0), .. Frame(new Amqp0BasicGetOk(1, false, string.Empty, "q", 0), 1),
+             .. Amqp0Content.ToFrames(1, 60, Amqp0BasicProperties.None, "0123456789"u8.ToArray(), 0).SelectMany(frame => frame.ToBytes()), .. Closes()]);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("amqp://broker//q"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new Amqp0ProtocolHandler(new ScriptedAmqp0Connector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

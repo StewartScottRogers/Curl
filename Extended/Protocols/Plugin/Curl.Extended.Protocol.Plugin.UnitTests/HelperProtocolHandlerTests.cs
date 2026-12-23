@@ -204,4 +204,19 @@ public sealed class HelperProtocolHandlerTests
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
             throw new IOException("Broken pipe");
     }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        ScriptedHelperProcess helper = new("option\nget\n\nok\nhello");
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("demo://host/a"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await HandlerOver(helper).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

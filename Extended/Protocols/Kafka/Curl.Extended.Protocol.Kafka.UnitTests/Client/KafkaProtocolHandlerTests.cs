@@ -355,4 +355,20 @@ public sealed class KafkaProtocolHandlerTests
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
             throw new IOException("full");
     }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        byte[] batch = KafkaTestBytes.Batch(0, 0, 1, KafkaTestBytes.Record(0, "abc"u8.ToArray()));
+        ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.FetchResponse(2, 0, 1, batch));
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("kafka://broker/orders"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize, TimeProvider = new FixedTimeProvider(Now) };
+
+        TransferResult result = await new KafkaProtocolHandler(new ScriptedKafkaConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

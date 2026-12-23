@@ -35,7 +35,7 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
         var callBytesSent = new StrongBox<long>();
         try
         {
-            return TransferResult.Success(await TransferAsync(context, callBytesSent).ConfigureAwait(false));
+            return await WholeResultTransfer.RunAsync(context, async output => TransferResult.Success(await TransferAsync(context, callBytesSent, output).ConfigureAwait(false))).ConfigureAwait(false);
         }
         catch (SignalRConnectException failure)
         {
@@ -93,7 +93,7 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
         return body.ToArray();
     }
 
-    private async Task<long> TransferAsync(ITransferContext context, StrongBox<long> callBytesSent)
+    private async Task<long> TransferAsync(ITransferContext context, StrongBox<long> callBytesSent, Stream output)
     {
         ReadOnlyMemory<byte>? body = await CallBodyAsync(context).ConfigureAwait(false);
         byte[]? callRecord = SignalRCall.RecordFor(body);
@@ -111,7 +111,7 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
         SignalRWebSocketSession session = await SignalRWebSocketUpgrade.UpgradeAsync(
             connection, endpoint.WebSocketUrl, endpoint.AccessToken, randomSource, context.CancellationToken, endpoint.RequestFields);
         context.Progress.ReportTransferStarted();
-        var hub = new SignalRHubSession(session, callRecord, context.Output, context.Progress, timeProvider ?? TimeProvider.System);
+        var hub = new SignalRHubSession(session, callRecord, output, context.Progress, timeProvider ?? TimeProvider.System);
         try
         {
             return await hub.RunAsync(context.CancellationToken);

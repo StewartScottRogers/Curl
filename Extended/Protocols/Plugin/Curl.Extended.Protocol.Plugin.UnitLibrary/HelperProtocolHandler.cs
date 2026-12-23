@@ -23,6 +23,11 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
             return refusal;
         }
 
+        return await WholeResultTransfer.RunAsync(context, output => RunHelperAsync(context, output)).ConfigureAwait(false);
+    }
+
+    private async ValueTask<TransferResult> RunHelperAsync(ITransferContext context, Stream output)
+    {
         string program = programs[context.Url.Scheme.ToLowerInvariant()];
         string helperName = Path.GetFileName(program);
         IHelperProcess helper;
@@ -37,7 +42,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
 
         await using (helper.ConfigureAwait(false))
         {
-            return await ExchangeAsync(new HelperExchange(helper, context, helperName)).ConfigureAwait(false);
+            return await ExchangeAsync(new HelperExchange(helper, context, helperName, output)).ConfigureAwait(false);
         }
     }
 

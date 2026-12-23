@@ -13,7 +13,8 @@ namespace Curl.Extended.Protocol.Nats;
 /// <param name="connection">The connection.</param>
 /// <param name="context">The transfer, for its credentials, output and cancellation.</param>
 /// <param name="newInbox">Gives a fresh reply subject for a request.</param>
-internal sealed class NatsSession(IConnection connection, ITransferContext context, Func<string> newInbox)
+/// <param name="output">Where the messages are written.</param>
+internal sealed class NatsSession(IConnection connection, ITransferContext context, Func<string> newInbox, Stream output)
 {
     /// <summary>The <c>sid</c> of the one subscription a transfer makes.</summary>
     public const string SubscriptionId = "1";
@@ -245,11 +246,11 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     {
         try
         {
-            await context.Output.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
+            await output.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
             if (endsMessage)
             {
                 // Core NATS keeps no message for a later subscriber, so --retry must not empty it from the output (ADR-1692).
-                await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(context.Output, context.CancellationToken).ConfigureAwait(false);
+                await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, context.CancellationToken).ConfigureAwait(false);
             }
         }
         catch (IOException)

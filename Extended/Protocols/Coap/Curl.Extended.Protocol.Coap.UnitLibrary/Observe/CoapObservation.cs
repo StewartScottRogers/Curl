@@ -19,7 +19,8 @@ namespace Curl.Extended.Protocol.Coap.Observe;
 /// </summary>
 /// <param name="channel">The channel the registration went over.</param>
 /// <param name="timeProvider">The clock the arrival times are read from and the Max-Age waits run on.</param>
-internal sealed class CoapObservation(IDatagramChannel channel, TimeProvider timeProvider)
+/// <param name="output">Where each notification is written.</param>
+internal sealed class CoapObservation(IDatagramChannel channel, TimeProvider timeProvider, Stream output)
 {
     /// <summary>How long past the last notification's Max-Age the observation waits before re-registering.</summary>
     public static readonly TimeSpan ReregistrationMargin = TimeSpan.FromSeconds(5);
@@ -251,10 +252,10 @@ internal sealed class CoapObservation(IDatagramChannel channel, TimeProvider tim
             await headerOutput.WriteAsync(Encoding.ASCII.GetBytes($"CoAP/1.0 {notification.Code}\r\n\r\n"), context.CancellationToken).ConfigureAwait(false);
         }
 
-        await context.Output.WriteAsync(notification.Payload, context.CancellationToken).ConfigureAwait(false);
-        await context.Output.WriteAsync(NotificationEnd, context.CancellationToken).ConfigureAwait(false);
+        await output.WriteAsync(notification.Payload, context.CancellationToken).ConfigureAwait(false);
+        await output.WriteAsync(NotificationEnd, context.CancellationToken).ConfigureAwait(false);
         // A new registration answers with the current state only, so --retry must not empty this from the output (ADR-1750).
-        await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(context.Output, context.CancellationToken).ConfigureAwait(false);
+        await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, context.CancellationToken).ConfigureAwait(false);
         written += notification.Payload.Length + NotificationEnd.Length;
         context.Progress.ReportDownloaded(written, null);
     }

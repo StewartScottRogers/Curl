@@ -45,6 +45,11 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
             return TransferResult.Failure(CurlExitCode.FailedInit, NotAToolCall);
         }
 
+        return await WholeResultTransfer.RunAsync(context, output => RunSessionAsync(context, call, output)).ConfigureAwait(false);
+    }
+
+    private async ValueTask<TransferResult> RunSessionAsync(ITransferContext context, McpToolCall? call, Stream output)
+    {
         IMcpSession session;
         try
         {
@@ -58,7 +63,7 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
         context.Progress.ReportTransferStarted();
         await using (session.ConfigureAwait(false))
         {
-            var flow = new McpClientFlow(session, context.Output, context.CancellationToken);
+            var flow = new McpClientFlow(session, output, context.CancellationToken);
             return await TransferAsync(flow, session, call, context.PostData?.Length ?? 0, context.CancellationToken).ConfigureAwait(false);
         }
     }

@@ -12,7 +12,8 @@ namespace Curl.Extended.Protocol.Plugin;
 /// <param name="helper">The running helper.</param>
 /// <param name="context">The transfer.</param>
 /// <param name="helperName">The helper program's file name, for messages.</param>
-internal sealed class HelperExchange(IHelperProcess helper, ITransferContext context, string helperName)
+/// <param name="output">Where the body is written.</param>
+internal sealed class HelperExchange(IHelperProcess helper, ITransferContext context, string helperName, Stream output)
 {
     /// <summary>The longest line a helper may send before its body, in bytes.</summary>
     internal const int MaximumLineLength = 8192;
@@ -119,7 +120,7 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
         int read;
         while ((read = await helper.Output.ReadAsync(buffer, context.CancellationToken).ConfigureAwait(false)) > 0)
         {
-            await context.Output.WriteAsync(buffer.AsMemory(0, read), context.CancellationToken).ConfigureAwait(false);
+            await output.WriteAsync(buffer.AsMemory(0, read), context.CancellationToken).ConfigureAwait(false);
             total += read;
             context.Progress.ReportDownloaded(total, null);
         }

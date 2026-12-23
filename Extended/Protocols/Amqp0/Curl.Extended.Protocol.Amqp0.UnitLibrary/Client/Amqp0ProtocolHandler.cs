@@ -32,7 +32,8 @@ public sealed class Amqp0ProtocolHandler(IConnector connector) : IProtocolHandle
 
         try
         {
-            return await TransferAsync(context, Amqp0UrlQueue.Decode(context.Url)).ConfigureAwait(false);
+            Amqp0UrlQueue queue = Amqp0UrlQueue.Decode(context.Url);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, queue, output)).ConfigureAwait(false);
         }
         catch (Amqp0ClientException failure)
         {
@@ -66,7 +67,7 @@ public sealed class Amqp0ProtocolHandler(IConnector connector) : IProtocolHandle
         return body.ToArray();
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Amqp0UrlQueue queue)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Amqp0UrlQueue queue, Stream output)
     {
         ConnectResult connect = await connector.ConnectAsync(TargetOf(context), context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
@@ -77,7 +78,7 @@ public sealed class Amqp0ProtocolHandler(IConnector connector) : IProtocolHandle
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new Amqp0ClientFlow(connection, context.Output, context.Progress, context.CancellationToken);
+            var flow = new Amqp0ClientFlow(connection, output, context.Progress, context.CancellationToken);
             try
             {
                 await flow.RunAsync(queue, context.Credentials, await RequestBodyAsync(context).ConfigureAwait(false)).ConfigureAwait(false);

@@ -45,7 +45,7 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
 
         try
         {
-            return await TransferAsync(context).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, output)).ConfigureAwait(false);
         }
         catch (IOException)
         {
@@ -57,7 +57,7 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         }
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream output)
     {
         NatsRequest request = NatsRequest.Of(context.Url, await RequestBodyAsync(context).ConfigureAwait(false));
         if (request.Kind != NatsRequestKind.Subscribe)
@@ -74,7 +74,7 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         }
 
         context.Progress.ReportTransferStarted();
-        var session = new NatsSession(connection, context, newInbox);
+        var session = new NatsSession(connection, context, newInbox, output);
         NatsTlsUpgrade? upgrade = UpgradeFor(context, isSecure);
         TransferResult result = await ExchangeAsync(session, request, isSecure, upgrade).ConfigureAwait(false);
         await session.Connection.DisposeAsync().ConfigureAwait(false);
