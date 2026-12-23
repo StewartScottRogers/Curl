@@ -13,8 +13,9 @@ announced, with curl's `-v` line, ADR-0107; a host name is resolved through the 
 `INetworkInterfaceLookup` finds no interface of that name, ADR-0110), honouring
 `-r`, `-C` and `-I` (ADR-0323's BL-438 addendum; a download from the start whose `SIZE`
 answers 0 treats the size as unknown and reads the data to its end, BL-6980, while `-C`, `-I`
-and a range that does not start at 0 take the 0 as the size; a `150` announcing `(0 bytes)` when
-`SIZE` gave no size above 0 still takes none of the data), `--max-filesize` through `SIZE`, or
+and a range that does not start at 0 take the 0 as the size. A whole file is read to the end of its data and a count
+other than the one `SIZE` or the `150` announced, `(0 bytes)` included, fails with exit 18, while a download with
+an offset or a byte limit stops at the size, curl 8.24.0, BL-7016), `--max-filesize` through `SIZE`, or
 part-way when the size is unknown (BL-638), `-z` and `-R` through `MDTM`
 (`FtpTimeCondition`, `FtpModificationTime`, ADR-0323's BL-637 addendum), and uploads `-T` with `STOR`, or `APPE`
 for `-C` or `-a` (ADR-0323's BL-439 addendum; `-a`, BL-633), converting LF to CRLF under `--crlf`, and for an ASCII upload off Windows

@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
+touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/Internals.md, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerTcpIoTraceTests.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -67,15 +67,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-543's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-543's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22 (from BL-6980, measured on curl 8.24.0): when the size comes from the `150` reply instead of SIZE, the same rule holds: `150 ... (0 bytes)` with data writes everything and exits 18, and a non-zero `150` hint shorter than the data does too. Curl still takes nothing for the first (`AwaitEmptyDownloadAsync`, 8.23.0 behaviour). Cover both here.
+- 2026-12-22 (lane 4): reproduced and fixed, measured on the official curl 8.24.0 Windows build. A whole file is read to the end of its data and fails with 18 on any other count; a download with an offset (`-C`, `-r n-`) or a byte limit still stops at the size, as curl was measured to. The `150` `(0 bytes)` case is covered. Tests that pinned curl 8.21.0/8.23.0's cut were changed. Checked on Windows only. Commit: `fix(ftp): BL-7016`.
 
 ## Log
 

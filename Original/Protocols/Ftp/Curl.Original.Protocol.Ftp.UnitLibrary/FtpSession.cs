@@ -2741,11 +2741,11 @@ internal sealed class FtpSession(
 
     /// <summary>Receives a download's data from the data connection.</summary>
     private ValueTask<TransferResult?> ReceiveDataAsync() =>
-        expectedSize == 0 ? AwaitEmptyDownloadAsync() : CopyDataAsync();
+        expectedSize == 0 && CutsAtExpectedSize() ? AwaitEmptyDownloadAsync() : CopyDataAsync();
 
     /// <summary>
-    /// Waits for the data connection of a file the opening reply announced as <c>(0 bytes)</c> to send or end,
-    /// and takes none of what it sends, as curl 8.23.0 does (measured, BL-6980).
+    /// Waits for the data connection of a resumed or ranged download the opening reply announced as <c>(0 bytes)</c>
+    /// to send or end, and takes none of what it sends (measured, BL-6980 and BL-7016).
     /// </summary>
     private async ValueTask<TransferResult?> AwaitEmptyDownloadAsync()
     {
@@ -2878,18 +2878,21 @@ internal sealed class FtpSession(
     private bool IsWindowRead() => window.MaxDownload is { } max && bytesTransferred >= max;
 
     /// <summary>
-    /// Whether the size <c>SIZE</c> announced has been read: curl 8.21.0 reads no further, and a
-    /// server that sends more is cut off there (measured, BL-1259 Notes).
+    /// Whether the download stops at the expected size: only one that starts at an offset or has a byte limit. A whole
+    /// file is read to the end of its data, and a count other than the announced one then fails with exit 18, as curl
+    /// 8.24.0 does (measured, BL-7016).
     /// </summary>
-    private bool IsExpectedSizeRead() => expectedSize is { } expected && bytesTransferred >= expected;
+    private bool CutsAtExpectedSize() => window.Offset != 0 || window.MaxDownload is not null;
+
+    /// <summary>Whether a download that stops at the expected size has read it.</summary>
+    private bool IsExpectedSizeRead() => CutsAtExpectedSize() && expectedSize is { } expected && bytesTransferred >= expected;
 
     /// <summary>
-    /// The length of the next data read: the bytes still expected, at most curl's 102400-byte
-    /// buffer, or the whole buffer when the size is unknown, as curl 8.21.0 sizes its reads and
-    /// writes them under <c>--trace-config tcp</c> (measured, BL-1259 Notes).
+    /// The length of the next data read: the bytes still expected by a download that stops there, at most curl's
+    /// 102400-byte buffer, otherwise the whole buffer.
     /// </summary>
     private int NextDataReadLength() =>
-        expectedSize is { } expected ? (int)Math.Min(DataReadBufferSize, expected - bytesTransferred) : DataReadBufferSize;
+        CutsAtExpectedSize() && expectedSize is { } expected ? (int)Math.Min(DataReadBufferSize, expected - bytesTransferred) : DataReadBufferSize;
 
     /// <summary>The bytes of a read of <paramref name="read" /> bytes that lie within the window.</summary>
     private int CountWithinWindow(int read) =>
@@ -2961,7 +2964,7 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Reads the end-of-transfer reply, after curl 8.21.0's <c>-v</c> line naming the directory
-    /// it remembers, and ends the transfer: exit 18 for missing bytes; exit 70 for <c>552</c>
+    /// it remembers, and ends the transfer: exit 18 for missing or extra bytes; exit 70 for <c>552</c>
     /// and exit 18 for any other reply but <c>226</c> or <c>250</c>, each after the <c>-v</c>
     /// line saying the control connection is left intact; otherwise the
     /// post-transfer quotes and that left-intact line, a refused quote's text first.
@@ -2971,9 +2974,9 @@ internal sealed class FtpSession(
         ReportRememberedDirectory();
         trace.ClosingDataConnection();
         await CloseDataConnectionAsync().ConfigureAwait(false);
-        if (expectedSize is { } announced && bytesTransferred < announced)
+        if (expectedSize is { } announced && bytesTransferred != announced)
         {
-            // curl's ftp_done fails a short download before reading the final reply, so the
+            // curl's ftp_done fails a download of any other size than announced before reading the final reply, so the
             // response code stays 150 and the connection is closed (BL-5404).
             string message = FtpTransferMessages.ClosedWithBytesRemaining(announced - bytesTransferred);
             context.Events.ReportInfo(message);
