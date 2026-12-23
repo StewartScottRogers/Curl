@@ -57,8 +57,8 @@ public sealed class QuicDialer
     private readonly ITlsRandomSource _random;
     private readonly ServerCertificateVerification _verification;
 
-    // Whether the Windows stores judge the certificate, as over TCP. No Schannel is in curl's QUIC path: with --cacert or
-    // -k, curl.se's Windows build answers as the OpenSSL build does, checking no revocation but --crlfile's (measured,
+    // Whether the Windows stores judge the certificate, as over TCP. No Schannel is in curl's QUIC path: with --cacert, with
+    // --capath without --ca-native (ADR-1796) or -k, curl.se's Windows build answers as the OpenSSL build does, checking no revocation but --crlfile's (measured,
     // ADR-1781). What it does with a revoked certificate the Windows stores trust was not measured, so that is still refused.
     private readonly bool _judgesAsSchannelBuild;
 
@@ -109,18 +109,23 @@ public sealed class QuicDialer
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _random = random ?? throw new ArgumentNullException(nameof(random));
         _matchesSchannelBuild = matchesSchannelBuild;
-        _judgesAsSchannelBuild = JudgesByTheWindowsStores(matchesSchannelBuild, options);
+        _judgesAsSchannelBuild = JudgesByTheWindowsStores;
 
         // curl gives a QUIC handshake no --ciphers list, so its @SECLEVEL= command does not reach one (measured
         // with curl 8.24.0 on ngtcp2, BL-6975, ADR-1684).
         _verification = new ServerCertificateVerification(options, _judgesAsSchannelBuild, timeProvider)
         {
+            TrustsCaCertificateDirectoryAlone = TrustsCaCertificateDirectoryAlone,
             SecurityLevel = matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default,
         };
     }
 
-    private static bool JudgesByTheWindowsStores(bool matchesSchannelBuild, TlsClientOptions options) =>
-        matchesSchannelBuild && !options.HasCaCertificates && !options.Insecure;
+    private bool JudgesByTheWindowsStores =>
+        _matchesSchannelBuild && !_options.HasCaCertificates && !_options.Insecure && !TrustsCaCertificateDirectoryAlone;
+
+    // --capath without --cacert or --ca-native is all curl.se's Windows build trusts over QUIC (measured with curl 8.24.0, ADR-1796).
+    private bool TrustsCaCertificateDirectoryAlone =>
+        _matchesSchannelBuild && _options is { CaCertificateDirectory: not null, HasCaCertificates: false, UsesNativeCaStore: false };
 
     /// <summary>
     /// Gets a value indicating whether a completed handshake writes the <c>[HTTP/3]</c> lines
@@ -133,8 +138,7 @@ public sealed class QuicDialer
 
     /// <summary>
     /// Tries each address in turn until a QUIC handshake completes. A failure moves on to the
-    /// next address unless it is a timeout (exit 28 or 55) or an unusable <c>--cacert</c>
-    /// (exit 77); when every address fails, the last failure is the result.
+    /// next address unless it is a timeout (exit 28 or 55); when every address fails, the last failure is the result.
     /// </summary>
     /// <param name="request">What to dial.</param>
     /// <param name="cancellationToken">Cancels the handshake.</param>
@@ -273,11 +277,12 @@ public sealed class QuicDialer
             return (openFailure!, true);
         }
 
-        request.Target.Events.ReportTlsTrust(DescribeTrust(request.Target.Host));
         var (verifier, clientCertificate, unusable) = CreateVerifier(request.Target.Host, tls.ClientCertificate);
+        request.Target.Events.ReportTlsTrust(DescribeTrust(request.Target.Host, unusable));
         if (verifier is null)
         {
-            return (await TrustAnchorsUnusableAsync(channel, tunnel, unusable!).ConfigureAwait(false), false);
+            var trustFailure = await TrustAnchorsUnusableAsync(request, channel, tunnel, unusable!).ConfigureAwait(false);
+            return FailedAttempt(request, endPoint, trustFailure);
         }
 
         var handshakeStarted = _timeProvider.GetTimestamp();
@@ -374,7 +379,15 @@ public sealed class QuicDialer
     {
         var events = request.Target.Events;
         var observed = verifier.Observed;
-        (observed.PinnedPublicKeyRefused ? observed : observed with { VerifyResult = OpenSslVerifyResult.Unspecified }).ReportVerifyResult(events, isProxy: false, _judgesAsSchannelBuild);
+        if (observed.PinnedPublicKeyRefused)
+        {
+            observed.ReportVerifyResult(events, isProxy: false, _judgesAsSchannelBuild);
+        }
+        else
+        {
+            events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
+        }
+
         var reason = observed.HostNameMismatched ? NameMismatchReason(request.Target.Host)
             : observed.PinnedPublicKeyRefused ? failure.Message
             : string.Empty;
@@ -397,8 +410,8 @@ public sealed class QuicDialer
     }
 
     // The failure for trust anchors or revocation lists that cannot be read; the socket opened is closed,
-    // and a tunnel left to DialThroughTunnelAsync, which closes it.
-    private async ValueTask<MultiplexedConnectResult> TrustAnchorsUnusableAsync(IDatagramChannel channel, IDatagramChannel? tunnel, Exception unusable)
+    // and a tunnel left to DialThroughTunnelAsync, which closes it. curl goes on to the next address (measured with 8.24.0, ADR-1796).
+    private async ValueTask<QuicHandshakeFailure> TrustAnchorsUnusableAsync(QuicDialRequest request, IDatagramChannel channel, IDatagramChannel? tunnel, Exception unusable)
     {
         if (tunnel is null)
         {
@@ -406,8 +419,15 @@ public sealed class QuicDialer
         }
 
         var (exitCode, message) = _verification.TrustAnchorsUnusable(unusable);
-        return MultiplexedConnectResult.Failed(exitCode, message);
+        request.Target.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
+        return new QuicHandshakeFailure(exitCode, exitCode == CurlExitCode.SslCacertBadfile ? CaCertificatesUnusableReason(message) : message) { EndsWithFailedToConnect = true };
     }
+
+    // The Windows build names the --cacert file and the --capath directory; the OpenSSL build's message stands otherwise.
+    private string CaCertificatesUnusableReason(string openSslMessage) =>
+        _matchesSchannelBuild && _options is { CaCertificateBlob: null, CaCertificateFile: { } file }
+            ? TlsFailureMessages.LibreSslCaCertificateFileUnusable(file, _options.CaCertificateDirectory)
+            : openSslMessage;
 
     // What the ClientHello offers, in the order HandBuiltTlsProvider prepares it: the suites,
     // then the --cert certificate. Both QUIC builds run on the OpenSSL API (ADR-0290): curl.se's
@@ -675,12 +695,24 @@ public sealed class QuicDialer
 
     // On Windows, without --cacert, Curl verifies against the Windows stores, which curl.se's
     // LibreSSL build names as --ca-native makes it (measured, BL-1050); its embedded bundle's
-    // "CA Blob from configuration" is not printed, as Curl embeds none (ADR-0144).
-    private TlsTrustEvent DescribeTrust(string targetHost)
+    // "CA Blob from configuration" is not printed, as Curl embeds none (ADR-0144). That build has no default CApath, and
+    // --capath without --ca-native names the directory alone (ADR-1796).
+    // An unusable --cacert names no anchor; an unusable --crlfile follows the anchors, which are named.
+    private TlsTrustEvent DescribeTrust(string targetHost, Exception? unusable)
     {
-        var trust = SslStreamTlsProvider.DescribeTrust(_options, targetHost) with { IsQuic = true };
-        return _matchesSchannelBuild && !_options.HasCaCertificates
-            ? trust with { CaCertificateFile = null, UsesWindowsSystemStores = true }
+        var trust = SslStreamTlsProvider.DescribeTrust(_options, targetHost) with
+        {
+            IsQuic = true,
+            CertificateRevocationListFile = unusable is null ? _options.CertificateRevocationListFile : null,
+            TrustAnchorsFailedToLoad = unusable is not (null or CertificateRevocationListFileException),
+        };
+        return _matchesSchannelBuild
+            ? trust with
+            {
+                CaCertificateDirectory = _options.CaCertificateDirectory,
+                CaCertificateFile = _options.CaCertificateFile,
+                UsesWindowsSystemStores = !_options.HasCaCertificates && !TrustsCaCertificateDirectoryAlone,
+            }
             : trust;
     }
 

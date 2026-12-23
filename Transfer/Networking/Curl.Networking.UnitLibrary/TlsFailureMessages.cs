@@ -1003,6 +1003,16 @@ internal static class TlsFailureMessages
         $"error adding trust anchors from file: {caCertificateFile}";
 
     /// <summary>
+    /// The reason curl's Windows build gives under <c>-v</c> when a QUIC connect cannot use the <c>--cacert</c> file, exit 77 (measured
+    /// with curl 8.24.0 on LibreSSL, ADR-1796).
+    /// </summary>
+    /// <param name="caCertificateFile">The path given to <c>--cacert</c>.</param>
+    /// <param name="caCertificateDirectory">The path given to <c>--capath</c>, or <see langword="null" />.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslCaCertificateFileUnusable(string caCertificateFile, string? caCertificateDirectory) =>
+        $"error adding trust anchors from locations:  CAfile: {caCertificateFile} CApath: {caCertificateDirectory ?? "none"}";
+
+    /// <summary>
     /// The OpenSSL build's message for exit 82: the <c>--crlfile</c> could not be read, or
     /// holds no PEM certificate revocation list, or one that does not decode (measured with
     /// curl 8.18.0's OpenSSL build for garbage, an empty file, a DER list and a directory, BL-609).

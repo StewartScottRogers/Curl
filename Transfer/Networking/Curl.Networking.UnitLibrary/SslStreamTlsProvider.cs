@@ -55,6 +55,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// </summary>
     internal const string OpenSslDefaultCaCertificateFile = "/cacert.pem";
 
+    /// <summary>The <c>CApath</c> the OpenSSL build names without <c>--capath</c>, even beside <c>--cacert</c> (measured with curl 8.24.0, ADR-1796).</summary>
+    internal const string OpenSslDefaultCaCertificateDirectory = "/etc/ssl/certs";
+
     private readonly TlsClientOptions _options;
 
     private readonly bool _matchesSchannelBuild;
@@ -1025,7 +1028,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <summary>
     /// Describes the trust a handshake with <paramref name="options" /> verifies against, as
     /// both TLS clients report it before the handshake: <c>-k</c>, the <c>--cacert</c> file or
-    /// else <see cref="OpenSslDefaultCaCertificateFile" />, the <c>--capath</c> directory,
+    /// else <see cref="OpenSslDefaultCaCertificateFile" />, the <c>--capath</c> directory or else <see cref="OpenSslDefaultCaCertificateDirectory" />,
     /// <c>--ssl-auto-client-cert</c>, and whether <paramref name="targetHost" /> is an IP address.
     /// </summary>
     /// <param name="options">The handshake's settings.</param>
@@ -1036,14 +1039,17 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         UsesAutomaticClientCertificate = options.AutoClientCertificate,
         HasCipherList = options.Ciphers is not null,
         CipherSelection = options.MinimumVersion == TlsVersion.Tls13 ? null : options.Ciphers,
-        Tls13CipherSelection = options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13 ? options.Tls13Ciphers : null,
+        Tls13CipherSelection = Tls13CipherSelectionOf(options),
         TargetsIpAddress = IPAddress.TryParse(targetHost.Trim('[', ']'), out _),
         VerifiesPeer = !options.Insecure,
         CaCertificateFile = options.CaCertificateFile ?? OpenSslDefaultCaCertificateFile,
-        CaCertificateDirectory = options.CaCertificateDirectory,
+        CaCertificateDirectory = options.CaCertificateDirectory ?? OpenSslDefaultCaCertificateDirectory,
         CertificateRevocationListFile = options.CertificateRevocationListFile,
         HasCaCertificateBlob = options.CaCertificateBlob is not null,
     };
+
+    private static string? Tls13CipherSelectionOf(TlsClientOptions options) =>
+        options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13 ? options.Tls13Ciphers : null;
 
     private static int CustomTrustCertificateCount(X509ChainPolicy? chainPolicy) => chainPolicy?.CustomTrustStore.Count ?? 0;
 

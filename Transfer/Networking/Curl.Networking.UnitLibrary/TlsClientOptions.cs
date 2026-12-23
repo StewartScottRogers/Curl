@@ -255,6 +255,12 @@ public sealed record TlsClientOptions(
     bool ResumesOnlyFtpControlSession = false)
 {
     /// <summary>
+    /// Gets whether <c>--ca-native</c> is given. Only a QUIC connect of the Windows build reads it: there <c>--capath</c>
+    /// alone replaces the Windows stores (ADR-1796). Elsewhere the system store is trusted without it (ADR-0124).
+    /// </summary>
+    public bool UsesNativeCaStore { get; init; }
+
+    /// <summary>
     /// Whether the chain must lead to roots of the handshake's own, a <see cref="CaCertificateFile" />
     /// or a <see cref="CaCertificateBlob" />, in place of the system store.
     /// </summary>

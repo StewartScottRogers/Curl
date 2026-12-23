@@ -28,6 +28,12 @@ internal sealed partial class ServerCertificateVerification
     // The --cacert certificates, then the --capath ones.
     private X509Certificate2Collection ReadCaCertificates(OpenSslCaFile directory)
     {
+        if (TrustsCaCertificateDirectoryAlone)
+        {
+            rejectedCaCertificates = directory.RejectedForServerAuthentication;
+            return directory.Certificates;
+        }
+
         var pem = options.CaCertificateBlob is { } blob
             ? Encoding.ASCII.GetString(blob.Span)
             : ReadCaCertificateFile(CaCertificateFile!);
