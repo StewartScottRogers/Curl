@@ -32,3 +32,4 @@ Found while working BL-7163, read in the code only: `GcsOperations.UploadAsync` 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 4fb20978 02a5ce78 c271975f efc6e1b7.
