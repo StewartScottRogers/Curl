@@ -4,7 +4,7 @@ namespace Curl.Extension.CodeGeneration;
 
 /// <summary>
 /// One HTTP request as the generated code sends it (ADR-1138): the method and URL curl sends, the request fields the
-/// command line gave (with <c>-A</c>, <c>-e</c>, the body's <c>Content-Type</c> and the credentials' <c>Authorization</c>
+/// command line gave (with <c>-A</c>, <c>-e</c>, <c>-b</c> strings, the body's <c>Content-Type</c> and the credentials' <c>Authorization</c>
 /// among them), the body, and whether redirects are followed and the body decompressed.
 /// </summary>
 /// <param name="Method">The request method.</param>
@@ -23,6 +23,25 @@ internal sealed record GeneratedRequest(
     int MaxRedirects,
     bool Compressed)
 {
+    /// <summary>Why a request's body is not in the code: it is streamed, and could not be read ahead.</summary>
+    internal const string UnwrittenBodyRefusal =
+        "curl did not write this code's request body: it is read from standard input or another stream that cannot be read ahead, "
+        + "or is larger than 1 MiB. Nothing was sent, because sending the request without its body could empty the remote resource.";
+
+    /// <summary>Why an upload of part of a file is not written.</summary>
+    internal const string PartialUploadRefusal =
+        "curl did not write this code's request: -C or -r uploads part of a file, which this code does not reproduce. "
+        + "Nothing was sent, because sending the whole request instead could overwrite the remote resource.";
+
+    /// <summary>What a command line with <c>-b</c> cookie files leaves out.</summary>
+    internal const string CookieFilesOmission = "the cookies curl reads from -b files are not sent by this code.";
+
+    /// <summary>Gets why the code must send nothing at all, or <see langword="null" /> when it can send this request.</summary>
+    internal string? Refusal { get; init; }
+
+    /// <summary>Gets what curl sends that the code does not, one sentence each, written as comments.</summary>
+    internal IReadOnlyList<string> Omissions { get; init; } = [];
+
     /// <summary>The fields HttpClient carries on <c>HttpContent.Headers</c> rather than on the request (HttpContentHeaders).</summary>
     internal static readonly IReadOnlySet<string> ContentFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -44,8 +63,25 @@ internal sealed record GeneratedRequest(
             body,
             http.FollowRedirects,
             http.MaxRedirects,
-            http.Compressed);
+            http.Compressed)
+        {
+            Refusal = RefusalOf(context, http, body),
+            Omissions = http.HasCookieFiles ? [CookieFilesOmission] : [],
+        };
     }
+
+    private static string? RefusalOf(ITransferContext context, HttpRequestOptions http, byte[]? body)
+    {
+        if (context.Upload is not null && UploadsPart(context))
+        {
+            return PartialUploadRefusal;
+        }
+
+        return body is null && (http.Body is not null || context.Upload is not null) ? UnwrittenBodyRefusal : null;
+    }
+
+    private static bool UploadsPart(ITransferContext context) =>
+        context.ResumeFrom > 0 || context.ResumeUploadFromUnknownOffset || context.Range is not null || context.RangeText is not null;
 
     /// <summary>Gives the fields that go on the request itself.</summary>
     internal IEnumerable<KeyValuePair<string, string>> RequestHeaders => Headers.Where(header => !ContentFields.Contains(header.Key));
@@ -69,22 +105,21 @@ internal sealed record GeneratedRequest(
         }
     }
 
-    /// <summary>The most a body read ahead may hold: a multipart form larger than this is sent by curl but not written into the code.</summary>
+    /// <summary>The most a body read ahead may hold: a <c>-F</c> form or <c>-T</c> file larger than this is sent by curl but not written into the code, which then refuses to run.</summary>
     internal const long MaxReadAheadBytes = 1024 * 1024;
 
     private static byte[]? BodyOf(ITransferContext context, HttpRequestOptions http) =>
         http.Body switch
         {
             BytesBody bytes => bytes.Content.ToArray(),
-            StreamBody stream => ReadAhead(stream),
-            _ => context.PostData?.ToArray(),
+            StreamBody stream => ReadAhead(stream.Content),
+            _ => context.PostData?.ToArray() ?? (context.Upload is { } upload ? ReadAhead(upload) : null),
         };
 
-    /// <summary>Reads a body held in a seekable stream of known, modest size (a <c>-F</c> form) and puts the stream back where it was, so the transfer still sends it; any other stream gives <see langword="null" />.</summary>
-    private static byte[]? ReadAhead(StreamBody body)
+    /// <summary>Reads a body held in a seekable stream of known, modest size (a <c>-F</c> form, a <c>-T</c> file) and puts the stream back where it was, so the transfer still sends it; any other stream gives <see langword="null" />.</summary>
+    private static byte[]? ReadAhead(Stream stream)
     {
-        var stream = body.Content;
-        if (!stream.CanSeek || !stream.CanRead || stream.Length is not (> 0 and <= MaxReadAheadBytes))
+        if (!stream.CanSeek || !stream.CanRead || stream.Length > MaxReadAheadBytes)
         {
             return null;
         }
@@ -120,6 +155,7 @@ internal sealed record GeneratedRequest(
         List<KeyValuePair<string, string>> headers = [];
         AddUnlessGiven(headers, http.Headers, "User-Agent", http.UserAgent);
         AddUnlessGiven(headers, http.Headers, "Referer", http.Referer);
+        AddUnlessGiven(headers, http.Headers, "Cookie", http.CookieStrings);
         AddUnlessGiven(headers, http.Headers, "Authorization", AuthorizationOf(context, http));
         AddUnlessGiven(headers, http.Headers, "Content-Type", http.Body?.ContentType ?? ContentTypeOfPostData(context));
         foreach (var line in http.Headers)
