@@ -4,6 +4,7 @@
 - **Date:** 2026-12-23
 - **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"; BL-7156, STD-618).
 - **Amends:** ADR-0878 (its peek no longer waits)
+- **Amended by:** ADR-1824 (over HTTP/2 only the wait for a write is cancelled, so point 3 applies once the connection closes)
 
 ## Context
 

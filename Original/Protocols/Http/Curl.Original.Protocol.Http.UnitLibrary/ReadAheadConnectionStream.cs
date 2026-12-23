@@ -10,13 +10,15 @@ namespace Curl.Original.Protocol.Http;
 /// (<see cref="ReadTowardsNextFrameAsync" />) without taking its bytes, and only the one that
 /// then holds the session's frame lock reads it (BL-717). A frame is read only once it is
 /// buffered whole, so a wait cancelled part way through one loses none of it (BL-5976). Writes
-/// and flushes pass straight through. Only the asynchronous members work; the synchronous ones
-/// throw <see cref="NotSupportedException" />.
+/// go out whole and in the order they were made. Flushes pass straight through. Only the
+/// asynchronous members work; the synchronous ones throw <see cref="NotSupportedException" />.
 /// </summary>
 /// <remarks>
 /// One read of the connection is in flight at a time, shared by every waiter. It is not
 /// cancelled when a waiter gives up, since other streams may still want its bytes; closing the
-/// connection ends it.
+/// connection ends it. A write is not cancelled either when its caller gives up: the rest of it
+/// still goes out before the next write, as curl keeps what the socket did not take in a send
+/// queue, so no stream's frame lands inside another's unfinished one (BL-7234, ADR-1824).
 /// </remarks>
 /// <param name="connection">The connection; the stream does not dispose it.</param>
 internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
@@ -35,6 +37,13 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     private bool isEnded;
 
     private TaskCompletionSource? filling;
+
+    private readonly Lock writeGate = new();
+
+    // Without a timer it holds nothing to dispose.
+    private readonly CancellationTokenSource writesStopped = new();
+
+    private Task lastWrite = Task.CompletedTask;
 
     /// <inheritdoc />
     public override bool CanRead => true;
@@ -87,10 +96,29 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     }
 
     /// <summary>
-    /// Gets a value indicating whether a write was cancelled, which may have left part of a
-    /// frame on the wire.
+    /// Gets a value indicating whether a caller gave up waiting for a write, because the peer was
+    /// not taking what was sent.
     /// </summary>
-    public bool IsWriteCancelled { get; private set; }
+    public bool IsWriteGivenUp { get; private set; }
+
+    /// <summary>Gets a value indicating whether a write has not all gone out yet, so another would wait behind it.</summary>
+    public bool IsWriteUnfinished
+    {
+        get
+        {
+            lock (writeGate)
+            {
+                return !lastWrite.IsCompleted;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the frame layer is taking a frame. A write it then
+    /// makes, an acknowledgement or a WINDOW_UPDATE, returns when its caller gives up on it instead
+    /// of throwing, so the frame, which may be another stream's DATA, is not lost (BL-7234).
+    /// </summary>
+    public bool IsTakingFrame { get; set; }
 
     /// <summary>Gets a value indicating whether the next frame is buffered whole, so a frame can be read without waiting and without the connection having ended.</summary>
     public bool HasFrame
@@ -137,17 +165,43 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// <paramref name="cancellationToken" /> ends the wait, not the write, so
+    /// <paramref name="source" /> must stay unchanged until the bytes are out.
+    /// </remarks>
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> source, CancellationToken cancellationToken = default)
     {
+        Task write;
+        lock (writeGate)
+        {
+            write = lastWrite = WriteAfterAsync(lastWrite, source);
+        }
+
         try
         {
-            await connection.WriteAsync(source, cancellationToken).ConfigureAwait(false);
+            await write.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            IsWriteCancelled = true;
-            throw;
+            IsWriteGivenUp = true;
+            if (!IsTakingFrame)
+            {
+                throw;
+            }
         }
+    }
+
+    /// <summary>Stops a write that has not all gone out, and every later one, for a connection about to close.</summary>
+    /// <returns>Whether there was one: nothing can follow it on the connection.</returns>
+    public bool StopUnfinishedWrite()
+    {
+        bool isUnfinished = IsWriteUnfinished;
+        if (isUnfinished)
+        {
+            writesStopped.Cancel();
+        }
+
+        return isUnfinished;
     }
 
     /// <inheritdoc />
@@ -168,6 +222,14 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
 
     /// <inheritdoc />
     public override void SetLength(long value) => throw new NotSupportedException();
+
+    // The earlier write's failure is its own caller's; this one meets the same connection and fails for itself.
+    private async Task WriteAfterAsync(Task earlier, ReadOnlyMemory<byte> source)
+    {
+        await earlier.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        writesStopped.Token.ThrowIfCancellationRequested();
+        await connection.WriteAsync(source, writesStopped.Token).ConfigureAwait(false);
+    }
 
     // Called holding the gate: the next frame's length, or its header's while that is not all
     // buffered or when the frame is too long to accept.
