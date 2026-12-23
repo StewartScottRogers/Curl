@@ -201,7 +201,7 @@ internal sealed class TftpUpload(ITransferContext context, IDatagramChannel chan
         {
             TftpPackets.AcknowledgementOpcode =>
                 AcceptAcknowledgementAsync(TftpPackets.ReadField(receiveBuffer, 2), received.RemoteEndPoint),
-            TftpPackets.ErrorOpcode => ValueTask.FromResult<TransferResult?>(FailWithErrorPacket(received)),
+            TftpPackets.ErrorOpcode => FailWithErrorPacketAsync(received),
             TftpPackets.OptionAcknowledgementOpcode => AcceptOptionAcknowledgementAsync(received),
             TftpPackets.DataOpcode => ValueTask.FromResult<TransferResult?>(TftpUnexpectedOpcode.IllegalOperation()),
             var opcode when answered => AnswerUnexpectedOpcodeAsync(opcode),
@@ -209,13 +209,23 @@ internal sealed class TftpUpload(ITransferContext context, IDatagramChannel chan
         };
 
     /// <summary>
-    /// Reports an ERROR packet and ends the upload with curl's exit code for it.
+    /// Reports an ERROR packet and ends the upload with curl's exit code for it. Once the
+    /// upload has started, the server is first sent a bare ERROR packet carrying the last
+    /// block sent; an ERROR as the first reply is sent nothing (measured, curl 8.24.0,
+    /// BL-7133).
     /// </summary>
     /// <param name="received">The ERROR datagram's length and source.</param>
     /// <returns>The failure the packet's error code maps to.</returns>
-    private TransferResult FailWithErrorPacket(DatagramReceived received)
+    private async ValueTask<TransferResult?> FailWithErrorPacketAsync(DatagramReceived received)
     {
         events.ErrorPacket(receiveBuffer.AsSpan(0, received.Length));
+        if (answered)
+        {
+            await channel
+                .SendAsync(TftpPackets.BuildAbandonment(lastSentBlock), received.RemoteEndPoint, context.CancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return TftpErrorMapping.ToTransferResult(TftpPackets.ReadField(receiveBuffer, 2));
     }
 

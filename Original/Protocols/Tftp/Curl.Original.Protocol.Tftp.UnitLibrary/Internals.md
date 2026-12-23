@@ -27,6 +27,9 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   `tsize` of 0 - with exit 71 and curl's message, sending nothing, for both directions), ACKs sent to
   the endpoint the DATA came from, and every TFTP ERROR code mapped to curl's exit code
   and message (`TftpErrorMapping`).
+  Once a transfer has started, the server's ERROR is answered with a bare four-byte ERROR whose
+  error-code field is the last block acknowledged (download) or sent (upload); an ERROR as the
+  first reply is answered with nothing (curl 8.24.0, BL-7133).
 - Upload (`-T`) with curl 8.21.0's default write request (`tsize` = the upload's
   length before any `--crlf` conversion, or 0 when it cannot seek; `blksize 512`, `timeout` as for a download), each
   DATA block sent after the previous block's ACK to the endpoint that ACK came from, an

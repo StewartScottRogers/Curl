@@ -22,10 +22,12 @@ Measured during BL-7053 with curl 8.24.0 (`Record-CurlExchange.ps1 -Tftp -TftpRe
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin the datagrams sent after an ERROR for a started download, a started upload and an ERROR as the first reply, as measured from curl 8.24.0.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin the datagrams sent after an ERROR for a started download, a started upload and an ERROR as the first reply, as measured from curl 8.24.0.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- 2026-12-23: Fixed. `TftpDownload` and `TftpUpload` sent nothing after a server ERROR. Measured with curl 8.24.0: started transfers answer `00 05 <last block acknowledged or sent>`, an ERROR as the first reply is answered with nothing. Tests in `TftpServerErrorReplyTests`. No ADR (no decision). Not measured: an ERROR after an unexpected first DATA block that was never acknowledged.
 
 ## Log
 

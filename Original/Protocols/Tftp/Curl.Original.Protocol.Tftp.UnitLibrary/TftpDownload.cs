@@ -206,7 +206,7 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
         return TftpPackets.ReadField(buffer, 0) switch
         {
             TftpPackets.DataOpcode => AcceptDataAsync(received),
-            TftpPackets.ErrorOpcode => ValueTask.FromResult<TransferResult?>(FailWithErrorPacket(received)),
+            TftpPackets.ErrorOpcode => FailWithErrorPacketAsync(received),
             TftpPackets.OptionAcknowledgementOpcode => AcceptOptionAcknowledgementAsync(received),
             var opcode => AnswerOtherOpcodeAsync(opcode),
         };
@@ -303,15 +303,32 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
 
     /// <summary>
     /// Logs and reports an ERROR packet and ends the download with curl's exit code for it.
+    /// Once the download has started, the server is first sent a bare ERROR packet carrying
+    /// the last block acknowledged; an ERROR as the first reply is sent nothing (measured,
+    /// curl 8.24.0, BL-7133).
     /// </summary>
     /// <param name="received">The ERROR datagram's length and source.</param>
     /// <returns>The failure the packet's error code maps to.</returns>
-    private TransferResult FailWithErrorPacket(DatagramReceived received)
+    private async ValueTask<TransferResult?> FailWithErrorPacketAsync(DatagramReceived received)
     {
         log.ErrorPacket(buffer.AsSpan(0, received.Length));
         events.ErrorPacket(buffer.AsSpan(0, received.Length));
+        if (answered)
+        {
+            await SendAbandonmentAsync(received.RemoteEndPoint).ConfigureAwait(false);
+        }
+
         return TftpErrorMapping.ToTransferResult(TftpPackets.ReadField(buffer, 2));
     }
+
+    /// <summary>Sends the bare ERROR packet carrying the last block acknowledged.</summary>
+    /// <param name="destination">The server's transfer identifier.</param>
+    /// <returns>A task that completes when the packet has been sent.</returns>
+    private ValueTask SendAbandonmentAsync(EndPoint destination) =>
+        channel.SendAsync(
+            TftpPackets.BuildAbandonment(unchecked((ushort)(expectedBlock - 1))),
+            destination,
+            context.CancellationToken);
 
     /// <summary>
     /// Takes the block size an OACK grants and acknowledges it as block 0, or ends the
@@ -362,10 +379,7 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
         {
             if (await WriteBlockAsync(payloadLength).ConfigureAwait(false) is { } stopped)
             {
-                var lastAcknowledged = unchecked((ushort)(expectedBlock - 1));
-                await channel
-                    .SendAsync(TftpPackets.BuildAbandonment(lastAcknowledged), received.RemoteEndPoint, context.CancellationToken)
-                    .ConfigureAwait(false);
+                await SendAbandonmentAsync(received.RemoteEndPoint).ConfigureAwait(false);
                 return stopped;
             }
 
