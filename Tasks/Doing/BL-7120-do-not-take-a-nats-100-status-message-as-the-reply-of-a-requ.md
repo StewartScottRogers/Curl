@@ -29,3 +29,4 @@ Seen while fixing BL-7033; read from `NatsSession.DeliverAsync`, not measured. O
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 18c6c086 c271975f.
