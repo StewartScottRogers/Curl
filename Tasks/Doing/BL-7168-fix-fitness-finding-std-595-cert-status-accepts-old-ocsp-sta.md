@@ -37,13 +37,21 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-595's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-595's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Done by session lane 3 on 2026-12-23 in e00030dee1 (ADR-1823, amends ADR-0173).
+
+- Cause: `OcspStapleVerifier` had no maximum age. `--cert-status` now refuses a response whose `thisUpdate` is more than four days old, with no
+  leeway. Schannel's own revocation check of a staple keeps no maximum age.
+- Reference curl 8.24.0 (Windows build): 3 days 23 h 57 min is taken, 4 days 3 min refused, with or without `nextUpdate`; a revoked response of 5 days is `expired` too.
+- End to end with the built Linux curl in a container, TLS 1.2 and 1.3: 3, 3.9 and just under 4 days give 200; just over 4, 4.1, 5 and 30 days give exit 91
+  `OCSP response has expired`. On Windows the same over `--http3` falling back to TCP (exit 56, as the reference).
 
 ## Log
 

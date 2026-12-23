@@ -37,13 +37,21 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-596's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-596's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Done by session lane 3 on 2026-12-23 in 0b6aaf634a (ADR-0337 amended).
+
+- Reproduced with the published `preview` binary against nginx 1.30.8: 20 of 20 runs exit 35 `Recv failure: Broken pipe`, while nginx logged 200 with early data.
+- Cause: nginx answers the early data and closes before the client's Finished arrives. Writing that last flight failed, and the handshake with it,
+  although the response was already there. The connection is now returned for reading when the server accepted all of the early data.
+- End to end with the built Linux curl: 20 of 20 runs give 200 with early data sent, and 20 of 20 with `--http1.0`. curl 8.24.0 (byo-curl): 20 of 20.
+- The unit test was not run against the old code; the binary's runs above are the proof that it failed.
 
 ## Log
 
