@@ -378,7 +378,7 @@ internal static class HttpTransferMessages
     /// its start, such as stdin: curl 8.21.0's <c>cr_in_rewind</c> (<c>lib/sendf.c</c>) fails with
     /// it when the tool's seek callback answers <c>CURL_SEEKFUNC_CANTSEEK</c>, which is 2 (ADR-0279).
     /// </summary>
-    internal const string UploadSeekFailed = "seek callback returned error 2";
+    internal const string UploadSeekFailed = IRewindableUpload.SeekFailedMessage;
 
     /// <summary>
     /// The <c>-v</c> line curl 8.21.0's <c>Curl_client_start</c> (<c>lib/sendf.c</c>) writes after

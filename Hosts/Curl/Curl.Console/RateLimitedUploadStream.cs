@@ -1,5 +1,5 @@
 using Curl.Core;
-using Curl.Original.Protocol.Http;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
 
