@@ -11,6 +11,7 @@ public sealed class FitnessExt263Tests
     [DataRow("error denied\n", "curl-proto-demo: denied")]
     [DataRow("ok\n", "Failure talking to curl-proto-demo: Broken pipe")]
     [DataRow("", "Failure talking to curl-proto-demo: Broken pipe")]
+    [DataRow("error de\u001bnied\n", "curl-proto-demo: de\\x1Bnied")]
     public async Task Execute_HelperStopsReadingDuringTheUpload_ReportsItsReply(string reply, string message)
     {
         HelperProtocolHandler handler = new(new Dictionary<string, string> { ["demo"] = "curl-proto-demo" }, new ScriptedHelperProcessStarter(new UnreadUploadHelperProcess(reply)));
