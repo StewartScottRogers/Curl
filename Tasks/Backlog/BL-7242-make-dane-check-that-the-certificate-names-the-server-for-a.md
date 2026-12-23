@@ -1,0 +1,40 @@
+---
+id: BL-7242
+title: Make --dane check that the certificate names the server for a trust anchor record under -k
+priority: High
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary, Extended/Features/Dane/Curl.Extension.Dane.UnitTests]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7242 — Make --dane check that the certificate names the server for a trust anchor record under -k
+
+## Goal
+
+`--dane` with a trust anchor record (TLSA usage 2) refuses a certificate that does not name the server, with or without `-k`.
+
+## Context
+
+RFC 7671 section 5.2 requires a client to check the server's name against the certificate when a usage 2 record matches. `TlsaCertificateMatcher`
+does not, and leaves the name to the normal PKIX check, which `-k` turns off. `-k` is how a private DANE-TA anchor is used (ADR-1128). So under
+`-k --dane` any certificate below the published anchor is accepted for any host the record covers, such as one another host of the same CA holds.
+The name constraint check of BL-7225 (ADR-1821) does not cover this: it only applies when an issuer has constraints.
+
+Read in the code by session lane 4 while working BL-7225, not measured: an end-to-end run needs a DNSSEC-signed name whose TLSA record names a CA
+under our control. A unit test on `DaneCheckHook` can show it. Usage 3 must stay without a name check (RFC 7671 section 5.1).
+
+## Acceptance criteria
+
+- [ ] A usage 2 record that matches the anchor of a certificate which does not name the server is refused under `-k`; one that names it still matches.
+- [ ] Usage 3 still matches whatever the certificate names.
+- [ ] Focused unit tests in `Curl.Extension.Dane.UnitTests` pin both; an ADR amends ADR-1803; changed libraries stay inside the four quality gates.
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.
