@@ -29,3 +29,4 @@ Found while doing BL-7034 (ADR-1745), which covers share and file names only. Re
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: eff49d31.
