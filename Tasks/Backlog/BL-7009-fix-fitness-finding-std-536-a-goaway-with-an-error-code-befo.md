@@ -46,7 +46,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22 (PC reboot): work is on branch `factory/wip-BL-7009` (two commits, not on work/dark-factory). Measured curl 8.24.0 official Windows build (LibreSSL, nghttp2 1.72.0): GOAWAY(last 1, codes 1, 2, 11, 13) then head and body gives `abcdef[200 0]`; then close with no head gives exit 16, after the head 16, mid-body 18; GOAWAY alone, held open, times out (28). Git for Windows' curl 8.24.0 gives 56 instead. Done on the branch: `Http2Connection.EndsConnection` only when no stream is left open, `IsHeadReceived` removed, `GoAwayFailure` is exit 92 only, `FitnessStd536Tests` added, `Cgr272Tests` and `Std420GoAwayTests` updated. Checks: none passed yet. The only test run predated the source edits (they had first landed outside the worktree), so it showed the Http tests' 5 expected failures out of 3362. Not run: build and tests of both projects with the edits, conformance and Console consumers, Measure-CodeQuality, dotnet format, ADR-1722 (not written). Next: apply the branch, run those checks, write ADR-1722.
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 84576956 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Backlog. PC reboot
