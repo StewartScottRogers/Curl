@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsUpgradeResponseReader.cs]
+touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsUpgradeResponseReader.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsProtocolHandler.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsTransferException.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -42,13 +42,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-538's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-538's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22 (lane 3): fixed in `fix(ws): BL-7011` (4b2afbd13a before rebase). Cause: `WsUpgradeResponseReader` limited each head to 102400 bytes; the limits are now 102399 bytes a line (exit 100) and 307200 bytes over all heads (exit 56), and the lines read are reported, written to `-D` and counted in `%{size_header}`, so `touches` widened to `WsProtocolHandler.cs` and `WsTransferException.cs`. The three cases replayed with the built `curl.exe` on Windows print the same `-w` line, stderr and `-D` size as Git for Windows curl 8.22.0 (no 8.24.0 binary was to hand; 360184 differs from the finding's 360154 only by the mock's header sizes). Passed: Ws 464 (5 skipped), Conformance 4710; library inside the four gates. Not run: Linux (CI). `dotnet format` reports a charset error on `WsProtocolHandler.cs`, whose byte order mark was there before. No ADR: parity with curl.
 
 ## Log
 
