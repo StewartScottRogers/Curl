@@ -31,8 +31,11 @@ internal sealed class QuicTestTlsServer : IDisposable
         RequestClientCertificate = requestClientCertificate;
     }
 
-    /// <summary>Gets the DER of the self-signed certificate every server presents.</summary>
+    /// <summary>Gets the DER of the self-signed certificate a server presents by default.</summary>
     public static byte[] ServerCertificate => Credential.Value.Certificate;
+
+    /// <summary>Gets the certificate this server presents and its key: <see cref="ServerCertificate" /> unless given.</summary>
+    public (byte[] Certificate, ECDsa Key) Presented { get; init; } = Credential.Value;
 
     /// <summary>Gets a value indicating whether the flight asks for a client certificate.</summary>
     public bool RequestClientCertificate { get; }
@@ -141,9 +144,9 @@ internal sealed class QuicTestTlsServer : IDisposable
             Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode([TlsSignatureScheme.EcdsaSecp256r1Sha256])]).Encode());
         }
 
-        Add(flight, new CertificateMessage([], [new CertificateEntry(Credential.Value.Certificate, [])]).Encode());
+        Add(flight, new CertificateMessage([], [new CertificateEntry(Presented.Certificate, [])]).Encode());
         byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(true, TranscriptHash());
-        Add(flight, new CertificateVerify(TlsSignatureScheme.EcdsaSecp256r1Sha256, new EcdsaTlsSigningKey(Credential.Value.Key).Sign(TlsSignatureScheme.EcdsaSecp256r1Sha256, content)).Encode());
+        Add(flight, new CertificateVerify(TlsSignatureScheme.EcdsaSecp256r1Sha256, new EcdsaTlsSigningKey(Presented.Key).Sign(TlsSignatureScheme.EcdsaSecp256r1Sha256, content)).Encode());
         Add(flight, new Finished(schedule.ComputeFinishedVerifyData(ServerHandshakeSecret, TranscriptHash())).Encode());
         byte[] serverFinishedHash = TranscriptHash();
         ClientApplicationSecret = schedule.DeriveClientApplicationTrafficSecret(masterSecret, serverFinishedHash);

@@ -624,7 +624,9 @@ read `--ciphers`/`--tls13-ciphers` through `OpenSslCipherSuites`, cut to the sui
 `ClientCertificateLoader.LoadAsOpenSslBuild`, the Windows build keeping a drive letter's colon; failures print curl's `QUIC connect
 to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 56 `QUIC:
 recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). An attempt that fails
-once the connect's limit has passed ends the connect with exit 28 (ADR-1761). This project therefore references `Curl.Quic.UnitLibrary`, which lets
+once the connect's limit has passed ends the connect with exit 28 (ADR-1761). With `--cacert` or `-k` the certificate is judged as the OpenSSL
+build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
+under `-v` for a wrong name or pin only (ADR-1781). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
 A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).

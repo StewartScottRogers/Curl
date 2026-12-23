@@ -832,24 +832,24 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndMessage()
+    public async Task ExecuteAsync_Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage()
     {
-        // curl --http3 with nothing on UDP or TCP: curl: (56) QUIC: recvfrom() ... (measured, ADR-0144).
+        // curl 8.24.0 --http3 with nothing on UDP or TCP: curl: (56) Failed to connect to ... Could not connect to server (measured, ADR-1781).
         ConnectTimings timings = new(1, 2, null, null);
         QueueConnector connector = new(ConnectResult.Refused("Failed to connect to 127.0.0.1 port 18731 after 2015 ms: Could not connect to server", timings, connectionNumber: 3));
         connector.MultiplexedResults.Enqueue(MultiplexedConnectResult.Failed(CurlExitCode.RecvError, "QUIC: recvfrom() unexpectedly returned -1"));
         RecordingTransferEvents events = new();
 
         Diagnostics.Arrange("url", "https://127.0.0.1:18731/");
-        Diagnostics.Arrange("scenario", "Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndMessage");
+        Diagnostics.Arrange("scenario", "Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage");
         TransferResult result = await Handler(connector).ExecuteAsync(
             Http3Context("https://127.0.0.1:18731/", new MemoryStream(), events: events, version: HttpVersionPreference.Http3));
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Diagnostics.Assert("error text", "QUIC: recvfrom() unexpectedly returned -1", result.ErrorMessage);
-        Assert.AreEqual("QUIC: recvfrom() unexpectedly returned -1", result.ErrorMessage);
+        Diagnostics.Assert("error text", "Failed to connect to 127.0.0.1 port 18731 after 2015 ms: Could not connect to server", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to 127.0.0.1 port 18731 after 2015 ms: Could not connect to server", result.ErrorMessage);
         Assert.AreEqual(timings, result.Report!.Timings!.Connect);
         CollectionAssert.Contains(events.Info, "closing connection #3");
     }

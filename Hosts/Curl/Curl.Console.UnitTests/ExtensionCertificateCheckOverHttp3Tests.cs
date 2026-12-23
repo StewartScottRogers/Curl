@@ -22,6 +22,8 @@ public sealed class ExtensionCertificateCheckOverHttp3Tests
 
     private const string Refusal = "the chain has no SCT";
 
+    private const string TcpFailure = "Failed to connect to localhost port 18443 after 0 ms: Could not connect to server";
+
     private static readonly ExtensionOption CheckOption = new("test-sct", ExtensionOptionArgument.None, "Test SCT");
     private static readonly IReadOnlyList<ReadOnlyMemory<byte>> Chain = [new byte[] { 0x30, 0x03, 0x02, 0x01, 0x01 }];
 
@@ -33,13 +35,13 @@ public sealed class ExtensionCertificateCheckOverHttp3Tests
     private string StandardErrorText => Encoding.UTF8.GetString(standardError.ToArray());
 
     [TestMethod]
-    [DataRow("--http3")]
-    [DataRow("--http3-only")]
-    public async Task RunAsync_CheckRefusesTheQuicChain_ExitsSixtyWithoutSendingTheRequest(string version)
+    [DataRow("--http3", TcpFailure)]
+    [DataRow("--http3-only", Refusal)]
+    public async Task RunAsync_CheckRefusesTheQuicChain_ExitsSixtyWithoutSendingTheRequest(string version, string message)
     {
         int exitCode = await RunAsync(Refusal, Chain, "-sS", version, "--test-sct", Url);
 
-        AssertRefused(exitCode);
+        AssertRefused(exitCode, message);
         Assert.AreSame(Chain, checkedChains[0]);
     }
 
@@ -63,9 +65,9 @@ public sealed class ExtensionCertificateCheckOverHttp3Tests
     }
 
     [TestMethod]
-    [DataRow(18443)]
-    [DataRow(18444)]
-    public async Task RunAsync_AltSvcEntryMovesTheTransferToHttp3_ChecksTheQuicChain(int alternativePort)
+    [DataRow(18443, TcpFailure)]
+    [DataRow(18444, Refusal)]
+    public async Task RunAsync_AltSvcEntryMovesTheTransferToHttp3_ChecksTheQuicChain(int alternativePort, string message)
     {
         string cacheFile = Path.GetTempFileName();
         try
@@ -74,7 +76,7 @@ public sealed class ExtensionCertificateCheckOverHttp3Tests
 
             int exitCode = await RunAsync(Refusal, Chain, "-sS", "--alt-svc", cacheFile, "--test-sct", Url);
 
-            AssertRefused(exitCode);
+            AssertRefused(exitCode, message);
         }
         finally
         {
@@ -96,10 +98,11 @@ public sealed class ExtensionCertificateCheckOverHttp3Tests
         return [.. new Http3HeadersFrame(head).ToBytes(), .. new Http3DataFrame(Encoding.Latin1.GetBytes(body)).ToBytes()];
     }
 
-    private void AssertRefused(int exitCode)
+    // A race that TCP loses too ends with the QUIC attempt's exit code and the TCP attempt's message (ADR-1781).
+    private void AssertRefused(int exitCode, string message = Refusal)
     {
         Assert.AreEqual(60, exitCode, StandardErrorText);
-        Assert.Contains($"curl: (60) {Refusal}", StandardErrorText);
+        Assert.Contains($"curl: (60) {message}", StandardErrorText);
         Assert.AreEqual(0, standardOutput.Length);
         Assert.AreEqual(0, requestStream.Written.Length, "nothing was sent to the refused server");
     }
@@ -111,7 +114,7 @@ public sealed class ExtensionCertificateCheckOverHttp3Tests
                 standardOutput,
                 standardError,
                 new MemoryStream(),
-                new ScriptedQuicConnector(MultiplexedConnectResult.Connected(quic, null, chain), new RecordingConnector(CurlExitCode.CouldntConnect, "unused")),
+                new ScriptedQuicConnector(MultiplexedConnectResult.Connected(quic, null, chain), new RecordingConnector(CurlExitCode.CouldntConnect, TcpFailure)),
                 new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"),
                 parsesAsWindowsBuild: false,
                 parsesAsQuicBuild: true,

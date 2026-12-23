@@ -19,8 +19,8 @@ public sealed partial class HttpProtocolHandler
     /// connect fails or once <see cref="HttpRequestOptions.HappyEyeballsTimeout" /> has passed on
     /// the transfer's clock without it completing; the first to connect carries the transfer
     /// and the other is cancelled, its connection disposed should it still complete; when both
-    /// fail the transfer fails with the QUIC attempt's exit code and message, or through a proxy
-    /// with the TCP <c>CONNECT</c>'s, as curl 8.22.0 does after a refused CONNECT-UDP (measured,
+    /// fail the transfer fails with the QUIC attempt's exit code and the TCP attempt's message (measured with curl
+    /// 8.24.0, BL-7129, ADR-1781), or through a proxy with both of the TCP <c>CONNECT</c>'s, as curl 8.22.0 does after a refused CONNECT-UDP (measured,
     /// BL-942).
     /// </summary>
     private async ValueTask<ConnectResult> RaceQuicAgainstTcpAsync(HttpRequestPlan plan, ConnectTarget target)
@@ -52,7 +52,7 @@ public sealed partial class HttpProtocolHandler
 
         ConnectResult tcpResult = await tcp.ConfigureAwait(false);
         return tcpResult.Connection is null && target.Proxy is null
-            ? ConnectResult.Failed(quicResult.ExitCode, quicResult.ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
+            ? ConnectResult.Failed(quicResult.ExitCode, tcpResult.ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
             : tcpResult;
     }
 

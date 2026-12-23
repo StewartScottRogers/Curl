@@ -370,23 +370,21 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenTheCertificateIsRejected_FailsAsTheTcpPathDoes()
+    public async Task ConnectMultiplexedAsync_WhenTheCertificateIsRejected_FailsWithExit60AndNoReason()
     {
         var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
         var events = new RecordingTransferEvents();
         var connector = Connector(opener, new ManualTimeProvider(), new TlsClientOptions());
         Diagnostics.Arrange("insecure", false);
 
-        // The certificate failure is in the platform's own words, so neither it nor the lines are written.
-        var result = await ConnectMultiplexedAsync(connector, Target(events), writesErrorMessage: false);
+        var result = await ConnectMultiplexedAsync(connector, Target(events));
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
-        Assert.IsFalse(string.IsNullOrEmpty(result.ErrorMessage));
+        Assert.AreEqual(events.Info[^1], result.ErrorMessage);
         CollectionAssert.AreEqual(
             new[]
             {
-                result.ErrorMessage,
                 "QUIC connect to 127.0.0.1 port 443 failed: SSL peer certificate or SSH remote key was not OK",
                 "Failed to connect to quic.test:443 after 0 ms: SSL peer certificate or SSH remote key was not OK",
             },
@@ -738,7 +736,7 @@ public sealed partial class TcpConnectorQuicTests
     private void ActEvents(RecordingTransferEvents events) =>
         Diagnostics.Act("info lines", string.Join(" | ", events.Info));
 
-    private QuicTestServer Server(ulong? closeAfterClientHello = null, bool requestClientCertificate = false, ushort cipherSuite = 0x1301, ulong initialMaxStreamsBidi = 0)
+    private QuicTestServer Server(ulong? closeAfterClientHello = null, bool requestClientCertificate = false, ushort cipherSuite = 0x1301, ulong initialMaxStreamsBidi = 0, (byte[] Certificate, System.Security.Cryptography.ECDsa Key)? presentedCertificate = null)
     {
         var server = new QuicTestServer
         {
@@ -746,6 +744,7 @@ public sealed partial class TcpConnectorQuicTests
             CloseAfterClientHello = closeAfterClientHello,
             RequestClientCertificate = requestClientCertificate,
             CipherSuite = cipherSuite,
+            PresentedCertificate = presentedCertificate,
         };
         lock (_servers)
         {

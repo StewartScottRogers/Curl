@@ -62,6 +62,9 @@ internal sealed class QuicTestServer : IDisposable
     /// <summary>Gets a value indicating whether the server asks for a client certificate.</summary>
     public bool RequestClientCertificate { get; init; }
 
+    /// <summary>Gets the DER certificate to present and its key, or <see langword="null" /> for <see cref="QuicTestTlsServer.ServerCertificate" />.</summary>
+    public (byte[] Certificate, System.Security.Cryptography.ECDsa Key)? PresentedCertificate { get; init; }
+
     /// <summary>Gets a value indicating whether a NewSessionTicket follows the handshake in a 1-RTT CRYPTO frame.</summary>
     public bool SendSessionTicket { get; init; }
 
@@ -206,7 +209,9 @@ internal sealed class QuicTestServer : IDisposable
             return;
         }
 
-        tls = new QuicTestTlsServer(CipherSuite, RequestClientCertificate);
+        tls = PresentedCertificate is { } presented
+            ? new QuicTestTlsServer(CipherSuite, RequestClientCertificate) { Presented = presented }
+            : new QuicTestTlsServer(CipherSuite, RequestClientCertificate);
         QuicTransportParameters parameters = new()
         {
             OriginalDestinationConnectionId = OriginalDestinationConnectionId,
