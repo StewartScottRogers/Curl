@@ -31,3 +31,4 @@ Left over from BL-6975 (ADR-1684), which did this for server chains. curl 8.24.0
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: c9b7515e c271975f efc6e1b7.
