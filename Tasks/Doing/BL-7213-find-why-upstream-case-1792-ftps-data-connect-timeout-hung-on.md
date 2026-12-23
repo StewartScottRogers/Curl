@@ -37,6 +37,9 @@ Read by the coordinator on 2026-12-23, from the log and the code, no reproductio
 - The 10-second sample was taken at 14.9 s. `CaseThreadPoolSampler` waits on a thread of its own, not on the pool, so a thread that has nothing to do with Curl was also held up for 4.9 s.
 - Both point to the runner or the test process standing still, not to `FtpDataConnectLimit`. Not proven: nothing in the log says what held it up. The run's test durations match those of the green run 51329611172, so they neither support nor contradict it.
 
+- Second sighting, 2026-12-23: while working BL-7052, one FTPS measurement run on a Windows computer stalled in the control connection's TLS handshake and passed on rerun. The lane suspected machine load and did not confirm it. So the hang may not be the CI runner's alone.
+
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: d706dc76 7f71bfcf c271975f efc6e1b7.
