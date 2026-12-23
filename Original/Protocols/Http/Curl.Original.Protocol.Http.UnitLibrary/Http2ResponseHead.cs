@@ -37,6 +37,36 @@ internal static class Http2ResponseHead
     }
 
     /// <summary>
+    /// Finds the first field curl's HTTP/2 and HTTP/3 libraries refuse in a header block: the one
+    /// <see cref="IndexOfInvalidField" /> finds, or a 204 head's <c>content-length</c> other than
+    /// <c>0</c> (BL-7014, BL-7111), whichever comes first; -1 when there is none.
+    /// </summary>
+    /// <param name="fields">The decoded header block.</param>
+    /// <param name="isTrailer">Whether the block came after the final head.</param>
+    /// <returns>The index of the first refused field, or -1.</returns>
+    internal static int IndexOfRejectedField(IReadOnlyList<HeaderField> fields, bool isTrailer)
+    {
+        int invalidIndex = IndexOfInvalidField(fields, isTrailer);
+        int forbiddenIndex = IndexOfForbiddenContentLength(fields, isTrailer);
+        return forbiddenIndex < 0 || (invalidIndex >= 0 && invalidIndex < forbiddenIndex) ? invalidIndex : forbiddenIndex;
+    }
+
+    /// <summary>
+    /// Gives the fields curl writes for a head: nghttp2 and nghttp3 take a 204's
+    /// <c>content-length: 0</c> out of the fields they hand to curl (BL-7014, BL-7111).
+    /// </summary>
+    /// <param name="statusCode">The head's status code.</param>
+    /// <param name="fields">The head's fields, or those before a refused one.</param>
+    /// <returns>The fields without <c>content-length</c> for a 204, else all of them.</returns>
+    internal static IReadOnlyList<HeaderField> FieldsWritten(int statusCode, IReadOnlyList<HeaderField> fields) =>
+        statusCode == 204 ? [.. fields.Where(field => field.Name != "content-length")] : fields;
+
+    private static int IndexOfForbiddenContentLength(IReadOnlyList<HeaderField> fields, bool isTrailer) =>
+        !isTrailer && StatusOf(fields) == 204
+            ? fields.ToList().FindIndex(field => field.Name == "content-length" && field.Value != "0" && !IsIgnored(field))
+            : -1;
+
+    /// <summary>
     /// Finds the first field of a response header block that nghttp2 1.68 rejects as an invalid
     /// header field, which curl fails the transfer for (RFC 9113 sections 8.2 and 8.3, measured,
     /// BL-3664 Notes), or -1 when there is none. A pseudo-header is invalid in trailers, after a

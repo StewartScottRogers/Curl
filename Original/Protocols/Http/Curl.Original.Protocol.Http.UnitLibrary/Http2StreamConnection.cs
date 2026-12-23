@@ -17,7 +17,9 @@ namespace Curl.Original.Protocol.Http;
 /// <see cref="TrailerBytes" />.
 /// </summary>
 /// <remarks>
-/// Failures are the ones curl reports (measured, BL-658 Notes): a stream the peer resets,
+/// A 204's <c>content-length</c> other than <c>0</c> is an invalid header field, exit 92, and its
+/// <c>content-length: 0</c> is left out of the head (BL-7111).
+/// /// Failures are the ones curl reports (measured, BL-658 Notes): a stream the peer resets,
 /// or a response with no valid <c>:status</c> or with DATA after an informational head and before its final one, which this client
 /// resets with PROTOCOL_ERROR, is exit 92 (DATA before any head at all shuts the connection down, GOAWAY PROTOCOL_ERROR, exit 16, STD-481); a protocol error or an undecodable header block is
 /// exit 16; a GOAWAY with an error that leaves the stream unprocessed is exit 92, and one that covers it fails
@@ -900,7 +902,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask ReceiveHeadersAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
-        int invalidIndex = Http2ResponseHead.IndexOfInvalidField(fields, isFinalHeadReceived);
+        int invalidIndex = Http2ResponseHead.IndexOfRejectedField(fields, isFinalHeadReceived);
         if (invalidIndex >= 0)
         {
             await RejectInvalidFieldAsync(frame, fields, invalidIndex, cancellationToken).ConfigureAwait(false);
@@ -976,7 +978,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Fails the response at a field nghttp2 rejects (<see cref="Http2ResponseHead.IndexOfInvalidField" />,
+    /// Fails the response at a field nghttp2 rejects (<see cref="Http2ResponseHead.IndexOfRejectedField" />,
     /// measured, BL-3664 Notes): in a head, curl has written the status line and the lines before
     /// the field but not the empty line; nghttp2 1.71.0 resets the stream, and curl exits 92, or
     /// 8 when a regular field came before any <c>:status</c>, which leaves its HTTP/1 parser a
@@ -1013,7 +1015,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return false;
         }
 
-        received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, fields));
+        received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields)));
         isAnyHeadReceived = true;
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
@@ -1189,7 +1191,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>Gives the status line and header lines curl writes for a head it fails part way through: no empty line.</summary>
     private byte[] HeadWithoutEmptyLine(int statusCode, IReadOnlyList<HeaderField> fields) =>
-        Http2ResponseHead.Format(session.VersionName, statusCode, fields)[..^2];
+        Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields))[..^2];
 
     /// <summary>The exit 16 message curl gives for a header field nghttp2 rejects (measured, BL-3667 Notes).</summary>
     private static string InvalidHeaderFieldReceived(int streamId, HeaderField field) =>

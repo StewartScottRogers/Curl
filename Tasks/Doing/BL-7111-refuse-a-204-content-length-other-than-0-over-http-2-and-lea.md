@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2ResponseHead.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2NoContentContentLengthTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2IgnoredBodyLengthTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2EmptyResponseDataLineTests.cs]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,11 +22,13 @@ Measured while doing BL-7014 with curl 8.24.0 (win64 mingw) and `Record-CurlExch
 
 ## Acceptance criteria
 
-- [ ] A unit test in `Curl.Original.Protocol.Http.UnitTests` pins exit 92, curl's message and the head written for a 204 with `content-length: 3`.
-- [ ] A unit test pins that a 204's `content-length: 0` is left out of the head.
-- [ ] The changed library stays inside the four quality gates.
+- [x] A unit test in `Curl.Original.Protocol.Http.UnitTests` pins exit 92, curl's message and the head written for a 204 with `content-length: 3`.
+- [x] A unit test pins that a 204's `content-length: 0` is left out of the head.
+- [x] The changed library stays inside the four quality gates.
 
 ## Notes
+
+- 2026-12-22 (lane 4): done, commit `fix(http): BL-7111`. Cause: only the HTTP/3 stream applied the 204 rule (BL-7014); it now lives in `Http2ResponseHead` and both use it. Measured again with curl 8.24.0 (nghttp2 1.71.0): `content-length` 3 or `00` exits 92, with `-I` and `-I -X GET` too, so two tests that expected exit 0 for those were corrected; a second `content-length: 0` exits 92 (already so). Curl.Console and Conformance unit tests passed; gates 0 failing members.
 
 ## Log
 
