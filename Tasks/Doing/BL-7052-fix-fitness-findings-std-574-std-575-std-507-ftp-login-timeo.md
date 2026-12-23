@@ -95,17 +95,23 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-574's acceptance check holds on the platforms it names.
-- [ ] STD-575's acceptance check holds on the platforms it names.
-- [ ] STD-507's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-574's acceptance check holds on the platforms it names.
+- [x] STD-575's acceptance check holds on the platforms it names.
+- [x] STD-507's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22 (from BL-6980, measured on curl 8.24.0): `-r 0-4` on an empty file of unknown size sends no `ABOR`; check it with STD-507 item 4.
+- 2026-12-23, session lane 5: fixed in the `fix(ftp): BL-7052` commit (ADR-1766). Causes: `--connect-timeout` and `-m` in
+  the login used the after-login text (574); the connector's event wrote `Established connection` at TCP connect, and the
+  rest of STD-507 was as the items describe. STD-575 no longer reproduced (Curl already exits 56); a test pins it.
+  Measured on Windows against curl 8.24.0 with `Record-CurlExchange.ps1` (new `-FtpDataReset`, `-FtpDialBeforeOpening`);
+  Linux was not measured. `-r 0-4` on an empty file of unknown size now sends no `ABOR`. The new tests were run against
+  the FTP library as it was before the fix: 11 of 14 failed; the 3 that passed pin behaviour Curl already had.
 
 ## Log
 
