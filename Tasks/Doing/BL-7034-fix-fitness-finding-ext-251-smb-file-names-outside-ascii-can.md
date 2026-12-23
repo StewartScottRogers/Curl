@@ -41,7 +41,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-251's acceptance check holds on the platforms it names.
+- [x] EXT-251's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -50,7 +50,9 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Notes
 
 - Cause: tree connect and open sent the URL's UTF-8 bytes without SMB_FLAGS2_UNICODE. A name outside ASCII now goes as UTF-16LE to a server offering CAP_UNICODE (ADR-1745).
-- Not proven: criterion 1. No Samba is available on the lane's machine (Docker daemon off, no smbd in WSL), so the wire layout is pinned from MS-CIFS in SmbUnicodeNameTests but was not run against a server. Run the finding's two commands against Samba before closing EXT-251.
+- Criterion 1 checked on 2026-12-22: the Windows curl.exe built at this branch (`dotnet run --project Hosts/Curl/Curl.Console`) against Samba 4.23.6 (`smbd`) in WSL Ubuntu 26.04, unprivileged, from `apt-get download` packages in a temporary directory (removed afterwards), loopback port 14450, `server min protocol = NT1`, share `s` holding `höhe ü.txt`, `username map` alice to the unix user. Login needed `ntlm auth = ntlmv1-permitted`; without it both commands gave `curl: (67) Login denied`. The Linux build was not run.
+  - `curl -sS -u alice:apw "smb://127.0.0.1:14450/s/h%C3%B6he%20%C3%BC.txt"` printed `served from samba`, exit 0.
+  - `curl -sS -u alice:apw -T a.txt "smb://127.0.0.1:14450/s/%C3%B1ame.txt"` exit 0; the server then listed `höhe ü.txt` and `ñame.txt` (bytes `c3 b1 61 6d 65`), holding `uploaded by curl`.
 - The tests were written with the fix, not seen failing first.
 - Commit: fix(smb): BL-7034.
 
