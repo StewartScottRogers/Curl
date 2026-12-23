@@ -16,8 +16,8 @@ namespace Curl.Original.Protocol.Ws;
 /// <c>HTTP/2.0 101</c>) counts as <c>200</c>; any other major version fails with 1,
 /// <c>Unsupported HTTP version in response</c>; an HTTP/1 line that is not <c>HTTP/1.0</c> or
 /// <c>HTTP/1.1</c>, a blank and three digits with 1, <c>Unsupported HTTP/1 subversion in
-/// response</c>; and a code below 100 with 1, <c>Unsupported response code in HTTP
-/// response</c>.
+/// response</c>. A code below 100 is taken here; <see cref="WsUpgradeResponseReader" /> fails it with 1,
+/// <c>Unsupported response code in HTTP response</c>, once the whole head is read.
 /// </remarks>
 internal static class WsStatusLine
 {
@@ -28,7 +28,7 @@ internal static class WsStatusLine
 
     private const string UnsupportedHttp1Subversion = "Unsupported HTTP/1 subversion in response";
 
-    private const string UnsupportedResponseCode = "Unsupported response code in HTTP response";
+    internal const string UnsupportedResponseCode = "Unsupported response code in HTTP response";
 
     private const int TakenAs200 = 200;
 
@@ -106,7 +106,7 @@ internal static class WsStatusLine
         }
 
         int statusCode = int.Parse(line.AsSpan(CodeOffset, 3), CultureInfo.InvariantCulture);
-        return statusCode < 100 ? throw Unsupported(UnsupportedResponseCode) : statusCode;
+        return statusCode;
     }
 
     private static bool HasHttp1Shape(string line) =>

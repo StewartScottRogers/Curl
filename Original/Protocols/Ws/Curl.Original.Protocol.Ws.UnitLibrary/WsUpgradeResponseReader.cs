@@ -55,6 +55,7 @@ internal static class WsUpgradeResponseReader
             WsUpgradeResponse head = await ReadHeadAsync(connection, pending, received, cancellationToken).ConfigureAwait(false);
             if (head.IsCutByClose || !IsInterim(head.StatusCode))
             {
+                RefuseCodeBelow100(head, headStart, received);
                 return head with { InterimHeads = received.BytesBefore(headStart) };
             }
 
@@ -68,6 +69,21 @@ internal static class WsUpgradeResponseReader
     /// <c>101</c> to the head that follows it (measured with <c>103</c> and <c>100</c>, BL-6895).
     /// </summary>
     private static bool IsInterim(int statusCode) => IsInformational(statusCode) && statusCode != 101;
+
+    /// <summary>
+    /// Refuses a whole head whose status code is below 100 once all of it is read, as curl 8.24.0 does (measured,
+    /// BL-7128): a header line it refuses is reported first, and a head cut by the close is not refused at all.
+    /// </summary>
+    private static void RefuseCodeBelow100(WsUpgradeResponse head, int headStart, WsReceivedReplyHeads received)
+    {
+        if (head.IsCutByClose || head.StatusCode >= 100)
+        {
+            return;
+        }
+
+        RefuseRefusedLine(headStart, received);
+        throw new WsTransferException(CurlExitCode.UnsupportedProtocol, WsStatusLine.UnsupportedResponseCode);
+    }
 
     /// <summary>
     /// Reads one head, starting from the bytes <paramref name="pending" /> that followed the one before it, adding
