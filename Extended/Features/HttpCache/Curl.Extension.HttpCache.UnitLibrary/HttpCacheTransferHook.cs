@@ -30,7 +30,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
             return await RunInvalidatingAsync(context, next);
         }
 
-        var key = CacheKey.For("GET", target, CacheableRequest.CredentialMaterialOf(context, context.Http!, optionCredentialMaterial));
+        var key = CacheKey.For("GET", target, KeyMaterialOf(context));
         var requestHeaders = CacheableRequest.HeaderFieldsOf(context.Http!);
         var stored = await directory.ReadAsync(key, context.CancellationToken);
         if (stored is not null && IsFreshFor(stored, requestHeaders, context.TimeProvider))
@@ -39,6 +39,21 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         }
 
         return await FetchAsync(new CacheLookup(key, requestHeaders, stored), context, next);
+    }
+
+    /// <summary>
+    /// What the key holds besides the target URI: the request's credentials and how its body is decoded
+    /// (<see cref="ContentDecodingIdentity"/>); <see langword="null" /> for neither.
+    /// </summary>
+    private string? KeyMaterialOf(ITransferContext context)
+    {
+        string?[] material =
+        [
+            CacheableRequest.CredentialMaterialOf(context, context.Http!, optionCredentialMaterial),
+            ContentDecodingIdentity.MaterialOf(context.Http!),
+        ];
+        var present = material.OfType<string>().ToArray();
+        return present.Length == 0 ? null : string.Join('\n', present);
     }
 
     /// <summary>
