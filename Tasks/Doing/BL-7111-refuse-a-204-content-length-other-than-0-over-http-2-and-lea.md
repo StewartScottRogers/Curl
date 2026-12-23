@@ -31,3 +31,4 @@ Measured while doing BL-7014 with curl 8.24.0 (win64 mingw) and `Record-CurlExch
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 08bd9757 a67445c4 ea11ad42.
