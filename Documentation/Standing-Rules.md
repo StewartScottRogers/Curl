@@ -10,6 +10,9 @@ A new rule goes here, not only into the notes of the computer it was given on.
   `DarkFactory/SessionLanes/Test-ReadyToRetire.ps1` says it is ready. See `DarkFactory/SessionLanes/README.md`.
 
 ## How work is run
+- Every session starts by pulling, so it has whatever the last session or another computer pushed. The start-up hook
+  `.claude/hooks/pull-latest.ps1` does it once it has reached the branch. Read its line: where it says `NOT DONE` or `FAILED`, or there
+  is no line, pull yourself (`git pull --ff-only`) before any other work.
 - Work the board, decide, and report afterwards. Ask first only for what `CLAUDE.md` lists: packages, metric thresholds and irreversible git.
 - Work the board from the interactive session with subagents as lanes, not with console windows or terminal tabs. A long script runs as a
   background command of the session.
