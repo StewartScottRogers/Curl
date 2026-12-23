@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OfferedSecurityLevel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslCipherString.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslGroupList.cs, Transfer/Networking/Curl.Networking.UnitLibrary/CurvesAndSignatureAlgorithms.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientRouting.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientSettings.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsHandshakeFailure.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7075 — Apply @SECLEVEL above 2 to what the OpenSSL build offers, and accept it after an IANA suite name
 
@@ -24,7 +24,7 @@ Left over from BL-6975 (ADR-1684). Levels above 2 should also restrict the suite
 
 - [x] Both cases give curl 8.24.0's exit code, pinned by unit tests.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -51,3 +51,4 @@ Not measured: macOS. Windows (Schannel) and HTTP/3 are unchanged.
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 57b1fbe5 c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51310824410 passed on Windows, Linux and quality; macOS tests are skipped

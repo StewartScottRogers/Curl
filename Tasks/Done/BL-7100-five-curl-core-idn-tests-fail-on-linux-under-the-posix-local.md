@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitTests/Utf8LocaleForTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7100 — Five Curl.Core IDN tests fail on Linux under the POSIX locale
 
@@ -32,3 +32,4 @@ Reproduced on WSL Ubuntu with no locale set: 6 failures (the five, and `IpfsGate
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 3874a45f.
+- 2026-12-23: Doing -> Done. CI run 51310824410 passed on Windows, Linux and quality; macOS tests are skipped

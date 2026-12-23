@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseBody.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7110 — Write HTTP/2 and HTTP/3 trailers that arrived before the response failed
 
@@ -36,3 +36,4 @@ Cause: `CopyBodyAsync` wrote only `body.TrailerBytes` on a failure, which a stre
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 877557ae 49a637f6 ea11ad42.
+- 2026-12-23: Doing -> Done. CI run 51310824410 passed on Windows, Linux and quality; macOS tests are skipped
