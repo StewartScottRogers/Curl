@@ -30,3 +30,4 @@ Found in BL-7013 (ADR-1756). Measured against the official curl 8.24.0 Windows b
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 4703df4f 0bef700a.
