@@ -63,6 +63,29 @@ public sealed class ObliviousDohHttpTests
         Assert.IsNull(await new ObliviousDohHttpClient(new FakeConnector(_ => [1, 2])).SendAsync(ProxyUri, null, CancellationToken.None));
 
     [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nab", DisplayName = "complete by Content-Length")]
+    [DataRow("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n0\r\n\r\n", DisplayName = "complete by its last chunk")]
+    public async Task SendAsync_CompleteResponseWithoutCloseNotify_KeepsIt(string answer)
+    {
+        var connector = new FakeConnector(_ => Encoding.ASCII.GetBytes(answer)) { EndsWithoutCloseNotify = true };
+
+        ObliviousDohHttpResponse? response = await new ObliviousDohHttpClient(connector).SendAsync(ProxyUri, null, CancellationToken.None);
+
+        CollectionAssert.AreEqual("ab"u8.ToArray(), response?.Body);
+    }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nab", DisplayName = "short of its Content-Length")]
+    [DataRow("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n", DisplayName = "no last chunk")]
+    [DataRow("HTTP/1.1 200 OK\r\n\r\nab", DisplayName = "delimited by the close")]
+    public async Task SendAsync_ResponseThatMayBeCutShortWithoutCloseNotify_GivesNull(string answer)
+    {
+        var connector = new FakeConnector(_ => Encoding.ASCII.GetBytes(answer)) { EndsWithoutCloseNotify = true };
+
+        Assert.IsNull(await new ObliviousDohHttpClient(connector).SendAsync(ProxyUri, null, CancellationToken.None));
+    }
+
+    [TestMethod]
     public async Task SendAsync_NullUri_Throws() =>
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await new ObliviousDohHttpClient(new FakeConnector(_ => [])).SendAsync(null!, null, CancellationToken.None));
 

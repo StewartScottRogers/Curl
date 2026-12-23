@@ -8,6 +8,7 @@ namespace Curl.Extension.ObliviousDoh.Http;
 /// <summary>
 /// Sends one HTTP/1.1 request on its own connection, with <c>Connection: close</c>, and reads the response to the
 /// close: a POST of an <c>ObliviousDoHMessage</c> to the proxy (RFC 9230 section 4.1) or a GET of the target's configs.
+/// A close without <c>close_notify</c> keeps a response its own framing says is whole.
 /// Each goes through the proxy chosen for its own URL (ADR-1701), and never directly when that proxy cannot be used.
 /// </summary>
 /// <param name="connector">Opens the connection to the URL's host or to the proxy, with TLS for an <c>https</c> URL.</param>
@@ -60,8 +61,8 @@ public sealed class ObliviousDohHttpClient(IConnector connector)
             {
                 await connection.WriteAsync((byte[])[.. RequestHead(uri, body, route), .. body ?? []], cancellationToken).ConfigureAwait(false);
                 await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
-                byte[]? response = await ReadToCloseAsync(connection, cancellationToken).ConfigureAwait(false);
-                return new ObliviousDohExchange(response is null ? null : ObliviousDohHttpResponseParser.Parse(response), ObliviousDohConnectFailure.None);
+                (byte[]? response, bool closeNotified) = await ReadToCloseAsync(connection, cancellationToken).ConfigureAwait(false);
+                return new ObliviousDohExchange(response is null ? null : ObliviousDohHttpResponseParser.Parse(response, closeNotified), ObliviousDohConnectFailure.None);
             }
             catch (IOException)
             {
@@ -94,20 +95,29 @@ public sealed class ObliviousDohHttpClient(IConnector connector)
         return Encoding.ASCII.GetBytes(head.ToString());
     }
 
-    private static async ValueTask<byte[]?> ReadToCloseAsync(IConnection connection, CancellationToken cancellationToken)
+    // The bytes up to the close, none when they pass the limit, and whether the close was one that marks their end:
+    // a TLS connection that ends without close_notify may have been cut short.
+    private static async ValueTask<(byte[]? Response, bool CloseNotified)> ReadToCloseAsync(IConnection connection, CancellationToken cancellationToken)
     {
         using var response = new MemoryStream();
         byte[] buffer = new byte[16384];
         int read;
-        while ((read = await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        try
         {
-            response.Write(buffer, 0, read);
-            if (response.Length > MaximumResponseLength)
+            while ((read = await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
-                return null;
+                response.Write(buffer, 0, read);
+                if (response.Length > MaximumResponseLength)
+                {
+                    return (null, false);
+                }
             }
         }
+        catch (MissingCloseNotifyException)
+        {
+            return (response.ToArray(), false);
+        }
 
-        return response.ToArray();
+        return (response.ToArray(), true);
     }
 }

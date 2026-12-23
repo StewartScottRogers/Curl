@@ -26,11 +26,13 @@ addresses. For `SslStreamConnection` (no check) this was only read in the code.
 
 ## Acceptance criteria
 
-- [ ] A unit test pins that a response complete by its `Content-Length` or last chunk is used when the connection ends without `close_notify`.
-- [ ] A unit test pins that a response short of its `Content-Length` still gives no addresses.
-- [ ] The library stays inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A unit test pins that a response complete by its `Content-Length` or last chunk is used when the connection ends without `close_notify`.
+- [x] A unit test pins that a response short of its `Content-Length` still gives no addresses.
+- [x] The library stays inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Commit: `fix(oblivious-doh): BL-7106`. A close without close_notify now keeps a response whole by Content-Length or last chunk; a short or close-delimited one still gives no addresses. Tested over a scripted connection.
 
 ## Log
 
