@@ -414,7 +414,7 @@ public sealed class MultipartFormBodyBuilderEncoderTests
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("boundary", boundary);
         diagnostics.Arrange("parts", string.Join(", ", parts.Select(part => $"{part.Name}:{part.Kind}:{part.Encoder}")));
-        MultipartFormBodyBuilder builder = new(files, Windows1252, () => boundary, standardInput: null, UnseekableFileLength.Unknown);
+        MultipartFormBodyBuilder builder = new(files, Windows1252, () => boundary, standardInput: null);
         MultipartFormBuildResult built = await builder.BuildAsync(parts, TestContext.CancellationToken);
         diagnostics.Act("isBuilt", built.IsBuilt);
         return built;

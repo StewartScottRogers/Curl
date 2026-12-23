@@ -167,7 +167,7 @@ public sealed class MultipartFormBodyBuilderMissingFileTests
 
     private async Task<MultipartFormBuildResult> BuildAsync(FormFileSystem files, params MultipartFormPart[] parts)
     {
-        MultipartFormBodyBuilder builder = new(files, Encoding.UTF8, () => Boundary, standardInput: null, UnseekableFileLength.Unknown);
+        MultipartFormBodyBuilder builder = new(files, Encoding.UTF8, () => Boundary, standardInput: null);
         return await builder.BuildAsync(parts, TestContext.CancellationToken);
     }
 

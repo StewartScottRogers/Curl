@@ -146,7 +146,7 @@ public sealed class CurlCommandRunnerParallelUploadPipeTests
                 new MemoryStream(),
                 runsOnWindows: true,
                 outputPaths: files,
-                formBodyBuilder: new MultipartFormBodyBuilder(files, Encoding.UTF8, () => "boundary", unseekableFileLength: _ => null))
+                formBodyBuilder: new MultipartFormBodyBuilder(files, Encoding.UTF8, () => "boundary", isWindowsNamedPipe: _ => false))
             .RunAsync(arguments);
     }
 }

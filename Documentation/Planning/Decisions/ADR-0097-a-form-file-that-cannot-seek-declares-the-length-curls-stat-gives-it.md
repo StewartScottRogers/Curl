@@ -1,6 +1,6 @@
 # ADR-0097 — A `-F` file that cannot seek declares the length curl's `stat` gives it
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-1774](ADR-1774-a-windows-named-pipe-under-f-is-opened-three-times-and-sent-chunked-as-curl-8-24-opens-it.md)
 - **Date:** 2026-09-27
 - **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"; recorded
   by BL-401, 2026-09-27).

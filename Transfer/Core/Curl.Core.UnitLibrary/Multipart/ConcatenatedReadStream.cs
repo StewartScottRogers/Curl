@@ -192,10 +192,14 @@ internal sealed class ConcatenatedReadStream : Stream
 
     /// <summary>
     /// Whether the segment at <paramref name="index" /> is known to have nothing left without being read: a file at
-    /// its end, a callback segment that gave its known size, or an encoded segment whose data has ended.
+    /// its end, a callback segment that gave its known size, or an encoded or named pipe segment whose data has ended.
     /// </summary>
     private bool IsAtItsEnd(int index) =>
-        IsFileAtItsEnd(index) || segmentReads[index] >= (callbackLengths[index] ?? long.MaxValue) || segments[index] is EncodedReadStream { IsAtItsEnd: true };
+        IsFileAtItsEnd(index) || segmentReads[index] >= (callbackLengths[index] ?? long.MaxValue) || HasDataEnded(segments[index]);
+
+    /// <summary>Whether <paramref name="segment" /> is an encoded or named pipe stream that has found its data's end.</summary>
+    private static bool HasDataEnded(Stream segment) =>
+        segment is EncodedReadStream { IsAtItsEnd: true } or FillingPipeReadStream { IsAtItsEnd: true };
 
     /// <summary>Whether reading the segment at <paramref name="index" /> counts as a fill's one callback or file read.</summary>
     private static bool CountsAsTheRead(bool[] readsOnce, int index, bool atItsEnd) => readsOnce[index] && !atItsEnd;
