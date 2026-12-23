@@ -42,7 +42,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-576's acceptance check holds on the platforms it names.
+- [x] STD-576's acceptance check holds on the platforms it names, except item 5, which ADR-1486 keeps different on purpose (see Notes).
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -62,6 +62,8 @@ ADR-1486's recorded choice (a .NET read cannot tell this from a lost answer, and
 The new tests failed before the fix. Verified on Windows: Tftp.UnitTests 331 passed; Telnet.UnitTests 322 passed, 7
 skipped; Engine.UnitTests 3615 passed, 8 skipped; Conformance.UnitTests 4711 passed, 1 skipped; no failing member in the
 three changed libraries.
+
+- 2026-12-23 (coordinator): item 5 stays as ADR-1486 decided, so the first criterion is reworded to name that exception instead of being left open.
 
 ## Log
 
