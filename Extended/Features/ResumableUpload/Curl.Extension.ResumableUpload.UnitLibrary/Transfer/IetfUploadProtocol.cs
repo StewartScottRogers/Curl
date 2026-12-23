@@ -37,6 +37,10 @@ internal sealed class IetfUploadProtocol(string creationMethod) : IResumableUplo
     public bool TryReadOffset(ResumableUploadExchange response, out long offset) =>
         IetfUploadOffsetField.TryParse(response.FindHeader(IetfUploadOffsetField.Name), out offset);
 
+    /// <inheritdoc />
+    public bool SaysUploadIncomplete(ResumableUploadExchange response) =>
+        IetfUploadCompleteField.TryParse(response.FindHeader(IetfUploadCompleteField.Name), out var complete) && !complete;
+
     private static IReadOnlyList<KeyValuePair<string, string>> PartialUploadHeaders(long offset, bool complete) =>
     [
         Interop,

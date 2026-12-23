@@ -39,4 +39,8 @@ internal sealed class TusUploadProtocol : IResumableUploadProtocol
     /// <inheritdoc />
     public bool TryReadOffset(ResumableUploadExchange response, out long offset) =>
         TusUploadOffsetField.TryParse(response.FindHeader(TusUploadOffsetField.Name), out offset);
+
+    /// <inheritdoc />
+    /// <remarks>Never: tus states only the offset.</remarks>
+    public bool SaysUploadIncomplete(ResumableUploadExchange response) => false;
 }

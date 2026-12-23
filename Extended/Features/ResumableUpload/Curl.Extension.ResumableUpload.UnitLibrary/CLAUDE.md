@@ -12,7 +12,7 @@ another extension.
 - `Transfer/ResumableUploadTransferHook` uploads an http or https transfer's `-T` body in place of curl's
   handler (ADR-1103): `OPTIONS` picks `TusUploadProtocol`, or `IetfUploadProtocol` only when they state an `Upload-Limit`, and otherwise the plain `-T` upload of curl's handler (`next`), so a server without support never gets the body-less creation (ADR-1658); `ResumableUploadFlow`
   creates the upload with a request that has no body, only `Content-Length: 0`, so that `--digest` and `--ntlm` never
-  send it again after a 2xx (ADR-1428), appends, and after a broken connection or a `409` retrieves the offset and appends from it. An append is not resent when its reused connection dies, and one refused for good ends with exit 22 (ADR-1685). The
+  send it again after a 2xx (ADR-1428), appends, and after a broken connection or a `409` retrieves the offset and appends from it. A 2xx append stating a smaller `Upload-Offset` is followed by an append from it while it advances (ADR-1742). An append is not resent when its reused connection dies, and one refused for good, or left short, ends with exit 22 (ADR-1685, ADR-1742). The
   empty probe curl's handler may send before an append for `--digest` or `--ntlm` carries the protocol's
   `AppendProbeHeaders` (`HttpRequestOptions.AuthProbeHeaders`), for the IETF draft `Upload-Complete: ?0` (ADR-1440).
   `ResumableUploadSession` sends each request through the rest of curl's transfer (`next`, with a

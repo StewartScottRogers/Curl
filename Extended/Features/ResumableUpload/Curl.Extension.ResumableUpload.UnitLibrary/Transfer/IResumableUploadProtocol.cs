@@ -35,4 +35,9 @@ internal interface IResumableUploadProtocol
     /// <param name="offset">The offset, when there is a valid one.</param>
     /// <returns>Whether the response gave a valid offset.</returns>
     bool TryReadOffset(ResumableUploadExchange response, out long offset);
+
+    /// <summary>Says whether a response states that the upload is not yet complete.</summary>
+    /// <param name="response">The response.</param>
+    /// <returns><see langword="true" /> only when the response says so.</returns>
+    bool SaysUploadIncomplete(ResumableUploadExchange response);
 }
