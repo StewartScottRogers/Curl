@@ -76,7 +76,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22 (lane 4, stopped for a PC reboot): work is on branch `factory/wip-BL-7017` (commit 4eb31154e6), not on `work/dark-factory`. Done: active accept wait is the shorter of the accept timeout and `--connect-timeout`, counted from the answered `EPRT`/`PORT`; passive data dial held to `--connect-timeout` (exit 28, curl 8.24.0 lines); partial-file `-v` line on exit 12; new `FitnessStd544Tests.cs`. Checks: the port binary matched curl 8.24.0 on exit code and message in loopback runs before the partial-file line and the tests were added; the three active and cancellation tests passed. Not passing: `ExecuteAsync_PassiveDataConnectionNeverOpens_...` hung the test run. Not run: full Ftp unit tests, Conformance and Console tests, quality gates, format. Next: find why that test hangs, then run the checks. Seen and not fixed (measured): when `--connect-timeout` ends the accept with `RETR` unanswered, curl also writes `Accept timeout occurred...`, `Remembering we are in directory ""`, `shutting down connection #0` and reports `%{response_code}` 000; the port does not.
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 25002ffc be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Backlog. PC reboot
