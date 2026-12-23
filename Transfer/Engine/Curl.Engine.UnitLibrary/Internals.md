@@ -490,6 +490,8 @@ Under `EasyTransferOptions.Upload`, or a read-callback post, with `EasyCallbackO
 
 ## SSLKEYLOGFILE from the run's environment (BL-2716)
 
+`TlsClientOptionsMapping.Of` leaves `--cert-status` out on Windows, as Schannel does (ADR-0795), unless the group asks for HTTP/3: `WithStatusCheckedUnderHttp3` then has the TCP connection a `--http3` transfer falls back to check it as the QUIC one does, the staple taking the place of the online revocation check of a `--cacert` chain (ADR-1822). `OptionGroupConnectionSettings` compares the mapped options, so a connection whose status was not checked never serves such a group.
+
 `TlsClientOptionsMapping.Of` and `ProxyOf` take an optional `readEnvironmentVariable` for `SSLKEYLOGFILE` (`KeyLogFileFromEnvironment`; `null` reads the process's environment). `Curl.Console`'s dialing runner passes the run's own reader, so the conformance harness's in-process run of upstream test2090 sees its case's `<setenv>` value; `DohOf` and the managed engine still read the process's environment.
 
 ## curl_easy_cleanup closes the handle's own connections (BL-2629)
