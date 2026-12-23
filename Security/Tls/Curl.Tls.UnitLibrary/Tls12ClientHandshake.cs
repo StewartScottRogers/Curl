@@ -27,9 +27,6 @@ public sealed class Tls12ClientHandshake
 {
     private const int PreMasterSecretLength = 48;
 
-    // Below 1024 bits OpenSSL refuses the DHE group ("dh key too small") with handshake_failure.
-    private const int MinimumDhPrimeBits = 1024;
-
     // RFC 7627, RFC 7366, RFC 5077 and RFC 6066: the ServerHello echoes these with empty data.
     private static readonly TlsExtensionType[] EmptyEchoes =
     [
@@ -71,6 +68,7 @@ public sealed class Tls12ClientHandshake
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
     private bool clientCertificateChainRefused;
+    private bool dhePrimeTooSmall;
     private bool tls13Offered;
 
     /// <summary>Creates a handshake that has not started.</summary>
@@ -723,8 +721,9 @@ public sealed class Tls12ClientHandshake
             return TlsAlertDescription.IllegalParameter;
         }
 
-        if (new BigInteger(group.Prime, isUnsigned: true, isBigEndian: true).GetBitLength() < MinimumDhPrimeBits)
+        if (new BigInteger(group.Prime, isUnsigned: true, isBigEndian: true).GetBitLength() < settings.MinimumDhPrimeBits)
         {
+            dhePrimeTooSmall = true;
             return TlsAlertDescription.HandshakeFailure;
         }
 
@@ -927,7 +926,7 @@ public sealed class Tls12ClientHandshake
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, DhePrimeTooSmall = dhePrimeTooSmall };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>

@@ -581,7 +581,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var loadedCaCertificates = LoadedCaCertificates(verifier, presented);
         var described = handshake is { Stream: not null }
             ? RefusedAfterHandshakeDescription(handshake, verifier, run.OfferedApplicationProtocols)
-            : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(NegotiatedChain(verifier, presented)), verifier, run.OfferedApplicationProtocols);
+            : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(NegotiatedChain(verifier.RefusedInHandshake, handshake, presented)), verifier, run.OfferedApplicationProtocols);
         run.Events.ReportTlsHandshake(described with
         {
             AlpnOfferReported = AlpnOfferReported(run),
@@ -594,9 +594,16 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         });
     }
 
-    // The chain a failed handshake reports as negotiated: none when the chain was refused inside the handshake (BL-6880).
-    private static ServerCertificateChain? NegotiatedChain(HandBuiltCertificateVerifier verifier, ServerCertificateChain? presented) =>
-        verifier.RefusedInHandshake ? null : presented;
+    /// <summary>
+    /// Gives the chain a failed handshake reports as negotiated: none when the chain was refused inside the handshake
+    /// (BL-6880), and none when the server's DHE prime was, for which curl prints no connection line either (BL-7075).
+    /// </summary>
+    /// <param name="refusedInHandshake">Whether the verifier refused the chain inside the handshake.</param>
+    /// <param name="handshake">How the handshake ended, or <see langword="null" /> when the transport failed.</param>
+    /// <param name="presented">The chain the server sent, or <see langword="null" /> for none.</param>
+    /// <returns><paramref name="presented" />, or <see langword="null" />.</returns>
+    internal static ServerCertificateChain? NegotiatedChain(bool refusedInHandshake, HandBuiltHandshake? handshake, ServerCertificateChain? presented) =>
+        refusedInHandshake || handshake is { Failure.DhePrimeTooSmall: true } ? null : presented;
 
     // A handshake the OpenSSL build completed and then refused: what it negotiated, and, when the chain did not verify,
     // only the certificates the server sent, since OpenSSL keeps a verified chain only for a chain that verified
@@ -1027,7 +1034,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return FailedBeforeHello(cipherFailure, events, messageTrace, targetHost);
         }
 
-        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild);
+        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild, OpenSslSecurityLevel.Of(_options));
         if (listFailure is not null)
         {
             return FailedBeforeHello(listFailure, events, messageTrace, targetHost);
@@ -1123,6 +1130,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             DefersCertificateStatusRejection = !_matchesSchannelBuild,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
+            MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
         };
         try
         {
@@ -1296,8 +1304,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     /// <summary>
     /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: never
-    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, and
-    /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, which OpenSSL
+    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, no suite below the
+    /// security level (BL-7075, ADR-1783), and
+    /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, or when no suite is, which OpenSSL
     /// refuses with <c>no ciphers available</c> and an <c>internal_error</c> alert before any
     /// ClientHello (measured with curl 8.18.0 and OpenSSL 3.5.5, STD-434, BL-6691).
     /// </summary>
@@ -1305,8 +1314,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <returns>The suites to offer, or the exit 35 failure.</returns>
     internal (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesOpenSslRefusesLocally(ushort[] offered)
     {
-        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256)];
-        return OffersTls13 && !kept.Any(Tls13RecordProtection.CanProtect)
+        var securityLevel = OpenSslSecurityLevel.Of(_options);
+        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256 && OfferedSecurityLevel.OfSuite(suite) >= securityLevel)];
+        var runs = OffersTls13 ? kept.Any(Tls13RecordProtection.CanProtect) : kept.Length > 0;
+        return !runs
             ? (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable))
             : (kept, null);
     }
@@ -1362,6 +1373,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         // --cert-status: ask for a stapled OCSP response and judge it on this clock.
         internal bool RequestOcspStatus { get; init; }
+
+        // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
+        internal int MinimumDhPrimeBits { get; init; }
 
         // The OpenSSL build judges the staple once the handshake is over (STD-401, BL-6710).
         internal bool DefersCertificateStatusRejection { get; init; }
@@ -1450,6 +1464,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             SessionToResume = Tls12ResumptionSession,
             ServerName = ServerName,
+            MinimumDhPrimeBits = MinimumDhPrimeBits,
             MinimumVersion = Tls12Minimum(options),
             MaximumVersion = Tls12Maximum(options),
             ClientHelloRecordVersion = Tls12RecordVersion(options),

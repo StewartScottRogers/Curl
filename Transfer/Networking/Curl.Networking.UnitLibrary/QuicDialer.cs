@@ -397,7 +397,7 @@ public sealed class QuicDialer
             KeyShareGroups = profile.KeyShareGroups,
             SignatureAlgorithms = profile.SignatureAlgorithms,
         };
-        var (applied, failure) = CurvesAndSignatureAlgorithms.Apply(offered, _options with { SignatureAlgorithms = null, MaximumVersion = TlsVersion.Tls13 }, matchesSchannelBuild: false);
+        var (applied, failure) = CurvesAndSignatureAlgorithms.Apply(offered, _options with { SignatureAlgorithms = null, MaximumVersion = TlsVersion.Tls13 }, matchesSchannelBuild: false, securityLevel: 0);
         return applied is null
             ? (null, failure)
             : (profile with { SupportedGroups = applied.SupportedGroups, KeyShareGroups = applied.KeyShareGroups }, null);

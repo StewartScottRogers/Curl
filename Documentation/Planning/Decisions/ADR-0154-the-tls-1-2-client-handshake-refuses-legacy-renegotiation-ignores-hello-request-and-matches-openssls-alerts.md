@@ -27,6 +27,7 @@ make the same so a server sees the same client.
    renegotiates.
 4. **Small DHE groups.** The server chooses the prime. OpenSSL 3 at its default security
    level refuses a group under 1024 bits with `handshake_failure` ("dh key too small").
+   *Amended by [ADR-1783](ADR-1783-the-openssl-build-offers-only-what-reaches-the-security-level-ciphers-sets.md): the security level sets the limit, 2048 bits at the default.*
 5. **Resumption by ticket.** RFC 5077 section 3.4 lets the client send a session ID with
    its ticket so it can tell whether the server resumed.
 6. **CertificateStatus.** RFC 6066 lets a server that echoed `status_request` still omit

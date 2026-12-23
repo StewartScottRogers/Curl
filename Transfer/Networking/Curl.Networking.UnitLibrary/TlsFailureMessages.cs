@@ -612,6 +612,11 @@ internal static class TlsFailureMessages
             return OpenSslIssuerKeyTooSmall;
         }
 
+        if (failure.DhePrimeTooSmall)
+        {
+            return OpenSslDhKeyTooSmall;
+        }
+
         return failure.Origin == TlsHandshakeFailureOrigin.AlertSent ? OpenSslErrorsOfAlertsSent.GetValueOrDefault(failure.Alert) : null;
     }
 
@@ -1263,6 +1268,9 @@ internal static class TlsFailureMessages
 
     /// <summary>OpenSSL's error string for a certificate sent after the client's own whose key is below the security level.</summary>
     public const string OpenSslIssuerKeyTooSmall = "error:0A00018D:SSL routines::ca key too small";
+
+    /// <summary>OpenSSL's error string for a server's DHE prime below the security level.</summary>
+    public const string OpenSslDhKeyTooSmall = "error:0A00018A:SSL routines::dh key too small";
 
     /// <summary>
     /// The OpenSSL build's message for exit 58 when the <c>--cert-type P12</c> file opens but its certificate's key is below the

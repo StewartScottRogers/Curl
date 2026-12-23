@@ -333,6 +333,14 @@ public sealed class TlsClientRoutingTests
         Assert.AreEqual(expected, actual);
     }
 
+    // BL-7075, ADR-1783: SslStream keeps the operating system's level, so any other one runs on the hand-built client.
+    [TestMethod]
+    [DataRow(false, "DEFAULT@SECLEVEL=2", null)]
+    [DataRow(false, "DEFAULT@SECLEVEL=3", "--ciphers sets a security level, which SslStream does not hold the handshake to")]
+    [DataRow(false, "DEFAULT@SECLEVEL=0", "--ciphers sets a security level, which SslStream does not hold the handshake to")]
+    public void ReasonInBuild_WhenCiphersSetASecurityLevel_NamesItInTheOpenSslBuild(bool matchesSchannelBuild, string ciphers, string? expected) =>
+        Assert.AreEqual(expected, TlsClientRouting.ReasonInBuild(new TlsClientOptions(Ciphers: ciphers), matchesSchannelBuild));
+
     // ADR-0985 (BL-4010): the OpenSSL build's traced handshake messages run on the hand-built
     // client, which reports them; the Schannel build traces none, so its route stays SslStream.
     [TestMethod]

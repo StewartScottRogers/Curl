@@ -55,12 +55,13 @@ internal static class OpenSslGroupList
     /// <summary>Reads a <c>--curves</c> value.</summary>
     /// <param name="value">The value, verbatim.</param>
     /// <param name="defaults">The platform curl's profile, whose groups <c>DEFAULT</c> names.</param>
+    /// <param name="securityLevel">The OpenSSL security level a group must reach to be offered (<see cref="OfferedSecurityLevel.OfGroup" />).</param>
     /// <returns>
     /// The groups to offer and the ones to send a key share for, both cut to what the client
-    /// can use (so the groups may be empty), or <see langword="null" /> when OpenSSL refuses
+    /// can use at that level (so the groups may be empty), or <see langword="null" /> when OpenSSL refuses
     /// the value: an empty entry, an unknown name without <c>?</c>, or a prefixed <c>DEFAULT</c>.
     /// </returns>
-    public static OfferedGroups? Parse(string value, ClientHelloProfile defaults)
+    public static OfferedGroups? Parse(string value, ClientHelloProfile defaults, int securityLevel = 0)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(defaults);
@@ -75,11 +76,11 @@ internal static class OpenSslGroupList
             }
         }
 
-        ushort[] usable = [.. groups.Where(IsUsable)];
+        ushort[] usable = [.. groups.Where(IsUsable).Where(group => OfferedSecurityLevel.OfGroup(group) >= securityLevel)];
         // Every starred group was offered too (a removal takes it out of both lists), but only
         // a TLS 1.3 group gets a key share: stars on TLS 1.2 groups alone leave none, which
         // OpenSSL refuses as "no suitable key share" when it offers TLS 1.3 (BL-1082).
-        return new OfferedGroups(usable, keyShares.Count > 0 ? [.. keyShares.Where(TlsNamedGroup.CanShare)] : FirstWithKeyShare(usable));
+        return new OfferedGroups(usable, keyShares.Count > 0 ? [.. keyShares.Where(group => TlsNamedGroup.CanShare(group) && usable.Contains(group))] : FirstWithKeyShare(usable));
     }
 
     // The first group a TLS 1.3 key share can be made for, or none.

@@ -130,6 +130,12 @@ public sealed record Tls12ClientSettings
     public bool PadHello { get; init; }
 
     /// <summary>
+    /// Gets the length in bits of the smallest DHE prime the server may choose; a smaller one fails the handshake with
+    /// <c>handshake_failure</c> (<see cref="TlsHandshakeFailure.DhePrimeTooSmall" />). OpenSSL's security level sets it.
+    /// </summary>
+    public int MinimumDhPrimeBits { get; init; } = 1024;
+
+    /// <summary>
     /// Gets the session to resume, or <see langword="null" /> for a full handshake: its
     /// ticket goes in <c>session_ticket</c> with a fresh random session ID, otherwise its
     /// session ID is offered.

@@ -133,7 +133,7 @@ internal sealed class OpenSslCipherString
 
     private static bool IsSeparator(char ch) => ch is ':' or ' ' or ';' or ',';
 
-    private static bool IsAliasCharacter(char ch) => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '.' or '=';
+    private static bool IsAliasCharacter(char ch) => char.IsAsciiLetterOrDigit(ch) || "-_.=".Contains(ch);
 
     // The rule a prefix character starts; any other character starts an Add rule.
     private static Rule RuleOf(char ch)
@@ -142,8 +142,10 @@ internal sealed class OpenSslCipherString
         return index < 0 ? Rule.Add : PrefixedRules[index];
     }
 
-    // The strength bits OpenSSL sorts @STRENGTH by.
-    private static int StrengthBitsOf(TlsCipherSuite suite)
+    /// <summary>Returns the strength bits OpenSSL sorts <c>@STRENGTH</c> by and holds to the security level.</summary>
+    /// <param name="suite">The suite.</param>
+    /// <returns>112, 128 or 256.</returns>
+    internal static int StrengthBitsOf(TlsCipherSuite suite)
     {
         var name = suite.ToString();
         if (name.Contains("_256_", StringComparison.Ordinal) || name.Contains("CHACHA20", StringComparison.Ordinal))
@@ -187,7 +189,7 @@ internal sealed class OpenSslCipherString
             return ApplyCommand();
         }
 
-        var (valid, suites) = ReadSelection();
+        var (valid, suites) = ReadAliases();
         if (suites is null)
         {
             // OpenSSL skips the rest of an element it found nothing for; after a found
@@ -202,20 +204,7 @@ internal sealed class OpenSslCipherString
         return valid;
     }
 
-    // An IANA name up to the next separator, else aliases joined by '+'; null suites for
-    // a selection naming an unknown alias.
-    private (bool Valid, IReadOnlyList<TlsCipherSuite>? Suites) ReadSelection()
-    {
-        var element = _value[_position..].Split([':', ' ', ';', ','])[0];
-        if (element.StartsWith(IanaNamePrefix, StringComparison.Ordinal) && OpenSslCipherSuites.Find(element) is { } named && !OpenSslCipherSuites.IsTls13(named))
-        {
-            _position += element.Length;
-            return (true, [named]);
-        }
-
-        return ReadAliases();
-    }
-
+    // Aliases and suite names joined by '+'; null suites for a selection naming an unknown one.
     private (bool Valid, IReadOnlyList<TlsCipherSuite>? Suites) ReadAliases()
     {
         IEnumerable<TlsCipherSuite>? selected = null;
@@ -228,7 +217,7 @@ internal sealed class OpenSslCipherString
                 return (false, null);
             }
 
-            if (!SuitesByAlias.TryGetValue(word, out var suites))
+            if (SuitesNamed(word) is not { } suites)
             {
                 return (true, null);
             }
@@ -241,6 +230,17 @@ internal sealed class OpenSslCipherString
 
             _position++;
         }
+    }
+
+    // The suites of an alias or an OpenSSL name, else the one an IANA name names; a TLS 1.3 one is never selected.
+    private static TlsCipherSuite[]? SuitesNamed(string word)
+    {
+        if (SuitesByAlias.TryGetValue(word, out var suites))
+        {
+            return suites;
+        }
+
+        return word.StartsWith(IanaNamePrefix, StringComparison.Ordinal) && OpenSslCipherSuites.Find(word) is { } named && !OpenSslCipherSuites.IsTls13(named) ? [named] : null;
     }
 
     private string ReadWord()
@@ -284,8 +284,8 @@ internal sealed class OpenSslCipherString
         return valid;
     }
 
-    // @SECLEVEL=0 to 5. The level removes no suite from the list, though OpenSSL's levels above 2 do; the server's
-    // certificates are held to it (ServerCertificateVerification.SecurityLevel).
+    // @SECLEVEL=0 to 5. The level removes no suite from the list; the handshake offers only those that reach it
+    // (OfferedSecurityLevel), and the server's certificates are held to it (ServerCertificateVerification.SecurityLevel).
     private static bool IsSecurityLevel(string word) =>
         word.Length == SecurityLevelCommand.Length + 1
         && word.StartsWith(SecurityLevelCommand, StringComparison.Ordinal)

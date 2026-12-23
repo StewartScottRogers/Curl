@@ -97,4 +97,10 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// chain the caller refuses to send (<see cref="TlsClientCertificate.IsChainRefused" />).
     /// </summary>
     public bool ClientCertificateChainRefused { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because the server chose a DHE prime shorter than
+    /// <see cref="Tls12ClientSettings.MinimumDhPrimeBits" />.
+    /// </summary>
+    public bool DhePrimeTooSmall { get; init; }
 }
