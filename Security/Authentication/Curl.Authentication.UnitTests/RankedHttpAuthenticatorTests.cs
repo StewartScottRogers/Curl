@@ -594,23 +594,24 @@ public sealed class RankedHttpAuthenticatorTests
     }
 
     [TestMethod]
-    [DataRow(true, false, DisplayName = "No -u")]
-    public async Task ContinueAuthorizationAsync_NotANegotiateLeg_SendsNothing(bool withoutCredential, bool isProxy)
+    public async Task ContinueAuthorizationAsync_NegotiateWithoutACredential_ReadsTheTokenAndSendsNothing()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        ScriptedSecurityContext context = new(new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [0x01]));
+        ScriptedSecurityContext context = new(
+            new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [0x01]),
+            new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [0x02]));
         RankedHttpAuthenticator authenticator = WithContexts(new ScriptedSecurityContextFactory(context));
-        diagnostics.Arrange("withoutCredential", withoutCredential);
-        diagnostics.Arrange("isProxy", isProxy);
-        HttpAuthRequest request = Request(HttpAuthSchemes.Negotiate) with { Credential = withoutCredential ? null : new NetworkCredential("u", "p") };
+        diagnostics.Arrange("credential", "none");
+        HttpAuthRequest request = Request(HttpAuthSchemes.Negotiate) with { Credential = null };
         string? sent = await authenticator.CreateAuthorizationAsync(request, [], CancellationToken.None);
 
-        string? value = await authenticator.ContinueAuthorizationAsync(request with { IsProxy = isProxy }, sent!, sentBeforeAnyChallenge: true, ["Negotiate BA=="], CancellationToken.None);
+        string? value = await authenticator.ContinueAuthorizationAsync(request, sent!, sentBeforeAnyChallenge: true, ["Negotiate BA=="], CancellationToken.None);
         diagnostics.Act("authorization", value ?? "<null>");
 
-        diagnostics.Assert("incoming token count", 1, context.IncomingTokens.Count());
+        diagnostics.Assert("incoming token count", 2, context.IncomingTokens.Count);
         Assert.IsNull(value);
-        Assert.HasCount(1, context.IncomingTokens);
+        Assert.HasCount(2, context.IncomingTokens);
+        Assert.IsTrue(context.IsDisposed);
     }
 
     [TestMethod]

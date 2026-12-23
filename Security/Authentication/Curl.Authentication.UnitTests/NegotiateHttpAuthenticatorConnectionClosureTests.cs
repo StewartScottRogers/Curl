@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
@@ -104,6 +105,56 @@ public sealed class NegotiateHttpAuthenticatorConnectionClosureTests
         Assert.IsEmpty(events.Info);
         Assert.IsFalse(connection.ClosesConnection);
     }
+
+    [TestMethod]
+    [DataRow(SecurityContextStatus.Completed, DisplayName = "The context completes")]
+    [DataRow(SecurityContextStatus.ContinueNeeded, DisplayName = "The context still needs a leg")]
+    public async Task ContinueAuthorizationAsync_StepMakesNoToken_ClosesTheConnection(SecurityContextStatus status)
+    {
+        // BL-7076: curl 8.24.0's spnego_gssapi.c fails a step with no output token, so a 401 with the final token closes.
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("scripted status", status);
+        (NegotiateHttpAuthenticator authenticator, string sent, RecordingInfoEvents events, HttpNegotiateConnectionState connection) = await SendFirstTokenAsync(
+            wordsAsSspi: false,
+            new SecurityContextStep(status, []));
+
+        string? value = await authenticator.ContinueAuthorizationAsync(RequestOn(connection, events), sent, ["Negotiate RA=="], CancellationToken.None);
+
+        diagnostics.Act("info lines", string.Join(" | ", events.Info));
+        Assert.IsNull(value);
+        CollectionAssert.AreEqual(new[] { HttpNegotiateConnectionState.FailedAfterTokenLine }, events.Info);
+        Assert.IsTrue(connection.ClosesConnection);
+    }
+
+    [TestMethod]
+    public async Task ContinueAuthorizationAsync_FinalTokenWithoutACredential_ClosesTheConnectionAndSendsNothing()
+    {
+        // BL-7076, upstream test4702: --negotiate without -u still reads the 401's token, and answers nothing.
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("server challenge", "Negotiate RA==");
+        RecordingInfoEvents events = new();
+        HttpNegotiateConnectionState connection = new() { Stage = HttpNegotiateStage.Done };
+        ScriptedSecurityContextFactory contexts = new(new ScriptedSecurityContext(
+            new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [0x01]),
+            new SecurityContextStep(SecurityContextStatus.Completed, [])));
+        RankedHttpAuthenticator authenticator = EngineStyleRankedAuthenticator(contexts);
+        HttpAuthRequest request = RequestOn(connection, events) with { Credential = null };
+        string? sent = await authenticator.CreateAuthorizationAsync(request, [], CancellationToken.None);
+
+        string? value = await authenticator.ContinueAuthorizationAsync(request, sent!, true, ["Negotiate RA=="], CancellationToken.None);
+
+        diagnostics.Act("info lines", string.Join(" | ", events.Info));
+        Assert.IsNull(value);
+        CollectionAssert.AreEqual(new[] { HttpNegotiateConnectionState.FailedAfterTokenLine }, events.Info);
+        Assert.IsTrue(connection.ClosesConnection);
+    }
+
+    private static RankedHttpAuthenticator EngineStyleRankedAuthenticator(ScriptedSecurityContextFactory contexts) =>
+        new(
+            new BasicAndBearerAuthenticator(Encoding.UTF8),
+            new DigestAuthenticator(Encoding.UTF8, () => "cnonce"),
+            new NegotiateHttpAuthenticator(contexts, wordsFailuresAsSspi: false),
+            new NtlmHttpAuthenticator(contexts, matchesSspiBuild: false));
 
     [TestMethod]
     public async Task ContinueAuthorizationAsync_FailureOnAConnectionThatKeepsNoState_WritesOnlyTheFailureLine()

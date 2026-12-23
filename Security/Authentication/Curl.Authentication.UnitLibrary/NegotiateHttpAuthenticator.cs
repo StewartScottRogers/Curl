@@ -249,6 +249,7 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
         ReportFailure(step, events, connectionAfterToken);
         LogRound(step);
         string? header = HeaderValueOf(step);
+        FailWhenNoTokenAnswers(step, events, connectionAfterToken);
         if (header is not null && step.Status == SecurityContextStatus.ContinueNeeded)
         {
             KeepForTheNextLeg(header, context);
@@ -299,6 +300,20 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
         log.NegotiateContextFailed(step.Status);
         events.ReportInfo(NegotiateFailureLines.For(step.Status, wordsFailuresAsSspi, step.MechanismMessage));
         connectionAfterToken?.FailAfterTokenSent(events);
+    }
+
+    /// <summary>
+    /// Fails <paramref name="connectionAfterToken" /> when a step after a token was sent went on or completed with no
+    /// token, as curl 8.24.0 does on its GSS-API build (<c>lib/vauth/spnego_gssapi.c</c> returns <c>CURLE_AUTH_ERROR</c>):
+    /// a 401 that carries the acceptor's final token closes the connection (BL-7076, upstream test4702). Its SSPI build,
+    /// which was not measured, takes another path there; Curl closes on every platform (ADR-1757).
+    /// </summary>
+    private static void FailWhenNoTokenAnswers(SecurityContextStep step, ITransferEvents events, HttpNegotiateConnectionState? connectionAfterToken)
+    {
+        if (step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed && step.Token.Length == 0)
+        {
+            connectionAfterToken?.FailAfterTokenSent(events);
+        }
     }
 
     private void KeepForTheNextLeg(string header, ISecurityContext context)
