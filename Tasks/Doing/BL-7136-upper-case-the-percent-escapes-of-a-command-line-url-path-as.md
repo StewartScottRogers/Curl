@@ -29,3 +29,4 @@ Found during BL-7046. Measured, Windows: curl 8.24.0 sends `GET /%7Ea?%3d` (path
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 9db44eb7.
