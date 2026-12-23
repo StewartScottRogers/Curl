@@ -1,6 +1,6 @@
 # ADR-1803: A DANE trust anchor record matches only a certificate that issued the server's
 
-- Status: Accepted; amended by [ADR-1821](ADR-1821-a-dane-trust-anchor-record-matches-only-through-issuers-allowed-to-vouch-for-the-server.md): name constraints, extended key usage and critical extensions of the issuers are checked too
+- Status: Accepted; amended by [ADR-1821](ADR-1821-a-dane-trust-anchor-record-matches-only-through-issuers-allowed-to-vouch-for-the-server.md): name constraints, extended key usage and critical extensions of the issuers are checked too; and by [ADR-1837](ADR-1837-a-dane-trust-anchor-record-needs-the-certificate-to-name-the-server.md): the certificate must name the server
 - Date: 2026-12-23
 - Decision: Decided by Claude under Stewart's delegation (BL-7158, EXT-266)
 - Amends: [ADR-1128](ADR-1128-dane-tlsa-matcher-compares-records-with-the-chain-as-sent.md) (what usages 0 and 2 compare with)

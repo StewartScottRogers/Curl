@@ -28,12 +28,17 @@ under our control. A unit test on `DaneCheckHook` can show it. Usage 3 must stay
 
 ## Acceptance criteria
 
-- [ ] A usage 2 record that matches the anchor of a certificate which does not name the server is refused under `-k`; one that names it still matches.
-- [ ] Usage 3 still matches whatever the certificate names.
-- [ ] Focused unit tests in `Curl.Extension.Dane.UnitTests` pin both; an ADR amends ADR-1803; changed libraries stay inside the four quality gates.
+- [x] A usage 2 record that matches the anchor of a certificate which does not name the server is refused under `-k`; one that names it still matches.
+- [x] Usage 3 still matches whatever the certificate names.
+- [x] Focused unit tests in `Curl.Extension.Dane.UnitTests` pin both; an ADR amends ADR-1803; changed libraries stay inside the four quality gates.
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- A usage 2 record now matches only when the certificate names the server, with or without `-k`. Usage 0 checks the name as well; usages 1 and 3 are
+  unchanged. ADR-1837 records this and amends ADR-1803 and ADR-1821.
+- The name check is the base class library's `X509Certificate2.MatchesHostname`. A certificate whose names cannot be read is refused.
+- No run with the built curl: it needs a DNSSEC-signed name under the real root. `DaneCheckHookTests` shows the refusal in the hook.
 
 ## Log
 

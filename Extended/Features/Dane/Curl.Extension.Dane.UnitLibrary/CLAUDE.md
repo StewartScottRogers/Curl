@@ -28,7 +28,8 @@ that extension's own, so this one is separate.
     and 4.1.1). Any other type has null `Data`.
 - `Tlsa/`: `TlsaCertificateMatcher` compares records with the server's certificate (usages 1 and 3) or with the sent
   certificates `ServerCertificateIssuers` finds on its certification path (usages 0 and 2, ADR-1803); any other
-  certificate a server sends never matches. An issuer whose name constraints do not allow the server's names, or that Curl cannot
+  certificate a server sends never matches, and neither does any issuer when the server's certificate does not name the server
+  (`ServerCertificateNames`, ADR-1837), which nothing else checks under `-k`. An issuer whose name constraints do not allow the server's names, or that Curl cannot
   fully evaluate, is left out (`IssuerNameConstraints`, ADR-1821).
 - Root: the option and its hook.
   - `DaneExtension` gives the `--dane` option, the `dane` description and `HookFor`, which `Curl.Extension.Composition`
