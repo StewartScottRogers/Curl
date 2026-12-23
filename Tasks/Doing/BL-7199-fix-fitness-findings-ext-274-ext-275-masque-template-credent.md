@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Wire/MasqueUpgrade.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs]
+touches: [Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Wire/MasqueUpgrade.cs, Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Wire/MasqueUriTemplate.cs, Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/MasqueExtension.cs, Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/CLAUDE.md, Extended/Features/Masque/Curl.Extension.Masque.UnitTests, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -50,15 +50,21 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-274's acceptance check holds on the platforms it names.
-- [ ] EXT-275's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-274's acceptance check holds on the platforms it names.
+- [x] EXT-275's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- Fixed in the commit "fix(masque): BL-7199 ...". Cause: `MasqueUpgrade.BuildRequest` wrote `Uri.AbsoluteUri`, userinfo included. It now sends
+  `Authorization: Basic` and leaves userinfo out of the request line; refused-template messages no longer echo it either. The help entry lives in
+  `MasqueExtension.Description`, not in `ExtensionDescriptionCatalogue`, so `touches` was widened.
+- Measured on Windows with the built curl and a loopback listener (`http` template, `--http3-only -v`, proxy answering 407): no userinfo in the request
+  line or `-v` output, header present, exit 7. Not run on Linux; the code has no platform branch.
+- Tests: Masque 140, Composition 90, Conformance.Extended 1751 (1 skipped). Masque gates: 0 failing members.
 ## Log
 
 - 2026-12-23: Created.
