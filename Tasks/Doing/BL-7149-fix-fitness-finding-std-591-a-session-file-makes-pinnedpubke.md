@@ -58,3 +58,4 @@ curl -q -sS -m 8 --cacert root.pem --ssl-sessions f --pinnedpubkey sha256//AAAAA
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: b4412c95 be179a8f 06ae493a c271975f efc6e1b7.
