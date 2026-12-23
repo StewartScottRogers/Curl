@@ -22,9 +22,13 @@ Found while working BL-7018, measured on curl 8.24.0 Windows with `Record-CurlEx
 
 ## Acceptance criteria
 
-- [ ] Both cases give curl's output, pinned by unit tests in `Curl.Original.Protocol.Rtsp.UnitTests`.
+- [x] Both cases give curl's output, pinned by unit tests in `Curl.Original.Protocol.Rtsp.UnitTests`.
 
 ## Notes
+
+- Fixed in c0c7fcfb24. Cause: only a cancellation after an interim reply carried a report, the bytes still unread at a timeout were dropped, and a close after an interim reply before the status line ended fell to the CSeq check. Measured on curl 8.24.0 (Windows) with `Record-CurlExchange.ps1 -Script`: a cut-off head writes, counts and (-v, after the timeout's text) shows the unread bytes. The engine writes them between the timeout and closing lines (`TransferPerformer.HeadBytesHeldAtTimeoutDataKey`).
+- Also measured: a first reply of `RTS`, `RTSP` or `R` then close is 85, not 52; the old `RTSP` row of `ExecuteAsync_EmptyOrNotRtspReply_FailsWith52` moved to `RtspStalledReplyHeadTests`.
+- Follow-up BL-7140 (num_headers). No ADR: measured behaviour matched.
 
 ## Log
 
