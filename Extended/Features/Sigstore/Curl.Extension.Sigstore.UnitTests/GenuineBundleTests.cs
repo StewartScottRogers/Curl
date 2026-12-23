@@ -22,22 +22,39 @@ public sealed class GenuineBundleTests
     [DataRow("happy-path-v0.1")]
     [DataRow("happy-path-v0.2")]
     [DataRow("happy-path-v0.3")]
-    public void FailureOf_ARekorV1Bundle_Verifies_WithTheTrustedRootAndWithTheBuiltInLogKey(string name)
+    public void FailureOf_ARekorV1Bundle_Verifies_WithTheTrustedRootAndWithTheBuiltInLogKeys(string name)
     {
         var publicGood = TrustedRoot("public-good-trusted-root");
 
         Assert.IsNull(Failure(name, publicGood));
-        Assert.IsNull(Failure(name, SigstoreTrustedRoot.PublicRekorOnly with { CertificateAuthorities = publicGood.CertificateAuthorities }));
+        Assert.IsNull(Failure(name, SigstoreTrustedRoot.PublicLogsOnly with { CertificateAuthorities = publicGood.CertificateAuthorities }));
     }
 
     [TestMethod]
-    public void PublicRekorOnly_IsTheLogOfThePublicTrustedRoot()
+    public void PublicLogsOnly_AreTheLogsOfThePublicTrustedRoot()
     {
-        var genuine = TrustedRoot("public-good-trusted-root").TransparencyLogs[0];
-        var builtIn = SigstoreTrustedRoot.PublicRekorOnly.TransparencyLogs.Single();
+        var publicGood = TrustedRoot("public-good-trusted-root");
+        var builtIn = SigstoreTrustedRoot.PublicLogsOnly.TransparencyLogs.Single();
 
-        CollectionAssert.AreEqual(genuine.LogId, builtIn.LogId);
-        CollectionAssert.AreEqual(genuine.PublicKey, builtIn.PublicKey);
+        CollectionAssert.AreEqual(publicGood.TransparencyLogs[0].LogId, builtIn.LogId);
+        CollectionAssert.AreEqual(publicGood.TransparencyLogs[0].PublicKey, builtIn.PublicKey);
+        CollectionAssert.AreEqual(publicGood.CertificateLogs.Select(Described).ToArray(), SigstoreTrustedRoot.PublicLogsOnly.CertificateLogs.Select(Described).ToArray());
+
+        static string Described(CertificateLogKey log) => $"{Convert.ToHexString(log.LogId)} {Convert.ToHexString(log.PublicKey)} {log.ValidFor}";
+    }
+
+    [TestMethod]
+    public void FailureOf_ACertificateLoggedWithExtensions_Verifies_Rfc6962CtExtensions()
+    {
+        Assert.IsNull(Failure("bundle-with-sct-with-extensions", TrustedRoot("sct-with-extensions-trusted-root")));
+    }
+
+    [TestMethod]
+    public void FailureOf_ACertificateLoggedByALogTheTrustedRootDoesNotList_Fails_SigstoreClientSpec4_3()
+    {
+        Assert.AreEqual(
+            "the bundle's certificate carries no signed certificate timestamp by a trusted certificate transparency log",
+            Failure("invalid-ct-key_fail", TrustedRoot("invalid-ct-key-trusted-root")));
     }
 
     [TestMethod]

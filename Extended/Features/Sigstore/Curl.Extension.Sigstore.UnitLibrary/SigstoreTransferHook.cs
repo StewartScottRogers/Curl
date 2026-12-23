@@ -83,7 +83,7 @@ internal sealed class SigstoreTransferHook(SigstoreExpectation expectation) : IT
     {
         if (expectation.TrustedRootPath is not { } path)
         {
-            return SigstoreTrustedRoot.PublicRekorOnly;
+            return SigstoreTrustedRoot.PublicLogsOnly;
         }
 
         return await ReadFileAsync(path, cancellationToken) is { } json ? SigstoreTrustedRoot.Parse(json) : null;

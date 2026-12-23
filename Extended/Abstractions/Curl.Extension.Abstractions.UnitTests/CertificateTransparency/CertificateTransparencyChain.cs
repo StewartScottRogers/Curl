@@ -3,7 +3,7 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
-namespace Curl.Extension.CertificateTransparency.UnitTests;
+namespace Curl.Extension.Abstractions.UnitTests.CertificateTransparency;
 
 /// <summary>
 /// Builds a server chain whose certificate embeds SCTs signed by a test log, written out byte by byte from RFC 6962 §3.2
@@ -26,6 +26,8 @@ internal sealed class CertificateTransparencyChain : IDisposable
     internal ECDsa LogKey { get; }
 
     internal byte[] IssuerDer => issuer.RawData;
+
+    internal byte[] IssuerPublicKey => issuer.PublicKey.ExportSubjectPublicKeyInfo();
 
     internal static byte[] LogIdOf(byte[] publicKey) => SHA256.HashData(publicKey);
 

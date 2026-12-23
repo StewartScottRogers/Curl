@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Curl.Extension.Sigstore.UnitTests;
@@ -35,6 +36,30 @@ public sealed class SigstoreTrustedRootTests
     }
 
     [TestMethod]
+    public void Parse_CertificateLogs_ReadsAKeyInEitherEncoding_ProtobufSpecsPublicKeyDetails()
+    {
+        using var rsa = RSA.Create(2048);
+        var json = $$"""
+            {
+              {{MediaType}},
+              "ctlogs": [
+                { "publicKey": { "rawBytes": "AQI=", "keyDetails": "PKIX_ECDSA_P256_SHA_256", "validFor": { "start": "2021-03-14T00:00:00Z" } }, "logId": { "keyId": "Aw==" } },
+                { "publicKey": { "rawBytes": "AQI=" }, "logId": { "keyId": "BA==" } },
+                { "publicKey": { "rawBytes": "{{Convert.ToBase64String(rsa.ExportRSAPublicKey())}}", "keyDetails": "PKCS1_RSA_PKCS1V5" }, "logId": { "keyId": "BQ==" } }
+              ]
+            }
+            """;
+
+        var logs = SigstoreTrustedRoot.Parse(Encoding.UTF8.GetBytes(json))!.CertificateLogs;
+
+        CollectionAssert.AreEqual(new byte[] { 3 }, logs[0].LogId);
+        Assert.AreEqual(new ValidityPeriod(new(2021, 3, 14, 0, 0, 0, TimeSpan.Zero), DateTimeOffset.MaxValue), logs[0].ValidFor);
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, logs[0].PublicKey);
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, logs[1].PublicKey);
+        CollectionAssert.AreEqual(rsa.ExportSubjectPublicKeyInfo(), logs[2].PublicKey);
+    }
+
+    [TestMethod]
     [DataRow("not json")]
     [DataRow("{}")]
     [DataRow("[]")]
@@ -44,6 +69,7 @@ public sealed class SigstoreTrustedRootTests
     [DataRow("{" + MediaType + ",\"tlogs\":[{\"publicKey\":{\"rawBytes\":\"!!\"},\"logId\":{\"keyId\":\"Aw==\"}}]}", DisplayName = "a key that is not base64")]
     [DataRow("{" + MediaType + ",\"tlogs\":[{\"publicKey\":{\"rawBytes\":\"AQI=\",\"validFor\":{\"end\":\"2022-12-31T23:59:59Z\"}},\"logId\":{\"keyId\":\"Aw==\"}}]}", DisplayName = "a period without a start")]
     [DataRow("{" + MediaType + ",\"certificateAuthorities\":[{\"certChain\":{\"certificates\":[{\"rawBytes\":\"AQI=\"}]}}]}", DisplayName = "a certificate that is not one")]
+    [DataRow("{" + MediaType + ",\"ctlogs\":[{\"publicKey\":{\"rawBytes\":\"AQI=\",\"keyDetails\":\"PKCS1_RSA_PKCS1V5\"},\"logId\":{\"keyId\":\"Aw==\"}}]}", DisplayName = "a PKCS #1 key that is not one")]
     public void Parse_NotATrustedRoot_GivesNone(string json)
     {
         Assert.IsNull(SigstoreTrustedRoot.Parse(Encoding.UTF8.GetBytes(json)));

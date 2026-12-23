@@ -1,6 +1,6 @@
 # ADR-1758 — `--sigstore-bundle` requires proof that a trusted log holds the signature
 
-- **Status:** Accepted (changes ADR-1696)
+- **Status:** Accepted (changes ADR-1696; changed by ADR-1770)
 - **Date:** 2026-12-22
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-7081.
@@ -39,4 +39,4 @@ not in it is refused: otherwise a stolen identity can sign without leaving a tra
 ## Still left out
 
 - Whether witnesses cosigned the checkpoint: the trusted root names none.
-- The certificate transparency timestamp embedded in the signing certificate.
+- The certificate transparency timestamp embedded in the signing certificate; ADR-1770 verifies it.

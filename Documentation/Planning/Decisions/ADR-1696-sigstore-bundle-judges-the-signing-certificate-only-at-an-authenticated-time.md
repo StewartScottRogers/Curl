@@ -1,6 +1,6 @@
 # ADR-1696 — `--sigstore-bundle` judges the signing certificate only at an authenticated time
 
-- **Status:** Accepted (changes ADR-1101; changed by ADR-1758 and ADR-1759)
+- **Status:** Accepted (changes ADR-1101; changed by ADR-1758, ADR-1759 and ADR-1770)
 - **Date:** 2026-12-22
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6993.

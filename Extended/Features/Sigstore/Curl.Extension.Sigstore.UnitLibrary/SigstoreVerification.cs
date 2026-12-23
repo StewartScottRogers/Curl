@@ -6,8 +6,8 @@ namespace Curl.Extension.Sigstore;
 /// <summary>
 /// Verifies an artifact against a Sigstore bundle in the order <c>cosign verify-blob</c> does (Sigstore client
 /// specification, "Verification"): the artifact's digest in the message signature or in-toto statement, an authenticated signing time, the Fulcio
-/// certificate's chain to a trusted root at that time with the code-signing extended key usage, the transparency log
-/// entries with their inclusion proofs and checkpoints (ADR-1758), the ECDSA signature over the artifact or
+/// certificate's chain to a trusted root at that time with the code-signing extended key usage, its signed certificate
+/// timestamp (<see cref="CertificateLogging" />), the transparency log entries with their inclusion proofs and checkpoints (ADR-1758), the ECDSA signature over the artifact or
 /// DSSE envelope by the certificate's key, and the identity and issuer the certificate names.
 /// </summary>
 internal static class SigstoreVerification
@@ -42,7 +42,7 @@ internal static class SigstoreVerification
     }
 
     private static string? CertifiedSignatureFailureOf(X509Certificate2 certificate, ReadOnlySpan<byte> artifact, SigstoreBundle bundle, SigstoreTrustedRoot trustedRoot, List<DateTimeOffset> signingTimes) =>
-        ChainFailureOf(certificate, trustedRoot, signingTimes)
+        IssuanceFailureOf(certificate, trustedRoot, signingTimes)
         ?? TransparencyLogEntryVerification.FailureOf(bundle, trustedRoot.TransparencyLogs, signingTimes)
         ?? SignatureFailureOf(certificate, bundle.Content.SignedBytesFor(artifact), bundle.Signature);
 
@@ -65,8 +65,12 @@ internal static class SigstoreVerification
             .OfType<DateTimeOffset>(),
     ];
 
-    private static string? ChainFailureOf(X509Certificate2 certificate, SigstoreTrustedRoot trustedRoot, List<DateTimeOffset> signingTimes) =>
-        signingTimes.All(time => trustedRoot.CertificateAuthorities.Any(authority => authority.Issued(certificate, time, CodeSigningOid))) ? null : DoesNotChain;
+    // One key signed the certificate, whichever chain a signing time gives, so the first is the one its log entry names.
+    private static string? IssuanceFailureOf(X509Certificate2 certificate, SigstoreTrustedRoot trustedRoot, List<DateTimeOffset> signingTimes)
+    {
+        var issuerKeys = signingTimes.ConvertAll(time => trustedRoot.CertificateAuthorities.Select(authority => authority.IssuerKeyOf(certificate, time, CodeSigningOid)).FirstOrDefault(key => key is not null));
+        return issuerKeys.Contains(null) ? DoesNotChain : CertificateLogging.FailureOf(certificate, issuerKeys[0]!, trustedRoot.CertificateLogs);
+    }
 
     private static string? IdentityFailureOf(X509Certificate2 certificate, string identity, string? issuer)
     {

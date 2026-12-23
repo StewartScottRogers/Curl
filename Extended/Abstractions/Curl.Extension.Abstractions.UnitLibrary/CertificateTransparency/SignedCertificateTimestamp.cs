@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace Curl.Extension.CertificateTransparency;
+namespace Curl.Extension.Abstractions.CertificateTransparency;
 
 /// <summary>One version 1 Signed Certificate Timestamp (RFC 6962 §3.2).</summary>
 /// <param name="LogId">The SHA-256 hash of the log's public key.</param>
@@ -9,7 +9,7 @@ namespace Curl.Extension.CertificateTransparency;
 /// <param name="HashAlgorithm">The TLS <c>HashAlgorithm</c> of its signature.</param>
 /// <param name="SignatureAlgorithm">The TLS <c>SignatureAlgorithm</c> of its signature.</param>
 /// <param name="Signature">The log's signature.</param>
-internal sealed record SignedCertificateTimestamp(
+public sealed record SignedCertificateTimestamp(
     ReadOnlyMemory<byte> LogId,
     ulong Timestamp,
     ReadOnlyMemory<byte> Extensions,

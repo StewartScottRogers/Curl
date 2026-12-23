@@ -44,7 +44,7 @@ internal sealed class SigstoreFixture : IDisposable
     public byte[] LogId => SHA256.HashData(LogPublicKey);
 
     /// <summary>Gets a trusted root holding this Fulcio and this log, and no timestamp authority.</summary>
-    public SigstoreTrustedRoot TrustedRoot => new([new([Root], ValidityPeriod.Always)], [new(LogId, LogPublicKey, ValidityPeriod.Always, LogName)], []);
+    public SigstoreTrustedRoot TrustedRoot => new([new([Root], ValidityPeriod.Always)], [new(LogId, LogPublicKey, ValidityPeriod.Always, LogName)], [], []);
 
     /// <summary>Writes <see cref="TrustedRoot" /> as <c>trusted_root.json</c>.</summary>
     public string TrustedRootJson => $$"""
@@ -93,8 +93,11 @@ internal sealed class SigstoreFixture : IDisposable
     public static string RootPem(params X509Certificate2[] certificates) =>
         string.Concat(certificates.Select(certificate => certificate.ExportCertificatePem() + "\n"));
 
-    /// <summary>Issues a signing certificate for <paramref name="key" />.</summary>
-    public X509Certificate2 Issue(AsymmetricAlgorithm key, Action<SubjectAlternativeNameBuilder>? names = null, string? issuerV2 = Issuer, string? issuerV1 = null, bool withSubjectAlternativeName = true, byte[]? undecodedIssuerV2 = null)
+    /// <summary>
+    /// Issues a signing certificate for <paramref name="key" />. <paramref name="logging" /> gives the extension with the
+    /// timestamps of certificate transparency logs, from the certificate as they take it in: without that extension.
+    /// </summary>
+    public X509Certificate2 Issue(AsymmetricAlgorithm key, Action<SubjectAlternativeNameBuilder>? names = null, string? issuerV2 = Issuer, string? issuerV1 = null, bool withSubjectAlternativeName = true, byte[]? undecodedIssuerV2 = null, Func<X509Certificate2, X509Extension>? logging = null)
     {
         var request = key is ECDsa ecdsa
             ? new CertificateRequest("", ecdsa, HashAlgorithmName.SHA256)
@@ -125,7 +128,13 @@ internal sealed class SigstoreFixture : IDisposable
             request.CertificateExtensions.Add(new X509Extension("1.3.6.1.4.1.57264.1.1", Encoding.UTF8.GetBytes(issuerV1), false));
         }
 
-        return request.Create(Root.SubjectName, X509SignatureGenerator.CreateForECDsa(rootKey), IssuedAt, IssuedAt.AddMinutes(10), [1, 2, 3, 4]);
+        if (logging is not null)
+        {
+            using var unlogged = Create(request);
+            request.CertificateExtensions.Add(logging(unlogged));
+        }
+
+        return Create(request);
     }
 
     /// <summary>Writes a v0.3 bundle (or an older one with an <c>x509CertificateChain</c>) as cosign does, its log entry signed by this log.</summary>
@@ -157,6 +166,9 @@ internal sealed class SigstoreFixture : IDisposable
             }
             """;
     }
+
+    private X509Certificate2 Create(CertificateRequest request) =>
+        request.Create(Root.SubjectName, X509SignatureGenerator.CreateForECDsa(rootKey), IssuedAt, IssuedAt.AddMinutes(10), [1, 2, 3, 4]);
 
     public static byte[] Sign(ECDsa key, byte[] artifact) =>
         key.SignData(artifact, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);

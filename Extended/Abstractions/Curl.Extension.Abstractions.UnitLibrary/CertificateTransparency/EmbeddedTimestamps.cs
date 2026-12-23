@@ -1,6 +1,6 @@
 using System.Formats.Asn1;
 
-namespace Curl.Extension.CertificateTransparency;
+namespace Curl.Extension.Abstractions.CertificateTransparency;
 
 /// <summary>
 /// The SCT list a certificate carries in its X.509v3 extension (RFC 6962 §3.3), and its <c>TBSCertificate</c> with that
@@ -10,9 +10,6 @@ namespace Curl.Extension.CertificateTransparency;
 /// <param name="TbsCertificate">The DER <c>TBSCertificate</c> without the SCT list extension.</param>
 internal sealed record EmbeddedTimestamps(ReadOnlyMemory<byte> List, ReadOnlyMemory<byte> TbsCertificate)
 {
-    /// <summary>The object identifier of the embedded SCT list extension (RFC 6962 §3.3).</summary>
-    internal const string ExtensionOid = "1.3.6.1.4.1.11129.2.4.2";
-
     private static readonly Asn1Tag ExtensionsTag = new(TagClass.ContextSpecific, 3, isConstructed: true);
 
     /// <summary>Reads the SCT list from a DER certificate.</summary>
@@ -71,7 +68,7 @@ internal sealed record EmbeddedTimestamps(ReadOnlyMemory<byte> List, ReadOnlyMem
     private static ReadOnlyMemory<byte>? ListIn(ReadOnlyMemory<byte> encodedExtension)
     {
         var extension = new AsnReader(encodedExtension, AsnEncodingRules.DER).ReadSequence();
-        if (extension.ReadObjectIdentifier() != ExtensionOid)
+        if (extension.ReadObjectIdentifier() != EmbeddedTimestampVerification.ExtensionOid)
         {
             return null;
         }

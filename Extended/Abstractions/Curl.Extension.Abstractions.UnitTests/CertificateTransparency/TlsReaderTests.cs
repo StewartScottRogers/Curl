@@ -1,4 +1,6 @@
-namespace Curl.Extension.CertificateTransparency.UnitTests;
+using Curl.Extension.Abstractions.CertificateTransparency;
+
+namespace Curl.Extension.Abstractions.UnitTests.CertificateTransparency;
 
 [TestClass]
 public sealed class TlsReaderTests

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace Curl.Extension.CertificateTransparency;
+namespace Curl.Extension.Abstractions.CertificateTransparency;
 
 /// <summary>Reads the TLS presentation language encoding (RFC 8446 §3) that RFC 6962 §3.2 and §3.3 use for SCTs.</summary>
 /// <param name="bytes">The encoded structure.</param>

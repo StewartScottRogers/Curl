@@ -10,7 +10,11 @@ From [sigstore/sigstore-conformance](https://github.com/sigstore/sigstore-confor
   `integrated-time-in-future_fail`, `checkpoint-bad-keyhint_fail`, `checkpoint-wrong-roothash_fail`,
   `invalid-checkpoint-signature_fail`, `invalid-inclusion-proof_fail`, `inclusion-proof-corrupted-hash_fail`,
   `bundle-with-root-cert_fail`, `happy-path-v0.3-ephemeral-ecdsa-p384`, `happy-path-intoto-in-dsse-v3`,
-  `dsse-mismatch-envelope_fail`, `dsse-mismatch-sig_fail`, `dsse-invalid-sig_fail`: public Rekor v1.
+  `dsse-mismatch-envelope_fail`, `dsse-mismatch-sig_fail`, `dsse-invalid-sig_fail`, `invalid-ct-key_fail`: public Rekor v1.
+- `invalid-ct-key-trusted-root.json` is the `trusted_root.json` of `invalid-ct-key_fail`: public but for its certificate
+  transparency logs, which are the staging ones.
+- `bundle-with-sct-with-extensions`: Rekor v2, Fulcio and certificate transparency log of their own, trusted by
+  `sct-with-extensions-trusted-root.json`, its `trusted_root.json`.
 - `intoto-with-custom-trust-root` (its artifact is `d.txt`), `dsse-sha256-subject-ephemeral-p384-key`: Rekor v1 logs of
   their own, trusted by `intoto-trusted-root.json` and `local-p384-log-trusted-root.json`, their `trusted_root.json`.
 - `rekor2-happy-path`, `rekor2-timestamp-with-embedded-cert`, `rekor2-timestamp-with-incorrect-time_fail`,

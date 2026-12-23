@@ -39,12 +39,12 @@ public static class SigstoreExtension
     public static ExtensionOption TrustedRootOption { get; } = new(
         "sigstore-trusted-root",
         ExtensionOptionArgument.Value,
-        "Sigstore trusted_root.json of the Fulcio CAs, transparency logs and timestamp authorities to trust (default: the public Rekor v1 log, with the CAs of --sigstore-root)");
+        "Sigstore trusted_root.json of the Fulcio CAs, transparency logs, certificate transparency logs and timestamp authorities to trust (default: the public Rekor v1 and certificate transparency logs, with the CAs of --sigstore-root)");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "sigstore",
-        "Verifies a download against a Sigstore bundle - digest, signature, signing time, Fulcio certificate chain, transparency log inclusion and signer identity - before writing it. The signature is over the download, or over a DSSE envelope whose in-toto statement names the download's digest; what the statement claims (its predicate) is not judged. The signing time must be proven by a trusted log's signed entry timestamp or a trusted authority's RFC 3161 timestamp. Every transparency log entry must be for the signature and prove its inclusion: a Merkle inclusion proof that leads to the root hash of a checkpoint signed by a trusted log. A v0.1 bundle may give the signed entry timestamp instead. A bundle without a log entry is accepted only when the trusted root lists no log.",
+        "Verifies a download against a Sigstore bundle - digest, signature, signing time, Fulcio certificate chain, transparency log inclusion and signer identity - before writing it. The signature is over the download, or over a DSSE envelope whose in-toto statement names the download's digest; what the statement claims (its predicate) is not judged. The signing time must be proven by a trusted log's signed entry timestamp or a trusted authority's RFC 3161 timestamp. The signing certificate must carry a signed certificate timestamp by a trusted certificate transparency log; one without is accepted only when the trusted root lists no such log. Every transparency log entry must be for the signature and prove its inclusion: a Merkle inclusion proof that leads to the root hash of a checkpoint signed by a trusted log. A v0.1 bundle may give the signed entry timestamp instead. A bundle without a log entry is accepted only when the trusted root lists no log.",
         [],
         [BundleOption, IdentityOption, IssuerOption, RootOption, TrustedRootOption],
         new Uri("https://docs.sigstore.dev/about/bundle/"));
