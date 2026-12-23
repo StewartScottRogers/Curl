@@ -34,7 +34,7 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (RefusalUnderSslRequired(context) is { } refusal)
+        if ((RefusalUnderSslRequired(context) ?? PartialTransferRefusal(context)) is { } refusal)
         {
             return refusal;
         }
@@ -73,6 +73,20 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
         string.Equals(context.Url.Scheme, StdioScheme, StringComparison.OrdinalIgnoreCase)
             ? null
             : SslRequiredRefusal.RefusalOf(context, McpHttpSession.SecureScheme);
+
+    // MCP has no way to ask for part of a result, so -r and -C are refused rather than ignored: a resumed download
+    // would append the whole result to the partial file (EXT-293). A resume from offset 0 asks for all of it.
+    private static TransferResult? PartialTransferRefusal(ITransferContext context)
+    {
+        bool ranged = context.RangeText is not null || context.Range is not null;
+        if (!ranged && !context.ResumeUploadFromUnknownOffset && context.ResumeFrom.GetValueOrDefault() == 0)
+        {
+            return null;
+        }
+
+        string option = ranged ? "-r/--range" : "-C/--continue-at";
+        return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support {option}; it transfers only whole results");
+    }
 
     // A tool call the server received and then refused still sent its body: %{size_upload} counts it (EXT-224, BL-6905).
     private static TransferReport UploadReportOf(McpClientFlow flow, long bodyLength) =>

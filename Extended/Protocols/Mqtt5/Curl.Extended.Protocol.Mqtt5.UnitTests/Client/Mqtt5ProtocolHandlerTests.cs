@@ -181,6 +181,18 @@ public sealed class Mqtt5ProtocolHandlerTests
         new() { Url = CurlUrl.Parse(url), Output = output, PostData = body is null ? null : (ReadOnlyMemory<byte>?)System.Text.Encoding.UTF8.GetBytes(body) };
 
     [TestMethod]
+    public async Task ExecuteAsync_MalformedTopicWithControlCharacters_EscapesThem()
+    {
+        // A QoS 0 PUBLISH whose topic is ESC '#', with no properties and no payload.
+        byte[] publish = [0x30, 0x05, 0x00, 0x02, 0x1B, (byte)'#', 0x00];
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. publish]);
+
+        TransferResult result = await ExecuteAsync(connection, "mqtt5://broker/t", new MemoryStream());
+
+        StringAssert.Contains(result.ErrorMessage, "\"\\x1B#\" is not a topic name");
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_PublishedMessages_AreDeclaredUnrepeatableSoRetryKeepsThem_Ext235()
     {
         ScriptedMqtt5Connection connection = new(

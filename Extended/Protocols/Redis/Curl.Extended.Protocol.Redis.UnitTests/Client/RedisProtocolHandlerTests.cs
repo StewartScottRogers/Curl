@@ -134,6 +134,16 @@ public sealed class RedisProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ServerErrorWithControlCharacters_EscapesThem()
+    {
+        ScriptedRedisConnection connection = ScriptedRedisConnection.Replaying("-ERR unknown command 'HELLO'\r\n", "-ERR bad\u001b[2J\r\n");
+
+        TransferResult result = await ExecuteAsync(connection, "redis://cache/PING", new MemoryStream(), new NetworkCredential("u", "p"));
+
+        Assert.AreEqual("Redis server answered AUTH with error: ERR bad\\x1B[2J", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Resp2AuthRefused_EndsWithLoginDenied()
     {
         ScriptedRedisConnection connection = ScriptedRedisConnection.Replaying("-ERR unknown command 'HELLO'\r\n", "-ERR invalid password\r\n");

@@ -216,6 +216,16 @@ public sealed class Amqp1ClientFlowTests
     }
 
     [TestMethod]
+    public async Task RunAsync_DetachErrorWithControlCharacters_EscapesThem()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Detach(Error(new Amqp1Symbol("amqp:not-found"), "no\u001b\nq"))]);
+
+        var failure = await RunAsync(connection, new MemoryStream());
+
+        Assert.AreEqual("AMQP 1.0 detach error: amqp:not-found: no\\x1B\\x0Aq", failure!.Message);
+    }
+
+    [TestMethod]
     public async Task RunAsync_DetachWithErrorAfterAttach_EndsWithTheConditionsExitCode_Part2Section2_6_3()
     {
         ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Detach(Error(new Amqp1Symbol("amqp:not-found"), "no queue q"))]);

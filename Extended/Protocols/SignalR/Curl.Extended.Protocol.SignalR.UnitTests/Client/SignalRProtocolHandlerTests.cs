@@ -121,6 +121,7 @@ public sealed class SignalRProtocolHandlerTests
     [DataRow("{\"error\":\"Unsupported protocol\"}", "SignalR hub refused the handshake: Unsupported protocol")]
     [DataRow("{\"type\":3,\"invocationId\":\"1\",\"error\":\"boom\"}", "SignalR hub method failed: boom")]
     [DataRow("{\"type\":7,\"error\":\"bye\"}", "SignalR hub closed the connection: bye")]
+    [DataRow("{\"type\":7,\"error\":\"b\\u001b\\nye\"}", "SignalR hub closed the connection: b\\x1B\\x0Aye")]
     public async Task HubErrors_FailWithExit22_HubProtocolOverviewCompletionAndClose(string record, string message)
     {
         string[] records = record.StartsWith("{\"error\"", StringComparison.Ordinal) ? [record] : ["{}", record];

@@ -76,7 +76,7 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
                 await context.Output.WriteAsync(failure.ErrorBody, context.CancellationToken);
             }
 
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message)) with { Report = headReporter.Report };
         }
     }
 
