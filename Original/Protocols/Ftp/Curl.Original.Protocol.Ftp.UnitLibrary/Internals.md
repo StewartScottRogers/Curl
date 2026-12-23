@@ -10,7 +10,8 @@ records, or in active mode under `-P` (`EPRT`, then `PORT`, and `--disable-eprt`
 address that is not local is bound once more on the control connection's address and still
 announced, with curl's `-v` line, ADR-0107; a host name is resolved through the injected
 `IDnsResolver` and its first address used, ADR-0108, after the injected
-`INetworkInterfaceLookup` finds no interface of that name, ADR-0110), honouring
+`INetworkInterfaceLookup` finds no interface of that name, ADR-0110; a listener with a
+`RefusalBeforeListening`, as under a tunnel, ends it with exit 30 before any of that, ADR-1829), honouring
 `-r`, `-C` and `-I` (ADR-0323's BL-438 addendum; a download from the start whose `SIZE`
 answers 0 treats the size as unknown and reads the data to its end, BL-6980, while `-C`, `-I`
 and a range that does not start at 0 take the 0 as the size. A whole file is read to the end of its data and a count

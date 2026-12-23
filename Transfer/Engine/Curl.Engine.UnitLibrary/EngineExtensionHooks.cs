@@ -34,6 +34,9 @@ public sealed record EngineExtensionHooks
     /// <summary>Gets what gives the activated connection hook's datagram connector over curl's (ADR-1010).</summary>
     public Func<IDatagramConnector, IDatagramConnector>? DatagramConnectorOver { get; init; }
 
+    /// <summary>Gets what gives the listener FTP's active mode uses over curl's: one that refuses beside a tunnel (ADR-1829).</summary>
+    public Func<IConnectionListener, IConnectionListener>? FtpListenerOver { get; init; }
+
     /// <summary>Gets what gives the activated resolver hook's resolver over curl's (ADR-1012).</summary>
     public Func<IDnsResolver, IDnsResolver>? ResolverOver { get; init; }
 

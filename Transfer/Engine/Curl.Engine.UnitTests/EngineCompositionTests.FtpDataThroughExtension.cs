@@ -33,6 +33,30 @@ public sealed partial class EngineCompositionTests
         CollectionAssert.AreEqual(isReplaced ? new[] { 21, 40000, 40000 } : [21], control.Ports);
     }
 
+    // ADR-1829 (BL-7240): beside a tunnel the host puts a refusing listener over curl's.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CreateProtocolHandlers_WithAnExtensionFtpListener_GivesItFtpsActiveModeInPlaceOfCurls(bool isReplaced)
+    {
+        RecordingConnectionListener curls = new();
+        RecordingConnectionListener extensions = new();
+        ProtocolDispatcher dispatcher = new(EngineComposition.CreateProtocolHandlers(
+            new FtpControlConnector(),
+            new RecordingDatagramConnector(CurlExitCode.CouldntConnect, ConnectFailure),
+            new PassThroughTlsProvider(),
+            new LoopbackDnsResolver(),
+            ftpListener: curls,
+            extensionFtpListener: isReplaced ? _ => extensions : null));
+
+        TransferResult result = await dispatcher.DispatchAsync(new TransferContext { Url = CurlUrl.Parse("ftp://192.0.2.1/file"), Output = new MemoryStream(), FtpPort = "127.0.0.1" });
+        Diagnostics.Act("result", result);
+
+        Assert.AreEqual(CurlExitCode.FtpPortFailed, result.ExitCode);
+        Assert.HasCount(1, (isReplaced ? extensions : curls).Targets);
+        Assert.IsEmpty((isReplaced ? curls : extensions).Targets);
+    }
+
     /// <summary>Answers the first connect with an FTP control connection whose <c>EPSV</c> and <c>PASV</c> replies name port 40000, and refuses the rest.</summary>
     private sealed class FtpControlConnector : IConnector
     {

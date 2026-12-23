@@ -138,6 +138,7 @@ internal sealed class ExtensionHookActivation(
             ExtensionRequestConnectorOver = connectionHooks.ExtensionRequestConnectorOver,
             ConnectionIdentity = connectionHooks.Identity,
             DatagramConnectorOver = connectionHooks.DatagramConnectorOver,
+            FtpListenerOver = connectionHooks.FtpListenerOver,
             ResolverOver = resolverHooks.ResolverOver,
             CertificateCheckOptions = CertificateCheckOptionsOf(values, certificateChecks, connectionHooks),
             ResolverRefusalNamingDatagramConnectorOver = certificateChecks.DatagramConnectorOver,

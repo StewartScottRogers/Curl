@@ -324,7 +324,8 @@ public sealed class ManagedCurlEngine : ICurlEngine
             extensionResolver: hooks.ResolverOver,
             extensionCertificateConnector: hooks.CertificateCheckingConnectorOver,
             extensionTlsProvider: hooks.CertificateCheckingTlsProviderOver,
-            tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(transports.TlsClientOptions)));
+            tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(transports.TlsClientOptions),
+            extensionFtpListener: hooks.FtpListenerOver));
     }
 
     /// <summary>The listener FTP's active mode and the extensions' hooks listen through: the dialing's, else a TCP one, under the handle's socket callbacks (BL-2588).</summary>

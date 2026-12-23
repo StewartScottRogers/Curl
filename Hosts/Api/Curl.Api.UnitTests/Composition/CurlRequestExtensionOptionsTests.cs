@@ -122,6 +122,7 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, transfersServer.ExitCode);
         Assert.IsGreaterThan(0, tunnel.Attempts);
         Assert.AreEqual(0, curlConnector.Attempts);
+        Assert.AreEqual(CurlExitCode.FtpPortFailed, hooks.FtpListenerOver!(new UnusedListener()).RefusalBeforeListening!.ExitCode);
         CollectionAssert.AreEqual(new[] { "--dane", "192.0.2.53", hooks.ConnectionIdentity }, hooks.CertificateCheckOptions.ToArray());
     }
 

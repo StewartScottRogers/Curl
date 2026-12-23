@@ -1806,9 +1806,15 @@ internal sealed class FtpSession(
     /// is that interface's address, and exit 30 when it has none of the
     /// control connection's family and IPv6 scope, as curl 8.21.0's <c>Curl_if2ip</c> answers
     /// <c>IF2IP_AF_NOT_SUPPORTED</c> (ADR-0110).
+    /// A listener no server could connect back to, as under a tunnel, ends the transfer before any of it (ADR-1829).
     /// </summary>
     private async ValueTask<TransferResult?> AnnounceActivePortAsync(FtpPortArgument argument)
     {
+        if (connections.Listener.RefusalBeforeListening is { } refusal)
+        {
+            return EndAndFailLeavingConnectionIntact(refusal.ExitCode, refusal.ErrorMessage!);
+        }
+
         if (!argument.UsesControlAddress && connections.InterfaceLookup.FindAddresses(argument.Address) is { } interfaceAddresses)
         {
             return InterfaceAddressOf(interfaceAddresses) is { } interfaceAddress

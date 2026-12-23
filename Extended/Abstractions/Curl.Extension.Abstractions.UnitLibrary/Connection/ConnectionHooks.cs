@@ -74,4 +74,10 @@ public sealed class ConnectionHooks
     /// <returns><paramref name="curlDatagramConnector" /> itself without a hook, otherwise the hook's datagram connector.</returns>
     public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) =>
         Hook is null ? curlDatagramConnector : Hook.DatagramConnectorOver(curlDatagramConnector);
+
+    /// <summary>Gives the listener FTP's active mode (<c>-P</c>) has the server connect back to.</summary>
+    /// <param name="curlListener">The listener curl would use.</param>
+    /// <returns><paramref name="curlListener" /> itself without a tunnel, otherwise one that refuses, naming the hook's option (ADR-1829).</returns>
+    public IConnectionListener FtpListenerOver(IConnectionListener curlListener) =>
+        Hook is { OpensTunnel: true } ? new TunnelRefusingListener(Hook.Option) : curlListener;
 }
