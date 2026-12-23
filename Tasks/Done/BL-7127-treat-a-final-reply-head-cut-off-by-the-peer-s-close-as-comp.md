@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7127 — Treat a final reply head cut off by the peer's close as complete, as curl does
 
@@ -34,3 +34,4 @@ Done in 1aba7abbc5 (ADR-1778). Cause: `ws` failed every close before the empty l
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 53c3d3b3 696398c3 9382e6d3.
+- 2026-12-23: Doing -> Done. CI run 51294834565 passed on Windows, Linux and quality; macOS tests are skipped
