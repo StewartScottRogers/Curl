@@ -43,3 +43,4 @@ so the lane fixes them in the same commit and this task's `touches` leaves them 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 5795b26f ebbd430b ff36f40a c271975f efc6e1b7.
