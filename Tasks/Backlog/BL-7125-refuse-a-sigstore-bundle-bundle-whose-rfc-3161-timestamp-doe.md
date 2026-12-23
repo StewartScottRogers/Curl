@@ -1,5 +1,5 @@
 ---
-id: BL-7124
+id: BL-7125
 title: Refuse a --sigstore-bundle bundle whose RFC 3161 timestamp does not verify
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7124 — Refuse a --sigstore-bundle bundle whose RFC 3161 timestamp does not verify
+# BL-7125 — Refuse a --sigstore-bundle bundle whose RFC 3161 timestamp does not verify
 
 ## Goal
 
