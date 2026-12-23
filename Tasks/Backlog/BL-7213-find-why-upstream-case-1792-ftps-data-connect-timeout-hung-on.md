@@ -31,6 +31,12 @@ Not proven, a place to start: since BL-7143 (5233fd61b0) `FtpDataConnectLimit.Ex
 
 ## Notes
 
+Read by the coordinator on 2026-12-23, from the log and the code, no reproduction yet:
+
+- The message is the case's own 30-second limit (`CaseHangLimit`), not `curl did not finish within 20 seconds`. `UpstreamCaseRunner.RunCurlAsync` starts curl on its own thread and gives up after 20 seconds whatever curl does, so a hang inside Curl alone should have given that other message. Curl started more than 10 seconds late, or the harness's timer did not run.
+- The 10-second sample was taken at 14.9 s. `CaseThreadPoolSampler` waits on a thread of its own, not on the pool, so a thread that has nothing to do with Curl was also held up for 4.9 s.
+- Both point to the runner or the test process standing still, not to `FtpDataConnectLimit`. Not proven: nothing in the log says what held it up. The run's test durations match those of the green run 51329611172, so they neither support nor contradict it.
+
 ## Log
 
 - 2026-12-23: Created.
