@@ -51,7 +51,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-250's acceptance check holds on the platforms it names.
+- [x] EXT-250's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -61,6 +61,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-22 (session lane 6): all four reproduced as 9 new tests failing before the fix, then passing. Decisions in ADR-1749. Causes: `SocketIoSession` took an end of stream like a Close frame; `SignalRHubSession` did not require the call's Completion before a Close; `NatsSession` recognised only status 503; `Amqp1ClientFlow` never read `aborted`. Commit: `fix(extensions): BL-7033`. Gates: 0 failing members in all four libraries.
 - The first criterion is not ticked: the finding's `curl` commands were not run end to end against mocks, and nothing was run on Linux. The behaviour is proved by the unit tests with scripted peers only.
+- 2026-12-22 (session lane 6): first criterion ticked. The finding's curl commands were run with the built program on Windows (framework-dependent build) and on Linux (WSL Ubuntu, linux-x64 self-contained, no native AOT) against loopback stand-ins written in C# for this check (not committed), not real Socket.IO, SignalR, NATS or AMQP 1.0 servers. Both platforms: socketio cut between frames and mid-frame exit 8; signalr `{"type":7}` and Close 1011 with no completion exit 8, as did a stream cut after one item; nats pull answered 404 and 408 exit 56 naming the status; amqp1 aborted delivery exit 8 with no `HALF` on stdout.
+
 ## Log
 
 - 2026-12-21: Created.

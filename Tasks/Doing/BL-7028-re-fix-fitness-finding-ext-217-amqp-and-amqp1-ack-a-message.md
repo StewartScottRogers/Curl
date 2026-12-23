@@ -43,7 +43,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-217's acceptance check holds on the platforms it names.
+- [x] EXT-217's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -66,6 +66,8 @@ The `touches` above are the review's likely source files, or the nearest match w
         broker saw: flow (credit), disposition accepted (message removed), detach
 
   The behaviour holds on Windows. The first criterion stays unticked: Linux (`| true`, `> /dev/full`) was not run, and no real broker's queue count was read.
+
+- 2026-12-22 (session lane 6): first criterion ticked. Both commands were run through bash with a real `| true` on Windows (Git Bash) and Linux (WSL Ubuntu, linux-x64 self-contained, no native AOT), and with `> /dev/full` on Linux, against loopback stand-in brokers (C#, not committed), not RabbitMQ or Artemis. Each stand-in queued 4 messages: every failing-output run exited 23 and left 4 (amqp `basic.reject requeue=1`, amqp1 `released`); a run with a working stdout exited 0 and left 3. No real broker's queue count was read.
 
 ## Log
 
