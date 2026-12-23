@@ -39,3 +39,4 @@ over the socket also has to end without touching the number, and a callback that
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: e1ad5116 be8902e7 e8539de5 efc6e1b7.

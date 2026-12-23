@@ -38,3 +38,4 @@ under our control. A unit test on `DaneCheckHook` can show it. Usage 3 must stay
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 2b736104 606373a6 dd8a357a efc6e1b7.
