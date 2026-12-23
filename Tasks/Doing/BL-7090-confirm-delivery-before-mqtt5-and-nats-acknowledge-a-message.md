@@ -22,11 +22,15 @@ Left over from BL-6989 (ADR-1692). ADR-1688 gave stomp `OutputDeliveryConfirmati
 
 ## Acceptance criteria
 
-- [ ] A test for each shows no acknowledgement is sent when the write to stdout or to `-o` fails.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test for each shows no acknowledgement is sent when the write to stdout or to `-o` fails.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- mqtt5 now calls `OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync` (ADR-1688) before PUBACK or PUBREC; QoS 0 is unchanged. No new ADR.
+- nats (core NATS) sends no acknowledgement, so there was none to hold back. Found on the way: a failed output write ended with exit 56 "connection reset"; it now ends with exit 23. Commit: `fix(mqtt5,nats): BL-7090`.
+- Not run against a real MQTT or NATS broker; unit tests with scripted connections.
 
 ## Log
 

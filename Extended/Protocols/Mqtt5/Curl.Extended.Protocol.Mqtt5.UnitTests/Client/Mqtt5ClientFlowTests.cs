@@ -194,6 +194,42 @@ public sealed class Mqtt5ClientFlowTests
     }
 
     [TestMethod]
+    [DataRow((int)Mqtt5QualityOfService.AtLeastOnce)]
+    [DataRow((int)Mqtt5QualityOfService.ExactlyOnce)]
+    public async Task RunAsync_OutputLosesThePayloadWithoutFailingTheWrite_DoesNotAcknowledge(int qualityOfService)
+    {
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. QosPublish((Mqtt5QualityOfService)qualityOfService, 7, "abc")]);
+
+        await AssertEndsWithoutAcknowledgingAsync(connection, new BufferingLosingStream());
+    }
+
+    [TestMethod]
+    public async Task RunAsync_OutputFailsOnAQosOnePublish_DoesNotAcknowledge()
+    {
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. QosPublish(Mqtt5QualityOfService.AtLeastOnce, 7, "abc")]);
+
+        await AssertEndsWithoutAcknowledgingAsync(connection, new FailingStream());
+    }
+
+    private static async Task AssertEndsWithoutAcknowledgingAsync(ScriptedMqtt5Connection connection, Stream output)
+    {
+        var flow = new Mqtt5ClientFlow(connection, output, NoTransferProgress.Instance, TimeProvider.System, CancellationToken.None);
+
+        Mqtt5ClientException failure = await Assert.ThrowsExactlyAsync<Mqtt5ClientException>(async () => await flow.RunAsync(new Mqtt5Connect(), "t", null));
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure.ExitCode);
+        // The first byte of PUBACK is 0x40 and of PUBREC 0x50.
+        Assert.IsFalse(connection.Writes.Any(write => write[0] is 0x40 or 0x50));
+    }
+
+    /// <summary>A buffered output that loses its bytes: writes and ordinary flushes succeed, only a confirming flush fails.</summary>
+    private sealed class BufferingLosingStream : MemoryStream
+    {
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            OutputDeliveryConfirmation.IsRequested ? Task.FromException(new IOException("lost")) : Task.CompletedTask;
+    }
+
+    [TestMethod]
     [DataRow(null, null)]
     [DataRow(0, null)]
     [DataRow(10, 5.0)]

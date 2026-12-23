@@ -195,21 +195,37 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         }
 
         byte[] payload = body[message.HeaderLength..];
-        await context.Output.WriteAsync(payload, context.CancellationToken).ConfigureAwait(false);
-        written += payload.Length;
-        context.Progress.ReportDownloaded(written, null);
+        await WriteOutputAsync(payload, endsMessage: false).ConfigureAwait(false);
         if (request.Kind == NatsRequestKind.Request)
         {
             return true;
         }
 
-        await context.Output.WriteAsync("\n"u8.ToArray(), context.CancellationToken).ConfigureAwait(false);
-        // Core NATS keeps no message for a later subscriber, so --retry must not empty it from the output (ADR-1692).
-        await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(context.Output, context.CancellationToken).ConfigureAwait(false);
-        written++;
-        context.Progress.ReportDownloaded(written, null);
+        await WriteOutputAsync("\n"u8.ToArray(), endsMessage: true).ConfigureAwait(false);
         received++;
         return received == request.MaxMessages;
+    }
+
+    /// <summary>Writes bytes of a message to the output; a failed write is curl's write error, not a lost connection.
+    /// The write that ends a subscribed message declares it unrepeatable.</summary>
+    private async ValueTask WriteOutputAsync(byte[] bytes, bool endsMessage)
+    {
+        try
+        {
+            await context.Output.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
+            if (endsMessage)
+            {
+                // Core NATS keeps no message for a later subscriber, so --retry must not empty it from the output (ADR-1692).
+                await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(context.Output, context.CancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (IOException)
+        {
+            throw new NatsException(CurlExitCode.WriteError, string.Create(CultureInfo.InvariantCulture, $"Failure writing output to destination, passed {bytes.Length} returned 0"));
+        }
+
+        written += bytes.Length;
+        context.Progress.ReportDownloaded(written, null);
     }
 
     private async ValueTask SendAsync(byte[] bytes)

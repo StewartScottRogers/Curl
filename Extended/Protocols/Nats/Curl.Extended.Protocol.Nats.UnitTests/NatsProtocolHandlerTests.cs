@@ -355,6 +355,26 @@ public sealed class NatsProtocolHandlerTests
         Assert.AreEqual(string.Empty, output.Declared);
     }
 
+    [TestMethod]
+    [DataRow("nats://example.com/a.b")]
+    [DataRow("nats://example.com/svc.echo?request")]
+    public async Task ExecuteAsync_OutputFails_EndsWithWriteErrorAndSendsNothingMore(string url)
+    {
+        ScriptedConnection connection = ScriptedConnection.Of(Info, "PONG\r\n", "MSG a 1 2\r\nhi\r\n");
+
+        TransferResult result = await ExecuteAsync(connection, url, new FailingOutputStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual("Failure writing output to destination, passed 2 returned 0", result.ErrorMessage);
+        // Core NATS has no acknowledgement: the last thing sent is still the PING that followed the opening lines.
+        Assert.IsTrue(connection.Sent.EndsWith("PING\r\n", StringComparison.Ordinal));
+    }
+
+    private sealed class FailingOutputStream : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("full");
+    }
+
     /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
     private sealed class DeclaredOutputStream : MemoryStream
     {
