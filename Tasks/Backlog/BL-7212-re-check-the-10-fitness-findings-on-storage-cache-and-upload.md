@@ -3,7 +3,7 @@ id: BL-7212
 title: Re-check the 10 fitness findings on storage, cache and upload extensions fixed since preview.30
 priority: Normal
 assignee: Claude
-pipeline: chore
+pipeline: direct
 depends-on: [BL-7038]
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none

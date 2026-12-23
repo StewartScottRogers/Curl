@@ -3,7 +3,7 @@ id: BL-7211
 title: Re-check the 15 fitness findings on extended protocols and options fixed since preview.30
 priority: Normal
 assignee: Claude
-pipeline: chore
+pipeline: direct
 depends-on: []
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none

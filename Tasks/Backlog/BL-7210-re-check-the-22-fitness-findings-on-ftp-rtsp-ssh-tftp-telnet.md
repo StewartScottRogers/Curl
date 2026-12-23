@@ -3,7 +3,7 @@ id: BL-7210
 title: Re-check the 22 fitness findings on FTP, RTSP, SSH, TFTP, TELNET, MQTT and mail fixed since preview.30
 priority: Normal
 assignee: Claude
-pipeline: chore
+pipeline: direct
 depends-on: [BL-7052, BL-7055, BL-7058]
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none

@@ -3,7 +3,7 @@ id: BL-7208
 title: Re-check the 22 fitness findings on HTTP, proxy, TLS and WebSocket fixed since preview.30
 priority: Normal
 assignee: Claude
-pipeline: chore
+pipeline: direct
 depends-on: [BL-7044, BL-7048]
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none

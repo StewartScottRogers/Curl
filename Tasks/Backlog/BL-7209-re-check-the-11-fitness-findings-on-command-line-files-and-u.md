@@ -3,7 +3,7 @@ id: BL-7209
 title: Re-check the 11 fitness findings on command line, files and URLs fixed since preview.30
 priority: Normal
 assignee: Claude
-pipeline: chore
+pipeline: direct
 depends-on: []
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none
