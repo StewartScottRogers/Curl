@@ -49,6 +49,7 @@ Reproduced from the code and tests: without `--ohttp-keys` the hook fetched `/.w
 Fixed by failing closed (ADR-1748): `--ohttp-relay` without `--ohttp-keys` is exit 2, `--ohttp-relay needs --ohttp-keys`, and no
 server is contacted. Both options' help says so, and that a keys URL is fetched directly. New tests failed before the fix.
 Verified on Windows: ObliviousHttp.UnitTests 172 passed; Conformance.Extended.UnitTests 1751 passed, 1 skipped; no failing member.
+CI run 51250394245 then failed one stale test in Extension.Composition.UnitTests (DPoP beside `--ohttp-relay` with no keys); it now gives `--ohttp-keys` too. Composition.UnitTests: 90 passed.
 
 ## Log
 
