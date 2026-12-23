@@ -1,9 +1,9 @@
 namespace Curl.Http2;
 
 /// <summary>
-/// Thrown when the peer's GOAWAY leaves an open stream unprocessed (RFC 9113 section 6.8), or carries an error code while
-/// a stream it covers has no response head yet or no stream is open. Only the second ends the connection
-/// (<see cref="EndsConnection" />): after the first, the streams the GOAWAY covers are read to their end.
+/// Thrown when the peer's GOAWAY leaves an open stream unprocessed (RFC 9113 section 6.8), or carries an error code
+/// while no stream is left open. It ends the connection (<see cref="EndsConnection" />) when it carries an error code
+/// and leaves no stream open; otherwise the streams the GOAWAY covers are read to their end.
 /// </summary>
 public sealed class Http2GoAwayException : Exception
 {

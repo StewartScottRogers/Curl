@@ -130,8 +130,8 @@ internal static class HttpTransferMessages
     internal const string ReceiveFailed = "Failure when receiving data from the peer";
 
     /// <summary>
-    /// The exit 56 message for an HTTP/2 connection a GOAWAY with an error ended part way
-    /// through a response (CGR-272, measured on curl 8.18.0 with nghttp2).
+    /// The exit 56 message for a stream a GOAWAY with NO_ERROR left unprocessed before its final head,
+    /// which the handler sends again on a new connection.
     /// </summary>
     internal const string Http2GoAwayReceiveFailure = ReceiveFailurePrefix + "Connection reset by peer";
 

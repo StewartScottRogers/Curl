@@ -784,7 +784,6 @@ public sealed class Http2Connection
     {
         if (receivingStream is not null)
         {
-            receivingStream.IsHeadReceived = true;
             EndRemotely(streamId, receivingStream, isEndStream);
         }
 
@@ -903,11 +902,11 @@ public sealed class Http2Connection
     private static bool IsAboveLastStream(int streamId, int lastStreamId) => streamId % 2 == 1 && streamId > lastStreamId;
 
     /// <summary>
-    /// A GOAWAY ends the connection when it carries an error while a stream it covers is still without its head, or no
-    /// stream is left open; one that covers streams whose head is already in lets them run to their end (STD-420).
+    /// A GOAWAY ends the connection when it carries an error and no stream is left open; the streams it covers run to
+    /// their end, their head included (STD-420, STD-536).
     /// </summary>
     private bool EndsConnection(Http2GoAwayPayload goAway) =>
-        goAway.ErrorCode != Http2ErrorCode.NoError && !(streams.Count > 0 && streams.Values.All(openStream => openStream.IsHeadReceived));
+        goAway.ErrorCode != Http2ErrorCode.NoError && streams.Count == 0;
 
     private void ReceiveWindowUpdate(Http2Frame frame)
     {
