@@ -411,7 +411,10 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
-    /// <summary>Resets a stream with <paramref name="errorCode" />.</summary>
+    /// <summary>
+    /// Resets a stream with <paramref name="errorCode" />. After a cancelled write, which may have left part of a frame on the
+    /// wire, no RST_STREAM follows it: the peer could not read one, and a peer that stopped reading would hold it up (BL-7156).
+    /// </summary>
     /// <param name="streamId">The stream.</param>
     /// <param name="errorCode">The RST_STREAM error code.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
@@ -422,7 +425,10 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         try
         {
             _ = openStreams.Remove(streamId);
-            await Frames.ResetStreamAsync(streamId, errorCode, cancellationToken).ConfigureAwait(false);
+            if (!incoming.IsWriteCancelled)
+            {
+                await Frames.ResetStreamAsync(streamId, errorCode, cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
