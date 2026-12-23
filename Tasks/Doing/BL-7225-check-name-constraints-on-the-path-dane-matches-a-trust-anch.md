@@ -36,12 +36,23 @@ sub-CA with name constraints, and that sub-CA signs a certificate for a name it 
 
 ## Acceptance criteria
 
-- [ ] A TLSA usage 0 or 2 record that matches an anchor reached only through a sub-CA whose name constraints exclude the server's names, or do not permit them, is `NoMatch`; permitted names still match.
-- [ ] An issuer with a name constraint form Curl does not evaluate, or an unknown critical extension, is left out (fail closed); an ADR amends ADR-1803.
-- [ ] A focused unit test in `Curl.Extension.Dane.UnitTests` pins each of these; changed libraries stay inside the four quality gates.
+- [x] A TLSA usage 0 or 2 record that matches an anchor reached only through a sub-CA whose name constraints exclude the server's names, or do not permit them, is `NoMatch`; permitted names still match.
+- [x] An issuer with a name constraint form Curl does not evaluate, or an unknown critical extension, is left out (fail closed); an ADR amends ADR-1803.
+- [x] A focused unit test in `Curl.Extension.Dane.UnitTests` pins each of these; changed libraries stay inside the four quality gates.
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Done by session lane 4 in the commit titled `fix(dane): BL-7225 ...` (ADR-1821, which amends ADR-1803).
+
+- Cause: `ServerCertificateIssuers` never read an issuer's name constraints. It now leaves out an issuer whose constraints do not allow the
+  server's names (the connected host and the certificate's DNS and address names), or hold a form other than DNS names and addresses.
+- Also decided: an extended key usage without server authentication, and any critical extension not evaluated (policy constraints and
+  mappings among them), leave the issuer out too.
+- 21 of the new test cases fail with these checks switched off.
+- Not run end to end: that needs a DNSSEC-signed name whose TLSA record names a CA under our control. The tests go through
+  `TlsaCertificateMatcher.Match` with generated chains.
+- Dane tests DANECOUNT, Composition 90, Conformance.Extended 1,751 passed (1 skipped); the Dane gate has no failing member.
 
 ## Log
 

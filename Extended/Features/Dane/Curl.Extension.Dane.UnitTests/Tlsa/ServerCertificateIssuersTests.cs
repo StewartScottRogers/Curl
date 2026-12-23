@@ -10,6 +10,8 @@ namespace Curl.Extension.Dane.Tlsa;
 [TestClass]
 public sealed class ServerCertificateIssuersTests
 {
+    private const string ServerName = "example.com";
+
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
 
     private static readonly X509Extension MalformedBasicConstraints = new("2.5.29.19", [0x30, 0x05], true);
@@ -90,7 +92,7 @@ public sealed class ServerCertificateIssuersTests
     {
         Issued ca = Issued.SelfSigned("CN=CA", Ca(), new X509KeyUsageExtension(usage, true));
 
-        Assert.HasCount(expected, ServerCertificateIssuers.Among([ca.Issue("CN=example.com").Der, ca.Der], Now));
+        Assert.HasCount(expected, ServerCertificateIssuers.Among([ca.Issue("CN=example.com").Der, ca.Der], ServerName, Now));
     }
 
     [TestMethod]
@@ -102,7 +104,7 @@ public sealed class ServerCertificateIssuersTests
         Issued intermediate = root.Issue("CN=Intermediate", Ca());
         Issued leaf = intermediate.Issue("CN=example.com");
 
-        Assert.HasCount(expected, ServerCertificateIssuers.Among([leaf.Der, intermediate.Der, root.Der], Now));
+        Assert.HasCount(expected, ServerCertificateIssuers.Among([leaf.Der, intermediate.Der, root.Der], ServerName, Now));
     }
 
     [TestMethod]
@@ -114,7 +116,7 @@ public sealed class ServerCertificateIssuersTests
     {
         Issued ca = Issued.SelfSigned("CN=CA", Ca());
 
-        Assert.HasCount(expected, ServerCertificateIssuers.Among([ca.Issue("CN=example.com").Der, ca.Der], Now.AddDays(daysFromNow)));
+        Assert.HasCount(expected, ServerCertificateIssuers.Among([ca.Issue("CN=example.com").Der, ca.Der], ServerName, Now.AddDays(daysFromNow)));
     }
 
     [TestMethod]
@@ -122,20 +124,20 @@ public sealed class ServerCertificateIssuersTests
     {
         Issued ca = Issued.SelfSigned("CN=CA", Ca());
 
-        Assert.HasCount(1, ServerCertificateIssuers.Among([ca.Issue("CN=example.com").Der, [1, 2, 3], ca.Der], Now));
+        Assert.HasCount(1, ServerCertificateIssuers.Among([ca.Issue("CN=example.com").Der, [1, 2, 3], ca.Der], ServerName, Now));
     }
 
     [TestMethod]
     public void Among_NoCertificates_IsEmpty()
     {
-        Assert.IsEmpty(ServerCertificateIssuers.Among([], Now));
+        Assert.IsEmpty(ServerCertificateIssuers.Among([], ServerName, Now));
     }
 
     private static X509BasicConstraintsExtension Ca() => new(true, false, 0, true);
 
     private static void AssertIssuers(Issued[] expected, params Issued[] chain)
     {
-        IReadOnlyList<byte[]> issuers = ServerCertificateIssuers.Among([.. chain.Select(certificate => certificate.Der)], Now);
+        IReadOnlyList<byte[]> issuers = ServerCertificateIssuers.Among([.. chain.Select(certificate => certificate.Der)], ServerName, Now);
 
         CollectionAssert.AreEqual(expected.Select(certificate => certificate.Der).ToArray(), issuers.ToArray());
     }
