@@ -31,7 +31,7 @@ Left over from BL-6993 (ADR-1696): two valid P-384 bundles of the sigstore-confo
 - Commit: `feat(sigstore): BL-7082 verify P-384 and DSSE bundles, refuse a root certificate`. ADR-1759.
 - Cause: only an ECDSA P-256 SHA-256 `messageSignature` was read, and certificates after the first were never looked at.
 - The specification, by form: P-384 with SHA-384 verifies (algorithm registry); a DSSE envelope verifies when its in-toto statement names the download (client specification 4.4, 4.5); a root certificate must not be in a bundle (`sigstore_bundle.proto`), which sigstore-conformance wants refused.
-- A scratch run over all 80 bundles of sigstore-conformance c1624868 gives the wanted answer for 75. The others are `invalid-ct-key_fail` (BL-7121), three valid managed-key bundles (BL-7122) and `intoto-tsa-timestamp-outside-cert-validity_fail` (its own follow-up task).
+- A scratch run over all 80 bundles of sigstore-conformance c1624868 gives the wanted answer for 75. The others are `invalid-ct-key_fail` (BL-7121), three valid managed-key bundles (BL-7122) and `intoto-tsa-timestamp-outside-cert-validity_fail` (BL-7124).
 
 ## Log
 
