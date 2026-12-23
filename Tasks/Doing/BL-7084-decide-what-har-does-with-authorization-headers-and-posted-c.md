@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Har]
+touches: [Extended/Features/Har, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CredentialQueryRedactor.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/CredentialQueryRedactorTests.cs]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,12 +22,14 @@ Reported by the lane that fixed BL-6994 (ADR-1689): URLs in HAR files are redact
 
 ## Acceptance criteria
 
-- [ ] Tests pin what is written for `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and a form field named `password`.
-- [ ] The option help and `--ai-help` say it.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Tests pin what is written for `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and a form field named `password`.
+- [x] The option help and `--ai-help` say it.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Decided (ADR-1747): cookie and credential-named header values and credential fields of a form postData are written as REDACTED; other bodies, every response body included, are kept, and the option help and --ai-help extensions say so. No opt-out option. Har unit tests 60 passed 1 skipped, Protocol.Abstractions 2127 passed 14 skipped, Extension.Composition 90 passed, Conformance.Extended 1749 passed 1 skipped; both libraries 0 failing members.
 
 ## Log
 
