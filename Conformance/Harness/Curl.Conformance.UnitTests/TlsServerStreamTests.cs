@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -102,6 +104,24 @@ public sealed class TlsServerStreamTests
         await Assert.ThrowsExactlyAsync<ObjectDisposedException>(async () => await serverEnd.WriteAsync("x"u8.ToArray()));
     }
 
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task AuthenticateAsync_CertificateNamingItsIssuersUrl_FetchesNothing()
+    {
+        using var issuerServer = new TcpListener(IPAddress.Loopback, 0);
+        issuerServer.Start();
+        using X509Certificate2 certificate = CreateCertificateNamingItsIssuerAt(((IPEndPoint)issuerServer.LocalEndpoint).Port);
+        (InMemoryDuplexStream serverEnd, InMemoryDuplexStream clientEnd) = InMemoryDuplexStream.CreatePair();
+        var options = new TlsServerOptions(certificate, [], RequestClientCertificate: false);
+
+        (SslStream server, SslStream client) = await HandshakeAsync(serverEnd, clientEnd, options, [], clientCertificate: null);
+        await using (server)
+        await using (client)
+        {
+            Assert.IsFalse(issuerServer.Pending());
+        }
+    }
+
     private static async Task<(SslStream Server, SslStream Client)> HandshakeAsync(
         Stream serverEnd,
         Stream clientEnd,
@@ -116,10 +136,26 @@ public sealed class TlsServerStreamTests
             RemoteCertificateValidationCallback = static (_, _, _, _) => true,
             ApplicationProtocols = clientProtocols.Count == 0 ? null : clientProtocols,
             LocalCertificateSelectionCallback = (_, _, _, _, _) => clientCertificate!,
+            CertificateChainPolicy = new X509ChainPolicy { RevocationMode = X509RevocationMode.NoCheck, DisableCertificateDownloads = true },
         };
         Task<SslStream> server = TlsServerStream.AuthenticateAsync(serverEnd, options, CancellationToken.None);
         await Task.WhenAll(server, client.AuthenticateAsClientAsync(clientOptions));
         return (await server, client);
+    }
+
+    private static X509Certificate2 CreateCertificateNamingItsIssuerAt(int port)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        using var issuerKey = RSA.Create(2048);
+        var issuerRequest = new CertificateRequest($"CN=Unsent Issuer {Guid.NewGuid():N}", issuerKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        issuerRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        using X509Certificate2 issuer = issuerRequest.CreateSelfSigned(now.AddDays(-2), now.AddDays(30));
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509AuthorityInformationAccessExtension(null, [$"http://127.0.0.1:{port}/{Guid.NewGuid():N}.cer"]));
+        using X509Certificate2 signed = request.Create(issuer, now.AddDays(-1), now.AddDays(10), RandomNumberGenerator.GetBytes(8));
+        using X509Certificate2 withKey = signed.CopyWithPrivateKey(key);
+        return Curl.Testing.TestServerCertificateKeys.Persist(withKey);
     }
 
     /// <summary>

@@ -83,6 +83,28 @@ public sealed class FitnessStd507And574VerboseTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_TransferCancelledWhileTheControlTlsHandshakeIsStalled_Ends()
+    {
+        var control = new ScriptedConnection(Encoding.Latin1.GetBytes(Greeting + "234 AUTH accepted\r\n"));
+        var tls = new StallingTlsProvider();
+        using var maxTime = new CancellationTokenSource();
+        Task<TransferResult> run = StartAsync(
+            new QueuedConnector(ConnectResult.Connected(control)),
+            tls,
+            mutable =>
+            {
+                mutable.SslLevel = TransportSecurityLevel.Required;
+                mutable.CancellationToken = maxTime.Token;
+            });
+        await tls.Started;
+
+        await maxTime.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await run);
+        Assert.IsTrue(control.IsDisposed);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_LoggedIn_WritesTheEstablishedLineAfterTheEntryPath()
     {
         TransferResult result = await RunAsync(LoggedIn + Passive + "213 5\r\n" + Opened + Completed, "hello");

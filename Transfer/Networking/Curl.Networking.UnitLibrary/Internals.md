@@ -68,6 +68,8 @@ inside the handshake, as curl 8.24.0's `SSL_VERIFY_PEER` does: `Judge` words its
 `AlertRefusingChainInHandshake`, so the `-v` trace holds the sent alert in place of its record header
 (`HoldAlertRefusingChainInHandshake`, `HoldSentAlertInPlaceOfItsRecordHeader`) and the
 failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends.
+Per ADR-1804 (BL-7213) `ReadTrustAnchors` gives both builds a chain policy without downloads or revocation checks under `-k`:
+Windows would otherwise fetch the issuer a certificate names on the handshake's own thread, up to about 15 seconds past `-m`.
 Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's
 level 2 or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; HTTP/3 always runs at 2):
 `CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the

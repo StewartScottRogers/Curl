@@ -46,6 +46,17 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     [TestMethod]
+    public void CaCertificateCount_SystemStoreWithoutARevocationCheck_IsZero()
+    {
+        // --ssl-no-revoke without --cacert: the Schannel build judges with no chain policy of its own.
+        var verification = new ServerCertificateVerification(new TlsClientOptions(SkipRevocationCheck: true), SchannelBuild, TimeProvider.System);
+
+        var verifier = new HandBuiltCertificateVerifier(verification, null, [], null, "localhost");
+
+        Assert.AreEqual(0, verifier.CaCertificateCount);
+    }
+
+    [TestMethod]
     public async Task ReadAsync_SchannelWithACacertAfterATicketRecord_ReportsTheTicketNamingTheHandshakeItRenegotiates()
     {
         using var pki = new OcspTestPki();

@@ -178,7 +178,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// checks it. The OpenSSL build then loads the <c>--crlfile</c> lists, as curl loads them
     /// after the <c>--cacert</c> file (BL-609), and has them look up the <c>--capath</c>
     /// directories' <c>&lt;hash&gt;.r&lt;n&gt;</c> lists too (ADR-1484); the Schannel build ignores <c>--crlfile</c>.
-    /// Under <c>-k</c> no trust anchor is read; the OpenSSL build still gets the policy that disables certificate downloads.
+    /// Under <c>-k</c> no trust anchor is read, and either build gets the policy that disables certificate downloads.
     /// </summary>
     /// <returns>
     /// The chain policy, or <see langword="null" />, the roots trusted beside the system store, and
@@ -195,8 +195,9 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     {
         if (options.Insecure)
         {
-            // The OpenSSL build follows no AIA link even under -k (BL-5450).
-            return (matchesSchannelBuild ? null : SystemStoreChainPolicy(), [], null);
+            // Neither build fetches a certificate or a revocation list under -k: curl builds no chain there, and Windows
+            // would fetch one on this thread, about 15 seconds that no time limit can end (BL-5450, BL-7213).
+            return (ChainPolicyWithoutDownloads(), [], null);
         }
 
         var (chainPolicy, anchorsBesideSystemStore) = ReadChainAnchors();
@@ -283,13 +284,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     {
         if (!matchesSchannelBuild)
         {
-            var openSslPolicy = new X509ChainPolicy
-            {
-                RevocationMode = X509RevocationMode.NoCheck,
-                DisableCertificateDownloads = true,
-            };
-            openSslPolicy.ApplicationPolicy.Add(ServerAuthentication);
-            return openSslPolicy;
+            return ChainPolicyWithoutDownloads();
         }
 
         if (options.SkipRevocationCheck)
@@ -301,6 +296,17 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         {
             RevocationMode = X509RevocationMode.Online,
             RevocationFlag = X509RevocationFlag.ExcludeRoot,
+        };
+        chainPolicy.ApplicationPolicy.Add(ServerAuthentication);
+        return chainPolicy;
+    }
+
+    private static X509ChainPolicy ChainPolicyWithoutDownloads()
+    {
+        var chainPolicy = new X509ChainPolicy
+        {
+            RevocationMode = X509RevocationMode.NoCheck,
+            DisableCertificateDownloads = true,
         };
         chainPolicy.ApplicationPolicy.Add(ServerAuthentication);
         return chainPolicy;
@@ -389,6 +395,12 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// The host name and the pinned public key are still curl's own checks, made after the handshake.
     /// </summary>
     internal bool VerifiesChainInHandshake => !matchesSchannelBuild && !options.Insecure;
+
+    /// <summary>
+    /// Whether the server's certificate is judged already when the server asks for a client certificate, as well as
+    /// when the platform validates it: always but in the Schannel build under <c>-k</c>, which judges no certificate.
+    /// </summary>
+    internal bool JudgesCertificateOnClientCertificateRequest => !matchesSchannelBuild || !options.Insecure;
 
     /// <summary>
     /// Whether <paramref name="message" /> is the refusal of a chain OpenSSL verified inside the handshake:

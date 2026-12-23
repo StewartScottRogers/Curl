@@ -549,7 +549,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 // that then ends the handshake for want of one never reaches the validation
                 // callback, yet curl judged the certificate first (STD-174, BL-5822).
                 clientCertificateRequested = true;
-                if (remote is not null && chainPolicy is not null)
+                if (remote is not null && chainPolicy is not null && verification.JudgesCertificateOnClientCertificateRequest)
                 {
                     (peerCertificates, peerVerification, verificationFailure) = JudgeCertificateOfClientCertificateRequest(
                         verification, remote, chainPolicy, targetHost, anchorsBesideSystemStore, revocationLists, SentIntermediates(transport));
