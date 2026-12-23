@@ -6,24 +6,27 @@ namespace Curl.Extension.MlDsaCertificates;
 
 /// <summary>
 /// The <c>--mldsa-verify</c> check (ADR-1126) on a chain curl accepted: the server's certificate must be signed with
-/// ML-DSA, and every certificate signed with ML-DSA must name the next certificate the server sent as its issuer (or,
-/// at the end of the chain, be self-issued), whose key is an ML-DSA key of the same parameter set (RFC 9881 section 4)
-/// under which the signature verifies over the DER <c>tbsCertificate</c> with an empty context (RFC 9881 section 3,
-/// FIPS 204 algorithm 3). Links signed with any other algorithm are left to curl's own verification.
+/// ML-DSA, and every certificate signed with ML-DSA must name the next certificate the server sent as its issuer, whose
+/// key is an ML-DSA key of the same parameter set (RFC 9881 section 4) under which the signature verifies over the DER
+/// <c>tbsCertificate</c> with an empty context (RFC 9881 section 3, FIPS 204 algorithm 3). The last certificate sent is
+/// its own issuer when self-issued; otherwise a root the transfer trusts must be, since a server may leave the root out
+/// (RFC 8446 section 4.4.2, ADR-1782). Links signed with any other algorithm are left to curl's own verification.
 /// </summary>
-internal sealed class MlDsaCertificateCheckHook : ICertificateCheckHook
+/// <param name="trustedCertificatesNamed">Gives the DER certificates the transfer trusts with a DER subject name.</param>
+internal sealed class MlDsaCertificateCheckHook(Func<ReadOnlyMemory<byte>, IReadOnlyList<ReadOnlyMemory<byte>>> trustedCertificatesNamed) : ICertificateCheckHook
 {
     /// <inheritdoc />
     public ExtensionOption Option => MlDsaCertificatesExtension.Option;
 
     /// <inheritdoc />
     public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(RefusalOf(peerCertificates));
+        ValueTask.FromResult(RefusalOf(peerCertificates, trustedCertificatesNamed));
 
     /// <summary>Checks a chain, the server's own certificate first.</summary>
     /// <param name="peerCertificates">The DER encoding of every certificate the server sent.</param>
+    /// <param name="trustedCertificatesNamed">Gives the DER certificates the transfer trusts with a DER subject name.</param>
     /// <returns><see langword="null" /> when the chain passes, otherwise why it does not.</returns>
-    internal static string? RefusalOf(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates)
+    internal static string? RefusalOf(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, Func<ReadOnlyMemory<byte>, IReadOnlyList<ReadOnlyMemory<byte>>> trustedCertificatesNamed)
     {
         CertificateFields[] chain = new CertificateFields[peerCertificates.Count];
         for (int index = 0; index < chain.Length; index++)
@@ -41,10 +44,10 @@ internal sealed class MlDsaCertificateCheckHook : ICertificateCheckHook
             return "--mldsa-verify: the server's certificate is not signed with ML-DSA (RFC 9881)";
         }
 
-        return chain.Select((_, index) => RefusalOfLink(chain, index)).FirstOrDefault(refusal => refusal is not null);
+        return chain.Select((_, index) => RefusalOfLink(chain, index, trustedCertificatesNamed)).FirstOrDefault(refusal => refusal is not null);
     }
 
-    private static string? RefusalOfLink(CertificateFields[] chain, int index)
+    private static string? RefusalOfLink(CertificateFields[] chain, int index, Func<ReadOnlyMemory<byte>, IReadOnlyList<ReadOnlyMemory<byte>>> trustedCertificatesNamed)
     {
         CertificateFields certificate = chain[index];
         if (MlDsaAlgorithmIdentifiers.ParameterSetOf(certificate.SignatureAlgorithm.Oid) is not { } parameterSet)
@@ -57,19 +60,31 @@ internal sealed class MlDsaCertificateCheckHook : ICertificateCheckHook
             return $"--mldsa-verify: certificate {index}'s ML-DSA signature algorithm has parameters or differs from its tbsCertificate's (RFC 9881 section 2, RFC 5280 section 4.1.1.2)";
         }
 
-        return IssuerOf(chain, index) is { } issuer
-            ? RefusalOfSignature(certificate, issuer, parameterSet, index)
-            : $"--mldsa-verify: the issuer of certificate {index} is not in the server's chain, so its ML-DSA signature cannot be verified";
+        return RefusalUnderIssuers(certificate, IssuersOf(chain, index, trustedCertificatesNamed), parameterSet, index);
     }
 
-    private static CertificateFields? IssuerOf(CertificateFields[] chain, int index)
+    // Several trusted roots may share a name, as a renewed one does with its predecessor: one that verifies is enough.
+    private static string? RefusalUnderIssuers(CertificateFields certificate, IEnumerable<CertificateFields> issuers, MlDsaParameterSet parameterSet, int index)
+    {
+        string?[] refusals = [.. issuers.Select(issuer => RefusalOfSignature(certificate, issuer, parameterSet, index))];
+        if (refusals.Length == 0)
+        {
+            return $"--mldsa-verify: the issuer of certificate {index} is neither in the server's chain nor a root the transfer trusts, so its ML-DSA signature cannot be verified";
+        }
+
+        return refusals.Contains(null) ? null : refusals[0];
+    }
+
+    private static IEnumerable<CertificateFields> IssuersOf(CertificateFields[] chain, int index, Func<ReadOnlyMemory<byte>, IReadOnlyList<ReadOnlyMemory<byte>>> trustedCertificatesNamed)
     {
         if (index + 1 < chain.Length)
         {
-            return chain[index + 1];
+            return [chain[index + 1]];
         }
 
-        return chain[index].IsSelfIssued ? chain[index] : null;
+        return chain[index].IsSelfIssued
+            ? [chain[index]]
+            : trustedCertificatesNamed(chain[index].Issuer).Select(CertificateFields.Read).OfType<CertificateFields>().Where(trusted => trusted.IsSelfIssued);
     }
 
     private static string? RefusalOfSignature(CertificateFields certificate, CertificateFields issuer, MlDsaParameterSet parameterSet, int index)
