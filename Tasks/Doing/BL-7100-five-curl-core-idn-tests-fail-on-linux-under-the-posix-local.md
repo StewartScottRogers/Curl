@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Core/Curl.Core.UnitTests]
+touches: [Transfer/Core/Curl.Core.UnitTests/Utf8LocaleForTests.cs]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,9 +22,11 @@ Measured on 2026-12-22 during BL-6996 in mcr.microsoft.com/dotnet/sdk:10.0: with
 
 ## Acceptance criteria
 
-- [ ] The five tests pass on Linux with LANG unset, or are pinned to the locale behaviour measured from curl.
+- [x] The five tests pass on Linux with LANG unset, or are pinned to the locale behaviour measured from curl.
 
 ## Notes
+
+Reproduced on WSL Ubuntu with no locale set: 6 failures (the five, and `IpfsGatewayRewriterTests` for `ipfs://cé/x` since BL-7115). curl 8.18.0 there exits 3 for an IDN `--noproxy` URL and a `Location` under `LC_ALL=POSIX` and with no locale (8.24.0 has no Linux build here), and Curl refuses the host the same way (CGR-238), so the product is unchanged: `Utf8LocaleForTests` gives the assembly `LC_ALL=C.UTF-8`. After it: 2253 passed, 26 skipped, 0 failed on Linux with no locale; 2263 passed on Windows.
 
 ## Log
 
