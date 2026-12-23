@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyReader.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7109 — Report the status of an RTSP reply whose head stalls, and write a partial RTSP/ after an interim reply
 
@@ -34,3 +34,4 @@ Found while working BL-7018, measured on curl 8.24.0 Windows with `Record-CurlEx
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 1bcb8677.
+- 2026-12-23: Doing -> Done. CI run 51300127301 passed on Windows, Linux and quality; macOS tests are skipped
