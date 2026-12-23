@@ -33,6 +33,8 @@ Left out of ADR-1704 (EXT-264): `s3`, `gs`, `az` and `oci` run over HTTPS unless
 
 - 2026-12-22: Done. `s3`, `gs`, `az`, `abfs` and `oci` connect through `SslRequiredConnector`; `dns://` over udp or tcp and `curl-proto` helpers are refused in their handlers (ADR-1752). Help descriptions of the six extensions say so.
 
+Checked 2026-12-22 by session lane 7, which ran the two consumer test projects this change had skipped: Curl.Console.UnitTests 3895 passed, 42 skipped, 0 failed; Curl.Extension.Composition.UnitTests 89 passed, 1 failed (DpopWithRequestChangingHooksTests.Catalogue_DpopWithObliviousHttp_..., BL-7037, not this change).
+
 ## Log
 
 - 2026-12-22: Created.

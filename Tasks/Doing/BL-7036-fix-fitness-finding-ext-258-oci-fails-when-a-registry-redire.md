@@ -47,6 +47,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-22: Done. Cause: every redirect was followed without `Authorization`. A target with the registry's scheme, host and port now keeps it (ADR-1762).
 
+Checked 2026-12-22 by session lane 7, which ran the two consumer test projects this change had skipped: Curl.Console.UnitTests 3895 passed, 42 skipped, 0 failed; Curl.Extension.Composition.UnitTests 89 passed, 1 failed (DpopWithRequestChangingHooksTests.Catalogue_DpopWithObliviousHttp_..., BL-7037, not this change).
+
 ## Log
 
 - 2026-12-21: Created.
