@@ -157,7 +157,7 @@ internal sealed class ImapSession(
     /// </summary>
     private async ValueTask<TransferResult> RunCatchingAsync(Func<ImapLoginOptions, ValueTask<TransferResult>> run)
     {
-        if (ImapLoginOptions.Parse(context.Mail?.LoginOptions ?? context.Url.Options) is not { } loginOptions)
+        if (ImapLoginOptions.Parse(context.Mail?.LoginOptions ?? context.Url.DecodedOptions) is not { } loginOptions)
         {
             return TransferResult.Failure(CurlExitCode.UrlMalformat, ImapSessionMessages.MalformedUrl);
         }

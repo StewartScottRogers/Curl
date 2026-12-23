@@ -221,7 +221,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
             // curl reads the login options and decodes the path once connected, so malformed
             // ones still cost a connect (CGR-104).
-            (TransferResult result, long? connectPhaseEnded, long? upgradeHandshakeEnded) = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.Options)
+            (TransferResult result, long? connectPhaseEnded, long? upgradeHandshakeEnded) = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.DecodedOptions)
                 && SmtpEhloDomain.Read(url, localHostName) is { } domain
                 ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context)).ConfigureAwait(false)
                 : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl) with { IsErrorMessageEchoed = true }, null, null);

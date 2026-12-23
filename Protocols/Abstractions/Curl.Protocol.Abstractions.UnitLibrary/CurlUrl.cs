@@ -86,6 +86,12 @@ public sealed record CurlUrl
     public string? Options { get; }
 
     /// <summary>
+    /// Gets <see cref="Options" /> percent-decoded, as the mail protocols read them: curl 8.24.0 takes
+    /// <c>;AUTH=%2A</c> in a URL as <c>AUTH=*</c> (STD-583). A <c>%</c> that starts no escape is kept.
+    /// </summary>
+    public string? DecodedOptions => Options is null ? null : Uri.UnescapeDataString(Options);
+
+    /// <summary>
     /// Gets the host as curl holds it: a name percent-decoded and in the case it was
     /// typed, an IPv4 address in dotted-quad form (<c>0x7f.1</c> becomes
     /// <c>127.0.0.1</c>), or an IPv6 address in brackets, normalised and without its

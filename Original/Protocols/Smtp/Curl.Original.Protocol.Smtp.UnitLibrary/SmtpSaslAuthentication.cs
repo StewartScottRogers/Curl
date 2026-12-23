@@ -239,7 +239,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     {
         MailRequestOptions mail = context.Mail ?? new MailRequestOptions();
         // The handler refused invalid login options with exit 3 before it got here.
-        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.Options)!;
+        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.DecodedOptions)!;
         // With --oauth2-bearer and no user, curl 8.22.0 sends an empty user and password to a
         // mechanism an AUTH= option allows (measured, BL-5963).
         return new SaslRequest(

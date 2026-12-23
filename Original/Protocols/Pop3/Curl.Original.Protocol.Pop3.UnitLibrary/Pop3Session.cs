@@ -111,7 +111,7 @@ internal sealed class Pop3Session(
     /// </returns>
     public async ValueTask<TransferResult> RunAsync()
     {
-        if (Pop3LoginOptions.Read(context.Mail?.LoginOptions ?? context.Url.Options) is not { } loginOptions)
+        if (Pop3LoginOptions.Read(context.Mail?.LoginOptions ?? context.Url.DecodedOptions) is not { } loginOptions)
         {
             return TransferResult.Failure(CurlExitCode.UrlMalformat, Pop3SessionMessages.UrlMalformed);
         }
