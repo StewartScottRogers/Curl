@@ -31,3 +31,4 @@ Left over from BL-6985 (ADR-1683), which made a request `max-age` count. These f
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 3cb3b430 c271975f efc6e1b7.
