@@ -33,7 +33,7 @@ Found while fixing BL-6974 (ADR-1676). Measured on Linux with curl 8.24.0: when 
   - Cause: the loader kept what .NET had read before a malformed PEM block, and nothing looked in the trust anchors for the issuer.
   - Measured on Linux: 43 cases through curl 8.24.0 (OpenSSL 4.1.1) and a self-contained Linux publish of Curl gave the same stderr,
     exit code and certificates sent: the issuer over TLS 1.2 and 1.3, `--capath`, `-k`, weak, expired and non-CA issuers, malformed blocks.
-  - Known differences: damage inside a well-framed certificate (ADR-1735), and the issuer from the default trust store (BL-7115).
+  - Known differences: damage inside a well-framed certificate (ADR-1735), and the issuer from the default trust store (BL-7118).
     HTTP/3 was not measured.
   - Tested on Windows: Networking 6310, Console 3895, Conformance 4710 and Networking's Integration tests 19 passed (one earlier Conformance run ended after 3246 tests with exit 1 and no failing test named; cause not found, the repeat ran them all). The unit tests were not run on Linux.
   - Gates: every changed member is inside; the box waits for CI's quality job, because three members this task did not touch show short of

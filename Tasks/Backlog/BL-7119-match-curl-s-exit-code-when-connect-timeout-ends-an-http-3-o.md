@@ -1,5 +1,5 @@
 ---
-id: BL-7116
+id: BL-7119
 title: Match curl's exit code when --connect-timeout ends an HTTP/3-only dial to a closed port on Windows
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7116 — Match curl's exit code when --connect-timeout ends an HTTP/3-only dial to a closed port on Windows
+# BL-7119 — Match curl's exit code when --connect-timeout ends an HTTP/3-only dial to a closed port on Windows
 
 ## Goal
 

@@ -1,5 +1,5 @@
 ---
-id: BL-7115
+id: BL-7118
 title: Add the issuer from the default trust store to a lone --cert certificate on the OpenSSL build
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7115 — Add the issuer from the default trust store to a lone --cert certificate on the OpenSSL build
+# BL-7118 — Add the issuer from the default trust store to a lone --cert certificate on the OpenSSL build
 
 ## Goal
 

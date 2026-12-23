@@ -48,5 +48,5 @@ Blocks of other labels, a further `TRUSTED CERTIFICATE` and text between blocks 
 - OpenSSL gives further errors for damage inside a well-framed certificate, such as
   `error:03000072:digital envelope routines::decode error` for a key it cannot decode. Curl answers `wrong tag` for what .NET cannot load
   and accepts what .NET can, so the text, and for some damage the exit code, still differ there.
-- curl takes the issuer from its default trust store too (measured with a replaced `/etc/ssl/certs`); Curl does not yet (BL-7115).
+- curl takes the issuer from its default trust store too (measured with a replaced `/etc/ssl/certs`); Curl does not yet (BL-7118).
 - What curl does over HTTP/3 was not measured. Curl adds nothing there.
