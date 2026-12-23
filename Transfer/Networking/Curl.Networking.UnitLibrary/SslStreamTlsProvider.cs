@@ -227,6 +227,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         Networking.CipherSuitesPolicyFactory.ForThisPlatform;
 
     /// <summary>
+    /// Gets whether the OpenSSL build offers OpenSSL's default suites when neither <c>--ciphers</c> nor
+    /// <c>--tls13-ciphers</c> is given, as curl does, instead of the platform's own list. Defaults to
+    /// <see langword="true" /> on Linux, where .NET's list lacks suites many TLS 1.2 servers are limited to
+    /// (ADR-1802); tests set it.
+    /// </summary>
+    internal bool OffersOpenSslDefaultSuites { get; init; } = OperatingSystem.IsLinux();
+
+    /// <summary>
     /// Gets the step that runs the client handshake on the <see cref="SslStream" /> with the
     /// options the provider built. Defaults to
     /// <see cref="SslStream.AuthenticateAsClientAsync(SslClientAuthenticationOptions, CancellationToken)" />;
@@ -270,6 +278,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             SessionPartitions = SessionPartitions,
             CipherSuitesPolicyFactory = CipherSuitesPolicyFactory,
+            OffersOpenSslDefaultSuites = OffersOpenSslDefaultSuites,
             AuthenticateSslStreamAsClientAsync = AuthenticateSslStreamAsClientAsync,
             HandBuiltRedialProvider = HandBuiltRedialProvider,
             HostsRunByHand = HostsRunByHand,
@@ -1208,7 +1217,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers);
         if (suites is null)
         {
-            return (null, failureMessage is null ? null : ConnectResult.Failed(CurlExitCode.SslCipher, failureMessage));
+            return failureMessage is null
+                ? (CreateDefaultCipherSuitesPolicy(), null)
+                : (null, ConnectResult.Failed(CurlExitCode.SslCipher, failureMessage));
         }
 
         var policy = CipherSuitesPolicyFactory.Create(suites);
@@ -1216,6 +1227,11 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ? (null, ConnectResult.Failed(CurlExitCode.SslCipher, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers)))
             : (policy, null);
     }
+
+    // No policy leaves the platform's own list (ADR-1802).
+    private CipherSuitesPolicy? CreateDefaultCipherSuitesPolicy() => OffersOpenSslDefaultSuites
+        ? CipherSuitesPolicyFactory.Create([.. OpenSslCipherSuites.DefaultTls13Suites, .. OpenSslCipherSuites.DefaultTls12Suites])
+        : null;
 
     // The Schannel build with --ssl-auto-client-cert keeps every qualifying certificate of the store, so
     // the one the server's request names can be chosen at the handshake (BL-6428); every other build

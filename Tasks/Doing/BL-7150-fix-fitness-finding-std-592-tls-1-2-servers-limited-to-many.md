@@ -42,13 +42,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-592's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-592's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: without a `CipherSuitesPolicy`, .NET on Linux offers its own short suite list. `SslStreamTlsProvider` now offers OpenSSL's default suites there when no cipher option is given (ADR-1802, amends ADR-0011). macOS keeps the platform's list, unmeasured; Windows is unchanged.
+
+Run on Linux with the built curl, without `-v`, against `openssl s_server` on loopback limited to one TLS 1.2 suite: the preview build failed with exit 35 on the suites below, the fixed one gave 200 for all 19 tried. They are the ECDHE-RSA suites with CHACHA20-POLY1305, AES128-SHA, AES256-SHA, AES128-SHA256 and AES256-GCM-SHA384; ECDHE-ECDSA-AES128-SHA; AES128/256-GCM, -SHA256 and -SHA with RSA key exchange; and DHE-RSA with AES128/256-GCM, CHACHA20-POLY1305, AES128/256-SHA and AES128/256-SHA256. The finding's nginx and GnuTLS servers were not rebuilt.
+
+Two transfers in one run make two full handshakes to `openssl s_server`, before this change and after it; curl resumes the second. The unit test that negotiates single suites runs only on Linux, so CI is its first run.
 
 ## Log
 

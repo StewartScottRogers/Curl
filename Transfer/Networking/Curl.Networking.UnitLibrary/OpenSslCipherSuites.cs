@@ -125,8 +125,8 @@ internal static class OpenSslCipherSuites
     /// <param name="ciphers">The <c>--ciphers</c> value, or <see langword="null" />.</param>
     /// <param name="tls13Ciphers">The <c>--tls13-ciphers</c> value, or <see langword="null" />.</param>
     /// <returns>
-    /// <see langword="null" /> suites and message when neither option is given, so no policy
-    /// is set; the TLS 1.3 suites followed by the TLS 1.2-and-below suites when both lists
+    /// <see langword="null" /> suites and message when neither option is given, so the caller
+    /// decides what to offer (ADR-1802); the TLS 1.3 suites followed by the TLS 1.2-and-below suites when both lists
     /// have a known entry; otherwise the exit 59 message for the first list that has none.
     /// </returns>
     public static (IReadOnlyList<TlsCipherSuite>? Suites, string? FailureMessage) Select(string? ciphers, string? tls13Ciphers)

@@ -168,7 +168,8 @@ it. `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
 the hand-written OpenSSL-name table in OpenSSL's `ALL` order, `--ciphers` expanded as an OpenSSL
-cipher string by `OpenSslCipherString` (ADR-0817; the suites, groups and signature schemes below its `@SECLEVEL=` are not offered, `OfferedSecurityLevel`, ADR-1783), and a list left with no suite is exit 59. On
+cipher string by `OpenSslCipherString` (ADR-0817; the suites, groups and signature schemes below its `@SECLEVEL=` are not offered, `OfferedSecurityLevel`, ADR-1783), and a list left with no suite is exit 59. With neither option, Linux still sets a policy, of OpenSSL's
+default suites (`OffersOpenSslDefaultSuites`, ADR-1802), because .NET's own list there is shorter; macOS and Windows keep the platform's list. On
 Windows `CipherSuitesPolicy` cannot be constructed, so there the OpenSSL build (reached
 only from tests) reports exit 59 instead of throwing. The provider builds the policy through
 `ICipherSuitesPolicyFactory` (`CipherSuitesPolicyFactory.ForThisPlatform` in production, whose
