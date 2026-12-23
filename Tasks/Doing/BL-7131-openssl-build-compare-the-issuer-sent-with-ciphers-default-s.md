@@ -34,3 +34,4 @@ not tried. See ADR-1735.
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 5f3a30b5 f815ffcf c271975f.
