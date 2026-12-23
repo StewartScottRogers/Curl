@@ -31,3 +31,4 @@ Left over from BL-7069 (4c6fa1272d, ADR-1690): the console sets the new option, 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: fc2e9d0b c271975f efc6e1b7.
