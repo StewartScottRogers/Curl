@@ -379,6 +379,33 @@ public sealed class OcspStapleVerifierTests
         Assert.AreEqual(OcspStapleStatus.Expired, status);
     }
 
+    // curl 8.24.0 takes a response 4 days less 3 minutes old and refuses one 4 days and 3 minutes old, nextUpdate
+    // given or not and whatever the status (measured, STD-595, ADR-1823).
+    [TestMethod]
+    [DataRow(3 * 1440, 7, OcspStapleStatus.Good)]
+    [DataRow(4 * 1440, 7, OcspStapleStatus.Good)]
+    [DataRow((4 * 1440) + 1, 7, OcspStapleStatus.Expired)]
+    [DataRow(5 * 1440, 7, OcspStapleStatus.Expired)]
+    [DataRow(3 * 1440, null, OcspStapleStatus.Good)]
+    [DataRow(5 * 1440, null, OcspStapleStatus.Expired)]
+    public void AResponseOlderThanFourDaysIsExpiredForCertStatusOnly(int ageMinutes, int? nextUpdateDays, OcspStapleStatus expected)
+    {
+        using OcspTestPki pki = new();
+        byte[] response = (pki.Response(Now) with
+        {
+            ThisUpdateOffset = TimeSpan.FromMinutes(-ageMinutes),
+            NextUpdateOffset = nextUpdateDays is { } days ? TimeSpan.FromDays(days) : null,
+        }).Build();
+        Diagnostics.Arrange("age", TimeSpan.FromMinutes(ageMinutes));
+
+        OcspStapleStatus certStatus = OcspStapleVerifier.Verify(response, pki.Chain, Now).Status;
+        OcspStapleStatus schannel = OcspStapleVerifier.VerifyForSchannelRevocationCheck(response, pki.Chain, Now).Status;
+
+        Diagnostics.Assert("--cert-status", expected, certStatus);
+        Assert.AreEqual(expected, certStatus);
+        Assert.AreEqual(OcspStapleStatus.Good, schannel);
+    }
+
     [TestMethod]
     public void ADelegatedResponderTheIssuerCertifiedForOcspSigningPasses()
     {
