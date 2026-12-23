@@ -24,6 +24,13 @@ internal sealed class ImapConnectPhaseLimit : IDisposable
     /// </summary>
     internal static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(300);
 
+    // Keeps a timer callback that runs during or after Dispose from cancelling the disposed source, which would end the
+    // process (BL-7143). Held while cancelling: a continuation run inline may call Dispose on the same thread, which Lock
+    // allows, and Dispose holds it only to set the flag, so nothing waits on another thread while holding it.
+    private readonly Lock gate = new();
+
+    private bool disposed;
+
     private readonly TimeProvider timeProvider;
 
     private readonly long started;
@@ -71,6 +78,11 @@ internal sealed class ImapConnectPhaseLimit : IDisposable
     /// <summary>Stops the timer and releases the token's source.</summary>
     public void Dispose()
     {
+        lock (gate)
+        {
+            disposed = true;
+        }
+
         timer.Dispose();
         source.Dispose();
     }
@@ -82,12 +94,20 @@ internal sealed class ImapConnectPhaseLimit : IDisposable
     /// </summary>
     private void CancelOncePassed()
     {
-        if (HasPassed)
+        lock (gate)
         {
-            source.Cancel();
-            return;
-        }
+            if (disposed)
+            {
+                return;
+            }
 
-        timer?.Change(limit - Elapsed, Timeout.InfiniteTimeSpan);
+            if (HasPassed)
+            {
+                source.Cancel();
+                return;
+            }
+
+            timer?.Change(limit - Elapsed, Timeout.InfiniteTimeSpan);
+        }
     }
 }

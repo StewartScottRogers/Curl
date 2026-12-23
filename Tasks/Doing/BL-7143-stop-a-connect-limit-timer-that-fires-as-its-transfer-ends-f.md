@@ -40,6 +40,20 @@ so the lane fixes them in the same commit and this task's `touches` leaves them 
 
 ## Notes
 
+2026-12-23, session lane 5. Fixed all six types in one commit (the two FTP files too): a `disposed` flag under a
+`System.Threading.Lock`, checked by the timer callback before it cancels and set by `Dispose` (in `ParallelRun`, by
+`EndAsync`) before the source is disposed. The lock is held while cancelling: `Lock` is reentrant, so a continuation
+run inline may dispose on the same thread, and `Dispose` holds it only to set the flag, so nothing waits on another
+thread while holding it.
+
+Each `*DisposalTests` and `ParallelRunAbortAfterEndTests` after-dispose test failed before the fix.
+
+Every other production `CreateTimer` callback was read: `MaxTimeWatchdog`, `LowSpeedWatchdog` and
+`HttpTransferDeadline` are guarded; `LibTestClock`'s callback has run before its event is disposed;
+`TransferProgressRecorder` checks `finished`; `ParallelProgressMeter.DrawIfDue` and its `WriteGate` touch nothing
+disposed; the WireGuard `TcpConnection` and `WireGuardPacketTunnel` callbacks start tasks whose exceptions stay in the
+task. None can end the process.
+
 ## Log
 
 - 2026-12-23: Created.

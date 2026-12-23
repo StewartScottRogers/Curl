@@ -21,6 +21,13 @@ namespace Curl.Original.Protocol.Ftp;
 /// </remarks>
 internal sealed class FtpDataConnectLimit : IDisposable
 {
+    // Keeps a timer callback that runs during or after Dispose from cancelling the disposed source, which would end the
+    // process (BL-7143). Held while cancelling: a continuation run inline may call Dispose on the same thread, which Lock
+    // allows, and Dispose holds it only to set the flag, so nothing waits on another thread while holding it.
+    private readonly Lock gate = new();
+
+    private bool disposed;
+
     private readonly CancellationTokenSource source;
 
     private readonly ITimer timer;
@@ -108,13 +115,26 @@ internal sealed class FtpDataConnectLimit : IDisposable
     /// <summary>Stops the timer and releases the token's source.</summary>
     public void Dispose()
     {
+        lock (gate)
+        {
+            disposed = true;
+        }
+
         timer.Dispose();
         source.Dispose();
     }
 
     private void Expire()
     {
-        timerFired = true;
-        source.Cancel();
+        lock (gate)
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            timerFired = true;
+            source.Cancel();
+        }
     }
 }
