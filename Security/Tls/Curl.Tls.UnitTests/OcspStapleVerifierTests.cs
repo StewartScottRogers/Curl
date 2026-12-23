@@ -108,16 +108,20 @@ public sealed class OcspStapleVerifierTests
     }
 
     [TestMethod]
-    public void ARevokedCertificateIsReportedBeforeAnExpiredResponse()
+    [DataRow(false, OcspStapleStatus.Expired, DisplayName = "--cert-status, measured with curl 8.24.0 (ADR-1795)")]
+    [DataRow(true, OcspStapleStatus.Revoked, DisplayName = "the Schannel build's revocation check")]
+    public void AnExpiredResponseThatRevokesTheCertificateIsExpiredForCertStatusAndRevokedForSchannel(bool forSchannel, OcspStapleStatus expected)
     {
         using OcspTestPki pki = new();
         OcspResponseBuilder response = pki.Response(Now) with { CertStatus = OcspStapleStatus.Revoked, NextUpdateOffset = TimeSpan.FromHours(-1), ThisUpdateOffset = TimeSpan.FromDays(-1) };
         Diagnostics.Arrange("response", "revoked, thisUpdate a day ago, nextUpdate an hour ago");
 
-        OcspStapleStatus status = Verify(pki, response).Status;
+        OcspStapleOutcome outcome = forSchannel
+            ? OcspStapleVerifier.VerifyForSchannelRevocationCheck(response.Build(), pki.Chain, Now)
+            : Verify(pki, response);
 
-        Diagnostics.Assert("status", OcspStapleStatus.Revoked, status);
-        Assert.AreEqual(OcspStapleStatus.Revoked, status);
+        Diagnostics.Assert("status", expected, outcome.Status);
+        Assert.AreEqual(expected, outcome.Status);
     }
 
     [TestMethod]

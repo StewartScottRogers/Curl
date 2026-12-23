@@ -37,7 +37,8 @@ a refused value is exit 59 and an empty list exit 35, with OpenSSL's text. With 
 client asks for the stapled OCSP response and a rejected one is exit 91 with
 `CertificateStatusFailureMessages`' text on every platform; a good, revoked or unknown status is
 also reported as `-v`'s `SSL certificate status: ...` info line by `CertificateStatusText`
-(ADR-0335), after the handshake event or before the exit 91 failure. Per ADR-0191 `--ssl-auto-client-cert`
+(ADR-0335), after the handshake event or before the exit 91 failure. `StapledCertificateStatus` looks for the issuer in the
+chain that verified, so a server need not send it (ADR-1795). Per ADR-0191 `--ssl-auto-client-cert`
 (`TlsClientOptions.AutoClientCertificate`) without `--cert` makes `ClientCertificateLoader.Load`
 present the certificate `AutomaticClientCertificate.Choose` takes from `CurrentUser\MY` in the
 OpenSSL build; the Schannel build keeps every qualifying certificate (`ChooseAll`) and chooses at the
@@ -626,7 +627,8 @@ to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 5
 recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). An attempt that fails
 once the connect's limit has passed ends the connect with exit 28 (ADR-1761). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
-under `-v` for a wrong name or pin only (ADR-1781). This project therefore references `Curl.Quic.UnitLibrary`, which lets
+under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
+`StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
 A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).

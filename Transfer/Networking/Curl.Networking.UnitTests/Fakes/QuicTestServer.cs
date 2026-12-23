@@ -65,6 +65,12 @@ internal sealed class QuicTestServer : IDisposable
     /// <summary>Gets the DER certificate to present and its key, or <see langword="null" /> for <see cref="QuicTestTlsServer.ServerCertificate" />.</summary>
     public (byte[] Certificate, System.Security.Cryptography.ECDsa Key)? PresentedCertificate { get; init; }
 
+    /// <summary>Gets the DER certificates the server sends after its own, none by default.</summary>
+    public IReadOnlyList<byte[]> IssuerCertificates { get; init; } = [];
+
+    /// <summary>Gets the DER OCSP response the server staples to its certificate, or <see langword="null" /> to staple none.</summary>
+    public byte[]? StapledOcspResponse { get; init; }
+
     /// <summary>Gets a value indicating whether a NewSessionTicket follows the handshake in a 1-RTT CRYPTO frame.</summary>
     public bool SendSessionTicket { get; init; }
 
@@ -210,7 +216,7 @@ internal sealed class QuicTestServer : IDisposable
         }
 
         tls = PresentedCertificate is { } presented
-            ? new QuicTestTlsServer(CipherSuite, RequestClientCertificate) { Presented = presented }
+            ? new QuicTestTlsServer(CipherSuite, RequestClientCertificate) { Presented = presented, IssuerCertificates = IssuerCertificates, StapledOcspResponse = StapledOcspResponse }
             : new QuicTestTlsServer(CipherSuite, RequestClientCertificate);
         QuicTransportParameters parameters = new()
         {

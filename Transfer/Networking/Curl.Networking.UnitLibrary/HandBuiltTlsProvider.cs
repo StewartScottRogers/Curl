@@ -510,8 +510,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             EchRetryConfigLines = EchRetryConfigsText.Grease(handshake.EchRetryConfigs),
             AlpnOfferReported = AlpnOfferReported(run),
         };
-        run.Events.ReportTlsHandshake(run.ReportedHandshake);
-        CertificateStatusText.Report(run.Events, handshake.CertificateStatus);
+        StapledCertificateStatus.ReportHandshake(run.Events, run.ReportedHandshake, handshake.CertificateStatus);
         return (handshake, null);
     }
 
@@ -519,8 +518,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private async ValueTask<ConnectResult> RefuseHandshakeAsync(HandshakeRun run, HandBuiltHandshake? handshake, Exception? thrown)
     {
         ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
-        run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
-        var failed = run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
+        var observed = run.Prepared.Verifier.Observed;
+        if (handshake is { Failure.CertificateStatusRejection: not null })
+        {
+            // The refused status ended the check before the pin was judged (ADR-1795).
+            observed = observed with { PinnedPublicKeyRefused = false };
+        }
+
+        observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
+        var failed = observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
         return _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, run.Prepared.Verifier.PeerCertificates);
     }
 
@@ -582,7 +588,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var described = handshake is { Stream: not null }
             ? RefusedAfterHandshakeDescription(handshake, verifier, run.OfferedApplicationProtocols)
             : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(NegotiatedChain(verifier.RefusedInHandshake, handshake, presented)), verifier, run.OfferedApplicationProtocols);
-        run.Events.ReportTlsHandshake(described with
+        var reported = described with
         {
             AlpnOfferReported = AlpnOfferReported(run),
             IsProxy = run.IsProxy,
@@ -591,8 +597,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             CaCertificateCount = loadedCaCertificates ? verifier.CaCertificateCount : 0,
             HostNameMismatched = verifier.Observed.HostNameMismatched,
             Failed = true,
-        });
+        };
+        StapledCertificateStatus.ReportHandshake(run.Events, reported, StatusJudgedBeforeFailure(handshake, verifier));
     }
+
+    // The stapled status a refused handshake got as far as: the one that refused it, or the good one before a refused pin.
+    private static OcspStapleOutcome? StatusJudgedBeforeFailure(HandBuiltHandshake? handshake, HandBuiltCertificateVerifier verifier) =>
+        handshake is null
+            ? null
+            : handshake.Failure!.CertificateStatusRejection ?? (verifier.Observed.PinnedPublicKeyRefused ? handshake.CertificateStatus : null);
 
     /// <summary>
     /// Gives the chain a failed handshake reports as negotiated: none when the chain was refused inside the handshake
@@ -993,7 +1006,6 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         run.Prepared.ClientCertificate?.Dispose();
         await run.Plaintext.DisposeAsync().ConfigureAwait(false);
         RethrowIfCancellation(thrown);
-        CertificateStatusText.Report(run.Events, failure?.CertificateStatusRejection);
         var echWasOffered = run.Prepared.Settings.EchConfigs is not null;
         ReportEchRejection(run, failure, echWasOffered);
         return TlsFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
@@ -1199,11 +1211,29 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // curl's OpenSSL build judges the host name, the pin and the stapled status only after SSL_connect, so it holds
     // those refusals back, the staple's included, and keeps what the completed handshake negotiated (STD-401, BL-6710);
     // a chain that fails verification it refuses inside the handshake (STD-471, BL-6880, ADR-1661).
-    private HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake) =>
-        handshake.Failure is not null ? handshake
-            : verifier.DeferredRejection is { } rejected ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
-            : handshake.CertificateStatus is { IsGood: false } status ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificateStatusResponse, null) { CertificateStatusRejection = status })
-            : handshake;
+    // The pin comes last, after the stapled status (ADR-1795).
+    private HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake)
+    {
+        if (handshake.Failure is not null)
+        {
+            return handshake;
+        }
+
+        var judged = handshake.CertificateStatus is null || RefusedBeforeStatus(verifier)
+            ? handshake
+            : WithCertificateStatus(handshake, StapledCertificateStatus.Check(verifier, _options.Insecure, _timeProvider.GetUtcNow()));
+        return judged.Failure is null && verifier.DeferredRejection is { } rejected
+            ? RefusedAfterHandshake(judged, new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
+            : judged;
+    }
+
+    private static bool RefusedBeforeStatus(HandBuiltCertificateVerifier verifier) =>
+        verifier.DeferredRejection is not null && !verifier.Observed.PinnedPublicKeyRefused;
+
+    private HandBuiltHandshake WithCertificateStatus(HandBuiltHandshake handshake, OcspStapleOutcome status) =>
+        status.IsGood
+            ? handshake with { CertificateStatus = status }
+            : RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificateStatusResponse, null) { CertificateStatusRejection = status });
 
     private HandBuiltHandshake RefusedAfterHandshake(HandBuiltHandshake handshake, TlsHandshakeFailure failure) =>
         _matchesSchannelBuild ? HandBuiltHandshake.Failed(failure) : handshake with { Failure = failure };

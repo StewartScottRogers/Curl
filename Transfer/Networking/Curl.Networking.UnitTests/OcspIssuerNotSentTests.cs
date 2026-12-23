@@ -8,7 +8,8 @@ namespace Curl.Networking;
 /// <c>--cert-status</c> with a trust store against a server that sends only its leaf: curl
 /// 8.18.0 on OpenSSL 3.5.5 finds no issuer to compute the leaf's OCSP <c>CertID</c> from and
 /// exits 91 <c>Error computing OCSP ID</c>, measured against <c>openssl s_server -status_file</c>
-/// with no <c>-cert_chain</c> (BL-3696, BL-3917).
+/// with no <c>-cert_chain</c> (BL-3696, BL-3917). curl 8.24.0 looks in the chain that verified instead, so a transfer meets this
+/// outcome only when that chain holds no issuer either (ADR-1795); <see cref="OcspStapleVerifier" /> judges the chain it is given.
 /// </summary>
 [TestClass]
 public sealed class OcspIssuerNotSentTests

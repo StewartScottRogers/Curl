@@ -120,7 +120,10 @@ public static class OcspStapleVerifier
         return Judge(FindSingleResponse(basic, leaf, issuer), now, forSchannel);
     }
 
-    /// <summary>The status of the response that names the leaf, then whether it is current (curl reports a revoked certificate before an expired response).</summary>
+    /// <summary>
+    /// Whether the response that names the leaf is current, then its status: curl 8.24.0 reports an expired response before it reads
+    /// its status (ADR-1795). For Schannel a status other than good comes first.
+    /// </summary>
     private static OcspStapleOutcome Judge(OcspSingleResponse? single, DateTimeOffset now, bool forSchannel)
     {
         if (single is null)
@@ -128,12 +131,9 @@ public static class OcspStapleVerifier
             return new OcspStapleOutcome(OcspStapleStatus.CertificateNotFound);
         }
 
-        if (single.Status != OcspStapleStatus.Good)
-        {
-            return new OcspStapleOutcome(single.Status, single.RevocationReason);
-        }
-
-        return new OcspStapleOutcome(IsCurrent(single, now, forSchannel) ? OcspStapleStatus.Good : OcspStapleStatus.Expired);
+        OcspStapleOutcome status = single.Status == OcspStapleStatus.Good ? new(OcspStapleStatus.Good) : new(single.Status, single.RevocationReason);
+        bool statusComesFirst = forSchannel && !status.IsGood;
+        return statusComesFirst || IsCurrent(single, now, forSchannel) ? status : new OcspStapleOutcome(OcspStapleStatus.Expired);
     }
 
     /// <summary>

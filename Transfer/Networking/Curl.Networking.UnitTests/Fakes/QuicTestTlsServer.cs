@@ -37,6 +37,12 @@ internal sealed class QuicTestTlsServer : IDisposable
     /// <summary>Gets the certificate this server presents and its key: <see cref="ServerCertificate" /> unless given.</summary>
     public (byte[] Certificate, ECDsa Key) Presented { get; init; } = Credential.Value;
 
+    /// <summary>Gets the DER certificates sent after <see cref="Presented" />, none by default.</summary>
+    public IReadOnlyList<byte[]> IssuerCertificates { get; init; } = [];
+
+    /// <summary>Gets the DER OCSP response stapled to <see cref="Presented" />, or <see langword="null" /> to staple none.</summary>
+    public byte[]? StapledOcspResponse { get; init; }
+
     /// <summary>Gets a value indicating whether the flight asks for a client certificate.</summary>
     public bool RequestClientCertificate { get; }
 
@@ -144,7 +150,8 @@ internal sealed class QuicTestTlsServer : IDisposable
             Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode([TlsSignatureScheme.EcdsaSecp256r1Sha256])]).Encode());
         }
 
-        Add(flight, new CertificateMessage([], [new CertificateEntry(Presented.Certificate, [])]).Encode());
+        TlsExtension[] stapled = StapledOcspResponse is { } response ? [StatusRequestExtension.EncodeOcspResponse(response)] : [];
+        Add(flight, new CertificateMessage([], [new CertificateEntry(Presented.Certificate, stapled), .. IssuerCertificates.Select(issuer => new CertificateEntry(issuer, []))]).Encode());
         byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(true, TranscriptHash());
         Add(flight, new CertificateVerify(TlsSignatureScheme.EcdsaSecp256r1Sha256, new EcdsaTlsSigningKey(Presented.Key).Sign(TlsSignatureScheme.EcdsaSecp256r1Sha256, content)).Encode());
         Add(flight, new Finished(schedule.ComputeFinishedVerifyData(ServerHandshakeSecret, TranscriptHash())).Encode());

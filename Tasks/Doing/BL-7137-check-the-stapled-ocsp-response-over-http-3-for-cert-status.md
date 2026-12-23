@@ -29,11 +29,19 @@ Not measured: a staple that is present, good, revoked or malformed.
 
 ## Acceptance criteria
 
-- [ ] Over HTTP/3 a server without a staple ends in exit 91 with curl's text under `--cert-status`, with and without `-k`, pinned by unit tests.
-- [ ] A good and a revoked staple are measured with curl 8.24.0 and Curl gives the same.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Over HTTP/3 a server without a staple ends in exit 91 with curl's text under `--cert-status`, with and without `-k`, pinned by unit tests.
+- [x] A good and a revoked staple are measured with curl 8.24.0 and Curl gives the same.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: `QuicDialer` never asked for a staple or judged one, and on Windows the option was dropped before the QUIC connect saw it, in
+  `EngineComposition` and again in `CurlComposition`. Decision and measurements: ADR-1795.
+- Eighteen staples were run through curl 8.24.0 and the new build on Windows and Linux, with `--cacert` and with `-k`: none, good, revoked,
+  unknown, expired, from the future, wrongly signed, for another certificate, unreadable. Every `--cert-status` exit code is the same on Windows. On
+  Linux only the unreadable response differs: curl 60, Curl 91, both refusals.
+- One Linux run (`-k`, expired staple) timed out with exit 28 while the PC was loaded; 100 repeats all ended in 91. The cause was not proven.
+- `--http3` that falls back to TCP on Windows does not check the status there, as Schannel ignores the option (read in the code, not measured).
 
 ## Log
 

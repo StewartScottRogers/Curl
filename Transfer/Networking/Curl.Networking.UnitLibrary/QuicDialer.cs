@@ -282,10 +282,10 @@ public sealed class QuicDialer
 
         var handshakeStarted = _timeProvider.GetTimestamp();
         var handshake = new QuicClientConnectionState(new QuicClientSettings { Tls = tls with { ClientCertificate = clientCertificate } }, _random, verifier, _timeProvider);
-        var (failure, cancellation) = await RunHandshakeAsync(request, endPoint, handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false);
+        var (status, failure, cancellation) = await RunHandshakeAndJudgeStatusAsync(request, endPoint, handshake, channel, verifier, handshakeTimeout, cancellationToken).ConfigureAwait(false);
         if (failure is null && cancellation is null)
         {
-            return (Connected(request, endPoint, handshake, channel, verifier, handshakeStarted), false);
+            return (Connected(request, endPoint, handshake, channel, verifier, status, handshakeStarted), false);
         }
 
         failure = ReportAnyRefusedCertificate(request, handshake, verifier, failure);
@@ -295,13 +295,82 @@ public sealed class QuicDialer
         return FailedAttempt(request, endPoint, failure!);
     }
 
+    // The handshake, then --cert-status over what it accepted; a status refused is the failure (ADR-1795).
+    private async ValueTask<(OcspStapleOutcome? Status, QuicHandshakeFailure? Failure, ExceptionDispatchInfo? Cancellation)> RunHandshakeAndJudgeStatusAsync(
+        QuicDialRequest request,
+        IPEndPoint endPoint,
+        QuicClientConnectionState handshake,
+        IDatagramChannel channel,
+        HandBuiltCertificateVerifier verifier,
+        TimeSpan? handshakeTimeout,
+        CancellationToken cancellationToken)
+    {
+        var (failure, cancellation) = await RunHandshakeAsync(request, endPoint, handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false);
+        if (failure is not null || cancellation is not null)
+        {
+            return (null, failure, cancellation);
+        }
+
+        var status = StatusOf(verifier);
+        return status is { IsGood: false }
+            ? (status, await RefuseStapledStatusAsync(request, handshake, channel, verifier, status).ConfigureAwait(false), null)
+            : (status, null, null);
+    }
+
+    // What --cert-status finds in the staple of a certificate otherwise accepted, or null without the option (ADR-1795).
+    private OcspStapleOutcome? StatusOf(HandBuiltCertificateVerifier verifier) =>
+        _options.RequireCertificateStatus ? StapledCertificateStatus.Check(verifier, _options.Insecure, _timeProvider.GetUtcNow()) : null;
+
+    // A staple --cert-status refuses, once the handshake is over: curl closes the connection with INTERNAL_ERROR (measured, ADR-1795).
+    private async ValueTask<QuicHandshakeFailure> RefuseStapledStatusAsync(
+        QuicDialRequest request,
+        QuicClientConnectionState handshake,
+        IDatagramChannel channel,
+        HandBuiltCertificateVerifier verifier,
+        OcspStapleOutcome status)
+    {
+        var failure = ReportRefusedStatus(request, handshake, verifier, status);
+        try
+        {
+            foreach (var datagram in handshake.Abandon(QuicTransportErrorCode.InternalError, failure))
+            {
+                await channel.SendAsync(datagram, channel.ServerEndPoint, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (SocketException)
+        {
+            // The server is gone; the certificate is refused all the same.
+        }
+
+        return failure;
+    }
+
+    // The handshake and certificate lines, the status line where curl prints one, then the reason, which curl has none of its own
+    // for when the status is unknown.
+    private QuicHandshakeFailure ReportRefusedStatus(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, OcspStapleOutcome status)
+    {
+        var events = request.Target.Events;
+        verifier.Observed.ReportVerifyResult(events, isProxy: false, _judgesAsSchannelBuild);
+        StapledCertificateStatus.ReportHandshake(events, DescribeHandshake(request, handshake, verifier) with { Failed = true }, status);
+        var reason = status.Status == OcspStapleStatus.Unknown ? string.Empty : CertificateStatusFailureMessages.For(status);
+        return new QuicHandshakeFailure(CurlExitCode.SslInvalidCertStatus, reason) { EndsWithFailedToConnect = true };
+    }
+
     private QuicHandshakeFailure? ReportAnyRefusedCertificate(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure? failure) =>
         failure?.TlsFailure?.CertificateRejection is null ? failure : ReportRefusedCertificate(request, handshake, verifier, failure);
 
     // A certificate the verifier refused, as curl 8.24.0 reports it over QUIC (ADR-1781): the error is always the closing "Failed to
     // connect to" line. A refused chain has no reason and no handshake lines. The name and the pinned key are judged once the
-    // handshake is over, so the verbose lines describe it and give the reason.
+    // handshake is over, so the verbose lines describe it and give the reason. --cert-status is judged before the pin.
     private QuicHandshakeFailure ReportRefusedCertificate(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure failure)
+    {
+        var status = verifier.Observed.PinnedPublicKeyRefused ? StatusOf(verifier) : null;
+        return status is { IsGood: false }
+            ? ReportRefusedStatus(request, handshake, verifier, status)
+            : ReportRefusedChainNameOrPin(request, handshake, verifier, failure, status);
+    }
+
+    private QuicHandshakeFailure ReportRefusedChainNameOrPin(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure failure, OcspStapleOutcome? status)
     {
         var events = request.Target.Events;
         var observed = verifier.Observed;
@@ -311,7 +380,7 @@ public sealed class QuicDialer
             : string.Empty;
         if (reason.Length != 0)
         {
-            events.ReportTlsHandshake(DescribeHandshake(request, handshake, verifier) with { Failed = true, HostNameMismatched = observed.HostNameMismatched });
+            StapledCertificateStatus.ReportHandshake(events, DescribeHandshake(request, handshake, verifier) with { Failed = true, HostNameMismatched = observed.HostNameMismatched }, status);
         }
 
         return failure with { Message = reason, EndsWithFailedToConnect = true };
@@ -373,8 +442,18 @@ public sealed class QuicDialer
             KeyShareGroups = groups.KeyShareGroups,
             ClientCertificate = HandBuiltTlsProvider.ToTlsClientCertificate(certificate),
         };
-        return (tls, certificate, null);
+        return (AskingForTheStatus(tls), certificate, null);
     }
+
+    // --cert-status asks for the stapled OCSP response, right after supported_groups as OpenSSL sends it; LibreSSL shuffles its
+    // extensions (ADR-1795). StatusOf judges the response, so the handshake lets any through.
+    private Tls13ClientSettings AskingForTheStatus(Tls13ClientSettings tls) => tls with
+    {
+        RequestOcspStatus = _options.RequireCertificateStatus,
+        DefersCertificateStatusRejection = _options.RequireCertificateStatus,
+        TimeProvider = _timeProvider,
+        ExtensionOrder = ClientHelloProfileMapping.WithStatusRequest(tls.ExtensionOrder, _options.RequireCertificateStatus),
+    };
 
     // A --ciphers, --tls13-ciphers or --curves value OpenSSL refuses: curl 8.23.0 reports it from the QUIC
     // connection filter, so the closing "Failed to connect to" line is the error (STD-428).
@@ -611,12 +690,13 @@ public sealed class QuicDialer
         QuicClientConnectionState handshake,
         IDatagramChannel channel,
         HandBuiltCertificateVerifier verifier,
+        OcspStapleOutcome? status,
         long handshakeStarted)
     {
         var handshakeCompleted = _timeProvider.GetTimestamp();
         var events = request.Target.Events;
         verifier.Observed.ReportVerifyResult(events, isProxy: false, _judgesAsSchannelBuild);
-        events.ReportTlsHandshake(DescribeHandshake(request, handshake, verifier));
+        StapledCertificateStatus.ReportHandshake(events, DescribeHandshake(request, handshake, verifier), status);
         if (WritesHttp3ConnectionLines)
         {
             ReportHttp3ConnectionLines(events, handshake, _timeProvider.GetElapsedTime(handshakeStarted, handshakeCompleted));
