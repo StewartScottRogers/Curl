@@ -62,6 +62,7 @@ public sealed class ImapProtocolHandlerSaslAuthErrorTests
         Diagnostics.Act("transcript", DiagnosticText.Lines(events.Transcript));
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
         CollectionAssert.Contains(events.Transcript, "* " + InfoLine);
+        CollectionAssert.DoesNotContain(events.Transcript, "* An authentication function returned an error");
     }
 
     [TestMethod]

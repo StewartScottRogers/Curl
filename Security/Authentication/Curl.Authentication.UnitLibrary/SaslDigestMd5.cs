@@ -108,6 +108,42 @@ internal static class SaslDigestMd5
     internal static byte[]? AnswerAsSspi(byte[] challenge, Encoding credentialEncoding, string userWithDomain, string password, string digestUri, string clientNonce)
         => userWithDomain.Contains('\u007f') ? null : AnswerAsSspiWithoutDelete(challenge, credentialEncoding, userWithDomain, password, digestUri, clientNonce);
 
+    private const string IllegalMessageStatus = "SEC_E_ILLEGAL_MESSAGE (0x80090326) - This error usually occurs when a fatal SSL/TLS alert is received (e.g. handshake failed). More detail may be available in the Windows System event log.";
+
+    private const string InvalidTokenStatus = "SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
+
+    private const string QopNotSupportedStatus = "SEC_E_QOP_NOT_SUPPORTED (0x8009030a) - The per-message Quality of Protection is not supported by the security package";
+
+    /// <summary>
+    /// Gets the SSPI status, as curl words it, of a challenge or user name <see cref="AnswerAsSspi" /> refuses,
+    /// measured with curl 8.24.0 (STD-589): <c>SEC_E_ILLEGAL_MESSAGE</c> for a challenge that is not a list of
+    /// directives, or ends in <c>=</c>; <c>SEC_E_QOP_NOT_SUPPORTED</c> for one whose <c>algorithm</c> or
+    /// <c>qop</c> it cannot use, whatever its nonce; <c>SEC_E_INVALID_TOKEN</c> otherwise, a challenge that
+    /// starts with a comma and a DEL in the user name included.
+    /// </summary>
+    /// <param name="challenge">The decoded challenge.</param>
+    /// <param name="userWithDomain">The user name as given to curl.</param>
+    /// <returns>The status's name, code and message.</returns>
+    internal static string SspiRefusalStatusOf(byte[] challenge, string userWithDomain)
+    {
+        string text = ChallengeText(challenge);
+        if (userWithDomain.Contains('\u007f') || text.TrimStart(' ', '\t').StartsWith(','))
+        {
+            return InvalidTokenStatus;
+        }
+
+        return SspiDirectives(text) is { } directives && !text.EndsWith('=')
+            ? SspiStatusOfReadableChallenge(directives)
+            : IllegalMessageStatus;
+    }
+
+    private static string SspiStatusOfReadableChallenge(ILookup<string, string> directives) =>
+        IsMd5Session(directives["algorithm"].FirstOrDefault()) && SspiOffersAuth(directives["qop"].LastOrDefault())
+            ? InvalidTokenStatus
+            : QopNotSupportedStatus;
+
+    private static bool IsMd5Session(string? algorithm) => string.Equals(algorithm, "md5-sess", StringComparison.OrdinalIgnoreCase);
+
     // Windows SSPI answers a DEL (0x7f) anywhere in the user name or domain with a failure.
     private static byte[]? AnswerAsSspiWithoutDelete(byte[] challenge, Encoding credentialEncoding, string userWithDomain, string password, string digestUri, string clientNonce)
     {
@@ -137,7 +173,7 @@ internal static class SaslDigestMd5
         }
 
         string nonce = directives["nonce"].SingleOrDefault(string.Empty);
-        bool isMd5Session = string.Equals(directives["algorithm"].SingleOrDefault(), "md5-sess", StringComparison.OrdinalIgnoreCase);
+        bool isMd5Session = IsMd5Session(directives["algorithm"].SingleOrDefault());
         bool isUtf8 = string.Equals(directives["charset"].SingleOrDefault(), "utf-8", StringComparison.OrdinalIgnoreCase);
         return nonce.Length > 0 && isMd5Session && SspiOffersAuth(directives["qop"].LastOrDefault()) ? (nonce, isUtf8) : null;
     }

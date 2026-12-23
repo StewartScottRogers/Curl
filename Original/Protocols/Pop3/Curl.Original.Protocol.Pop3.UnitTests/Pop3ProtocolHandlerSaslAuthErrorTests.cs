@@ -66,6 +66,7 @@ public sealed class Pop3ProtocolHandlerSaslAuthErrorTests
         Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), result);
         CollectionAssert.Contains(events.Transcript, "* " + InfoLine);
+        CollectionAssert.DoesNotContain(events.Transcript, "* An authentication function returned an error");
     }
 
     [TestMethod]

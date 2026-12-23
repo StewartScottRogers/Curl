@@ -118,6 +118,8 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             Events = connectEvents,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = url.Scheme,
+            // The pool keys sessions by PoolScheme, so the one it asks about is this protocol's own.
+            AcceptsKeptSession = session => ((Pop3KeptConnection)session).Serves(Pop3KeptConnection.LoginKeyOf(context)),
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         string loginKey = Pop3KeptConnection.LoginKeyOf(context);

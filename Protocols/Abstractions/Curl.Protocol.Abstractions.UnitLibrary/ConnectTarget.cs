@@ -138,6 +138,13 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public string? PoolScheme { get; init; }
 
     /// <summary>
+    /// Gets the test a pooled connection's kept protocol session must pass for this transfer to reuse it, or
+    /// <see langword="null" /> when any will do. A mail handler refuses a session logged in as another user, so
+    /// the pool opens a new connection and writes no <c>Reusing existing</c> line, as curl does (STD-589).
+    /// </summary>
+    public Func<IConnectionSession, bool>? AcceptsKeptSession { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the connection is kept out of the pool in both
     /// directions even though <see cref="PoolScheme" /> is set: it is never served from the
     /// pool, never shared as a multiplexed connection and never put back.

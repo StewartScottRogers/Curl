@@ -196,8 +196,11 @@ internal static class ImapSessionMessages
     /// <returns><see langword="true" /> when the message is written.</returns>
     internal static bool IsWrittenByVerbose(string message) => !ExitCodeTextOnly.Contains(message);
 
+    /// <summary>Exit 94's own text, which curl writes no `failf` for (STD-589).</summary>
+    internal const string AuthenticationFunctionError = "An authentication function returned an error";
+
     /// <summary>The failure messages <see cref="IsWrittenByVerbose" /> says <c>-v</c> does not write.</summary>
     private static readonly FrozenSet<string> ExitCodeTextOnly = FrozenSet.ToFrozenSet(
-        [MalformedUrl, LoginDenied, RemoteFileNotFound, QuoteCommandFailed, WeirdServerReply, ResponseLineTooLarge, UploadFailed, ReceiveFailureText],
+        [MalformedUrl, LoginDenied, RemoteFileNotFound, QuoteCommandFailed, WeirdServerReply, ResponseLineTooLarge, UploadFailed, ReceiveFailureText, AuthenticationFunctionError],
         StringComparer.Ordinal);
 }

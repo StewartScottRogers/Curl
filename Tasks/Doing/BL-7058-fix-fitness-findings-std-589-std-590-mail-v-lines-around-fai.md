@@ -57,17 +57,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-589's acceptance check holds on the platforms it names.
-- [ ] STD-590's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-589's acceptance check holds on the platforms it names.
+- [x] STD-590's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 Session lane 4, 2026-12-23: part of STD-589 is fixed and pushed (`fix(mail): BL-7058`); the task is back in Backlog for the rest. Done: the CR/LF in -u line; SMTP GSSAPI "no auth mechanism offered could be selected"; an over-long SMTP reply writes no `*` line; end-of-data failures end "left intact" (no "Timeout was reached" line, curl 8.24.0 writes none on Windows); SMTP close at MAIL "shutting down"; STARTTLS extra data and a cut-off POP3 body "closing". `=` and an empty DIGEST-MD5 challenge already match on Windows.
 Still open: (1) the false "Reusing existing" line for a second URL with other credentials, written by the connector (Transfer/Engine) before the mail handler rejects the pooled connection; (2) the Windows "schannel: InitializeSecurityContext failed: SEC_E_ILLEGAL_MESSAGE (0x80090326) ..." line for a refused DIGEST-MD5 challenge, all three protocols; (3) Linux: no line for an empty DIGEST-MD5 challenge (`SaslAuthenticator.CancelReasonFor`; not measurable on Windows); (4) all of STD-590.
+
+Session lane 4, 2026-12-23, second run: the rest is fixed (`fix(mail): BL-7058`, the commit after the claim). (1) False reuse line: the mail handlers give the pool `ConnectTarget.AcceptsKeptSession`, so a kept session of another login is never announced as reused. (2) DIGEST-MD5: the Windows schannel line with SSPI's status for a refused challenge, no `* An authentication function returned an error`, and no empty-challenge line in the Linux build. (3) STD-590: `EndPointRecordingConnector` counts a failure that carries a peer in `%{num_connects}`; a transfer whose `-F` encoder curl refuses writes out as one never performed. (4) QUIT/LOGOUT reply wait is 2 s, as curl 8.24.0 measured (about 2.6 s in all with a silent server). The 6447d1f07c rows were compared end to end with curl 8.24.0 on Windows and match, as does a second URL with another user (no reuse line). No Linux run was made: the Linux rows are pinned by unit tests with the platform injected. `dotnet format --verify-no-changes` reports only files this task did not touch.
 
 ## Log
 

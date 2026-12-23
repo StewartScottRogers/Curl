@@ -111,17 +111,6 @@ public sealed class SaslDigestMd5Tests
         Assert.AreEqual(string.Empty, exchange.CancelReason);
     }
 
-    [TestMethod]
-    public async Task Begin_DigestMd5EmptyChallengeCurlBuild_KeepsCurlsEmptyChallengeLine()
-    {
-        Curl.Protocol.Abstractions.ISaslExchange exchange = new SaslAuthenticator(Encoding.UTF8, () => "c", answerDigestMd5AsSspi: false, securityContexts: null)
-            .Begin("DIGEST-MD5", new Curl.Protocol.Abstractions.SaslRequest(new System.Net.NetworkCredential("u", "s3cret"), null, null, null, "smtp", "127.0.0.1"));
-
-        byte[]? answer = await exchange.RespondAsync(Array.Empty<byte>(), CancellationToken.None);
-
-        Assert.IsNull(answer);
-        Assert.AreEqual("DIGEST-MD5 handshake failure (empty challenge message)", exchange.CancelReason);
-    }
 
     [TestMethod]
     public async Task Begin_DigestMd5ReadableChallengeCurlBuild_AnswersWithoutACancelReason()

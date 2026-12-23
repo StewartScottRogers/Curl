@@ -37,7 +37,9 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
             throw;
         }
 
-        if (!recorder.RecordFailedHandshake(connect) && connect.IsTcpConnectedBeforeFailure)
+        // A failure carrying a peer had its TCP connection open, so curl counts it whatever failed it: a client
+        // certificate that cannot be loaded and --cert-status included (measured with curl 8.24.0, STD-590).
+        if (!recorder.RecordFailedHandshake(connect) && (connect.IsTcpConnectedBeforeFailure || connect.RemoteEndPointBeforeFailure is not null))
         {
             recorder.RecordFailedAfterOpening(connect.LocalEndPointBeforeFailure, connect.RemoteEndPointBeforeFailure);
         }
