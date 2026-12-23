@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Imap;
@@ -122,7 +122,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
         long started = context.TimeProvider.GetTimestamp();
         using var connectPhase = new ImapConnectPhaseLimit(context, started);
         ImapConnectOutcome outcome = HasControlByte(context.Credentials?.UserName) || HasControlByte(context.Credentials?.Password)
-            ? new ImapConnectOutcome(TransferResult.Failure(CurlExitCode.BadFunctionArgument, ImapSessionMessages.CredentialsHaveControlCode), null)
+            ? new ImapConnectOutcome(RefuseControlCodes(context), null)
             : await ConnectAndOpenAsync(context, connectPhase).ConfigureAwait(false);
         if (outcome.Connection is null)
         {
@@ -194,6 +194,13 @@ public sealed class ImapProtocolHandler : IProtocolHandler
     /// </summary>
     private static bool HasControlByte(string? value) => value is not null && value.Any(character => character < ' ');
 
+    /// <summary>Refuses a user name or password holding a control character: exit 43, with its <c>-v</c> line (STD-589).</summary>
+    private static TransferResult RefuseControlCodes(ITransferContext context)
+    {
+        context.Events.ReportInfo(ImapSessionMessages.CredentialsHaveControlCode);
+        return TransferResult.Failure(CurlExitCode.BadFunctionArgument, ImapSessionMessages.CredentialsHaveControlCode);
+    }
+
     /// <summary>
     /// Connects, runs the session and writes the lines <c>-v</c> ends the transfer with.
     /// </summary>
@@ -202,7 +209,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
         if (HasControlByte(context.Credentials?.UserName) || HasControlByte(context.Credentials?.Password))
         {
             // curl 8.22.0 refuses such credentials before it connects, so no command is sent (BL-2177).
-            return TransferResult.Failure(CurlExitCode.BadFunctionArgument, ImapSessionMessages.CredentialsHaveControlCode);
+            return RefuseControlCodes(context);
         }
 
         return await ConnectAndTransferAsync(context, connectPhase).ConfigureAwait(false);

@@ -254,6 +254,7 @@ internal sealed class SmtpMailTransaction(
         trace.BodyEnded();
         await SendMessageBytesAsync([.. pending, .. stuffer.EndOfData], expected).ConfigureAwait(false);
         context.Events.ReportInfo(SmtpConnectionInfoLines.UploadSent(uploaded));
+        channel.MessageSent = true;
         trace.Enter(PostData);
 
         // curl applies --speed-limit to the data only, not to the wait for the reply to it (STD-485).

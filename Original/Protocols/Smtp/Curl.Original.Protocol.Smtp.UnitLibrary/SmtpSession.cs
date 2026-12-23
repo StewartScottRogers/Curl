@@ -94,6 +94,8 @@ internal sealed class SmtpSession(
             {
                 return failure;
             }
+
+            channel.IsSessionOpen = true;
         }
         catch (SmtpReplyMissingException missing)
         {

@@ -340,8 +340,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// </summary>
     private void ReportNoWayToLogIn(SaslRequest request, List<string> offered)
     {
-        List<string> reasons = ReasonsNoneWasChosen(request, OfferedAndPreferred(request, offered));
-        if (reasons.Count > 0)
+        List<string> allowed = OfferedAndPreferred(request, offered);
+        List<string> reasons = ReasonsNoneWasChosen(request, allowed);
+        if (reasons.Count > 0 || GssApiWasPassedOver(request, allowed))
         {
             context.Events.ReportInfo(SmtpConnectionInfoLines.NoSaslMechanismSelectable);
             foreach (string reason in reasons)
@@ -370,6 +371,13 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
                 .. MechanismReasons(request, offered, NotBuiltInMechanisms, SmtpConnectionInfoLines.SaslMechanismNotBuiltIn),
                 .. MechanismReasons(request, offered, BearerTokenMechanisms, SmtpConnectionInfoLines.SaslMechanismMissingBearerToken)]
             : [];
+
+    /// <summary>
+    /// Whether a user was given and <c>GSSAPI</c> was offered and allowed, which curl passes over without a
+    /// reason line when it has no ticket or domain to use (STD-589).
+    /// </summary>
+    private static bool GssApiWasPassedOver(SaslRequest request, List<string> offered) =>
+        request is { Credential: not null, BearerToken: null } && IsAllowedAndOffered(request, offered, "GSSAPI");
 
     /// <summary>
     /// curl passes over EXTERNAL, named by <c>AUTH=EXTERNAL</c> and offered, when <c>-u</c>

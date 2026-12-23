@@ -82,6 +82,12 @@ internal sealed class SmtpControlChannel(
     /// </summary>
     public bool QuitSent { get; private set; }
 
+    /// <summary>Gets or sets whether the greeting, <c>EHLO</c> and any <c>AUTH</c> are over, so the session is open.</summary>
+    public bool IsSessionOpen { get; set; }
+
+    /// <summary>Gets or sets whether the message and its end-of-data mark are sent, so only the reply to it is left.</summary>
+    public bool MessageSent { get; set; }
+
     /// <summary>
     /// Gets the connection commands are sent on and replies read from: the one the channel
     /// was built with until <see cref="SwitchTo(IConnection)" />.

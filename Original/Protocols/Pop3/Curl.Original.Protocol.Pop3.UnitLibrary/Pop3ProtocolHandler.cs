@@ -96,6 +96,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
         if (HasControlByte(context.Credentials?.UserName) || HasControlByte(context.Credentials?.Password))
         {
             // curl 8.22.0 refuses such credentials before it connects, so no command is sent (BL-2177).
+            context.Events.ReportInfo(Pop3SessionMessages.CredentialsHaveControlCode);
             return TransferResult.Failure(CurlExitCode.BadFunctionArgument, Pop3SessionMessages.CredentialsHaveControlCode);
         }
 
@@ -212,7 +213,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
     }
 
     /// <summary>Whether a logged-in session that failed with <paramref name="exitCode" /> closes with no <c>QUIT</c>.</summary>
-    private static bool SendsNoQuit(CurlExitCode exitCode) => exitCode is CurlExitCode.SendError or CurlExitCode.WriteError;
+    private static bool SendsNoQuit(CurlExitCode exitCode) => exitCode is CurlExitCode.SendError or CurlExitCode.WriteError or CurlExitCode.PartialFile;
 
     /// <summary>
     /// Writes the lines curl 8.21.0's <c>-v</c> ends a POP3 transfer with (BL-552): a success
@@ -220,7 +221,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
     /// curl reports it (<see cref="Pop3SessionMessages.IsWrittenByVerbose" />), then
     /// <c>shutting down connection #N</c> once the session was logged in and
     /// <c>closing connection #N</c> before login, after a send failure, which sends no <c>QUIT</c>
-    /// (BL-1252), or after the output refused the body (STD-547).
+    /// (BL-1252), after the output refused the body (STD-547) or after the body was cut off (STD-589).
     /// </summary>
     private static void ReportConnectionEnd(ITransferEvents events, TransferResult result, bool sessionOpen, ConnectTarget target, long connectionNumber)
     {
