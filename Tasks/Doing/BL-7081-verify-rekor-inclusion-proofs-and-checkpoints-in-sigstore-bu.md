@@ -22,12 +22,17 @@ Left over from BL-6993 (ADR-1696). Five deliberately broken bundles of the publi
 
 ## Acceptance criteria
 
-- [ ] Tests refuse each of the five kinds, and the genuine bundles in `Samples` still verify.
-- [ ] The option help and `--ai-help` state what is checked.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Tests refuse each of the five kinds, and the genuine bundles in `Samples` still verify.
+- [x] The option help and `--ai-help` state what is checked.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Commit: `feat(sigstore): BL-7081 verify Rekor inclusion proofs and checkpoints`.
+- Cause: only the signed entry timestamp was read; the inclusion proof and checkpoint were ignored, and an entry was not required. ADR-1758.
+- Every entry must now be for the bundle's signature, with a good RFC 9162 path to the root of a checkpoint the named log signed (C2SP signed-note). A bundle without an entry is refused unless the trusted root lists no log.
+- The five bundles were seen accepted before the fix, with `rekor2-no-inclusion-proof_fail` and five broken Rekor v2 checkpoints. After it, a scratch run over all 80 bundles of sigstore-conformance c1624868 gives the wanted answer for every `hashedrekord` bundle signed with P-256 and SHA-256 except `invalid-ct-key_fail` (the certificate's SCT, a follow-up task).
 
 ## Log
 
