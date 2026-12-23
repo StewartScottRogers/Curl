@@ -40,13 +40,21 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-605's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-605's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed by session lane 5 on 2026-12-23, commit `fix(cli): BL-7153 keep a local file that a redirect's Location names under -O -J`.
+
+- Cause: only a `Content-Disposition` name was opened exclusively. A name taken from `Location` was opened to be replaced.
+- Measured against curl 8.24.0 (official Windows build; `curlimages/curl:8.24.0` on Linux): a file already there under the redirect's name is kept, with exit 23. `--clobber` replaces it and `--no-clobber` writes `n-1.txt`. A `Location` that names nothing (`/`, `/d/`, `?q`, empty, or ending in `.` or `..`) keeps the name the URL gave, which curl 8.23.0 did not do, so the STD-307 tests changed. A backslash separates like a slash. A `Location` that names a file once the output is open (`-C`, or a `--retry` after an attempt that created it) ends with exit 23. Under `-i` the head waits for the body, so a transfer that fails before its body leaves no file.
+- The built Curl gives the same files, exit codes, messages and `-w` values as curl 8.24.0 in every measured case on Windows, but one `-v` difference (BL-7229). A smaller set was run on Linux with the same build on the .NET runtime, also the same. macOS was not run.
+- The defect was reproduced with the program built before the fix; the unit tests themselves were not run without it.
+- Gates: `Curl.Console` 0 failing members.
 
 ## Log
 
