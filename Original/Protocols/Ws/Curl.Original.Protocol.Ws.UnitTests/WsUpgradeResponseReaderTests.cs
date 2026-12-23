@@ -197,7 +197,7 @@ public sealed class WsUpgradeResponseReaderTests
     private static byte[] Bytes(string text) => Encoding.Latin1.GetBytes(text);
 
     private static ValueTask<WsUpgradeResponse> Read(params byte[][] reads) =>
-        WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(reads), CancellationToken.None);
+        WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(reads), new(), CancellationToken.None);
 
     private static Task AssertFails(TestDiagnostics diagnostics, CurlExitCode exitCode, string message, params byte[][] reads) =>
         AssertFailsOn(diagnostics, new ScriptedConnection(reads), exitCode, message);
@@ -205,7 +205,7 @@ public sealed class WsUpgradeResponseReaderTests
     private static async Task AssertFailsOn(TestDiagnostics diagnostics, IConnection connection, CurlExitCode exitCode, string message)
     {
         WsTransferException failure = await Assert.ThrowsExactlyAsync<WsTransferException>(
-            async () => await WsUpgradeResponseReader.ReadAsync(connection, CancellationToken.None));
+            async () => await WsUpgradeResponseReader.ReadAsync(connection, new(), CancellationToken.None));
 
         diagnostics.Act("failure", $"{failure.GetType().Name}: {failure.ExitCode} ({failure.Message})");
         diagnostics.Assert("exit code", exitCode, failure.ExitCode);

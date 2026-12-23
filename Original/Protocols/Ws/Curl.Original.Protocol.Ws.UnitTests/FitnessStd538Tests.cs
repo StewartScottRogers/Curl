@@ -46,12 +46,12 @@ public sealed class FitnessStd538Tests
     {
         string line = HeaderLine(lineLength);
 
-        WsTransferException failure = await FailsAsync(Status101 + (blankLine.Length > 0 ? line + blankLine : line[..102400]));
+        (WsTransferException failure, WsReceivedReplyHeads received) = await FailsAsync(Status101 + (blankLine.Length > 0 ? line + blankLine : line[..102400]));
 
         Assert.AreEqual(CurlExitCode.TooLarge, failure.ExitCode);
         Assert.AreEqual("A value or data field grew larger than allowed", failure.Message);
-        Assert.AreEqual(101, failure.StatusCode);
-        Assert.AreEqual(Status101.Length, failure.ReceivedHeads!.Length);
+        Assert.AreEqual(101, received.StatusCode);
+        Assert.AreEqual(Status101.Length, received.Length);
     }
 
     [TestMethod]
@@ -70,12 +70,12 @@ public sealed class FitnessStd538Tests
     {
         string interim = "HTTP/1.1 103 Early\r\n" + HeaderLine(60009) + "\r\n";
 
-        WsTransferException failure = await FailsAsync(string.Concat(Enumerable.Repeat(interim, 6)) + Status101 + "\r\n");
+        (WsTransferException failure, WsReceivedReplyHeads received) = await FailsAsync(string.Concat(Enumerable.Repeat(interim, 6)) + Status101 + "\r\n");
 
         Assert.AreEqual(CurlExitCode.RecvError, failure.ExitCode);
         Assert.AreEqual("Too large response headers: 360184 > 307200", failure.Message);
-        Assert.AreEqual(103, failure.StatusCode);
-        Assert.AreEqual(360184, failure.ReceivedHeads!.Length);
+        Assert.AreEqual(103, received.StatusCode);
+        Assert.AreEqual(360184, received.Length);
     }
 
     [TestMethod]
@@ -83,10 +83,10 @@ public sealed class FitnessStd538Tests
     {
         string interim = "HTTP/1.1 103 Early\r\n" + HeaderLine(100) + "\r\n";
 
-        WsTransferException failure = await FailsAsync(interim + "HTTP/1.1 101 " + new string('a', 102400));
+        (WsTransferException failure, WsReceivedReplyHeads received) = await FailsAsync(interim + "HTTP/1.1 101 " + new string('a', 102400));
 
         Assert.AreEqual(CurlExitCode.TooLarge, failure.ExitCode);
-        Assert.AreEqual(103, failure.StatusCode);
+        Assert.AreEqual(103, received.StatusCode);
     }
 
     [TestMethod]
@@ -118,13 +118,14 @@ public sealed class FitnessStd538Tests
     /// <summary>Gives a header line of <paramref name="length" /> bytes, its CRLF included.</summary>
     private static string HeaderLine(int length) => "X: " + new string('a', length - 5) + "\r\n";
 
-    private static ValueTask<WsUpgradeResponse> ReadAsync(string reply) =>
-        WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Encoding.Latin1.GetBytes(reply)), CancellationToken.None);
+    private static ValueTask<WsUpgradeResponse> ReadAsync(string reply, WsReceivedReplyHeads? received = null) =>
+        WsUpgradeResponseReader.ReadAsync(new ScriptedConnection(Encoding.Latin1.GetBytes(reply)), received ?? new(), CancellationToken.None);
 
-    private async Task<WsTransferException> FailsAsync(string reply)
+    private async Task<(WsTransferException Failure, WsReceivedReplyHeads Received)> FailsAsync(string reply)
     {
-        WsTransferException failure = await Assert.ThrowsExactlyAsync<WsTransferException>(async () => await ReadAsync(reply));
-        Diagnostics.Act("failure", $"{failure.ExitCode} ({failure.Message}) status {failure.StatusCode}");
-        return failure;
+        WsReceivedReplyHeads received = new();
+        WsTransferException failure = await Assert.ThrowsExactlyAsync<WsTransferException>(async () => await ReadAsync(reply, received));
+        Diagnostics.Act("failure", $"{failure.ExitCode} ({failure.Message}) status {received.StatusCode}");
+        return (failure, received);
     }
 }

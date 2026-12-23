@@ -10,15 +10,6 @@ namespace Curl.Original.Protocol.Ws;
 /// <param name="message">The message curl prints after <c>curl: (n) </c>.</param>
 internal sealed class WsTransferException(CurlExitCode exitCode, string message) : Exception(message)
 {
-    /// <summary>
-    /// Gets the reply head lines read before a head limit ended the transfer, which curl has already written and
-    /// reported (STD-538); <see langword="null" /> for any other failure.
-    /// </summary>
-    internal byte[]? ReceivedHeads { get; init; }
-
-    /// <summary>Gets the status code of the last status line in <see cref="ReceivedHeads" />, 0 when it has none.</summary>
-    internal int StatusCode { get; init; }
-
     /// <summary>Gets the exit code the transfer ends with.</summary>
     internal CurlExitCode ExitCode { get; } = exitCode;
 

@@ -11,8 +11,10 @@ namespace Curl.Original.Protocol.Ws;
 /// <remarks>
 /// Lines may end in CRLF or a bare LF. Measured (BL-580): a connection closed before the head
 /// ends, with or without bytes received, fails with 52, <c>Empty reply from server</c>; bytes
-/// that cannot begin <c>HTTP/</c> fail with 1 as soon as they arrive (<see cref="WsStatusLine" />).
-/// The limits are curl 8.24.0's on any HTTP reply (STD-538), as the HTTP library's: a line of
+/// that cannot begin <c>HTTP/</c> fail as soon as they arrive, with 1 as the first head and with
+/// 8, <c>Invalid status line</c>, after an interim one (STD-540). Each status line is judged, and
+/// each line kept in <see cref="WsReceivedReplyHeads" />, as soon as it is whole, so a failure or
+/// <c>-m</c> later in the reply leaves the lines curl has read by then. The limits are curl 8.24.0's on any HTTP reply (STD-538), as the HTTP library's: a line of
 /// <see cref="MaximumLineLength" /> bytes or more, its line ending included, fails with 100, and
 /// heads totalling more than <see cref="MaximumHeadsLength" /> bytes, interim ones included, with
 /// 56. A failed read fails with 56 (<see cref="WsIoFailures" />).
@@ -33,34 +35,35 @@ internal static class WsUpgradeResponseReader
 
     private const string LineTooLarge = "A value or data field grew larger than allowed";
 
+    private const string InvalidStatusLine = "Invalid status line";
+
     private const int InitialBufferSize = 16384;
 
     /// <summary>Reads the reply head.</summary>
     /// <param name="connection">The connection the upgrade request was sent on.</param>
+    /// <param name="received">Takes each reply line as it is read, so the caller has them when the read fails or is cancelled.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The status code, the head and the bytes that followed it.</returns>
     /// <exception cref="WsTransferException">The reply ended early or curl refuses it.</exception>
-    internal static async ValueTask<WsUpgradeResponse> ReadAsync(IConnection connection, CancellationToken cancellationToken)
+    internal static async ValueTask<WsUpgradeResponse> ReadAsync(IConnection connection, WsReceivedReplyHeads received, CancellationToken cancellationToken)
     {
-        var interimHeads = new List<byte>();
         byte[] pending = [];
-        int interimStatusCode = 0;
         while (true)
         {
-            WsUpgradeResponse head = await ReadHeadAsync(connection, pending, interimHeads, interimStatusCode, cancellationToken).ConfigureAwait(false);
+            int headStart = received.Length;
+            WsUpgradeResponse head = await ReadHeadAsync(connection, pending, received, cancellationToken).ConfigureAwait(false);
             if (!IsInterim(head.StatusCode))
             {
-                return head with { InterimHeads = [.. interimHeads] };
+                return head with { InterimHeads = received.BytesBefore(headStart) };
             }
 
-            WsHeaderLines.FindRefusedLine(head.Head, out string? refusal);
+            int acceptedLength = WsHeaderLines.FindRefusedLine(head.Head, out string? refusal);
             if (refusal is not null)
             {
+                received.CutTo(headStart + acceptedLength);
                 throw new WsTransferException(CurlExitCode.WeirdServerReply, refusal);
             }
 
-            interimHeads.AddRange(head.Head);
-            interimStatusCode = head.StatusCode;
             pending = head.Remaining;
         }
     }
@@ -72,22 +75,23 @@ internal static class WsUpgradeResponseReader
     private static bool IsInterim(int statusCode) => statusCode is >= 100 and < 200 and not 101;
 
     /// <summary>
-    /// Reads one head, starting from the bytes <paramref name="pending" /> that followed the one before it, holding it
-    /// with <paramref name="earlierHeads" /> to the head limits.
+    /// Reads one head, starting from the bytes <paramref name="pending" /> that followed the one before it, adding
+    /// each of its lines to <paramref name="heads" />.
     /// </summary>
-    private static async ValueTask<WsUpgradeResponse> ReadHeadAsync(IConnection connection, byte[] pending, List<byte> earlierHeads, int earlierStatusCode, CancellationToken cancellationToken)
+    private static async ValueTask<WsUpgradeResponse> ReadHeadAsync(IConnection connection, byte[] pending, WsReceivedReplyHeads heads, CancellationToken cancellationToken)
     {
         byte[] buffer = new byte[Math.Max(InitialBufferSize, pending.Length)];
         pending.CopyTo(buffer, 0);
         int received = pending.Length;
         int lineStart = 0;
-        RefuseWhatCannotBeginAStatusLine(buffer.AsSpan(0, received));
+        bool afterInterimHead = heads.Length > 0;
+        RefuseWhatCannotBeginAStatusLine(buffer.AsSpan(0, received), afterInterimHead);
         while (true)
         {
-            int headLength = FindHeadEnd(buffer.AsSpan(0, received), ref lineStart, earlierHeads, earlierStatusCode);
+            int headLength = FindHeadEnd(buffer.AsSpan(0, received), ref lineStart, heads);
             if (headLength > 0)
             {
-                return Parse(buffer[..headLength], buffer[headLength..received]);
+                return new WsUpgradeResponse(heads.StatusCode, buffer[..headLength], buffer[headLength..received]);
             }
 
             if (received == buffer.Length)
@@ -96,21 +100,24 @@ internal static class WsUpgradeResponseReader
             }
 
             received += await ReceiveSomeAsync(connection, buffer.AsMemory(received), cancellationToken).ConfigureAwait(false);
-            RefuseWhatCannotBeginAStatusLine(buffer.AsSpan(0, received));
+            if (lineStart == 0)
+            {
+                RefuseWhatCannotBeginAStatusLine(buffer.AsSpan(0, received), afterInterimHead);
+            }
         }
     }
 
     /// <summary>
     /// Finds the end of the head: the first empty line after the status line. Complete lines
-    /// already scanned are skipped by advancing <paramref name="lineStart" />, and each new one is held to the limits.
+    /// already scanned are skipped by advancing <paramref name="lineStart" />; each new one is held to the limits and
+    /// added to <paramref name="heads" />.
     /// </summary>
     /// <param name="received">The bytes received so far.</param>
     /// <param name="lineStart">Where the first line not yet scanned starts.</param>
-    /// <param name="earlierHeads">The interim heads before this one.</param>
-    /// <param name="earlierStatusCode">The status code of the last of them, 0 when there is none.</param>
+    /// <param name="heads">The lines of the reply read so far, the interim heads' included.</param>
     /// <returns>The length of the head, blank line included, or 0 while it has not ended.</returns>
-    /// <exception cref="WsTransferException">A line or the heads are too long.</exception>
-    private static int FindHeadEnd(ReadOnlySpan<byte> received, ref int lineStart, List<byte> earlierHeads, int earlierStatusCode)
+    /// <exception cref="WsTransferException">A line or the heads are too long, or the status line is refused.</exception>
+    private static int FindHeadEnd(ReadOnlySpan<byte> received, ref int lineStart, WsReceivedReplyHeads heads)
     {
         while (true)
         {
@@ -118,7 +125,7 @@ internal static class WsUpgradeResponseReader
             int lineLength = lineFeed < 0 ? received.Length - lineStart : lineFeed + 1;
             if (lineLength >= MaximumLineLength)
             {
-                throw HeadLimitPassed(CurlExitCode.TooLarge, LineTooLarge, received[..lineStart], earlierHeads, earlierStatusCode);
+                throw new WsTransferException(CurlExitCode.TooLarge, LineTooLarge);
             }
 
             if (lineFeed < 0)
@@ -127,8 +134,15 @@ internal static class WsUpgradeResponseReader
             }
 
             bool isBlank = IsBlankLineAfterTheStatusLine(received, lineStart, lineFeed);
+            ReadOnlySpan<byte> line = received.Slice(lineStart, lineLength);
+            if (lineStart == 0)
+            {
+                heads.StartHead(Encoding.Latin1.GetString(line[..lineFeed]).TrimEnd('\r'));
+            }
+
+            heads.Add(line);
             lineStart += lineLength;
-            HoldHeadsToLimit(received[..lineStart], earlierHeads, earlierStatusCode);
+            HoldHeadsToLimit(heads.Length);
             if (isBlank)
             {
                 return lineStart;
@@ -139,35 +153,22 @@ internal static class WsUpgradeResponseReader
     private static bool IsBlankLineAfterTheStatusLine(ReadOnlySpan<byte> received, int lineStart, int lineFeed) =>
         lineStart > 0 && (lineFeed == 0 || (lineFeed == 1 && received[lineStart] == '\r'));
 
-    private static void HoldHeadsToLimit(ReadOnlySpan<byte> headSoFar, List<byte> earlierHeads, int earlierStatusCode)
+    private static void HoldHeadsToLimit(int total)
     {
-        int total = earlierHeads.Count + headSoFar.Length;
         if (total > MaximumHeadsLength)
         {
             string message = string.Create(CultureInfo.InvariantCulture, $"Too large response headers: {total} > {MaximumHeadsLength}");
-            throw HeadLimitPassed(CurlExitCode.RecvError, message, headSoFar, earlierHeads, earlierStatusCode);
+            throw new WsTransferException(CurlExitCode.RecvError, message);
         }
     }
 
-    /// <summary>
-    /// The failure for a head limit, carrying the lines curl has read by then: the interim heads and
-    /// <paramref name="headSoFar" />, whose status line, when whole, gives the status code.
-    /// </summary>
-    private static WsTransferException HeadLimitPassed(CurlExitCode exitCode, string message, ReadOnlySpan<byte> headSoFar, List<byte> earlierHeads, int earlierStatusCode) =>
-        new(exitCode, message)
-        {
-            ReceivedHeads = [.. earlierHeads, .. headSoFar],
-            StatusCode = headSoFar.IsEmpty ? earlierStatusCode : ParseStatusLine(headSoFar),
-        };
-
-    private static int ParseStatusLine(ReadOnlySpan<byte> head) =>
-        WsStatusLine.ParseStatusCode(Encoding.Latin1.GetString(head[..head.IndexOf((byte)'\n')]).TrimEnd('\r'));
-
-    private static void RefuseWhatCannotBeginAStatusLine(ReadOnlySpan<byte> received)
+    private static void RefuseWhatCannotBeginAStatusLine(ReadOnlySpan<byte> received, bool afterInterimHead)
     {
         if (!WsStatusLine.CanBegin(received))
         {
-            throw new WsTransferException(CurlExitCode.UnsupportedProtocol, WsStatusLine.Http09NotAllowed);
+            throw afterInterimHead
+                ? new WsTransferException(CurlExitCode.WeirdServerReply, InvalidStatusLine)
+                : new WsTransferException(CurlExitCode.UnsupportedProtocol, WsStatusLine.Http09NotAllowed);
         }
     }
 
@@ -184,7 +185,4 @@ internal static class WsUpgradeResponseReader
             throw WsIoFailures.ReceiveFailed(exception);
         }
     }
-
-    private static WsUpgradeResponse Parse(byte[] head, byte[] remaining) =>
-        new WsUpgradeResponse(ParseStatusLine(head), head, remaining);
 }

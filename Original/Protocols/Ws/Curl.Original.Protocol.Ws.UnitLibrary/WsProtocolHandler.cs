@@ -365,7 +365,7 @@ public sealed class WsProtocolHandler(
     private async Task<WsUpgradeOutcome> UpgradeAsync(IConnection connection, ITransferContext context, TransferTimings connected, long connectionNumber, WsInfoLineRecorder authLines, bool exchangesFrames)
     {
         HttpRequestOptions options = context.Http ?? new HttpRequestOptions();
-        string method = options.CustomMethod ?? (context.NoBody ? "HEAD" : "GET");
+        string method = RequestMethod(context, options);
         var authRequest = new HttpAuthRequest(
             method,
             context.Url,
@@ -383,26 +383,23 @@ public sealed class WsProtocolHandler(
         context.Events.ReportInfo(WsInfoLines.RequestSent);
         var log = new WsTransferLog(context.DiagnosticLog);
         log.UpgradeRequested(method, WsUpgradeRequestFormatter.RequestTarget(context.Url));
-        WsUpgradeResponse response;
-        try
+        var received = new WsReceivedReplyHeads();
+        TransferReport ReportOfLinesReceived() => new()
         {
-            response = await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, connected.Started).ConfigureAwait(false);
-        }
-        catch (WsTransferException failure) when (failure.ReceivedHeads is { } heads)
+            ResponseCode = received.StatusCode,
+            HttpVersion = received.HttpVersion,
+            Method = method,
+            HeaderSize = received.Length,
+            RequestSize = request.Length,
+            Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = context.TimeProvider.GetTimestamp() },
+        };
+        (WsUpgradeResponse? read, TransferResult? cutShort) = await ReadReplyHeadAsync(connection, context, connected.Started, received, ReportOfLinesReceived, authorization, connectionNumber).ConfigureAwait(false);
+        if (cutShort is not null)
         {
-            EndSentAuthorization(authorization);
-            TransferReport cutReport = new()
-            {
-                ResponseCode = failure.StatusCode,
-                HttpVersion = HttpVersion.Version11,
-                Method = method,
-                HeaderSize = heads.Length,
-                RequestSize = request.Length,
-                Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = context.TimeProvider.GetTimestamp() },
-            };
-            return WithoutConnection((await EndAtHeadLimitAsync(context, failure, heads, connectionNumber).ConfigureAwait(false)) with { Report = cutReport });
+            return WithoutConnection(cutShort);
         }
 
+        WsUpgradeResponse response = read!;
         long headReceived = context.TimeProvider.GetTimestamp();
         EndSentAuthorization(authorization);
         ReportHead(context.Events, response.InterimHeads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
@@ -411,7 +408,7 @@ public sealed class WsProtocolHandler(
         TransferReport report = new()
         {
             ResponseCode = response.StatusCode,
-            HttpVersion = HttpVersion.Version11,
+            HttpVersion = received.HttpVersion,
             Method = method,
             HeaderSize = response.InterimHeads.Length + lengths.AcceptedLength,
             RequestSize = request.Length,
@@ -428,11 +425,66 @@ public sealed class WsProtocolHandler(
         return await AcceptAsync(connection, context, response.Remaining, report, connectionNumber, exchangesFrames).ConfigureAwait(false);
     }
 
+    /// <summary>The upgrade request's method: <c>-X</c>'s, else <c>HEAD</c> under <c>-I</c>, else <c>GET</c>.</summary>
+    private static string RequestMethod(ITransferContext context, HttpRequestOptions options) =>
+        options.CustomMethod ?? (context.NoBody ? "HEAD" : "GET");
+
     /// <summary>
-    /// Ends an upgrade whose reply passed a head limit as curl 8.24.0 does: the lines read are reported and written,
-    /// then the failure and <c>closing connection #N</c> (STD-538).
+    /// Reads the reply head. A reply that fails or that <c>-m</c> cuts after at least one whole line keeps the lines
+    /// read (STD-540): the failure comes back as the result, and the cancellation is thrown on with the report.
     /// </summary>
-    private static async ValueTask<TransferResult> EndAtHeadLimitAsync(ITransferContext context, WsTransferException failure, byte[] heads, long connectionNumber)
+    /// <returns>The reply head, or the failed transfer's result.</returns>
+    private async ValueTask<(WsUpgradeResponse? Head, TransferResult? CutShort)> ReadReplyHeadAsync(
+        IConnection connection,
+        ITransferContext context,
+        long transferStarted,
+        WsReceivedReplyHeads received,
+        Func<TransferReport> reportOfLinesReceived,
+        string? authorization,
+        long connectionNumber)
+    {
+        Exception stopped;
+        try
+        {
+            return (await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, transferStarted, received).ConfigureAwait(false), null);
+        }
+        catch (WsTransferException failure) when (received.Length > 0)
+        {
+            stopped = failure;
+        }
+        catch (OperationCanceledException cancelled) when (received.Length > 0)
+        {
+            stopped = cancelled;
+        }
+
+        TransferReport report = reportOfLinesReceived();
+        if (stopped is WsTransferException refused)
+        {
+            EndSentAuthorization(authorization);
+            TransferResult result = await EndInReplyHeadAsync(context, refused, received.ToArray(), connectionNumber).ConfigureAwait(false);
+            return (null, result with { Report = report });
+        }
+
+        await ReportCancelledInReplyHeadAsync(context, stopped, received.ToArray(), report).ConfigureAwait(false);
+        throw stopped;
+    }
+
+    /// <summary>
+    /// Keeps what curl has of a reply <c>-m</c> cut inside its heads (STD-540): the lines read are reported and written,
+    /// and <paramref name="report" /> goes on the cancellation for the engine to read.
+    /// </summary>
+    private static async ValueTask ReportCancelledInReplyHeadAsync(ITransferContext context, Exception cancelled, byte[] heads, TransferReport report)
+    {
+        ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        await WriteHeadAsync(context.HeaderOutput, heads, CancellationToken.None).ConfigureAwait(false);
+        cancelled.Data[CancelledReportDataKey] = report with { Timings = report.Timings! with { Completed = context.TimeProvider.GetTimestamp() } };
+    }
+
+    /// <summary>
+    /// Ends an upgrade that failed inside the reply's heads as curl 8.24.0 does: the lines read are reported and
+    /// written, then the failure and <c>closing connection #N</c> (STD-538, STD-540).
+    /// </summary>
+    private static async ValueTask<TransferResult> EndInReplyHeadAsync(ITransferContext context, WsTransferException failure, byte[] heads, long connectionNumber)
     {
         ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
         await WriteHeadAsync(context.HeaderOutput, heads, context.CancellationToken).ConfigureAwait(false);

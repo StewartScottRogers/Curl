@@ -533,10 +533,17 @@ internal sealed class HttpResponseHeadReader
     }
 
     /// <summary>
+    /// Gets the bytes of every head line read so far, 1xx heads included, a header still waiting for a line that may
+    /// fold into it included: what curl 8.24.0 has written to <c>-D</c> when <c>-m</c> ends the read (STD-540).
+    /// </summary>
+    internal byte[] HeadBytesReceived => builder.HeadBytesWithPendingHeader();
+
+    /// <summary>
     /// Reads a status line; after a 1xx head, bytes that cannot begin one are a weird server
     /// reply (exit 8, <c>Invalid status line</c>) rather than an HTTP/0.9 response (exit 1), as
     /// curl 8.21.0 fails them (upstream test1480, BL-1805), carrying the 1xx heads read before,
-    /// which curl 8.22.0 has already written to <c>-i</c>'s output (measured, BL-3280 Notes).
+    /// which curl 8.22.0 has already written to <c>-i</c>'s output (measured, BL-3280 Notes). Every other failure of
+    /// the status line after a 1xx head carries them too (curl 8.24.0, STD-540).
     /// </summary>
     /// <param name="afterInterimHead">Whether a 1xx head came before.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -555,7 +562,7 @@ internal sealed class HttpResponseHeadReader
                 ContentTypeBeforeFailure = builder.ContentType,
             };
         }
-        catch (HttpTransferException failure) when (afterInterimHead && failure.ExitCode == CurlExitCode.Http2Stream && failure.StatusLineBeforeFailure is null)
+        catch (HttpTransferException failure) when (afterInterimHead && failure.StatusLineBeforeFailure is null)
         {
             failure.HeadBytesBeforeFailure = builder.HeadBytesSoFar();
             failure.StatusLineBeforeFailure = headStatusLine;

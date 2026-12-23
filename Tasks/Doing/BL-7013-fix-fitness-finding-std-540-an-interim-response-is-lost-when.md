@@ -47,13 +47,14 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-540's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-540's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- 2026-12-22 (lane 3): fixed in `fix(ws,http): BL-7013`, ADR-1756. Cause: the `ws` reader kept the reply's lines only for the head limits, and judged a status line only at the head's end with curl 8.21.0's refusals; the HTTP reader did not write the lines read to `-D` when `-m` ended the wait, and carried a `103` only with some failures. Replayed with the built `curl.exe` against curl 8.24.0 (official Windows build) on one stand-in: the acceptance repro, the table's three cases, `-m` waits over `ws` and HTTP/1.1, HTTP/2 closes and resets, HTTP/3 stall and reset give the same exit, `-w` line, stderr and `-D`. Left different: HTTP/3 FIN after a `103` (curl 56 from a library callback, Curl 95; in Known-Upstream-Curl-Defects), and the two cases filed as follow-ups. `touches` widened to `WsStatusLine.cs`, `WsUpgradeConnectLimit.cs`, the new `WsReceivedReplyHeads.cs`, `HttpResponseHeadReader.cs` and `HttpProtocolHandler.HeadExchange.cs`. Passed: Ws, Http and every test project that reaches them (Measure-CodeQuality's run, Conformance and Console included); both libraries inside the four gates. Not run: Linux (CI). `dotnet format` reports errors only that predate this change.
 
 ## Log
 

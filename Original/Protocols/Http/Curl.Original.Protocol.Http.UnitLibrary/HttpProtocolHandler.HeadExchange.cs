@@ -10,14 +10,22 @@ public sealed partial class HttpProtocolHandler
     /// Reads the response head; on a reused connection, a reply that cannot begin <c>HTTP/</c>
     /// fails with exit 8, <c>Invalid status line</c>, as curl 8.21.0 never takes HTTP/0.9 on
     /// a reused connection (upstream test1479), rather than with exit 1. A failure that carries
-    /// the head bytes accepted before it writes them to the header output first (test580).
+    /// the head bytes accepted before it writes them to the header output first (test580), and a
+    /// cancelled read writes the lines read by then (STD-540).
     /// </summary>
     private static async ValueTask<HttpResponseHead> ReadHeadAsync(HttpResponseHeadReader headReader, Stream? headerOutput, bool newConnection, CancellationToken cancellationToken)
     {
-        HttpTransferException headFailure;
+        Exception stopped;
+        ReadOnlyMemory<byte> linesRead;
+        CancellationToken writing = cancellationToken;
         try
         {
             return await headReader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            // curl writes each head line as it arrives, so -m leaves -D with the lines read (STD-540).
+            (stopped, linesRead, writing) = (cancelled, headReader.HeadBytesReceived, CancellationToken.None);
         }
         catch (HttpTransferException failure) when (!newConnection && failure.Message == HttpTransferMessages.Http09NotAllowed)
         {
@@ -25,11 +33,11 @@ public sealed partial class HttpProtocolHandler
         }
         catch (HttpTransferException failure) when (failure.HeadBytesBeforeFailure.Length > 0)
         {
-            headFailure = failure;
+            (stopped, linesRead) = (failure, failure.HeadBytesBeforeFailure);
         }
 
-        await WriteHeadersAsync(headerOutput, headFailure.HeadBytesBeforeFailure, cancellationToken).ConfigureAwait(false);
-        throw headFailure;
+        await WriteHeadersAsync(headerOutput, linesRead, writing).ConfigureAwait(false);
+        throw stopped;
     }
 
     /// <summary>
