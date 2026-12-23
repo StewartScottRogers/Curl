@@ -1,0 +1,33 @@
+---
+id: BL-7127
+title: Treat a final reply head cut off by the peer's close as complete, as curl does
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7127 — Treat a final reply head cut off by the peer's close as complete, as curl does
+
+## Goal
+
+A `ws` or HTTP/1.1 reply whose final head the peer's close cuts off ends as curl 8.24.0 ends it.
+
+## Context
+
+Found in BL-7013 (ADR-1756). Measured against the official curl 8.24.0 Windows build on a loopback stand-in that sends the bytes and closes: `HTTP/1.1 101 Sw\r\n` alone, `HTTP/1.1 200 OK\r\nX: y\r\n`, and a `103` followed by `HTTP/1.1 101 Sw\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` all exit 0 with every line in `-D`; over HTTP/1.1 the `101` cases do the same. Curl exits 52, `Empty reply from server`, in each. Not measured: a close in the middle of a line, or with a status other than 101 and 200.
+
+## Acceptance criteria
+
+- [ ] The cases above give curl 8.24.0's exit code, `-w` line, stderr and `-D` file through `curl.exe`, over `ws` and HTTP/1.1.
+- [ ] A close in the middle of a header line, and a cut head with status 404, are measured on 8.24.0 and matched.
+- [ ] A focused unit test in each changed library's `.UnitTests` project, seen to fail first.
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.
