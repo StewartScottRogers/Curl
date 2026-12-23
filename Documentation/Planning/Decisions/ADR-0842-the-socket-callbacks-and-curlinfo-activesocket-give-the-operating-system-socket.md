@@ -1,6 +1,6 @@
 # ADR-0842 — CURLINFO_ACTIVESOCKET and the close-socket callback give the operating system socket
 
-- **Status:** Accepted
+- **Status:** Accepted; points 2 and 3 amended by [ADR-1836](ADR-1836-a-close-socket-callback-alone-closes-the-socket.md): the callback alone closes the socket, after the connection has ended
 - **Date:** 2026-10-26
 
 Decided by Claude under Stewart's delegation (task BL-3658, CGR-129).

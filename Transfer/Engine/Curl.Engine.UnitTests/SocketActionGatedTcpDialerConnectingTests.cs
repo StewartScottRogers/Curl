@@ -48,6 +48,27 @@ public sealed class SocketActionGatedTcpDialerConnectingTests
         Assert.IsNull(wait.Socket);
     }
 
+    // The gated dialer passes each socket on to the taker, so the close-socket callback alone closes it (ADR-1836).
+    [TestMethod]
+    public async Task GivingSocketsTo_RealDialer_GivesTheSocketTheTransferWaitsOnAndStaysGated()
+    {
+        using Socket listener = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        listener.Listen();
+        List<nint> taken = [];
+        TransferSocketWait wait = new(TimeProvider.System);
+        ITcpDialer dialer = new SocketActionGatedTcpDialer(new TcpDialer(), wait).GivingSocketsTo((_, handle) => taken.Add(handle));
+
+        DialedTcpConnection dialed = await dialer.DialAsync((IPEndPoint)listener.LocalEndPoint!, CancellationToken.None);
+        await dialed.Connection.DisposeAsync();
+
+        Assert.IsInstanceOfType<SocketActionGatedConnection>(dialed.Connection);
+        Assert.HasCount(1, taken);
+        Assert.AreEqual(taken[0], wait.Socket);
+        using Socket stillOpen = new(new SafeSocketHandle(taken[0], ownsHandle: true));
+        Assert.AreEqual(SocketType.Stream, stillOpen.SocketType);
+    }
+
     /// <summary>
     /// A dialer whose publishing view hands the hook <see cref="PublishedSocket" /> as each dial starts and then
     /// holds the connect until the test refuses it.

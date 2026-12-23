@@ -41,7 +41,7 @@ internal sealed class SocketOpenerTcpDialer(ITcpDialer inner, ITcpSocketOpener o
         try
         {
             return decision.SuppliedHandle is { } handle
-                ? await TcpDialer.DialSuppliedSocketAsync(handle, decision.AlreadyConnected, endPoint, cancellationToken).ConfigureAwait(false)
+                ? await TcpDialer.DialSuppliedSocketAsync(handle, decision.AlreadyConnected, decision.OpenerClosesSocket, endPoint, cancellationToken).ConfigureAwait(false)
                 : await inner.DialAsync(endPoint, cancellationToken).ConfigureAwait(false);
         }
         catch

@@ -72,6 +72,10 @@ internal sealed class SocketActionGatedTcpDialer(ITcpDialer inner, TransferSocke
     /// <inheritdoc />
     public SocketException? FailureToOpenSocket(AddressFamily family) => inner.FailureToOpenSocket(family);
 
+    /// <inheritdoc />
+    /// <remarks>The dialer returned is gated on the same wait.</remarks>
+    public ITcpDialer GivingSocketsTo(Action<EndPoint, nint> take) => new SocketActionGatedTcpDialer(inner.GivingSocketsTo(take), wait);
+
     private async ValueTask<DialedTcpConnection> GatedAsync(Func<ValueTask<DialedTcpConnection>> dialAsync)
     {
         wait.BeginConnect();

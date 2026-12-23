@@ -1,6 +1,6 @@
 # ADR-0845 — The socket-option callback gets an operating system socket opened before the connect
 
-- **Status:** Accepted
+- **Status:** Accepted; who closes a socket a close-socket callback was given is amended by ADR-1836
 - **Date:** 2026-10-26
 
 Decided by Claude under Stewart's delegation (task BL-3674, CGR-145).

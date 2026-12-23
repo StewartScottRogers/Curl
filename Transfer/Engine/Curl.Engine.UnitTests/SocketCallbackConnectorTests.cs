@@ -418,7 +418,7 @@ public sealed class SocketCallbackConnectorTests
     }
 
     [TestMethod]
-    public async Task DisposeAsync_CloserNotMarkedAsTheConnectionsOwnSocket_CallsTheCloseSocketCallbackAfterTheConnectionCloses()
+    public async Task DisposeAsync_WithACloseSocketCallback_CallsItAfterTheConnectionCloses()
     {
         FakeConnection inner = new();
         bool? innerDisposedAtCallback = null;
