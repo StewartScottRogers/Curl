@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7133 — Send the ERROR packet curl sends after receiving a TFTP ERROR mid-transfer
 
@@ -33,3 +33,4 @@ Measured during BL-7053 with curl 8.24.0 (`Record-CurlExchange.ps1 -Tftp -TftpRe
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 7a34522c c271975f.
+- 2026-12-23: Doing -> Done. CI run 51298191849 passed on Windows, Linux and quality; macOS tests are skipped

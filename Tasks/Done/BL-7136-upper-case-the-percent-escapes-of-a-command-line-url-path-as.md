@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerUrlPathEscapeTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7136 — Upper-case the percent escapes of a command-line URL path as curl 8.24.0 does
 
@@ -32,3 +32,4 @@ Already fixed before this task: `HttpUrlText.OriginTarget` upper-cases the path 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 9db44eb7.
+- 2026-12-23: Doing -> Done. CI run 51298191849 passed on Windows, Linux and quality; macOS tests are skipped

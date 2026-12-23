@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/ClientCertificateIssuerTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7131 — OpenSSL build: compare the issuer sent with --ciphers DEFAULT@SECLEVEL=1 with curl
 
@@ -49,3 +49,4 @@ not tried. See ADR-1735.
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5f3a30b5 f815ffcf c271975f.
+- 2026-12-23: Doing -> Done. CI run 51298191849 passed on Windows, Linux and quality; macOS tests are skipped
