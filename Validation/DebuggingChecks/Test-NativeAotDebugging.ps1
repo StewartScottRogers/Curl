@@ -101,18 +101,18 @@ function Test-ElfDisassembly([string] $Binary, [string] $Symbols) {
 }
 
 function Test-MachDisassembly([string] $Binary, [string] $DsymBundle) {
-    Write-Host "== nm on the dSYM, then otool -tV $Binary"
+    Write-Host "== nm -m on the dSYM, then objdump -d $Binary"
     $dwarfFile = Get-ChildItem (Join-Path $DsymBundle 'Contents/Resources/DWARF') -File | Select-Object -First 1
-    # Only code (t or T), for the same reason; Mach-O puts one underscore before every name.
-    $symbolLine = Invoke-Tool 'nm' @('-n', $dwarfFile.FullName) | Where-Object { $_ -match "\s[tT]\s_?[A-Za-z]\w*$methodPattern\w*$" } | Select-Object -First 1
-    if (-not $symbolLine) { throw "the dSYM has no function matching *$methodPattern*" }
-    $address = ($symbolLine.Trim() -split '\s+')[0].ToLowerInvariant().PadLeft(16, '0')
-    $all = Invoke-Tool 'otool' @('-tV', $Binary)
-    $index = [Array]::FindIndex([string[]]$all, [Predicate[string]] { param($l) $l.StartsWith($address) })
-    if ($index -lt 0) { throw "otool -tV shows no instruction at $address, the address of the symbol" }
-    Assert-Disassembly @($all[$index..([Math]::Min($index + 39, $all.Count - 1))]) "the method at $address"
+    # Native AOT puts compiled C# methods in __TEXT,__managedcode. The other sections hold a method's exception data (_lsda0...) and
+    # delegate helpers (___DelegateCtor...), which carry its name too, and so do its _fram<n>_ parts in the same section.
+    $symbolLine = Invoke-Tool 'nm' @('-n', '-m', $dwarfFile.FullName) | Where-Object { $_ -match "\(__TEXT,__managedcode\)\s.*\s_(?!fram\d)[A-Za-z]\w*$methodPattern\w*$" } | Select-Object -First 1
+    if (-not $symbolLine) { throw "the dSYM has no compiled method matching *$methodPattern* in __TEXT,__managedcode" }
+    $columns = ($symbolLine.Trim() -split '\s+')
+    $start = [Convert]::ToUInt64($columns[0], 16)
+    # Mach-O symbols have no size, so the first 40 instructions (4 bytes each) from the method's address stand for it.
+    $text = Invoke-Tool 'objdump' @('-d', '--no-show-raw-insn', ('--start-address=0x{0:x}' -f $start), ('--stop-address=0x{0:x}' -f ($start + 160)), $Binary)
+    Assert-Disassembly @($text | Where-Object { $_ -match '^\s*[0-9a-f]+:\s' } | ForEach-Object { $_.Trim() }) $columns[-1]
 }
-
 # Source line records are information only: where the symbols carry them, a native debugger steps in the .cs file.
 function Show-SourceLines([string] $Binary, [string] $Symbols) {
     try {
