@@ -20,6 +20,7 @@ internal static class Http2WebSocketClient
     /// <param name="path">The <c>:path</c>, the request path with any query.</param>
     /// <param name="authority">The <c>:authority</c>, the host with any non-default port.</param>
     /// <param name="subprotocols">The WebSocket subprotocols offered, in order of preference.</param>
+    /// <param name="optionFields">The header fields curl's options add to the request.</param>
     /// <param name="randomSource">The source of each sent frame's mask.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>The open WebSocket.</returns>
@@ -33,6 +34,7 @@ internal static class Http2WebSocketClient
         string path,
         string authority,
         IReadOnlyList<string> subprotocols,
+        IReadOnlyList<HeaderField> optionFields,
         IWebSocketRandomSource randomSource,
         CancellationToken cancellationToken)
     {
@@ -49,7 +51,7 @@ internal static class Http2WebSocketClient
         var streamId = connection.OpenStream();
         var encoder = new HpackEncoder();
         encoder.SetPeerMaximumTableSize((int)Math.Min(connection.PeerSettings.HeaderTableSize, int.MaxValue));
-        var request = encoder.Encode(ExtendedConnectRequestFields.Build(scheme, path, authority, subprotocols));
+        var request = encoder.Encode(ExtendedConnectRequestFields.Build(scheme, path, authority, subprotocols, optionFields));
         await connection.WriteHeadersAsync(streamId, request, isEndStream: false, cancellationToken).ConfigureAwait(false);
         var response = await ReadResponseFieldsAsync(connection, cancellationToken).ConfigureAwait(false);
         if (!ExtendedConnectResponse.IsAccepted(response))

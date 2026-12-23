@@ -42,12 +42,18 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] EXT-291's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: the hook passed an empty field list to both flows and set no proxy on its connect target. It now sends the options' fields, connects through the transfer's proxy, and refuses by name, before connecting, what it cannot carry (ADR-1812).
+- Measured end to end on Linux (the published `linux-x64` curl in WSL, a loopback Kestrel HTTP/2 server and CONNECT proxy, stopped afterwards): the first repro command reached the server with `Authorization`, `x-a`, `Cookie` and `User-Agent`; `--oauth2-bearer` sent `Bearer`; `-x` and `ALL_PROXY` naming a dead proxy gave exit 7 and the server saw no request; a live proxy carried `ws://` and `wss://` in a CONNECT tunnel; `-T`, `-c` and `--digest -u` gave exit 2; `h3` with a SOCKS proxy, as `-x` or `--preproxy`, gave exit 97.
+- Not measured: an `h3` transfer end to end, through a proxy or not (unit tests only), and Windows end to end (this session was not permitted to run the built Windows binary; the unit tests ran there). The finding names Windows, so the first criterion stays unticked.
+- Tests: WebSocketExtendedConnect 111, Extended conformance 1751, Composition 90, Console 3927, all passed. Gates: 0 failing members.
+- Ordinary `ws://` sends no `Cookie` for `-b`, and that is right: the verified curl 8.24.0 from `Get-ReferenceCurl.ps1` sends none for `-b c=d` and sends the one `-H 'Cookie: c=d'` gives. No task filed. It was first measured with the recorder's default curl, 8.22.0, with the same result. No other result in BL-7164 to BL-7166 came from a reference curl.
 
 ## Log
 
