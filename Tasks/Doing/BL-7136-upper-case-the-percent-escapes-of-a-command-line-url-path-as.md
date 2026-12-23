@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlParser.cs]
+touches: [Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerUrlPathEscapeTests.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -22,9 +22,11 @@ Found during BL-7046. Measured, Windows: curl 8.24.0 sends `GET /%7Ea?%3d` (path
 
 ## Acceptance criteria
 
-- [ ] A test pins the request line for `/%7ea?%3d` typed on the command line to `GET /%7Ea?%3d`, as re-measured from curl 8.24.0.
+- [x] A test pins the request line for `/%7ea?%3d` typed on the command line to `GET /%7Ea?%3d`, as re-measured from curl 8.24.0.
 
 ## Notes
+
+Already fixed before this task: `HttpUrlText.OriginTarget` upper-cases the path (ADR-0911, CGR-054). Re-measured 2026-12-23 with curl 8.24.0 (Windows): direct `GET /%7Ea?%3d`, through `-x` `GET http://h.example/%7ea?%3d`; Curl built from this branch sent the same direct line. No product change; `CurlCommandRunnerUrlPathEscapeTests` pins both. `ipfs://` paths (BL-7115) go through the same HTTP handler, so they stay consistent.
 
 ## Log
 
