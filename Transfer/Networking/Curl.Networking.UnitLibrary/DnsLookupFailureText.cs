@@ -30,6 +30,7 @@ public static class DnsLookupFailureText
         "Oblivious DoH proxy certificate not trusted",
         "Oblivious DoH target unreachable",
         "Oblivious DoH target certificate not trusted",
+        "DNS-over-QUIC server certificate not trusted",
     ];
 
     /// <summary>

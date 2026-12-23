@@ -42,12 +42,17 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] EXT-270's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `DnsOverQuicResolverHook` built its certificate check with default `TlsClientOptions`; only the DNS-over-TLS activator read `ExtensionOptionValues.TlsTrust`. Both now use one mapping (ADR-1810). A refused certificate is `DnsLookupFailure.DnsOverQuicCertificateNotTrusted`, so the exit 6 message names it.
+- Measured end to end on Linux only (the published `linux-x64` curl in WSL, against the real `dns.adguard-dns.com`): with no trust option, and with `--cacert` naming the system bundle, 200; with `--cacert` naming a private CA, exit 6, `Could not resolve host: example.com (DNS-over-QUIC server certificate not trusted)`; with that and `-k`, 200; `-k` with the server given as `94.140.14.14`, 200.
+- Not measured: Windows end to end (this session was not permitted to run the built Windows binary; the unit tests ran there), and a server trusted only through a private `--cacert`, which no server on Linux here could present. The first criterion stays unticked for that. On Windows a private CA that publishes no revocation list needs `--ssl-no-revoke`, as `--dns-over-tls` does (ADR-1353).
+- Tests: EncryptedDns 149, Networking 6568, Extended conformance 1751, Composition 90, Console 3913, all passed. Gates: 0 failing members in both changed libraries.
 
 ## Log
 

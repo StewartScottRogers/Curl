@@ -9,15 +9,21 @@ namespace Curl.Extension.EncryptedDns.DnsOverQuic;
 /// <summary>
 /// What <c>--dns-over-quic</c> supplies in place of curl's resolver (ADR-1064): a <see cref="DnsOverQuicResolver" />
 /// that opens a UDP channel to the server, resolving the server's own name with curl's resolver, and checks its
-/// certificate against the system's trust store through <see cref="SslStreamTlsProvider" />,
-/// then with the option group's certificate checks (<c>--mldsa-verify</c>, <c>--require-sct</c>, <c>--dane</c>, ADR-1695).
+/// certificate through <see cref="SslStreamTlsProvider" /> as <c>--dns-over-tls</c> does: against the transfer's
+/// <c>--cacert</c>/<c>--capath</c> (or not at all under <c>-k</c>; without the revocation check under <c>--ssl-no-revoke</c>),
+/// else the system's trust store (ADR-1810), then with the option group's certificate checks (<c>--mldsa-verify</c>,
+/// <c>--require-sct</c>, <c>--dane</c>, ADR-1695).
 /// The datagrams go through the proxy the host's selector chooses for the server, and never directly when that proxy fails (ADR-1716).
 /// </summary>
 /// <param name="server">The server the option named.</param>
-internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server) : IResolverHook
+/// <param name="tlsOptions">The transfer's trust settings (<c>--cacert</c>, <c>--capath</c>, <c>-k</c>, <c>--ssl-no-revoke</c>) the certificate is verified with; <see langword="null" /> for the system store.</param>
+internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server, TlsClientOptions? tlsOptions = null) : IResolverHook
 {
     /// <inheritdoc />
     public ExtensionOption Option => EncryptedDnsExtension.DnsOverQuicOption;
+
+    /// <summary>Gets the TLS options the server's certificate is verified with.</summary>
+    public TlsClientOptions TlsOptions { get; } = tlsOptions ?? new TlsClientOptions();
 
     /// <summary>Gets the server the option named.</summary>
     public DnsOverQuicServer Server => server;
@@ -43,9 +49,9 @@ internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server) : IResol
         return new DnsOverQuicResolver(connector, ServerJudgeUnder(services.CertificateChecks), server, TimeProvider.System);
     }
 
-    /// <summary>Gives the TLS provider that judges the server's chain: curl's defaults, then <paramref name="certificateChecks" />.</summary>
+    /// <summary>Gives the TLS provider that judges the server's chain: with <see cref="TlsOptions" />, then <paramref name="certificateChecks" />.</summary>
     /// <param name="certificateChecks">The certificate checks the option group activated.</param>
     /// <returns>The provider.</returns>
-    internal static ITlsProvider ServerJudgeUnder(CertificateCheckHooks certificateChecks) =>
-        certificateChecks.TlsProviderOver(new SslStreamTlsProvider(new TlsClientOptions(), TimeProvider.System));
+    internal ITlsProvider ServerJudgeUnder(CertificateCheckHooks certificateChecks) =>
+        certificateChecks.TlsProviderOver(new SslStreamTlsProvider(TlsOptions, TimeProvider.System));
 }

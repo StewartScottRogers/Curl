@@ -88,4 +88,7 @@ public enum DnsLookupFailure
 
     /// <summary>The Oblivious DoH resolver did not trust the target's certificate (BL-6389).</summary>
     ObliviousDohTargetCertificateNotTrusted,
+
+    /// <summary>The DNS-over-QUIC resolver did not trust the server's certificate (<c>--dns-over-quic</c>, BL-7165).</summary>
+    DnsOverQuicCertificateNotTrusted,
 }

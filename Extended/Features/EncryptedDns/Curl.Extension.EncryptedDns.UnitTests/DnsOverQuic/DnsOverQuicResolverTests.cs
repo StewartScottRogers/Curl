@@ -275,7 +275,7 @@ public sealed class DnsOverQuicResolverTests
     private static DnsOverQuicResolver CheckedResolver(DoqTestChannel channel, CheckHook hook) =>
         new(new FakeDatagramConnector(channel), CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, [_ => hook]).TlsProviderOver(new AcceptingTlsProvider()), Server, TimeProvider.System);
 
-    private static QuicTestServer DoqServer() => new()
+    internal static QuicTestServer DoqServer() => new()
     {
         ApplicationProtocol = DnsOverQuicResolver.ApplicationProtocol,
         ConfigureTransportParameters = parameters => parameters with
