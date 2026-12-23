@@ -10,8 +10,6 @@ namespace Curl.Console;
 /// <param name="seekable">Standard input as a stream that seeks; <paramref name="standardInput" /> itself when that does.</param>
 internal sealed class RewindableStandardInputUploadStream(Stream standardInput, Stream seekable) : StandardInputUploadStream(standardInput), Curl.Protocol.Abstractions.IUploadRewinder
 {
-    /// <summary>The message curl's failed seek of standard input ends the transfer with.</summary>
-    private const string SeekFailedMessage = "seek callback returned error 2";
 
     /// <summary>Whether <c>seekable</c> was opened for this upload rather than being standard input itself.</summary>
     private readonly bool ownsSeekable = !ReferenceEquals(standardInput, seekable);
@@ -25,7 +23,7 @@ internal sealed class RewindableStandardInputUploadStream(Stream standardInput, 
         }
         catch (Exception exception) when (exception is IOException or NotSupportedException)
         {
-            return SeekFailedMessage;
+            return Curl.Protocol.Abstractions.IRewindableUpload.SeekFailedMessage;
         }
 
         Source = seekable;

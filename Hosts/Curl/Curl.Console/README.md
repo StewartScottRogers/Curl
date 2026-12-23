@@ -83,7 +83,7 @@ everything else is reached from there.
   `ClosedStandardOutputStream`, `StandardOutputFailureDeferringStream`, `StandardOutputVirtualTerminal`,
   `TerminalBinaryOutputRefusingStream`, `LineFeedToCrLfStream`, `FlushEachWriteStream`,
   `TextModeUntilBinaryStream`, `HoldableStream`, `DumpHeaderOutputStream`, `EtagSaveStream`,
-  `StandardInputUploadStream`, `RateLimitedUploadStream`.
+  `StandardInputUploadStream`, `RateLimitedUploadStream`, `RewindableRateLimitedUploadStream`.
 - **Output files**: `OutputFileTarget`, `DeferredOutputFileStream`, `RemoteFileName`,
   `RemoteHeaderNameStream`, `ContentDispositionFileName`, `RedirectLocationFileName`,
   `WindowsOutputFileNameSanitizer`, `OutputFileDirectories`, `DirectoryCreationFailure`,

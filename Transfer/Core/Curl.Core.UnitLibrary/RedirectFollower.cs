@@ -916,13 +916,19 @@ public sealed class RedirectFollower(
     }
 
     /// <summary>
-    /// The message of a failed rewind through <see cref="IUploadRewinder" /> of a kept upload that
-    /// cannot seek and was read; <see langword="null" /> when it rewound or none was needed.
+    /// The message of a failed rewind of a kept upload that cannot seek and was read: through
+    /// <see cref="IUploadRewinder" />, or because curl could not rewind it (<see cref="IRewindableUpload" />, ADR-1805);
+    /// <see langword="null" /> when it rewound or none was needed.
     /// </summary>
     private static string? RewinderFailure(ITransferContext context, long? uploadStart, bool bodyDropped) =>
-        bodyDropped || uploadStart is not null || context.Upload is not IUploadRewinder { HasBeenRead: true } rewinder
-            ? null
-            : rewinder.RewindToStart();
+        bodyDropped || uploadStart is not null ? null : UnseekableRewindFailure(context.Upload);
+
+    private static string? UnseekableRewindFailure(Stream? upload) => upload switch
+    {
+        IUploadRewinder rewinder => rewinder.HasBeenRead ? rewinder.RewindToStart() : null,
+        IRewindableUpload { CanRewind: false } => IRewindableUpload.SeekFailedMessage,
+        _ => null,
+    };
 
     /// <summary>
     /// The Digest answer the hop to <paramref name="next" /> repeats before any challenge: the one
