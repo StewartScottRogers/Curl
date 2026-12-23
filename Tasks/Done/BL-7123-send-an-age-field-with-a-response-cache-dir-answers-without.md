@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7123 — Send an Age field with a response --cache-dir answers without validation
 
@@ -24,7 +24,7 @@ RFC 9111 section 4 says a cache MUST generate `Age` when it reuses a stored resp
 
 - [x] A test pins the `Age` field, its value from an injected clock, on a reused stored response.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Verified on Windows: HttpCache.UnitTests 245 passed, 1 skipped; Conformance.Exte
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 4b322334 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51256300823 passed on Windows, Linux and quality; macOS tests are skipped
