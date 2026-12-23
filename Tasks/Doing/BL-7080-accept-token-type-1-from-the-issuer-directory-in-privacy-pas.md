@@ -31,3 +31,4 @@ Reported by the lane that fixed BL-6987 (ADR-1691), from reading the code: the i
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 05be348b c271975f efc6e1b7.
