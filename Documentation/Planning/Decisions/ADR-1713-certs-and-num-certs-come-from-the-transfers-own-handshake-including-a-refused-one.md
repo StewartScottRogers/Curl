@@ -1,6 +1,8 @@
 # ADR-1713: `%{certs}` and `%{num_certs}` come from the transfer's own handshake, including one refused after it
 
 - **Status:** Accepted
+- **Extended to HTTP/3 by:** BL-7102. Over QUIC both builds list what the server sent when the name, the pin or the stapled status is
+  refused after the handshake, and nothing for a chain refused inside it (measured with curl 8.24.0 on Windows and Linux).
 - **Date:** 2026-12-22
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-7000 (STD-529).

@@ -297,7 +297,8 @@ public sealed class QuicDialer
         handshake.Dispose();
         await channel.DisposeAsync().ConfigureAwait(false);
         cancellation?.Throw();
-        return FailedAttempt(request, endPoint, failure!);
+        var (result, tryNextAddress) = FailedAttempt(request, endPoint, failure!);
+        return (result.WithPeerCertificates(CertificatesListedFor(failure!, verifier)), tryNextAddress);
     }
 
     // The handshake, then --cert-status over what it accepted; a status refused is the failure (ADR-1795).
@@ -321,6 +322,13 @@ public sealed class QuicDialer
             ? (status, await RefuseStapledStatusAsync(request, handshake, channel, verifier, status).ConfigureAwait(false), null)
             : (status, null, null);
     }
+
+    // What %{certs} lists of a failed connect: all the server sent when the name, the pin or the stapled status was refused, which
+    // curl judges once the handshake is over; none for a chain refused inside it (measured with curl 8.24.0, BL-7102, ADR-1713).
+    private static IReadOnlyList<ReadOnlyMemory<byte>> CertificatesListedFor(QuicHandshakeFailure failure, HandBuiltCertificateVerifier verifier) =>
+        failure.ExitCode == CurlExitCode.SslInvalidCertStatus || verifier.Observed.HostNameMismatched || verifier.Observed.PinnedPublicKeyRefused
+            ? verifier.PeerCertificates
+            : [];
 
     // What --cert-status finds in the staple of a certificate otherwise accepted, or null without the option (ADR-1795).
     private OcspStapleOutcome? StatusOf(HandBuiltCertificateVerifier verifier) =>

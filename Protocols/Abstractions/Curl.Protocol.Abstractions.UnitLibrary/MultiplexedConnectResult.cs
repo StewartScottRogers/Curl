@@ -65,9 +65,22 @@ public sealed class MultiplexedConnectResult
     /// <summary>
     /// Gets the DER encoding of every certificate the server sent in the QUIC handshake, its own
     /// first, as <see cref="ConnectResult.PeerCertificates" /> gives a TCP connection's (ADR-1682);
-    /// empty when the connector reported none or the connect failed.
+    /// empty when the connector reported none, and for a failed connect except one <see cref="WithPeerCertificates" /> marked.
     /// </summary>
     public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="PeerCertificates" /> set to <paramref name="peerCertificates" />, as
+    /// <see cref="ConnectResult.WithPeerCertificates" /> does for a TCP connect refused after curl has listed the server's
+    /// certificates (ADR-1713).
+    /// </summary>
+    /// <param name="peerCertificates">The DER of what the server sent, its own certificate first.</param>
+    /// <returns>The copy.</returns>
+    public MultiplexedConnectResult WithPeerCertificates(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates)
+    {
+        ArgumentNullException.ThrowIfNull(peerCertificates);
+        return new MultiplexedConnectResult(Connection, ExitCode, ErrorMessage, Timings, peerCertificates) { IsRefusedBeforeOpening = IsRefusedBeforeOpening };
+    }
 
     /// <summary>
     /// Creates the result of a successful QUIC connect.
@@ -133,7 +146,7 @@ public sealed class MultiplexedConnectResult
     /// Gives this result as a <see cref="ConnectResult" />: a success carries the session
     /// <paramref name="openSession" /> builds over <see cref="Connection" />, with
     /// <see cref="Timings" />, the connection's local endpoint, <see cref="PeerCertificates" /> and its ALPN protocol; a failure
-    /// carries <see cref="ExitCode" /> and <see cref="ErrorMessage" />, with <see cref="ConnectResult.ConnectionNumber" /> -1
+    /// carries <see cref="ExitCode" />, <see cref="ErrorMessage" /> and <see cref="PeerCertificates" />, with <see cref="ConnectResult.ConnectionNumber" /> -1
     /// when <see cref="IsRefusedBeforeOpening" /> is set.
     /// </summary>
     /// <param name="openSession">Builds the session over the connection, which it then owns.</param>
@@ -149,6 +162,6 @@ public sealed class MultiplexedConnectResult
                 connection.LocalEndPoint as System.Net.IPEndPoint,
                 peerCertificates: PeerCertificates,
                 applicationProtocol: connection.ApplicationProtocol)
-            : ConnectResult.Failed(ExitCode, ErrorMessage!, timings: null, connectionNumber: IsRefusedBeforeOpening ? -1 : 0);
+            : ConnectResult.Failed(ExitCode, ErrorMessage!, timings: null, connectionNumber: IsRefusedBeforeOpening ? -1 : 0).WithPeerCertificates(PeerCertificates);
     }
 }
