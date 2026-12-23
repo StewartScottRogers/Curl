@@ -52,6 +52,12 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     internal IReadOnlyList<string> InfoLines { get; init; } = [];
 
     /// <summary>
+    /// Gets a value indicating whether the failure was found only after every byte the response's framing declared
+    /// had arrived, so curl keeps the connection as after a success (measured with curl 8.24.0, STD-564).
+    /// </summary>
+    internal bool BodyReceivedWhole { get; init; }
+
+    /// <summary>
     /// Gets the head bytes accepted before the failure, which the handler writes to the header
     /// output before it fails, as libcurl 8.22.0 writes each header line once it accepts it
     /// (upstream test580, BL-2587); none by default. The head reader sets it on a failure among

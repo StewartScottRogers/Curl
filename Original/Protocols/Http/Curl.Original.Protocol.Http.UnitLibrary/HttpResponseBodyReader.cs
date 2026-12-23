@@ -381,7 +381,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         try
         {
             await CopyFramedAsync(head.BodyPrefix, framing, output, cancellationToken).ConfigureAwait(false);
-            contentDecoder?.Finish();
+            FinishDecoding();
         }
         finally
         {
@@ -389,6 +389,19 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         }
 
         ThrowIfSwitchingProtocolsBodyEmpty(head);
+    }
+
+    // A coding's stream that ends early is found once the whole framed body is in; curl writes its message as a -v line.
+    private void FinishDecoding()
+    {
+        try
+        {
+            contentDecoder?.Finish();
+        }
+        catch (HttpTransferException cut)
+        {
+            throw new HttpTransferException(cut.ExitCode, cut.Message) { InfoLines = [cut.Message], BodyReceivedWhole = true };
+        }
     }
 
     private bool headCutByClose;

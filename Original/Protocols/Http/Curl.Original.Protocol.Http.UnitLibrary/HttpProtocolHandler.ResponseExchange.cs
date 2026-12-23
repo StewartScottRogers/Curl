@@ -110,7 +110,8 @@ public sealed partial class HttpProtocolHandler
         }
         catch (HttpTransferException failure)
         {
-            HttpAttemptOutcome failedOutcome = OutcomeOfFailure(plan, exchange, body, exchangeLog, headReader, upload, !newConnection, failure);
+            bool staysOpen = failure.BodyReceivedWhole && KeepsAlive(plan, actedOn!, upload, headReader, delivery, StreamSessionAfter(streams, connection), body.FoundExcess);
+            HttpAttemptOutcome failedOutcome = KeptIfStillOpen(staysOpen, OutcomeOfFailure(plan, exchange, body, exchangeLog, headReader, upload, !newConnection, failure));
             failedOutcome.UpgradedSession = UpgradedSessionOf(connection);
             await ResetFailedStreamAsync(failure, requestStream, connect, connection, context.TimeProvider).ConfigureAwait(false);
             return failedOutcome;
@@ -145,6 +146,9 @@ public sealed partial class HttpProtocolHandler
         };
         return RefusingResendPastRedirectLimit(plan, actedOn!.StatusLine.StatusCode, exchangeLog, completed);
     }
+
+    private static HttpAttemptOutcome KeptIfStillOpen(bool staysOpen, HttpAttemptOutcome failed) =>
+        staysOpen ? new HttpAttemptOutcome(failed.Result, null, true) : failed;
 
     /// <summary>
     /// Ends an exchange whose response asks for a resend that would pass
