@@ -208,7 +208,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
 - OCSP stapling (ADR-0173): `OcspStapleVerifier.Verify(response, chain, now)` checks a
   stapled response (RFC 6960) in curl's OpenSSL order and returns an
   `OcspStapleOutcome` (`OcspStapleStatus` and the CRL reason or `responseStatus`); an
-  expired response is `Expired` whatever its status (ADR-1795). A
+  expired response, or one whose `thisUpdate` is more than four days old (ADR-1823), is `Expired` whatever its status
+  (ADR-1795). A
   delegated responder outside its validity at `now` is `ResponderNotAuthorised` (no
   leeway); `VerifyForSchannelRevocationCheck`, the Windows stapled-status and
   below-anchor checks' entry, accepts one not yet valid, as curl's Schannel build does
