@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ConnectionEnd.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpTransferMessages.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapInfoLines.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ConnectionInfoLines.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspVerboseLines.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpConnectionInfoLines.cs]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ConnectionEnd.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpTransferMessages.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapInfoLines.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ConnectionInfoLines.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspVerboseLines.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpConnectionInfoLines.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectionLeftIntactLine.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/SshInfoLines.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AuthorizationRetry.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.Retry.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestPlan.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -27,10 +27,22 @@ Read, not measured: the FTP, IMAP, POP3, RTSP and SMTP left-intact lines do not 
 
 ## Acceptance criteria
 
-- [ ] The origin and forward-proxy refusals write curl 8.24.0's closing -v lines, pinned by a focused unit test.
-- [ ] Each protocol's left-intact line for an IPv6 host matches what curl 8.24.0 writes, pinned by a focused unit test.
+- [x] The origin and forward-proxy refusals write curl 8.24.0's closing -v lines, pinned by a focused unit test.
+- [x] Each protocol's left-intact line for an IPv6 host matches what curl 8.24.0 writes, pinned by a focused unit test.
 
 ## Notes
+
+Commit 1e69cfc253 (`fix(http): BL-7147 ...`). Both halves reproduced against the official curl
+8.24.0 Windows build, then measured again for FTP, IMAP, POP3, RTSP and SMTP with a `::1` listener: all write `[::1]`.
+
+- Cause: SSPI's refusal of a forward proxy's 407 failed the response itself, and the refusal of either left
+  `closing connection`. The refusal now fails the retried request and leaves its connection intact. Each protocol
+  formatted the left-intact line itself; all now call `ConnectionLeftIntactLine` (Curl.Protocol.Abstractions).
+- SSH was changed too (`Wire/Ssh`): its IPv6 line was not measured, curl writes this line in one place for every protocol.
+- `touches` widened to Abstractions, Wire/Ssh and the Http retry files.
+- No ADR: the behaviour is curl's, pinned by tests.
+- Tested on Windows only: Abstractions, Http, Ftp, Imap, Pop3, Rtsp, Smtp, Ssh, Console and Conformance unit tests pass.
+  Changed members are inside the gates.
 
 ## Log
 
