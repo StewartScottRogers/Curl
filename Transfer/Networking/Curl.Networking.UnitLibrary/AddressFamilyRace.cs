@@ -34,6 +34,10 @@ namespace Curl.Networking;
 /// (<c>from  port 0</c>), as curl's does for the proxy a <c>tftp://</c> transfer tunnels UDP through
 /// (BL-6223); <see langword="false" /> for the local end the failed socket held.
 /// </param>
+/// <param name="socketOpener">
+/// Told of each connection that lost the race and was closed, so it never takes that one's socket for the winner's
+/// (BL-7216); <see langword="null" /> when nobody opens sockets for the attempts. <paramref name="tcpDialer" /> tells it of a failed attempt.
+/// </param>
 internal sealed class AddressFamilyRace(
     ITcpDialer tcpDialer,
     TimeProvider timeProvider,
@@ -41,7 +45,8 @@ internal sealed class AddressFamilyRace(
     ITransferEvents events,
     NetworkDiagnosticLog log,
     ConnectAttemptTraceEvents? trace = null,
-    bool namesNoLocalEnd = false)
+    bool namesNoLocalEnd = false,
+    ITcpSocketOpener? socketOpener = null)
 {
     private readonly List<Attempt> _running = [];
     private SocketError _lastError = SocketError.Success;
@@ -286,6 +291,7 @@ internal sealed class AddressFamilyRace(
             {
                 var dialed = await attempt.Dial.ConfigureAwait(false);
                 await dialed.Connection.DisposeAsync().ConfigureAwait(false);
+                socketOpener?.SocketClosed(attempt.RemoteEndPoint);
             }
         }
 
