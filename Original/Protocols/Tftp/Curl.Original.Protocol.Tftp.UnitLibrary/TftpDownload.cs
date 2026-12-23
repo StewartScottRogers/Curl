@@ -24,7 +24,7 @@ namespace Curl.Original.Protocol.Tftp;
 /// not written twice. Any other unexpected block is ignored, and the download waits on. As
 /// curl does (<see cref="TftpUnexpectedOpcode" />), opcode 0 or 7 as the first reply
 /// re-sends the request, opcode 7 later is taken as a timeout, an ACK as the first reply
-/// turns the download into an upload of nothing (<see cref="TftpHandOver" />), and any other
+/// ends the download with exit 71 <c>TFTP: Illegal operation</c>, and any other
 /// opcode a download does not handle ends it with exit 71.
 /// </para>
 /// <para>
@@ -90,7 +90,11 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
     internal async ValueTask<TransferResult> RunAsync(TftpRequestFile file)
     {
         TftpTransferTimings timings = new(context.TimeProvider, startTimestamp);
-        return timings.Stamp(await RunUnstampedAsync(file).ConfigureAwait(false), isUpload: false);
+        var result = await RunUnstampedAsync(file).ConfigureAwait(false);
+
+        // curl reports %{size_download} however the download ended (STD-576).
+        var report = (result.Report ?? new TransferReport()) with { DownloadSize = bytesTransferred };
+        return timings.Stamp(result with { Report = report }, isUpload: false);
     }
 
     private async ValueTask<TransferResult> RunUnstampedAsync(TftpRequestFile file)
@@ -109,40 +113,19 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
         await SendAsync(request, channel.ServerEndPoint).ConfigureAwait(false);
         log.RequestSent("read", file.LoggedName, requestedBlockSize, schedule.RetrySeconds);
         retries = 1;
-        return await AnswerUntilEndAsync(null).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Takes over an upload whose first reply was a DATA packet, as curl 8.21.0's
-    /// <c>tftp_send_first</c> connects for receive on DATA whatever the request asked: the
-    /// reply is answered as a download's first DATA block, written to the output and
-    /// acknowledged, and the transfer runs on as a download.
-    /// </summary>
-    /// <param name="handOver">The upload's state and its first reply.</param>
-    /// <returns>The outcome of the transfer.</returns>
-    internal ValueTask<TransferResult> TakeOverAsync(TftpHandOver handOver)
-    {
-        schedule = limits.RequestSchedule();
-        lastPacket = handOver.Request;
-        retries = handOver.Retries;
-        resendAt = handOver.ResendAt;
-        notedFailure = handOver.NotedFailure;
-        handOver.Reply.CopyTo(buffer, 0);
-        return AnswerUntilEndAsync(new DatagramReceived(handOver.Reply.Length, handOver.Source));
+        return await AnswerUntilEndAsync().ConfigureAwait(false);
     }
 
     /// <summary>
     /// Answers each datagram, and each silence, until one ends the download. Once curl has
     /// noted a failure, whatever failure ends the download carries that message.
     /// </summary>
-    /// <param name="pending">A datagram already received and not yet answered, if any.</param>
     /// <returns>The outcome of the transfer.</returns>
-    private async ValueTask<TransferResult> AnswerUntilEndAsync(DatagramReceived? pending)
+    private async ValueTask<TransferResult> AnswerUntilEndAsync()
     {
         while (true)
         {
-            var received = pending ?? await limits.ReceiveBeforeAsync(channel, ReceiveBuffer(), resendAt).ConfigureAwait(false);
-            pending = null;
+            var received = await limits.ReceiveBeforeAsync(channel, ReceiveBuffer(), resendAt).ConfigureAwait(false);
             var outcome = received is not null
                 ? await AnswerAsync(received).ConfigureAwait(false)
                 : await AnswerSilenceAsync().ConfigureAwait(false);
@@ -154,7 +137,6 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
             }
         }
     }
-
     /// <summary>
     /// The part of the buffer one receive may fill: the block size in force plus the DATA
     /// header, as curl 8.21.0's <c>tftp_receive_packet</c> passes <c>blksize + 4</c> to
@@ -226,7 +208,7 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
             TftpPackets.DataOpcode => AcceptDataAsync(received),
             TftpPackets.ErrorOpcode => ValueTask.FromResult<TransferResult?>(FailWithErrorPacket(received)),
             TftpPackets.OptionAcknowledgementOpcode => AcceptOptionAcknowledgementAsync(received),
-            var opcode => AnswerOtherOpcodeAsync(opcode, received),
+            var opcode => AnswerOtherOpcodeAsync(opcode),
         };
     }
 
@@ -236,30 +218,24 @@ internal sealed class TftpDownload(ITransferContext context, IDatagramChannel ch
     /// (<see cref="AnswerUnexpectedOpcodeAsync" />).
     /// </summary>
     /// <param name="opcode">The packet's opcode.</param>
-    /// <param name="received">The packet's length and source.</param>
     /// <returns>The transfer's outcome when the packet ended it, otherwise <see langword="null" />.</returns>
-    private ValueTask<TransferResult?> AnswerOtherOpcodeAsync(ushort opcode, DatagramReceived received) =>
-        answered ? AnswerUnexpectedOpcodeAsync(opcode) : AnswerUnexpectedFirstReplyAsync(opcode, received);
+    private ValueTask<TransferResult?> AnswerOtherOpcodeAsync(ushort opcode) =>
+        answered ? AnswerUnexpectedOpcodeAsync(opcode) : AnswerUnexpectedFirstReplyAsync(opcode);
 
     /// <summary>
     /// Answers a first reply a download does not handle as curl does
-    /// (<see cref="TftpUnexpectedOpcode" />): an ACK hands the transfer over to an upload of
-    /// nothing (<see cref="TftpUpload.TakeOverAsync" />), opcode 0 or 7 notes
+    /// (<see cref="TftpUnexpectedOpcode" />): an ACK ends it with exit 71
+    /// <c>TFTP: Illegal operation</c>, opcode 0 or 7 notes
     /// <c>Internal error: Unexpected packet</c> and re-sends the request, and any other
     /// opcode ends the download with exit 71 after <c>tftp_send_first: internal error</c>.
     /// </summary>
     /// <param name="opcode">The packet's opcode.</param>
-    /// <param name="received">The packet's length and source.</param>
     /// <returns>The transfer's outcome when the packet ended it, otherwise <see langword="null" />.</returns>
-    private async ValueTask<TransferResult?> AnswerUnexpectedFirstReplyAsync(ushort opcode, DatagramReceived received)
+    private async ValueTask<TransferResult?> AnswerUnexpectedFirstReplyAsync(ushort opcode)
     {
         if (opcode == TftpPackets.AcknowledgementOpcode)
         {
-            var handOver = new TftpHandOver(
-                lastPacket, retries, resendAt, notedFailure, buffer[..received.Length], received.RemoteEndPoint);
-            return await new TftpUpload(context, channel, Stream.Null, startTimestamp)
-                .TakeOverAsync(handOver)
-                .ConfigureAwait(false);
+            return TftpUnexpectedOpcode.IllegalOperation();
         }
 
         if (TftpUnexpectedOpcode.ResendsTheRequest(opcode))

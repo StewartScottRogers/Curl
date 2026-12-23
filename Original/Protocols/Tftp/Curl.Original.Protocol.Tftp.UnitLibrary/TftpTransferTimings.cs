@@ -18,7 +18,7 @@ internal sealed class TftpTransferTimings(TimeProvider timeProvider, long starte
     /// <summary>
     /// Returns <paramref name="result" /> with its report carrying the transfer's timings.
     /// </summary>
-    /// <param name="result">The outcome of the transfer.</param>
+    /// <param name="result">The outcome of the transfer, which already carries its report.</param>
     /// <param name="isUpload">Whether the transfer was an upload, which has no first byte received (BL-5327).</param>
     /// <returns>The same outcome with <see cref="TransferReport.Timings" /> set.</returns>
     internal TransferResult Stamp(TransferResult result, bool isUpload)
@@ -36,6 +36,6 @@ internal sealed class TftpTransferTimings(TimeProvider timeProvider, long starte
                 completed,
                 result.IsSuccess ? channelReady : null,
                 completed);
-        return result with { Report = (result.Report ?? new TransferReport()) with { Timings = timings } };
+        return result with { Report = result.Report! with { Timings = timings } };
     }
 }

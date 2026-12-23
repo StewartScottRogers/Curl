@@ -27,8 +27,8 @@ namespace Curl.Original.Protocol.Tftp;
 /// </para>
 /// <para>
 /// The write request carries the same options, its <c>timeout</c> derived the same
-/// way, with <c>tsize</c> set to the upload's remaining length, or 0 when the upload
-/// cannot seek. Each DATA block goes to the endpoint whose acknowledgement it follows; an option acknowledgement stands in for
+/// way, with <c>tsize</c> set to the upload's remaining length before any <c>--crlf</c>
+/// conversion, or 0 when the upload cannot seek. Each DATA block goes to the endpoint whose acknowledgement it follows; an option acknowledgement stands in for
 /// ACK 0 and sets the block size. The first block shorter than the block size is the
 /// last, so an exact multiple ends with an empty block, and the upload succeeds once that
 /// block is acknowledged, writing nothing to <see cref="ITransferContext.Output" />.
@@ -257,12 +257,21 @@ public sealed class TftpProtocolHandler(
         await using (channel.ConfigureAwait(false))
         {
             result = context.Upload is { } upload
-                ? await new TftpUpload(context, channel, context.ConvertLineEndings ? new CrlfUploadStream(upload) : upload, startTimestamp).RunAsync(file).ConfigureAwait(false)
+                ? await UploadAsync(context, channel, upload, startTimestamp, file).ConfigureAwait(false)
                 : await new TftpDownload(context, channel, startTimestamp).RunAsync(file).ConfigureAwait(false);
         }
 
         events.ShuttingDown(opened.ConnectionNumber);
         return result;
+    }
+
+    // Uploads the stream, declaring its length before --crlf converts it, as curl does.
+    private static ValueTask<TransferResult> UploadAsync(
+        ITransferContext context, IDatagramChannel channel, Stream upload, long startTimestamp, TftpRequestFile file)
+    {
+        var declaredSize = upload.CanSeek ? upload.Length - upload.Position : 0;
+        var sent = context.ConvertLineEndings ? new CrlfUploadStream(upload) : upload;
+        return new TftpUpload(context, channel, sent, declaredSize, startTimestamp).RunAsync(file);
     }
 
     // Notes curl's lines for a name that did not resolve, naming the destination the connector

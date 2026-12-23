@@ -264,7 +264,7 @@ public sealed class TftpUploadTests
     [TestMethod]
     public async Task ExecuteAsync_UnexpectedOpcode_IsIgnored()
     {
-        var channel = Channel(Ack(0), ([0, 3, 0, 1], TransferEndPoint), Ack(1));
+        var channel = Channel(Ack(0), ([0, 9, 0, 1], TransferEndPoint), Ack(1));
 
         var result = await Run(channel, new MemoryStream("abc"u8.ToArray()));
 
