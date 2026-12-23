@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSignatureFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltCertificateVerifier.cs, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitTests/OpenSslSignatureFailureTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7223 — End a chain whose signature another key of the same name made with exit 35 as the OpenSSL build of curl 8.24.0 does
 
@@ -45,3 +45,4 @@ defect of that OpenSSL release, which then belongs in `Documentation/Known-Upstr
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: af5205d9 f13a31c5 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51447748256 passed
