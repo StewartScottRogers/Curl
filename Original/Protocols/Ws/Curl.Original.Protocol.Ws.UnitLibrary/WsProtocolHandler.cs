@@ -57,6 +57,8 @@ public sealed class WsProtocolHandler(
     /// </summary>
     internal const int UploadReadSize = 64 * 1024;
 
+    private const int WithoutFramesReadSize = 16384;
+
     /// <summary>How many random bytes <c>Sec-WebSocket-Key</c> encodes.</summary>
     private const int KeyLength = 16;
 
@@ -518,7 +520,7 @@ public sealed class WsProtocolHandler(
         }
 
         TransferResult result = context.NoBody
-            ? EndWithoutFrames(context, alreadyReceived, report, trace)
+            ? await EndWithoutFramesAsync(connection, context, alreadyReceived, report, trace).ConfigureAwait(false)
             : await ExchangeFramesAsync(connection, context, alreadyReceived, report, trace).ConfigureAwait(false);
         ReportTransferEnd(context.Events, result, connectionNumber);
         return result;
@@ -601,12 +603,13 @@ public sealed class WsProtocolHandler(
     }
 
     /// <summary>
-    /// Ends a <c>-I</c> transfer after the <c>101</c> as curl 8.21.0 does (BL-788): the bytes that
-    /// came with the reply head are reported as one read but not decoded, nothing more is read
-    /// or written, and the transfer fails with 52 <c>Empty reply from server</c> and
-    /// <c>%{size_download}</c> 0.
+    /// Ends a <c>-I</c> transfer after the <c>101</c> as curl does, decoding and writing no frame, with exit 52
+    /// <c>Empty reply from server</c> and <c>%{size_download}</c> 0. Bytes that came with the reply head are reported as
+    /// one read and end it at once; with none, one read is waited for first, its bytes or the close reported the same
+    /// way, so a server that stays silent and open holds the transfer until <c>-m</c> ends it (STD-537, measured against
+    /// curl 8.22.0 and, held open, 8.24.0).
     /// </summary>
-    private static TransferResult EndWithoutFrames(ITransferContext context, byte[] alreadyReceived, TransferReport report, WsFrameTrace trace)
+    private static async Task<TransferResult> EndWithoutFramesAsync(IConnection connection, ITransferContext context, byte[] alreadyReceived, TransferReport report, WsFrameTrace trace)
     {
         if (alreadyReceived.Length > 0)
         {
@@ -616,9 +619,42 @@ public sealed class WsProtocolHandler(
         trace.Established();
 
         TransferResult result = TransferResult.Failure(CurlExitCode.GotNothing, WsUpgradeResponseReader.EmptyReply);
+        try
+        {
+            if (alreadyReceived.Length == 0)
+            {
+                await ReadWithoutDecodingAsync(connection, context, report).ConfigureAwait(false);
+            }
+        }
+        catch (WsTransferException failure)
+        {
+            result = TransferResult.Failure(failure.ExitCode, failure.Message);
+        }
+
         ReportFailure(context.Events, result, isFrameViolation: false);
         context.Progress.ReportTransferDone();
         return result with { Report = report };
+    }
+
+    /// <summary>Waits for one read after the reply head and reports what it gave, an empty one for a closed connection.</summary>
+    private static async ValueTask ReadWithoutDecodingAsync(IConnection connection, ITransferContext context, TransferReport report)
+    {
+        byte[] buffer = new byte[WithoutFramesReadSize];
+        try
+        {
+            int read = await connection.ReadAsync(buffer, context.CancellationToken).ConfigureAwait(false);
+            context.Events.ReportDataReceived(buffer.AsSpan(0, read));
+        }
+        catch (IOException exception)
+        {
+            throw WsIoFailures.ReceiveFailed(exception);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            // As for the frames: -m ends the wait with no result, and the engine reads the report from the cancellation.
+            cancelled.Data[CancelledReportDataKey] = report with { Timings = report.Timings! with { Completed = context.TimeProvider.GetTimestamp() } };
+            throw;
+        }
     }
 
     /// <summary>

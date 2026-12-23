@@ -83,7 +83,7 @@ public sealed class WsProtocolHandlerEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_NoBodyAndNothingWithTheHead_ReportsNoRead()
+    public async Task ExecuteAsync_NoBodyAndNothingWithTheHead_ReportsTheCloseAsAnEmptyRead()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var events = new RecordingTransferEvents();
@@ -95,9 +95,9 @@ public sealed class WsProtocolHandlerEventTests
             new TransferContext { Url = CurlUrl.Parse("ws://127.0.0.1:47932/p"), Output = new MemoryStream(), Events = events, NoBody = true });
 
         diagnostics.Act("events", Show(events.Transcript));
-        diagnostics.Assert("contains an empty read", false, events.Transcript.Contains("{ 0"));
+        diagnostics.Assert("contains an empty read", true, events.Transcript.Contains("{ 0"));
         diagnostics.Assert("second to last event", "* Empty reply from server", events.Transcript[^2]);
-        CollectionAssert.DoesNotContain(events.Transcript, "{ 0");
+        CollectionAssert.Contains(events.Transcript, "{ 0");
         Assert.AreEqual("* Empty reply from server", events.Transcript[^2]);
     }
 
