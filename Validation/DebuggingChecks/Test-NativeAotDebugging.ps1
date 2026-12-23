@@ -89,12 +89,12 @@ function Test-WindowsDisassembly([string] $Binary) {
 function Test-ElfDisassembly([string] $Binary, [string] $Symbols) {
     Write-Host "== readelf -sW $Symbols, then objdump -d $Binary"
     # The ELF symbol carries its assembly and namespace before the type: Curl_Api_Curl_Api_CurlClient__Create.
-    $symbolLine = Invoke-Tool 'readelf' @('-sW', $Symbols) | Where-Object { $_ -match "\s\w*$methodPattern\w*$" } | Select-Object -First 1
-    if (-not $symbolLine) { throw "the .dbg has no symbol matching *$methodPattern*" }
+    # Only a function that has a size: the exception data (_lsda0...) and delegate helpers (__DelegateCtor...) of a method carry its name too.
+    $symbolLine = Invoke-Tool 'readelf' @('-sW', $Symbols) | Where-Object { $_ -match "^\s*\d+:\s+[0-9a-f]+\s+(?!0\s)\S+\s+FUNC\s.*\s[A-Za-z]\w*$methodPattern\w*$" } | Select-Object -First 1
+    if (-not $symbolLine) { throw "the .dbg has no function with a size matching *$methodPattern*" }
     $columns = ($symbolLine.Trim() -split '\s+')
     $start = [Convert]::ToUInt64($columns[1], 16)
     $size = [uint64]$columns[2]
-    if ($size -eq 0) { throw "$($columns[-1]) has size 0 in the .dbg" }
     $stop = $start + $size
     $text = Invoke-Tool 'objdump' @('-d', '--no-show-raw-insn', ('--start-address=0x{0:x}' -f $start), ('--stop-address=0x{0:x}' -f $stop), $Binary)
     Assert-Disassembly @($text | Where-Object { $_ -match '^\s+[0-9a-f]+:\s' } | ForEach-Object { $_.Trim() }) $columns[-1]
@@ -103,8 +103,9 @@ function Test-ElfDisassembly([string] $Binary, [string] $Symbols) {
 function Test-MachDisassembly([string] $Binary, [string] $DsymBundle) {
     Write-Host "== nm on the dSYM, then otool -tV $Binary"
     $dwarfFile = Get-ChildItem (Join-Path $DsymBundle 'Contents/Resources/DWARF') -File | Select-Object -First 1
-    $symbolLine = Invoke-Tool 'nm' @('-n', $dwarfFile.FullName) | Where-Object { $_ -match "\s_?\w*$methodPattern\w*$" } | Select-Object -First 1
-    if (-not $symbolLine) { throw "the dSYM has no symbol matching *$methodPattern*" }
+    # Only code (t or T), for the same reason; Mach-O puts one underscore before every name.
+    $symbolLine = Invoke-Tool 'nm' @('-n', $dwarfFile.FullName) | Where-Object { $_ -match "\s[tT]\s_?[A-Za-z]\w*$methodPattern\w*$" } | Select-Object -First 1
+    if (-not $symbolLine) { throw "the dSYM has no function matching *$methodPattern*" }
     $address = ($symbolLine.Trim() -split '\s+')[0].ToLowerInvariant().PadLeft(16, '0')
     $all = Invoke-Tool 'otool' @('-tV', $Binary)
     $index = [Array]::FindIndex([string[]]$all, [Predicate[string]] { param($l) $l.StartsWith($address) })
