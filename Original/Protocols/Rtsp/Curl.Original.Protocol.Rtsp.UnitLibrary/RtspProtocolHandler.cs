@@ -466,7 +466,7 @@ public sealed class RtspProtocolHandler(
         events.ReportInfo(RtspVerboseLines.RequestSent);
         var log = new RtspTransferLog(context.DiagnosticLog);
         log.RequestSent(plan.MethodName, sequenceNumber);
-        RtspReplyHead head = await ReadHeadCarryingInterimReportOnCancelAsync(connection, context, session, log, requestSize).ConfigureAwait(false);
+        RtspReplyHead head = await ReadHeadCarryingReportOnCancelAsync(connection, context, session, log, requestSize).ConfigureAwait(false);
         log.ReplyRead(head, session.SessionId);
         session.LastReceivedSequenceNumber = head.SequenceNumber;
         TransferReport report = ReportOf(head, session, requestSize) with { RedirectUrl = plan.IsToolTransfer ? null : RtspRedirectLocation.Find(context.Url, head) };
@@ -518,10 +518,10 @@ public sealed class RtspProtocolHandler(
     }
 
     /// <summary>
-    /// Reads the reply head; when <c>-m</c> cancels the read after an interim (1xx) reply, puts that reply's report on the
-    /// cancellation so the timed-out transfer still reports its status and head size, as curl 8.23.0 does (STD-438).
+    /// Reads the reply head; when <c>-m</c> cancels the read, puts the report of what was read of it on the cancellation
+    /// so the timed-out transfer still reports its status and head size, as curl 8.24.0 does (STD-438, BL-7109).
     /// </summary>
-    private async ValueTask<RtspReplyHead> ReadHeadCarryingInterimReportOnCancelAsync(IConnection connection, ITransferContext context, RtspSessionState session, RtspTransferLog log, int requestSize)
+    private async ValueTask<RtspReplyHead> ReadHeadCarryingReportOnCancelAsync(IConnection connection, ITransferContext context, RtspSessionState session, RtspTransferLog log, int requestSize)
     {
         try
         {
@@ -532,9 +532,9 @@ public sealed class RtspProtocolHandler(
             failure.RequestSize = requestSize;
             throw;
         }
-        catch (OperationCanceledException cancelled) when (cancelled.Data[RtspReplyReader.InterimHeadDataKey] is RtspReplyHead interim)
+        catch (OperationCanceledException cancelled) when (cancelled.Data[RtspReplyReader.StalledHeadDataKey] is RtspReplyHead stalled)
         {
-            cancelled.Data[CancelledReportDataKey] = ReportOf(interim, session, requestSize);
+            cancelled.Data[CancelledReportDataKey] = ReportOf(stalled, session, requestSize);
             throw;
         }
     }

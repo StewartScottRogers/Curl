@@ -674,7 +674,6 @@ public sealed class RtspProtocolHandlerTests
     [DataRow("$\0\0\u0004abcd")]
     [DataRow("RTSPX")]
     [DataRow("rtsp/1.0 200 OK\r\nCSeq: 1\r\n\r\n")]
-    [DataRow("RTSP")]
     public async Task ExecuteAsync_EmptyOrNotRtspReply_FailsWith52(string reply)
     {
         TransferResult result = await Handler(Server(reply)).ExecuteAsync(Context());

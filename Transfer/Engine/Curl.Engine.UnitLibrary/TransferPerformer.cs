@@ -22,6 +22,9 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// <summary>The key a cancelled transfer's closing <c>-v</c> line is read from, spelled as <c>FtpSession</c> spells it (BL-6053).</summary>
     private const string CancelledClosingLineDataKey = "Curl.Engine.ClosingConnectionLine";
 
+    /// <summary>The key a handler puts on a cancellation the reply head bytes it held unreported under.</summary>
+    internal const string HeadBytesHeldAtTimeoutDataKey = "Curl.Engine.HeadBytesHeldAtTimeout";
+
     /// <summary>The <c>%{conn_id}</c> the next transfer that connects takes, counted per run from zero.</summary>
     private long nextConnectionId;
 
@@ -308,13 +311,23 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
         return reported;
     }
 
-    // A handler that names its connection's closing line gets curl's two: the failure's text, as failf echoes it, then that line (BL-6053).
+    // A handler that names its connection's closing line gets curl's two: the failure's text, as failf echoes it, then that
+    // line (BL-6053). Reply head bytes it still held come between them, as curl 8.24.0 writes them out on the way (BL-7109).
     private static void ReportClosingLines(ITransferEvents events, OperationCanceledException cancelled, string message)
     {
         if (cancelled.Data[CancelledClosingLineDataKey] is string closingLine)
         {
             events.ReportInfo(message);
+            ReportHeldHeadBytes(events, cancelled);
             events.ReportInfo(closingLine);
+        }
+    }
+
+    private static void ReportHeldHeadBytes(ITransferEvents events, OperationCanceledException cancelled)
+    {
+        if (cancelled.Data[HeadBytesHeldAtTimeoutDataKey] is byte[] { Length: > 0 } held)
+        {
+            events.ReportResponseHeader(held);
         }
     }
 
