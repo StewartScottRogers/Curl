@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Cli;
 using Curl.Engine;
@@ -160,6 +162,25 @@ public sealed class ExtensionConnectionHookTests
         Assert.AreSame(CurlTls, hook.GivenTlsProvider);
     }
 
+    // BL-7239 (ADR-1827): -k is for the origin; only --proxy-insecure turns off an HTTPS forward proxy's check.
+    [TestMethod]
+    [DataRow("-k", false, true)]
+    [DataRow("--proxy-insecure", true, false)]
+    public async Task CreateTransferDispatch_ConnectionHook_IsHandedAProviderThatJudgesTheProxyByTheProxyOptions(string option, bool isProxyAccepted, bool isOriginAccepted)
+    {
+        CommandLineOptions options = CommandLineParser.Parse([option, "http://127.0.0.1/"]).Options!;
+        TlsProviderRecordingHook hook = new(TunnelOption, hookServer);
+        ConnectionHooks hooks = CurlComposition.ExtensionConnectionHooksOf(options, [_ => hook]);
+        CurlTransports transports = EngineComposition.CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options));
+        ConnectTarget origin = new("proxy.example", 443, true);
+        ReadOnlyMemory<byte>[] chain = [SelfSignedCertificate()];
+
+        await using TransferDispatch dispatch = CurlComposition.CreateTransferDispatch(transports, extensionConnectionHooks: hooks);
+
+        Assert.AreEqual(isProxyAccepted, hook.GivenTlsProvider!.TrustedFor(origin with { IsForwardProxy = true }).VerifyServerCertificateChain(chain, origin.Host).IsAccepted);
+        Assert.AreEqual(isOriginAccepted, hook.GivenTlsProvider.TrustedFor(origin).VerifyServerCertificateChain(chain, origin.Host).IsAccepted);
+    }
+
     // ADR-1815 (EXT-268): what an extension requests of its own goes through the tunnel its transfer goes through.
     [TestMethod]
     [DataRow(true, DisplayName = "a tunnel")]
@@ -181,6 +202,14 @@ public sealed class ExtensionConnectionHookTests
 
         Assert.AreEqual(0, exitCode, StandardErrorText);
         Assert.AreSame(isTunnelled ? hookServer : curlServer, transferHook.Services!.Connector);
+    }
+
+    private static byte[] SelfSignedCertificate()
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        CertificateRequest request = new("CN=proxy.example", key, HashAlgorithmName.SHA256);
+        using X509Certificate2 certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        return certificate.RawData;
     }
 
     private IConnectionHook? ActivatedByPipe(ExtensionOptionValues values) =>

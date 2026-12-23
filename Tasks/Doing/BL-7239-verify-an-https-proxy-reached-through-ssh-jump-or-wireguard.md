@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpConnector.cs, Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/Tunnel/WireGuardConnector.cs]
+touches: [Extended/Features/NamedPipe/Curl.Extension.NamedPipe.UnitLibrary/NamedPipeConnector.cs, Extended/Features/VirtualMachineSocket/Curl.Extension.VirtualMachineSocket.UnitLibrary/VirtualMachineSocketConnector.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ForwardProxyAwareTlsProvider.cs, Transfer/Engine/Curl.Engine.UnitLibrary/CurlTransports.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Hosts/Curl/Curl.Console/CurlComposition.cs]
 requirement: none
 created: 2026-12-23
 completed:

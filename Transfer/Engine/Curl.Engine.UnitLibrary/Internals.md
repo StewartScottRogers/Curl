@@ -144,7 +144,8 @@ each URL; a `--retry` attempt and a followed redirect reload nothing, as in curl
 The origin's and the HTTPS proxy's TLS providers come from `CreateTlsProvider`,
 which builds `HandBuiltTlsProvider` when `TlsClientRouting.Choose` routes the options to the
 hand-built client (a `--tls-max` of 1.0 or 1.1 today) and `SslStreamTlsProvider` otherwise
-(ADR-0140, ADR-0162, BL-708).
+(ADR-0140, ADR-0162, BL-708). An extension's connection hook is handed both as `CurlTransports.ConnectionHookTlsProvider`,
+which judges an HTTPS forward proxy by the `--proxy-*` options (ADR-1827).
 
 `CreateProtocolHandlers` builds the handlers behind the engine's end-point recorders and `LazyProtocolHandler` (ADR-0119, BL-515, BL-1715, AF-0063).
 

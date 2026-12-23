@@ -77,6 +77,12 @@ internal sealed record CurlTransports(
     bool TracesRead = false) : IAsyncDisposable
 {
     /// <summary>
+    /// Gets the TLS provider an extension's connection hook runs curl's handshakes through: <see cref="TlsProvider" />, and
+    /// <see cref="ProxyTlsProvider" /> for an HTTPS forward proxy (ADR-1827).
+    /// </summary>
+    public ITlsProvider ConnectionHookTlsProvider => new ForwardProxyAwareTlsProvider(TlsProvider, ProxyTlsProvider);
+
+    /// <summary>
     /// Closes the connections the <c>--doh-url</c> resolver keeps for later queries, when
     /// <see cref="DnsResolver" /> is that <see cref="DohDnsResolver" /> (ADR-1441), which whoever builds the
     /// transports does once their transfers are done, except for a library handle's transports, whose resolver its

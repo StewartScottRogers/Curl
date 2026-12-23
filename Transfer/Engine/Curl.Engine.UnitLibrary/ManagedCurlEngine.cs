@@ -293,7 +293,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
         EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector }, extensionHooksFor);
         CurlTransports transports = CreateTransports(options, shared, hooks);
         IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
-        hooksConnector.Bind(EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, OverTls(hooks.ExtensionRequestConnectorOver, transports.TlsProvider)), hooks.CertificateCheckingConnectorOver));
+        hooksConnector.Bind(EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, OverTls(hooks.ExtensionRequestConnectorOver, transports.ConnectionHookTlsProvider)), hooks.CertificateCheckingConnectorOver));
         return new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
             connector,
             transports.UdpDatagramConnector,
@@ -318,7 +318,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
             socketWait: shared.SocketWait,
             extensionHandlers: extensionHandlers,
             extensionTransferHooks: hooks.HandlerHooks,
-            extensionConnector: OverTls(hooks.ConnectorOver, transports.TlsProvider),
+            extensionConnector: OverTls(hooks.ConnectorOver, transports.ConnectionHookTlsProvider),
             extensionDatagramConnector: connector => EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, hooks.DatagramConnectorOver), hooks.ResolverRefusalNamingDatagramConnectorOver),
             extensionResolver: hooks.ResolverOver,
             extensionCertificateConnector: hooks.CertificateCheckingConnectorOver,

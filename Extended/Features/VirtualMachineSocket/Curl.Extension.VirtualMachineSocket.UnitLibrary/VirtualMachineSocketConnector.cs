@@ -50,7 +50,7 @@ internal sealed class VirtualMachineSocketConnector(
 
         VirtualMachineSocketConnection connection = new(socket);
         return target.UseTls
-            ? await tlsProvider!.AuthenticateAsClientAsync(connection, target.TlsServerName ?? target.Host, target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
+            ? await tlsProvider!.TrustedFor(target).AuthenticateAsClientAsync(connection, target.TlsServerName ?? target.Host, target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
             : ConnectResult.Connected(connection);
     }
 

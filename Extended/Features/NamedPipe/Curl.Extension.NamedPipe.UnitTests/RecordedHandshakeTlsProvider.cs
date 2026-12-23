@@ -9,6 +9,15 @@ namespace Curl.Extension.NamedPipe;
 /// </summary>
 internal sealed class RecordedHandshakeTlsProvider(byte[] clientHello, int serverHelloLength, ConnectResult? failure = null) : ITlsProvider
 {
+    /// <summary>Gets the target the connector asked the trust for, or <see langword="null" /> when it asked for none.</summary>
+    public ConnectTarget? TrustedTarget { get; private set; }
+
+    public ITlsProvider TrustedFor(ConnectTarget target)
+    {
+        TrustedTarget = target;
+        return this;
+    }
+
     /// <summary>Gets the host name the handshake was asked to verify.</summary>
     public string? TargetHost { get; private set; }
 
