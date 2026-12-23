@@ -22,9 +22,11 @@ Found during BL-7019, read but not measured: curl 8.24.0's `ipfs_url_rewrite` (`
 
 ## Acceptance criteria
 
-- [ ] Request lines for paths holding `%XX` escapes match those measured from curl 8.24.0, pinned by unit tests in `Curl.Core.UnitTests`; changed libraries stay inside the four quality gates.
+- [x] Request lines for paths holding `%XX` escapes match those measured from curl 8.24.0, pinned by unit tests in `Curl.Core.UnitTests`; changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Done by session lane 7. Measured curl 8.24.0 (2026-12-23): neither the gateway's path nor the input's is decoded; hex digits of each %XX are upper-cased; %zz and escaped control bytes (%00, %0a) go out as written (no more "malformed target URL" for them); literal " < > ^ ` { | } stay raw. Query unchanged. No ADR: it matches curl. Built curl.exe re-measured, -T file names included.
 
 ## Log
 
