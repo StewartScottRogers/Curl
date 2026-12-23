@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7138 — Match curl over HTTP/3 for --capath, an unreadable --cacert and the trust lines of -v
 
@@ -45,3 +45,4 @@ Found in BL-7129, measured on 2026-12-23 with the published Curl and curl 8.24.0
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 30a59e69 f13a31c5 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51375791079 passed

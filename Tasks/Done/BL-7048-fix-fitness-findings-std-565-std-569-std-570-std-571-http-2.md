@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Wire/Http2/Curl.Http2.UnitLibrary/Http2Connection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-23
 ---
 # BL-7048 — Fix fitness findings STD-565, STD-569, STD-570, STD-571: HTTP/2 upgrade HEAD, frame validation, dropped header fields and timeout counters
 
@@ -86,7 +86,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -102,3 +102,4 @@ All four reproduced. Measured with curl 8.24.0 (`Record-CurlExchange.ps1`, whose
 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5d32a537 2f74a60a 758de7ae 0c460982 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51375791079 passed
