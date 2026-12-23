@@ -29,7 +29,7 @@ Found while fixing STD-529 (BL-7000, ADR-1713). Read in the code, not measured: 
 - Measured with curl 8.24.0 `--http3-only` on Windows and Linux, server sending its certificate and the issuer: another name (exit 60), a wrong pin
   (90) and a refused stapled status (91) each list 2. A chain refused inside the handshake lists 0. `--http3` whose TCP attempt fails too
   lists the 2 the QUIC attempt refused.
-- Curl gives the same. `MultiplexedConnectResult.WithPeerCertificates` carries them, as `ConnectResult` does over TCP. Noted in ADR-1713.
+- Commit 2d72a7d976. Curl gives the same. `MultiplexedConnectResult.WithPeerCertificates` carries them, as `ConnectResult` does over TCP. Noted in ADR-1713.
 - When only the TCP attempt of an `--http3` race lists certificates, those are listed; that case was not measured.
 
 ## Log

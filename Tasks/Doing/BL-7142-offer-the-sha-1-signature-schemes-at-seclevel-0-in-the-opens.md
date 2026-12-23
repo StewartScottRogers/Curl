@@ -35,3 +35,4 @@ Found in BL-7075 (ADR-1783), measured on 2026-12-23 on Linux against curl 8.24.0
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 1557c2c7 43c91196 c271975f.
