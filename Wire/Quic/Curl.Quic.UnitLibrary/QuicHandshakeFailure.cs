@@ -23,6 +23,12 @@ public sealed record QuicHandshakeFailure(CurlExitCode ExitCode, string Message,
     /// </summary>
     public bool EndsWithFailedToConnect { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether the socket's receive failed: curl prints <see cref="Message" /> as the error of a
+    /// connect whose limit has passed by the time that failure is noticed (ADR-1761).
+    /// </summary>
+    public bool IsReceiveFailure { get; init; }
+
     /// <summary>Gets the words curl's closing "Failed to connect to" line ends with when they are not those of <see cref="ExitCode" />, or <see langword="null" /> when they are.</summary>
     public string? ClosingWords { get; init; }
 }

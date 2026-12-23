@@ -25,7 +25,8 @@ Found while measuring BL-7119, against a UDP socket that never answers, `--http3
 - Curl: `* Connection timeout after 1002 ms`, `curl: (28) Connection timeout after 1002 ms`.
 
 With `-m 1` curl prints `Connection timed out after 1009 milliseconds` alone, as Curl's `-m` text already reads. On Linux, with limits of 1 to 5 ms, curl
-printed the ngtcp2 text in 71 of 73 such timeouts. See `QuicDialer.TimedOut`, ADR-1457 and ADR-1761.
+printed the ngtcp2 text in 71 of 73 such timeouts. The same timer also ends a connect to a closed port when the limit is
+shorter than Curl's start (BL-7119). See `QuicDialer.TimedOut`, ADR-1457 and ADR-1761.
 
 ## Acceptance criteria
 
