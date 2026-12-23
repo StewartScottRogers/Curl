@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7128 — Report a ws reply status code below 100 as curl does
 
@@ -33,3 +33,4 @@ Fixed by the `fix(ws): BL-7128` commit. Cause: `WsStatusLine.ParseStatusCode` re
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4703df4f 0bef700a.
+- 2026-12-23: Doing -> Done. CI run 51381556288 passed

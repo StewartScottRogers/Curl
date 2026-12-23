@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Gopher, Original/Protocols/Ldap, Original/Protocols/Mqtt, Original/Protocols/Ws]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-23
 ---
 # BL-7101 — List %{certs} for gophers://, ldaps://, mqtts:// and wss:// transfers
 
@@ -32,3 +32,4 @@ Session lane 4, 2026-12-23: the four handlers report `TransferReport.PeerCertifi
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: c117838c.
+- 2026-12-23: Doing -> Done. CI run 51381556288 passed
