@@ -71,4 +71,18 @@ public sealed class UploadRemainderStreamTests
     }
 
     private static MemoryStream Upload() => new(Encoding.ASCII.GetBytes("0123456789"));
+
+    [TestMethod]
+    public async Task Read_WindowWithAnEnd_StopsThere()
+    {
+        var window = new UploadRemainderStream(new MemoryStream("hello"u8.ToArray()), 1, 4);
+        var buffer = new byte[10];
+
+        Assert.AreEqual(3, window.Length);
+        Assert.AreEqual(2, window.Read(buffer, 0, 2));
+        Assert.AreEqual(1, window.Read(buffer.AsSpan()));
+        Assert.AreEqual(0, await window.ReadAsync(buffer.AsMemory()));
+        window.Position = 0;
+        Assert.AreEqual(3, await window.ReadAsync(buffer, 0, 10, CancellationToken.None));
+    }
 }

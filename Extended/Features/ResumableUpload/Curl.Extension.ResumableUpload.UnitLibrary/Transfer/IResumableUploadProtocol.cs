@@ -17,10 +17,16 @@ internal interface IResumableUploadProtocol
     /// <returns>The fields.</returns>
     IReadOnlyList<KeyValuePair<string, string>> CreationHeaders(long length);
 
-    /// <summary>Gives the header fields of a request appending the rest of the upload.</summary>
+    /// <summary>Gives the header fields of a request appending content to the upload.</summary>
     /// <param name="offset">Where the appended content starts.</param>
+    /// <param name="completesUpload">Whether the content reaches the upload's last byte.</param>
     /// <returns>The fields.</returns>
-    IReadOnlyList<KeyValuePair<string, string>> AppendHeaders(long offset);
+    IReadOnlyList<KeyValuePair<string, string>> AppendHeaders(long offset, bool completesUpload);
+
+    /// <summary>Reads the most content a response allows one append.</summary>
+    /// <param name="response">The response.</param>
+    /// <returns>The limit in bytes, or <see langword="null" /> when the response states none.</returns>
+    long? StatedMaxAppendSize(ResumableUploadExchange response);
 
     /// <summary>
     /// Gives the header fields of the append's empty authentication probe, which curl's handler may send before the content

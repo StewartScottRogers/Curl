@@ -8,7 +8,8 @@ namespace Curl.Extension.ResumableUpload.Transfer;
 /// broken connection, or an append answered 409 (a mismatched offset), retrieves the server's offset and appends from
 /// there, resuming at most a fixed number of times. After a 2xx append stating an offset short of the whole upload, the
 /// rest is appended from it while it advances (ADR-1742). An append or offset retrieval refused for good, or a last
-/// append that leaves the upload short, leaves it incomplete (ADR-1685, ADR-1742).
+/// append that leaves the upload short, leaves it incomplete (ADR-1685, ADR-1742). No append is larger than the <c>max-append-size</c> the server last stated
+/// (ADR-1742).
 /// </summary>
 /// <param name="protocol">What tus or the IETF draft sends at each step.</param>
 /// <param name="session">Sends the requests.</param>
@@ -18,12 +19,19 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
     /// <summary>Uploads <paramref name="body" /> to <paramref name="target" />.</summary>
     /// <param name="target">The transfer's URL.</param>
     /// <param name="body">The whole upload, seekable.</param>
+    /// <param name="options">The <c>OPTIONS</c> response, whose limits hold until a later response states others.</param>
     /// <returns>The last exchange: the append's, or a creation (a redirected one included) or offset retrieval answered with a failure.</returns>
     /// <exception cref="ResumableUploadTransferException">A step failed for good, or <c>-L</c> met a redirect of the append or offset retrieval, which cannot be followed.</exception>
-    public async Task<ResumableUploadExchange> UploadAsync(Uri target, Stream body)
+    public async Task<ResumableUploadExchange> UploadAsync(Uri target, Stream body, ResumableUploadExchange options)
     {
         var creation = await CreateAsync(target, body.Length);
-        return creation.IsSuccess ? await FillAsync(UploadResourceOf(target, creation), body) : creation;
+        if (!creation.IsSuccess)
+        {
+            return creation;
+        }
+
+        var maxAppendSize = protocol.StatedMaxAppendSize(creation) ?? protocol.StatedMaxAppendSize(options);
+        return await FillAsync(UploadResourceOf(target, creation), body, maxAppendSize);
     }
 
     // The creation has no body, only Content-Length: 0: curl's handler sends a request with a body, however empty,
@@ -41,7 +49,7 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
                 CurlExitCode.HttpReturnedError, "The server did not create an upload resource: its creation response had no Location, so no upload bytes were sent.", canResume: false);
 
     // Appends the upload, retrieving the server's offset before each resumption.
-    private async Task<ResumableUploadExchange> FillAsync(Uri upload, Stream body)
+    private async Task<ResumableUploadExchange> FillAsync(Uri upload, Stream body, long? maxAppendSize)
     {
         long offset = 0;
         var last = await ResumeAsync(async resuming =>
@@ -55,32 +63,46 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
                 }
 
                 offset = OffsetIn(retrieval, body.Length);
+                maxAppendSize = protocol.StatedMaxAppendSize(retrieval) ?? maxAppendSize;
             }
 
-            return await AppendAsync(upload, body, offset);
+            return await AppendAsync(upload, body, offset, maxAppendSize);
         }, IsMismatchedOffset);
         return last.Redirect is null
-            ? last with { LeavesUploadIncomplete = !last.IsSuccess || IsShort(last, body.Length) }
+            ? last with { LeavesUploadIncomplete = last.LeavesUploadIncomplete || !last.IsSuccess }
             : throw ResumableUploadTransferException.UnfollowableRedirect(last);
     }
 
     private static bool IsMismatchedOffset(ResumableUploadExchange response) => response.StatusCode == (int)HttpStatusCode.Conflict;
 
-    // A 2xx append may hold less than was sent (EXT-240, ADR-1742): the rest goes from the offset it states, for as
-    // long as that offset advances.
-    private async Task<ResumableUploadExchange> AppendAsync(Uri upload, Stream body, long offset)
+    // Appends the upload from an offset, in pieces of at most maxAppendSize bytes. A 2xx append may also hold less
+    // than was sent (EXT-240, ADR-1742): the next goes from the offset it states, or from the piece's end when it
+    // states none, for as long as that offset advances.
+    private async Task<ResumableUploadExchange> AppendAsync(Uri upload, Stream body, long offset, long? maxAppendSize)
     {
         while (true)
         {
-            var response = await session.SendAsync("PATCH", upload, protocol.AppendHeaders(offset), body, offset, protocol.AppendProbeHeaders(offset));
-            if (!(response.IsSuccess && protocol.TryReadOffset(response, out var held) && held > offset && held < body.Length))
+            var end = EndOfAppend(offset, body.Length, maxAppendSize);
+            var completes = end == body.Length;
+            var response = await session.SendAsync(
+                "PATCH", upload, protocol.AppendHeaders(offset, completes), body, offset, protocol.AppendProbeHeaders(offset), end);
+            var held = protocol.TryReadOffset(response, out var stated) ? stated : end;
+            if (!(response.IsSuccess && HoldsOnlyPart(held, offset, completes, body.Length)))
             {
-                return response;
+                return response with { LeavesUploadIncomplete = response.IsSuccess && (!completes || IsShort(response, body.Length)) };
             }
 
             offset = held;
         }
     }
+
+    private static long EndOfAppend(long offset, long length, long? maxAppendSize) =>
+        maxAppendSize is { } most && most < length - offset ? offset + most : length;
+
+    // Whether the offset advanced and leaves something to append: after an append that did not complete the upload,
+    // even the whole length does, the empty append that completes it.
+    private static bool HoldsOnlyPart(long held, long offset, bool completes, long length) =>
+        held > offset && (completes ? held < length : held <= length);
 
     private bool IsShort(ResumableUploadExchange response, long length) =>
         protocol.SaysUploadIncomplete(response) || (protocol.TryReadOffset(response, out var held) && held < length);
