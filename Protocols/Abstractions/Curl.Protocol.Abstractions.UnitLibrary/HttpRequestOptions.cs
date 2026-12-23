@@ -86,6 +86,13 @@ public sealed record HttpRequestOptions
     public bool HasCookieFiles { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the cookie engine is on, so the request may carry cookies that neither
+    /// <see cref="CookieStrings" /> nor <see cref="Headers" /> shows: a <c>-b</c> cookie file, a <c>-c</c> cookie jar, whose cookies
+    /// earlier responses of the run set, or a cookie <c>CURLOPT_COOKIELIST</c> adds (ADR-1811).
+    /// </summary>
+    public bool MaySendStoredCookies { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether a followed redirect sends the URL it came from as its
     /// <c>Referer</c>, without user information or fragment, as <c>-e "...;auto"</c> asks
     /// curl 8.21.0 to (BL-361 Notes).

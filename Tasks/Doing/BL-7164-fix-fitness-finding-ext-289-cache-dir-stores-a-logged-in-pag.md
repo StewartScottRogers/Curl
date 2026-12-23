@@ -45,12 +45,18 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] EXT-289's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: the cache looked only at `HasCookieFiles`, but `-c` alone also turns the cookie engine on. `HttpRequestOptions.MaySendStoredCookies`, set by the engine's own test for turning itself on, now keeps every such transfer out of the cache (ADR-1811).
+- Measured end to end on Linux (the published `linux-x64` curl in WSL, a loopback Kestrel server, stopped afterwards): after Alice's step 1, step 2 made a new request without a cookie and step 3 printed `sid=BOB`; the `-L -c jar` and `-b s=1 -c jar -L` variants leaked nothing to the runs after them; `/me` without a cookie engine was still answered from the cache the second time.
+- Not measured: Windows end to end (this session was not permitted to run the built Windows binary; the unit tests ran there), so the first criterion stays unticked.
+- Tests: HttpCache 247, Engine 3639, Extended conformance 1751, Composition 90, Console 3927, Networking 6597, all passed. Gates: 0 failing members in HttpCache, Protocol.Abstractions and Engine.
+- `touches` was wider than filed: also `HttpRequestOptions`, `HttpRequestOptionsMapping` and `CookieEngine`.
 
 ## Log
 

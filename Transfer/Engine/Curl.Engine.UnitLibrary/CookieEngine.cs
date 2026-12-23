@@ -294,7 +294,7 @@ internal sealed class CookieEngine
     /// </summary>
     /// <param name="http">The option group's HTTP options.</param>
     /// <returns><see langword="true" /> when the cookie engine is on.</returns>
-    private static bool TurnsTheEngineOn(EasyHttpOptions http) =>
+    internal static bool TurnsTheEngineOn(EasyHttpOptions http) =>
         http.CookieFiles.Count > 0 || http.CookieJar is not null || http.CookieList.Any(item => !IsCookieListCommand(item));
 
     /// <summary>Tells whether a <c>CURLOPT_COOKIELIST</c> item is one of libcurl's commands, in any case, rather than a cookie line.</summary>
