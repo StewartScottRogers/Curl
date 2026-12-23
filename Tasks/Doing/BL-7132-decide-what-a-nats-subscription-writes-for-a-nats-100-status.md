@@ -30,3 +30,4 @@ Read from `NatsSession.IsPassedOver` while doing BL-7120, not measured: a subscr
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 3a70782f.
