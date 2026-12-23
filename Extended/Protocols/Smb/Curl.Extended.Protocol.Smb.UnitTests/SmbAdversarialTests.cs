@@ -152,7 +152,7 @@ public sealed class SmbAdversarialTests
         var connection = new ScriptedConnection(SmbRecordedExchange.Hex("00 00 ff ff"));
         Diagnostics.Arrange("netbios header", "00 00 ff ff");
 
-        SmbReceivedMessage received = await new SmbMessageReader(connection, TimeProvider.System).ReceiveAsync(CancellationToken.None);
+        SmbReceivedMessage received = await new SmbMessageReader(connection).ReceiveAsync(CancellationToken.None);
 
         Diagnostics.Assert("error", "too large NetBIOS frame size 65539", received.ErrorMessage);
         Assert.AreEqual("too large NetBIOS frame size 65539", received.ErrorMessage);
@@ -167,7 +167,7 @@ public sealed class SmbAdversarialTests
         var connection = new ScriptedConnection(message);
         Diagnostics.Arrange("frame", SmbMessageReader.MaxMessageSize);
 
-        SmbReceivedMessage received = await new SmbMessageReader(connection, TimeProvider.System).ReceiveAsync(CancellationToken.None);
+        SmbReceivedMessage received = await new SmbMessageReader(connection).ReceiveAsync(CancellationToken.None);
 
         Diagnostics.Assert("received length", message.Length, received.Bytes?.Length);
         Assert.IsNull(received.ErrorMessage);
@@ -239,7 +239,7 @@ public sealed class SmbAdversarialTests
         var connection = new ScriptedConnection(message);
         Diagnostics.Arrange("byte count", 12);
 
-        SmbReceivedMessage received = await new SmbMessageReader(connection, TimeProvider.System).ReceiveAsync(CancellationToken.None);
+        SmbReceivedMessage received = await new SmbMessageReader(connection).ReceiveAsync(CancellationToken.None);
 
         Diagnostics.Assert("error", "Failure when receiving data from the peer", received.ErrorMessage);
         Assert.AreEqual("Failure when receiving data from the peer", received.ErrorMessage);
@@ -255,7 +255,7 @@ public sealed class SmbAdversarialTests
         var connection = new ScriptedConnection(message);
         Diagnostics.Arrange("word count", 0xff);
 
-        SmbReceivedMessage received = await new SmbMessageReader(connection, TimeProvider.System).ReceiveAsync(CancellationToken.None);
+        SmbReceivedMessage received = await new SmbMessageReader(connection).ReceiveAsync(CancellationToken.None);
 
         Diagnostics.Assert("error", null, received.ErrorMessage);
         Assert.IsNull(received.ErrorMessage);
@@ -405,7 +405,7 @@ public sealed class SmbAdversarialTests
     {
         byte[][] messages = [SmbRecordedExchange.NegotiateResponse, SmbRecordedExchange.SessionSetupAccepted, SmbRecordedExchange.TreeConnectAccepted];
         var connection = new ScriptedConnection([.. messages.SelectMany(message => message.Select(value => new[] { value }))]);
-        var reader = new SmbMessageReader(connection, TimeProvider.System);
+        var reader = new SmbMessageReader(connection);
         Diagnostics.Arrange("reads", "one byte each, three messages");
 
         foreach (byte[] message in messages)
@@ -475,8 +475,7 @@ public sealed class SmbAdversarialTests
 
     private static ScriptedConnection FullDownload() => Download(SmbRecordedExchange.ReadAccepted);
 
-    // A transfer that asks for more replies than scripted would wait on the closed
-    // connection until cancelled; the token turns that hang into a failed test.
+    // The token turns a transfer that hangs into a failed test.
     private static TransferContext Context(Stream output) => new()
     {
         Url = CurlUrl.Parse(SmbRecordedExchange.DownloadUrl),

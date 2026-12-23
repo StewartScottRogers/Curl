@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbMessageReader.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbSessionEstablisher.cs]
+touches: [Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbMessageReader.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbProtocolHandler.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitTests]
 requirement: none
 created: 2026-12-21
 completed:
@@ -39,13 +39,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-249's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-249's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: SmbMessageReader answered a zero-byte read by waiting for cancellation, copying curl 8.21.0 (ADR-0200). It now returns exit 56 (ADR-1744); SmbSessionEstablisher needed no change.
+- Repro on Windows with the built curl.exe: exit 56 in 970 and 1178 ms (9.6 s on the first start of the fresh Debug build). Linux not run; the handler test is platform-neutral.
+- The new handler test was first run after the fix had reached the worktree (the run was queued), so it was not seen failing; the old reader test pinned the wait.
+- Commit: fix(smb): BL-7032.
 
 ## Log
 

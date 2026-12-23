@@ -127,7 +127,7 @@ public sealed partial class SmbFileTransferTests
         Diagnostics.ArrangeContext(context);
 
         TransferResult result = await RunAsync(
-            new SmbFileTransfer(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context),
+            new SmbFileTransfer(connection, new SmbMessageReader(connection), UserId, context),
             connection,
             SmbRecordedExchange.Host,
             DownloadPath());
@@ -157,6 +157,6 @@ public sealed partial class SmbFileTransferTests
             MaxFileSize = maxFileSize,
         };
         Diagnostics.ArrangeContext(context);
-        return new(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context);
+        return new(connection, new SmbMessageReader(connection), UserId, context);
     }
 }

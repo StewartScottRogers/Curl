@@ -90,7 +90,7 @@ public sealed class SmbSessionEstablisherTests
     private SmbSessionEstablisher Establisher(ScriptedConnection connection)
     {
         Diagnostics.ArrangeReplies(connection);
-        return new(connection, new SmbMessageReader(connection, TimeProvider.System), SmbCurlOperatingSystem.Linux);
+        return new(connection, new SmbMessageReader(connection), SmbCurlOperatingSystem.Linux);
     }
 
     private void ActEstablished(ScriptedConnection connection, ushort userId, TransferResult? failure)

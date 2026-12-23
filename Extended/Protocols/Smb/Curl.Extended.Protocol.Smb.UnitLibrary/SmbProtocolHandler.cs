@@ -24,9 +24,8 @@ namespace Curl.Extended.Protocol.Smb;
 /// <see cref="SmbFileTransfer" />'s. A connection write or read that throws an
 /// <see cref="IOException" /> at any step ends the transfer with exit 55 or 56
 /// (<see cref="SmbIoFailures" />). The port
-/// defaults to 445 for both schemes. A server that closes the connection mid-exchange is
-/// waited on until <see cref="ITransferContext.CancellationToken" /> ends the transfer, as
-/// curl waits for <c>-m</c>. Each step is written to
+/// defaults to 445 for both schemes. A server that closes the connection while a reply is
+/// still owed ends the transfer with exit 56 (ADR-1744). Each step is written to
 /// <see cref="ITransferContext.DiagnosticLog" /> under the <c>smb</c> component
 /// (<see cref="SmbTransferLog" />).
 /// </remarks>
@@ -198,7 +197,7 @@ public sealed class SmbProtocolHandler : IProtocolHandler
         }
 
         var transferLog = new SmbTransferLog(context.DiagnosticLog);
-        var reader = new SmbMessageReader(connection, context.TimeProvider, transferLog);
+        var reader = new SmbMessageReader(connection, transferLog);
         var establisher = new SmbSessionEstablisher(connection, reader, operatingSystem, transferLog);
         (ushort userId, TransferResult? failure) = await establisher.EstablishAsync(
             credentials.Password,

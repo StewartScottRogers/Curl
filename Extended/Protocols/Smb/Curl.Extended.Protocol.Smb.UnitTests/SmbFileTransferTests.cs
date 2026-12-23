@@ -161,7 +161,7 @@ public sealed partial class SmbFileTransferTests
         Diagnostics.ArrangeContext(context);
 
         TransferResult result = await RunAsync(
-            new SmbFileTransfer(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context),
+            new SmbFileTransfer(connection, new SmbMessageReader(connection), UserId, context),
             connection,
             SmbRecordedExchange.Host,
             DownloadPath());
@@ -391,7 +391,7 @@ public sealed partial class SmbFileTransferTests
             Progress = progress ?? new RecordingProgress(),
         };
         Diagnostics.ArrangeContext(context);
-        return new(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context);
+        return new(connection, new SmbMessageReader(connection), UserId, context);
     }
 
     private static byte[][] UploadReplies(params byte[][] writes) =>
@@ -407,7 +407,7 @@ public sealed partial class SmbFileTransferTests
     {
         var context = new TransferContext { Url = CurlUrl.Parse(SmbRecordedExchange.DownloadUrl), Output = output ?? new MemoryStream() };
         Diagnostics.ArrangeContext(context);
-        return new(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context);
+        return new(connection, new SmbMessageReader(connection), UserId, context);
     }
 
     // Runs the transfer, writing the host, path and replies before and the result and bytes sent after.
