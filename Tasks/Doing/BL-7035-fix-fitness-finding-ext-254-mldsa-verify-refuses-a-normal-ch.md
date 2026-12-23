@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/MlDsaCertificates/Curl.Extension.MlDsaCertificates.UnitLibrary/MlDsaCertificateCheckHook.cs]
+touches: [Extended/Features/MlDsaCertificates/Curl.Extension.MlDsaCertificates.UnitLibrary, Extended/Features/MlDsaCertificates/Curl.Extension.MlDsaCertificates.UnitTests, Transfer/Networking/Curl.Networking.UnitLibrary/TrustedCertificates.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.TrustedCertificates.cs, Transfer/Networking/Curl.Networking.UnitTests/TrustedCertificatesTests.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -38,13 +38,21 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-254's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-254's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-23 (session lane 2, commit @@H@@, ADR-1782). Reproduced first with the Linux build of before the change, against OpenSSL 3.5.5 `s_server` with
+  an all-ML-DSA chain (leaf and intermediate sent). Cause: the hook looked for an issuer only among the certificates sent. It now looks up a
+  self-issued certificate of that name among those the transfer trusts and verifies the signature with its key.
+- Linux binary after the change: `--cacert root.crt --mldsa-verify` exit 0 (was 60); a wrong `--cacert` 60; no `--cacert` 60; `-k` 60, as before;
+  a chain with the root sent 0, as before.
+- Still refused, by decision: a server that leaves its intermediate out, even when `--cacert` holds it (ADR-1782).
+- On Windows, Schannel fails an ML-DSA handshake with exit 35 before the option is asked; that was not changed or run again.
 
 ## Log
 
