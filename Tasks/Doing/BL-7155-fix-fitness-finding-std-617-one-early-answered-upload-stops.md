@@ -51,12 +51,21 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] STD-617's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- The finding itself no longer reproduced at 7db7d35449: BL-7065 (199f4d33aa) had fixed it. 236 runs of the repro against a mock that
+  answers 405 before the body (RST_STREAM at once, at the first DATA, or never; TLS and h2c; `--data-binary`, `-T`, `-F`) never
+  exited 2; 5 hung with BL-7156's cause.
+- A second way to the same end was found: when one transfer read a frame that failed the whole connection, another's upload got
+  `InvalidOperationException` and the run ended with exit 2 (3 of 10 runs over h2c). Fixed in bd46570f0a: the write fails its own transfer
+  with that error, exit 16, as curl 8.24.0 does.
+- After: 240 early-answer runs, all five results each, exit 0; 120 bad-frame runs, all five results each, exit 16.
+- Not measured: nginx, and Linux. The mock is C# and the changed code is the same on every platform.
 
 ## Log
 

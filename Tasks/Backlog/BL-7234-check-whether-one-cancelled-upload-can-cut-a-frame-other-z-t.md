@@ -1,0 +1,38 @@
+---
+id: BL-7234
+title: Check whether one cancelled upload can cut a frame other -Z transfers then write behind
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7234 — Check whether one cancelled upload can cut a frame other -Z transfers then write behind
+
+## Goal
+
+A transfer cancelled while it writes on a shared HTTP/2 connection cannot make another transfer's bytes land inside its unfinished frame.
+
+## Context
+
+Read in the code by session lane 3 on 2026-12-23 while working on BL-7156, not measured. The transfers of a `-Z` run share one connection
+and one frame lock in `Http2Session.cs`. A write cancelled part way (by `--speed-limit`, for example, or a limit of one transfer) can
+leave a frame cut on the wire. It sets `incoming.IsWriteCancelled`, which stops new streams, the closing GOAWAY and, since BL-7156, the
+RST_STREAM. The writes of the other open streams do not appear to look at it, so their frames would be read as the rest of the cut one.
+
+## Acceptance criteria
+
+- [ ] Notes say, from a test with a scripted peer that stops reading mid-frame, whether another stream's bytes follow the cut frame, and what curl 8.24.0 does with the other transfers.
+- [ ] If they do, the other transfers fail or go on as curl's do, and nothing is written behind the cut frame.
+- [ ] A focused unit test in the library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.
