@@ -349,6 +349,16 @@ Built curl: `Hosts/Curl/Curl.Console` Debug at 46cb3acc6e, run with `dotnet run 
 - STD-570 h2 rows PASS: same `head.txt` and `%{size_header}` as ref for 0x01, 0x7F and outer spaces (40), a 204 with `content-length: 0` (24), `content-length` in a 103 (92, 13) and trailers (60). h3 rows are recorded below.
 - STD-571 acceptance check PASS, value STILL DIFFERS on download. Upload (`--data-binary` 1.2 MB, window never opened): both `130920 131072`. Download (`--limit-rate 1K`, 300,000 bytes in 16,384-byte DATA frames, `-m 3`): curl 8.24.0 message and `%{size_download}` 8192 with 8192 bytes written; built message and counter 16384 with 4096 bytes written (same twice).
 
+### Linux method
+
+Built curl: `dotnet publish Hosts/Curl/Curl.Console -p:PublishAot=false -o <temp>` (Release), run with `dotnet curl.dll` in a `mcr.microsoft.com/dotnet/sdk:10.0` container that also ran the mocks and `openssl s_server` (OpenSSL 3.0.13). Reference: `curlimages/curl:8.24.0` sharing that container's network. PKI as the findings describe (root, intermediate, `localhost` leaf, client certificate).
+
+### STD-518, STD-530, STD-593
+
+- STD-518 PASS (Linux). `openssl s_server -Verify 5 -verify_return_error -CAfile root.pem -cert leaf.pem -cert_chain int.pem -key leaf.key -www`; `--cacert root.pem --capath capathint --cert cli.crt --key cli.key`, with and without `-v`: `[200 0]`, ref = built.
+- STD-530 PASS. TLS 1.2 and 1.3 server that sends a response head, then 5 or 50,000 body bytes, then a fatal `bad record mac` alert (s_server behind a relay that injects a bad record): `-q -sS -k -w "[%{size_download}]"` gives `12345[5]` and `[50000]` (50,000 bytes written), exit 56, on Windows (built, Schannel text) and Linux without `-v` (and with `--trace-ascii`).
+- STD-593 acceptance check PASS for the client-certificate rows; a NEW difference beside them. Stand-in: `openssl s_server -www -tls1_2` and `GET /renegcert` / `/reneg` in place of Apache 2.4.71 (not on this computer). With `--cert cli.pem --key cli.key`, with `--cacert` and with `-k`: both `[200 0]`. With `-v` and no certificate: both `[200 0]`. Without `-v` and without `--cert` (the `SslStream` path), with `--cacert` or `-k`: curl 8.24.0 `[200 0]`, built `[000 56]` `OpenSSL SSL_read: ... unexpected record` at once. NOT CHECKED: a server that requires the certificate (Apache's `SSLVerifyClient require`) with none given.
+
 ## Log
 
 - 2026-12-23: Created.
