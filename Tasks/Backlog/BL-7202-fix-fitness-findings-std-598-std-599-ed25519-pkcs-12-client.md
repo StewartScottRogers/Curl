@@ -56,6 +56,8 @@ The findings, verbatim:
 
 ## Notes
 
+- 2026-12-24, session lane 4: STD-598 is fixed by BL-7257 (`bbb47937e7`, ADR-1891), with tests in `Pkcs12HandBuiltKeyTests`. Measured on Linux with TLS 1.2 and 1.3: Ed25519 and Ed448 PKCS#12 files give exit 0, as curl 8.24.0 does. STD-599 is still open.
+
 ## Log
 
 - 2026-12-23: Created.

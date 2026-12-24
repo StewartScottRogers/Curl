@@ -1,0 +1,33 @@
+---
+id: BL-7308
+title: Refuse a client certificate LibreSSL has no type for when the Windows build dials HTTP/3
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
+requirement: none
+created: 2026-12-24
+completed:
+---
+# BL-7308 — Refuse a client certificate LibreSSL has no type for when the Windows build dials HTTP/3
+
+## Goal
+
+With `--http3` on the build that matches the Windows curl, a `--cert` that is not RSA, RSASSA-PSS or EC is refused, as the official Windows build of curl refuses it.
+
+## Context
+
+Measured by session lane 4 on 2026-12-24 with the official Windows curl 8.24.0 (LibreSSL), `--http3-only -v`, beside BL-7259 (ADR-1892). An Ed25519 certificate with its own key gives exit 58 and the line `could not load PEM client certificate from ed25519.pem, LibreSSL error error:14FFF0F7:SSL routines:(UNKNOWN)SSL_internal:unknown certificate type, (no key found, wrong passphrase, or wrong file format?)`. Ed448, ML-DSA-44 and DSA certificates give exit 58 too; their text was not read. By reading the code, Curl's `QuicDialer` loads such a certificate; that was not run.
+
+## Acceptance criteria
+
+- [ ] Unit tests pin exit 58 and the measured text for an Ed25519, Ed448, ML-DSA and DSA certificate.
+- [ ] The OpenSSL build still loads them.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-24: Created.
