@@ -35,7 +35,8 @@ A new rule goes here, not only into the notes of the computer it was given on.
 ## Telling Stewart
 - Dates and times in Arizona time (UTC-7 all year).
 - A status report has a small ASCII panel with the progress, and the board is published again before it (`Publish-LaneBoard.ps1`).
-- Push every task move at once and publish the board whenever a lane starts, changes task or stops: Stewart watches that page.
+- Push every task move at once and publish the board whenever a lane starts, changes task or step, or stops: Stewart manages the work from
+  that page, so it must always be accurate. While lanes run, the coordinator keeps `Publish-LaneBoard.ps1 -EveryMinutes 4` going in the background.
 
 ## Product
 - Match curl's behaviour, never its speed, memory use or size.

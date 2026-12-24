@@ -13,6 +13,20 @@ function Read-SessionLaneState {
     return [pscustomobject]@{ shift = $read.shift; lanes = @($read.lanes) }
 }
 
+# Runs one read, change and publish of the lanes' state while no other lane on this computer does the same, so that two lanes
+# reporting at once never undo each other's update. A caller that already holds the lock may take it again.
+function Invoke-WithLaneStateLock {
+    param([scriptblock]$Script)
+    $lock = New-Object Threading.Mutex $false, 'Local\CurlLaneBoard'
+    $held = $false
+    try {
+        try { $held = $lock.WaitOne(120000) } catch [Threading.AbandonedMutexException] { $held = $true }
+        if (-not $held) { throw 'Another lane has held the board for two minutes.' }
+        & $Script
+    }
+    finally { if ($held) { $lock.ReleaseMutex() }; $lock.Dispose() }
+}
+
 function Write-SessionLaneState {
     param($Session)
     $json = [ordered]@{ shift = $Session.shift; lanes = @($Session.lanes) } | ConvertTo-Json -Depth 6

@@ -4,6 +4,7 @@ param([Parameter(Mandatory)][int]$Lane, [string]$Task, [string]$Title, [string]$
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'SessionLanePaths.ps1')
 . (Join-Path $PSScriptRoot 'SessionLaneState.ps1')
+Invoke-WithLaneStateLock {
 $session = Read-SessionLaneState
 $now = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
 $entry = $session.lanes | Where-Object { $_.lane -eq $Lane }
@@ -27,3 +28,4 @@ if ($Why) { $entry.modelWhy = $Why }
 $entry.phase = $Phase; $entry.step = $Step
 Write-SessionLaneState $session
 & (Join-Path $PSScriptRoot 'Publish-LaneBoard.ps1')
+}

@@ -20,6 +20,13 @@ Read first: `DarkFactory/LaneRules.md` (the rules; where it says a lane never pu
 5. No Python, no new packages, no threshold changes. Never touch `Audit/`, `Gap/`, `.github/workflows/ci.yml`,
    `.claude/settings.json`, `task-board.ps1`, `RunClaude.cmd` or `hrdrClaudeNative.cmd`.
 
+## Tell the board
+Stewart manages the lanes from the board page, so it must show what you are doing now.
+- At every change of task or step run `pwsh -NoProfile -File <your worktree>/DarkFactory/SessionLanes/Set-LaneStatus.ps1 -Lane <n> -Task BL-<n> -Step "<step>"`.
+  Say the step in a few plain words: `reproducing`, `writing the fix`, `building`, `testing Http and Console`, `quality gates`, `pushing`,
+  `stopped: <why>`. Never leave `-Step` out: that empties it.
+- Push every task move (claimed, back to `Backlog`, blocked, filed) at once, before other work.
+
 ## Resources (the PC is shared; too many builds at once froze it on 2026-12-22)
 - Run every heavy command (`dotnet build`, `test`, `format`, `run`, and `Measure-CodeQuality.ps1`) through the limiter:
   `pwsh -NoProfile -File <your worktree>/DarkFactory/SessionLanes/Invoke-HeavyCommand.ps1 -Dir <your worktree> -Command "<PowerShell command line>"`.
