@@ -18,7 +18,7 @@ On the OpenSSL build a client key whose RSASSA-PSS parameters set a minimum salt
 
 ## Context
 
-Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), with TLS 1.2 and 1.3. It gives exit 35, `TLS connect error: error:1C8000AC:Provider routines::pss saltlen too small`. Only read, not run: `HandBuiltPrivateKeyReader` takes the hash of the parameters and not the salt length, so Curl is expected to sign.
+Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), with TLS 1.2 and 1.3. It gives exit 35, `TLS connect error: error:1C8000AC:Provider routines::pss saltlen too small`. Curl on Linux, measured the same day, signs and the server refuses it: exit 35 (TLS 1.2) and 56 (TLS 1.3), `tlsv1 alert internal error`. `HandBuiltPrivateKeyReader` takes the hash of the parameters and not the salt length.
 
 ## Acceptance criteria
 

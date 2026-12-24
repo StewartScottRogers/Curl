@@ -18,7 +18,7 @@ On the OpenSSL build a client key of another type than its certificate gives exi
 
 ## Context
 
-Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), with TLS 1.2 and 1.3. An `id-RSASSA-PSS` key with an `rsaEncryption` certificate gives exit 58, `Private key does not match the certificate public key`; another PSS key than the certificate's gives exit 43, `unable to set private key file`. Only read, not run: Curl gives 43 for the first. Other pairs of types (EC with RSA) were not measured.
+Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), with TLS 1.2 and 1.3. An `id-RSASSA-PSS` key with an `rsaEncryption` certificate gives exit 58, `Private key does not match the certificate public key`; another PSS key than the certificate's gives exit 43, `unable to set private key file`. Curl on Linux, measured the same day, gives 43 for both. Other pairs of types (EC with RSA) were not measured.
 
 ## Acceptance criteria
 

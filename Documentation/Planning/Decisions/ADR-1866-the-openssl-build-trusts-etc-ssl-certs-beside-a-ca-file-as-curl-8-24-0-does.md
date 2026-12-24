@@ -37,5 +37,5 @@ With `--cacert --crlfile`, curl also uses the directory's `<hash>.r0` lists. Deb
 ## Consequences
 
 - On Linux `--cacert` no longer limits trust to that file. `--cacert <file> --capath <empty directory>` does, as with curl.
-- The exit codes above are curl's. Curl was checked by unit tests with a directory standing in for `/etc/ssl/certs`; its built executable was not
-  yet compared with curl.
+- Curl's own Linux build was compared with this table over TCP and HTTP/3 (not the proxy row) and gives the same exit codes, those with `--crlfile` too.
+- `--capath` without a CA file still trusts the system store's directory beside it, where curl trusts only the bundle file and the directory given (BL-7263).

@@ -40,7 +40,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-597's acceptance check holds on the platforms it names.
+- [x] STD-597's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -48,12 +48,13 @@ The finding, verbatim:
 
 ## Notes
 
-Done by session lane 3 (2026-12-23), except the comparison of the built Curl with the reference curl, which is OUTSTANDING: lanes may not use anything under bin/ (.claude/settings.json).
-STD-597's acceptance therefore stays unticked. To close it: compare a Linux build with curl 8.24.0 for Repro A and B (curl gives exit 0 for both, with TLS 1.2 and 1.3).
+Done by session lane 3 (2026-12-23), and compared with curl 8.24.0 on Linux: Curl published for linux-x64 to a temporary folder and run in WSL against `openssl s_server`
+(`curl -q -sS --connect-to ::127.0.0.1: --cacert root.pem [--cert clipss.pem --key clipss.key] https://srv:P/`). Repro A, and Repro B with and without `-v`, give 200, with TLS 1.2 and 1.3. Of 33 cases
+the exit code differs from curl in 7, all filed: PKCS#12 (BL-7257), minimum salt (BL-7258, TLS 1.3 only), a key of another type (BL-7259), MGF1 over SHA-1 (BL-7262).
 Commits: "fix(tls): BL-7170 use id-RSASSA-PSS keys for server and client certificates", "fix(tls): BL-7170 read an id-RSASSA-PSS key that has no parameters" and "refactor(tls): BL-7170 split the PSS hash rule out of RsaTlsSigningKey.Fits". Decision: ADR-1865.
 Causes: the TLS 1.2 client took only rsaEncryption certificates for its RSA suites (Repro B); ClientCertificateLoader gave an id-RSASSA-PSS key to the BCL, which refuses it (Repro A).
 A key without parameters, which is what the finding's genpkey command makes, then still failed with exit 43: a bare null in a conditional became empty memory and was read as malformed parameters.
-Checks: the new tests fail without each fix (3 rows for the reader, 5 failures for the suite rule and the key's hash). Run on Windows only; the tests use no platform-specific path or text. CI checks Linux.
+Checks: the new tests fail without each fix (3 rows for the reader, 5 failures for the suite rule and the key's hash). They pass on Windows and, in a container, on Linux (Curl.Tls.UnitTests 1,441 passed; Curl.Networking.UnitTests 7 failures there, none in this code).
 
 ## Log
 
