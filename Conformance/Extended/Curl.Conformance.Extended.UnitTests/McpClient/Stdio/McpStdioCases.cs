@@ -3,6 +3,7 @@ using System.Text.Json;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.McpClient;
 using Curl.Conformance.Extended.McpClient.Stdio;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 using static Curl.Conformance.Extended.UnitTests.McpClient.McpClientRun;
 
@@ -151,7 +152,7 @@ public sealed class McpStdioCases
         new(new McpReferenceToolServer([Echo]), behaviour);
 
     private static Task<CurlRunResult> RunStdioAsync(McpStdioReferenceProcessStarter starter, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [], ["-sS", "-m", "30", .. arguments], starter);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [], ["-sS", .. arguments], starter);
 
     private static string[] Methods(McpStdioReferenceProcess server) =>
         [.. Encoding.UTF8.GetString(server.StandardInputBytes).Split('\n', StringSplitOptions.RemoveEmptyEntries)

@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.SignalR;
 using Curl.Conformance.Extended.SocketIo;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 using static Curl.Conformance.Extended.UnitTests.SocketIo.SocketIoRun;
 
@@ -194,8 +195,8 @@ public sealed class SocketIoEngineIoCases
         SocketIoReferenceServer server = Connected(SocketIoStep.Packet("""42["secure"]"""), SocketIoStep.Packet("41"));
         using System.Security.Cryptography.X509Certificates.X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
-            InProcessCurl.RunAsync, [ReferenceRoute.Tls(Port, server, certificate)], ["-sS", "-k", "-m", "30", "socketios://localhost:5000/"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(
+            InProcessCurl.RunAsync, [ReferenceRoute.Tls(Port, server, certificate)], ["-sS", "-k", "socketios://localhost:5000/"]);
 
         Assert.AreEqual(0, result.ExitCode, Text(result.StandardError));
         Assert.AreEqual("[\"secure\"]\n", Text(result.StandardOutput));

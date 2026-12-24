@@ -1,5 +1,6 @@
 using System.Text;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.CurlSurface.Discovery;
@@ -52,7 +53,7 @@ internal static class DiscoveryCaseRun
 
     /// <summary>Runs curl with <paramref name="arguments" /> in <paramref name="environment" />; no server is reachable.</summary>
     internal static Task<CurlRunResult> RunAsync(IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(CurlRunner, [], arguments, environment);
+        UnmovingClockRun.RunAsync(CurlRunner, [], arguments, environment);
 
     /// <summary>The run's standard output as text.</summary>
     internal static string OutputOf(CurlRunResult result) => Encoding.UTF8.GetString(result.StandardOutput);

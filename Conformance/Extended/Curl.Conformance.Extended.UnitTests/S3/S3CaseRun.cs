@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.S3;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.S3;
@@ -25,10 +26,10 @@ internal static class S3CaseRun
     }
 
     internal static Task<CurlRunResult> RunAsync(IReferenceServer endpoint, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string>? environment = null) =>
-        ExtendedConformanceHarness.RunAsync(
+        UnmovingClockRun.RunAsync(
             InProcessCurl.RunAsync,
             [ReferenceRoute.Tls(443, endpoint, Certificate), ReferenceRoute.Tcp(CustomEndpointPort, endpoint)],
-            ["-sS", "-k", "-m", "60", .. arguments],
+            ["-sS", "-k", .. arguments],
             environment);
 
     internal static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);

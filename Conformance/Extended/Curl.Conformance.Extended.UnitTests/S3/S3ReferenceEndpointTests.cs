@@ -1,5 +1,7 @@
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.S3;
+using Curl.Conformance.Extended.UnitTests.Harness;
+using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.S3;
 
@@ -54,10 +56,13 @@ public sealed class S3ReferenceEndpointTests
     [TestMethod]
     public async Task ServeAsync_CurlClosingBeforeTheRequestEnds_Throws()
     {
-        S3ReferenceEndpoint endpoint = S3CaseRun.EndpointWithBucket("data");
+        FirstByteReportingServer endpoint = new(S3CaseRun.EndpointWithBucket("data"));
 
-        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
-            S3CaseRun.RunAsync(endpoint, ["-m", "1", "gopher://localhost:9000/1data"]));
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => TimerJumpingRun.RunAsync(
+            InProcessCurl.RunAsync,
+            ReferenceRoute.Tcp(S3CaseRun.CustomEndpointPort, endpoint),
+            ["-sS", "-m", "1", "gopher://localhost:9000/1data"],
+            () => endpoint.HasFirstByte));
     }
 
     [TestMethod]

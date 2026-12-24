@@ -34,6 +34,26 @@ So a server that takes only the hybrid group works with curl and not with Curl, 
 
 ## Notes
 
+Measured on 2026-12-24, curl 8.24.0's official Windows build (LibreSSL 4.4.1), `--http3-only`, against a loopback UDP reader that decrypts the
+Initials; the built Curl was run against the same reader afterwards and sent the same two extensions in every row:
+
+| `--curves` | supported_groups | key_share |
+| --- | --- | --- |
+| none | 11ec 001d 0017 0018 0019 | 11ec (1216 bytes), 001d (32) |
+| `X25519MLKEM768` | 11ec | 11ec |
+| `X25519` | 001d | 001d |
+| `X25519:X25519MLKEM768` | 001d 11ec | 001d, 11ec |
+| `P-256:P-384:X25519` | 0017 0018 001d | 0017, 0018 |
+| `X25519:X25519` | 001d 001d | 001d, 001d |
+| `secp521r1` | 0019 | 0019 |
+| `x25519`, `P-256,X25519`, `X448`, `?bogus` | exit 59, same message | |
+
+- curl splits the 1464-byte default hello over two 1200-byte Initials, as Curl does; curl shuffles its CRYPTO frames and Curl does not.
+- Live: nginx 1.31.11 (OpenSSL 3.5.10) with `ssl_ecdh_curve X25519MLKEM768`: curl and Curl both exit 0 on that group. The same for servers
+  taking only X25519 or P-384.
+- No new cryptography: `X25519MlKem768KeyShare` was there. New tests pin it with the ACVP ML-KEM-768 and RFC 7748 vectors; shares of the wrong
+  length were already refused by tests.
+- `--curves` over HTTP/3 on Windows is now read as LibreSSL reads it (ADR-1923). The names left out: BL-7328.
 ## Log
 
 - 2026-12-24: Created.

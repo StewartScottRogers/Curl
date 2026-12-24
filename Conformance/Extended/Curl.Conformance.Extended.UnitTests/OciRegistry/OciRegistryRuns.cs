@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.OciRegistry;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.OciRegistry;
@@ -20,7 +21,7 @@ internal static class OciRegistryRuns
     private static readonly X509Certificate2 Certificate = ReferenceCertificate.CreateSelfSigned("registry.example");
 
     public static Task<CurlRunResult> RunAsync(OciReferenceRegistry registry, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(
+        UnmovingClockRun.RunAsync(
             Curl,
             [ReferenceRoute.Tls(443, registry, Certificate), ReferenceRoute.Tls(8443, registry, Certificate), ReferenceRoute.Tls(9443, registry, Certificate)],
             ["-sS", "-k", .. arguments]);

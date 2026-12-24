@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using Curl.Conformance.Extended.Amqp1;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Amqp1.Amqp1ProtocolHeaderCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Amqp1;
@@ -12,7 +13,7 @@ public sealed class Amqp1SessionLinkCases
     private const ulong Accepted = 0x24;
 
     internal static Task<CurlRunResult> RunAsync(Amqp1ReferenceContainer container, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "-m", "10", "amqp1://localhost/queue", .. arguments]);
+        UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "amqp1://localhost/queue", .. arguments]);
 
     /// <summary>The AMQP frames (type 0) among the bytes curl sent, each whole, with its eight-byte header.</summary>
     internal static List<byte[]> ClientAmqpFrames(byte[] clientBytes)

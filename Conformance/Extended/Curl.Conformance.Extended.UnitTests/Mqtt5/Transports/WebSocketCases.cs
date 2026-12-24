@@ -3,6 +3,7 @@ using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
 using Curl.Conformance.Extended.Mqtt5.PublishSubscribe;
 using Curl.Conformance.Extended.Mqtt5.Transports;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5.Transports;
@@ -274,7 +275,7 @@ public sealed class WebSocketCases
 
     private static async Task<(CurlRunResult Result, Mqtt5WebSocketReferenceServer Server)> RunAsync(Mqtt5WebSocketReferenceServer server, params string[] extra)
     {
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-m", "10", "mqtt5+ws://localhost/t", .. extra]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, server)], ["-sS", "mqtt5+ws://localhost/t", .. extra]);
         return (result, server);
     }
 

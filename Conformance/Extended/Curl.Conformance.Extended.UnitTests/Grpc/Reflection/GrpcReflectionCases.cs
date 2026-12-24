@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Grpc.Reflection;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 using static Curl.Conformance.Extended.UnitTests.Grpc.Reflection.ReflectionDescriptors;
 
@@ -129,10 +130,10 @@ public sealed class GrpcReflectionCases
     private static async Task<(CurlRunResult Result, GrpcReferenceServer Server)> CallAsync(IGrpcReferenceService reflection)
     {
         GrpcReferenceServer server = new(reflection, new GrpcScriptedService(MethodPath, GrpcReferenceReply.Ok([0x0A, 0x02, (byte)'h', (byte)'i'])));
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+        CurlRunResult result = await UnmovingClockRun.RunAsync(
             CurlRunner,
             [ReferenceRoute.Tcp(Port, server)],
-            ["-sS", "-m", "10", "-d", """{"name":"x"}""", $"grpc://localhost:{Port}{MethodPath}"]);
+            ["-sS", "-d", """{"name":"x"}""", $"grpc://localhost:{Port}{MethodPath}"]);
         return (result, server);
     }
 

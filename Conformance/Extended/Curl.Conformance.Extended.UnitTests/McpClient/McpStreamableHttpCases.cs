@@ -1,5 +1,6 @@
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.McpClient;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.McpClient.McpClientRun;
 
 namespace Curl.Conformance.Extended.UnitTests.McpClient;
@@ -91,10 +92,10 @@ public sealed class McpStreamableHttpCases
         McpStreamableHttpReferenceServer server = new(new McpReferenceToolServer([Echo]));
         using var certificate = ReferenceCertificate.CreateSelfSigned("localhost");
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+        CurlRunResult result = await UnmovingClockRun.RunAsync(
             Curl.Console.InProcessCurl.RunAsync,
             [ReferenceRoute.Tls(8443, server, certificate)],
-            ["-sS", "-k", "-m", "30", "mcps://localhost:8443/mcp"]);
+            ["-sS", "-k", "mcps://localhost:8443/mcp"]);
 
         Assert.AreEqual(0, result.ExitCode, Text(result.StandardError));
         Assert.AreEqual("echo\tEchoes its text\n", Text(result.StandardOutput));
