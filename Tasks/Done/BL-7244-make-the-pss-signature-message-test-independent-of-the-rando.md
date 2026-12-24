@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/OpenSslSignatureFailureTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSignatureFailure.cs, Security/Cryptography/Curl.Cryptography.UnitLibrary/RsaPssVerification.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7244 — Make the PSS signature message test independent of the random keys it draws
 
@@ -27,7 +27,7 @@ A red run of this test stops the shift-end merge.
 
 - [x] The test cannot end with another message, by using fixed keys or by waiting for the two messages it names.
 - [x] The product code is unchanged, or a focused test shows why it had to change.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -44,3 +44,4 @@ A red run of this test stops the shift-end merge.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5ac6913d 6a71a52d efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51464245337 passed
