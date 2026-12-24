@@ -1,0 +1,35 @@
+---
+id: BL-7320
+title: End a -Z run with exit 2 when an extension option value is refused
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Hosts/Curl]
+requirement: none
+created: 2026-12-24
+completed:
+---
+# BL-7320 — End a -Z run with exit 2 when an extension option value is refused
+
+## Goal
+
+A `-Z` run whose extension options are refused ends with exit 2, as the same run without `-Z` does.
+
+## Context
+
+Found in BL-7254. Measured on 2026-12-24 on Windows with the built curl and a `--wireguard` file whose `PrivateKey` is not 32 bytes of base64: `curl --wireguard bad.conf <url> <url>` ends with exit 2, and the same command with `-Z` writes the same two error lines but ends with exit 0. A script takes the refused run for a success.
+
+Only read, not proven: `CurlCommandRunner.TransferAllAsync` returns `FailedInit` for an `ExtensionOptionConflictException`, but `EndParallelRunAsync` returns `run.ExitCode`, which knows only the transfers' results, and none was started. Two extension options that claim one connection throw the same exception, so they should end the same way. Other run-ending codes that no transfer reports, such as a malformed URL glob under `-Z`, take the same path: check them against curl before changing what they return.
+
+## Acceptance criteria
+
+- [ ] A `-Z` run with a refused extension option value ends with exit 2 and the same error lines as without `-Z`, pinned by a unit test in `Curl.Console.UnitTests`.
+- [ ] A `-Z` run with two extension options that claim one connection ends with exit 2, pinned by a unit test.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-24: Created.
