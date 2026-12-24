@@ -144,11 +144,12 @@ public sealed class QuicDialer
     private bool TrustsCaCertificateDirectoryAlone =>
         _matchesSchannelBuild && _options is { CaCertificateDirectory: not null, HasCaCertificates: false, UsesNativeCaStore: false };
 
-    // --ca-native beside --cacert or --capath adds the roots given to the Windows stores (measured with curl 8.24.0, ADR-1867).
+    // --ca-native beside --cacert or --capath adds the roots given to the Windows stores (measured with curl 8.24.0, ADR-1867), and
+    // --crlfile holds a chain those stores trust to its lists though no root is given (ADR-1897).
     private bool TrustsOwnRootsBesideTheWindowsStores =>
         _matchesSchannelBuild
-        && GivesACaFileOrDirectory
-        && _options is { UsesNativeCaStore: true, Insecure: false, CaCertificateBlob: null };
+        && _options is { Insecure: false, CaCertificateBlob: null }
+        && (GivesACaFileOrDirectory ? _options.UsesNativeCaStore : _options.CertificateRevocationListFile is not null);
 
     private bool GivesACaFileOrDirectory => _options.CaCertificateFile is not null || _options.CaCertificateDirectory is not null;
 

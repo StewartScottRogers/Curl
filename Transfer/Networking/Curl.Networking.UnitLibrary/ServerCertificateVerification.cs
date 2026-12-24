@@ -163,7 +163,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// <summary>
     /// Gets whether the <c>--cacert</c> and <c>--capath</c> roots are trusted beside the Windows stores: a QUIC connect of curl's
     /// Windows build with <c>--ca-native</c>, judged as the OpenSSL build judges but for the revocation check the Windows stores
-    /// have elsewhere (measured with curl 8.24.0, ADR-1867).
+    /// have elsewhere (measured with curl 8.24.0, ADR-1867). So is a connect with <c>--crlfile</c> and no root given, which adds none:
+    /// the lists apply to a chain the Windows stores trust (ADR-1897).
     /// </summary>
     internal bool TrustsOwnRootsBesideTheWindowsStores { get; init; }
 
