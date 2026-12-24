@@ -29,3 +29,4 @@ Found while doing BL-7200 (ADR-1832); read in the source, not measured. The hook
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 506f06e8.
