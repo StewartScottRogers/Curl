@@ -32,3 +32,4 @@ Only the two-URL, `--parallel-max 1` case was measured. Code: `CurlCommandRunner
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: b7c33d0b 39a9cb7f.
