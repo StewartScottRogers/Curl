@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7298 — Start the next QUIC address beside a silent one after 200 ms
 
@@ -36,3 +36,4 @@ Measured by BL-7280 on 2026-12-23 with curl 8.24.0 on Windows: `--http3-only --c
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 2c280256 cf3f096f c271975f.
+- 2026-12-24: Doing -> Done. CI run 51599527028 passed
