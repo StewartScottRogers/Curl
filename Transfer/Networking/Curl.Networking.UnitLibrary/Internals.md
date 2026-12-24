@@ -155,7 +155,7 @@ build the platform usually runs, the Schannel build on Windows and the OpenSSL b
 elsewhere; its internal constructor names the build so tests pin both on any platform.
 The builds differ in message text, in which `--cacert` files are exit 77, and in `--capath`
 (`TlsClientOptions.CaCertificateDirectory`): the OpenSSL build trusts the certificates of its `<subject hash>.<n>` files, as OpenSSL's hashed directory lookup reads them (`OpenSslSubjectNameHash`, ADR-0836, CGR-111), beside `--cacert` or else beside its built-in bundle
-file and never the system store (`DefaultCaBundleFile`, ADR-1869), the
+file and never the system store (`DefaultCaBundleFile`, ADR-1869), and of a directory only the names that file or an earlier directory does not hold (`OpenSslCaFile.FollowedBy`, ADR-1917), the
 Schannel build ignores it and reports its one warning, unwrapped, in `SslStreamTlsProvider.Warnings`
 for the console to print wrapped at the terminal width (two lines at curl's default 79 columns).
 The OpenSSL build also reads `X509 CERTIFICATE` and `TRUSTED CERTIFICATE` blocks of a `--cacert` file and of `--capath` hashed files (`OpenSslCaFile`, ADR-1351, ADR-1363, ADR-1380), trust settings from a `--cacert` file's `TRUSTED CERTIFICATE` blocks only and from any of a `--capath` file's certificate blocks:

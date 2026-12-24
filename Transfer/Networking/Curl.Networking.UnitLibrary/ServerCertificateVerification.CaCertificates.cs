@@ -117,9 +117,11 @@ internal sealed partial class ServerCertificateVerification
             : File.ReadAllText(path);
 
     // The OpenSSL build reads a --capath file's certificate blocks and the settings following any
-    // of them (BL-5917, BL-5927), an earlier directory's or file's copy winning.
+    // of them (BL-5917, BL-5927), and in a later directory only the names no earlier one holds (ADR-1917).
     private OpenSslCaFile ReadCaCertificateDirectory() =>
-        OpenSslCaFile.Of(CaCertificateDirectories().SelectMany(ReadHashedDirectory));
+        CaCertificateDirectories()
+            .Select(directory => OpenSslCaFile.Of(ReadHashedDirectory(directory)))
+            .Aggregate(OpenSslCaFile.Of([]), (earlier, later) => earlier.FollowedBy(later));
 
     private string[] CaCertificateDirectories() =>
         matchesSchannelBuild
