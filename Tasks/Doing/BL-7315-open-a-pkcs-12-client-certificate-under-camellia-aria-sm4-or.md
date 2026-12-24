@@ -31,11 +31,17 @@ The LibreSSL curl on Windows refuses ARIA with exit 58, `unsupported cipher`, so
 
 ## Acceptance criteria
 
-- [ ] Unit tests load a file under each cipher of the first row as the OpenSSL build, for an RSA key and an RSASSA-PSS key, with curl's result re-measured first.
-- [ ] A wrong passphrase still ends with exit 58 and the `mac verify failure` text.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests load a file under each cipher of the first row as the OpenSSL build, for an RSA key and an RSASSA-PSS key, with curl's result re-measured first.
+- [x] A wrong passphrase still ends with exit 58 and the `mac verify failure` text.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: the base class library's PKCS#12 loader has only AES in CBC mode and triple DES. Fixed in the commit `fix(tls): BL-7315`, ADR-1915. SM4 is new in `Curl.Cryptography`, pinned with the examples of its standard; the modes are pinned with NIST SP 800-38A.
+- Measured with curl 8.24.0 on OpenSSL 3.5.10 and 4.1.1 with 70 files: every cipher `openssl pkcs12 -export` writes, for RSA, and one of each family for RSASSA-PSS, EC and Ed25519 keys. Before, Curl refused 66 of them; now it uses all 70, and refuses all 70 with a wrong passphrase in curl's words.
+- Not matched, exit 58 in both: the `-v` reason for a file without a MAC and with a wrong passphrase under some ciphers, and for files patched by hand to name GCM, CCM or an unknown PRF (ADR-1915).
+- Windows: Cryptography 1614 passed, Networking 7415, Engine 3717, Console Tls and certificate tests 230. Linux: Cryptography 1610, Engine 3707, Networking 7371 with the 7 failures that BL-7308 names. Every member changed is inside the gates.
+- Follow-up: BL-7331, `--key` files under the same ciphers.
 
 ## Log
 
