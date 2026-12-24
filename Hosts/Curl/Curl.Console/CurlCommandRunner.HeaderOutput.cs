@@ -173,6 +173,25 @@ internal sealed partial class CurlCommandRunner
 
         // A -D name holding an argument byte that is not valid UTF-8 opens under its raw bytes off
         // Windows, as curl 8.18.0's fopen does (CGR-016, BL-3868).
+        if (await OpenHeaderContentAsync(headerFile, writeMode).ConfigureAwait(false) is { } content)
+        {
+            return (content, null);
+        }
+
+        Running.HeaderFileCouldNotBeOpened = true;
+        return (null, await ReportCannotOpenHeaderFileAsync(options, headerFile).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Opens the <c>-D</c> file in <paramref name="writeMode" />, and for appending when it cannot be opened
+    /// truncated, as a hidden file on Windows cannot: curl 8.24.0 ignores a truncation that fails and adds the
+    /// headers after what the file holds (measured 2026-12-23, BL-7175).
+    /// </summary>
+    /// <param name="headerFile">The <c>-D</c> file name.</param>
+    /// <param name="writeMode">Whether the open truncates the file or appends to it.</param>
+    /// <returns>The open file, or <see langword="null" /> when it cannot be opened at all.</returns>
+    private async Task<Stream?> OpenHeaderContentAsync(string headerFile, FileWriteMode writeMode)
+    {
         FileOpenResult opened = await RawByteFileName
             .OpenForWriteAsync(
                 fileSystem,
@@ -182,14 +201,9 @@ internal sealed partial class CurlCommandRunner
                 OutputPaths.OpenUnderRawBytes,
                 CancellationToken.None)
             .ConfigureAwait(false);
-
-        if (opened.Content is { } content)
-        {
-            return (content, null);
-        }
-
-        Running.HeaderFileCouldNotBeOpened = true;
-        return (null, await ReportCannotOpenHeaderFileAsync(options, headerFile).ConfigureAwait(false));
+        return opened.Content is null && writeMode == FileWriteMode.Truncate
+            ? await OpenHeaderContentAsync(headerFile, FileWriteMode.Append).ConfigureAwait(false)
+            : opened.Content;
     }
 
     /// <summary>

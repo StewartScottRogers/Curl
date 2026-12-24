@@ -119,7 +119,7 @@ the lines pile up, one per transfer of the group, as curl's do (under `-Z` each 
 first batch sets both ETag files up as it is held, so an abandoned one has its line in the
 `--libcurl` source, BL-6143). `--etag-save` then creates its
 file for appending (kept as it is) or chooses standard output for `-`; `EtagSaveStream` watches the
-header lines and keeps the value of the last `ETag` of a 200-399 response; the runner writes it (`SaveKeptEtagAsync`) only once the transfer succeeded, after its output file closed, replacing the file (or to standard output, after the body), and drops it at each attempt (curl 8.24.0, BL-6776). A save file
+header lines and keeps the value of the last `ETag` of a 200-399 response; the runner writes it (`SaveKeptEtagAsync`) only once the transfer succeeded, after its output file closed, replacing the file (one that cannot be opened truncated is opened for appending and emptied, BL-7175) (or to standard output, after the body), and drops it at each attempt (curl 8.24.0, BL-6776). A save file
 that cannot be created skips the transfer - no report, no `-w` - and a run whose every transfer was
 skipped ends with `curl: no transfer performed` and exit 26 (BL-619 Notes), or, under `-Z`, with no
 line of its own and exit 0 (BL-6156). The skipped URL is left
@@ -238,6 +238,7 @@ under `-s` - the stream the runner was given, or a `--stderr` file, but never st
 for `--stderr -`, as curl 8.21.0's `freopen`ed C `stderr` does (BL-1815); any other `-D` name is opened
 (unsanitized, truncated for the first transfer and appended for the rest) before the transfer,
 its leading directories first made under `--create-dirs` as for `-o` (upstream test 3031, BL-1852),
+one that cannot be opened truncated (a hidden file on Windows) opens for appending instead (BL-7175),
 and one that cannot be opened prints `curl: Failed to open <file>` and stops the run with
 exit 23. `-i` and `-I` send the header lines to the body output too (standard output or the
 `-o` file); with `-D` as well, `Curl.Engine`'s `HeaderLineTeeStream` writes each line to the `-D` output and

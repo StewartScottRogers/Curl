@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Core/Curl.Core.UnitLibrary/FileSystem/PhysicalFileSystem.cs]
+touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.EtagFiles.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.HeaderOutput.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-23
 completed:
@@ -38,13 +38,23 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-611's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-611's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Fixed by session lane 5, commit `fix(console): BL-7175 write -D and --etag-save to a file that cannot be truncated`.
+- Cause: both opened the file truncating, which Windows refuses for a hidden file. The open modes in
+  `PhysicalFileSystem` (the finding's guess) are right: `-o` must still fail there. `-D` now falls back to appending,
+  and `--etag-save` to appending and emptying.
+- Measured against curl 8.24.0 (official Windows build) with `-D`, `--etag-save`, `-o`, `-c`, `--stderr`, `--trace`,
+  `--trace-ascii`, `--libcurl`, `-w %output{}` (both forms) on a hidden file and `-D` on a read-only one: the built
+  Debug curl.exe leaves the same file content and exit code in every case. No ADR: measured behaviour.
+- Tests: 3938 Curl.Console and 4712 conformance tests pass; `Curl.Console` 0 failing members. Linux and macOS were
+  not run end to end (the finding is Windows only).
 
 ## Log
 

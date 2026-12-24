@@ -143,7 +143,10 @@ public sealed class CurlCommandRunnerParallelHeaderFileFailureTests
             ["-Z", "-sS", "-D", "pipe", "http://h.test/ok", "--next", "-sS", "-D", "nodir/h", "http://h.test/a"]);
 
         Assert.AreEqual(23, exitCode);
-        Assert.HasCount(2, files.WriteModes);
+        CollectionAssert.AreEqual(
+            new[] { FileWriteMode.Truncate, FileWriteMode.Truncate, FileWriteMode.Append },
+            files.WriteModes,
+            "a -D file that cannot be opened truncated is tried again for appending (BL-7175)");
         Assert.IsFalse(files.Written["pipe"].CanWrite);
     }
 
