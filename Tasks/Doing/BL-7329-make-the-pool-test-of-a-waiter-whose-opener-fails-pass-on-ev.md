@@ -30,3 +30,4 @@ The message was not kept, and the cause is not known: the test or the pool. The 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 0ecaa473 28cc1cf3.
