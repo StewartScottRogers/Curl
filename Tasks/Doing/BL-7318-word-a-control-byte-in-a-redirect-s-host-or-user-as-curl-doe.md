@@ -30,3 +30,4 @@ Measured by BL-7203 on 2026-12-24 with curl 8.24.0 on Windows: `Location: http:/
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5e39bd20 c271975f.
