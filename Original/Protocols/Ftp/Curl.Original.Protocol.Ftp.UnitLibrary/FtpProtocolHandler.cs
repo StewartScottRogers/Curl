@@ -305,7 +305,18 @@ public sealed class FtpProtocolHandler : IProtocolHandler
 
         // The pool asks before it reports a reuse, so a session of another login is passed over and kept, unannounced.
         ConnectTarget target = ControlTargetOf(context, implicitTls, connectEvents) with { AcceptsKeptSession = session => ((FtpKeptConnection)session).Serves(loginKey) };
-        ConnectResult connected = await ConnectControlAsync(target, loginKey, context.CancellationToken).ConfigureAwait(false);
+        ConnectResult connected;
+        try
+        {
+            connected = await ConnectControlAsync(target, loginKey, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled) when (context.Proxy is not null)
+        {
+            // -m ended the wait for the proxy: curl has counted the connection to it (curl 8.24.0, BL-7221).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { ConnectionCount = 1 };
+            throw;
+        }
+
         if (connected.Connection is not { } connection)
         {
             // curl 8.22.0 closes every control connection it could not open (measured, BL-6083).

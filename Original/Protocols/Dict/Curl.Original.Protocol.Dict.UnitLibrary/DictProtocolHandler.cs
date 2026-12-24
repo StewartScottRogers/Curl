@@ -111,7 +111,18 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
             DiagnosticLog = context.DiagnosticLog,
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
-        ConnectResult connect = await connector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
+        ConnectResult connect;
+        try
+        {
+            connect = await connector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled) when (context.Proxy is not null)
+        {
+            // -m ended the wait for the proxy: curl has counted the connection to it (curl 8.24.0, BL-7221).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { ConnectionCount = 1 };
+            throw;
+        }
+
         if (connect.Connection is not { } connection)
         {
             return FailedConnectResult(context, connect);

@@ -22,10 +22,12 @@ Found by BL-7055, which did the same for mqtt. Measured 2026-12-23 on Windows, c
 
 ## Acceptance criteria
 
-- [ ] Both measured cases report 1, pinned by unit tests.
-- [ ] Changed libraries stay inside the four quality gates and their fast tests pass.
+- [x] Both measured cases report 1, pinned by unit tests.
+- [x] Changed libraries stay inside the four quality gates and their fast tests pass.
 
 ## Notes
+
+- 2026-12-24 (session lane 2). Cause: `FtpProtocolHandler` and `DictProtocolHandler` let the cancellation from `-m` leave the proxy connect with no report, so `%{num_connects}` was 0. Fixed as BL-7055 did for MQTT (commit subject `fix(ftp): BL-7221 ...`; no ADR needed). After the last code change the built Curl and curl 8.24.0 (Windows) gave the same exit code, message and `-w` values through a silent proxy for socks5h, socks4a ftp; socks5h, http dict; http `-p` ftp; http ftps. Ftp.UnitTests 1524 passed, 9 skipped; Dict.UnitTests 163 passed, 4 skipped; Conformance.UnitTests 4713 passed, 1 skipped; both libraries 0 failing members.
 
 ## Log
 
