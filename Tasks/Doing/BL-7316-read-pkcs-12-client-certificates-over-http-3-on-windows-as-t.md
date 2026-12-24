@@ -36,3 +36,4 @@ Measured by session lane 4 on 2026-12-24 beside BL-7305 (ADR-1893) with the offi
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 7db98a9f ebf760cb c271975f.
