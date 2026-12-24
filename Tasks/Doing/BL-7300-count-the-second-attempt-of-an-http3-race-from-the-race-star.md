@@ -31,3 +31,4 @@ Measured by BL-7280 on 2026-12-23 with curl 8.24.0, UDP silent, TCP closed: curl
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: fe874c60 82b54bdd c271975f.
