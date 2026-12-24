@@ -21,8 +21,10 @@ public sealed class RsaTlsSigningKey(RSA key, bool certifiedAsPss = false, HashA
 
     private protected override bool Fits(TlsSignatureRule rule) =>
         rule.KeyOid == (certifiedAsPss ? TlsSignatureScheme.RsaSsaPssOid : TlsSignatureScheme.RsaEncryptionOid)
-        && (onlyHash is null || onlyHash == rule.Hash)
+        && MaySignWith(rule.Hash)
         && (!IsHandBuilt(rule.Kind) || CanExportPrivateParameters());
+
+    private bool MaySignWith(HashAlgorithmName hash) => onlyHash is not { } only || only == hash;
 
     private protected override byte[] Sign(TlsSignatureRule rule, byte[] content) => rule.Kind switch
     {
