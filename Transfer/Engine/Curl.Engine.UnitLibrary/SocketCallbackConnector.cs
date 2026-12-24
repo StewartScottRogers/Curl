@@ -289,7 +289,8 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
             connect.MappedPort,
             connect.ConnectReplyHeadersStored,
             connect.ProxyConnectHeaderBytes)
-            .WithProxyAuthenticatedWithNegotiate(connect.IsProxyAuthenticatedWithNegotiate);
+            .WithProxyAuthenticatedWithNegotiate(connect.IsProxyAuthenticatedWithNegotiate)
+            .WithTlsSessionPeer(connect.TlsSessionPeer);
 
     /// <summary>
     /// The <see cref="ITcpSocketOpener" /> one <see cref="ConnectAsync" /> puts on its target: for each TCP attempt it

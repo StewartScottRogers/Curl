@@ -40,6 +40,9 @@ internal sealed record PoolEntry(
     /// </summary>
     public long IdleSince { get; set; }
 
+    /// <summary>Gets the server the connection was opened for and its route there, or <see langword="null" /> when the connector did not say.</summary>
+    public TlsSessionPeer? TlsSessionPeer { get; init; }
+
     /// <summary>
     /// Gets the timestamp, on the pool's <see cref="TimeProvider" />, at which the connection was
     /// opened, which <see cref="PoolingConnector.MaximumConnectionLifetime" /> is measured from.

@@ -27,6 +27,9 @@ internal sealed class EarlyDataTlsConnection(
 
     public nint? SocketHandle => plaintext.SocketHandle;
 
+    /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => plaintext.TlsSessionPeer;
+
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
         await (await ConnectedAsync(ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false)).ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
 

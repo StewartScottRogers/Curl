@@ -50,6 +50,9 @@ public sealed class PooledConnection : IConnection
     public nint? SocketHandle => _underlying.Connection.SocketHandle;
 
     /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => _underlying.TlsSessionPeer;
+
+    /// <inheritdoc />
     /// <remarks>
     /// A read into a non-empty buffer that returns zero records that the server closed the
     /// connection, so the pool reports it dead rather than reusing it (ADR-0112); so does a

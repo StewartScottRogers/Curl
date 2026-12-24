@@ -61,7 +61,7 @@ public sealed partial class TcpConnector
         // HTTP version options say, and none under --no-alpn (measured on both builds, ADR-0190);
         // under --proxy-http2 it offers h2,http/1.1 (measured, BL-1413 Notes, ADR-0408).
         var proxyApplicationProtocols = _proxyTunnelOptions.ProxyHttp2 ? HttpApplicationProtocols.H2ThenHttp11 : HttpApplicationProtocols.Http11Only;
-        var securedProxy = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, tunnel.Proxy.Host, tunnel.Target, isProxy: true, applicationProtocols: proxyApplicationProtocols, cancellationToken).ConfigureAwait(false);
+        var securedProxy = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, tunnel.Proxy.Host, tunnel.Target, TlsSessionPeerOfProxy(tunnel.Proxy, dialed), isProxy: true, applicationProtocols: proxyApplicationProtocols, cancellationToken).ConfigureAwait(false);
         sslTrace.ReportFinished(events, securedProxy);
         if (securedProxy.Connection is not { } proxyConnection)
         {
@@ -310,6 +310,7 @@ public sealed partial class TcpConnector
                 reply.HeaderCount,
                 reply.HeadBytes,
                 lastSocketError: secured.LastSocketError)
+                .WithTlsSessionPeer(secured.TlsSessionPeer)
             : ConnectResult.Failed(
                     secured.ExitCode,
                     secured.ErrorMessage!,

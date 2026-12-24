@@ -1,5 +1,6 @@
 using System.Text;
 
+using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
 namespace Curl.Networking;
@@ -35,6 +36,9 @@ public sealed class TlsSessionVerificationKeyTests
         [new TlsClientOptions(ClientCertificateBlob: new byte[] { 1 })],
         [new TlsClientOptions(ClientCertificateBlob: new byte[] { 1 }, PrivateKeyBlob: new byte[] { 2 })],
         [new TlsClientOptions(AutoClientCertificate: true)],
+        [new TlsClientOptions(MinimumVersion: TlsVersion.Tls13)],
+        [new TlsClientOptions(MaximumVersion: TlsVersion.Tls13)],
+        [new TlsClientOptions { UsesNativeCaStore = true }],
     ];
 
     [TestInitialize]
@@ -55,6 +59,23 @@ public sealed class TlsSessionVerificationKeyTests
         Diagnostics.Act("key", key);
         Assert.AreNotEqual(string.Empty, key);
         Assert.HasCount(1, OneSettingEach.Where(other => TlsSessionVerificationKey.Of((TlsClientOptions)other[0]) == key).ToArray());
+    }
+
+    [TestMethod]
+    public void Of_APeer_NamesTheServerItsRouteAndAnotherCheckedName()
+    {
+        TlsSessionPeer peer = new("https", "Example.com", 8443, "Http proxy:3128", "other:9443");
+        TlsClientOptions verifying = new();
+        TlsClientOptions insecure = new(Insecure: true);
+
+        string key = TlsSessionVerificationKey.Of("example.com", peer, verifying);
+
+        Diagnostics.Act("key", key);
+        Assert.StartsWith("https:example.com:8443:VIA", key);
+        Assert.AreEqual(key, TlsSessionVerificationKey.Of("EXAMPLE.com", peer with { DialledInstead = null }, verifying), "a verified server may be dialled elsewhere");
+        Assert.AreNotEqual(key, TlsSessionVerificationKey.Of("dc1.example.com", peer, verifying), "another name checked");
+        Assert.AreNotEqual(key, TlsSessionVerificationKey.Of("example.com", peer with { Route = null }, verifying), "no proxy");
+        Assert.AreNotEqual(TlsSessionVerificationKey.Of("example.com", peer, insecure), TlsSessionVerificationKey.Of("example.com", peer with { DialledInstead = null }, insecure), "under -k");
     }
 
     [TestMethod]

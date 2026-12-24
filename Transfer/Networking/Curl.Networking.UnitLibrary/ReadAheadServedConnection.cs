@@ -27,6 +27,9 @@ internal sealed class ReadAheadServedConnection(IConnection plaintext, Connectio
     public nint? SocketHandle => plaintext.SocketHandle;
 
     /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => plaintext.TlsSessionPeer;
+
+    /// <inheritdoc />
     public IConnectionSession? Session => plaintext.Session;
 
     /// <inheritdoc />

@@ -708,6 +708,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             connect.MappedHost,
             connect.MappedPort)
         {
+            TlsSessionPeer = connect.TlsSessionPeer,
             IsProxyAuthenticatedWithNegotiate = IsProxyAuthenticatedWithNegotiate(target, connect, isQuic),
             Session = isQuic ? connect.Connection as IConnectionSession : null,
             Owner = _cache.OpeningOwner,

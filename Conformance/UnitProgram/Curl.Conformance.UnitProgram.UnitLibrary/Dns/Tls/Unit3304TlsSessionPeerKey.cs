@@ -1,4 +1,5 @@
 using Curl.Networking;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Conformance.UnitProgram.Dns.Tls;
 
@@ -36,7 +37,7 @@ public sealed class Unit3304TlsSessionPeerKey(Func<TlsClientOptions, string> pee
 
     /// <summary>Creates the port over <see cref="TlsSessionCache.PeerKey"/>.</summary>
     public Unit3304TlsSessionPeerKey()
-        : this(options => TlsSessionCache.PeerKey("example.com", 443, options))
+        : this(options => TlsSessionCache.PeerKey("example.com", new TlsSessionPeer("https", "example.com", 443), options))
     {
     }
 
