@@ -28,12 +28,42 @@ A slow computer is the likely cause, not a proven one. The case interprets upstr
 
 ## Acceptance criteria
 
-- [ ] Notes name what the time goes to, measured with the processor kept busy by other work, or say plainly that it could not be reproduced and what was tried.
-- [ ] The cause is removed, or the case does measurably less work or waiting, with the figures before and after in Notes.
-- [ ] The case still checks everything upstream's script checks, and the 20 second limit of the other cases is unchanged.
-- [ ] `Curl.Conformance.UnitTests` passes on Windows and Linux.
+- [x] Notes name what the time goes to, measured with the processor kept busy by other work, or say plainly that it could not be reproduced and what was tried.
+- [x] The cause is removed, or the case does measurably less work or waiting, with the figures before and after in Notes.
+- [x] The case still checks everything upstream's script checks, and the 20 second limit of the other cases is unchanged.
+- [x] `Curl.Conformance.UnitTests` passes on Windows and Linux.
 
 ## Notes
+
+**What the time goes to** (reproduced, 2026-12-24, Windows, 32 cores; the probe was a throwaway test, not committed).
+The case is computing, not waiting on anything of its own: `Check` is one synchronous thread that reads the 527
+curldown pages, converts them and scans 38,545 lines. It starves when the processor is busy.
+
+- Idle: `Check` took 0.36 to 0.69 s of wall time.
+- With the test process pinned to 4 cores beside 36 spinning threads of its own (below-normal priority, under 50 s):
+  `Check` took 20.7 s and 25.8 s on a computer that other lanes were also loading, past the 20 s limit.
+- Scanning was most of it. Three patterns that start `^(.*)` backtracked over every line, although they can only match
+  lines holding `\f`, `curl_` or `CURL`; they, with the see-also reference and the trailing comma ones, were the
+  costliest of the 26 patterns. Reading the pages is most of the conversion's time.
+
+**Fix.** Each of those three patterns, the heading patterns (all start with a period) and the trailing-space check
+now runs only on a line holding the text it needs; the trailing-space pattern became two `EndsWith` calls. The
+findings are the same by construction: each literal is one the pattern cannot match without.
+
+**Figures, before and after.**
+
+- Processor time per `Check`, 20 in a row, idle: 208 ms before, 139 ms after (an earlier pair: 256 ms and 173 ms).
+- Under the busy threads, run back to back: 2.07, 2.06 and 2.36 s before; 1.11, 1.33 and 2.11 s after.
+- The first pair of loaded runs, at different times and so under different outside load: 20.7 and 25.8 s before,
+  2.4 to 3.6 s after. The back-to-back pair is the fair comparison.
+- Allocation per `Check` is unchanged at about 37 MiB.
+
+**Linux** (`mcr.microsoft.com/dotnet/sdk:10.0`, committed tree): 4707 passed, 6 skipped, 1 failed as root (`test615`, an
+upload to a read-only file, which root may write); `test615`, `test1173` and its unit tests pass as user 1000.
+**Windows:** 4713 passed, 1 skipped. Gates for `Curl.Conformance.UnitLibrary`: 0 failing members.
+
+A computer slow enough can still pass any limit; what is left is mostly opening and reading the 527 pages, which
+`test1140` and `test1222` also do.
 
 ## Log
 
