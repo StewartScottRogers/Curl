@@ -37,7 +37,7 @@ Two URLs of a TLS 1.2 only server, and two URLs under `--tls-max 1.2`: curl resu
 - Measured on 2026-12-24 on Linux against `openssl s_server`, 21 cases beside curl 8.24.0: the same exit codes, `%{num_certs}` and `New` or `Reused` from the
   server in each (TLS 1.2 with and without tickets and ALPN, TLS 1.0, `--tls-max 1.2`, `--no-sessionid`, `-Z`, and a changed port, `-k`, cipher list, client certificate,
   pin and `--cert-status`). A changed proxy is pinned by the unit test alone. curl's OpenSSL build takes no TLS 1.2 ticket: it resumes by session ID.
-- Two `-v` lines differ, in a full handshake or a resumed one; filed as a task of its own.
+- Two `-v` lines differ, in a full handshake or a resumed one; filed as BL-7319.
 
 ## Log
 
