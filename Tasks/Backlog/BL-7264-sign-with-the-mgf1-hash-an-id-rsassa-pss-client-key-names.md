@@ -1,5 +1,5 @@
 ---
-id: BL-7262
+id: BL-7264
 title: Sign with the MGF1 hash an id-RSASSA-PSS client key names
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7262 — Sign with the MGF1 hash an id-RSASSA-PSS client key names
+# BL-7264 — Sign with the MGF1 hash an id-RSASSA-PSS client key names
 
 ## Goal
 

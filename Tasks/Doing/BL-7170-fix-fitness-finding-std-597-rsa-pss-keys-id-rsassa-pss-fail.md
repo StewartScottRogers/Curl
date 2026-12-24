@@ -50,7 +50,7 @@ The finding, verbatim:
 
 Done by session lane 3 (2026-12-23), and compared with curl 8.24.0 on Linux: Curl published for linux-x64 to a temporary folder and run in WSL against `openssl s_server`
 (`curl -q -sS --connect-to ::127.0.0.1: --cacert root.pem [--cert clipss.pem --key clipss.key] https://srv:P/`). Repro A, and Repro B with and without `-v`, give 200, with TLS 1.2 and 1.3. Of 33 cases
-the exit code differs from curl in 7, all filed: PKCS#12 (BL-7257), minimum salt (BL-7258, TLS 1.3 only), a key of another type (BL-7259), MGF1 over SHA-1 (BL-7262).
+the exit code differs from curl in 7, all filed: PKCS#12 (BL-7257), minimum salt (BL-7258, TLS 1.3 only), a key of another type (BL-7259), MGF1 over SHA-1 (BL-7264).
 Commits: "fix(tls): BL-7170 use id-RSASSA-PSS keys for server and client certificates", "fix(tls): BL-7170 read an id-RSASSA-PSS key that has no parameters" and "refactor(tls): BL-7170 split the PSS hash rule out of RsaTlsSigningKey.Fits". Decision: ADR-1865.
 Causes: the TLS 1.2 client took only rsaEncryption certificates for its RSA suites (Repro B); ClientCertificateLoader gave an id-RSASSA-PSS key to the BCL, which refuses it (Repro A).
 A key without parameters, which is what the finding's genpkey command makes, then still failed with exit 43: a bare null in a conditional became empty memory and was read as malformed parameters.
