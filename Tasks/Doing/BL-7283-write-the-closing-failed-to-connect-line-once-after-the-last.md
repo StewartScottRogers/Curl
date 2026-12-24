@@ -31,3 +31,4 @@ Seen by session lane 3 on 2026-12-23 while comparing BL-7146 on Windows with `--
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 4060dfd6 8f2145da c271975f.
