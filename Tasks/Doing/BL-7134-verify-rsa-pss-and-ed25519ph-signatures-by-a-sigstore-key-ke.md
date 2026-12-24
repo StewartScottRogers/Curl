@@ -22,10 +22,10 @@ Found in BL-7122 (ADR-1772, "Still left out"). `ManagedKey` checks RSA keys with
 
 ## Acceptance criteria
 
-- [ ] Tests accept an RSA-PSS and an Ed25519ph signature by the named key and refuse each over other bytes; Ed25519ph is also checked against RFC 8032 section 7.3.
-- [ ] The option help and `--ai-help` state the supported signatures.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Tests accept an RSA-PSS and an Ed25519ph signature by the named key and refuse each over other bytes; Ed25519ph is also checked against RFC 8032 section 7.3.
+- [x] The option help and `--ai-help` state the supported signatures.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -34,6 +34,8 @@ Found in BL-7122 (ADR-1772, "Still left out"). `ManagedKey` checks RSA keys with
 - Published vectors: RFC 8032 section 7.3 for Ed25519ph, and 97 Wycheproof RSA-PSS vectors (2048 bits, SHA-256, MGF1 with SHA-256), refused ones included.
   Altered signatures, other bytes, other keys and a signature of the other scheme are refused, also through a whole bundle (`ManagedKeyBundleTests`).
 - `curl --extended-help sigstore` and `curl --ai-help extensions` name the supported signatures, checked in the built Curl.
+- Gates on 2026-12-24: `Curl.Cryptography` and `Curl.Extension.Sigstore` 0 failing members. `dotnet format` is clean on the libraries and the Cryptography tests.
+- Tests, Windows: Cryptography 1610, Sigstore 336, Tls 1582, Engine 3717 passed. Linux: Cryptography 1606, Sigstore 336, Tls 1582, Engine 3707 passed. No failures.
 
 ## Log
 

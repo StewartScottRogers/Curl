@@ -24,7 +24,7 @@ abruptly`; Curl prints `curl: (56) Failure when receiving data from the peer`. N
 
 ## Acceptance criteria
 
-- [ ] Notes state what the Schannel and OpenSSL curl print here, measured, and Curl prints the same per platform, pinned by a test.
+- [x] Notes state what the Schannel and OpenSSL curl print here, measured, and Curl prints the same per platform, pinned by a test.
 
 ## Notes
 
@@ -43,6 +43,7 @@ Measured 2026-12-24 with `Record-CurlExchange.ps1 -Ftp -FtpDataKeepOpen`, `-sS -
   The built Curl was compared after the last code change: on Linux all four lines are the same as curl 8.24.0's; on Windows the text is that of the Schannel build.
 - A data connection that is reset instead: curl 8.24.0 with OpenSSL ends with 56 `Recv failure: Connection reset by peer`, the LibreSSL and Schannel builds with 0. Curl on Windows gives 0.
 - Pinned by `TlsDataConnectionDroppedTests`.
+- Gate on 2026-12-24: `Curl.Original.Protocol.Ftp` 0 failing members. Ftp tests: 1524 passed on Windows and on Linux.
 
 ## Log
 
