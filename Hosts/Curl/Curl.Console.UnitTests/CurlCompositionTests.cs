@@ -340,7 +340,7 @@ public sealed partial class CurlCompositionTests
         IProtocolHandler[] handlers = [.. CapturedDependency<Dictionary<string, IProtocolHandler>>(dispatch.Dispatcher).Values.Distinct()];
         IConnector ftpData = Unrecorded(CapturedDependency<IConnector>(FtpHandlerOf(dispatch), "dataConnector"));
         IConnector[] connectors = [.. handlers.SelectMany(ConnectorsOf).Where(connector => !ReferenceEquals(connector, ftpData))];
-        string[] connectingHandlers = [.. handlers.Where(handler => ConnectorsOf(handler).Any()).Select(handler => Unwrapped(handler).GetType().Name).Order()];
+        string[] connectingHandlers = [.. handlers.Where(handler => ConnectorsOf(handler).Any()).Select(handler => ExtensionHandlerOf(Unwrapped(handler)).GetType().Name).Order()];
         Diagnostics.Act("connecting handlers", string.Join(", ", connectingHandlers));
         Diagnostics.Act("connector count", connectors.Length);
         Diagnostics.Assert("connecting handler count", 32, connectingHandlers.Length);
@@ -682,6 +682,13 @@ public sealed partial class CurlCompositionTests
     /// </summary>
     private static IProtocolHandler Unwrapped(IProtocolHandler handler) =>
         ((EndPointReportingProtocolHandler)handler).Handler;
+
+    /// <summary>
+    /// The extension's handler inside <paramref name="handler" />, as composition wraps every extended protocol's
+    /// handler to escape control characters (ADR-1861); <paramref name="handler" /> itself for curl's own.
+    /// </summary>
+    private static IProtocolHandler ExtensionHandlerOf(IProtocolHandler handler) =>
+        handler.GetType().Name == "ControlCharacterEscapingProtocolHandler" ? CapturedDependency<IProtocolHandler>(handler) : handler;
 
     /// <summary>
     /// The connector <paramref name="connector" /> records the connections of, as every handler

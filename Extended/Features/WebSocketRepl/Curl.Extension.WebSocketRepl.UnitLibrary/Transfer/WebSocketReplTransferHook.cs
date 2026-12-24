@@ -48,7 +48,7 @@ internal sealed class WebSocketReplTransferHook(Func<Stream, WebSocketReplLineRe
             .ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
-            return TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!); // a failed connect always carries its message (ConnectResult.Failed, Refused)
+            return TransferResult.Failure(connect.ExitCode, ServerTextEscaping.EscapeControlCharacters(connect.ErrorMessage!)); // a failed connect always carries its message (ConnectResult.Failed, Refused)
         }
 
         await using (connection.ConfigureAwait(false))

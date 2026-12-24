@@ -11,6 +11,8 @@ Namespace `Curl.Extension.Composition`.
   is `0`. `Curl.Console`'s `CurlComposition` passes it in both production compositions. The factory
   builds every extension over the services with `ReadEnvironmentVariable` set to that reader, so an
   in-process run's environment reaches the extensions (ADR-1192).
+- `ControlCharacterEscapingProtocolHandler` goes around every extended protocol's handler and writes each control character
+  of a failure message as `\xHH` (ADR-1861). Option extensions escape server text in their messages themselves.
 - `ExtensionCatalogue.Entries` holds one handler factory per extension, one line each. An extension
   task adds its own line and nothing else here; the file is `merge=union` and a shared list file.
 - `ExtensionOptionCatalogue.Entries` holds each extension's long command-line option (`ExtensionOption`),

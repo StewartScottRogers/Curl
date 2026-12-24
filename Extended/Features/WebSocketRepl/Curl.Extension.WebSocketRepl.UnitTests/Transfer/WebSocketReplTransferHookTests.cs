@@ -113,6 +113,17 @@ public sealed class WebSocketReplTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ConnectFailureQuotingControlCharacters_EscapesThem()
+    {
+        RecordingConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "closed (\u001b\nred)"));
+
+        TransferResult result = await Hook(new ScriptedLineReader(true))
+            .ExecuteAsync(Context("ws://server.example.com/chat"), Services(connector), NeverSent);
+
+        Assert.AreEqual("closed (\\x1B\\x0Ared)", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_HttpUrl_LeavesTheTransferToCurl()
     {
         RecordingConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "unused"));

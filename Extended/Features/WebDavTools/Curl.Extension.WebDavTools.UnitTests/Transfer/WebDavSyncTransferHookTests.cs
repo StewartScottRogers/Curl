@@ -206,6 +206,15 @@ public sealed class WebDavSyncTransferHookTests
         Assert.AreEqual("http://example.com/dav/sub/", url.OriginalString);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_AFailedWriteNamingAServersFile_EscapesItsControlCharacters()
+    {
+        var result = await Hook().ExecuteAsync(Context(new MemoryStream()), _ => throw new IOException("Cannot write a\u001b[31m\nb"));
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual("--webdav-sync could not write to the local folder: Cannot write a\\x1B[31m\\x0Ab", result.ErrorMessage);
+    }
+
     private WebDavSyncTransferHook Hook() => new(folder, new WebDavDiskFileSystem());
 
     private static DavOrigin Tree()

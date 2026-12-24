@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 using Curl.Ssh;
 
@@ -68,7 +69,7 @@ internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConn
             await jumpConnection.DisposeAsync().ConfigureAwait(false);
             return ConnectResult.Failed(
                 exception is SshTransferException transfer ? transfer.ExitCode : CurlExitCode.CouldntConnect,
-                $"SSH jump host {jumpHost}: {exception.Message}");
+                $"SSH jump host {jumpHost}: {ServerTextEscaping.EscapeControlCharacters(exception.Message)}");
         }
 
         target.Events.ReportInfo($"Connected to {target.Host} port {target.Port} through the SSH jump host {jumpHost}");

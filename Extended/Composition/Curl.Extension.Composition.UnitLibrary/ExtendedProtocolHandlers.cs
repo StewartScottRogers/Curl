@@ -43,12 +43,15 @@ public static class ExtendedProtocolHandlers
         return CreateFrom(ExtensionCatalogue.Entries, services);
     }
 
-    /// <summary>Builds one handler per factory over <paramref name="services" />, in order.</summary>
+    /// <summary>
+    /// Builds one handler per factory over <paramref name="services" />, in order, each inside a
+    /// <see cref="ControlCharacterEscapingProtocolHandler" />.
+    /// </summary>
     /// <param name="factories">The extensions' handler factories.</param>
     /// <param name="services">The engine's transports.</param>
     /// <returns>The handlers.</returns>
     internal static IEnumerable<IProtocolHandler> CreateFrom(
         IEnumerable<Func<ProtocolHandlerServices, IProtocolHandler>> factories,
         ProtocolHandlerServices services) =>
-        [.. factories.Select(factory => factory(services))];
+        [.. factories.Select(factory => ControlCharacterEscapingProtocolHandler.Around(factory(services)))];
 }
