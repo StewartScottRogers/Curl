@@ -73,6 +73,35 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual((false, 1, string.Empty), second);
     }
 
+    // The OpenSSL build judges the pin and the host name once the handshake is over, and the chain inside it: whichever refuses the
+    // server, its session is not held, so the next connection makes a full handshake and refuses it again.
+    [TestMethod]
+    [DataRow("pin", CurlExitCode.SslPinnedPubKeyNotMatch, OpenSslBuild)]
+    [DataRow("pin", CurlExitCode.SslPinnedPubKeyNotMatch, SchannelBuild)]
+    [DataRow("host name", CurlExitCode.PeerFailedVerification, OpenSslBuild)]
+    [DataRow("host name", CurlExitCode.PeerFailedVerification, SchannelBuild)]
+    [DataRow("revoked", CurlExitCode.PeerFailedVerification, OpenSslBuild)]
+    public async Task Tls12SessionOfTheRun_OfAServerThatWasRefused_IsNotHeld(string refusedFor, CurlExitCode expected, bool matchesSchannelBuild)
+    {
+        using ResumptionFixture fixture = new();
+        TlsClientOptions options = refusedFor switch
+        {
+            "pin" => fixture.WithCaFile with { PinnedPublicKey = "sha256//" + Convert.ToBase64String(new byte[32]) },
+            "revoked" => fixture.WithCaFile with { CertificateRevocationListFile = fixture.WriteRevocationList("crl.pem", revokesLeaf: true) },
+            _ => fixture.WithCaFile,
+        };
+        string host = refusedFor == "host name" ? "other.example" : CertificateHost;
+        Tls12Run run = new(fixture, matchesSchannelBuild: matchesSchannelBuild);
+
+        var first = await run.ConnectToRefusedServerAsync(options, host);
+        var second = await run.ConnectToRefusedServerAsync(options, host);
+
+        Diagnostics.Act("handshakes", $"{first} / {second}");
+        Assert.AreEqual((expected, string.Empty), first);
+        Assert.AreEqual((expected, string.Empty), second);
+        Assert.IsNull(run.Sessions.FindTls12(TlsSessionCache.PeerKey(host, ServerPeer, options)));
+    }
+
     // curl offers no session of its cache under --cert-status: a resumed handshake carries no certificate status.
     [TestMethod]
     public async Task Tls12SessionOfTheRun_UnderCertStatus_IsNotOffered()
@@ -197,6 +226,20 @@ public sealed partial class HandBuiltTlsProviderTests
             bool isResumed = await serverTask;
             await result.Connection!.DisposeAsync();
             return (isResumed, result.PeerCertificates.Count, string.Join('|', ReusedSessionLines(events)));
+        }
+
+        // The server's end is let fail: a client that refuses the chain breaks the handshake off.
+        internal async Task<(CurlExitCode ExitCode, string Lines)> ConnectToRefusedServerAsync(TlsClientOptions options, string host)
+        {
+            var (client, serverStream) = InMemoryDuplexStream.CreatePair();
+            Task serverTask = Task.Run(() => _server.HandshakeAsync(serverStream));
+            RecordingTransferEvents events = new();
+            HandBuiltTlsProvider provider = new(options, matchesSchannelBuild, _clock, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance, Sessions);
+
+            var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer }, host, events, CancellationToken.None);
+
+            await serverTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            return (result.ExitCode, string.Join('|', ReusedSessionLines(events)));
         }
     }
 

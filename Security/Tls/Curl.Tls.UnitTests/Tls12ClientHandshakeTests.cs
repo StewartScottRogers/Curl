@@ -458,6 +458,39 @@ public sealed class Tls12ClientHandshakeTests
         Assert.AreEqual(7200u, second.Session.TicketLifetimeHint);
     }
 
+    // RFC 5077 section 3.3: an empty ticket means the server gives none, so OpenSSL ignores it (BL-7291).
+    [TestMethod]
+    public void AnEmptyTicketLeavesTheSessionToBeResumedByItsId()
+    {
+        Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256)) { IssueTicket = true, TicketIsEmpty = true };
+        Tls12ClientHandshake first = Client();
+        Run(first, server);
+        Tls12ClientHandshake second = Client(DefaultSettings with { SessionToResume = first.Session });
+
+        Tls12HandshakeOutput output = Run(second, server);
+
+        AssertCompletesWithServerKeys(second, server, output);
+        Assert.IsNull(first.Session!.Ticket);
+        Assert.AreEqual(0u, first.Session.TicketLifetimeHint);
+        Assert.IsTrue(second.IsResumed);
+    }
+
+    [TestMethod]
+    public void AResumptionByTicketAnsweredWithAnEmptyTicketKeepsTheOldOne()
+    {
+        Tls12TestSessionCache sessions = new();
+        TestServerCredential credential = TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256);
+        Tls12ClientHandshake first = Client();
+        Run(first, new Tls12TestServer(credential) { IssueTicket = true, Sessions = sessions });
+        Tls12ClientHandshake second = Client(DefaultSettings with { SessionToResume = first.Session });
+
+        Run(second, new Tls12TestServer(credential) { IssueTicket = true, TicketIsEmpty = true, Sessions = sessions });
+
+        Assert.IsTrue(second.IsResumed);
+        Assert.IsNotEmpty(first.Session!.Ticket!);
+        CollectionAssert.AreEqual(first.Session.Ticket, second.Session!.Ticket);
+    }
+
     [TestMethod]
     public void AServerThatDoesNotKnowTheSessionRunsAFullHandshake()
     {
