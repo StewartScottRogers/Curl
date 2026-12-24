@@ -32,3 +32,4 @@ BL-7271's Notes hold the messages of each curl build for FTPS.
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: b388610c c271975f.
