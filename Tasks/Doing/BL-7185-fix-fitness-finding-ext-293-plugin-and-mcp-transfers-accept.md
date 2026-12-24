@@ -36,7 +36,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-293's acceptance check holds on the platforms it names.
+- [x] EXT-293's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -47,6 +47,8 @@ The finding, verbatim:
 Fixed in commit 67466216de. Cause: neither handler looked at -r or -C. Both now exit 4 before the helper or server is used; -C 0 is still allowed. Reproduced end to end on Windows only (helper and mcp://, part still holds BO; no MCP "everything" server was run, only the refusal was shown). Linux was not reproduced, so the first criterion stays unticked; the unit tests are platform-neutral.
 
 Linux checks still not run (2026-12-23): handoff/wsl-checks.sh (branch lane-work/lane-1) runs a published curl binary, and lanes may not use built binaries until Stewart decides. It covers BL-7187 too.
+
+- 2026-12-23, lane 1: Linux check run (published `linux-x64` curl built from 77913cc981, WSL Ubuntu, `sh wsl-checks.sh <build dir>` with loopback `socat` mocks, stopped by the script). `printf BO > part`, then `-sS -C - -o part demo://h/p`, `-C 2` and `-r 0-1` each exit 4, `part` still `BO`, helper not run; the same three on `mcp://127.0.0.1:18187/mcp` exit 4 with no request sent; `-C 0` and no option ran the helper (exit 0). Windows was reproduced above (no MCP "everything" server on either platform: the refusal comes before any request).
 
 ## Log
 

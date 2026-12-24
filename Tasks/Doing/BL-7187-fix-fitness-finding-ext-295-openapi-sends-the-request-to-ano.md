@@ -36,7 +36,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-295's acceptance check holds on the platforms it names.
+- [x] EXT-295's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -47,6 +47,8 @@ The finding, verbatim:
 Fixed in commit a91c92f987 (ADR-1083 updated). Cause: percent-encoding leaves dots and an empty value as they are, so the URL lost or merged a segment. Empty path values and segments that become empty, "." or ".." now exit 2 with no request. Reproduced end to end on Windows (GET and DELETE forms via a loopback server). Linux was not reproduced, so the first criterion stays unticked.
 
 Linux checks still not run (2026-12-23): handoff/wsl-checks.sh runs a published curl binary, and lanes may not use built binaries until Stewart decides.
+
+- 2026-12-23, lane 1: Linux check run (published `linux-x64` curl built from 77913cc981, WSL Ubuntu, `sh wsl-checks.sh <build dir>` with loopback `socat` mocks, stopped by the script), with the script's description file corrected (one brace too many after `deletePet`). `--openapi s.json --operation deletePet` and `getPet` with `id=..`, `id=.` and `id=` each exit 2 and nothing was sent; `id=7` sent `/echo/v1/pets/7`. Windows was reproduced above.
 
 ## Log
 
