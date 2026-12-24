@@ -307,23 +307,63 @@ function Invoke-Git([string[]]$Arguments) {
 }
 
 function Get-ProcessRows {
-    # Every process's id, parent id and working set in bytes. Windows reads Win32_Process,
-    # elsewhere ps (rss in KiB), so it runs under 5.1 and pwsh alike.
+    # Every process's id, parent id, start time and working set in bytes. Windows reads
+    # Win32_Process, elsewhere ps (rss in KiB), so it runs under 5.1 and pwsh alike. Started is
+    # $null where it is not known: always from ps, whose systems give a process whose parent
+    # ended a living parent, so a parent id there is never out of date.
     if ($env:OS -eq 'Windows_NT') {
-        return @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, WorkingSetSize -ErrorAction SilentlyContinue |
-            ForEach-Object { [pscustomobject]@{ Id = [int]$_.ProcessId; Parent = [int]$_.ParentProcessId; Bytes = [double]$_.WorkingSetSize } })
+        return @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, WorkingSetSize -ErrorAction SilentlyContinue |
+            ForEach-Object { [pscustomobject]@{ Id = [int]$_.ProcessId; Parent = [int]$_.ParentProcessId; Started = $_.CreationDate; Bytes = [double]$_.WorkingSetSize } })
     }
     return @(& ps -A -o 'pid=,ppid=,rss=' 2>$null | ForEach-Object {
             $f = "$_".Trim() -split '\s+'
-            if ($f.Count -ge 3) { [pscustomobject]@{ Id = [int]$f[0]; Parent = [int]$f[1]; Bytes = [double]$f[2] * 1024 } } })
+            if ($f.Count -ge 3) { [pscustomobject]@{ Id = [int]$f[0]; Parent = [int]$f[1]; Started = $null; Bytes = [double]$f[2] * 1024 } } })
 }
 
-function Get-ProcessTreeIds([int]$RootId) {
+function Get-ParentRow($Row, $RowsById) {
+    # The row of the process that started -Row, or $null. Windows keeps the parent id of a process
+    # whose parent has ended and gives that id to new processes, so a "parent" that started after
+    # its child is another process (BL-7241).
+    if ($Row.Id -eq $Row.Parent -or -not $RowsById.ContainsKey($Row.Parent)) { return $null }
+    $parent = $RowsById[$Row.Parent]
+    if ($Row.Started -and $parent.Started -and $parent.Started -gt $Row.Started) { return $null }
+    return $parent
+}
+
+function Get-RowsById($Rows) {
+    $byId = @{}
+    foreach ($r in $Rows) { $byId[$r.Id] = $r }
+    return $byId
+}
+
+function Get-ChildRows($Rows) {
+    # Each parent's id with the rows of the processes it started.
+    $byId = Get-RowsById $Rows
+    $children = @{}
+    foreach ($r in $Rows) {
+        $parent = Get-ParentRow $r $byId
+        if ($parent) { if (-not $children.ContainsKey($parent.Id)) { $children[$parent.Id] = @() }; $children[$parent.Id] += $r }
+    }
+    return $children
+}
+
+function Get-AncestorIds([int]$Id, $Rows = (Get-ProcessRows)) {
+    # -Id and the id of every process above it.
+    $byId = Get-RowsById $Rows
+    $ids = @($Id)
+    $row = $byId[$Id]
+    while ($row) {
+        $row = Get-ParentRow $row $byId
+        if (-not $row -or $ids -contains $row.Id) { break }
+        $ids += $row.Id
+    }
+    return $ids
+}
+
+function Get-ProcessTreeIds([int]$RootId, $Rows = (Get-ProcessRows)) {
     # -RootId and the id of every process below it, deepest first, so stopping them in order
     # never leaves a child whose parent is already gone.
-    $rows = Get-ProcessRows
-    $children = @{}
-    foreach ($r in $rows) { if ($r.Id -ne $r.Parent) { if (-not $children.ContainsKey($r.Parent)) { $children[$r.Parent] = @() }; $children[$r.Parent] += $r.Id } }
+    $children = Get-ChildRows $Rows
     $order = [System.Collections.Generic.List[int]]::new()
     $queue = [System.Collections.Generic.Queue[int]]::new()
     $queue.Enqueue($RootId)
@@ -333,22 +373,20 @@ function Get-ProcessTreeIds([int]$RootId) {
         if ($seen.ContainsKey($id)) { continue }
         $seen[$id] = $true
         $order.Add($id)
-        foreach ($c in @($children[$id])) { if ($c) { $queue.Enqueue($c) } }
+        foreach ($c in @($children[$id])) { if ($c) { $queue.Enqueue($c.Id) } }
     }
     $order.Reverse()
     return @($order)
 }
 
-function Get-ProcessTreePeakBytes([int]$RootId) {
+function Get-ProcessTreePeakBytes([int]$RootId, $Rows = (Get-ProcessRows)) {
     # The largest working set, in bytes, of -RootId and every process below it; 0 when none is left.
-    $rows = Get-ProcessRows
-    $children = @{}
-    foreach ($r in $rows) { if ($r.Id -ne $r.Parent) { if (-not $children.ContainsKey($r.Parent)) { $children[$r.Parent] = @() }; $children[$r.Parent] += $r } }
+    $children = Get-ChildRows $Rows
     $peak = [double]0
     $queue = [System.Collections.Generic.Queue[int]]::new()
     $queue.Enqueue($RootId)
     $seen = @{}
-    foreach ($r in $rows) { if ($r.Id -eq $RootId) { $peak = $r.Bytes } }
+    foreach ($r in $Rows) { if ($r.Id -eq $RootId) { $peak = $r.Bytes } }
     while ($queue.Count) {
         $id = $queue.Dequeue()
         if ($seen.ContainsKey($id)) { continue }
@@ -378,7 +416,10 @@ function Stop-ProcessTree($Process, [scriptblock]$KillTree = $null, [int]$GraceM
     }
     try { & $KillTree $Process.Id } catch { Write-Warning "stopping run $($Process.Id): $($_.Exception.Message)" }
     if ($Process.WaitForExit($GraceMilliseconds)) { return $true }
-    foreach ($id in @(Get-ProcessTreeIds $Process.Id)) {
+    # Never this process or one above it, whatever the tree says (BL-7241).
+    $rows = Get-ProcessRows
+    $own = @(Get-AncestorIds $PID $rows)
+    foreach ($id in @(Get-ProcessTreeIds $Process.Id $rows | Where-Object { $own -notcontains $_ })) {
         try { Stop-Process -Id $id -Force -ErrorAction Stop } catch { }
     }
     try { $Process.Kill() } catch { }
@@ -680,6 +721,16 @@ if ($SelfTest) {
     if ($env:OS -eq 'Windows_NT') { $orphans = @(Get-CimInstance Win32_Process | Where-Object { "$($_.CommandLine)" -match [regex]::Escape($growEncoded) }) }
     else { $orphans = @(& ps -A -o 'args=' 2>$null | Where-Object { "$_" -match [regex]::Escape($growEncoded.Substring(0, 40)) }) }
     Check 'the stopped run leaves no process of its tree behind (BL-4827)' '0' "$($orphans.Count)"
+    # BL-7241: 20 is a new process given the id of the ended parent of 30, which is this run's console.
+    $start = [datetime]'2026-12-23T12:00:00'
+    $row = { param([int]$Id, [int]$Parent, $Minute, [double]$Bytes) [pscustomobject]@{ Id = $Id; Parent = $Parent; Started = $(if ($null -ne $Minute) { $start.AddMinutes($Minute) }); Bytes = $Bytes } }
+    $reused = @((& $row 10 1 0 5), (& $row 20 10 9 6), (& $row 21 20 10 7), (& $row 22 21 11 8), (& $row 30 20 1 99), (& $row 31 30 2 99))
+    Check 'a process older than the one its parent id names is not in the tree (BL-7241)' '22,21,20' ((Get-ProcessTreeIds 20 $reused) -join ',')
+    Check 'nor does its memory count (BL-7241)' '8' "$(Get-ProcessTreePeakBytes 20 $reused)"
+    Check 'the processes above one stop at a reused id (BL-7241)' '31,30' ((Get-AncestorIds 31 $reused) -join ',')
+    Check 'the processes above one (BL-7241)' '22,21,20,10' ((Get-AncestorIds 22 $reused) -join ',')
+    $undated = @((& $row 20 10 $null 6), (& $row 21 20 $null 7))
+    Check 'without start times the parent id decides (BL-7241)' '21,20' ((Get-ProcessTreeIds 20 $undated) -join ',')
     # BL-5593: a run that ignores its timeout is stopped and reported timed out, whatever the kill
     # step does. A sleeper stands in for the hung testhost of audit 20261120-045659.
     $sleepMark = 'mutation-selftest-sleep-' + [guid]::NewGuid().ToString('N')
