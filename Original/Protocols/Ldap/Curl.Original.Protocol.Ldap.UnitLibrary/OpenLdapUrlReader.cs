@@ -14,7 +14,8 @@ namespace Curl.Original.Protocol.Ldap;
 /// ones skipped. The scope is <c>base</c>, <c>one</c>, <c>onelevel</c>, <c>sub</c>,
 /// <c>subtree</c>, or <c>subord</c>, <c>subordinate</c> or <c>children</c> for RFC 4512's
 /// subordinate subtree, in any case. Extensions are ignored, even critical ones, but an empty
-/// extensions part or a fifth <c>?</c> refuses the URL, and so does user information in it.
+/// extensions part or a fifth <c>?</c> refuses the URL, and so does user information in it,
+/// and curl 8.24.0 refuses it too when <c>-u</c> gives an empty user name (STD-604).
 /// A <c>#fragment</c> is not cut off: libldap gets the whole URL, so the fragment stays on the
 /// last part the URL has (the DN with no query, else the last query part), where it spoils a
 /// scope or a filter or names a DN that does not exist (BL-6634, STD-402).
@@ -47,10 +48,11 @@ internal static class OpenLdapUrlReader
 
     /// <summary>Reads <paramref name="url" />.</summary>
     /// <param name="url">The <c>ldap</c> or <c>ldaps</c> URL.</param>
+    /// <param name="userNameGivenEmpty">Whether <c>-u</c> gives an empty user name (<see cref="ITransferContext.UserNameGivenEmpty" />).</param>
     /// <returns>The search it names, or exit 3 with the build's message.</returns>
-    public static LdapUrlReading Read(CurlUrl url)
+    public static LdapUrlReading Read(CurlUrl url, bool userNameGivenEmpty = false)
     {
-        if (url.User is not null || url.Password is not null)
+        if (url.User is not null || url.Password is not null || userNameGivenEmpty)
         {
             return LdapUrlReading.Refused(BadUrl);
         }

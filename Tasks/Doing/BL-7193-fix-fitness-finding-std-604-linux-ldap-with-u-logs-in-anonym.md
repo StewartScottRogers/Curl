@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/OpenLdapUrlReader.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapBind.cs]
+touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/OpenLdapUrlReader.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferContextFactory.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary]
 requirement: none
 created: 2026-12-23
 completed:
@@ -37,13 +37,22 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-604's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-604's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed on 2026-12-24 (lane 5), matching curl (class 2 of ADR-1611: not plainly a defect). Measured with `i81b4u/byo-curl:8.24.0`
+(`curlimages/curl:8.24.0` has no LDAP): exit 3 before connecting when `-u` gives an empty user name (`""`, `:`, `:p`, `::`,
+`:AUTH=x`), with `ldaps://`, `--anyauth`, `--digest`, `--ssl-reqd` and a proxy too; a netrc entry for the host, even with a password
+only, makes it connect. The credentials alone cannot tell those apart, so `ITransferContext.UserNameGivenEmpty` (default `false`,
+set by `TransferContextFactory`) says it. The built curl on Linux (SDK container) answers the same. Curl.Original.Protocol.Ldap
+1032, Engine 3706, Protocol.Abstractions 2166, Conformance 4713 passed; the 11 new cases pass on Linux; no failing member among
+the changed ones. Seen on the way, filed separately: `-v` writes `closing connection #-1` after a refused URL; curl 8.24.0 does not.
+
 
 ## Log
 

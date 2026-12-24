@@ -258,6 +258,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             PostData = settings.PostData,
             PostWithoutData = settings.PostWithoutData,
             Credentials = lookedUpCredentials ?? CredentialsOrNtlmIdentityOf(authentication, url),
+            UserNameGivenEmpty = GivesEmptyUserName(lookedUpCredentials, authentication),
             TelnetOptions = protocol.Telnet.TelnetOptions,
             TftpBlockSize = BlockSizeOf(protocol.Tftp),
             TftpNoOptions = protocol.Tftp.NoOptions,
@@ -341,6 +342,10 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
 
     private static NetworkCredential? CredentialsOrNtlmIdentityOf(EasyAuthenticationOptions authentication, CurlUrl url) =>
         CredentialsOf(authentication) ?? AuthorizationIdentityNtlmCredentialsOf(authentication, url);
+
+    // -u gives an empty user name and no netrc entry replaces it (curl 8.24.0, STD-604).
+    private static bool GivesEmptyUserName(NetworkCredential? lookedUpCredentials, EasyAuthenticationOptions authentication) =>
+        lookedUpCredentials is null && CredentialsOf(authentication) is { UserName.Length: 0 };
 
     private static bool FtpSslControlOnlyOf(EngineTransferSettings settings) => settings.FtpSslControlOnly && !settings.SslRequired;
 

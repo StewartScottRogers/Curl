@@ -178,7 +178,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
 
         // The OpenLDAP build reads the URL before it connects and again to search; the Windows
         // build reads it only once connected.
-        if (dialect == LdapDialect.OpenLdap && OpenLdapUrlReader.Read(context.Url).Failure is { } refused)
+        if (dialect == LdapDialect.OpenLdap && OpenLdapUrlReader.Read(context.Url, context.UserNameGivenEmpty).Failure is { } refused)
         {
             LdapVerboseLines.ReportFailure(context.Events, refused);
             context.Events.ReportInfo(LdapVerboseLines.Closing(LdapVerboseLines.NoConnection));

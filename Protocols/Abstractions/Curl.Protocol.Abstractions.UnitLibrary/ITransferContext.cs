@@ -203,6 +203,14 @@ public interface ITransferContext
     System.Net.NetworkCredential? Credentials { get; }
 
     /// <summary>
+    /// Gets whether <c>-u</c> gives an empty user name and no netrc entry supplies the credentials
+    /// instead. <see cref="Credentials" /> alone cannot say so: a netrc entry with only a password
+    /// gives an empty user name too.
+    /// </summary>
+    /// <remarks><c>ldap://</c> in the OpenLDAP build refuses such a URL with exit 3 (STD-604).</remarks>
+    bool UserNameGivenEmpty => false;
+
+    /// <summary>
     /// Gets each <c>-t</c>/<c>--telnet-option</c> value verbatim, in command-line order,
     /// or an empty list when none was given.
     /// </summary>
