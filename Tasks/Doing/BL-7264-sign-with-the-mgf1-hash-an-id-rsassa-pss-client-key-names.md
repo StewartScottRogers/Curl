@@ -31,3 +31,4 @@ Measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), against `ope
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: c83d96a6 ebd04901 c271975f.
