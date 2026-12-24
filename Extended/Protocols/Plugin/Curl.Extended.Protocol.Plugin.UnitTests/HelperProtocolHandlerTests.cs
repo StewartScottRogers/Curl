@@ -192,7 +192,7 @@ public sealed class HelperProtocolHandlerTests
     {
         public Stream Input { get; } = new BrokenPipeStream();
 
-        public Stream Output { get; } = new MemoryStream();
+        public Stream Output { get; } = new MemoryStream("get\n\n"u8.ToArray());
 
         public Task<int> WaitForExitAsync(CancellationToken cancellationToken) => Task.FromResult(0);
 

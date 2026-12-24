@@ -22,11 +22,17 @@ The helper part of fitness finding EXT-263 (review of 2026-12-23T0615), still re
 
 ## Acceptance criteria
 
-- [ ] With a helper that reads nothing, the run reports `curl-proto-xq: denied` and exit 56 on every platform.
-- [ ] A focused platform-neutral unit test with a helper process whose input is broken from the start pins it.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] With a helper that reads nothing, the run reports `curl-proto-xq: denied` and exit 56 on every platform.
+- [x] A focused platform-neutral unit test with a helper process whose input is broken from the start pins it.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Done in the `fix(plugin): BL-7287` commit. Cause: a broken pipe on the `capabilities` line ended the run before the
+helper's reply was read. Pinned by `HelperBrokenInputTests` (2 cases failed before). Linux (WSL Ubuntu, self-contained
+non-AOT build): `error denied` helper, `-T` of 10 bytes and 3 MB, twice each: `curl: (56) curl-proto-xq: denied`. A helper
+that says nothing and exits 0 with a broken pipe is now exit 8, `closed its output before ending its capabilities`, as
+when the pipe holds; `Execute_BrokenPipe_FailsWithExit56`'s stand-in now sends its capabilities so it still pins exit 56.
 
 ## Log
 
