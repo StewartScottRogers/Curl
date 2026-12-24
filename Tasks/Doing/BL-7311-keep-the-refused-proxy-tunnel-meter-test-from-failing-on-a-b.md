@@ -32,3 +32,4 @@ the meter's one second passed and it drew again.
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 90b78d70 75fe0b75.
