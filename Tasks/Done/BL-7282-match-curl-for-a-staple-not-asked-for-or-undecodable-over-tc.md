@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicHandshakeFailures.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7282 — Match curl for a staple not asked for or undecodable over TCP and for other TLS failures over HTTP/3
 
@@ -41,3 +41,4 @@ Left unmeasured by BL-7144 (ADR-1868), which settled the staples over HTTP/3 onl
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 8ae854cd dff6ca0f c271975f.
+- 2026-12-24: Doing -> Done. CI run 51572743242 passed

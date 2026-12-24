@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Pkcs12FirstPrivateKey.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7305 — Answer as curl for a PKCS#12 client certificate without a key or certificate, or under RC2
 
@@ -45,3 +45,4 @@ Measured by session lane 4 on 2026-12-24 with curl 8.24.0 on Linux (`curlimages/
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 0a1cc676 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51572743242 passed

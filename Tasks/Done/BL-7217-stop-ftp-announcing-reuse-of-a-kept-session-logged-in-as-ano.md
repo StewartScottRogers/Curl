@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7217 — Stop FTP announcing reuse of a kept session logged in as another user
 
@@ -36,3 +36,4 @@ Found while fixing BL-7058 (mail). Read in the code, not measured: `FtpProtocolH
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 1f9ec9cc.
+- 2026-12-24: Doing -> Done. CI run 51572743242 passed

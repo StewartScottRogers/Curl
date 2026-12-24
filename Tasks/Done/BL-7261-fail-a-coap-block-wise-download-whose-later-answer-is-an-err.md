@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Blockwise/CoapBlockwiseTransfer.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Blockwise]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7261 — Fail a CoAP block-wise download whose later answer is an error that carries Block2 instead of joining it as a block
 
@@ -38,3 +38,4 @@ before, exit 0 with the first block and `not found` as one body; after, exit 56 
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 5f89d7d4 67b50437.
+- 2026-12-24: Doing -> Done. CI run 51572743242 passed
