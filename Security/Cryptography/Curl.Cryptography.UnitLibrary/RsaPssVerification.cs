@@ -94,7 +94,7 @@ public static class RsaPssVerification
     /// <summary>Exclusive-ors MGF1's mask (RFC 8017, appendix B.2.1) over <paramref name="block" />, which masks or unmasks it.</summary>
     /// <param name="block">The bytes to change.</param>
     /// <param name="seed">The seed of the mask: a PSS encoding's hash.</param>
-    /// <param name="maskHash">The hash MGF1 uses.</param>
+    /// <param name="maskHash">The hash MGF1 uses: SHA1, SHA224 (by its name), SHA256, SHA384 or SHA512.</param>
     public static void ApplyMgf1Mask(Span<byte> block, ReadOnlySpan<byte> seed, HashAlgorithmName maskHash)
     {
         byte[] input = [.. seed, 0, 0, 0, 0];
@@ -102,7 +102,7 @@ public static class RsaPssVerification
         for (var counter = 0; offset < block.Length; counter++)
         {
             BinaryPrimitives.WriteInt32BigEndian(input.AsSpan(seed.Length), counter);
-            var mask = CryptographicOperations.HashData(maskHash, input);
+            var mask = DsaSignature.HashData(input, maskHash);
             for (var index = 0; index < mask.Length && offset < block.Length; index++)
             {
                 block[offset++] ^= mask[index];

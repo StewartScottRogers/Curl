@@ -106,7 +106,11 @@ Namespace `Curl.Cryptography`. It holds:
 - `RsaCrtPrivateKey` (public, `IDisposable`): PKCS #1's RSASP1, m^d mod n on the key's CRT
   values - `ApplyPrivateExponent`, with and without the blinding bytes, blinded by r^e
   and r^-1 (by Fermat), and checked against e before the result is written. TLS 1.0 and
-  1.1's MD5 + SHA-1 RSA signature uses it (ADR-0195). Constant-time.
+  1.1's MD5 + SHA-1 RSA signature uses it (ADR-0195), and `RsaPssSigning`. Constant-time.
+- `RsaPssSigning` (public, static): RFC 8017 sections 8.1.1 and 9.1.1's RSASSA-PSS signature with any
+  salt, random or given, and an MGF1 hash that may differ from the message's, which `RSASignaturePadding.Pss`
+  cannot make; a TLS client key whose parameters name such a hash signs with it (ADR-1890). It encodes the
+  message, and `RsaCrtPrivateKey` alone touches the key.
 - `RsaPssVerification` (public, static): RFC 8017 sections 8.1.2 and 9.1.2's RSASSA-PSS
   verification with any exact salt length and an MGF1 hash that may differ from the
   message's, which `RSASignaturePadding.Pss` cannot check; revocation list signatures use

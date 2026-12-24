@@ -104,6 +104,17 @@ public sealed class RsaPssSignatureParametersTests
         Assert.IsFalse(list.IsSignedBy(other));
     }
 
+    // A revocation list's signature is not checked over SHA-224; a client key may name it (BL-7264).
+    [TestMethod]
+    public void ReadOfKey_OfParametersThatNameSha224_IsTheParametersWhereReadHasNone()
+    {
+        const string sha224 = "2.16.840.1.101.3.4.2.4";
+        var parameters = TestRevocationList.PssParameters(sha224, sha224, 28);
+
+        Assert.IsNull(RsaPssSignatureParameters.Read(parameters));
+        Assert.AreEqual(new RsaPssSignatureParameters(new("SHA224"), new("SHA224"), 28), RsaPssSignatureParameters.ReadOfKey(parameters));
+    }
+
     [TestMethod]
     public void Read_ExplicitTrailerFieldOne_IsTheParameters()
     {

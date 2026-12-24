@@ -112,7 +112,7 @@ public sealed class TlsSignatureTests
     public void AnRsaPssKeyRestrictedToAHashSignsOnlyThatHashsScheme()
     {
         using RSA rsa = RSA.Create(2048);
-        RsaTlsSigningKey key = new(rsa, certifiedAsPss: true, new RsaPssKeyRestriction(HashAlgorithmName.SHA384, 48));
+        RsaTlsSigningKey key = new(rsa, certifiedAsPss: true, new RsaPssKeyRestriction(HashAlgorithmName.SHA384, HashAlgorithmName.SHA384, 48));
 
         Assert.IsTrue(key.CanSign(TlsSignatureScheme.RsaPssPssSha384));
         Assert.IsFalse(key.CanSign(TlsSignatureScheme.RsaPssPssSha256));

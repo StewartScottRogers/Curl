@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
+using Curl.Cryptography;
 using Curl.Networking.Fakes;
 using Curl.Networking.Fakes.Tls13Server;
 using Curl.Protocol.Abstractions;
@@ -60,6 +61,28 @@ public sealed class RsaPssClientKeyTests
         Assert.HasCount(1, server.ClientCertificates);
     }
 
+    // BL-7264: OpenSSL signs with MGF1 over the hash the key names, whatever the hash of the signature.
+    [TestMethod]
+    [DataRow("1.3.14.3.2.26", "SHA1")]
+    [DataRow("2.16.840.1.101.3.4.2.4", "SHA224")]
+    [DataRow(Sha256Oid, "SHA256")]
+    [DataRow("2.16.840.1.101.3.4.2.2", "SHA384")]
+    [DataRow("2.16.840.1.101.3.4.2.3", "SHA512")]
+    public void Read_AKeyThatNamesAHashForMgf1_SignsWithThatOne(string maskHashOid, string maskHash)
+    {
+        using var key = RSA.Create(2048);
+        byte[] content = [1, 2, 3];
+
+        var signingKey = HandBuiltPrivateKeyReader.Read(
+            PrivateKeyInfo(key, 32, maskHashOid), HandBuiltPrivateKeyReader.RsaSsaPssOid, key.ExportRSAPublicKey());
+        var signature = signingKey.Sign(TlsSignatureScheme.RsaPssPssSha256, content);
+
+        var verified = RsaPssVerification.Verify(
+            key.ExportParameters(includePrivateParameters: false), content, signature, HashAlgorithmName.SHA256, new HashAlgorithmName(maskHash), saltLength: 32);
+        Diagnostics.Assert("verified with MGF1 over " + maskHash, true, verified);
+        Assert.IsTrue(verified);
+    }
+
     private async Task<(ConnectResult Result, Tls13TestServer Server)> ConnectAsync(int minimumSaltLength)
     {
         using var key = RSA.Create(2048);
@@ -101,8 +124,8 @@ public sealed class RsaPssClientKeyTests
             [1]);
     }
 
-    // The PKCS #8 of an id-RSASSA-PSS key held to SHA-256, MGF1 over SHA-256 and the least salt length.
-    private static byte[] PrivateKeyInfo(RSA key, int minimumSaltLength)
+    // The PKCS #8 of an id-RSASSA-PSS key held to SHA-256, a hash for MGF1 and the least salt length.
+    private static byte[] PrivateKeyInfo(RSA key, int minimumSaltLength, string maskHashOid = Sha256Oid)
     {
         AsnWriter writer = new(AsnEncodingRules.DER);
         using (writer.PushSequence())
@@ -111,7 +134,7 @@ public sealed class RsaPssClientKeyTests
             using (writer.PushSequence())
             {
                 writer.WriteObjectIdentifier(HandBuiltPrivateKeyReader.RsaSsaPssOid);
-                WriteParameters(writer, minimumSaltLength);
+                WriteParameters(writer, minimumSaltLength, maskHashOid);
             }
 
             writer.WriteOctetString(key.ExportRSAPrivateKey());
@@ -120,7 +143,7 @@ public sealed class RsaPssClientKeyTests
         return writer.Encode();
     }
 
-    private static void WriteParameters(AsnWriter writer, int minimumSaltLength)
+    private static void WriteParameters(AsnWriter writer, int minimumSaltLength, string maskHashOid)
     {
         using (writer.PushSequence())
         {
@@ -136,7 +159,7 @@ public sealed class RsaPssClientKeyTests
                 writer.WriteObjectIdentifier(Mgf1Oid);
                 using (writer.PushSequence())
                 {
-                    writer.WriteObjectIdentifier(Sha256Oid);
+                    writer.WriteObjectIdentifier(maskHashOid);
                 }
             }
 

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Curl.Cryptography;
 using Curl.Testing;
 using static Curl.Tls.Tls12PipeDriver;
 
@@ -27,7 +28,7 @@ public sealed class RsaPssKeyRestrictionTests
     public void AKeyRequiresALongerSaltWhenItsLeastIsLongerThanTheHash(string hash, int scheme, int minimumSaltLength, bool expected)
     {
         using RSA rsa = RSA.Create(2048);
-        RsaTlsSigningKey key = new(rsa, certifiedAsPss: true, new RsaPssKeyRestriction(new HashAlgorithmName(hash), minimumSaltLength));
+        RsaTlsSigningKey key = new(rsa, certifiedAsPss: true, new RsaPssKeyRestriction(new HashAlgorithmName(hash), new HashAlgorithmName(hash), minimumSaltLength));
 
         bool requiresLongerSalt = key.RequiresLongerSaltThan(TlsSignatureScheme.FindRule((ushort)scheme)!);
 
@@ -43,6 +44,27 @@ public sealed class RsaPssKeyRestrictionTests
 
         Assert.IsFalse(new RsaTlsSigningKey(rsa, certifiedAsPss: true).RequiresLongerSaltThan(TlsSignatureScheme.FindRule(TlsSignatureScheme.RsaPssPssSha256)!));
         Assert.IsFalse(new Ed25519TlsSigningKey(new byte[32]).RequiresLongerSaltThan(TlsSignatureScheme.FindRule(TlsSignatureScheme.Ed25519)!));
+    }
+
+    // BL-7264: the salt is as long as the signature's hash, and MGF1 uses the hash the key names.
+    [TestMethod]
+    [DataRow("SHA256", TlsSignatureScheme.RsaPssPssSha256, "SHA1", 32)]
+    [DataRow("SHA384", TlsSignatureScheme.RsaPssPssSha384, "SHA224", 48)]
+    [DataRow("SHA512", TlsSignatureScheme.RsaPssPssSha512, "SHA256", 64)]
+    [DataRow("SHA256", TlsSignatureScheme.RsaPssPssSha256, "SHA256", 32)]
+    public void AKeySignsWithMgf1OverTheHashItNames(string hash, int scheme, string maskHash, int saltLength)
+    {
+        using RSA rsa = RSA.Create(2048);
+        RsaTlsSigningKey key = new(rsa, certifiedAsPss: true, new RsaPssKeyRestriction(new HashAlgorithmName(hash), new HashAlgorithmName(maskHash), 20));
+        byte[] content = [1, 2, 3];
+
+        byte[] signature = key.Sign((ushort)scheme, content);
+
+        RSAParameters publicKey = rsa.ExportParameters(includePrivateParameters: false);
+        bool verified = RsaPssVerification.Verify(publicKey, content, signature, new HashAlgorithmName(hash), new HashAlgorithmName(maskHash), saltLength);
+        Diagnostics.Assert("verified", true, verified);
+        Assert.IsTrue(verified);
+        Assert.AreEqual(hash == maskHash, rsa.VerifyData(content, signature, new HashAlgorithmName(hash), RSASignaturePadding.Pss));
     }
 
     [TestMethod]
@@ -91,5 +113,5 @@ public sealed class RsaPssKeyRestrictionTests
     }
 
     private static TestServerCredential CredentialAskingForALongerSalt() =>
-        TestServerCredential.RsaPss(TlsSignatureScheme.RsaPssPssSha256, new RsaPssKeyRestriction(HashAlgorithmName.SHA256, 33));
+        TestServerCredential.RsaPss(TlsSignatureScheme.RsaPssPssSha256, new RsaPssKeyRestriction(HashAlgorithmName.SHA256, HashAlgorithmName.SHA256, 33));
 }
