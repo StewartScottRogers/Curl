@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7275 — Resend over HTTP/1.1 when an HTTP/2 GOAWAY says HTTP_1_1_REQUIRED (STD-536 related row)
 
@@ -33,3 +33,4 @@ Measured in BL-7208 (2026-12-23, build at 46cb3acc6e) against curl 8.24.0 and a 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: f4092c6d 4df961ec.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

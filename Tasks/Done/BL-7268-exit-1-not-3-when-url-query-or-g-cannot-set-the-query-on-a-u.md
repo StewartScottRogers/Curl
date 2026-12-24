@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.UrlChecks.cs, Hosts/Curl/Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7268 — Exit 1, not 3, when --url-query or -G cannot set the query on a URL of an unknown scheme
 
@@ -51,3 +51,4 @@ The `foo://x y/` clause of fitness finding STD-532 (review of 2026-12-23T0615), 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5719b5f0 413b340f b6263db0 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

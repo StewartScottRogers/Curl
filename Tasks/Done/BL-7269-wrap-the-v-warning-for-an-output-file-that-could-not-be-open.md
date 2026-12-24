@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/OutputFileOpenFailureTransferEvents.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.TransferEvents.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7269 — Wrap the -v warning for an output file that could not be opened as curl does
 
@@ -34,3 +34,4 @@ The open question from BL-7229 (`-i`, `-v` or `-sS -i` with stdout closed, Windo
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 91171dff c271975f.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary/DnsOverQuic, Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitTests/DnsOverQuic, Transfer/Networking/Curl.Networking.UnitLibrary/Curl.Networking.UnitLibrary.csproj]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7266 — Try the next resolved address when --dns-over-quic finds a port closed, on Linux too
 
@@ -35,3 +35,4 @@ Found while fixing BL-7179 (EXT-279), by reading, not measured: `DnsOverQuicReso
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: c8e3ef6c.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

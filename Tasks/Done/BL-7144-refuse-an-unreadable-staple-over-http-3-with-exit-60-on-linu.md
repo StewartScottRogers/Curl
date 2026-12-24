@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7144 — Refuse an unreadable staple over HTTP/3 with exit 60 on Linux and match curl for a staple not asked for
 
@@ -52,3 +52,4 @@ Not measured: either case over TCP.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 8c2b1c04 e0d58a8b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitLibrary, Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitTests, Extended/Protocols/SignalR/Curl.Extended.Protocol.SignalR.UnitLibrary, Extended/Protocols/SignalR/Curl.Extended.Protocol.SignalR.UnitTests, Extended/Features/Dpop, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7252 — Sign each further request of the mcp and signalr handlers with its own --dpop proof
 
@@ -35,3 +35,4 @@ and the `GET` carried a `POST` proof). Not run against a live server.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 506f06e8.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

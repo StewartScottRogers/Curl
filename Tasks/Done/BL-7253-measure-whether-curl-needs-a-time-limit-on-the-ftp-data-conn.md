@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7253 — Measure whether Curl needs a time limit on the FTP data connection TLS shutdown without -m
 
@@ -42,3 +42,4 @@ Gates: Ftp library 100/100, 0 failing.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4dcd775c 1dbb1651 aa16e487.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

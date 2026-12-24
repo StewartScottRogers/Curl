@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7146 — Trust the Windows stores beside --cacert and --capath over HTTP/3 when --ca-native is given
 
@@ -53,3 +53,4 @@ Windows stores and the file or directory given. Curl uses only one of them.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: d788ce85 2a396252 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

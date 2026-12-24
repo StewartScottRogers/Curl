@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/AzureStorage, Extended/Protocols/S3, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/Grpc, Extended/Protocols/SignalR, Extended/Protocols/Nats, Extended/Protocols/Amqp1, Extended/Protocols/Plugin, Extended/Protocols/WebTransport, Extended/Features/OAuth2, Extended/Composition, Extended/Features/WebDavTools, Extended/Features/SshJump, Extended/Features/ObliviousHttp, Extended/Features/PrivacyPass, Extended/Features/WebSocketExtendedConnect, Extended/Features/Masque, Extended/Features/WebSocketRepl, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7228 — Extension error messages still print server text with raw control characters
 
@@ -25,7 +25,7 @@ What remains of EXT-301 after BL-7167, which fixed `--graphql`, `--connect-rpc s
 - [x] No byte below 0x20 from the server appears inside an extension's error message.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -71,3 +71,4 @@ the whole solution. `WebSocketReplExtension.cs` has an imports-order format find
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5701b5fc 02a5ce78 c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

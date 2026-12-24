@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitLibrary, Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitTests, Documentation/Planning/Decisions, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Transfer]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7285 — Honour --max-filesize and key the -T body in --replay
 
@@ -43,3 +43,4 @@ never read `MaxFileSize`. The key now holds the `-T` bytes (standard input is re
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 55f5710b ad923dc3 3e377f16 aa16e487.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

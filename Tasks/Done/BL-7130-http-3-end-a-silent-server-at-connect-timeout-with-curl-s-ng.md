@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-24
 ---
 # BL-7130 — HTTP/3: end a silent server at --connect-timeout with curl's ngtcp2 text and Failed to connect line
 
@@ -41,3 +41,4 @@ Done in the fix(quic) commit for BL-7130 (ADR-1851). Cause: `QuicDialer` wrote o
 
 - 2026-12-22: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: cda45441 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed

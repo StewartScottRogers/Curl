@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3, Extended/Protocols/AzureStorage, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/OciRegistry, Extended/Features/WebDavTools, Extended/Abstractions, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7250 — Extension listings print server names one per line, so a newline in a name forges a line
 
@@ -44,3 +44,4 @@ server.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 9f1d288b 892cfaac c271975f.
+- 2026-12-24: Doing -> Done. CI run 51534295937 passed
