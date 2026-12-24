@@ -35,6 +35,10 @@ internal sealed class InMemorySshServerSession(InMemorySshServer server, InMemor
 
     private string? scpUploadPath;
 
+    // Set for an scp -pf channel, whose client sends only acknowledgements, so none of them
+    // is left to be read as SFTP on a later channel of the same session.
+    private bool isScpDownload;
+
     private byte[] keyboardInteractiveUser = [];
 
     private readonly HashSet<string> listedDirectories = new(StringComparer.Ordinal);
@@ -169,6 +173,8 @@ internal sealed class InMemorySshServerSession(InMemorySshServer server, InMemor
             case SshConnectionMessageNumber.ChannelData when scpUploadPath is not null:
                 await ReceiveScpAsync(message.Skip(4).ReadString()).ConfigureAwait(false);
                 break;
+            case SshConnectionMessageNumber.ChannelData when isScpDownload:
+                break;
             case SshConnectionMessageNumber.ChannelData:
                 await AnswerSftpAsync(message.Skip(4).ReadString()).ConfigureAwait(false);
                 break;
@@ -267,6 +273,8 @@ internal sealed class InMemorySshServerSession(InMemorySshServer server, InMemor
     {
         RecordAndResetIfAt($"channel open {message.ReadName()}");
         clientChannel = message.ReadUInt32();
+        isScpDownload = false;
+        closeSent = false;
         if (server.HangsUpOnChannelOpen)
         {
             throw new HangUp();
@@ -291,6 +299,7 @@ internal sealed class InMemorySshServerSession(InMemorySshServer server, InMemor
         }
         else if (type == "exec")
         {
+            isScpDownload = true;
             await RunScpAsync(Encoding.UTF8.GetString(Unquote(argument.AsSpan(ScpDownloadPrefix.Length)))).ConfigureAwait(false);
         }
     }

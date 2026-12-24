@@ -70,7 +70,7 @@ internal sealed class ScpFileDownload(SshTransport transport)
         Trace.Enter("SSH_SCP_DOWNLOAD_INIT");
         SshSessionChannel channel = new(transport);
         await StartAsync(channel, ScpCommand.ForDownload(ScpRemotePath.Resolve(urlPath)), cancellationToken).ConfigureAwait(false);
-        long size = await new ScpFileHeaderReader(channel).ReadFileSizeAsync(cancellationToken).ConfigureAwait(false);
+        long size = await ReadFileSizeOrCloseAsync(channel, cancellationToken).ConfigureAwait(false);
         Trace.Rest();
         Trace.Write("DO phase is complete");
         TransferResult result = NoBody
@@ -82,6 +82,25 @@ internal sealed class ScpFileDownload(SshTransport transport)
         Trace.Write("SCP DONE phase complete");
         Trace.Rest();
         return result;
+    }
+
+    // The connection may be kept after a refused file (BL-7192), so its channel is closed before
+    // the failure goes on, leaving nothing of it for the next transfer's channel to read.
+    // The close is awaited after the catch, so no compiler-made rethrow branch is left untaken.
+    private static async ValueTask<long> ReadFileSizeOrCloseAsync(SshSessionChannel channel, CancellationToken cancellationToken)
+    {
+        SshTransferException failure;
+        try
+        {
+            return await new ScpFileHeaderReader(channel).ReadFileSizeAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (SshTransferException caught)
+        {
+            failure = caught;
+        }
+
+        await CloseIgnoringFailureAsync(channel, cancellationToken).ConfigureAwait(false);
+        throw failure;
     }
 
     // A connection closed or reset while either answer is awaited fails with libssh2's
