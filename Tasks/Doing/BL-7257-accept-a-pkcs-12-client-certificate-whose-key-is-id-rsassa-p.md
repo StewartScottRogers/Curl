@@ -31,3 +31,4 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 18427bb6 411c1320 c271975f.
