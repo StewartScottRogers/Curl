@@ -32,6 +32,28 @@ public sealed class ManagedKeyBundleTests
     }
 
     [TestMethod]
+    public void FailureWithKeyOf_ARsaPssOrEd25519phSignature_VerifiesOnlyForItsKeyAndArtifact()
+    {
+        using var rsa = RSA.Create(2048);
+        AssertVerifiesOnlyForItsKeyAndArtifact(rsa.ExportSubjectPublicKeyInfo(), Artifact, rsa.SignData(Artifact, HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+
+        // RFC 8032 section 7.3, TEST abc.
+        AssertVerifiesOnlyForItsKeyAndArtifact(
+            Convert.FromHexString("302a300506032b6570032100ec172b93ad5e563bf4932c70e1245034c35467ef2efd4d64ebf819683467e2bf"),
+            Encoding.ASCII.GetBytes("abc"),
+            Convert.FromHexString("98a70222f0b8121aa9d30f813d683f809e462b469c7ff87639499bb94e6dae4131f85042463c2a355a2003d062adf5aaa10b8c61e636062aaad11c2a26083406"));
+
+        void AssertVerifiesOnlyForItsKeyAndArtifact(byte[] key, byte[] artifact, byte[] signature)
+        {
+            Assert.IsNull(FailureOfSigned(artifact, key));
+            Assert.AreEqual("the bundle's signature does not verify with the key of --sigstore-key", FailureOfSigned(artifact, PublicKey));
+            Assert.AreEqual("the bundle's signature does not verify with the key of --sigstore-key", FailureOfSigned([.. artifact, 0], key));
+
+            string? FailureOfSigned(byte[] signed, byte[] trusted) =>
+                SigstoreVerification.FailureWithKeyOf(signed, SigstoreBundle.Parse(Encoding.UTF8.GetBytes(sigstore.KeyBundle(key, signed, signature)))!, sigstore.TrustedRoot, new(trusted));
+        }
+    }
+    [TestMethod]
     public void FailureWithKeyOf_AnotherKey_FailsWhateverTheBundleHints()
     {
         using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);

@@ -134,6 +134,24 @@ public sealed class RsaPssVerificationTests
     }
 
     [TestMethod]
+    [DataRow(4, DisplayName = "salt of four bytes")]
+    [DataRow(null, DisplayName = "salt of any length")]
+    public void Verify_HandMadeEncodingWhoseDataBlockIsAllZeros_IsFalse(int? saltLength)
+    {
+        // Takes the 0x01 and the salt 1, 2, 3, 4 out again, so nothing separates a salt from the padding.
+        var signature = HandMadeSignature(1024, encoded =>
+        {
+            byte[] separatorAndSalt = [1, 1, 2, 3, 4];
+            for (var index = 0; index < separatorAndSalt.Length; index++)
+            {
+                encoded[90 + index] ^= separatorAndSalt[index];
+            }
+        });
+
+        Assert.IsFalse(RsaPssVerification.Verify(
+            new RSAParameters { Modulus = Modulus(1024), Exponent = [1] }, Message, signature, HashAlgorithmName.SHA256, HashAlgorithmName.SHA256, saltLength));
+    }
+    [TestMethod]
     public void Verify_NegativeSaltLength_Throws()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => RsaPssVerification.Verify(

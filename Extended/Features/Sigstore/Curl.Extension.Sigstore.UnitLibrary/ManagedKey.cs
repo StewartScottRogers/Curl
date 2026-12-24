@@ -1,10 +1,13 @@
 using System.Security.Cryptography;
+using Curl.Cryptography;
 
 namespace Curl.Extension.Sigstore;
 
 /// <summary>
 /// The public key of <c>--sigstore-key</c>, whose owner keeps the private key: no certificate vouches for it, the user does.
-/// ECDSA (P-256, P-384 and P-521), Ed25519 and RSA (2048 bits or more, PKCS #1 v1.5 with SHA-256) keys are supported.
+/// ECDSA (P-256, P-384 and P-521), Ed25519 and RSA (2048 bits or more) keys are supported. An Ed25519 key may have signed
+/// with Ed25519 or Ed25519ph, and an RSA key with PKCS #1 v1.5 or PSS over SHA-256: neither the key nor anything
+/// authenticated in the bundle says which, and a signature of one scheme does not verify as the other (ADR-1924).
 /// </summary>
 /// <param name="PublicKey">The DER <c>SubjectPublicKeyInfo</c>.</param>
 internal sealed record ManagedKey(byte[] PublicKey)
@@ -35,9 +38,18 @@ internal sealed record ManagedKey(byte[] PublicKey)
     {
         using var rsa = RsaKeyIn(PublicKey);
         return rsa is null
-            ? PublicKeySignature.Verifies(PublicKey, data, signature)
-            : rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            ? PublicKeySignature.Verifies(PublicKey, data, signature) || VerifiesPrehashed(data, signature)
+            : rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1) || VerifiesPss(rsa, data, signature);
     }
+
+    private bool VerifiesPrehashed(ReadOnlySpan<byte> data, ReadOnlySpan<byte> signature) =>
+        PublicKeySignature.Ed25519KeyIn(PublicKey) is { IsEmpty: false } key
+        && signature.Length == Ed25519.SignatureSize
+        && Ed25519.VerifyPrehashed(key, data, signature);
+
+    // Sigstore's signer uses the longest salt the key admits and its verifier takes any (sigstore/sigstore, rsapss.go).
+    private static bool VerifiesPss(RSA key, ReadOnlySpan<byte> data, ReadOnlySpan<byte> signature) =>
+        RsaPssVerification.Verify(key.ExportParameters(false), data, signature, HashAlgorithmName.SHA256, HashAlgorithmName.SHA256, saltLength: null);
 
     private static RSA? RsaKeyIn(byte[] publicKey)
     {
