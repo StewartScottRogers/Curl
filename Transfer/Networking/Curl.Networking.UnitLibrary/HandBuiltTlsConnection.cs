@@ -282,7 +282,7 @@ internal sealed class HandBuiltTlsConnection(
             return;
         }
 
-        for (; _ticketsReported < tls13.Handshake.ReceivedTickets.Count; _ticketsReported++)
+        for (; _ticketsReported < tls13.Handshake.ReceivedTicketCount; _ticketsReported++)
         {
             TicketEvents.ReportTlsMessage(TicketMessage);
         }

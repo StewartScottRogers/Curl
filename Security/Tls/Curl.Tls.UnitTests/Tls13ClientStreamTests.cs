@@ -70,9 +70,9 @@ public sealed class Tls13ClientStreamTests
         await server.SendKeyUpdateAsync(requestUpdate: true);
         await server.SendAsync(TlsContentType.ApplicationData, "after"u8.ToArray());
         byte[] afterUpdate = await ReadAsync(stream, 5);
+        await stream.WriteAsync("reply"u8.ToArray());
         Tls13RecordContent answer = (await server.ReceiveAsync())!;
         server.UpdateReadKeys();
-        await stream.WriteAsync("reply"u8.ToArray());
         byte[] reply = await server.ReceiveApplicationDataAsync(5);
 
         Diagnostics.Bytes("read after the update", afterUpdate);

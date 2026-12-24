@@ -29,13 +29,18 @@ write, which RFC 8446 section 4.6.3 allows ("prior to sending its next Applicati
 
 ## Acceptance criteria
 
-- [ ] A read goes on past a KeyUpdate request while a write is held up, and after the server takes no more writes.
-- [ ] The answer goes out before the next application data, once however often it was asked for.
-- [ ] A connection keeps a fixed number of the newest tickets and sessions, while `-v` still counts each.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A read goes on past a KeyUpdate request while a write is held up, and after the server takes no more writes.
+- [x] The answer goes out before the next application data, once however often it was asked for.
+- [x] A connection keeps a fixed number of the newest tickets and sessions, while `-v` still counts each.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: `Tls13ClientStream` answered a KeyUpdate from the read, under the write lock. `Tls13RecordLayer.OweKeyUpdate` now marks the answer owed and
+  `SendAsync` sends it before the next application data, as OpenSSL does. A connection keeps the newest 16 tickets and counts them all.
+- Also found and fixed there: handshake bytes were copied whole for each record while a message was incomplete, which grew with the square of its length.
+- The four tests of `Tls13ClientStreamUnhelpfulServerTests` failed before the change. No ADR: this follows OpenSSL and RFC 8446 section 4.6.3.
 
 ## Log
 

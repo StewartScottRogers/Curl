@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace Curl.Tls;
 
@@ -92,7 +93,7 @@ public static class TlsClientConnection
         while (await ReadHandshakeFragmentAsync(transport, cancellationToken).ConfigureAwait(false) is { } fragment)
         {
             handshakeBytes.AddRange(fragment);
-            HandshakeMessageReadResult read = HandshakeMessageReader.Read(handshakeBytes.ToArray());
+            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(handshakeBytes));
             if (read.Message is { } message)
             {
                 return IsTls12ServerHello(message);
