@@ -198,13 +198,22 @@ internal static class TlsClientOptionsMapping
     /// <summary>
     /// Gives the target's TLS settings to a QUIC connect. curl's Windows build runs QUIC on LibreSSL, so <c>--cert-status</c> is
     /// checked there although Schannel ignores it over TCP (measured with curl 8.24.0, ADR-1795), and <c>--ca-native</c> decides
-    /// whether <c>--capath</c> replaces the Windows stores (ADR-1796).
+    /// whether <c>--capath</c> replaces the Windows stores (ADR-1796). It also takes the CA file and directory from the environment,
+    /// which Schannel does not (ADR-1896).
     /// </summary>
     /// <param name="overTcp">The settings <see cref="Of" /> gave.</param>
     /// <param name="tls">The option group's TLS options.</param>
+    /// <param name="caFile">The CA file to trust over QUIC alone when <paramref name="overTcp" /> names none, or <see langword="null" />.</param>
+    /// <param name="caDirectory">The CA directory to trust over QUIC alone when <paramref name="overTcp" /> names none, or <see langword="null" />.</param>
     /// <returns>The settings, asking for the certificate status whenever <see cref="EasyTlsOptions.VerifyStatus" /> is set, and naming <see cref="SslOptions.NativeCa" />.</returns>
-    internal static TlsClientOptions ForQuic(TlsClientOptions overTcp, EasyTlsOptions tls) =>
-        overTcp with { RequireCertificateStatus = tls.VerifyStatus, UsesNativeCaStore = tls.Origin.SslOptions.HasFlag(SslOptions.NativeCa) };
+    internal static TlsClientOptions ForQuic(TlsClientOptions overTcp, EasyTlsOptions tls, string? caFile = null, string? caDirectory = null) =>
+        overTcp with
+        {
+            RequireCertificateStatus = tls.VerifyStatus,
+            UsesNativeCaStore = tls.Origin.SslOptions.HasFlag(SslOptions.NativeCa),
+            CaCertificateFile = overTcp.CaCertificateFile ?? caFile,
+            CaCertificateDirectory = overTcp.CaCertificateDirectory ?? caDirectory,
+        };
 
     /// <summary>Says whether <paramref name="options" /> name a CA file, a CA directory or a CA blob to trust (<c>--cacert</c>, <c>--capath</c>), in place of the system store alone (BL-6393).</summary>
     /// <param name="options">The origin's TLS options.</param>

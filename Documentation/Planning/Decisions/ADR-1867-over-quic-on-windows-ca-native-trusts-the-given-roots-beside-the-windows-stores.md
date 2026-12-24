@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Amends:** ADR-1796
+- **Amended by:** ADR-1896 (`CURL_CA_BUNDLE`, `SSL_CERT_FILE` and `SSL_CERT_DIR`)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-7146.
 
@@ -38,5 +39,4 @@ Measured on 2026-12-23 on Windows with curl 8.24.0 and `--http3-only`, against a
 ## Consequences
 
 - A revoked certificate only the Windows stores trust is exit 60 with `--cacert` or `--capath` given, where it is 35 with `--ca-native` alone.
-- curl reads `CURL_CA_BUNDLE` over HTTP/3 on Windows, and
-  applies `--crlfile` to the Windows stores without `--cacert`. Curl does neither (BL-7276, BL-7270).
+- curl applies `--crlfile` to the Windows stores without `--cacert`. Curl does not (BL-7270).
