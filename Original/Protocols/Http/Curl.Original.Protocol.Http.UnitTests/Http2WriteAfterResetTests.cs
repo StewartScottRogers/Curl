@@ -7,7 +7,8 @@ namespace Curl.Original.Protocol.Http;
 
 /// <summary>
 /// Pins BL-7065 and BL-7155: a write that follows an RST_STREAM or a connection error another stream's read came across ends as the transfer's
-/// result, not as an unhandled <see cref="InvalidOperationException" />.
+/// result, not as an unhandled <see cref="InvalidOperationException" />. Pins BL-7236: on a connection a frame failed, the transfer that
+/// read it, the transfer the frame names and every other one get the messages curl 8.24.0 gives them.
 /// </summary>
 [TestClass]
 public sealed class Http2WriteAfterResetTests
@@ -68,8 +69,47 @@ public sealed class Http2WriteAfterResetTests
         HttpTransferException written = await Assert.ThrowsExactlyAsync<HttpTransferException>(
             () => upload.WriteAsync("abc"u8.ToArray(), CancellationToken.None).AsTask());
 
+        Assert.AreEqual(HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.ProtocolError), read.Message);
         Assert.AreEqual(CurlExitCode.Http2, written.ExitCode);
-        Assert.AreEqual(read.Message, written.Message);
+        Assert.AreEqual(HttpTransferMessages.Http2FramingError, written.Message);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_AfterAnotherStreamReadAFrameThatFailedTheConnection_FailsWithTheFramingError()
+    {
+        byte[] dataOnStreamZero = [0, 0, 1, 0, 0, 0, 0, 0, 0, 1];
+        (Http2StreamConnection upload, Http2StreamConnection other) = await StartTwoAsync(bodyLength: null, dataOnStreamZero);
+        await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadToEndAsync(other));
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadToEndAsync(upload));
+
+        Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
+        Assert.AreEqual(HttpTransferMessages.Http2FramingError, failure.Message);
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "the named stream reads next")]
+    [DataRow(true, DisplayName = "the named stream writes next")]
+    public async Task AnInvalidFrameNamingAnotherStream_GivesThatStreamItsMessageAndTheReaderTheShutDown(bool writes)
+    {
+        byte[] zeroWindowUpdateOnStream1 = [0, 0, 4, 8, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        (Http2StreamConnection named, Http2StreamConnection reader) = await StartTwoAsync(bodyLength: 6, zeroWindowUpdateOnStream1);
+        HttpTransferException read = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadToEndAsync(reader));
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(async () =>
+        {
+            if (writes)
+            {
+                await named.WriteAsync("abc"u8.ToArray(), CancellationToken.None);
+            }
+
+            _ = await ReadToEndAsync(named);
+        });
+
+        Assert.AreEqual(CurlExitCode.Http2, read.ExitCode);
+        Assert.AreEqual(HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.ProtocolError), read.Message);
+        Assert.AreEqual(CurlExitCode.Http2Stream, failure.ExitCode);
+        StringAssert.Contains(failure.Message, "[1] received invalid frame: FRAME[WINDOW_UPDATE");
     }
 
     private static byte[] Reset(Http2ErrorCode errorCode) =>

@@ -470,6 +470,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     internal void TakeGoAway(Http2GoAwayException goAway) => inbox.Enqueue(new ReceivedFrame(null, null, null, goAway));
 
     /// <summary>
+    /// Hands the stream the failure of a frame that names it and that failed the whole connection while another
+    /// stream was reading: curl gives that frame's message to the named stream's transfer (measured with curl 8.24.0,
+    /// BL-7236 Notes).
+    /// </summary>
+    /// <param name="error">The connection's failure.</param>
+    internal void TakeInvalidFrame(Http2ProtocolException error) => inbox.Enqueue(new ReceivedFrame(null, null, null, null, ConnectionErrorOf(error)));
+
+    /// <summary>
     /// Hands the stream the fields of a response head the connection failed in the middle of: curl has
     /// written the status line and the fields before the failure, not the empty line, and then reports
     /// <paramref name="error" /> (BL-6517, nghttp2's <c>-905</c>).
@@ -649,7 +657,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// fails the transfer as reading that GOAWAY does (STD-522). When another stream has read this one's RST_STREAM,
     /// nothing is written and nothing more will be: the stream's next read takes the reset in the order it arrived, after
     /// any response before it (BL-7065). When another stream has read a frame that failed the whole connection, the write
-    /// fails this transfer with that error, not the run (BL-7155).
+    /// fails this transfer, not the run (BL-7155): with the frame's own message when the frame named this stream, else
+    /// with the framing layer's (BL-7236).
     /// </summary>
     /// <returns><see langword="false" /> when the stream had been reset and nothing went out.</returns>
     private async ValueTask<bool> IsWrittenBeforeResetAsync(Task write)
@@ -668,11 +677,18 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         {
             throw FailureOf(goAway)!;
         }
-        catch (InvalidOperationException refused) when (refused.InnerException is Http2ProtocolException error)
+        catch (InvalidOperationException refused) when (refused.InnerException is Http2ProtocolException)
         {
-            throw FailureOf(error)!;
+            throw inbox.Select(received => received.ConnectionFailure).FirstOrDefault(failure => failure is not null)
+                ?? FailureOfAnotherStreamsConnectionError();
         }
     }
+
+    /// <summary>
+    /// Gives the failure curl reports for each transfer, but the one that read the frame or that the frame names, on a
+    /// connection a frame failed: exit 16, <c>Error in the HTTP2 framing layer</c> (measured with curl 8.24.0, BL-7236).
+    /// </summary>
+    internal static HttpTransferException FailureOfAnotherStreamsConnectionError() => new(CurlExitCode.Http2, HttpTransferMessages.Http2FramingError);
 
     // BL-5312: a request with a -H Content-Length and no body never reaches the body writer, so
     // nothing else ends its stream; reading the response ends it.
@@ -801,7 +817,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private async ValueTask TakeAsync(ReceivedFrame next, CancellationToken cancellationToken)
     {
-        if (next.Reset is { } reset)
+        if (next.ConnectionFailure is not null)
+        {
+            throw next.ConnectionFailure;
+        }
+        else if (next.Reset is { } reset)
         {
             EndOnCleanReset(reset);
         }
