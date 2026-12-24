@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsProtocolHandler.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/TransferReport.cs, CommandLine/Output/Curl.Output.UnitLibrary/TransferWriteOutVariables.cs]
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Engine/Curl.Engine.UnitTests/ConnectionEndPointRecorderUsedProxyTests.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -72,14 +72,19 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 ## Acceptance criteria
 
-- [ ] STD-572's acceptance check holds on the platforms it names.
-- [ ] EXT-265's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-572's acceptance check holds on the platforms it names.
+- [x] EXT-265's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: only the HTTP and TFTP handlers put `UsedProxy` on their report. The engine's recording connector, which every handler (extensions included) connects through, now marks a transfer whose connect target names a proxy, before the connect, so a failed one counts too. No handler changed.
+- Measured with curl 8.24.0 (Windows): 1 for dict, ws, gopher (with and without -p), smtp (tunnel refused), pop3, mqtt, socks4, socks5h, --preproxy alone and an unreachable proxy; 0 with --noproxy. The built curl prints the same; on Linux (dotnet/sdk:10.0 container) it prints 1 through an unreachable proxy and 0 direct.
+- The newer wording's `proxy_ssl_verify_result` point is not a WebSocket difference and is not changed: Curl on Windows answers 0 under --proxy-insecure for http:// as for ws://, which is its Schannel behaviour (`CreateTransports_SelfSignedProxyUnderProxyInsecure_RecordsProxySslVerifyResult18OffWindows` pins 18 elsewhere); the finding compared with the LibreSSL build.
+- Commit: the fix(engine) BL-7050 commit. Engine 3725, Conformance 4713, Conformance.Extended 1753, Extension.Composition 99, Console 4012, Libcurl 1619 passed on Windows; Engine 3715 on Linux; Curl.Engine.UnitLibrary 0 failing members.
 
 ## Log
 

@@ -23,7 +23,7 @@ Held to the four quality gates in the root `CLAUDE.md`. Its tests live in `Curl.
 `ConnectionEndPointRecorder`, and wraps each handler in an `EndPointReportingProtocolHandler`, which
 puts the end points of the transfer's first connection (FTP's control connection) on its report when
 the handler reported neither, so `%{local_ip}`, `%{local_port}`, `%{remote_ip}` and `%{remote_port}`
-work for every scheme without handler code; HTTP keeps its own (ADR-0119, BL-515). Each handler sits
+work for every scheme without handler code; HTTP keeps its own (ADR-0119, BL-515). The same recording connector marks a transfer whose connect target names a proxy, forwarded or tunnelled, before the connect is attempted, so `%{proxy_used}` is 1 for every scheme that connects through it, a failed connect included, as curl 8.24.0 prints (BL-7050). Each handler sits
 behind a `LazyProtocolHandler` that names its schemes and builds the handler on its first transfer
 (BL-1715, AF-0063); `EndPointReportingProtocolHandler.Handler` gives the built handler.
 

@@ -62,7 +62,7 @@ internal sealed partial class ConnectionEndPointRecorder
     internal TransferResult ReportOn(TransferResult result, bool handlerCountsConnections = false)
     {
         RememberResponseCode(result);
-        TransferResult withEndPoints = WithEndPoints(WithProxyConnect(WithConnectFailure(result)));
+        TransferResult withEndPoints = WithEndPoints(WithUsedProxy(WithProxyConnect(WithConnectFailure(result))));
         return WithEarlierHop(WithConnectionCount(withEndPoints, handlerCountsConnections));
     }
 }
