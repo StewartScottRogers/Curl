@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5;
@@ -100,7 +101,7 @@ public sealed partial class Mqtt5ConnectTests
     internal static async Task<(CurlRunResult Result, Mqtt5ReferenceBroker Broker)> PublishAsync(IReadOnlyList<string> options, string payload = "hi", string topic = "t")
     {
         Mqtt5ReferenceBroker broker = new();
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+        CurlRunResult result = await UnmovingClockRun.RunAsync(
             Curl, [ReferenceRoute.Tcp(Port, new ReadUntilClosedServer(broker))], ["-s", .. options, "-d", payload, $"mqtt5://localhost/{topic}"]);
         return (result, broker);
     }

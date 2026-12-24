@@ -95,7 +95,5 @@ public sealed class SubscribeCases
         PublishSubscribeRun.RunAsync(
             new Dictionary<int, Func<Mqtt5WirePacket, byte[]>> { [Mqtt5WirePacket.Subscribe] = _ => [.. answer.SelectMany(packet => packet)] },
             null,
-            "-m",
-            "3",
             $"mqtt5://localhost/{urlTopic}");
 }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Curl.Conformance.Extended.AzureStorage;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.AzureStorage;
@@ -109,15 +110,9 @@ public sealed class AzureBlobTransferCases
         });
 
     private static Task<CurlRunResult> RunAsync(AzureBlobReferenceEndpoint endpoint, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(
+        UnmovingClockRun.RunAsync(
             Curl,
             [ReferenceRoute.Tls(HttpsPort, endpoint, ReferenceCertificate.CreateSelfSigned(Host))],
             ["-sS", "-k", .. arguments],
-            timeProvider: new FixedClock());
-
-    // Only the wall clock is fixed, so x-ms-date is known; every timer still runs on the system's.
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
+            clock: new UnmovingClock(Now));
 }

@@ -23,7 +23,7 @@ public sealed class ReferenceTcpDialerTests
             ScriptStep.Send("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nuntil the close\n"));
         ReferenceRoute route = ReferenceRoute.Tls(HttpsPort, server, certificate);
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [route], ["-sS", "-k", "-m", "10", $"https://localhost:{HttpsPort}/x"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [route], ["-sS", "-k", $"https://localhost:{HttpsPort}/x"]);
 
         Assert.AreEqual(0, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
         Assert.AreEqual("until the close\n", Encoding.Latin1.GetString(result.StandardOutput));

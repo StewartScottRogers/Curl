@@ -1,6 +1,7 @@
 using Curl.Conformance.Extended.Amqp1;
 using Curl.Conformance.Extended.Amqp1.Messaging;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Amqp1.Amqp1ProtocolHeaderCases;
 using static Curl.Conformance.Extended.UnitTests.Amqp1.Amqp1SessionLinkCases;
 
@@ -105,7 +106,13 @@ public sealed class Amqp1ReceiveCases
     public Task Receive_NoMessage_TimesOutWithExit28AndWritesNothing() =>
         Known.RunCaseAsync(["Amqp1:Core-2.6.7-3"], async () =>
         {
-            var (container, result) = await ReceiveAsync([], "-m", "1");
+            Amqp1ReferenceContainer container = new(new Amqp1ReferenceContainerOptions { LinkBehaviour = new Amqp1ReferenceSendingLink([]) });
+
+            CurlRunResult result = await TimerJumpingRun.RunAsync(
+                CurlRunner,
+                ReferenceRoute.Tcp(5672, container),
+                ["-sS", "amqp1://localhost/queue", "-m", "1"],
+                () => Performatives(container, Amqp1ReferenceDescriptors.Flow).Length > 0);
 
             Assert.AreEqual(28, result.ExitCode);
             Assert.StartsWith("curl: (28) ", Text(result.StandardError));

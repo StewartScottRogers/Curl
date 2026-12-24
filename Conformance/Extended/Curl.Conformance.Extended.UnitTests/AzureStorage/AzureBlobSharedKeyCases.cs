@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Curl.Conformance.Extended.AzureStorage;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.AzureStorage;
@@ -57,16 +58,11 @@ public sealed class AzureBlobSharedKeyCases
         AzureBlobReferenceEndpoint endpoint = new(AzureStorageResponseFraming.ContentLength);
         endpoint.CreateContainer("c");
         endpoint.StoreBlob("c", "x.txt", "x\n"u8.ToArray());
-        return ExtendedConformanceHarness.RunAsync(
+        return UnmovingClockRun.RunAsync(
             Curl,
             [ReferenceRoute.Tls(443, endpoint, ReferenceCertificate.CreateSelfSigned(Host))],
             ["-k", .. options, "-u", "acct:" + Key, "az://acct/c/x.txt"],
             null,
-            new FixedClock());
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
+            clock: new UnmovingClock(Now));
     }
 }
