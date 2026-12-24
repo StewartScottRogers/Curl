@@ -64,6 +64,57 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual(file, trust.CaCertificateFile);
     }
 
+    // A list file that holds no list is read, and refused, without any root given too (measured: 82, and 0 with -k, ADR-1897).
+    [TestMethod]
+    [DataRow(false, false, CurlExitCode.SslCrlBadfile)]
+    [DataRow(true, false, CurlExitCode.SslCrlBadfile)]
+    [DataRow(false, true, CurlExitCode.Ok)]
+    public async Task ConnectMultiplexedAsync_WithARevocationListFileAloneOnTheWindowsBuild_ReadsItBesideTheWindowsStores(bool native, bool insecure, CurlExitCode expected)
+    {
+        using var pki = new OcspTestPki();
+        var file = WriteFile($"no-list-{Guid.NewGuid():N}.pem", "nothing here");
+        var options = new TlsClientOptions(Insecure: insecure, CertificateRevocationListFile: file) { UsesNativeCaStore = native };
+
+        var (result, events) = await ConnectTrustingAsync(pki, options, matchesSchannelBuild: true);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        await (result.Connection?.DisposeAsync() ?? ValueTask.CompletedTask);
+        Assert.IsTrue(((TlsTrustEvent)events.TlsEvents[0]).UsesWindowsSystemStores);
+    }
+
+    // curl refuses a server the Windows stores trust when no list is its CA's, or when that list names it (ADR-1867, ADR-1897).
+    [TestMethod]
+    [DataRow("another CA's", CurlExitCode.PeerFailedVerification)]
+    [DataRow("its CA's, naming it", CurlExitCode.PeerFailedVerification)]
+    [DataRow("its CA's, empty", CurlExitCode.Ok)]
+    public void Judge_AChainTheWindowsStoresTrustWithARevocationListAlone_IsHeldToTheList(string list, CurlExitCode expected)
+    {
+        using var root = CreateNativeStoreCertificate("CN=native root", null, out var rootKey);
+        using var leaf = CreateNativeStoreCertificate("CN=localhost", (root, rootKey), out _);
+        using var otherRoot = CreateNativeStoreCertificate("CN=other root", null, out _);
+        using var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.CustomTrustStore.Add(root);
+        Assert.IsTrue(chain.Build(leaf));
+        var builder = new CertificateRevocationListBuilder();
+        if (list == "its CA's, naming it")
+        {
+            builder.AddEntry(leaf);
+        }
+
+        var der = builder.Build(list == "another CA's" ? otherRoot : root, System.Numerics.BigInteger.One, DateTimeOffset.UtcNow.AddDays(5), HashAlgorithmName.SHA256);
+        var file = WriteFile($"native-{Guid.NewGuid():N}.crl", PemEncoding.WriteString("X509 CRL", der));
+        var verification = BesideTheWindowsStores(new TlsClientOptions(CertificateRevocationListFile: file));
+        var (chainPolicy, anchorsBesideSystemStore, revocationLists) = verification.ReadTrustAnchors();
+
+        var (_, failure) = verification.Judge(SslPolicyErrors.None, chain, "localhost", anchorsBesideSystemStore, revocationLists, [leaf.RawData]);
+
+        Assert.AreEqual(X509ChainTrustMode.System, chainPolicy!.TrustMode);
+        Assert.IsEmpty(anchorsBesideSystemStore);
+        Assert.AreEqual(expected, failure?.ExitCode ?? CurlExitCode.Ok);
+    }
+
     // Only the Windows build has the stores --ca-native names; -k reads none, and a blob beside it was not measured.
     [TestMethod]
     [DataRow("OpenSSL build")]

@@ -39,4 +39,4 @@ Measured on 2026-12-23 on Windows with curl 8.24.0 and `--http3-only`, against a
 ## Consequences
 
 - A revoked certificate only the Windows stores trust is exit 60 with `--cacert` or `--capath` given, where it is 35 with `--ca-native` alone.
-- curl applies `--crlfile` to the Windows stores without `--cacert`. Curl does not (BL-7270).
+- `--crlfile` without `--cacert` applies to the Windows stores as well (ADR-1897).
