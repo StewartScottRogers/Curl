@@ -43,13 +43,17 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-279's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-279's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `DnsQuicTransport` opened one channel, never walked the resolved addresses, and left its socket unconnected, so Linux never saw the refusal. It now connects the socket and walks with `DatagramAddressWalk`, as the UDP transport does. No ADR: it applies BL-6668's rule.
+- Acceptance check run against a local DoQ mock (the test project's QUIC server over UDP, IPv4 only) on Windows (`dotnet run`) and Linux (self-contained linux-x64 publish in WSL): first command exit 0 with the answer; second exit 7, curl reporting 230 ms and 290 ms. Not run against `adguard/dnsproxy`.
+- `--dns-over-quic` is not covered: `DnsOverQuicResolver` (Curl.Extension.EncryptedDns) has its own connect code, which neither connects the socket nor tries the next address (read, not measured). Filed as its own task.
 
 ## Log
 
