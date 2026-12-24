@@ -428,10 +428,25 @@ internal static class ClientCertificateLoader
             return Failed(TlsFailureMessages.OpenSslPkcs12NotRead(name));
         }
 
-        return library == ClientCertificateLibrary.OpenSsl && Pkcs12LegacyEncryption.IsUsedBy(contents)
+        // The BCL refuses a PBMAC1, so it gets the file without one once the MAC is checked. LibreSSL refuses it too, as curl on Windows does.
+        if (library == ClientCertificateLibrary.OpenSsl && Pkcs12Pbmac1.FindIn(contents) is { } pbmac1)
+        {
+            return pbmac1.Refusal(name, passphrase) is { } refusal
+                ? Failed(refusal)
+                : LoadPkcs12WithoutPbmac1(Pkcs12Structure.WithoutMac(contents), passphrase, securityLevel, library);
+        }
+
+        return LoadPkcs12WithoutPbmac1(contents, passphrase, securityLevel, library);
+    }
+
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12WithoutPbmac1(
+        byte[] contents,
+        string? passphrase,
+        int securityLevel,
+        ClientCertificateLibrary library) =>
+        library == ClientCertificateLibrary.OpenSsl && Pkcs12LegacyEncryption.IsUsedBy(contents)
             ? Failed(OpenSslLegacyPkcs12Refusal(contents, passphrase))
             : LoadReadablePkcs12(contents, passphrase, securityLevel);
-    }
 
     // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893).
     private static string OpenSslLegacyPkcs12Refusal(byte[] contents, string? passphrase)
@@ -461,7 +476,8 @@ internal static class ClientCertificateLoader
         }
         catch (CryptographicException)
         {
-            return Failed(TlsFailureMessages.OpenSslPkcs12PassphraseBad);
+            // Without a MAC to tell, OpenSSL finds a wrong passphrase only when it decrypts (BL-7306).
+            return Failed(Pkcs12Structure.HasNoMac(contents) ? TlsFailureMessages.OpenSslPkcs12NotDecrypted : TlsFailureMessages.OpenSslPkcs12PassphraseBad);
         }
         finally
         {

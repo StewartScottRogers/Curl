@@ -22,11 +22,19 @@ Measured by session lane 4 on 2026-12-24 with curl 8.24.0 on Linux (`curlimages/
 
 ## Acceptance criteria
 
-- [ ] Unit tests load a PBMAC1 file with an RSA key and with an RSASSA-PSS key as the OpenSSL build.
-- [ ] A wrong passphrase and a changed file are refused with curl's exit code and text, measured first.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests load a PBMAC1 file with an RSA key and with an RSASSA-PSS key as the OpenSSL build.
+- [x] A wrong passphrase and a changed file are refused with curl's exit code and text, measured first.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- 2026-12-24, session lane 4. Commit: `feat(tls): BL-7306`. Decision and every measured text: ADR-1912.
+- Measured first with curl 8.24.0 on OpenSSL 3.5.10 and 4.1.1, more than 80 files, TLS 1.2 and 1.3: both builds agree on every one. A wrong passphrase and a changed file are exit 58, `mac verify failure`.
+- Cause: the BCL's PKCS#12 loader does not know PBMAC1. `Pkcs12Pbmac1` now checks it by hand, and the BCL reads the file without its MAC.
+- The tests use the six files of RFC 9579 appendix A and one OpenSSL wrote with an RSASSA-PSS key.
+- SHA-512/224 and SHA-512/256 inside a PBMAC1 come with BL-7307.
+- Not copied: curl refuses a file with an empty passphrase and triple DES (`Documentation/Known-Upstream-Curl-Defects.md`).
+- Also changed: a file without a MAC and a wrong passphrase now gives curl's `bad decrypt` text.
 
 ## Log
 

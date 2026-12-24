@@ -1315,6 +1315,36 @@ internal static class TlsFailureMessages
     public const string OpenSslPkcs12EncryptionUnsupported =
         "could not parse PKCS12 file, check password, OpenSSL error error:0308010C:digital envelope routines::unsupported";
 
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when a <c>--cert-type P12</c> file without a MAC, or whose PBMAC1 the passphrase
+    /// gives, holds something the passphrase does not decrypt (BL-7306, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12NotDecrypted =
+        "could not parse PKCS12 file, check password, OpenSSL error error:1C800064:Provider routines::bad decrypt";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 names no key length, one outside 20 to 64 bytes or a
+    /// salt that is not given (BL-7306, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12NotParsed =
+        "could not parse PKCS12 file, check password, OpenSSL error error:11800072:PKCS12 routines::parse error";
+
+    /// <summary>The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 derives its key by something other than PBKDF2 (BL-7306, measured with curl 8.24.0).</summary>
+    public const string OpenSslPkcs12MacDerivationUnknown =
+        "could not parse PKCS12 file, check password, OpenSSL error error:11880106:PKCS12 routines::passed invalid argument";
+
+    /// <summary>The OpenSSL build's message for exit 58 when the parameters of a PKCS#12 file's PBMAC1 are malformed (BL-7306, measured with curl 8.24.0 and a field too many).</summary>
+    public const string OpenSslPkcs12MacParametersMalformed =
+        "could not parse PKCS12 file, check password, OpenSSL error error:06800094:asn1 encoding routines::sequence length mismatch";
+
+    /// <summary>The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 names no iteration (BL-7306, measured with curl 8.24.0).</summary>
+    public const string OpenSslPkcs12MacIterationsInvalid =
+        "could not parse PKCS12 file, check password, OpenSSL error error:1C80007B:Provider routines::invalid iteration count";
+
+    /// <summary>The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 names a negative iteration count (BL-7306, measured with curl 8.24.0).</summary>
+    public const string OpenSslPkcs12MacIterationsNegative =
+        "could not parse PKCS12 file, check password, OpenSSL error error:0780007D:common libcrypto routines::param unsigned integer negative value unsupported";
+
     /// <summary>OpenSSL's error string for a PEM block with no END line, or one that names another label.</summary>
     public const string OpenSslBadEndLine = "error:04800066:PEM routines::bad end line";
 
