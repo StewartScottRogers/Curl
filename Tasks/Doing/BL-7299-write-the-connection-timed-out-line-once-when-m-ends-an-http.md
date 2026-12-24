@@ -30,3 +30,4 @@ Seen on Windows, 2026-12-24, `--http3 -sSv -k -m 1` with UDP and TCP silent: cur
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: fcb017d3 c271975f.
