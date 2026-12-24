@@ -41,9 +41,32 @@ public sealed class CurlCompositionQuicThroughExtensionTests
         Assert.IsInstanceOfType<UdpDatagramConnector>(transports.UdpDatagramConnector);
     }
 
-    private static CurlTransports TransportsOf(ConnectionHooks hooks)
+    // The CA file curl's Windows build reads over QUIC alone: one that does not exist is exit 77 (measured with curl 8.24.0, ADR-1896),
+    // before anything is sent.
+    [TestMethod]
+    public async Task CreateNetworkTransports_OnTheWindowsBuildWithAMissingCurlCaBundle_FailsTheQuicConnectWithExit77()
     {
-        CommandLineOptions options = QuicBuildParser.Parse(["--http3-only", "https://127.0.0.1:47262/"], _ => true).Options!;
+        string missing = Path.Combine(AppContext.BaseDirectory, "no-such-bundle.pem");
+        CommandLineOptions options = CommandLineParser.Parse(
+            ["--http3-only", "https://127.0.0.1:47262/"],
+            _ => true,
+            new EmptyPasswordPrompt(),
+            DiskDataFileReader.ForProcess,
+            new DefaultConfigFileSearch(_ => null, isWindows: true, null, null),
+            isWindows: true,
+            name => name == "CURL_CA_BUNDLE" ? missing : null,
+            actsAsQuicBuild: true).Options!;
+
+        MultiplexedConnectResult result = await TransportsOf(ConnectionHooks.None, options).TcpConnector.ConnectMultiplexedAsync(new ConnectTarget("127.0.0.1", 47262, true), TestContext.CancellationToken);
+
+        Assert.AreEqual(CurlExitCode.SslCacertBadfile, result.ExitCode, result.ErrorMessage);
+    }
+
+    private static CurlTransports TransportsOf(ConnectionHooks hooks) =>
+        TransportsOf(hooks, QuicBuildParser.Parse(["--http3-only", "https://127.0.0.1:47262/"], _ => true).Options!);
+
+    private static CurlTransports TransportsOf(ConnectionHooks hooks, CommandLineOptions options)
+    {
         return CurlComposition.CreateNetworkTransports(options, ResolverHooks.None, hooks, new ConnectionCache(TimeProvider.System), new TlsSessionCache(TimeProvider.System), new LateBoundDiagnosticLog(), new DnsCache(), new TransferPerformer(TimeProvider.System, _ => string.Empty));
     }
 

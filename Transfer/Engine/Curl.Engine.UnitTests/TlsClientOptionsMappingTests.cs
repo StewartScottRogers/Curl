@@ -491,6 +491,29 @@ public sealed class TlsClientOptionsMappingTests
         Assert.AreEqual(overTcp with { RequireCertificateStatus = verifyStatus }, overQuic);
     }
 
+    // CURL_CA_BUNDLE and its like on Windows, read over QUIC alone (measured with curl 8.24.0, ADR-1896).
+    [TestMethod]
+    [DataRow("env.pem", "env-certs")]
+    [DataRow("env.pem", null)]
+    [DataRow(null, "env-certs")]
+    public void ForQuic_CaLocationsForQuicAlone_AreTrustedThereAndNotOverTcp(string? file, string? directory)
+    {
+        TlsClientOptions overTcp = new();
+
+        TlsClientOptions overQuic = TlsClientOptionsMapping.ForQuic(overTcp, new EasyTlsOptions(), file, directory);
+
+        Assert.AreEqual(overTcp with { CaCertificateFile = file, CaCertificateDirectory = directory }, overQuic);
+        Assert.IsFalse(TlsClientOptionsMapping.NamesCertificateAuthority(overTcp));
+    }
+
+    [TestMethod]
+    public void ForQuic_NoCaLocationsForQuicAlone_KeepsTheOnesGiven()
+    {
+        TlsClientOptions overTcp = new(CaCertificateFile: "given.pem", CaCertificateDirectory: "given");
+
+        Assert.AreEqual(overTcp, TlsClientOptionsMapping.ForQuic(overTcp, new EasyTlsOptions()));
+    }
+
     [TestMethod]
     [DataRow(SslOptions.NativeCa, true)]
     [DataRow(SslOptions.None, false)]

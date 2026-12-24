@@ -83,7 +83,7 @@ public static class CurlAiHelpText
     };
 
     private const string CaCertificateEnvironmentLine =
-        "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows none of the three is read, as curl's Schannel build reads none.";
+        "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows only for HTTP/3 connections (`--http3`, `--http3-only`), as over TCP curl's Schannel build reads none of the three.";
 
     /// <summary>The sentences curl's manual uses to say how a repeated option behaves, with what each means.</summary>
     private static readonly (string Sentence, string Meaning)[] RepeatSentences =
