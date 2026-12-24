@@ -33,3 +33,4 @@ Two URLs of a TLS 1.2 only server, and two URLs under `--tls-max 1.2`: curl resu
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 213a8e8d 47f88e4b c271975f.
