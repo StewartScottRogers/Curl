@@ -38,20 +38,23 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.IsTrue(run.Server.EarlyDataAccepted);
         Diagnostics.Assert("early data", EarlyRequest, Encoding.ASCII.GetString([.. run.Records.EarlyData]));
         Assert.AreEqual(EarlyRequest, Encoding.ASCII.GetString([.. run.Records.EarlyData]));
-        var earlyDataLines = run.Events.Info.Where(line => line.Contains("early data", StringComparison.Ordinal)).ToArray();
-        Diagnostics.Assert("early data info lines", 3, earlyDataLines.Length);
         CollectionAssert.AreEqual(
             new[]
             {
+                "SSL reusing session with ALPN 'http/1.1'",
+                "SSL verify result: 0",
                 "SSL session allows 16384 bytes of early data, reusing ALPN 'http/1.1'",
+                "ALPN: deferred handshake for early data using 'http/1.1'.",
                 $"SSL sending {EarlyRequest.Length} bytes of early data",
                 $"Server accepted {EarlyRequest.Length} bytes of TLS early data.",
             },
-            run.Events.Info.Where(line => line.Contains("early data", StringComparison.Ordinal)).ToArray());
+            run.Events.Info,
+            string.Join('\n', run.Events.Info));
         Diagnostics.Assert("handshake events", 1, run.Events.Handshakes.Count);
         Assert.AreEqual(1, run.Events.Handshakes.Count);
         Diagnostics.Assert("early data sent", EarlyRequest.Length, run.Events.EarlyDataSent.Single());
         CollectionAssert.AreEqual(new long[] { EarlyRequest.Length }, run.Events.EarlyDataSent, "%{tls_earlydata}");
+        Assert.IsTrue(run.Events.Handshakes.Single().WasDeferredForEarlyData);
     }
 
     [TestMethod]
