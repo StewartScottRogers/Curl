@@ -54,7 +54,7 @@ The finding, verbatim:
 - Not measured: an `h3` transfer end to end, through a proxy or not (unit tests only), and Windows end to end (this session was not permitted to run the built Windows binary; the unit tests ran there). The finding names Windows, so the first criterion stays unticked.
 - Tests: WebSocketExtendedConnect 111, Extended conformance 1751, Composition 90, Console 3927, all passed. Gates: 0 failing members.
 - Ordinary `ws://` sends no `Cookie` for `-b`, and that is right: the verified curl 8.24.0 from `Get-ReferenceCurl.ps1` sends none for `-b c=d` and sends the one `-H 'Cookie: c=d'` gives. No task filed. It was first measured with the recorder's default curl, 8.22.0, with the same result. No other result in BL-7164 to BL-7166 came from a reference curl.
-- 2026-12-23, lane 6: not run on Windows yet (reboot). Next: build `handoff/web.cs`, run `web <port> <log> h2` and both repro commands with a Windows build of the current tip; the log lists the request fields.
+- 2026-12-23, lane 6: the repro commands have not been run with a built Windows curl.exe; that waits for a decision on lanes running the built binary. A throwaway mock server is `handoff/web.cs` on branch `lane-work/lane-6` (`web <port> <log> h2`); its log lists the request fields.
 
 ## Log
 
