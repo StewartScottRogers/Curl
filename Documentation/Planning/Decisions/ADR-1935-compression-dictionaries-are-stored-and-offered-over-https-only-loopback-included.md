@@ -20,9 +20,11 @@ v0.4.0-preview.31: over `http` a dictionary was stored and then used.
 - An `http` request still goes through the hook, so the `https` response a `-L` upgrade leads to is stored. Its
   request and body are as without the option.
 
-## Not covered
+## Redirects
 
-The hook adds its headers to the whole transfer, and curl's handler resends added headers on every redirect. So an
-`https` request that `-L` follows to an `http` URL still carries the dictionary headers to that hop, and a `dcb` or
-`dcz` answer to it is still decoded. Nothing is stored from it. Dropping them on that hop needs the handler to know
-which headers are `https` only; that is a task of its own.
+The hook runs around the handler of each hop: `-L` builds every hop from the transfer as the command line gave it,
+without what a hook added to the hop before. So an `https` request that `-L` follows to an `http` URL offers no
+dictionary there, and a `dcb` or `dcz` answer on that hop is not decoded.
+
+This corrects the section this ADR first had here, "Not covered", which said from a reading of the code that the
+headers were carried to the `http` hop. Measured against a local server on Windows and Linux, they are not (BL-7343).
