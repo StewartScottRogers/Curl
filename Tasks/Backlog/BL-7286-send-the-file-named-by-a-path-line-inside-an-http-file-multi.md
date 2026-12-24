@@ -14,15 +14,18 @@ completed:
 
 ## Goal
 
-<!-- One sentence: the observable outcome once this task is done. -->
+A `< ./file` line inside a multipart body of an `--http-file` request sends the file, or the run exits non-zero.
 
 ## Context
 
-<!-- Why this matters, and where to start: requirement IDs, ADRs, projects, files, upstream curl links with the curl version. -->
+Left from fitness finding EXT-257 (review of 2026-12-23T0615) when BL-7211 re-checked it; BL-7060 fixed `<@ file`, `QUERY` and lower-case methods (ADR-1776). Measured 2026-12-23 with the Windows and Linux builds of `work/dark-factory`: a `POST` with `Content-Type: multipart/form-data; boundary=b` whose part is the line `< ./body.txt` sends the text `< ./body.txt`, exit 0. ADR-1073 reads `< path` only as the whole body.
 
 ## Acceptance criteria
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
+- [ ] The request above sends the file's bytes in the part, or exits non-zero and sends nothing.
+- [ ] An ADR, or an amendment to ADR-1776, states which `<` lines are read.
+- [ ] A focused platform-neutral unit test pins it.
+- [ ] Changed libraries stay inside the four quality gates.
 
 ## Notes
 

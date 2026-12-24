@@ -14,15 +14,23 @@ completed:
 
 ## Goal
 
-<!-- One sentence: the observable outcome once this task is done. -->
+`--replay` refuses a body over `--max-filesize` with exit 63, and a `-T` upload of other content is not answered with the first recording.
 
 ## Context
 
-<!-- Why this matters, and where to start: requirement IDs, ADRs, projects, files, upstream curl links with the curl version. -->
+The two "Also" points of fitness finding EXT-256 (review of 2026-12-23T0615), left when BL-7211 re-checked it; BL-7060 fixed the range cases. Measured 2026-12-23 with the Windows and Linux builds of `work/dark-factory`:
+
+- `curl --record r URL -o x` of 16000 bytes, then `curl --replay r --max-filesize 10 URL -o y`: exit 0, 16000 bytes.
+- `curl --record r -T u1 URL`, then `curl --replay r -T u2 URL` with other content: exit 0 and the answer recorded for `u1`.
+
+ADR-1135 puts only the `-d` body in the exchange key and lists headers and `-F` bodies as left out; it says nothing about `-T`.
 
 ## Acceptance criteria
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
+- [ ] The first command exits 63 and writes no more than the limit.
+- [ ] The second exits non-zero, or ADR-1135 and the help of `--replay` state that `-T` content is not matched.
+- [ ] Focused platform-neutral unit tests pin both.
+- [ ] Changed libraries stay inside the four quality gates.
 
 ## Notes
 

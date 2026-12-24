@@ -254,6 +254,18 @@ The findings, verbatim:
 - EXT-250 PARTLY (BL-7033). socketio half frame and TCP close exit 8; signalr `{"type":7}`, Close 1011 and cut after one item exit
   8; nats 404 and 408 exit 56 naming the status; amqp1 aborted, with and without a following message, exit 8 and no `HALF` on
   stdout. STILL REPRODUCES: socketio Close 1011 after the event, exit 0. Filed BL-7281.
+- EXT-251 FIXED (BL-7034). Samba (`dperson/samba`, `server min protocol = NT1`, `ntlm auth = yes`):
+  `curl -q -sS -u alice:alice -T a.txt smb://127.0.0.1:P/share/%C3%B1ame.txt` exit 0 and the server lists `ñame.txt` in UTF-8
+  (the Linux run used `ñame-linux.txt`); a server-made `höhe.txt` downloads with exit 0.
+- EXT-254 FIXED (BL-7035). `openssl s_server` 3.5.9, ML-DSA-65 root and intermediate, the server sending leaf and intermediate only;
+  `curl --cacert root.pem --mldsa-verify https://localhost:P/`: Linux, ML-DSA and EC leaf, 200, and exit 60 with another ML-DSA
+  root. Windows, EC leaf with `--ssl-no-revoke` (the test CA has no CRL): 200, and 60 with another root. Windows, ML-DSA leaf:
+  exit 35, as the finding says. Windows without `--mldsa-verify`, EC leaf: exit 35, as Windows' own Schannel curl 8.23.0 does.
+- EXT-256 PARTLY (BL-7060). HTTP stand-in: `--replay rq -C - URL -o rp` exit 7, `rp` stays 100 bytes; record `-r 0-4` then replay
+  `-r 5-9`, or with no range, exit 7. STILL REPRODUCES: `--replay --max-filesize 10` exit 0 with 16000 bytes, and `--replay -T`
+  with other content exit 0 with the first answer. Filed BL-7285.
+- EXT-257 PARTLY (BL-7060). `--http-file`: `<@ body.txt` sends the file, `QUERY url` and `get url` send QUERY and GET, exit 0.
+  STILL REPRODUCES: `< ./body.txt` inside a multipart part is sent as text, exit 0. Filed BL-7286.
 
 ## Log
 
