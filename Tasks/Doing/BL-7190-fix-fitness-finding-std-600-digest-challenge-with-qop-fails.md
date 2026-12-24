@@ -37,13 +37,20 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-600's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-600's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed on 2026-12-24 (lane 5). `DigestSspiChallenge` now reads an empty value as SSPI does, measured with curl 8.24.0 on Windows
+(Windows' own curl agrees on the qop cases): a quoted empty value is ignored (`qop`, `algorithm`, `opaque` and unknown keys alike),
+an empty `nonce` and any unquoted empty value are refused with exit 94. The built curl answers the finding's repro, exit 0.
+Behaviour is matched, so no ADR. Curl.Authentication.UnitTests 1203 passed, Curl.Conformance.UnitTests 4712 passed, the 12 new
+tests pass on Linux too; no failing member in the library.
+
 
 ## Log
 
