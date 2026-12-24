@@ -146,7 +146,7 @@ public sealed partial class TcpConnectorQuicTests
     public void ReadTrustAnchors_BesideTheWindowsStores_KeepsTheSystemStoreAndItsRevocationCheck(bool skipsRevocationCheck, X509RevocationMode expected)
     {
         using var pki = new OcspTestPki();
-        using var otherPki = new OcspTestPki();
+        using var otherPki = new OcspTestPki("CN=Other Test OCSP CA");
         var verification = BesideTheWindowsStores(new TlsClientOptions(
             CaCertificateFile: WriteFile($"beside-{Guid.NewGuid():N}.pem", pki.Ca.ExportCertificatePem()),
             CaCertificateDirectory: HashedDirectoryOf(otherPki.Ca),
