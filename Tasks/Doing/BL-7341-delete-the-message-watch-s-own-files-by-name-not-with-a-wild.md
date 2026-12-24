@@ -32,3 +32,4 @@ Asked for by Surl on 2026-12-24, which has made the same change (its BL-2985); t
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: a9abaf98 cb1f0446 0073e0f9.
