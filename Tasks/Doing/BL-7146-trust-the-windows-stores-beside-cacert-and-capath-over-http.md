@@ -38,3 +38,4 @@ build with the online revocation policy; keep `--ssl-revoke-best-effort` working
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: d788ce85 2a396252 c271975f.
