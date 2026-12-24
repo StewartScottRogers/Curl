@@ -58,6 +58,8 @@ the second address (nginx's access log keeps the address the request began on, s
 option: exit 28 with 360,448 bytes. An upload under the same loss was not rerun. The solution-wide build and test box is
 left for CI. The task was claimed after its commit was pushed.
 
+Seen to fail (session lane 4, 2026-12-23): with the path check doing nothing, the QuicConnection test times out and the path check tests fail, after two of them were strengthened to assert the probe was opened and disposed; the before-handshake test, a guard, fails when its guard is removed.
+
 ## Log
 
 - 2026-12-23: Created.

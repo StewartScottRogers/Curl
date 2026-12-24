@@ -62,6 +62,7 @@ public sealed class MigratingDatagramChannelPathCheckTests
 
         await channel.CheckPathAsync(CancellationToken.None);
 
+        Assert.IsTrue(probe.IsDisposed);
         Assert.AreEqual(0, channel.Migrations);
     }
 
@@ -69,11 +70,13 @@ public sealed class MigratingDatagramChannelPathCheckTests
     public async Task CheckPath_NoChannelOpens_KeepsTheChannel()
     {
         FakeDatagramChannel first = new(5000);
-        await using MigratingDatagramChannel channel = await HandshakenAsync(first, new FakeDatagramConnector());
+        FakeDatagramConnector connector = new();
+        await using MigratingDatagramChannel channel = await HandshakenAsync(first, connector);
 
         await channel.CheckPathAsync(CancellationToken.None);
 
         Assert.IsFalse(first.IsDisposed);
+        Assert.HasCount(1, connector.Opens);
         Assert.AreEqual(0, channel.Migrations);
     }
 

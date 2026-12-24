@@ -55,6 +55,8 @@ Checked 2026-12-23 against a local `apache/kafka:4.4.0` container, records delet
 `r3` and exits 0 on Windows (`dotnet run`) and on Linux (self-contained non-AOT linux-x64 publish in a container);
 `?offset=0` still exits 8 (Windows). The solution-wide build and test box is left for CI.
 
+Seen to fail (session lane 4, 2026-12-23): with the old default offset and no ListOffsets retry, the three null-offset address rows and three consume tests fail; the named-offset test, a guard, fails when its guard is removed. The ListOffsets encoding test covers new code and cannot run without it.
+
 ## Log
 
 - 2026-12-23: Created.
