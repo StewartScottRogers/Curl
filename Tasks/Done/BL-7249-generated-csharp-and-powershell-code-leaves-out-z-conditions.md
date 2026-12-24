@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/CodeGeneration]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7249 — Generated --csharp and --powershell code leaves out -z conditions and sends Basic for --digest and --ntlm without saying so
 
@@ -38,3 +38,4 @@ sends it. Gates: 100/100, 0 failing; unit 72 passed 1 skipped; Composition 90; C
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4136c534 892cfaac c271975f.
+- 2026-12-23: Doing -> Done. CI run 51504723772 passed

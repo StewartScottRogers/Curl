@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/TlsClientOptionsMapping.cs, Transfer/Engine/Curl.Engine.UnitLibrary/KeptDohResolver.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Dns.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7251 — Check --doh-cert-status under --http3 on Windows, where the matching curl refuses a revoked or missing staple
 
@@ -44,3 +44,4 @@ Checks: the new tests fail without each fix (3 failures without the HTTP/3 check
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 96615913 e30fcee4 ef0f764a e4ace8d5 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51504723772 passed

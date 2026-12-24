@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OpenApi/Curl.Extension.OpenApi.UnitLibrary/OpenApiParameterSerializer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7187 — Fix fitness finding EXT-295: `--openapi` sends the request to another resource when a path parameter is `..` or empty
 
@@ -40,7 +40,7 @@ The finding, verbatim:
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -54,3 +54,4 @@ Linux checks still not run (2026-12-23): handoff/wsl-checks.sh runs a published 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: f90e506e be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51504723772 passed

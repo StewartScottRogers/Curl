@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.CaCertificates.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7145 — Trust /etc/ssl/certs beside --cacert in the OpenSSL build as curl 8.24.0 does
 
@@ -45,3 +45,4 @@ Six of the 13 new tests fail without the change.
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: f03add2f fe2da772 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51504723772 passed
