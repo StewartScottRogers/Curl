@@ -41,7 +41,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-270's acceptance check holds on the platforms it names.
+- [x] EXT-270's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -54,6 +54,10 @@ The finding, verbatim:
 - Not measured: Windows end to end (this session was not permitted to run the built Windows binary; the unit tests ran there), and a server trusted only through a private `--cacert`, which no server on Linux here could present. The first criterion stays unticked for that. On Windows a private CA that publishes no revocation list needs `--ssl-no-revoke`, as `--dns-over-tls` does (ADR-1353).
 - Tests: EncryptedDns 149, Networking 6568, Extended conformance 1751, Composition 90, Console 3913, all passed. Gates: 0 failing members in both changed libraries.
 - 2026-12-23, lane 6: the repros have not been run with a built Windows curl.exe; that waits for a decision on lanes running the built binary. Throwaway mock servers are `handoff/doq.cs` (`doq <port> <dir>` writes ca.pem and other-ca.pem, keys stay in memory) and `handoff/web.cs` (`web <port> <log> h1`) on branch `lane-work/lane-6`. Repro 3 as written reaches a public server; `--cacert other-ca.pem` against the loopback server is a loopback stand-in. WSL had no libmsquic, so no Linux DoQ server there.
+
+- 2026-12-23, lane 1: the check run with the built curl, holding on Windows and Linux; it needed BL-7266's fix (a `localhost` server on `127.0.0.1` only was never reached). Servers were local: the finding's public server (repro 3) is stood in for by `--cacert other-ca.pem` against the loopback one.
+  - Windows (`dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj --`, server `doq.cs` from `lane-work/lane-6` extended with DoT and with a CRL its certificate names): `--cacert ca.pem --dns-over-quic localhost:P http://a.test:H/` and `-k --dns-over-quic 127.0.0.1:P` printed the page, exit 0; `--cacert other-ca.pem --ssl-no-revoke` gave exit 6, `(DNS-over-QUIC server certificate not trusted)`. With a CA that publishes no CRL the first command needs `--ssl-no-revoke`, exactly as `--dns-over-tls` does (ADR-1353).
+  - Linux (published `linux-x64`, `curlreview/routedns:1` as the server, containers of this lane's own, removed afterwards): `--cacert ca.pem ... localhost:P` and `-k ... 127.0.0.1:P` printed the page, exit 0; `--cacert other-ca.pem` gave exit 6 naming the untrusted certificate.
 
 ## Log
 
