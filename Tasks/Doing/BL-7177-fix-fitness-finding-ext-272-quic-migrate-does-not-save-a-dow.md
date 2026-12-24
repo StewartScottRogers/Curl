@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/QuicMigration/Curl.Extension.QuicMigration.UnitLibrary/MigratingDatagramChannel.cs]
+touches: [Extended/Features/QuicMigration, Wire/Quic, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IPathCheckingDatagramChannel.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-23
 completed:
@@ -38,14 +38,27 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-272's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-272's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Commit "fix(quic-migrate): BL-7177 ..." (927407a1ae), ADR-1886. Cause: a client that is only receiving sends nothing once
+the path is lost, so no socket error ever triggered the move. The QUIC connection now has the path checked and sends a
+PING after a quiet second.
+
+Checked 2026-12-23 on Linux with the built curl (self-contained non-AOT linux-x64 publish), two veth paths between two
+network namespaces in a local container, and nginx (HTTP/3, `limit_rate 200k`, 1,200,000 bytes) rather than the
+reviewer's aioquic server. The path was cut after about 330,000 bytes. With `--quic-migrate`: exit 0 and identical
+bytes, three times with `va` down and once with its address removed; about 1.45 MB arrived on `vb`, so the server sent to
+the second address (nginx's access log keeps the address the request began on, so it does not show it). Without the
+option: exit 28 with 360,448 bytes. An upload under the same loss was not rerun. The solution-wide build and test box is
+left for CI. The task was claimed after its commit was pushed.
+
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 755376a1 be179a8f 06ae493a c271975f efc6e1b7.

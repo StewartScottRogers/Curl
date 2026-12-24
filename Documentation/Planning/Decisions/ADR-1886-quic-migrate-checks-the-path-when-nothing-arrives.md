@@ -27,7 +27,7 @@ already sent datagram, which the server discards as a duplicate, would not do.
 
 With `--quic-migrate`, a connection idle for a second sends a PING every second. Without it nothing changes.
 
-## Not verified
+## Verified
 
-The reviewer's Linux network namespace run was not repeated: the fix is tested over fake channels and the QUIC test
-server only.
+With the built curl on Linux, two paths between network namespaces and an nginx HTTP/3 server: a download whose first
+path is cut finishes over the second with `--quic-migrate`, and times out without it (BL-7177).
