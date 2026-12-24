@@ -46,7 +46,9 @@ The handshake (BL-724, RFC 9000 sections 5 to 8, 17 and 18, RFC 9001 section 4, 
   (renamed from `QuicClientHandshake` by BL-841, because since BL-726 it carries all of
   them). `Start()` returns the first Initial (curl's ClientHello
   in one CRYPTO frame, padded to 1200 bytes), `Receive(datagram)` returns what to send,
-  `Abandon` returns the CONNECTION_CLOSE datagrams. It drives `Tls13ClientHandshake` at the
+  `Abandon` returns the CONNECTION_CLOSE datagrams, and `PingPath` a PING that shows the server the address the client
+  now sends from: `QuicConnection` sends one, after asking an `IPathCheckingDatagramChannel` to check its path, each
+  time nothing has arrived for the channel's quiet time (ADR-1886). It drives `Tls13ClientHandshake` at the
   Initial, Handshake and 1-RTT levels, follows one Retry, fails on Version Negotiation
   without version 1, checks the server's transport parameters, discards Initial keys at the
   first Handshake packet and Handshake keys at HANDSHAKE_DONE, and keeps NEW_TOKEN tokens.
