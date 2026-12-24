@@ -26,6 +26,9 @@ public sealed class KeptOpenConnection(IConnection plaintext) : IConnection
     public nint? SocketHandle => plaintext.SocketHandle;
 
     /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => plaintext.TlsSessionPeer;
+
+    /// <inheritdoc />
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
         plaintext.ReadAsync(buffer, cancellationToken);
 

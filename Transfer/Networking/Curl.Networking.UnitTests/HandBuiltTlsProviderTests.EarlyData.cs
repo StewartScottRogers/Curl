@@ -243,7 +243,7 @@ public sealed partial class HandBuiltTlsProviderTests
         using (Diagnostics.Phase("TLS handshake"))
         {
             result = await EarlyDataProvider(sessions, allowEarlyData: true).AuthenticateAsClientAsync(
-                new StreamConnection(client, ServerEndPoint), CertificateHost, events, isProxy: false, Http2AndHttp11, CancellationToken.None);
+                new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer }, CertificateHost, events, isProxy: false, Http2AndHttp11, CancellationToken.None);
             await server.DisposeAsync();
         }
 
@@ -346,7 +346,7 @@ public sealed partial class HandBuiltTlsProviderTests
         var events = new RecordingTransferEvents();
 
         var result = await EarlyDataProvider(sessions, testCase.AllowEarlyData).AuthenticateAsClientAsync(
-            new StreamConnection(client, ServerEndPoint), CertificateHost, events, isProxy: testCase.IsProxy, Http2AndHttp11, CancellationToken.None);
+            new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer }, CertificateHost, events, isProxy: testCase.IsProxy, Http2AndHttp11, CancellationToken.None);
         await result.Connection!.WriteAsync(Encoding.ASCII.GetBytes(EarlyRequest), CancellationToken.None);
         byte[] received = await serverTask;
         await result.Connection.DisposeAsync();
@@ -374,7 +374,7 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         var sessions = new TlsSessionCache(TimeProvider.System);
         var options = new TlsClientOptions(Insecure: true, AllowEarlyData: true);
-        sessions.Track(TlsSessionCache.PeerKey(CertificateHost, ServerEndPoint.Port, options), () => [session]);
+        sessions.Add(TlsSessionCache.PeerKey(CertificateHost, ServerPeer, options), session);
         Assert.AreNotEqual(string.Empty, sessions.Export());
         return sessions;
     }

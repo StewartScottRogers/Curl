@@ -1,6 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
 
@@ -21,6 +24,31 @@ internal static class TlsSessionVerificationKey
     private const string Unread = "UNREAD";
 
     /// <summary>
+    /// Names the server a session belongs to: curl's <c>scheme:host:port</c>, then the name its certificate is checked
+    /// against where that is another, and the proxies or Unix domain socket it is reached through (ADR-1877).
+    /// </summary>
+    /// <param name="targetHost">The host name the server certificate is checked against.</param>
+    /// <param name="peer">The server the connection was opened for and its route there.</param>
+    /// <returns>The name, equal for two connections only when they reach the same server the same way.</returns>
+    internal static string NameOf(string targetHost, TlsSessionPeer peer) => string.Concat(
+        [
+            string.Create(CultureInfo.InvariantCulture, $"{peer.Scheme}:{peer.Host.ToLowerInvariant()}:{peer.Port}"),
+            Text("NAME", string.Equals(targetHost, peer.Host, StringComparison.OrdinalIgnoreCase) ? null : targetHost.ToLowerInvariant()),
+            Text("VIA", peer.Route),
+        ]);
+
+    /// <summary>
+    /// Names the server and every setting a session is told apart by: <see cref="NameOf" />, under <c>-k</c> the host and
+    /// port dialled in place of the server's own, which curl names only then too, and <see cref="Of(TlsClientOptions)" />.
+    /// </summary>
+    /// <param name="targetHost">The host name the server certificate is checked against.</param>
+    /// <param name="peer">The server the connection was opened for and its route there.</param>
+    /// <param name="options">The handshake's TLS options, <see cref="TlsClientOptions.CaCertificateFile" /> naming the CA file in force.</param>
+    /// <returns>The text, equal for two handshakes only when one may resume the other's session.</returns>
+    internal static string Of(string targetHost, TlsSessionPeer peer, TlsClientOptions options) =>
+        NameOf(targetHost, peer) + Text("CHOST", options.Insecure ? peer.DialledInstead : null) + Of(options);
+
+    /// <summary>
     /// Returns the settings' text: for each setting given, <c>:</c>, its label (curl's <c>Curl_ssl_peer_key_make</c>
     /// label where it has one) and its value, an option's text as the SHA-256 of it; empty for the default settings.
     /// </summary>
@@ -31,6 +59,8 @@ internal static class TlsSessionVerificationKey
             Flag("NO-VRFY-PEER", options.Insecure),
             Flag("NO-VRFY-HOST", options.Insecure && !options.ChecksHostNameWhenInsecure),
             Flag("VRFY-STATUS", options.RequireCertificateStatus),
+            Versions(options.MinimumVersion, options.MaximumVersion),
+            Flag("NATIVE-CA", options.UsesNativeCaStore),
             Flag("NO-REVOKE", options.SkipRevocationCheck),
             Flag("REVOKE-BEST-EFFORT", options.RevocationCheckBestEffort),
             Text("CIPHER", options.Ciphers),
@@ -64,6 +94,9 @@ internal static class TlsSessionVerificationKey
     private static string ClientCertificateContents(string? path) =>
         string.IsNullOrEmpty(path) ? string.Empty
             : $":CCERT-SHA256-{(File.Exists(path) ? DigestOrNeverTheSame(path) : Unread)}";
+
+    private static string Versions(TlsVersion minimum, TlsVersion maximum) =>
+        minimum == TlsVersion.SystemDefault && maximum == TlsVersion.SystemDefault ? string.Empty : $":TLSVER-{minimum}-{maximum}";
 
     private static string Flag(string label, bool given) => given ? $":{label}" : string.Empty;
 

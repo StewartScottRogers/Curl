@@ -132,10 +132,9 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         byte[] preSharedKey = RandomNumberGenerator.GetBytes(32);
         TlsSessionCache sessions = new(TimeProvider.System);
-        sessions.Track(
-            TlsSessionCache.PeerKey(CertificateHost, ServerEndPoint.Port, options),
-            () => [EarlySession(preSharedKey, ControlTicket, null, maxEarlyDataSize: 0) with { PeerCertificate = serverCertificate }]);
-        _ = sessions.Export();
+        sessions.Add(
+            TlsSessionCache.PeerKey(CertificateHost, ServerPeer, options),
+            EarlySession(preSharedKey, ControlTicket, null, maxEarlyDataSize: 0) with { PeerCertificate = serverCertificate });
         Tls13TestServer server = new(fixture.Pki.LeafCredential) { Tickets = new() { [Convert.ToHexString(ControlTicket)] = preSharedKey } };
         await HandshakeWithTestServerAsync(SessionProvider(options, sessions), server);
         return server.IsResumed;

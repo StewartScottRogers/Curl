@@ -662,8 +662,8 @@ public sealed class IntermediateOnlyProxyCacertTests
         var sslStream = new SslStreamTlsProvider(new TlsClientOptions());
         var handBuilt = new HandBuiltTlsProvider(new TlsClientOptions(), TimeProvider.System);
 
-        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await sslStream.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, CancellationToken.None));
-        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await handBuilt.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await sslStream.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, null, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await handBuilt.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, null, CancellationToken.None));
     }
 
     private (CurlExitCode ExitCode, string Message)? VerifyStubbedWith(Pki pki, Func<Uri, CancellationToken, byte[]> fetch, IDiagnosticLog log, TimeSpan budget, bool viaHandshake = false, CancellationToken limit = default)

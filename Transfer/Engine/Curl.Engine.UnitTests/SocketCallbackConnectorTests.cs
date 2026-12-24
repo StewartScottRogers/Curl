@@ -141,7 +141,7 @@ public sealed class SocketCallbackConnectorTests
     {
         FakeConnection inner = new();
         IPEndPoint local = new(IPAddress.Loopback, 5000);
-        ConnectResult original = ConnectResult.Connected(inner, null, local, 200, [new byte[] { 1 }], true, 7, "h2", "/s", "m", 81, 2, 30).WithProxyAuthenticatedWithNegotiate(true);
+        ConnectResult original = ConnectResult.Connected(inner, null, local, 200, [new byte[] { 1 }], true, 7, "h2", "/s", "m", 81, 2, 30).WithProxyAuthenticatedWithNegotiate(true).WithTlsSessionPeer(new TlsSessionPeer("https", "h", 443));
         SocketCallbackConnector connector = Create(new FakeConnector(original), new EasyCallbackOptions { CloseSocket = _ => 0 });
 
         ConnectResult connect = await connector.ConnectAsync(Target, CancellationToken.None);
@@ -158,6 +158,8 @@ public sealed class SocketCallbackConnectorTests
         Assert.AreEqual(2, connect.ConnectReplyHeadersStored);
         Assert.AreEqual(30, connect.ProxyConnectHeaderBytes);
         Assert.IsTrue(connect.IsProxyAuthenticatedWithNegotiate);
+        Assert.AreSame(original.TlsSessionPeer, connect.TlsSessionPeer);
+        Assert.AreSame(((IConnection)inner).TlsSessionPeer, connect.Connection!.TlsSessionPeer);
     }
 
     [TestMethod]

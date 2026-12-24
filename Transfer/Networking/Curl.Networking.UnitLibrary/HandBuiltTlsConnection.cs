@@ -122,6 +122,9 @@ internal sealed class HandBuiltTlsConnection(
 
     public nint? SocketHandle => plaintext.SocketHandle;
 
+    /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => plaintext.TlsSessionPeer;
+
     public bool HasPeerClosed => plaintext.HasPeerClosed;
 
     public bool HasInputPending => plaintext.HasInputPending;

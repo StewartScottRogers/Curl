@@ -51,6 +51,17 @@ public interface IConnection : IAsyncDisposable
     nint? SocketHandle => null;
 
     /// <summary>
+    /// Gets the server the connection was opened for and its route there, which decides what TLS session a later
+    /// handshake over it may offer; or <see langword="null" />, the default, when that is not known, and a handshake over
+    /// it then offers and keeps no session (ADR-1877).
+    /// </summary>
+    /// <remarks>
+    /// The connector knows it, so a pooled connection gives it, as does a TLS connection for the plaintext one under it:
+    /// that is what a STARTTLS upgrade and an FTP data connection see.
+    /// </remarks>
+    TlsSessionPeer? TlsSessionPeer => null;
+
+    /// <summary>
     /// Reads up to <paramref name="buffer" /> bytes from the peer.
     /// </summary>
     /// <param name="buffer">The destination for the bytes read.</param>

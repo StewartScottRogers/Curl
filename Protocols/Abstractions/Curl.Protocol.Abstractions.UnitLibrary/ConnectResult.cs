@@ -223,6 +223,26 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets the server the connection was opened for and its route there, which a pool keeps with the connection for the TLS
+    /// handshakes made over it later (<see cref="IConnection.TlsSessionPeer" />, ADR-1877); <see langword="null" /> when the
+    /// connector does not say and for a failed connect.
+    /// </summary>
+    public TlsSessionPeer? TlsSessionPeer { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="TlsSessionPeer" /> set to <paramref name="tlsSessionPeer" />, every other
+    /// property as it is.
+    /// </summary>
+    /// <param name="tlsSessionPeer">The server the connection was opened for and its route there, or <see langword="null" />.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithTlsSessionPeer(TlsSessionPeer? tlsSessionPeer)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.TlsSessionPeer = tlsSessionPeer;
+        return copy;
+    }
+
+    /// <summary>
     /// Gets the DER encoding of every certificate the server sent in the TLS handshake,
     /// its own certificate first and the rest in the order sent, the source of
     /// <c>%{certs}</c> and <c>%{num_certs}</c> (ADR-0054); empty for a connection without
