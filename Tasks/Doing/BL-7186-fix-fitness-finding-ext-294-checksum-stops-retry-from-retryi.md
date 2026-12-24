@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Checksum/Curl.Extension.Checksum.UnitLibrary/ChecksumTransferHook.cs]
+touches: [Extended/Features/Checksum/Curl.Extension.Checksum.UnitLibrary, Extended/Features/Checksum/Curl.Extension.Checksum.UnitTests/FitnessExt294Tests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessExt294CommandLineTests.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -37,12 +37,15 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] EXT-294's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- 2026-12-23, lane 6: fixed. Cause: without `-f` a 503 is a successful transfer, `ChecksumTransferHook` hashed its error page and failed it with exit 61, which `--retry` does not retry. It now fails an `http`/`https` status of 400 or above with another digest with exit 22 (ADR-1833). An FTP 4xx reply stays exit 61, so `--retry` still treats it as before.
+- Tests: `FitnessExt294Tests` (Checksum) and `FitnessExt294CommandLineTests` (Console, the finding's command line in process: `200 r=1`, exit 0); four of the hook tests and the command line test failed without the fix. Checksum 51, Composition 90, Extended conformance 1751 (1 skipped), Console 3939 (42 skipped), all passed.
+- Not measured: the first criterion with the built Windows curl.exe (lanes are waiting for a decision on running the built binary), so it stays unticked.
 
 ## Log
 

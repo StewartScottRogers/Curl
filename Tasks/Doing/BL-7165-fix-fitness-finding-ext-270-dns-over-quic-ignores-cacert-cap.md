@@ -53,6 +53,7 @@ The finding, verbatim:
 - Measured end to end on Linux only (the published `linux-x64` curl in WSL, against the real `dns.adguard-dns.com`): with no trust option, and with `--cacert` naming the system bundle, 200; with `--cacert` naming a private CA, exit 6, `Could not resolve host: example.com (DNS-over-QUIC server certificate not trusted)`; with that and `-k`, 200; `-k` with the server given as `94.140.14.14`, 200.
 - Not measured: Windows end to end (this session was not permitted to run the built Windows binary; the unit tests ran there), and a server trusted only through a private `--cacert`, which no server on Linux here could present. The first criterion stays unticked for that. On Windows a private CA that publishes no revocation list needs `--ssl-no-revoke`, as `--dns-over-tls` does (ADR-1353).
 - Tests: EncryptedDns 149, Networking 6568, Extended conformance 1751, Composition 90, Console 3913, all passed. Gates: 0 failing members in both changed libraries.
+- 2026-12-23, lane 6: not run on Windows yet (reboot). Next: build `handoff/doq.cs` (`doq <port> <dir>` writes ca.pem and other-ca.pem, keys stay in memory) and `handoff/web.cs` (`web <port> <log> h1`), then repro 1 and 2 with `--ssl-no-revoke` on 1. Repro 3 as written reaches a public server, which the relayed approval (loopback only) does not cover; `--cacert other-ca.pem` against the loopback server is the loopback stand-in. WSL has no libmsquic, so no Linux DoQ server there.
 
 ## Log
 
