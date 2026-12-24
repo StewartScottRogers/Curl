@@ -22,9 +22,9 @@ What BL-7228 did not cover. Read in the code on 2026-12-23, not measured: server
 
 ## Acceptance criteria
 
-- [ ] Each site named above either escapes the server's text or a test shows no control character can reach it.
-- [ ] A focused unit test in each changed library's own `.UnitTests` project pins the behaviour.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Each site named above either escapes the server's text or a test shows no control character can reach it.
+- [x] A focused unit test in each changed library's own `.UnitTests` project pins the behaviour.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -49,6 +49,14 @@ followed by `sed` could not be checked against the `bin/` deny rule). Analysis, 
 - Seen as already safe by reading: the other Masque, Oblivious HTTP and WebSocket frame messages (numbers or fixed
   text). Not exhaustively checked: the other extensions under `Extended/Features` and `Extended/Protocols`.
 
+Lane 1, 2026-12-23: fixed in commit 45b375f5a5. Cause: each site put the server's text into its message as received.
+All named sites, `GrpcWebTrailers` and `CompressionDictionary` now use `ServerTextEscaping.EscapeControlCharacters`
+(no new ADR: the BL-7167/BL-7228 practice). The new tests failed before the fix. All seven changed libraries' tests,
+`Curl.Conformance.Extended.UnitTests` and `Curl.Extension.Composition.UnitTests` pass, built with `-warnaserror`, and
+`Measure-CodeQuality.ps1` shows no failing member in any of the seven. The solution-wide box is left for CI. The listing
+lines of `--webdav-list` and `--webdav-sync` went to BL-7250. `dotnet format --verify-no-changes` reports import order in
+two files this task did not change: `MasqueProxyRefusalExitCodeTests.cs` and `WebSocketReplExtension.cs`.
+The extensions under `Extended/Protocols` and the other ones under `Extended/Features` were searched, not proved.
 ## Log
 
 - 2026-12-23: Created.

@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/S3, Extended/Protocols/AzureStorage, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/OciRegistry]
+touches: [Extended/Protocols/S3, Extended/Protocols/AzureStorage, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/OciRegistry, Extended/Features/WebDavTools]
 requirement: none
 created: 2026-12-23
 completed:
@@ -27,6 +27,11 @@ Related to BL-7228. Read in the code only, not measured: object keys, blob names
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Same fault, found in BL-7256 (read in the code, not measured): `--webdav-list` (`WebDavListTransferHook.LineOf`) and
+`--webdav-sync` (`WebDavSyncTransferHook.WriteLineAsync`, the `refused` lines) write the percent-decoded href into their
+output lines unescaped, so `%0A` or `%1B` in an href reaches the output as that byte. `Extended/Features/WebDavTools`
+is added to `touches` for it.
 
 ## Log
 
