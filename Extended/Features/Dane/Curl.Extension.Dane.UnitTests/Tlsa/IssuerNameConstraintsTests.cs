@@ -34,14 +34,12 @@ public sealed class IssuerNameConstraintsTests
     public void Match_AnAnchorReachedThroughASubCaConstrainedToTheServersNames_IsMatch(byte usage) =>
         Assert.AreEqual(TlsaMatchResult.Match, MatchAnchor(usage, Host, Names([Host]), Permitting("good.test")));
 
-    // Under -k nothing else compares the certificate's names with the server's.
+    // A common name is no alternative name, so only the server's name is there for the constraints to apply to.
     [TestMethod]
-    public void Match_AServerCertificateForThePermittedNameUsedForAnotherServer_IsNoMatch() =>
-        Assert.AreEqual(TlsaMatchResult.NoMatch, MatchAnchor(2, Host, Names(["www.other.test"]), Permitting("other.test")));
-
-    [TestMethod]
-    public void Match_AServerCertificateWithNoAlternativeNamesUsedForAnotherServer_IsNoMatch() =>
-        Assert.AreEqual(TlsaMatchResult.NoMatch, MatchAnchor(2, Host, null, Permitting("other.test")));
+    [DataRow("good.test", TlsaMatchResult.Match)]
+    [DataRow("other.test", TlsaMatchResult.NoMatch)]
+    public void Match_AServerCertificateNamingTheServerOnlyInItsCommonName_HoldsTheServersNameToTheConstraints(string permitted, TlsaMatchResult expected) =>
+        Assert.AreEqual(expected, MatchAnchor(2, Host, null, Permitting(permitted), "CN=" + Host));
 
     [TestMethod]
     [DataRow("good.test", Host, true)]
@@ -62,7 +60,7 @@ public sealed class IssuerNameConstraintsTests
     [DataRow("good.test", "w*.good.test", false)]
     [DataRow("good.test", "b\u00fc.good.test", false)]
     public void Match_ASubCaPermittedADomain_MatchesOnlyWhenEveryNameIsWithinIt(string permitted, string certificateName, bool matches) =>
-        AssertMatches(matches, Names([certificateName]), Permitting(permitted));
+        AssertMatches(matches, NamesWithTheServers(certificateName), Permitting(permitted));
 
     [TestMethod]
     [DataRow("other.test", Host, true)]
@@ -74,7 +72,7 @@ public sealed class IssuerNameConstraintsTests
     [DataRow("bad.good.test", "*.good.test", false)]
     [DataRow("good..test", Host, false)]
     public void Match_ASubCaExcludedADomain_MatchesOnlyWhenNoNameTouchesIt(string excluded, string certificateName, bool matches) =>
-        AssertMatches(matches, Names([certificateName]), Constraints([], [(Dns, Encoding.ASCII.GetBytes(excluded))]));
+        AssertMatches(matches, NamesWithTheServers(certificateName), Constraints([], [(Dns, Encoding.ASCII.GetBytes(excluded))]));
 
     [TestMethod]
     public void Match_ASubCaWithSeveralPermittedDomains_NeedsOnlyOneOfThemForEachName()
@@ -176,11 +174,15 @@ public sealed class IssuerNameConstraintsTests
     public void Match_ASubCaWithAnExtensionNotEvaluated_IsNoMatchOnlyWhenItIsCritical(string oid, bool critical, bool matches) =>
         AssertMatches(matches, Names([Host]), new X509Extension(oid, [0x30, 0x03, 0x80, 0x01, 0x00], critical));
 
+    // The server's own name comes first, so the certificate names the server and the other name reaches the constraints.
+    private static X509Extension NamesWithTheServers(string certificateName) =>
+        Names(certificateName == Host ? [Host] : [Host, certificateName]);
+
     private static void AssertMatches(bool matches, X509Extension serverNames, X509Extension onSubCa) =>
         Assert.AreEqual(matches ? TlsaMatchResult.Match : TlsaMatchResult.NoMatch, MatchAnchor(2, Host, serverNames, onSubCa));
 
     // Matches a record of the anchor's key with the chain the server sends: its certificate, the sub-CA and the anchor.
-    private static TlsaMatchResult MatchAnchor(byte usage, string host, X509Extension? serverNames, X509Extension onSubCa)
+    private static TlsaMatchResult MatchAnchor(byte usage, string host, X509Extension? serverNames, X509Extension onSubCa, string serverSubject = "CN=server")
     {
         using ECDsa anchorKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using ECDsa subCaKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -188,7 +190,7 @@ public sealed class IssuerNameConstraintsTests
         X509BasicConstraintsExtension ca = new(true, false, 0, true);
         byte[] anchor = Certify("CN=Anchor", anchorKey, "CN=Anchor", anchorKey, ca);
         byte[] subCa = Certify("CN=Sub-CA", subCaKey, "CN=Anchor", anchorKey, ca, onSubCa);
-        byte[] server = Certify("CN=server", serverKey, "CN=Sub-CA", subCaKey, serverNames is null ? [] : [serverNames]);
+        byte[] server = Certify(serverSubject, serverKey, "CN=Sub-CA", subCaKey, serverNames is null ? [] : [serverNames]);
 
         return TlsaCertificateMatcher.Match([server, subCa, anchor], [new TlsaRecordData(usage, 1, 0, anchorKey.ExportSubjectPublicKeyInfo())], host, Now);
     }
