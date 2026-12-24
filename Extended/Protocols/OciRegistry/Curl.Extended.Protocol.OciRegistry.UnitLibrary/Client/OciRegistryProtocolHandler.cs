@@ -98,7 +98,8 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
         using var buffer = new MemoryStream();
         await upload.CopyToAsync(buffer, context.CancellationToken);
         var content = buffer.ToArray();
-        var flow = new OciPushFlow(session, RegistryUrl(context, "/"), reference.Repository);
+        var flow = new OciPushFlow(
+            session, RegistryUrl(context, "/"), reference.Repository, new OciRedirectFollower(session, context.Http ?? new HttpRequestOptions()));
         byte[] response = reference.IsBlob
             ? await flow.PushBlobAsync(OciPushContent.VerifyDigest(reference.Reference, content), content, context.CancellationToken)
             : await flow.PushManifestAsync(reference.Reference, content, context.CancellationToken);
