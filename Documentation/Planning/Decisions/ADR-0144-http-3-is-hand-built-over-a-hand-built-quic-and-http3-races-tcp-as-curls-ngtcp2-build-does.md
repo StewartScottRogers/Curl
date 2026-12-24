@@ -309,7 +309,7 @@ whose text the task that implements them copies from that file.
 | --- | --- | --- | --- |
 | `--http3-only` with an `http://` URL | 3 `UrlMalformat` | `HTTP/3 requested for non-HTTPS URL` | measured |
 | A UDP receive fails during the handshake (ICMP port unreachable) | 56 `RecvError` | `QUIC: recvfrom() unexpectedly returned -1 (errno=<n>; <text>)`, with the platform's error number and curl's text for it (Windows: `10054`, `Connection was reset`) | measured |
-| The handshake does not complete in 10 s and `--connect-timeout` is not set | 55 `SendError` | `ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT` | measured |
+| The handshake does not complete in 10 s and `--connect-timeout` is not set | 55 `SendError` | `Failed to connect to <host>:<port> after <n> ms: Failed sending data to the peer`, after a `-v` line `ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT` | measured with 8.24.0 (BL-7278) |
 | `--connect-timeout` or `-m` elapses | 28 `OperationTimedOut` | `Connection timed out after <n> milliseconds` | measured |
 | The peer closes the connection during the handshake with a transport error, a TLS alert (`CRYPTO_ERROR`), or Version Negotiation without version 1 | 7 `CouldntConnect` | `Failed to connect to <host> port <port> after <n> ms: Could not connect to server` | source |
 | The peer closes during the handshake with `CONNECTION_REFUSED` (`0x2`) | 8 `WeirdServerReply` | as above, with `Weird server reply` | source |
