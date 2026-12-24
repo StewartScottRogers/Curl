@@ -39,13 +39,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-608's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-608's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Done in the commit "fix(core): BL-7172" (ADR-1880). Cause: the replacement file was created with the old mode narrowed by the umask; curl 8.24.0 creates it 0600 and, when owner and group match, gives it the exact old mode with fchmod.
+
+Checked on 2026-12-23: curl built from this change (self-contained linux-x64, not Native AOT) in WSL Ubuntu, -c, --hsts and --alt-svc: 660, 666 and 2660 kept under umask 022 and 077; a file of another group became 600 in the primary group. curlimages/curl:8.24.0 gave the same. Curl.Core Replace and OwnerOnly tests also passed on Linux in the dotnet/sdk:10.0 container, with a throwaway chgrp test.
+
+Gates: measured from Curl.Core.UnitTests alone; no changed member is outside a gate (PhysicalFileSystem.OpenForAppend, unchanged, shows 50% branch from that project alone).
 
 ## Log
 

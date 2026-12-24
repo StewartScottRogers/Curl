@@ -60,7 +60,7 @@ public sealed class OwnerOnlyFileTests
     {
         using MemoryStream memory = new();
 
-        OwnerOnlyFile.RestrictToOwner(memory, _ => WorldReadable, (_, mode) => modesSet.Add(mode));
+        OwnerOnlyFile.RestrictToOwner(memory, _ => StatusWith(WorldReadable), (_, mode) => modesSet.Add(mode));
         OwnerOnlyFile.RestrictToOwner(memory);
 
         Assert.AreEqual(0, modesSet.Count);
@@ -74,7 +74,7 @@ public sealed class OwnerOnlyFileTests
     {
         using FileStream file = File.OpenWrite(path);
 
-        OwnerOnlyFile.RestrictToOwner(file, _ => WorldReadable, (_, _) => throw (Exception)Activator.CreateInstance(refusal)!);
+        OwnerOnlyFile.RestrictToOwner(file, _ => StatusWith(WorldReadable), (_, _) => throw (Exception)Activator.CreateInstance(refusal)!);
 
         file.WriteByte(1);
         Assert.AreEqual(1, file.Length);
@@ -95,9 +95,11 @@ public sealed class OwnerOnlyFileTests
         Assert.AreEqual(OwnerReadWrite, File.GetUnixFileMode(path));
     }
 
+    private static PhysicalFileSystem.RegularFileStatus StatusWith(UnixFileMode mode) => new(mode, 1000, 1000);
+
     private void Restrict(Func<SafeFileHandle, UnixFileMode?>? readMode)
     {
         using FileStream file = File.OpenWrite(path);
-        OwnerOnlyFile.RestrictToOwner(file, readMode, (_, mode) => modesSet.Add(mode));
+        OwnerOnlyFile.RestrictToOwner(file, readMode is null ? null : handle => readMode(handle) is { } mode ? StatusWith(mode) : null, (_, mode) => modesSet.Add(mode));
     }
 }
