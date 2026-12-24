@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/OcspBasicResponse.cs, Security/Tls/Curl.Tls.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7317 — Read a stapled OCSP response written in BER as curl does
 
@@ -45,3 +45,4 @@ BER inside the signed `tbsResponseData` was not measured. The signature must go 
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: c28bd614 92583c69 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51632217849 passed
