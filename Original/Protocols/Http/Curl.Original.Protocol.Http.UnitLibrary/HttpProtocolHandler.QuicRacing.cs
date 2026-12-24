@@ -23,7 +23,7 @@ public sealed partial class HttpProtocolHandler
     private async ValueTask<ConnectResult> RaceQuicAgainstTcpAsync(HttpRequestPlan plan, ConnectTarget target)
     {
         QuicConnectProgress progress = new();
-        target = target with { QuicConnectProgress = progress };
+        target = WritingTheTimedOutLineOnce(target) with { QuicConnectProgress = progress };
         using CancellationTokenSource quicAbandoned = new();
         using CancellationTokenSource tcpAbandoned = new();
         long started = plan.Deadline.Timestamp;
@@ -79,7 +79,7 @@ public sealed partial class HttpProtocolHandler
     private async ValueTask<ConnectResult> RaceTcpAgainstQuicAsync(HttpRequestPlan plan, ConnectTarget target)
     {
         TcpConnectProgress progress = new();
-        target = target with { TcpFirstAttemptVersion = plan.Options.TcpFirstAttemptVersion, TcpConnectProgress = progress };
+        target = WritingTheTimedOutLineOnce(target) with { TcpFirstAttemptVersion = plan.Options.TcpFirstAttemptVersion, TcpConnectProgress = progress };
         using CancellationTokenSource quicAbandoned = new();
         using CancellationTokenSource tcpAbandoned = new();
         long started = plan.Deadline.Timestamp;
@@ -98,6 +98,11 @@ public sealed partial class HttpProtocolHandler
             quicAbandoned,
             static (tcpResult, quicResult, _) => tcpResult.IsRefusedBeforeOpening ? quicResult : tcpResult).ConfigureAwait(false);
     }
+
+    // Each attempt -m ends reports its own "Connection timed out after" line, the connector's or the deadline's; curl
+    // writes one for the race (measured, BL-7299).
+    private static ConnectTarget WritingTheTimedOutLineOnce(ConnectTarget target) =>
+        target with { Events = new InfoLineStoppingTransferEvents(target.Events, "Connection timed out after ") };
 
     // True when the first attempt's end leaves nothing for the second: it connected, or it used up --connect-timeout or -m.
     // curl 8.24.0 then opens nothing more and, for --connect-timeout, says so (measured, BL-7280); for -m only when it had
