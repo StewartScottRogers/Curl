@@ -36,3 +36,4 @@ Decide which other Close statuses are a normal end (1000 and 1001 at least) and 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 2cb725a6 406113b4 a9b38b72 aa16e487.
