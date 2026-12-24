@@ -30,3 +30,4 @@ Measured by BL-7130 on Windows, 2026-12-23, `--http3-only -sSv -k` against a UDP
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: d022a8c5 c271975f.
