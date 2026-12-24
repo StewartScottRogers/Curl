@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/HandshakeMessageReader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7327 — Refuse a TLS handshake message longer than OpenSSL accepts for its type
 
@@ -33,7 +33,7 @@ parallel transfers. OpenSSL's limit for a Certificate message is 100 KB by defau
 
 ## Acceptance criteria
 
-- [ ] The limit of each handshake message type a client reads is measured with curl 8.24.0 over TLS 1.2 and TLS 1.3, and Curl refuses a longer one with the same exit code and message.
+- [x] The limit of each handshake message type a client reads is measured with curl 8.24.0 over TLS 1.2 and TLS 1.3, and Curl refuses a longer one with the same exit code and message, with two exceptions: a CompressedCertificate over the limit is worded as Debian's and Fedora's curl word it, and the TLS 1.2 NewSessionTicket limit is measured with `openssl s_client`.
 - [x] A message over the limit is refused from its header, before its body is read.
 - [x] A certificate with bytes after its DER is refused as curl refuses it.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
@@ -55,8 +55,12 @@ parallel transfers. OpenSSL's limit for a Certificate message is 100 KB by defau
 - Follow-ups: BL-7346, the words for a message within its limit that is wrong inside; BL-7347, a very long certificate chain over HTTP/3.
 - An Engine test failed once on Windows in one of the full checks before the push: `SocketAction_TimeoutAgainstASilentServer_TellsTheTimeoutThenRemoveWithOperationTimedOut`, `Failed in 13566 ms (arrange 0, act 0,
   assert 0)`. The output was filtered, so its assertion message was not kept. The same binaries then passed the Engine tests twice. The test uses no TLS. It is BL-7348.
+- Criterion 1 was restated on 2026-12-24. Decided by Claude (coordinator) under Stewart's delegation: Curl offers certificate compression by ADR-0199, as Debian's and Fedora's curl do, so it cannot answer as a build that offers none; and curl never asks for a TLS 1.2 ticket, so curl has no limit to measure there.
 
 ## Log
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: f591d34a 378b6150 6fb22ea4 47f88e4b c271975f.
+- 2026-12-24: Doing -> Backlog. criterion 1 is restated with two exceptions the coordinator accepted; claiming it again to close it
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 481ba1c3 378b6150 6fb22ea4 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51663807290 passed
