@@ -103,7 +103,7 @@ public static class OcspStapleVerifier
         bool forSchannel,
         Func<byte[], IReadOnlyList<byte[]>, bool>? chainsResponderToTrustAnchor)
     {
-        OcspBasicResponse? basic = OcspBasicResponse.Read(ocspResponse, out int responseStatus);
+        OcspBasicResponse? basic = OcspBasicResponse.Read(ocspResponse, forSchannel, out int responseStatus);
         if (basic is null)
         {
             return new OcspStapleOutcome(OcspStapleStatus.Unsuccessful, responseStatus);

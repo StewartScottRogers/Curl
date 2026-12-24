@@ -34,4 +34,4 @@ Curl refused an OCSP response with bytes after it as malformed. Measured on 2026
 - Nothing that failed the check for another reason passes now: the signature, the certificate, the status and the times are judged on the
   first response alone. A later response neither helps nor harms it.
 - A revoked response with bytes after it is now reported as revoked. The Schannel build's check took it for no answer before.
-- curl also reads responses written in BER, which Curl still refuses (BL-7317).
+- curl also reads responses written in BER; ADR-1913 says how Curl does.
