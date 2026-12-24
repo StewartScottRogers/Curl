@@ -111,9 +111,9 @@ public sealed class RunDiagnosticLogTests
     }
 
     [TestMethod]
-    public void StandardErrorLogTarget_NullText_WritesNothing()
+    public void CurrentStandardErrorWriter_NullText_WritesNothing()
     {
-        using StandardErrorLogTarget target = new(() => standardError);
+        using CurrentStandardErrorWriter target = new(() => standardError);
         Diagnostics.Arrange("text", "null");
 
         target.Write((string?)null);
