@@ -38,3 +38,4 @@ A slow computer is the likely cause, not a proven one. The case interprets upstr
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 97fd65ed f4ad73b6 a8224079 052b8b23.
