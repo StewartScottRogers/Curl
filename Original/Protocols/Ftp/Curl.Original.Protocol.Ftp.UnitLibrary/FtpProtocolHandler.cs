@@ -301,8 +301,11 @@ public sealed class FtpProtocolHandler : IProtocolHandler
         var trace = new FtpStateTrace(context.Events, TracesStateMachine);
         trace.SetupConnection();
         var connectEvents = new ConnectionOpenedCapturingTransferEvents(context.Events) { HoldsInfoLine = true };
-        ConnectTarget target = ControlTargetOf(context, implicitTls, connectEvents);
-        ConnectResult connected = await ConnectControlAsync(target, FtpKeptConnection.LoginKeyOf(context), context.CancellationToken).ConfigureAwait(false);
+        string loginKey = FtpKeptConnection.LoginKeyOf(context);
+
+        // The pool asks before it reports a reuse, so a session of another login is passed over and kept, unannounced.
+        ConnectTarget target = ControlTargetOf(context, implicitTls, connectEvents) with { AcceptsKeptSession = session => ((FtpKeptConnection)session).Serves(loginKey) };
+        ConnectResult connected = await ConnectControlAsync(target, loginKey, context.CancellationToken).ConfigureAwait(false);
         if (connected.Connection is not { } connection)
         {
             // curl 8.22.0 closes every control connection it could not open (measured, BL-6083).
@@ -382,9 +385,10 @@ public sealed class FtpProtocolHandler : IProtocolHandler
 
     /// <summary>
     /// Connects the control connection, which the run's connection cache may serve from a
-    /// connection a previous URL left intact (BL-1981); one kept for another login is closed,
-    /// and the connect tried again, as curl 8.21.0 reuses an FTP
-    /// connection only for the same login.
+    /// connection a previous URL left intact (BL-1981), as curl 8.21.0 reuses an FTP
+    /// connection only for the same login. The cache passes over one kept for another login
+    /// (<see cref="ConnectTarget.AcceptsKeptSession" />, BL-7217); one a connector hands out
+    /// all the same is closed, and the connect tried again, so it is never used.
     /// </summary>
     private async ValueTask<ConnectResult> ConnectControlAsync(ConnectTarget target, string loginKey, CancellationToken cancellationToken)
     {
