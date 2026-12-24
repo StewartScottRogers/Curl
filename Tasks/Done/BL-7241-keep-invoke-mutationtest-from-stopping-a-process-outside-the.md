@@ -8,7 +8,7 @@ depends-on: []
 touches: [Audit/Tools/Invoke-MutationTest.ps1]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7241 — Keep Invoke-MutationTest from stopping a process outside the tree it is told to stop
 
@@ -26,13 +26,17 @@ Likely cause, from reading and not proven: that check is one of the two that use
 
 ## Acceptance criteria
 
-- [ ] `Get-ProcessTreeIds` and `Get-ProcessTreePeakBytes` leave out a process that was started before the process its parent id names.
-- [ ] `Stop-ProcessTree` never stops the process it runs in or one above it.
-- [ ] The self-test pins both with made-up process rows, and passes on Windows PowerShell 5.1 and on `pwsh`.
-- [ ] The change reached `master` through the `audit` branch on green CI.
+- [x] `Get-ProcessTreeIds` and `Get-ProcessTreePeakBytes` leave out a process that was started before the process its parent id names.
+- [x] `Stop-ProcessTree` never stops the process it runs in or one above it.
+- [x] The self-test pins both with made-up process rows, and passes on Windows PowerShell 5.1 and on `pwsh`.
+- [x] The change reached `master` through the `audit` branch on green CI.
 
 ## Notes
+
+- 2026-12-23: Fixed in 1c8113cb6f, merged to `master` as pull request 518 (merge 004575e4c5) on green CI run 51466678093, whose self-test job uses Windows PowerShell 5.1 on Windows and `pwsh` on Linux. Run again on one Windows computer: exit 0 on `pwsh`, and exit 0 with 51 passes on 5.1. Two self-tests run at the same time can fail the BL-4827 check, because each looks for the other's identical command line; run one at a time.
 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 5b2c74c6 29f28cf8 0489998e a87ea264.
+- 2026-12-23: Doing -> Done. Merged to master as pull request 518 (1c8113cb6f) on green CI run 51466678093; self-test passes on Windows PowerShell 5.1 and pwsh.
