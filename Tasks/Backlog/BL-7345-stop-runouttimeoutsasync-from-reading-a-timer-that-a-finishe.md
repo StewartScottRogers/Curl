@@ -1,5 +1,5 @@
 ---
-id: BL-7344
+id: BL-7345
 title: Stop RunOutTimeoutsAsync from reading a timer that a finished DNS query removed
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7344 — Stop RunOutTimeoutsAsync from reading a timer that a finished DNS query removed
+# BL-7345 — Stop RunOutTimeoutsAsync from reading a timer that a finished DNS query removed
 
 ## Goal
 
@@ -28,6 +28,7 @@ removes their timers before the line reads the next one. The clock is a test one
 
 - [ ] The cause is shown by making the test fail with the message above, for instance by widening the gap between the check and the read.
 - [ ] The helper goes back to waiting when no timer is due, and the tests of the class pass 100 times in a row.
+
 ## Notes
 
 ## Log
