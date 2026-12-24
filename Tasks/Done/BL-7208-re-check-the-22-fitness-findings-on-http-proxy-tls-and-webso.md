@@ -8,7 +8,7 @@ depends-on: [BL-7044, BL-7048]
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7208 — Re-check the 22 fitness findings on HTTP, proxy, TLS and WebSocket fixed since preview.30
 
@@ -381,3 +381,4 @@ HTTP/3 stand-in: a file-based app over `Curl.Conformance.Http3Server.UnitLibrary
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: cb9eb4b3 70d3b3cb.
+- 2026-12-23: Doing -> Done. Re-check finished: all 22 findings pass their acceptance checks; differences beside them are BL-7272 to BL-7275. No code changed, so no CI run is needed.
