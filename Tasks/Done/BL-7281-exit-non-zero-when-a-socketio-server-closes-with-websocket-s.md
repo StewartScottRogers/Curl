@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitLibrary, Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7281 — Exit non-zero when a socketio server closes with WebSocket status 1011
 
@@ -42,3 +42,4 @@ status 1011`, exit 8. Not run on Linux.
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 2cb725a6 406113b4 a9b38b72 aa16e487.
+- 2026-12-24: Doing -> Done. CI run 51552329735 passed

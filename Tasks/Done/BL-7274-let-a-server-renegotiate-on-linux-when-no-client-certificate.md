@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Security/Tls/Curl.Tls.UnitLibrary, Transfer/Engine/Curl.Engine.UnitTests, Hosts/Curl/Curl.Console.UnitTests, Documentation/Product/Product-Overview.md]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7274 — Let a server renegotiate on Linux when no client certificate or -v picks the hand-built TLS client (STD-593)
 
@@ -44,3 +44,4 @@ Measured in BL-7208 (2026-12-23, build at 46cb3acc6e) against curl 8.24.0 and a 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 24ee8c34 063ebb55.
+- 2026-12-24: Doing -> Done. CI run 51552329735 passed

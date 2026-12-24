@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary/SocketCallbackConnector.cs, Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/Dns/Tls/Unit3304TlsSessionPeerKey.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7247 — Resume a TLS session a transfer received earlier in the same run
 
@@ -33,7 +33,7 @@ Not measured: transfers `SslStream` carries, `--no-sessionid`, `-Z`, and what th
 - [x] `--no-sessionid` still offers no session, and the `--ssl-sessions` file is written as before.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -56,3 +56,4 @@ Not measured: transfers `SslStream` carries, `--no-sessionid`, `-Z`, and what th
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 92366e5b 8a2fd83d 47f88e4b c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51552329735 passed
