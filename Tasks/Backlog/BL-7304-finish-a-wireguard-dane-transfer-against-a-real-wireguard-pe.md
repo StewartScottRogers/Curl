@@ -29,6 +29,11 @@ The unit test `OpenAsync_AUdpLookupBesideATcpConnection_UsesTheConnectionsTunnel
 
 ## Notes
 
+Measured under BL-7254 on 2026-12-24 against mitmproxy 12.3.1's WireGuard server, which carries UDP: exit 0, one
+handshake, a signed TLSA record that matches the certificate, and no defect in the WireGuard extension. The build
+trusted the local DNS server's root key; BL-7254's Notes have the details. Nothing is left to do here, so this task can
+be closed. The handshake was counted by a relay in front of the peer, not reported by the peer itself.
+
 ## Log
 
 - 2026-12-24: Created.

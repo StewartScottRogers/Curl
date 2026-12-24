@@ -25,7 +25,7 @@ Only read, not measured: a real peer keeps one endpoint and one current session 
 ## Acceptance criteria
 
 - [x] A passive FTP download, a `--dane` transfer and a `-Z` run each make one handshake with the peer, apart from rekeying.
-- [ ] The same runs finish against a real WireGuard peer.
+- [x] The same runs finish against a real WireGuard peer.
 - [x] A focused unit test pins each corrected behaviour, platform-neutral, without `TestCategory=Integration`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
@@ -43,9 +43,21 @@ Measured on 2026-12-24 on Windows with the built curl against wireproxy 1.1.3 (w
 | `https://` and `http://` by name | not measured | 1 handshake, exit 0 |
 | `--dane` | not measured | 1 handshake, exit 60 |
 
-Not proven, so the second criterion stays open: the `--dane` run does not finish against that peer. Curl's TLSA lookup
-is over UDP, and wireproxy forwards only TCP out of its tunnel, so nothing answers it. A unit test pins a UDP lookup
-beside a TCP connection in one tunnel. It needs a peer that carries UDP.
+That `--dane` run cannot finish: curl's TLSA lookup starts over UDP, and wireproxy forwards only TCP out of its tunnel.
+
+Measured again on 2026-12-24 against a peer that carries UDP: the user-space WireGuard server of mitmproxy 12.3.1
+(`--mode wireguard`), in a container on this computer. Behind it were nginx, pyftpdlib and Knot DNS 3.6.2. A relay in
+front of the peer counted the handshake initiations:
+
+| Run | Handshakes | Result |
+|---|---|---|
+| Passive `ftp://` download | 1 | exit 0, 1.1 s |
+| `-Z`, 8 downloads of 3 MB | 1 | exit 0, 8 s |
+| `--dane` over `https://` | 1 | exit 0, 2.3 s |
+
+The `--dane` run used a scratch build with one change, never committed: the local DNS server's own root key was added to
+`RootTrustAnchors`, because no public DNS was used. The build without that key refused the same run with exit 60
+(bogus), as it should. The DNS server received 5 UDP datagrams in a `--dane` run.
 
 ## Log
 
