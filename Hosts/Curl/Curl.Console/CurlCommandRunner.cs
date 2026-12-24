@@ -834,6 +834,11 @@ internal sealed partial class CurlCommandRunner(
         await WriteDefaultConfigFileNoteAsync(parsed.NotedDefaultConfigFile).ConfigureAwait(false);
         await OpenDiagnosticLogAsync(parsed, filesTriedWhileParsing).ConfigureAwait(false);
 
+        if (await RefuseLaterMethodConflictAsync(parsed).ConfigureAwait(false) is { } conflictExitCode)
+        {
+            return conflictExitCode;
+        }
+
         // curl 8.21.0 refuses a later -:/--next group only once the groups before it have run
         // (test686: "htdhdhdtp://localhost --next" exits 2).
         return parsed.RefusalAfterGroups is { } refusalAfterGroups

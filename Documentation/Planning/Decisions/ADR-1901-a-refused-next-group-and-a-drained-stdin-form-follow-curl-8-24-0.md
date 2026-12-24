@@ -29,5 +29,4 @@ Measured on curl 8.24.0 (Windows):
 ## Consequences
 
 - The two repros of STD-614 and the one of STD-615 behave as curl 8.24.0.
-- Not modelled: a `-d` with `-I` conflict in a later group under `-Z`, where curl performs nothing and Curl has
-  already started the earlier groups.
+- A `-d` with `-I` conflict in a later group under `-Z` was not modelled here; ADR-1911 covers it.

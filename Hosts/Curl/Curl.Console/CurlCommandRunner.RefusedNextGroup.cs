@@ -5,7 +5,7 @@ using Libcurl.Misc.ErrorText;
 
 namespace Curl.Console;
 
-// A -:/--next group refused once the groups before it are set up (BL-7204, ADR-1901).
+// A -:/--next group refused once the groups before it are set up (BL-7204, ADR-1901; BL-7321, ADR-1911).
 internal sealed partial class CurlCommandRunner
 {
     /// <summary>
@@ -25,7 +25,7 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The process exit code.</returns>
     private async Task<int> RunBeforeRefusedGroupAsync(CommandLineParseResult parsed, CommandLineRefusal refusal)
     {
-        if (TransfersLeftUnperformedBy(parsed) is { } unperformed)
+        if (TransfersLeftUnperformedBy(parsed.Options!, parsed.Groups) is { } unperformed)
         {
             await WriteRefusalLinesAsync(refusal).ConfigureAwait(false);
             await ReportUnperformedTransfersAsync(unperformed).ConfigureAwait(false);
@@ -43,20 +43,46 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
+    /// Refuses a <c>-Z</c> command line whose later group's request methods conflict, as curl 8.24.0 does: the
+    /// transfers of the groups before it are not performed, the conflict's warning lines are written unless
+    /// <c>-s</c>, then each of those transfers fails with <see cref="CurlExitCode.FailedInit" />. A group refused
+    /// after the conflicting one is never reached.
+    /// </summary>
+    /// <param name="parsed">The accepted parse result.</param>
+    /// <returns>
+    /// <see cref="CurlExitCode.FailedInit" />, or <see langword="null" /> when no later group conflicts or the
+    /// groups before it run (<see cref="TransfersLeftUnperformedBy" />).
+    /// </returns>
+    private async Task<int?> RefuseLaterMethodConflictAsync(CommandLineParseResult parsed)
+    {
+        int conflicting = parsed.Groups.ToList().FindIndex(group => RequestMethodConflictLines(group) is not null);
+        if (conflicting <= 0
+            || TransfersLeftUnperformedBy(parsed.Options!, [.. parsed.Groups.Take(conflicting)]) is not { } unperformed)
+        {
+            return null;
+        }
+
+        await AcceptsRequestMethodsAsync(parsed.Groups[conflicting]).ConfigureAwait(false);
+        await ReportUnperformedTransfersAsync(unperformed).ConfigureAwait(false);
+        return (int)CurlExitCode.FailedInit;
+    }
+
+    /// <summary>
     /// The transfers a <c>-Z</c> run sets up and never performs because a later group is refused, or
     /// <see langword="null" /> when the groups run: without <c>-Z</c>, with a <c>-T</c> file or an output option left
     /// over, or with more transfers than <c>--parallel-max</c>, where curl 8.24.0 starts some of them first.
     /// </summary>
     private static IReadOnlyList<(CommandLineOptions Group, int UrlIndex, int UrlNumber, UrlGlobMatch Match)>? TransfersLeftUnperformedBy(
-        CommandLineParseResult parsed)
+        CommandLineOptions options,
+        IReadOnlyList<CommandLineOptions> groups)
     {
-        if (!parsed.Options!.Parallel || parsed.Groups.Any(RunsBeforeRefusal))
+        if (!options.Parallel || groups.Any(RunsBeforeRefusal))
         {
             return null;
         }
 
-        var transfers = TransfersOf(parsed.Groups).Take(parsed.Options.ParallelMax + 1).ToList();
-        return transfers.Count > parsed.Options.ParallelMax ? null : transfers;
+        var transfers = TransfersOf(groups).Take(options.ParallelMax + 1).ToList();
+        return transfers.Count > options.ParallelMax ? null : transfers;
     }
 
     private static bool RunsBeforeRefusal(CommandLineOptions group) =>

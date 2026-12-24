@@ -320,19 +320,22 @@ public sealed class CurlCommandRunnerParallelTests
     }
 
     [TestMethod]
-    public async Task RunAsync_RequestMethodsConflictInALaterGroup_WaitsForTheRunningTransferThenRefuses()
+    public async Task RunAsync_RequestMethodsConflictAfterMoreTransfersThanParallelMax_WaitsForThemThenRefuses()
     {
+        // Within --parallel-max curl 8.24.0 performs none of them (NextGroupMethodConflictTests, BL-7321).
         HeldTransferHandler http = new();
 
-        Task<int> run = RunAsync(http, ["-Z", "-s", A, "--next", "-I", "-d", "x", B]);
+        Task<int> run = RunAsync(http, ["-Z", "-s", "--parallel-max", "1", A, B, "--next", "-I", "-d", "x", B]);
         await http.WhenStartedAsync("/a");
         http.Finish("/a", "a");
+        await http.WhenStartedAsync("/b");
+        http.Finish("/b", "b");
 
         int exitCode = await run;
         Diagnostics.Assert("exit code", 2, exitCode);
-        Diagnostics.Diff("stdout", "a", Lf(standardOutput.Text));
+        Diagnostics.Diff("stdout", "ab", Lf(standardOutput.Text));
         Assert.AreEqual(2, exitCode);
-        Assert.AreEqual("a", standardOutput.Text);
+        Assert.AreEqual("ab", standardOutput.Text);
     }
 
     [TestMethod]
