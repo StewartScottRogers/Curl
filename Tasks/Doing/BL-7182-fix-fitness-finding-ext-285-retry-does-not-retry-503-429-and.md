@@ -49,6 +49,8 @@ The finding, verbatim:
 - s3, gs, az and abfs now also report the answer's header fields, so `Retry-After` is honoured and `%header{}` works there, as it did on oci.
 - Run with the built curl on Windows against a loopback server that answers 503 with `Retry-After: 1` first: s3, gs, abfs, az and oci each made two
   requests and exited 0 with the object or manifest; without `--retry`, s3 made one and exited 22. Not run on Linux.
+- Commit `249f08c4b4`. After the rebase the fast tests of Core, the five extensions and the consumers pass, and each changed library has no
+  failing member (Core measured with `Curl.Cli.UnitTests` added). The loopback run of the built curl above was not repeated after the rebase.
 
 ## Log
 

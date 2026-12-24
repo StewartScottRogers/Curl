@@ -39,6 +39,8 @@ under our control. A unit test on `DaneCheckHook` can show it. Usage 3 must stay
   unchanged. ADR-1837 records this and amends ADR-1803 and ADR-1821.
 - The name check is the base class library's `X509Certificate2.MatchesHostname`. A certificate whose names cannot be read is refused.
 - No run with the built curl: it needs a DNSSEC-signed name under the real root. `DaneCheckHookTests` shows the refusal in the hook.
+- Commits `fe453033b5` and `a3cb0f88a5`. The second mends tests the name check had hollowed: their server certificates did not name the server,
+  so they were refused before any name constraint was read. Dane is at 100% lines and branches with no failing member.
 
 ## Log
 

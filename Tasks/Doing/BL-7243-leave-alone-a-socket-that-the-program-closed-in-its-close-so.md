@@ -42,6 +42,9 @@ over the socket also has to end without touching the number, and a callback that
 - `SafeHandle.SetHandleAsInvalid` does let go of the socket. Disposing the `Socket` afterwards never returns on Windows, so that object is left alone.
 - Other places that borrow a socket's number were checked, and three faults found there are tasks of their own.
 - No run with the built curl: only a program that uses the library can set this callback. The tests use real loopback sockets.
+- Commits `88a71aef40` and `a2a75183fd`. The second splits `AttemptSocketOpener.DecisionFor`, which coverage measured at complexity 12.
+- After the rebase onto `a5988ddd9c`: fast tests pass, and `Measure-CodeQuality.ps1` over this lane's test runs shows Engine, Networking and
+  Abstractions with no failing member. The whole-solution box above is left for CI.
 
 ## Log
 
