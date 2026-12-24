@@ -29,12 +29,20 @@ So `-k`, meant for the origin, turns off the proxy's certificate check. The conn
 
 ## Acceptance criteria
 
-- [ ] Both rows of the table give the same result with a tunnel as without one, for `--ssh-jump` and `--wireguard`.- [ ] A focused unit test pins each corrected behaviour, platform-neutral, without `TestCategory=Integration`.- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Both rows of the table give the same result with a tunnel as without one, for `--ssh-jump` and `--wireguard`.
+- [x] A focused unit test pins each corrected behaviour, platform-neutral, without `TestCategory=Integration`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
-- Handoff 2026-12-23 17:25, before a reboot: the code is done and is not on work/dark-factory. It is on the branch lane-work/lane-7, rebased onto 3c97fb4ffc. There the 12 affected unit test projects build with -warnaserror and pass, and the end-to-end runs passed on Windows before that rebase. Untested: the newer work/dark-factory, which changes CurlComposition.cs, Curl.Engine and Curl.Networking. Next step: rebase onto it, run handoff/lane-7/after.ps1 through Invoke-HeavyCommand.ps1, then handoff/lane-7/tasks.ps1 with the three new commit ids (it writes the full notes, ticks the criteria and files two follow-ups), delete the notes line you are reading and handoff/, dedupe and push. Commit subject: fix(ssh-jump,wireguard): BL-7239 (ADR-1827).
+
+- Fixed in 41afc2c3b3 (ADR-1827). Cause: the connector handed an `https://` proxy the origin's TLS provider. `ForwardProxyAwareTlsProvider` now gives it the one built from the `--proxy-*` options; `--named-pipe` and `--vsock` use it too.
+- Measured, preview.30 -> now, the same for `--ssh-jump` and `--wireguard`: `--proxy-cacert ca.pem` exit 60 -> 200; `-k` 200 -> exit 60; `--proxy-insecure` exit 60 -> 200. Each now equals the run without a tunnel.
+- End to end on Windows, against loopback servers, an SSH server and a WireGuard peer built from the test code, rerun after the rebase. Not run on Linux.
+- Gates: every member this task changed is at 100% line and branch coverage, complexity at most 10, CRAP at most 30. Measured in the Curl.Console, Curl.Engine, Curl.Networking, NamedPipe and VirtualMachineSocket libraries.
 
 ## Log
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a0ffcc8b.
+- 2026-12-23: Doing -> Backlog. Put each acceptance criterion on its own line; text unchanged, then reclaimed.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 8b523dcd 444116a5 c271975f.

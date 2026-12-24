@@ -68,7 +68,6 @@ The finding, verbatim:
 - Linux check, 2026-12-23: the linux-x64 build (published self-contained, not native AOT) in WSL Ubuntu against the C# mock on loopback, 20 runs of the
   repro each for TLS and h2c with RST_STREAM at once, at the first DATA, and never. All 120 runs printed five `405/0` results and exited 0; none exited 2.
 - Not measured: nginx.
-- Handoff 2026-12-23 17:25, before a reboot: the Linux check above is done and holds. Nothing is untested but nginx. Next step: push this file with BL-7238 to BL-7240, which are on lane-work/lane-7.
 
 ## Log
 

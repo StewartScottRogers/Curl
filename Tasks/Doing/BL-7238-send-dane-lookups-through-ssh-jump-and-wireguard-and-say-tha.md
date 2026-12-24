@@ -27,13 +27,20 @@ Only read, not measured: `--dane` with `--wireguard` takes the same path; `--dns
 
 ## Acceptance criteria
 
-- [ ] With `--dane` and each tunnel option, the resolver sees no direct connection or datagram; a lookup that cannot go through the tunnel fails the transfer.
-- [ ] `--dns-over-tls`, `--dns-over-quic` and `--odoh` with a tunnel are used, refused, or documented in the options' help as not used.
-- [ ] A focused unit test pins each corrected behaviour, platform-neutral, without `TestCategory=Integration`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] With `--dane` and each tunnel option, the resolver sees no direct connection or datagram; a lookup that cannot go through the tunnel fails the transfer.
+- [x] `--dns-over-tls`, `--dns-over-quic` and `--odoh` with a tunnel are used, refused, or documented in the options' help as not used.
+- [x] A focused unit test pins each corrected behaviour, platform-neutral, without `TestCategory=Integration`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
-- Handoff 2026-12-23 17:25, before a reboot: the code is done and is not on work/dark-factory. It is on the branch lane-work/lane-7, rebased onto 3c97fb4ffc. There the 12 affected unit test projects build with -warnaserror and pass, and the end-to-end runs passed on Windows before that rebase. Untested: the newer work/dark-factory, which changes CurlComposition.cs, Curl.Engine and Curl.Networking. Next step: rebase onto it, run handoff/lane-7/after.ps1 through Invoke-HeavyCommand.ps1, then handoff/lane-7/tasks.ps1 with the three new commit ids (it writes the full notes, ticks the criteria and files two follow-ups), delete the notes line you are reading and handoff/, dedupe and push. Commit subject: fix(dane): BL-7238 (ADR-1828).
+
+- Fixed in 89b6f64b11 (ADR-1828). Cause: `--dane` built its own dialers. The host now lends the checks the group's tunnel, and a lookup the tunnel cannot carry fails the transfer with exit 60.
+- `--ssh-jump`: preview.30 asked the resolver by UDP directly; now the query arrives through the jump host over TCP, and SERVFAIL ends with exit 60. `--wireguard`: the query reaches the resolver from the peer, over UDP, and SERVFAIL ends with exit 60; `--dane 1.1.1.1 https://ripe.net/` succeeds through the peer.
+- A `--doh-url` or `--dns-over-tls` server asked only for the jump host's own name is judged before the tunnel is open, so with `--dane` that lookup is refused (exit 6) and nothing is sent.
+- `--dns-over-tls`, `--dns-over-quic`, `--odoh-proxy` and `--doh-url`: with `--wireguard` exit 2 naming both options, as before; with `--ssh-jump` still unused, which the options' help now says.
+- Not measured: a successful `--dane` through `--ssh-jump` against a DNSSEC-signed host; the loopback jump server opens no channel to the internet.
+- End to end on Windows, against loopback servers, an SSH server and a WireGuard peer built from the test code, rerun after the rebase. Not run on Linux.
+- Gates: every member this task changed is at 100% line and branch coverage, complexity at most 10, CRAP at most 30. Measured in Curl.Api, Curl.Console, Curl.Engine, Extension.Abstractions, Dane, EncryptedDns, ObliviousDoh, QuicMigration, SshJump and WireGuard.
 
 ## Log
 

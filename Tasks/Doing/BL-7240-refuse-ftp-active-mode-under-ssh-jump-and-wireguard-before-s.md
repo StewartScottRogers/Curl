@@ -22,12 +22,20 @@ Found in BL-7160, which sends passive FTP data through the tunnel. Measured on 2
 
 ## Acceptance criteria
 
-- [ ] With `-P` and `--ssh-jump` or `--wireguard`, curl exits non-zero with a message that names both options, and the server receives no `EPRT` or `PORT`.- [ ] A focused unit test pins each corrected behaviour, platform-neutral, without `TestCategory=Integration`.- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] With `-P` and `--ssh-jump` or `--wireguard`, curl exits non-zero with a message that names both options, and the server receives no `EPRT` or `PORT`.
+- [x] A focused unit test pins each corrected behaviour, platform-neutral, without `TestCategory=Integration`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
-- Handoff 2026-12-23 17:25, before a reboot: the code is done and is not on work/dark-factory. It is on the branch lane-work/lane-7, rebased onto 3c97fb4ffc. There the 12 affected unit test projects build with -warnaserror and pass, and the end-to-end runs passed on Windows before that rebase. Untested: the newer work/dark-factory, which changes CurlComposition.cs, Curl.Engine and Curl.Networking. Next step: rebase onto it, run handoff/lane-7/after.ps1 through Invoke-HeavyCommand.ps1, then handoff/lane-7/tasks.ps1 with the three new commit ids (it writes the full notes, ticks the criteria and files two follow-ups), delete the notes line you are reading and handoff/, dedupe and push. Commit subject: fix(ftp): BL-7240 (ADR-1829).
+
+- Fixed in bb20edb3d5 (ADR-1829). Under a tunnel the FTP listener refuses before it listens, so no `EPRT` or `PORT` is sent.
+- Measured: `--ssh-jump` and `--wireguard` with `-P 127.0.0.1` end with exit 30 and `--ssh-jump cannot be used with --ftp-port (-P): the server would have to connect back outside the tunnel` (or `--wireguard`); the server log stops at `PWD`. preview.30 sent `EPRT |1|127.0.0.1|51691|`. Passive mode still works under both.
+- End to end on Windows, against loopback servers, an SSH server and a WireGuard peer built from the test code, rerun after the rebase. Not run on Linux.
+- Gates: every member this task changed is at 100% line and branch coverage, complexity at most 10, CRAP at most 30. Measured in Curl.Api, Curl.Console, Curl.Engine, Extension.Abstractions, SshJump, WireGuard, Ftp and Protocol.Abstractions (there the script also lists two members in files this task did not touch).
 
 ## Log
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 53b2d41e.
+- 2026-12-23: Doing -> Backlog. Put each acceptance criterion on its own line; text unchanged, then reclaimed.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 81131fc2 444116a5 c271975f.
