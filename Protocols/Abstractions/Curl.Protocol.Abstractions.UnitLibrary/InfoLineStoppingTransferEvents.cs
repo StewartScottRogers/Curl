@@ -9,9 +9,18 @@ namespace Curl.Protocol.Abstractions;
 /// <c>recv</c> line for the command or its reply (measured, BL-1259 Notes).
 /// </summary>
 /// <param name="transferEvents">The transfer's own events.</param>
-public sealed class InfoLineStoppingTransferEvents(ITransferEvents transferEvents) : ITransferEvents
+/// <param name="writtenOncePrefix">
+/// Info lines starting with this are passed on only the first time, or <see langword="null" /> for none. The HTTP handler
+/// gives an <c>--http3</c> race one for its timeout line, which curl writes once however many attempts <c>-m</c> ends (BL-7299).
+/// </param>
+public sealed class InfoLineStoppingTransferEvents(ITransferEvents transferEvents, string? writtenOncePrefix = null) : ITransferEvents
 {
     private bool writesInfoLines = true;
+
+    private string? writtenOnceLine;
+
+    /// <summary>Gets the line with the once-only prefix that was passed on, or <see langword="null" /> when none was.</summary>
+    public string? WrittenOnceLine => writtenOnceLine;
 
     /// <summary>Drops every info line reported from now on.</summary>
     public void StopInfoLines() => writesInfoLines = false;
@@ -19,11 +28,15 @@ public sealed class InfoLineStoppingTransferEvents(ITransferEvents transferEvent
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
-        if (writesInfoLines)
+        if (writesInfoLines && !IsRepeat(text))
         {
             transferEvents.ReportInfo(text);
         }
     }
+
+    // The two attempts of a race report from different threads.
+    private bool IsRepeat(string text) =>
+        writtenOncePrefix is not null && text.StartsWith(writtenOncePrefix, StringComparison.Ordinal) && Interlocked.CompareExchange(ref writtenOnceLine, text, null) is not null;
 
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened) => transferEvents.ReportConnectionOpened(opened);

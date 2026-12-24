@@ -23,7 +23,8 @@ public sealed partial class HttpProtocolHandler
     private async ValueTask<ConnectResult> RaceQuicAgainstTcpAsync(HttpRequestPlan plan, ConnectTarget target)
     {
         QuicConnectProgress progress = new();
-        target = target with { QuicConnectProgress = progress };
+        InfoLineStoppingTransferEvents events = new(target.Events, TimedOutLinePrefix);
+        target = target with { Events = events, QuicConnectProgress = progress };
         using CancellationTokenSource quicAbandoned = new();
         using CancellationTokenSource tcpAbandoned = new();
         long started = plan.Deadline.Timestamp;
@@ -36,12 +37,13 @@ public sealed partial class HttpProtocolHandler
         }
 
         Task<ConnectResult> tcp = plan.Deadline.ConnectAsync(connector, target, tcpAbandoned.Token, new(quic, started)).AsTask();
-        return await FirstConnectionAsync(
+        ConnectResult raced = await FirstConnectionAsync(
             quic,
             quicAbandoned,
             tcp,
             tcpAbandoned,
             (quicResult, tcpResult, tcpFailedFirst) => AfterQuicFailed(target, quicResult, tcpResult, quicEndedAlone, tcpFailedFirst)).ConfigureAwait(false);
+        return NamingTheWrittenTimeout(events, raced);
     }
 
     /// <summary>
@@ -79,7 +81,8 @@ public sealed partial class HttpProtocolHandler
     private async ValueTask<ConnectResult> RaceTcpAgainstQuicAsync(HttpRequestPlan plan, ConnectTarget target)
     {
         TcpConnectProgress progress = new();
-        target = target with { TcpFirstAttemptVersion = plan.Options.TcpFirstAttemptVersion, TcpConnectProgress = progress };
+        InfoLineStoppingTransferEvents events = new(target.Events, TimedOutLinePrefix);
+        target = target with { Events = events, TcpFirstAttemptVersion = plan.Options.TcpFirstAttemptVersion, TcpConnectProgress = progress };
         using CancellationTokenSource quicAbandoned = new();
         using CancellationTokenSource tcpAbandoned = new();
         long started = plan.Deadline.Timestamp;
@@ -91,13 +94,23 @@ public sealed partial class HttpProtocolHandler
         }
 
         Task<ConnectResult> quic = ConnectOverQuicAsync(plan, target, quicAbandoned.Token, new(tcp, started)).AsTask();
-        return await FirstConnectionAsync(
+        ConnectResult raced = await FirstConnectionAsync(
             tcp,
             tcpAbandoned,
             quic,
             quicAbandoned,
             static (tcpResult, quicResult, _) => tcpResult.IsRefusedBeforeOpening ? quicResult : tcpResult).ConfigureAwait(false);
+        return NamingTheWrittenTimeout(events, raced);
     }
+
+    // Each attempt -m ends reports its own timed-out line, the connector's or the deadline's. curl writes one for the
+    // race, and its error is that line (measured, BL-7299).
+    private const string TimedOutLinePrefix = "Connection timed out after ";
+
+    private static ConnectResult NamingTheWrittenTimeout(InfoLineStoppingTransferEvents events, ConnectResult raced) =>
+        events.WrittenOnceLine is { } line && raced.ExitCode == CurlExitCode.OperationTimedOut
+            ? raced.WithErrorMessage(line)
+            : raced;
 
     // True when the first attempt's end leaves nothing for the second: it connected, or it used up --connect-timeout or -m.
     // curl 8.24.0 then opens nothing more and, for --connect-timeout, says so (measured, BL-7280); for -m only when it had
