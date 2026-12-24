@@ -22,10 +22,13 @@ Found by BL-7229. Measured on Windows on 2026-12-23 with curl 8.24.0 and the bui
 
 ## Acceptance criteria
 
-- [ ] A focused unit test in `Curl.Console.UnitTests` pins the wrapped lines for a long path.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in `Curl.Console.UnitTests` pins the wrapped lines for a long path.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done in the fix(console) BL-7269 commit. Cause: `OutputFileOpenFailureTransferEvents.WriteWarning` wrote the line unwrapped. Checked against curl 8.24.0 with `-v -O -J`: same three `Warning:` lines. Console 3983 fast tests pass, 0 failing quality members.
+The open question from BL-7229 (`-i`, `-v` or `-sS -i` with stdout closed, Windows, 2026-12-23): curl 8.24.0 prints neither line, only `curl: Failed writing body`, exit 23; Curl prints the same. No task filed.
 
 ## Log
 
