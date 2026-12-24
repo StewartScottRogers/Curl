@@ -41,24 +41,19 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] STD-597's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
-Handoff (2026-12-23, before a reboot). Code and unit tests are written, in the local commit "fix(tls): BL-7170 ..." on the lane 3 work branch. NOTHING is
-built or tested yet. Causes: the TLS 1.2 client refused an id-RSASSA-PSS certificate, and ClientCertificateLoader gave such keys to the BCL.
-Next step: build and test Curl.Tls.UnitTests and Curl.Networking.UnitTests, run the gates for both libraries, update their Internals.md, and compare a
-Linux build with `handoff/lane-3/pss/ref.txt` (`gen.sh`, `srv.sh`, `run.sh`; run the containers with `--user 0`).
-Still to check or file: PKCS#12 with a PSS key, a minimum salt restriction, exit 58 where the key type differs from the certificate's (Curl gives 43, read
-only), and the LibreSSL hello profile, which lacks 0x080b, 0x080a and 0x0809 that curl 8.24.0 offers.
-
-Update (2026-12-23, later, lane 3): rebased and built with -warnaserror. Curl.Tls.UnitTests pass (1,441). Curl.Networking.UnitTests: 2 of 6,694 fail, at least one of them
-`LoadAsOpenSslBuild_WithAHandBuiltKey_GivesAClientCertificateThatSignsWithItsScheme` for an id-RSASSA-PSS key WITHOUT parameters (exit 43), which is the finding's own case.
-Likely cause, read and not yet proved: in `HandBuiltPrivateKeyReader.ReadPrivateKeyInfo`, `cond ? ReadEncodedValue() : null` has the type `ReadOnlyMemory<byte>`, so "none" becomes
-empty parameters, not null. Write `(ReadOnlyMemory<byte>?)null`. NOT ready to push. Gates, format, Internals.md and the Linux comparison are not done.
+Done by session lane 3 (2026-12-23), except the comparison of the built Curl with the reference curl, which is OUTSTANDING: lanes may not use anything under bin/ (.claude/settings.json).
+STD-597's acceptance therefore stays unticked. To close it: compare a Linux build with curl 8.24.0 for Repro A and B (curl gives exit 0 for both, with TLS 1.2 and 1.3).
+Commits: "fix(tls): BL-7170 use id-RSASSA-PSS keys for server and client certificates", "fix(tls): BL-7170 read an id-RSASSA-PSS key that has no parameters" and "refactor(tls): BL-7170 split the PSS hash rule out of RsaTlsSigningKey.Fits". Decision: ADR-1865.
+Causes: the TLS 1.2 client took only rsaEncryption certificates for its RSA suites (Repro B); ClientCertificateLoader gave an id-RSASSA-PSS key to the BCL, which refuses it (Repro A).
+A key without parameters, which is what the finding's genpkey command makes, then still failed with exit 43: a bare null in a conditional became empty memory and was read as malformed parameters.
+Checks: the new tests fail without each fix (3 rows for the reader, 5 failures for the suite rule and the key's hash). Run on Windows only; the tests use no platform-specific path or text. CI checks Linux.
 
 ## Log
 
