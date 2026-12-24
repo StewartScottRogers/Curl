@@ -74,6 +74,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private IReadOnlyList<byte[]> requestedAuthorities = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
+    private bool stapledResponseRefused;
     private bool clientCertificateChainRefused;
 
     /// <summary>Creates a handshake that has not started.</summary>
@@ -949,20 +950,31 @@ public sealed class Tls13ClientHandshake : IDisposable
     private TlsAlertDescription? ReadCertificateEntryExtensions(IReadOnlyList<CertificateEntry> entries, out byte[]? ocspResponse)
     {
         ocspResponse = null;
-        if (!entries.All(entry => entry.Extensions.All(extension => WasOffered(extension.Type))))
+        TlsExtensionType[] refused = [.. entries.SelectMany(entry => entry.Extensions).Select(extension => extension.Type).Where(type => !IsAllowedInCertificateEntry(type))];
+        if (refused.Length > 0)
         {
+            stapledResponseRefused = refused.Contains(TlsExtensionType.StatusRequest);
             return TlsAlertDescription.UnsupportedExtension;
         }
 
-        byte[]? data = FindExtension(entries[0].Extensions, TlsExtensionType.StatusRequest);
-        if (data is null)
-        {
-            return null;
-        }
+        byte[]? data = WasOffered(TlsExtensionType.StatusRequest) ? FindExtension(entries[0].Extensions, TlsExtensionType.StatusRequest) : null;
+        return data is null ? null : ReadStapledResponse(data, out ocspResponse);
+    }
 
+    private bool IsAllowedInCertificateEntry(TlsExtensionType type) =>
+        WasOffered(type) || (type == TlsExtensionType.StatusRequest && settings.IgnoresUnrequestedOcspResponse);
+
+    private TlsAlertDescription? ReadStapledResponse(byte[] data, out byte[]? ocspResponse)
+    {
         TlsDecodeResult<byte[]> decoded = StatusRequestExtension.DecodeOcspResponse(data);
         ocspResponse = decoded.Succeeded ? decoded.Value : null;
-        return decoded.Alert;
+        if (ocspResponse is null || !settings.RefusesUndecodableOcspResponse || OcspBasicResponse.IsOcspResponse(ocspResponse))
+        {
+            return decoded.Alert;
+        }
+
+        stapledResponseRefused = true;
+        return TlsAlertDescription.BadCertificateStatusResponse;
     }
 
     private TlsAlertDescription? ReceiveCertificateVerify(byte[] body, byte[] encoded)
@@ -1238,6 +1250,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, StapledResponseRefused = stapledResponseRefused };
     }
 }

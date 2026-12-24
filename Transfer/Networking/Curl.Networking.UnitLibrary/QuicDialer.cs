@@ -389,7 +389,19 @@ public sealed class QuicDialer
     }
 
     private QuicHandshakeFailure? ReportAnyRefusedCertificate(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure? failure) =>
-        failure?.TlsFailure?.CertificateRejection is null ? failure : ReportRefusedCertificate(request, handshake, verifier, failure);
+        failure?.TlsFailure is { } tlsFailure ? ReportAnyRefusedCertificate(request, handshake, verifier, failure, tlsFailure) : failure;
+
+    private QuicHandshakeFailure ReportAnyRefusedCertificate(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure failure, TlsHandshakeFailure tlsFailure)
+    {
+        if (tlsFailure.StapledResponseRefused)
+        {
+            // Refused before the certificate was judged: %{ssl_verify_result} is 1 (measured, ADR-1868).
+            request.Target.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
+            return failure;
+        }
+
+        return tlsFailure.IsCertificateRejection ? ReportRefusedCertificate(request, handshake, verifier, failure) : failure;
+    }
 
     // A certificate the verifier refused, as curl 8.24.0 reports it over QUIC (ADR-1781): the error is always the closing "Failed to
     // connect to" line. A refused chain has no reason and no handshake lines. The name and the pinned key are judged once the
@@ -493,11 +505,14 @@ public sealed class QuicDialer
     }
 
     // --cert-status asks for the stapled OCSP response, right after supported_groups as OpenSSL sends it; LibreSSL shuffles its
-    // extensions (ADR-1795). StatusOf judges the response, so the handshake lets any through.
+    // extensions (ADR-1795). StatusOf judges the response, so the handshake lets any through but, in the OpenSSL build, one that
+    // cannot be decoded. Without the option LibreSSL passes over a staple and OpenSSL refuses it (ADR-1868).
     private Tls13ClientSettings AskingForTheStatus(Tls13ClientSettings tls) => tls with
     {
         RequestOcspStatus = _options.RequireCertificateStatus,
         DefersCertificateStatusRejection = _options.RequireCertificateStatus,
+        IgnoresUnrequestedOcspResponse = _matchesSchannelBuild,
+        RefusesUndecodableOcspResponse = !_matchesSchannelBuild,
         TimeProvider = _timeProvider,
         ExtensionOrder = ClientHelloProfileMapping.WithStatusRequest(tls.ExtensionOrder, _options.RequireCertificateStatus),
     };
