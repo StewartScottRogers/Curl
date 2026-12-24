@@ -68,6 +68,9 @@ public sealed class WireGuardTransportSession : IDisposable
     /// <summary>Whether the initiator should start a new handshake: the keys are 120 s old or have sealed 2^60 messages.</summary>
     public bool NeedsRekey => nextSendCounter >= RekeyAfterMessages || Age >= RekeyAfterTime;
 
+    /// <summary>Whether the keys may still seal a packet: they are within Reject-After-Time and Reject-After-Messages.</summary>
+    public bool CanSeal => !IsExpired && nextSendCounter < RejectAfterMessages;
+
     private TimeSpan Age => timeProvider.GetElapsedTime(createdAt);
 
     private bool IsExpired => Age >= RejectAfterTime;
@@ -79,7 +82,7 @@ public sealed class WireGuardTransportSession : IDisposable
     /// <exception cref="InvalidOperationException">The keys are past Reject-After-Time or Reject-After-Messages.</exception>
     public byte[] Seal(ReadOnlySpan<byte> packet)
     {
-        if (IsExpired || nextSendCounter >= RejectAfterMessages)
+        if (!CanSeal)
         {
             throw new InvalidOperationException("The WireGuard session's keys have expired; a new handshake is needed.");
         }

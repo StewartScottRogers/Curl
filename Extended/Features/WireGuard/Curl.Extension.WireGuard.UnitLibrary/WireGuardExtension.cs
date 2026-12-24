@@ -11,6 +11,14 @@ namespace Curl.Extension.WireGuard;
 /// <summary>The <c>--wireguard</c> extension's option, description and connection hook activator (ADR-1159).</summary>
 public static class WireGuardExtension
 {
+    /// <summary>
+    /// The process's open tunnels. A host activates the hooks afresh for each option group and each kind of hook, while a peer
+    /// keeps one session for a public key, so what they share is the process's and not a hook's (ADR-1862).
+    /// </summary>
+    private static readonly WireGuardSharedTunnels ProcessTunnels = new(new SystemWireGuardUdpOpener(), TimeProvider.System, RandomNumberGenerator.Create());
+
+    private static readonly Func<string, string> ReadFromDisk = File.ReadAllText;
+
     /// <summary>Gets <c>--wireguard &lt;conf&gt;</c>.</summary>
     public static ExtensionOption Option { get; } = new("wireguard", ExtensionOptionArgument.Value, "Run every connection through a WireGuard tunnel set up from this wg-quick configuration file");
 
@@ -27,36 +35,32 @@ public static class WireGuardExtension
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
     /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
     public static IConnectionHook? Activate(ExtensionOptionValues values) =>
-        Activate(values, File.ReadAllText, new SystemWireGuardUdpOpener(), TimeProvider.System, RandomNumberGenerator.Create());
+        Activate(values, ReadFromDisk, ProcessTunnels);
 
     /// <summary>Gives the connection hook for <paramref name="values" />.</summary>
     /// <param name="values">The option group's extension options.</param>
     /// <param name="readFile">Reads the configuration file's text.</param>
-    /// <param name="opener">Opens the UDP socket to the peer.</param>
-    /// <param name="timeProvider">The clock the handshake and TCP timers run on.</param>
-    /// <param name="random">The randomness for the handshake.</param>
+    /// <param name="tunnels">The open tunnels the hook's connections share.</param>
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
     /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
-    internal static IConnectionHook? Activate(ExtensionOptionValues values, Func<string, string> readFile, IWireGuardUdpOpener opener, TimeProvider timeProvider, RandomNumberGenerator random) =>
-        ConfigurationOf(values, readFile) is { } configuration ? new WireGuardConnectionHook(configuration, opener, timeProvider, random) : null;
+    internal static IConnectionHook? Activate(ExtensionOptionValues values, Func<string, string> readFile, WireGuardSharedTunnels tunnels) =>
+        ConfigurationOf(values, readFile) is { } configuration ? new WireGuardConnectionHook(configuration, tunnels) : null;
 
     /// <summary>Gives the resolver hook for <paramref name="values" />, reading the configuration from disk and opening system UDP sockets (BL-4392).</summary>
     /// <param name="values">The option group's extension options.</param>
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
     /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
     public static IResolverHook? ActivateResolver(ExtensionOptionValues values) =>
-        ActivateResolver(values, File.ReadAllText, new SystemWireGuardUdpOpener(), TimeProvider.System, RandomNumberGenerator.Create());
+        ActivateResolver(values, ReadFromDisk, ProcessTunnels);
 
     /// <summary>Gives the resolver hook for <paramref name="values" />, which looks host names up through the tunnel's DNS.</summary>
     /// <param name="values">The option group's extension options.</param>
     /// <param name="readFile">Reads the configuration file's text.</param>
-    /// <param name="opener">Opens the UDP socket to the peer.</param>
-    /// <param name="timeProvider">The clock the handshake and TCP timers run on.</param>
-    /// <param name="random">The randomness for the handshake.</param>
+    /// <param name="tunnels">The open tunnels the lookups share.</param>
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
     /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
-    internal static IResolverHook? ActivateResolver(ExtensionOptionValues values, Func<string, string> readFile, IWireGuardUdpOpener opener, TimeProvider timeProvider, RandomNumberGenerator random) =>
-        ConfigurationOf(values, readFile) is { } configuration ? new WireGuardResolverHook(configuration, opener, timeProvider, random) : null;
+    internal static IResolverHook? ActivateResolver(ExtensionOptionValues values, Func<string, string> readFile, WireGuardSharedTunnels tunnels) =>
+        ConfigurationOf(values, readFile) is { } configuration ? new WireGuardResolverHook(configuration, tunnels) : null;
 
     private static WireGuardConfiguration? ConfigurationOf(ExtensionOptionValues values, Func<string, string> readFile)
     {

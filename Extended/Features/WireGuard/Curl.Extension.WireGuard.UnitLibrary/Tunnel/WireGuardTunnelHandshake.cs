@@ -40,6 +40,10 @@ internal static class WireGuardTunnelHandshake
             }
         }
 
-        throw new TimeoutException($"the WireGuard handshake had no response after {MaximumAttempts} initiations");
+        throw NoResponse();
     }
+
+    /// <summary>Gives the failure of a handshake, the first or a rekey's, whose every initiation went unanswered.</summary>
+    /// <returns>The failure.</returns>
+    public static TimeoutException NoResponse() => new($"the WireGuard handshake had no response after {MaximumAttempts} initiations");
 }
