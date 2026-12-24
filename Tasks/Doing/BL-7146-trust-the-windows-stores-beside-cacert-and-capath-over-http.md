@@ -29,7 +29,7 @@ Windows stores and the file or directory given. Curl uses only one of them.
 
 ## Notes
 
-- Commit: see the Log's push. Decision and measurements: ADR-1867 (amends ADR-1796). Cause: `QuicDialer` judged by one source, the Windows stores or the roots given.
+- Commit `80b2bd369f`. Decision and measurements: ADR-1867 (amends ADR-1796). Cause: `QuicDialer` judged by one source, the Windows stores or the roots given.
 - `ServerCertificateVerification.TrustsOwnRootsBesideTheWindowsStores`, set by `QuicDialer`, puts the `--cacert` and `--capath` roots beside the system store. An
   unusable `--cacert` file is passed over with the directory, and `-v` says so.
 - Tests: a full connect accepts a server under either root given and refuses one under neither. Acceptance by the Windows stores is pinned on the judgement alone
