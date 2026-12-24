@@ -611,7 +611,7 @@ public sealed class GrpcProtocolHandlerTests
 
             ITransferHook dpop = DpopExtension.HookFor(new ExtensionOptionValues(new Dictionary<string, string> { [DpopExtension.Option.Name] = keyFile }))!;
             var refused = new ScriptedConnection(Reflection.ReflectionFixture.Server(
-                Reflection.ReflectionFixture.Headers(1, true, ":status", "401", "dpop-nonce", "n-1")));
+                Reflection.ReflectionFixture.Headers(1, true, ":status", "401", "www-authenticate", "DPoP error=\"use_dpop_nonce\"", "dpop-nonce", "n-1")));
             var accepted = new ScriptedConnection(Reflection.ReflectionFixture.Server(
                 Reflection.ReflectionFixture.Headers(1, false, GrpcServerReply.OkHeaders),
                 Reflection.ReflectionFixture.Message(1, Reflection.ReflectionFixture.FilesResponse(Reflection.ReflectionFixture.HelloWorldFile)),
