@@ -30,3 +30,4 @@ BL-7206 (ADR-1900) made `s3://`, `gs://` and Azure downloads honour `-R`; `oci:/
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 627c4895 f95de570.
