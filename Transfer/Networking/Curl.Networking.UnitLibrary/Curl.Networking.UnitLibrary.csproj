@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Curl.Conformance.UnitProgram.UnitLibrary" />
+    <InternalsVisibleTo Include="Curl.Engine.UnitTests" />
     <InternalsVisibleTo Include="Curl.Networking.UnitTests" />
     <InternalsVisibleTo Include="Curl.Networking.IntegrationTests" />
     <InternalsVisibleTo Include="Curl.Extension.EncryptedDns.UnitLibrary" />

@@ -146,6 +146,7 @@ which builds `HandBuiltTlsProvider` when `TlsClientRouting.Choose` routes the op
 hand-built client (every connection off Windows, ADR-1878, and on Windows the options `SslStream` cannot
 honour) and `SslStreamTlsProvider` otherwise (ADR-0140, ADR-0162, BL-708). An extension's connection hook is handed both as `CurlTransports.ConnectionHookTlsProvider`,
 which judges an HTTPS forward proxy by the `--proxy-*` options (ADR-1827).
+Both providers keep and offer the run's TLS sessions in one `TlsSessionCache`, whose key tells an origin's from a proxy's (ADR-1877, ADR-1916).
 
 `CreateProtocolHandlers` builds the handlers behind the engine's end-point recorders and `LazyProtocolHandler` (ADR-0119, BL-515, BL-1715, AF-0063).
 
