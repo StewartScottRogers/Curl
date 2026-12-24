@@ -23,11 +23,13 @@ An error answer (4.xx) there is pinned as the response today (`ExecuteAsync_AnEr
 
 ## Acceptance criteria
 
-- [ ] A test replays a success without Block2 in place of block 1 and the transfer ends non-zero, or writes a complete representation, as RFC 7959 allows.
-- [ ] The behaviour for an error answer in place of a later block is decided and recorded.
-- [ ] The library stays inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test replays a success without Block2 in place of block 1 and the transfer ends non-zero, or writes a complete representation, as RFC 7959 allows.
+- [x] The behaviour for an error answer in place of a later block is decided and recorded.
+- [x] The library stays inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done in session lane 2. Cause: `CoapBlockwiseTransfer.ReceivePayloadAsync` gave any later answer without Block2 as the whole response. Both new plain-request tests failed against the old code (exit 0); the observation test hung there. Decision (success and error answers alike, exit 56, -f keeps 22) in ADR-1870. Coap unit tests 359 passed; Coap library 100% line and branch, 0 failing members.
 
 ## Log
 

@@ -122,7 +122,22 @@ public sealed class CoapBlockwiseTransferTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_AnErrorInsteadOfTheNextBlock_IsTheResponse()
+    public async Task ExecuteAsync_ASuccessWithoutBlock2InPlaceOfALaterBlock_FailsWithExit56()
+    {
+        byte[] alone = [1, 2, 3];
+        var channel = new ScriptedDatagramChannel((count, sent) => [count == 1 ? BlockOfRepresentation(sent, 0, 3) : Response(sent, CoapCode.Content, [], alone)]);
+        var output = new MemoryStream();
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/status", output));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("CoAP server answered 2.05 without Block2 after 128 bytes: the download is incomplete", result.ErrorMessage);
+        Assert.AreEqual(205, result.Report!.ResponseCode);
+        CollectionAssert.AreEqual(alone, output.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnErrorInsteadOfTheNextBlock_IsTheResponseAndFailsWithExit56()
     {
         byte[] gone = [1, 2, 3];
         var channel = new ScriptedDatagramChannel((count, sent) => [count == 1 ? BlockOfRepresentation(sent, 0, 3) : Response(sent, CoapCode.NotFound, [], gone)]);
@@ -130,8 +145,20 @@ public sealed class CoapBlockwiseTransferTests
 
         TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/status", output));
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("CoAP server answered 4.04 without Block2 after 128 bytes: the download is incomplete", result.ErrorMessage);
+        Assert.AreEqual(404, result.Report!.ResponseCode);
         CollectionAssert.AreEqual(gone, output.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnErrorInsteadOfTheNextBlockUnderFail_KeepsExit22()
+    {
+        var channel = new ScriptedDatagramChannel((count, sent) => [count == 1 ? BlockOfRepresentation(sent, 0, 3) : Response(sent, CoapCode.NotFound, [], [])]);
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/status", new MemoryStream(), fail: HttpFailMode.Fail));
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
     }
 
     [TestMethod]
