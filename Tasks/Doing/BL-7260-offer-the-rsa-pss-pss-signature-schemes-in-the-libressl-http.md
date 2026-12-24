@@ -31,3 +31,4 @@ Noted by session lane 3 beside BL-7170: curl 8.24.0's official Windows build (Li
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: fd805488 9d0f8c53 c271975f.
