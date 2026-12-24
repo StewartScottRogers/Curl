@@ -24,8 +24,8 @@ Not tested, likely cause: .NET on Linux caches a client session only when the op
 
 ## Acceptance criteria
 
-- [ ] A plain second GET of one server in one run resumes on Linux, seen by the server and as `%{num_certs}` 0, and never across a peer or setting ADR-1877 tells apart.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] A plain second GET of one server in one run resumes on Linux, seen by the server and as `%{num_certs}` 0, and never across a peer or setting ADR-1877 tells apart.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
@@ -34,6 +34,8 @@ Not tested, likely cause: .NET on Linux caches a client session only when the op
   8.24.0: a plain second GET resumes (`reused=r`, `%{num_certs}` 0) and no case resumes that curl refuses. The rest is known: TLS 1.2 (BL-7291) and
   a changed proxy (deliberate, ADR-1877). The unit test that pins it is `ChooseInBuild_WithAPlainOptionSetInTheOpenSslBuild_IsTheHandBuiltClient`.
   Close it with BL-7274.
+- Checked again on 2026-12-24 by the independent review of BL-7274, on Linux against `openssl s_server`: a plain second GET is `Reused` and `%{num_certs}` 0, also
+  under `-k`; another port, another name, `-k` added or removed, `--curves`, `--tlsv1.3` and `--cert` each give `New`. The unit test named above passes in a Linux container.
 
 ## Log
 

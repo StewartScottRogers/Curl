@@ -177,7 +177,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   read returns, keeping application data sent before the ServerHello and holding writes (ADR-1760).
 - One ClientHello for both (ADR-0205): `TlsClientConnection.ConnectAsync` takes a
   `TlsClientSettings` (a `Tls13ClientSettings` and a `Tls12ClientSettings` with a TLS 1.2
-  ceiling and no session to resume) and sends the TLS 1.3 hello with the TLS 1.2 half added
+  ceiling and perhaps a session to resume, whose ticket or session ID the hello then carries) and sends the TLS 1.3 hello with the TLS 1.2 half added
   through the internal `Tls13ClientSettings.LowerVersions` (versions in
   `supported_versions`, suites, signature schemes, and the TLS 1.2 extensions the TLS 1.3
   order does not build). It reads the server's first handshake message through the internal

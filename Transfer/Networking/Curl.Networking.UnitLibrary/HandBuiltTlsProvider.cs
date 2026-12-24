@@ -309,7 +309,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// Performs the handshake as the overload with events does, offering the session of this
     /// provider's last completed handshake with the server <paramref name="sessionSource" /> was opened for, by the same
     /// route (or with <paramref name="sessionSource" /> alone when its server is not known): its newest TLS 1.3 ticket, or its TLS 1.2
-    /// session, in which case only the versions below TLS 1.3 are offered. Sessions this
+    /// session, offered beside TLS 1.3 as OpenSSL offers it. Sessions this
     /// handshake receives are kept in the run's cache under that server, as curl keys an FTP data
     /// connection's session by the control connection's. With no such handshake, or none that
     /// left a session, it offers the cache's session for that server; under
@@ -361,7 +361,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, offeredApplicationProtocols, cancellationToken).ConfigureAwait(false);
         }
 
-        var (peerKey, session, tls12Session, sessionChain) = SessionsToOffer(verification, plaintext, targetHost, sessionPeer, sessionSource);
+        var (peerKey, session, tls12Session, sessionChain, heldSession) = SessionsToOffer(verification, plaintext, targetHost, sessionPeer, sessionSource);
         messageTrace?.ReportAlpnOffer();
         ReportReusedSession(events, session, tls12Session);
         prepared = prepared with { Settings = prepared.Settings with { ResumptionSession = session, Tls12ResumptionSession = tls12Session, HandshakeMessageObserver = ObserverOf(messageTrace) } };
@@ -370,6 +370,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             MessageTrace = messageTrace,
             OfferedSessionChain = sessionChain,
+            OfferedHeldSession = heldSession,
             SessionSourceKey = SessionSourceKeyOfHandshake(targetHost, plaintext, sessionPeer, sessionSource),
         };
         if (prepared.TrustAnchorFailure is { } trustAnchorFailure)
@@ -512,7 +513,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, await RefuseHandshakeAsync(run, handshake, thrown).ConfigureAwait(false));
         }
 
-        KeepReceivedSessions(run.PeerKey, handshake.Stream!);
+        KeepReceivedSessions(run, handshake.Stream!);
         RememberSessionSource(run, handshake.Stream!);
         run.ReportedHandshake = DescribeHandshake(handshake, run.Prepared.Verifier, run.OfferedApplicationProtocols) with
         {
@@ -710,8 +711,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The session cache key and the session to offer: the session source's TLS 1.2 session, else
     // its newest TLS 1.3 ticket, else the cache's session for the source's (or this) peer; and the
-    // chain the session source's server proved itself with, none for a session from the cache.
-    private (string? PeerKey, TlsSessionRecord? Session, Tls12Session? Tls12Session, IReadOnlyList<ReadOnlyMemory<byte>> Chain) SessionsToOffer(
+    // chain the session source's server proved itself with, none for a session from the cache. Held is the cache's TLS 1.2 one.
+    private (string? PeerKey, TlsSessionRecord? Session, Tls12Session? Tls12Session, IReadOnlyList<ReadOnlyMemory<byte>> Chain, HeldTls12Session? Held) SessionsToOffer(
         ServerCertificateVerification verification,
         IConnection plaintext,
         string targetHost,
@@ -723,16 +724,18 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             if (source.Stream is Tls12ClientStream tls12)
             {
-                return (peerKey, null, tls12.Handshake.Session, source.PeerCertificates);
+                return (peerKey, null, tls12.Handshake.Session, source.PeerCertificates, null);
             }
 
             if (((Tls13ClientStream)source.Stream).Handshake.ReceivedSessions.LastOrDefault() is { } session)
             {
-                return (peerKey, session, null, source.PeerCertificates);
+                return (peerKey, session, null, source.PeerCertificates, null);
             }
         }
 
-        return (peerKey, OfferedSession(peerKey), null, []);
+        // The cache holds sessions of one kind or the other for a peer, never both.
+        var held = OfferedTls12Session(peerKey);
+        return (peerKey, OfferedSession(peerKey), held?.Session, [], held);
     }
 
     // A completed handshake a later one can resume: its stream, and the chain its server proved itself with.
@@ -837,6 +840,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // The chain of the handshake the offered session came from; none when no session is offered or it is the cache's.
         internal IReadOnlyList<ReadOnlyMemory<byte>> OfferedSessionChain { get; init; } = [];
 
+        // The TLS 1.2 session offered from the run's cache; null when none is, or when another connection's is offered.
+        internal HeldTls12Session? OfferedHeldSession { get; init; }
+
         // The handshake event the run reported once it completed; the Schannel build's renegotiation lines for a
         // TLS 1.3 ticket name it, as it checks the same certificate again (BL-4067, BL-6395).
         internal TlsHandshakeEvent? ReportedHandshake { get; set; }
@@ -916,27 +922,31 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // One whose server certificate is out of its dates is dropped unless -k: only a full handshake refuses it (ADR-1801).
     // Under --cert-status none is offered, as curl offers none: a resumed handshake carries no certificate status.
     private TlsSessionRecord? OfferedSession(string? peerKey) =>
-        peerKey is not null && !_options.RequireCertificateStatus && _sessions!.Take(peerKey) is { } session && (_options.Insecure || ServerCertificateIsInDate(session, _timeProvider.GetUtcNow()))
-            ? session
-            : null;
+        peerKey is not null && !_options.RequireCertificateStatus && _sessions!.Take(peerKey) is { } session && MayOfferSessionOf(session.PeerCertificate) ? session : null;
+
+    // The TLS 1.2 session offered, under the same conditions; it stays in the cache, as curl puts one back (BL-7291).
+    private HeldTls12Session? OfferedTls12Session(string? peerKey) =>
+        peerKey is not null && !_options.RequireCertificateStatus && _sessions!.FindTls12(peerKey) is { } held && MayOfferSessionOf(held.ServerCertificate) ? held : null;
+
+    private bool MayOfferSessionOf(byte[]? serverCertificate) => _options.Insecure || ServerCertificateIsInDate(serverCertificate, _timeProvider.GetUtcNow());
 
     /// <summary>
     /// Returns whether the certificate the session's server proved itself with is within its dates at
     /// <paramref name="now" />; not when the session holds none or one that does not parse.
     /// </summary>
-    /// <param name="session">The session.</param>
+    /// <param name="serverCertificate">The DER of the certificate the session holds, or <see langword="null" />.</param>
     /// <param name="now">The time the session would be offered.</param>
     /// <returns><see langword="true" /> when the certificate is in date.</returns>
-    internal static bool ServerCertificateIsInDate(TlsSessionRecord session, DateTimeOffset now)
+    internal static bool ServerCertificateIsInDate(byte[]? serverCertificate, DateTimeOffset now)
     {
-        if (session.PeerCertificate is not { } der)
+        if (serverCertificate is null)
         {
             return false;
         }
 
         try
         {
-            using var certificate = X509CertificateLoader.LoadCertificate(der);
+            using var certificate = X509CertificateLoader.LoadCertificate(serverCertificate);
             return certificate.NotBefore.ToUniversalTime() <= now.UtcDateTime && now.UtcDateTime <= certificate.NotAfter.ToUniversalTime();
         }
         catch (CryptographicException)
@@ -946,14 +956,35 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     // Puts each session ticket the accepted connection receives in the run's cache as it arrives, so the next connection
-    // to the same peer can offer it. The TLS 1.2 client keeps none.
-    private void KeepReceivedSessions(string? peerKey, Stream stream)
+    // to the same peer can offer it. A TLS 1.2 connection has its one session as soon as it is accepted.
+    private void KeepReceivedSessions(HandshakeRun run, Stream stream)
     {
-        if (peerKey is not null && stream is Tls13ClientStream tls13)
+        if (run.PeerKey is not { } peerKey)
+        {
+            return;
+        }
+
+        if (stream is Tls13ClientStream tls13)
         {
             tls13.Handshake.SessionReceived = session => _sessions!.Add(peerKey, session);
         }
+        else if (SessionToHold(((Tls12ClientStream)stream).Handshake, run) is { } held)
+        {
+            _sessions!.HoldTls12(peerKey, held);
+        }
     }
+
+    // A resumed handshake shows no certificate, so its session, perhaps with a new ticket, keeps the certificate and the age
+    // of the cached one it resumed; a session resumed from another connection is not held.
+    private HeldTls12Session? SessionToHold(Tls12ClientHandshake handshake, HandshakeRun run) =>
+        handshake.IsResumed ? ResumedSessionToHold(run.OfferedHeldSession, handshake.Session!)
+            : new HeldTls12Session(handshake.Session!, LeafOf(run.Prepared.Verifier.PeerCertificates), _timeProvider.GetUtcNow());
+
+    private static HeldTls12Session? ResumedSessionToHold(HeldTls12Session? offered, Tls12Session session) =>
+        offered is null ? null : offered with { Session = session };
+
+    // None for a suite without certificates.
+    private static byte[]? LeafOf(IReadOnlyList<ReadOnlyMemory<byte>> chain) => chain.Select(certificate => certificate.ToArray()).FirstOrDefault();
 
     // A server that a full handshake refused loses the sessions an earlier one left, as curl removes them.
     private void DropSessionsOfRefusedServer(string? peerKey, HandBuiltHandshake? handshake)
@@ -1324,8 +1355,6 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // raises the minimum to TLS 1.3, as curl's OpenSSL build does (ADR-0359, BL-1950).
         var runsTls13 = OffersTls13;
         var runsTls12 = OffersBelowTls13 && settings.EchConfigs is null && settings.OffersSuiteFor(IsTls12Suite);
-        // A TLS 1.2 session is offered by the TLS 1.2 client alone: the combined hello carries none.
-        runsTls13 &= settings.Tls12ResumptionSession is null;
         return runsTls13 && runsTls12 ? await HandshakeTls13OrTls12Async(transport, settings, verifier, earlyData, cancellationToken).ConfigureAwait(false)
             : runsTls13 ? await HandshakeTls13Async(transport, settings, verifier, earlyData, cancellationToken).ConfigureAwait(false)
             : await HandshakeTls12Async(transport, settings, verifier, cancellationToken).ConfigureAwait(false);
