@@ -38,6 +38,10 @@ work branch. NOTHING is built, tested, formatted or measured for quality yet. Me
 Next step: build and test Curl.Engine.UnitTests, Curl.Console.UnitTests and Curl.Conformance.UnitTests, run the gates for Curl.Engine.UnitLibrary and
 Curl.Console, and compare the built curl with `doh.ref.txt` (the nginx container of `doh.ps1` must be made again). Then push.
 
+Update (2026-12-23, later, lane 3): rebased and built with -warnaserror. Curl.Engine.UnitTests (3,689), Curl.Console.UnitTests (3,935) and Curl.Conformance.UnitTests (4,712)
+pass. curl 8.24.0 was measured again and matches `doh.ref.txt` in all 36 cases. The built curl was NOT compared: listing `Curl.Console/bin` was denied
+(`Read(./**/bin/**)` in `.claude/settings.json`), so the lane stopped. Still to do: that comparison, seeing the new tests fail without the fix, the gates, the format, the push.
+
 ## Log
 
 - 2026-12-23: Created.
