@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7290 — Resume a TLS session on Linux in a transfer SslStream carries
 
@@ -40,3 +40,5 @@ Not tested, likely cause: .NET on Linux caches a client session only when the op
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 1805e709 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. Resolved by BL-7274 (5ade7803a3), confirmed by the independent TLS review; CI run 51572743242 passed on a commit that holds it.
