@@ -46,4 +46,4 @@ use. `Curl.Tls.UnitLibrary` already has the hand-built signing keys (`Ed25519Tls
 
 - `curl --cert ed25519.pem --key ed25519.key https://...` presents the certificate in the
   hand-built TLS client on every platform, as the OpenSSL build does.
-- A PKCS #12 `--cert` with one of these keys still goes to the BCL's PKCS #12 loader.
+- A PKCS #12 `--cert` with one of these keys has its key read by hand too since ADR-1891.

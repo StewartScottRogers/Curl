@@ -22,11 +22,20 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 
 ## Acceptance criteria
 
-- [ ] A focused unit test loads a PKCS#12 file with an `id-RSASSA-PSS` key as the OpenSSL build and signs with `rsa_pss_pss_sha256`.
-- [ ] A PKCS#12 file with an `rsaEncryption` or EC key loads as before.
+- [x] A focused unit test loads a PKCS#12 file with an `id-RSASSA-PSS` key as the OpenSSL build and signs with `rsa_pss_pss_sha256`.
+- [x] A PKCS#12 file with an `rsaEncryption` or EC key loads as before.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: the BCL's PKCS#12 loader refuses the file. The BCL now gives the certificates and checks the MAC, and `Pkcs12FirstPrivateKey` finds the
+  key, also an Ed25519, Ed448 or ML-DSA one (STD-598 of BL-7202). Fixed in the commit `fix(tls): BL-7257 ...`; ADR-1891.
+- Tests: `Pkcs12HandBuiltKeyTests` (files OpenSSL 3.5.5 wrote, and generated ones), `Pkcs12KeyDerivationTests` (published vectors),
+  `EncryptedPrivateKeyInfoDecryptionTests`. RSA and EC files stay pinned by `ClientCertificateLoaderTests` and `ClientCertificateChainTests`.
+- Measured on 2026-12-24 on Linux: 27 PKCS#12 files, TLS 1.2 and 1.3, curl 8.24.0 beside Curl published without native AOT. The lines that agree
+  went from 12 to 38 of 54. The 8 files left differ with an RSA key too, so they are tasks of their own: no key, no certificate, RC2, PBMAC1.
+- Gates, from each library's own tests: Curl.Cryptography has no member outside them. Curl.Networking has the 8 that BL-7258's notes name, in
+  files this task does not change, so the third box is left for CI's quality job.
 
 ## Log
 

@@ -115,6 +115,9 @@ Namespace `Curl.Cryptography`. It holds:
   verification with any exact salt length and an MGF1 hash that may differ from the
   message's, which `RSASignaturePadding.Pss` cannot check; revocation list signatures use
   it (ADR-1376). `ApplyMgf1Mask` is its mask alone. Public key only, so not constant-time.
+- `Pkcs12KeyDerivation` (public, static): RFC 7292 appendix B.2's key derivation with SHA-1, for
+  the key and the initialization vector of PKCS#12's own encryption schemes; a client key in a
+  PKCS#12 file uses it (ADR-1891). Constant-time in the password's characters, not in its length.
 - `FiniteFieldDiffieHellmanGroup` (public): p and g - `Group1`, `Group2` (RFC 2409),
   `Group14`, `Group16`, `Group18` (RFC 3526), `Ffdhe2048` to `Ffdhe8192` (RFC 7919), and
   `TryCreate` for an SSH group-exchange group, `false` for an even p, p below 2^8, or g

@@ -26,6 +26,6 @@ no scheme and presents no certificate; another key pair's key is exit 43. A serv
 ## Consequences
 
 - The parameters' least salt length is enforced since ADR-1889.
-- A PKCS #12 file still goes to the BCL's loader (ADR-0301).
+- A PKCS #12 file with such a key is read since ADR-1891.
 - Curl's Linux build was compared with curl 8.24.0 against the same servers: every form above gives curl's exit code. The key whose MGF1 hash alone is
   SHA-1 does so since ADR-1890.

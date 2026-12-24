@@ -57,6 +57,25 @@ internal static class HandBuiltPrivateKeyReader
     public static bool Reads(string? keyAlgorithmOid) =>
         keyAlgorithmOid is not null && KeyReaders.ContainsKey(keyAlgorithmOid);
 
+    /// <summary>Returns the algorithm a PKCS #8 <c>PrivateKeyInfo</c> names.</summary>
+    /// <param name="privateKeyInfo">The DER (or BER) of the <c>PrivateKeyInfo</c>.</param>
+    /// <returns>The algorithm's object identifier.</returns>
+    /// <exception cref="CryptographicException">The structure is malformed.</exception>
+    public static string AlgorithmOf(byte[] privateKeyInfo)
+    {
+        try
+        {
+            // The algorithm's parameters, which an EC or RSA key has, are not read.
+            var sequence = new AsnReader(privateKeyInfo, AsnEncodingRules.BER).ReadSequence();
+            sequence.ReadInteger();
+            return sequence.ReadSequence().ReadObjectIdentifier();
+        }
+        catch (AsnContentException exception)
+        {
+            throw new CryptographicException("The private key is malformed.", exception);
+        }
+    }
+
     /// <summary>Reads a PKCS #8 <c>PrivateKeyInfo</c> into the signing key for a certificate's public key.</summary>
     /// <param name="privateKeyInfo">The DER (or BER) of the <c>PrivateKeyInfo</c>.</param>
     /// <param name="keyAlgorithmOid">The certificate's public key algorithm, one <see cref="Reads" /> accepts.</param>

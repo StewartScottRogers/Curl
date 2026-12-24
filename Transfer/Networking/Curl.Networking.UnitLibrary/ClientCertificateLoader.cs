@@ -3,6 +3,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 using Curl.Protocol.Abstractions;
+using Curl.Tls;
 
 namespace Curl.Networking;
 
@@ -29,6 +30,8 @@ internal static class ClientCertificateLoader
     // A PKCS#12 key is loaded exportable: on Windows the default refuses to export its private
     // parameters, and TLS 1.0 and 1.1 sign their MD5 and SHA-1 block with them (BL-946).
     private const X509KeyStorageFlags Pkcs12KeyStorage = X509KeyStorageFlags.Exportable;
+
+    private static readonly Pkcs12LoaderLimits CertificatesAlone = new() { IgnorePrivateKeys = true };
 
     private static readonly string[] DerPrivateKeyLabels = ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY"];
 
@@ -399,32 +402,84 @@ internal static class ClientCertificateLoader
             return Failed(TlsFailureMessages.OpenSslPkcs12NotRead(name));
         }
 
+        X509Certificate2Collection certificates = [];
         try
         {
-            var certificate = X509CertificateLoader.LoadPkcs12(contents, passphrase, Pkcs12KeyStorage);
-            if (CertificateSecurityLevel.OfKey(certificate) < securityLevel)
-            {
-                certificate.Dispose();
-                return Failed(TlsFailureMessages.OpenSslPkcs12ClientKeyTooSmall);
-            }
-
-            return (WithFurtherCertificates(certificate, FurtherPkcs12Certificates(contents, passphrase, certificate), securityLevel), null);
+            // .NET lists the file's last certificate first, the order curl's OpenSSL build sends them in (measured with curl 8.24.0, ADR-1676).
+            certificates = X509CertificateLoader.LoadPkcs12Collection(contents, passphrase, loaderLimits: CertificatesAlone);
+            return Pkcs12HandBuiltPrivateKeyInfo(certificates, contents, passphrase) is { } privateKeyInfo
+                ? WithHandBuiltPkcs12Key(certificates, privateKeyInfo, securityLevel)
+                : WithBaseClassLibraryPkcs12Key(certificates, contents, passphrase, securityLevel);
         }
         catch (CryptographicException)
         {
             return Failed(TlsFailureMessages.OpenSslPkcs12PassphraseBad);
         }
+        finally
+        {
+            SslStreamTlsProvider.DisposeAll(certificates);
+        }
     }
 
-    // The certificates of a PKCS#12 file beside the client's own. .NET lists the file's last one
-    // first, the order curl's OpenSSL build sends them in (measured with curl 8.24.0, ADR-1676).
-    private static byte[][] FurtherPkcs12Certificates(byte[] contents, string? passphrase, X509Certificate2 clientCertificate)
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) WithBaseClassLibraryPkcs12Key(
+        X509Certificate2Collection certificates,
+        byte[] contents,
+        string? passphrase,
+        int securityLevel)
     {
-        var certificates = X509CertificateLoader.LoadPkcs12Collection(contents, passphrase);
-        byte[][] further = [.. certificates.Select(certificate => certificate.RawData).Where(der => !der.AsSpan().SequenceEqual(clientCertificate.RawDataMemory.Span))];
-        SslStreamTlsProvider.DisposeAll(certificates);
-        return further;
+        var certificate = X509CertificateLoader.LoadPkcs12(contents, passphrase, Pkcs12KeyStorage);
+        if (CertificateSecurityLevel.OfKey(certificate) < securityLevel)
+        {
+            certificate.Dispose();
+            return Failed(TlsFailureMessages.OpenSslPkcs12ClientKeyTooSmall);
+        }
+
+        return (WithFurtherCertificates(certificate, CertificatesBeside(certificate, certificates), securityLevel), null);
     }
+
+    // The PKCS#12 file's key when it is one HandBuiltPrivateKeyReader reads, which the BCL's loader refuses (BL-7257), or null.
+    // OpenSSL uses the first key alone. Without a certificate of such an algorithm there is none to find, and no time spent on it.
+    private static byte[]? Pkcs12HandBuiltPrivateKeyInfo(X509Certificate2Collection certificates, byte[] contents, string? passphrase) =>
+        certificates.Any(certificate => HandBuiltPrivateKeyReader.Reads(certificate.PublicKey.Oid.Value))
+        && Pkcs12FirstPrivateKey.Read(contents, passphrase ?? string.Empty) is { } privateKeyInfo
+        && HandBuiltPrivateKeyReader.Reads(HandBuiltPrivateKeyReader.AlgorithmOf(privateKeyInfo))
+            ? privateKeyInfo
+            : null;
+
+    // OpenSSL takes the last certificate in the file that the key belongs to, and the rest are sent after it.
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) WithHandBuiltPkcs12Key(
+        X509Certificate2Collection certificates,
+        byte[] privateKeyInfo,
+        int securityLevel)
+    {
+        foreach (var certificate in certificates)
+        {
+            if (HandBuiltSigningKeyFor(certificate, privateKeyInfo) is { } signingKey)
+            {
+                byte[][] further = CertificatesBeside(certificate, certificates);
+                return CertificateSecurityLevel.OfKey(certificate) < securityLevel
+                    ? Failed(TlsFailureMessages.OpenSslPkcs12ClientKeyTooSmall)
+                    : (new HandBuiltKeyCertificate(certificate, further, signingKey) { HasFurtherKeyBelowSecurityLevel = further.Any(der => IsKeyBelow(der, securityLevel)) }, null);
+            }
+        }
+
+        return Failed(TlsFailureMessages.OpenSslPkcs12ClientCertificateMissing);
+    }
+
+    private static TlsSigningKey? HandBuiltSigningKeyFor(X509Certificate2 certificate, byte[] privateKeyInfo)
+    {
+        try
+        {
+            return HandBuiltPrivateKeyReader.Read(privateKeyInfo, certificate.PublicKey.Oid.Value!, certificate.PublicKey.EncodedKeyValue.RawData);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    private static byte[][] CertificatesBeside(X509Certificate2 clientCertificate, X509Certificate2Collection certificates) =>
+        [.. certificates.Select(certificate => certificate.RawData).Where(der => !der.AsSpan().SequenceEqual(clientCertificate.RawDataMemory.Span))];
 
     // The certificates after the first of a PEM text.
     private static byte[][] FurtherPemCertificates(string certificatePem)

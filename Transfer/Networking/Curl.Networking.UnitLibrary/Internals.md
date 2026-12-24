@@ -164,7 +164,8 @@ file and passphrase by `ClientCertificateArgument` as curl splits it) it present
 certificate that `ClientCertificateLoader` loads: PKCS#12 in the Schannel build, PEM with
 `--key` (`TlsClientOptions.PrivateKey`) in the OpenSSL build, where the other certificates of a PEM or
 PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). `HandBuiltPrivateKeyReader` reads the key of an Ed25519, Ed448, ML-DSA (ADR-0301) or `id-RSASSA-PSS` (ADR-1865) certificate, which
-a `HandBuiltKeyCertificate` carries to the hand-built client. Per ADR-1735 (BL-7064)
+a `HandBuiltKeyCertificate` carries to the hand-built client. In a PKCS#12 file `Pkcs12FirstPrivateKey` finds that key, the BCL having
+checked the MAC and given the certificates; `EncryptedPrivateKeyInfoDecryption` decrypts it, PBES2 or PKCS#12's own triple DES (ADR-1891). Per ADR-1735 (BL-7064)
 `PemClientCertificateChain` reads that PEM block by block, so one malformed block is exit 58 with OpenSSL's error for it, and
 `ClientCertificateIssuer` adds to a certificate that stands alone the issuer that `--cacert`, `--capath` or the default trust store lists
 (`ServerCertificateVerification.WithIssuer`, for TCP and QUIC alike; BL-7118). Per ADR-0066 the Schannel build
