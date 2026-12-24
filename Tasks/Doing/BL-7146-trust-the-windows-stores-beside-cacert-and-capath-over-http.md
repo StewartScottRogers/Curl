@@ -23,17 +23,24 @@ Windows stores and the file or directory given. Curl uses only one of them.
 
 ## Acceptance criteria
 
-- [ ] `--ca-native` with `--cacert`, and with `--capath`, accepts a server under either source, pinned by unit tests.
-- [ ] A certificate under neither source is still refused.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `--ca-native` with `--cacert`, and with `--capath`, accepts a server under either source, pinned by unit tests.
+- [x] A certificate under neither source is still refused.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
-Measured, not started (2026-12-23, lane 3; `handoff/lane-3/trust/win.ref.txt`). With `--ca-native` curl 8.24.0 over HTTP/3 accepts a public server and one under the
-`--cacert` or `--capath` root, and refuses one under neither (60). An unusable `--cacert` is then ignored (`error setting certificate verify locations, continuing
-anyway`), not exit 77. `--crlfile` applies. Whether curl checks revocation there was not measured, so keep the Windows stores' check (ADR-1781).
-Plan: a flag on `ServerCertificateVerification`, set by `QuicDialer`, that puts the file's and directory's roots beside the system store, judged as the OpenSSL
-build with the online revocation policy; keep `--ssl-revoke-best-effort` working and do not read `CURL_CA_BUNDLE` there.
+- Commit: see the Log's push. Decision and measurements: ADR-1867 (amends ADR-1796). Cause: `QuicDialer` judged by one source, the Windows stores or the roots given.
+- `ServerCertificateVerification.TrustsOwnRootsBesideTheWindowsStores`, set by `QuicDialer`, puts the `--cacert` and `--capath` roots beside the system store. An
+  unusable `--cacert` file is passed over with the directory, and `-v` says so.
+- Tests: a full connect accepts a server under either root given and refuses one under neither. Acceptance by the Windows stores is pinned on the judgement alone
+  (`Judge_AChainTheWindowsStoresTrust_IsAcceptedBesideTheRootsGiven`), because a connect would need a root installed in the computer's stores.
+- Compared on Windows with curl 8.24.0 (`dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj -- --http3-only ...`) against three nginx servers
+  on this computer: 21 option sets, each on all three servers, give the same exit codes, and the trust lines of `-v` are the same in the three sets compared.
+  Not compared with the built curl: a server the Windows stores trust, which needs a public server or an installed root.
+- Results: Networking 6,694 passed (38 skipped), Networking.IntegrationTests 19 (2 skipped), Output 991, Abstractions 2,162, Engine 3,695, Console 3,964,
+  Conformance 4,712; format clean; every member changed inside the gates. The Networking gate run from Networking's tests alone lists 8 members, none changed here.
+- Not verified: whether curl checks revocation for a certificate only the Windows stores trust; the stricter check stays. The whole solution was not built.
+- Follow-ups: BL-7265 (`CURL_CA_BUNDLE`), BL-7266 (`--crlfile` with the Windows stores alone).
 
 ## Log
 
