@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/EncryptedPrivateKeyInfoDecryption.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7315 — Open a PKCS#12 client certificate under Camellia, ARIA, SM4 or an AES mode other than CBC
 
@@ -47,3 +47,4 @@ The LibreSSL curl on Windows refuses ARIA with exit 58, `unsupported cipher`, so
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: c5506dfc 98d25ec5 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

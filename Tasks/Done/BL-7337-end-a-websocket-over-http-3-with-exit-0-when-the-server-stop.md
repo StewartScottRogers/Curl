@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Http3, Wire/Quic, Original/Protocols/Ws, Extended/Features/WebSocketExtendedConnect]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7337 — End a WebSocket over HTTP/3 with exit 0 when the server stops reading with H3_NO_ERROR
 
@@ -39,3 +39,4 @@ Surly's report of 2026-12-24 against v0.4.0-preview.31: `Documentation/Bug-Repor
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 285fba8d 6d5baf5c 342a5f31 24bacccb c271975f.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

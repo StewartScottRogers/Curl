@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitTests/FitnessExt164Tests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd387Tests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd417Tests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7262 — Fix the dotnet format errors in three fitness test files
 
@@ -32,3 +32,4 @@ Measured by lane 6 on 2026-12-23: `dotnet format --verify-no-changes` reports `I
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 77298bc8.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

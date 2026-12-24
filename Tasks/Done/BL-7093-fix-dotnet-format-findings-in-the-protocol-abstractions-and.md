@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests, Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-24
 ---
 # BL-7093 — Fix dotnet format findings in the Protocol.Abstractions and storage extension test files
 
@@ -32,3 +32,4 @@ Seen on 2026-12-22 while verifying BL-6984 (measured, `dotnet format <project> -
 
 - 2026-12-22: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 9b0984a4.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

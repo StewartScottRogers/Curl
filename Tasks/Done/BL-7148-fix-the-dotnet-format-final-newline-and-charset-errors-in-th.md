@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitTests/AltSvcCurl8240Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt167Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd407Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd408Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/TestCertificateNames.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7148 — Fix the dotnet format final-newline and charset errors in the Core, Networking and Http unit test files
 
@@ -33,3 +33,4 @@ FitnessStd337Tests.cs, and in Curl.Core also whitespace errors under AltSvc. Run
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 437dad0a.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/FitnessStd387Tests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd417Tests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-24
 ---
 # BL-7112 — Fix dotnet format whitespace errors in FitnessStd387Tests and FitnessStd417Tests
 
@@ -32,3 +32,4 @@ Measured 2026-12-22 (BL-7004): it reports WHITESPACE errors at `FitnessStd387Tes
 
 - 2026-12-22: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 2d409bcf.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Pop3, Original/Protocols/Smtp]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-24
 ---
 # BL-7126 — Fix dotnet format findings in older Pop3 and Smtp sources and tests
 
@@ -32,3 +32,4 @@ Measured on 2026-12-22 by the lane on BL-7020: FINALNEWLINE findings in `Pop3Rep
 
 - 2026-12-22: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 5bd53b7d.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

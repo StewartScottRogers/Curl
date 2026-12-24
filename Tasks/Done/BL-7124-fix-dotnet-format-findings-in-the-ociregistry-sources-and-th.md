@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/OciRegistry, Extended/Protocols/S3, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/AzureStorage, Extended/Abstractions]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-24
 ---
 # BL-7124 — Fix dotnet format findings in the OciRegistry sources and the FitnessExt161 and body-tap test files
 
@@ -32,3 +32,4 @@ Measured 2026-12-22 (BL-7105, BL-7036): IMPORTS in `OciPullFlow.cs`, `OciRegistr
 
 - 2026-12-22: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: aa141531.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Messages/messages.sh]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7341 — Delete the message watch's own files by name, not with a wildcard
 
@@ -35,3 +35,4 @@ Asked for by Surl on 2026-12-24, which has made the same change (its BL-2985); t
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: a9abaf98 cb1f0446 0073e0f9.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed
