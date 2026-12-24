@@ -31,3 +31,4 @@ Seen by session lane 2 on 2026-12-24 during BL-7236; the build before BL-7236 di
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: ecefb6b1 76295156 c271975f.
