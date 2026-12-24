@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/PoolingConnectorMultiplexingTests.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7349 — Keep the failed connect's numbering test from depending on the thread pool
 
@@ -48,3 +48,4 @@ The new test ends the failed connect on a thread of its own. All Networking unit
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 0b722b8f 10ab5924.
+- 2026-12-24: Doing -> Done. CI run 51668286012 passed
