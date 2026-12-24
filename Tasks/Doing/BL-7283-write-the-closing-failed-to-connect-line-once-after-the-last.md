@@ -22,11 +22,18 @@ Seen by session lane 3 on 2026-12-23 while comparing BL-7146 on Windows with `--
 
 ## Acceptance criteria
 
-- [ ] With two addresses that fail, `-v` has one `Failed to connect to` line, after the last, and with one that fails and one that connects it has none, pinned by unit tests.
-- [ ] The error message and exit code are unchanged.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] With two addresses that fail, `-v` has one `Failed to connect to` line, after the last, and with one that fails and one that connects it has none, pinned by unit tests.
+- [x] The error message and exit code are unchanged.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Commit 564f914759. Cause: `QuicDialer` wrote the closing line for every address. It now writes it once, after the last (ADR-0180 amended).
+- Measured with curl 8.24.0 on Windows and Linux: an unusable `--cert`, `--curves` or `--tls13-ciphers` also tries every address, where Curl stopped at the first; the test that pinned the stop (AF-0827) now pins what curl does. The error and exit code are the same.
+- The built curl gives curl's lines with both `localhost` addresses refused (exit 56 on Windows, 7 on Linux) and, on Windows, with a refused cipher (exit 59).
+- Windows after the last rebase: Networking 6809, Http 3450, Console 3983, Conformance 4712 passed.
+- Linux: WSL has no .NET SDK, so the tests ran in the local image `mcr.microsoft.com/dotnet/sdk:10.0`: Http 3468 and Quic 549 passed; Networking 6764 passed and 2 failed (`FindViolation_OpenSslBuildSmtpUtf8Mailbox...`, `MapOpenSsl30Code` in the container's OpenSSL, not this change).
+- Gates: every member this task changed is at 100% lines and branches, complexity at most 10, measured from the Networking and Http unit tests alone. That run lists 7 Networking and 4 Http members this task did not change; other projects' tests cover those, and CI's whole-solution quality job passed at 4e59814ea4, before this commit.
 
 ## Log
 
