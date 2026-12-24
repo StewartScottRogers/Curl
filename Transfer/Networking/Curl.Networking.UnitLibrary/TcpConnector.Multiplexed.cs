@@ -155,6 +155,6 @@ public sealed partial class TcpConnector
             QuicConnectTimeout,
             TakeConnectionNumber(),
             LocalAddressChooser(),
-            IsConnectLimitMaxTime), null);
+            IsConnectLimitMaxTime) { HappyEyeballsTimeout = HappyEyeballsTimeout }, null);
     }
 }
