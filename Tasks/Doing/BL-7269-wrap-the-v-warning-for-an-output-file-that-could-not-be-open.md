@@ -30,3 +30,4 @@ Found by BL-7229. Measured on Windows on 2026-12-23 with curl 8.24.0 and the bui
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 91171dff c271975f.
