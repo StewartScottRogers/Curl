@@ -1571,16 +1571,21 @@ public sealed class ServerCertificateVerificationNameConstraintTests
         Assert.AreEqual(CertificateNameConstraints.UnspecifiedError, permitted);
     }
 
+    // OpenSSL 3.5.9, 3.6.5 and 4.1.1 compare a constraint of up to 255 bytes and answer 47; 3.0.13 decodes one byte less and
+    // answers 1. A platform chain build over 3.0.13 ends that way too, and the chain is refused either way (BL-7294).
     [TestMethod]
     [DataRow("", 255)]
     [DataRow(".", 253)]
     public void FindViolation_OpenSslBuildSmtpUtf8MailboxUnderTheLongestConstraint_IsCompared(string start, int more)
     {
         var constraints = Constraints(permittedName: GeneralName(1, start + new string('a', more)));
+        var alternativeNames = DnsAnd(Mailbox("user@evil.test"));
 
-        var violation = FindViolationOfAlternativeNames(constraints, DnsAnd(Mailbox("user@evil.test")), false);
+        var compared = FindViolationWithoutChainBuild(constraints, alternativeNames);
+        var overThePlatformsChain = FindViolationOfAlternativeNames(constraints, alternativeNames, false);
 
-        Assert.AreEqual(CertificateNameConstraints.NotPermitted, violation);
+        Assert.AreEqual(CertificateNameConstraints.NotPermitted, compared);
+        CollectionAssert.Contains(new[] { CertificateNameConstraints.NotPermitted, CertificateNameConstraints.UnspecifiedError }, overThePlatformsChain);
     }
 
     [TestMethod]
@@ -1739,9 +1744,11 @@ public sealed class ServerCertificateVerificationNameConstraintTests
         chain.ChainPolicy.CustomTrustStore.Add(root);
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
         chain.ChainPolicy.ExtraStore.Add(intermediate);
-        chain.Build(leaf);
+        CertificateChainBuild.Build(chain, leaf);
 
-        return CertificateNameConstraints.FindViolation(chain, matchesSchannelBuild);
+        return CertificateChainBuild.EndedAsUnspecified(chain)
+            ? CertificateNameConstraints.UnspecifiedError
+            : CertificateNameConstraints.FindViolation(chain, matchesSchannelBuild);
     }
 
     private (CurlExitCode ExitCode, string Message)? Verify(

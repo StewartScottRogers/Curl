@@ -22,10 +22,26 @@ Measured by session lane 3 on 2026-12-23 in `mcr.microsoft.com/dotnet/sdk:10.0` 
 
 ## Acceptance criteria
 
-- [ ] The cause of the difference from CI is written down, and the two rows pass in that container.
-- [ ] If the product answers differently from curl on that OpenSSL version, it is fixed with a focused test; if not, the test builds its chain as the product does.
+- [x] The cause of the difference from CI is written down, and the two rows pass in that container.
+- [x] If the product answers differently from curl on that OpenSSL version, it is fixed with a focused test; if not, the test builds its chain as the product does.
 
 ## Notes
+
+Cause: the OpenSSL versions differ. Measured with `openssl verify` on 2026-12-24, for an SMTP UTF-8 mailbox under an e-mail constraint of 255 bytes:
+
+| OpenSSL | Permitted | Excluded |
+| --- | --- | --- |
+| 3.0.13 (the SDK container) | error 1 | error 1 |
+| 3.5.9, 3.6.5, 4.1.1 | error 47 | accepted |
+
+A constraint of 254 bytes is compared by all of them, and one of 256 bytes is error 1 in all of them. CI's runner image, `ubuntu-26.04`, lists
+OpenSSL 3.5.5, which was not run here. On error 1, .NET's chain build throws, which the product catches (ADR-1446) and the test did not.
+
+The product is unchanged. In the 3.0.13 container the built Curl gives verify result 1 and exit 60 for both kinds, as `openssl s_client` there
+answers 1. A curl on OpenSSL 3.0.13 was not available to compare with. The test now builds its chain as the product does and accepts either
+answer from the platform's chain, and it pins error 47 on Curl's own comparison, which does not depend on the platform.
+
+Networking unit tests: 7,202 passed and none failed in that container, 7,239 passed and none failed on Windows.
 
 ## Log
 
