@@ -158,10 +158,24 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] Every finding above was run on each platform it names, and Notes gives its result.
-- [ ] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
+- [x] Every finding above was run on each platform it names, and Notes gives its result.
+- [x] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
 
 ## Notes
+
+Measured 2026-12-23 by session lane 7: build of `work/dark-factory` at `a224a0fd07` (product code of `01dbe06388`), against a C# loopback stand-in (HTTP, POP3, SMTP) on this computer. Windows: `dotnet run --no-build --project Hosts/Curl/Curl.Console -- <options>`, each command also run with curl 8.24.0 (`curl-8.24.0_1-win64-mingw`). Linux: a self-contained linux-x64 `dotnet publish` (not AOT) run in WSL Ubuntu as uid 1000; `curlimages/curl:8.24.0` in my own container for the STD-493 error lines and the `foo://` exit. `U` is the stand-in's `http://127.0.0.1:P`.
+
+- STD-493 (Linux): fixed (BL-6909, BL-7005). `mkdir d; curl -sS -K d U/`, `-H @d`, `--proxy-header @d`, `--url @d`, and each with `/proc/self/mem`: exit 0, request sent. `-d`, `--data-binary`, `--data-urlencode`, `--json`, `--url-query`, `-w @d` and `--variable x@d`, and each with `/proc/self/mem`: exit 26, stderr the same two lines as curl 8.24.0, no `Failed to open d`. Windows is not named and was not run.
+- STD-532 (Windows, Linux): PARTLY fixed (BL-7004). `-sS -G -d a "http://a b/" U/e -o x -o y -w "[%{exitcode}]"` gives `[3]`, exit 3, nothing sent; `-sS -T f "http://a b/" --next U/` exit 3, nothing sent; both also with `-Z`; `--url-query a` with `http://127.0.0.1:99999/` and `http://a.com:1a/` exit 3, nothing sent. STILL FAILS: `--url-query a "foo://x y/"` (and `-G -d a`, run on Windows only) exits 3, curl 8.24.0 exits 1. Filed BL-7268.
+- STD-533 (Windows, Linux): fixed (BL-7006, BL-7019 recheck). With `j` holding `s=old`: `-sS -b j U/a -o o --next -sS -b j U/b` sends `Cookie: s=1` second; after `/adel` no `Cookie`; `-c k2` (`-c -` on Linux) in the second group saves `1`; `-b j2` in the second group still sends `s=1`. Windows identical to curl 8.24.0.
+- STD-535 (Linux): fixed (BL-7008). `--no-clobber` with `-o d`, `-o d/`, `-O`, `-OJ`, `--output-dir od -O` and `--output-dir od -o d` onto a directory: exit 0, `d.1`, `d/.1`, `x.1`, `x.1`, `od/x.1`, `od/d.1`.
+- STD-546 (Windows, Linux): fixed (BL-7019). `-sS -T "{f,g}.txt" --ipfs-gateway U` to `ipfs://<CID>/`, `ipfs://<CID>`, `ipfs://<CID>/#f`, `ipns://name` and a gateway with `/base/`: `PUT .../f.txt` then `PUT .../g.txt`, exit 0; Windows identical to curl 8.24.0. Related Low: Curl still applies `--compressed`, `-b`, `-c`, `--http1.0` on ipfs URLs where curl 8.24.0 ignores them; that is the recorded curl defect row in `Known-Upstream-Curl-Defects.md`, so no task.
+- STD-547 (Windows, Linux): fixed (BL-7020). `-sS -o no/dir/f pop3://u:p@127.0.0.1:P/1 -o good pop3://.../1 -w "[%{exitcode}]"` prints `curl: (23) client returned ERROR on write of 8 bytes` (curl 8.24.0 prints the same count against this stand-in), `[23][0]`, `good` holds the message; with `-Z` exit 23 and `good` written; POP3 LIST the same; `--mail-rcpt x -o no/dir/f smtp://127.0.0.1:P/h` exit 23, `[23]`. Windows identical to curl 8.24.0.
+- STD-553 (Windows, Linux): fixed (BL-7043). Linux: `chmod 000 n; -F a=@n` sends `Content-Length`, exit 26; with `--http1.0` exit 26; `-T /dev/null` chunked with `Expect`; `-F "a=@/proc/version;encoder=base64"` empty part in a complete form, exit 0 (judged against the finding's table; Linux curl was not run for these four). Windows, identical to curl 8.24.0: `-F a=@n` with `n` locked sends the form start then `curl: (26) read error getting mime data`; `-F a=@NUL` chunked with `Expect`; with `--http1.0` exit 25.
+- STD-556 (Windows, Linux): fixed (BL-7045). `-s -o o -w "%header{x-m:all:S}" U/wo` for `S` = `\n`, `\t`, `\r`, `a\nb` writes the control characters; Windows identical to curl 8.24.0.
+- STD-557 (Windows, Linux): fixed (BL-7045). `-s --variable x@f --expand-data "{{x:json}}" U/` with `f` = `FF FE` sends `\u00ff\u00fe` (12 bytes); `E2 82` sends `\u00e2\u0082`; `ED A0 80` sends `\u00ed\u00a0\u0080`; Windows identical to curl 8.24.0.
+- STD-560 (Windows, Linux): fixed (BL-7046). `-sS -x U http://xn--ü.example/`, `XN--ü`, `a.xn--ü`, `xn--é`: exit 3, nothing sent. Control on both: `http://ü.example/` sends `Host: xn--tda.example`. The Windows curl 8.24.0 build refuses that control too (exit 3), so its exit 3 on the four hosts proves nothing there.
+- STD-561 (Windows): fixed (BL-7045). `--netrc-file` and `--cacert` with `NUL`, `nul:`, `\\.\NUL`, `d/NUL`: exit 0, request sent. `--xattr -o NUL`: exit 0, no file. `--create-dirs -o NUL/x/y`: exit 23, `Error creating directory NUL/x`, no entry. `--skip-existing -o nul:`: exit 0, no request. All identical to curl 8.24.0.
 
 ## Log
 
