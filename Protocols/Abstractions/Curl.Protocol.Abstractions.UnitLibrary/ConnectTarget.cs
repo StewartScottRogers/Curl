@@ -222,6 +222,13 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public QuicConnectProgress? QuicConnectProgress { get; init; }
 
     /// <summary>
+    /// Gets where the connector reports whether this target's TCP connect has seen any data, or <see langword="null" />,
+    /// the default, when nobody waits on it. The HTTP handler sets it on both attempts' target when an
+    /// <c>--alt-svc</c> entry starts an <c>--http3</c> race with TCP (BL-7297).
+    /// </summary>
+    public TcpConnectProgress? TcpConnectProgress { get; init; }
+
+    /// <summary>
     /// Gets the hook asked before each TCP connect attempt how its socket opens, and told when an
     /// attempt's socket closes after a failed connect (libcurl's <c>CURLOPT_OPENSOCKETFUNCTION</c> and
     /// <c>CURLOPT_CLOSESOCKETFUNCTION</c>, ADR-0903), or <see langword="null" />, the default, for the
