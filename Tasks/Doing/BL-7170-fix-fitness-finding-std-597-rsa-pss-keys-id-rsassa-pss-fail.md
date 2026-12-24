@@ -55,6 +55,11 @@ Linux build with `handoff/lane-3/pss/ref.txt` (`gen.sh`, `srv.sh`, `run.sh`; run
 Still to check or file: PKCS#12 with a PSS key, a minimum salt restriction, exit 58 where the key type differs from the certificate's (Curl gives 43, read
 only), and the LibreSSL hello profile, which lacks 0x080b, 0x080a and 0x0809 that curl 8.24.0 offers.
 
+Update (2026-12-23, later, lane 3): rebased and built with -warnaserror. Curl.Tls.UnitTests pass (1,441). Curl.Networking.UnitTests: 2 of 6,694 fail, at least one of them
+`LoadAsOpenSslBuild_WithAHandBuiltKey_GivesAClientCertificateThatSignsWithItsScheme` for an id-RSASSA-PSS key WITHOUT parameters (exit 43), which is the finding's own case.
+Likely cause, read and not yet proved: in `HandBuiltPrivateKeyReader.ReadPrivateKeyInfo`, `cond ? ReadEncodedValue() : null` has the type `ReadOnlyMemory<byte>`, so "none" becomes
+empty parameters, not null. Write `(ReadOnlyMemory<byte>?)null`. NOT ready to push. Gates, format, Internals.md and the Linux comparison are not done.
+
 ## Log
 
 - 2026-12-23: Created.
