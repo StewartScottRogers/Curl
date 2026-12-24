@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7272 — Fail a socks5:// transfer to an unresolvable name with exit 6 before the handshake, as curl 8.24.0 does (beside STD-558)
 
@@ -33,3 +33,4 @@ Measured in BL-7208 (2026-12-23, build at 46cb3acc6e) against curl 8.24.0 and a 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 1443b394 e2dc8c2e.
+- 2026-12-24: Doing -> Done. CI run 51541797713 passed
