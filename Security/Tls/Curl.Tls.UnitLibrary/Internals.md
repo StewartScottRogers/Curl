@@ -218,7 +218,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   below-anchor checks' entry, accepts one not yet valid, as curl's Schannel build does
   (ADR-1438), and refuses one with a CRL distribution point or an AIA OCSP address and no
   `id-pkix-ocsp-nocheck` (ADR-1488). Only a SHA-1 `CertID`
-  names the certificate (ADR-1431). It
+  names the certificate (ADR-1431). Bytes after the response are not read (ADR-1894). It
   reads with the internal `OcspBasicResponse`, `OcspSingleResponse` and
   `OcspCertificateFields`, and maps signature and `CertID` hash OIDs with
   `OcspSignatureAlgorithm`, which verifies an RSASSA-PSS signature with the MGF1 hash and

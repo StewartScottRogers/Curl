@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Amends:** ADR-1795
-- **Amended by:** ADR-1895 (the staples over TCP, and every other TLS failure over QUIC)
+- **Amended by:** ADR-1894 (bytes after a response), ADR-1895 (the staples over TCP, and every other TLS failure over QUIC)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-7144.
 
@@ -34,5 +34,5 @@ server on the same computer that staples each response. "Accepted" means the con
 
 ## Consequences
 
-- A good response with bytes after it is still exit 91 in Curl, which is stricter than curl (BL-7284).
+- A good response with bytes after it was still exit 91 in Curl. Since ADR-1894 it passes, as in curl.
 - Any other extension a server sends unasked was left at exit 35 over QUIC; ADR-1895 measures it.

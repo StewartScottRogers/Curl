@@ -26,7 +26,13 @@ public sealed partial class TcpConnectorQuicTests
         None,
         Good,
         GoodFromADelegatedResponder,
+
+        /// <summary>A good response with two more bytes after it.</summary>
+        GoodWithBytesAfterIt,
         Revoked,
+
+        /// <summary>A response that says revoked, with a good one after it.</summary>
+        RevokedThenGood,
         Unknown,
         Expired,
         RevokedAndExpired,
@@ -48,6 +54,7 @@ public sealed partial class TcpConnectorQuicTests
         [
             (Staple.None, ["No OCSP response received"], "No OCSP response received"),
             (Staple.Revoked, ["SSL certificate status: revoked (1)", "SSL certificate revocation reason: keyCompromise (1)"], NotVerified),
+            (Staple.RevokedThenGood, ["SSL certificate status: revoked (1)", "SSL certificate revocation reason: keyCompromise (1)"], NotVerified),
             (Staple.Unknown, ["SSL certificate status: unknown (2)"], NotVerified),
             (Staple.Expired, ["OCSP response has expired"], NotVerified),
             (Staple.RevokedAndExpired, ["OCSP response has expired"], NotVerified),
@@ -95,6 +102,8 @@ public sealed partial class TcpConnectorQuicTests
     [DataRow(Staple.Good, false, true, DisplayName = "OpenSSL build")]
     [DataRow(Staple.GoodFromADelegatedResponder, true, true, DisplayName = "Windows build, delegated responder")]
     [DataRow(Staple.GoodFromADelegatedResponder, false, true, DisplayName = "OpenSSL build, delegated responder")]
+    [DataRow(Staple.GoodWithBytesAfterIt, true, true, DisplayName = "Windows build, bytes after the response")]
+    [DataRow(Staple.GoodWithBytesAfterIt, false, true, DisplayName = "OpenSSL build, bytes after the response")]
     [DataRow(Staple.Good, true, false, DisplayName = "Windows build, issuer not sent")]
     [DataRow(Staple.Good, false, false, DisplayName = "OpenSSL build, issuer not sent")]
     public async Task ConnectMultiplexedAsync_WithCertStatusAndAGoodStaple_ConnectsAndGivesTheStatus(Staple staple, bool matchesSchannelBuild, bool sendsIssuer)
@@ -239,6 +248,8 @@ public sealed partial class TcpConnectorQuicTests
             Staple.None => null,
             Staple.Good => good.Build(),
             Staple.GoodFromADelegatedResponder => SignedByAResponder(good, pki, OcspTestPki.OcspSigningOid),
+            Staple.GoodWithBytesAfterIt => [.. good.Build(), 0, 0],
+            Staple.RevokedThenGood => [.. (good with { CertStatus = OcspStapleStatus.Revoked, RevocationReason = 1 }).Build(), .. good.Build()],
             Staple.Revoked => (good with { CertStatus = OcspStapleStatus.Revoked, RevocationReason = 1 }).Build(),
             Staple.Unknown => (good with { CertStatus = OcspStapleStatus.Unknown }).Build(),
             Staple.Expired => (good with { NextUpdateOffset = TimeSpan.FromMinutes(-10) }).Build(),

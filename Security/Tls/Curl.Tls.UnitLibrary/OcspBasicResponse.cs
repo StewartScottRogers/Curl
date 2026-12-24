@@ -37,16 +37,17 @@ internal sealed record OcspBasicResponse(
     private static readonly Asn1Tag ResponseExtensionsTag = new(TagClass.ContextSpecific, 1, true);
     private static readonly Asn1Tag CertificatesTag = new(TagClass.ContextSpecific, 0, true);
 
-    /// <summary>Reads a DER <c>OCSPResponse</c>.</summary>
-    /// <param name="ocspResponse">The DER <c>OCSPResponse</c>.</param>
+    /// <summary>
+    /// Reads the DER <c>OCSPResponse</c> the bytes begin with. What follows it, or follows the <c>BasicOCSPResponse</c> in the octet
+    /// string that holds one, is not read, as curl's TLS libraries do not (ADR-1894): only the first response is judged.
+    /// </summary>
+    /// <param name="ocspResponse">The DER <c>OCSPResponse</c>, and any bytes after it.</param>
     /// <param name="responseStatus">The <c>responseStatus</c>.</param>
     /// <returns>The basic response, or <see langword="null" /> when <paramref name="responseStatus" /> is not <see cref="Successful" />.</returns>
-    /// <exception cref="AsnContentException">The bytes are not a DER <c>OCSPResponse</c> carrying a <c>BasicOCSPResponse</c>.</exception>
+    /// <exception cref="AsnContentException">The bytes do not begin with a DER <c>OCSPResponse</c> carrying a <c>BasicOCSPResponse</c>.</exception>
     public static OcspBasicResponse? Read(byte[] ocspResponse, out int responseStatus)
     {
-        AsnReader outer = new(ocspResponse, AsnEncodingRules.DER);
-        AsnReader response = outer.ReadSequence();
-        outer.ThrowIfNotEmpty();
+        AsnReader response = new AsnReader(ocspResponse, AsnEncodingRules.DER).ReadSequence();
         responseStatus = ReadEnumerated(response);
         if (responseStatus != Successful)
         {
@@ -103,9 +104,7 @@ internal sealed record OcspBasicResponse(
 
     private static OcspBasicResponse ReadBasic(byte[] basic)
     {
-        AsnReader outer = new(basic, AsnEncodingRules.DER);
-        AsnReader sequence = outer.ReadSequence();
-        outer.ThrowIfNotEmpty();
+        AsnReader sequence = new AsnReader(basic, AsnEncodingRules.DER).ReadSequence();
         byte[] responseData = sequence.ReadEncodedValue().ToArray();
         byte[] signatureAlgorithm = sequence.ReadEncodedValue().ToArray();
         byte[] signature = sequence.ReadBitString(out _);
