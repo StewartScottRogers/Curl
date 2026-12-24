@@ -136,7 +136,7 @@ public sealed class Cgr014Tests
     [TestMethod]
     public void ReasonInBuild_SchannelBuildCheckingACaCertificateFilesRevocation_ChoosesTheHandBuiltClient() =>
         Assert.AreEqual(
-            "the Schannel build checks the --cacert chain's revocation, which a stapled OCSP response answers",
+            StapledRevocationReason,
             TlsClientRouting.ReasonInBuild(new TlsClientOptions(CaCertificateFile: "rca.crt"), SchannelBuild));
 
     [TestMethod]
@@ -144,9 +144,12 @@ public sealed class Cgr014Tests
     [DataRow(true, null, false, false, DisplayName = "no --cacert")]
     [DataRow(true, "rca.crt", true, false, DisplayName = "--ssl-no-revoke")]
     [DataRow(true, "rca.crt", false, true, DisplayName = "-k")]
-    public void ReasonInBuild_NoStapledRevocationCheck_LeavesSslStream(bool matchesSchannelBuild, string? caCertificateFile, bool skipRevocationCheck, bool insecure) =>
-        Assert.IsNull(TlsClientRouting.ReasonInBuild(
+    public void ReasonInBuild_NoStapledRevocationCheck_DoesNotNameTheStaple(bool matchesSchannelBuild, string? caCertificateFile, bool skipRevocationCheck, bool insecure) =>
+        Assert.AreNotEqual(StapledRevocationReason, TlsClientRouting.ReasonInBuild(
             new TlsClientOptions(CaCertificateFile: caCertificateFile, SkipRevocationCheck: skipRevocationCheck, Insecure: insecure), matchesSchannelBuild));
+
+    private const string StapledRevocationReason =
+        "the Schannel build checks the --cacert chain's revocation, which a stapled OCSP response answers";
 
     private static byte[] Staple(OcspTestPki pki, OcspStapleStatus status) =>
         (pki.Response(DateTimeOffset.UtcNow) with { CertStatus = status, RevocationReason = status == OcspStapleStatus.Revoked ? 1 : null }).Build();
