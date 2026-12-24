@@ -33,3 +33,4 @@ Only read, not proven: `CurlCommandRunner.TransferAllAsync` returns `FailedInit`
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 387f89af 8f8df237 c271975f.
