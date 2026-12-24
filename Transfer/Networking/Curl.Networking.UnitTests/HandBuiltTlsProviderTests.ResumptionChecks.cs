@@ -100,15 +100,14 @@ public sealed partial class HandBuiltTlsProviderTests
     public void ServerCertificateIsInDate_ByTheCertificateTheSessionHolds()
     {
         using OcspTestPki pki = new();
-        var session = EarlySession(new byte[32], ControlTicket, null, maxEarlyDataSize: 0);
-        var held = session with { PeerCertificate = pki.Leaf.RawData };
+        byte[] held = pki.Leaf.RawData;
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         Assert.IsTrue(HandBuiltTlsProvider.ServerCertificateIsInDate(held, now));
         Assert.IsFalse(HandBuiltTlsProvider.ServerCertificateIsInDate(held, now.AddDays(-60)), "not yet valid");
         Assert.IsFalse(HandBuiltTlsProvider.ServerCertificateIsInDate(held, now.AddDays(60)), "expired");
-        Assert.IsFalse(HandBuiltTlsProvider.ServerCertificateIsInDate(session, now), "no certificate held");
-        Assert.IsFalse(HandBuiltTlsProvider.ServerCertificateIsInDate(session with { PeerCertificate = [1, 2, 3] }, now), "not a certificate");
+        Assert.IsFalse(HandBuiltTlsProvider.ServerCertificateIsInDate(null, now), "no certificate held");
+        Assert.IsFalse(HandBuiltTlsProvider.ServerCertificateIsInDate([1, 2, 3], now), "not a certificate");
     }
 
     // One run gets a ticket under the first options and saves its sessions; a second reads them and connects under the

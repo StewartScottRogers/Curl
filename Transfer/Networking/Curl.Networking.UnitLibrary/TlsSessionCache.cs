@@ -10,7 +10,8 @@ namespace Curl.Networking;
 /// The run's TLS session cache behind <c>--ssl-sessions</c> (ADR-0319), kept as curl 8.21.0's
 /// <c>lib/vtls/vtls_scache.c</c> keeps it: sessions per peer, at most
 /// <see cref="MaximumSessionsPerPeer" /> each, a TLS 1.3 session taken out when offered, and
-/// the file read before the transfers and written after them in curl's format.
+/// the file read before the transfers and written after them in curl's format. A session of TLS 1.2 or below is held for
+/// the run alone, one per peer in place of its others, and is never in the file (BL-7291).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -171,7 +172,42 @@ public sealed class TlsSessionCache
     {
         lock (_gate)
         {
-            FindPeer(peerKey)?.Sessions.Clear();
+            FindPeer(peerKey)?.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Holds a TLS 1.2-or-below session for the rest of the run in place of every other session of the peer, as curl's cache does;
+    /// one that no server could resume is not held.
+    /// </summary>
+    /// <param name="peerKey">The connection's <see cref="PeerKey" />.</param>
+    /// <param name="session">The session.</param>
+    internal void HoldTls12(string peerKey, HeldTls12Session session)
+    {
+        if (!session.CanBeOffered)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            Peer peer = PeerFor(peerKey);
+            peer.Clear();
+            peer.Tls12Session = session;
+        }
+    }
+
+    /// <summary>
+    /// Returns the unexpired TLS 1.2-or-below session of <paramref name="peerKey" /> and goes on holding it: unlike a TLS 1.3
+    /// ticket it may be offered again, and curl puts one it offered back.
+    /// </summary>
+    /// <param name="peerKey">The connection's <see cref="PeerKey" />.</param>
+    /// <returns>The session, or <see langword="null" /> when none is held.</returns>
+    internal HeldTls12Session? FindTls12(string peerKey)
+    {
+        lock (_gate)
+        {
+            return FindPeer(peerKey)?.Tls12Session is { } held && !held.HasExpired(_timeProvider.GetUtcNow()) ? held : null;
         }
     }
 
@@ -322,6 +358,7 @@ public sealed class TlsSessionCache
             peer.Sessions.RemoveAll(held => held.ProtocolId != Tls13ProtocolId);
         }
 
+        peer.Tls12Session = null;
         peer.Sessions.Add(session);
         if (peer.Sessions.Count > MaximumSessionsPerPeer)
         {
@@ -375,6 +412,14 @@ public sealed class TlsSessionCache
         internal byte[]? SaltAndHmacValue { get; set; }
 
         internal List<PackedTlsSession> Sessions { get; } = [];
+
+        internal HeldTls12Session? Tls12Session { get; set; }
+
+        internal void Clear()
+        {
+            Sessions.Clear();
+            Tls12Session = null;
+        }
 
         internal bool Matches(string peerKey) =>
             CryptographicOperations.FixedTimeEquals(Hmac(SaltAndHmacValue.AsSpan(0, SaltLength).ToArray(), peerKey), SaltAndHmacValue.AsSpan(SaltLength));

@@ -135,13 +135,19 @@ internal sealed class Tls13ClientHelloBuilder(Tls13ClientSettings settings, byte
         _ => BuildStatusOrPostHandshakeAuthExtension(type),
     };
 
-    /// <summary>The <c>status_request</c> and <c>post_handshake_auth</c> extensions, or for any other type the fixed extension of that type.</summary>
+    /// <summary>The <c>status_request</c>, <c>post_handshake_auth</c> and <c>session_ticket</c> extensions, or for any other type the fixed extension of that type.</summary>
     private TlsExtension? BuildStatusOrPostHandshakeAuthExtension(TlsExtensionType type) => type switch
     {
+        TlsExtensionType.SessionTicket => BuildSessionTicket(),
         TlsExtensionType.StatusRequest => BuildStatusRequest(),
         TlsExtensionType.PostHandshakeAuth => PostHandshakeAuthExtension.Encode(),
         _ => FindFixedExtension(type),
     };
+
+    /// <summary>The ticket of the TLS 1.2 session <see cref="Tls13ClientSettings.LowerVersions" /> resumes, else the fixed extension.</summary>
+    private TlsExtension? BuildSessionTicket() => settings.LowerVersions?.SessionToResume?.Ticket is { } ticket
+        ? SessionTicketExtension.Encode(ticket)
+        : FindFixedExtension(TlsExtensionType.SessionTicket);
 
     /// <summary>With <see cref="Tls13ClientSettings.CertificateCompressionAlgorithms" />, the algorithms the client decompresses (RFC 8879).</summary>
     private TlsExtension? BuildCompressCertificate() => settings.CertificateCompressionAlgorithms.Count > 0

@@ -265,8 +265,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         byte[] clientRandom = new byte[ClientHello.RandomLength];
         random.Fill(clientRandom);
-        byte[] legacySessionId = new byte[settings.SendLegacySessionId ? 32 : 0];
-        random.Fill(legacySessionId);
+        byte[] legacySessionId = LegacySessionIdToOffer();
         helloBuilder = new Tls13ClientHelloBuilder(settings, clientRandom, legacySessionId);
         shares = [.. settings.KeyShareGroups.Select(random.CreateKeyShare)];
         PrepareEncryptedClientHello(clientRandom, legacySessionId);
@@ -283,6 +282,21 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         state = State.WaitServerHello;
         return output.Build(false, null);
+    }
+
+    // The ID of a TLS 1.2 session offered beside TLS 1.3 without a ticket; else a random one, whose echo by a TLS 1.2
+    // server tells that it accepted the session's ticket (RFC 5077 section 3.4).
+    private byte[] LegacySessionIdToOffer()
+    {
+        Tls12Session? session = settings.LowerVersions?.SessionToResume;
+        if (session is { IsResumedById: true })
+        {
+            return session.SessionId;
+        }
+
+        byte[] randomId = new byte[settings.SendLegacySessionId || session is not null ? 32 : 0];
+        random.Fill(randomId);
+        return randomId;
     }
 
     /// <summary>

@@ -24,11 +24,20 @@ Two URLs of a TLS 1.2 only server, and two URLs under `--tls-max 1.2`: curl resu
 
 ## Acceptance criteria
 
-- [ ] Two URLs of a TLS 1.2 server in one run, on the hand-built client, resume on the second as curl 8.24.0 does, and a changed port, proxy, trust setting or client certificate makes a full handshake.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Two URLs of a TLS 1.2 server in one run, on the hand-built client, resume on the second as curl 8.24.0 does, and a changed port, proxy, trust setting or client certificate makes a full handshake.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- `TlsSessionCache` holds one `HeldTls12Session` per peer for the run, under ADR-1877's key and conditions, and offers it again and again. The hello that offers it
+  offers TLS 1.3 too, as OpenSSL's does, so an FTP data connection's hello changes in the same way (ADR-1468).
+- It is offered for two hours from its full handshake at most, and is never written to a `--ssl-sessions` file: the reference curl has no `--ssl-sessions`, so what
+  curl writes for one is not measured (ADR-1877).
+- Measured on 2026-12-24 on Linux against `openssl s_server`, 21 cases beside curl 8.24.0: the same exit codes, `%{num_certs}` and `New` or `Reused` from the
+  server in each (TLS 1.2 with and without tickets and ALPN, TLS 1.0, `--tls-max 1.2`, `--no-sessionid`, `-Z`, and a changed port, `-k`, cipher list, client certificate,
+  pin and `--cert-status`). A changed proxy is pinned by the unit test alone. curl's OpenSSL build takes no TLS 1.2 ticket: it resumes by session ID.
+- Two `-v` lines differ, in a full handshake or a resumed one; filed as a task of its own.
 
 ## Log
 
