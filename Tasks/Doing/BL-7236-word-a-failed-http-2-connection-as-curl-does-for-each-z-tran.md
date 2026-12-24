@@ -36,3 +36,4 @@ already failed get the second. Both texts are in `HttpTransferMessages.cs`.
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 18c47f0b 76295156 c271975f efc6e1b7.
