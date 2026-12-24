@@ -33,5 +33,5 @@ server on the same computer that staples each response. "Accepted" means the con
 
 ## Consequences
 
-- A good response with bytes after it is still exit 91 in Curl, which is stricter than curl (BL-7271).
-- Any other extension a server sends unasked is still exit 35 over QUIC; curl's answer to that was not measured (BL-7272).
+- A good response with bytes after it is still exit 91 in Curl, which is stricter than curl (BL-7284).
+- Any other extension a server sends unasked is still exit 35 over QUIC; curl's answer to that was not measured (BL-7282).
