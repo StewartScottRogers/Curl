@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Cookies/Curl.Cookies.UnitLibrary/NetscapeCookieFile.cs]
+touches: [Transfer/Cookies/Curl.Cookies.UnitLibrary/CookieStore.cs, Transfer/Cookies/Curl.Cookies.UnitLibrary/PublicSuffixList.cs, Transfer/Cookies/Curl.Cookies.UnitTests]
 requirement: none
 created: 2026-12-23
 completed:
@@ -37,13 +37,20 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-621's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-621's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in the commit `fix(cookies): BL-7195`, ADR-1872. Cause: `-b` loading followed curl 8.22.0 and dropped a public suffix cookie;
+curl 8.24.0 keeps it host-only (measured: official Windows build and `curlimages/curl:8.24.0`). Built Curl sends `Cookie: in=1`
+to `intranet` and nothing to `a.intranet` (Windows). Cookies tests 628 passed, 1 skipped on Windows and on Linux (sdk:10.0
+container); Console 3983 and Conformance 4713 passed (Windows); library 100%/100%, 0 failing members. The touched file
+`NetscapeCookieFile.cs` needed no change. `dotnet format` reports a final newline in the untouched
+`CookieStoreTests.LoopbackThroughProxy.cs`.
 
 ## Log
 

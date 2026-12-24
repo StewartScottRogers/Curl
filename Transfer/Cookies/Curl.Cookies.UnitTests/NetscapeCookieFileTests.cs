@@ -108,7 +108,7 @@ public sealed class NetscapeCookieFileTests
     /// Measured: <c>curl -b in2.txt -c out2.txt http://127.0.0.1:18221/p/x</c>. Domain dots and flags are
     /// normalised; a path field that starts <c>TRUE</c> is the secure field; expired, signed, too-large and
     /// bad-prefix lines are dropped; an empty name and a domain with spaces are kept. An empty domain was kept by
-    /// curl 8.21.0, but curl 8.22.0 drops it as a public suffix (BL-2165).
+    /// curl 8.21.0, but curl 8.22.0 and 8.24.0 drop it (BL-2165, BL-7195).
     /// </summary>
     [TestMethod]
     public void LoadCookieFile_FieldEdgeCases_NormalisesAsCurlDoes()
@@ -191,7 +191,7 @@ public sealed class NetscapeCookieFileTests
         string expected =
             Header
             + "localhost\tFALSE\t/\tFALSE\t0\tD10\t\r\n"
-            + ".localhost\tTRUE\t/\tFALSE\t0\tD8\t8\r\n"
+            + "localhost\tFALSE\t/\tFALSE\t0\tD8\t8\r\n"
             + "localhost\tFALSE\t/\tTRUE\t0\tD7\t7\r\n"
             + "localhost\tFALSE\t/\tTRUE\t0\tD6\t\r\n"
             + "localhost\tFALSE\t/\tTRUE\t0\tD5\t5\r\n"
@@ -207,7 +207,7 @@ public sealed class NetscapeCookieFileTests
     /// and come off a path; a carriage return ends the line; a control character refuses the name or value
     /// but not the domain or path; <c>#httponly_</c> is a comment; bytes above 127 pass through. The single-label
     /// domains <c>h</c> and <c>g</c> of those runs are <c>h.example</c> and <c>g.example</c> here, and the empty
-    /// <c>#HttpOnly_</c> domain is dropped, because curl 8.22.0 drops a public suffix read from a file (BL-2165).
+    /// <c>#HttpOnly_</c> domain is dropped, as curl 8.24.0 drops an empty domain read from a file (BL-7195).
     /// </summary>
     [TestMethod]
     public void LoadCookieFile_CharacterEdgeCases_ReadAsCurlReadsThem()
@@ -252,7 +252,10 @@ public sealed class NetscapeCookieFileTests
         Assert.AreEqual(expected, actual);
     }
 
-    /// <summary>Measured: <c>curl -b te.txt -c -</c>. A later namesake (domain in any case) replaces an earlier one in its place.</summary>
+    /// <summary>
+    /// Measured on curl 8.24.0: <c>curl -b te.txt -c -</c>. A later namesake (domain in any case) replaces an earlier one
+    /// in its place; a tailmatching <c>localhost</c> line is stored host-only, so it is a namesake too (BL-7195).
+    /// </summary>
     [TestMethod]
     public void LoadCookieFile_Namesakes_ReplaceInPlace()
     {
@@ -264,7 +267,7 @@ public sealed class NetscapeCookieFileTests
 
         string actual = WriteJar(Load(File, discardSessionCookies: false), Now);
 
-        string expected = Header + ".localhost\tTRUE\t/\tFALSE\t0\tX\t3\r\nlocalhost\tFALSE\t/\tFALSE\t0\tY\t1\r\nLOCALHOST\tFALSE\t/\tFALSE\t0\tX\t2\r\n";
+        string expected = Header + "localhost\tFALSE\t/\tFALSE\t0\tY\t1\r\nlocalhost\tFALSE\t/\tFALSE\t0\tX\t3\r\n";
         Diagnostics.AssertText("cookie jar", expected, actual);
         Assert.AreEqual(expected, actual);
     }

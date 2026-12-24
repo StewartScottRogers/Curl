@@ -66,29 +66,18 @@ internal sealed class PublicSuffixList
     }
 
     /// <summary>
-    /// curl 8.22.0's <c>is_public_suffix</c> for a cookie read from a <c>-b</c> file, which has no request host:
-    /// with one trailing dot left off, a domain of more than <see cref="LongestHost"/> characters is refused, and
-    /// otherwise the domain is accepted when it is <c>localhost</c> in any case or is not a public suffix, so
-    /// <c>.co.uk</c> and <c>uk</c> are refused and <c>foo.co.uk</c> is kept (upstream test409, BL-2165).
+    /// Whether a domain read from a <c>-b</c> file, with one trailing dot left off, is longer than
+    /// <see cref="LongestHost"/> characters, which curl refuses before asking the list.
     /// </summary>
     /// <param name="cookieDomain">The cookie's domain, without the file's leading dot.</param>
-    /// <param name="includesSubdomains">
-    /// Whether the line was tailmatching (<c>TRUE</c>). A host-only line (<c>FALSE</c>) for a single label no rule
-    /// names, such as <c>my-machine</c>, is kept: libpsl's implicit <c>*</c> rule does not make it a public suffix,
-    /// as curl 8.23.0 keeps it (upstream test2582, BL-6261).
-    /// </param>
-    public bool IsCookieFileDomainAcceptable(string cookieDomain, bool includesSubdomains)
-    {
-        string lowerDomain = WithoutTrailingDot(cookieDomain).ToLowerInvariant();
-        return lowerDomain.Length <= LongestHost
-            && (lowerDomain == "localhost"
-                || !IsPublicSuffix(lowerDomain)
-                || (!includesSubdomains && IsSingleLabelNoRuleNames(lowerDomain)));
-    }
+    public static bool IsTooLongForACookie(string cookieDomain) => WithoutTrailingDot(cookieDomain).Length > LongestHost;
 
-    /// <summary>A name of one non-empty label that no rule of the list names, so only the implicit <c>*</c> rule makes it a suffix.</summary>
-    private bool IsSingleLabelNoRuleNames(string domain) =>
-        domain.Length > 0 && !domain.Contains('.', StringComparison.Ordinal) && !rules.ContainsKey(domain);
+    /// <summary>
+    /// libpsl's <c>psl_is_public_suffix</c> on a domain read from a <c>-b</c> file, with one trailing dot left off,
+    /// in any case. Every single label is one, by a rule or by the implicit <c>*</c> rule.
+    /// </summary>
+    /// <param name="cookieDomain">The cookie's domain, without the file's leading dot.</param>
+    public bool IsPublicSuffixDomain(string cookieDomain) => IsPublicSuffix(WithoutTrailingDot(cookieDomain).ToLowerInvariant());
 
     /// <summary><paramref name="name"/> without its one trailing dot, or unchanged when it has none.</summary>
     private static string WithoutTrailingDot(string name) => name.EndsWith('.') ? name[..^1] : name;
