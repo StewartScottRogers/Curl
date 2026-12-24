@@ -40,6 +40,13 @@ Windows stores and the file or directory given. Curl uses only one of them.
 - Results: Networking 6,694 passed (38 skipped), Networking.IntegrationTests 19 (2 skipped), Output 991, Abstractions 2,162, Engine 3,695, Console 3,964,
   Conformance 4,712; format clean; every member changed inside the gates. The Networking gate run from Networking's tests alone lists 8 members, none changed here.
 - Not verified: whether curl checks revocation for a certificate only the Windows stores trust; the stricter check stays. The whole solution was not built.
+- Linux CI (runs 51517751667 and 51522980385) failed one row of `ConnectMultiplexedAsync_WithCaNativeOnTheWindowsBuild_...`, `--cacert <other> --capath`; in a Linux container it
+  failed 8 times of 8. The test was wrong, not the product: its two roots had one subject name and no key identifiers. curl 8.24.0 refuses exactly that case (60)
+  on Windows with `--ca-native` and on Linux (exit 35 over TCP), even with key identifiers, because it does not look in the directory for a name the file holds.
+  The row now uses roots of two names, the case ADR-1867 measured.
+- Roots sharing a name were then compared on Linux with the built Curl, over TCP and HTTP/3, both orders, in one file and in one directory: with key identifiers curl and
+  Curl accept a server signed by either; without them both try the first alone. Pinned by `SameNamedRootsTests`. One difference, not a security one: with the other root in
+  `--cacert` and the signer in `--capath`, both with key identifiers, curl gives 60 and Curl 0 (BL-7293).
 - Follow-ups: BL-7276 (`CURL_CA_BUNDLE`), BL-7270 (`--crlfile` with the Windows stores alone).
 
 ## Log
