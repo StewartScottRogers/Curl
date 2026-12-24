@@ -33,3 +33,4 @@ During BL-6978 it took 31 s against its 20 s limit on a busy machine, then passe
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: a84b2d2c c271975f efc6e1b7.
