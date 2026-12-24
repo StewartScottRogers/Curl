@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitLibrary/Client/KafkaAddress.cs, Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitLibrary/Client/KafkaClientFlow.cs]
+touches: [Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitLibrary, Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitTests/Client/KafkaEarliestOffsetTests.cs, Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitTests/Client/KafkaProtocolHandlerTests.cs, Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitTests/Client/KafkaAddressTests.cs, Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitTests/Wire/KafkaTestBytes.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-23
 completed:

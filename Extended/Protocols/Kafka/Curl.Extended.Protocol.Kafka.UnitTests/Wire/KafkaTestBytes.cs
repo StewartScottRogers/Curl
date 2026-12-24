@@ -35,6 +35,10 @@ internal static class KafkaTestBytes
         return Framed(records is null ? body.Int32(-1) : body.Bytes(records));
     }
 
+    /// <summary>Gives a framed ListOffsets v1 response for one partition.</summary>
+    public static byte[] ListOffsetsResponse(int correlationId, short errorCode, long offset) =>
+        Framed(new KafkaWriter().Int32(correlationId).Int32(1).String("t").Int32(1).Int32(0).Int16(errorCode).Int64(-1).Int64(offset));
+
     /// <summary>Gives a framed Fetch v4 response with no topic, as a broker throttling the client answers (KIP-219).</summary>
     public static byte[] ThrottledFetchResponse(int correlationId, int throttleMilliseconds) =>
         Framed(new KafkaWriter().Int32(correlationId).Int32(throttleMilliseconds).Int32(0));

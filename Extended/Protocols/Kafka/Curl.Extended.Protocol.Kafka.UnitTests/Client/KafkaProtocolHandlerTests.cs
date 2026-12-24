@@ -105,7 +105,7 @@ public sealed class KafkaProtocolHandlerTests
     [DataRow((short)999, "Kafka broker answered error 999 (UNNAMED) for topic orders partition 0")]
     public async Task ExecuteAsync_FetchRefused_EndsWithWeirdServerReplyNamingTheError(short errorCode, string message)
     {
-        TransferResult result = await ExecuteAsync(new ScriptedKafkaConnection(Leader, KafkaTestBytes.FetchResponse(2, errorCode, 0, null)), "kafka://broker/orders", new MemoryStream());
+        TransferResult result = await ExecuteAsync(new ScriptedKafkaConnection(Leader, KafkaTestBytes.FetchResponse(2, errorCode, 0, null)), "kafka://broker/orders?offset=0", new MemoryStream());
 
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual(message, result.ErrorMessage);
