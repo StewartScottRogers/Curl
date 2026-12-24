@@ -37,3 +37,4 @@ So a server that takes only the hybrid group works with curl and not with Curl, 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: ba4650f5 fa591c59 2c4cd4b5 c271975f.
