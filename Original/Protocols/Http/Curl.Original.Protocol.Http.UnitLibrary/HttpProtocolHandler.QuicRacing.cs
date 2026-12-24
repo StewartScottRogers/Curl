@@ -36,7 +36,7 @@ public sealed partial class HttpProtocolHandler
             return quic.Result;
         }
 
-        Task<ConnectResult> tcp = plan.Deadline.ConnectAsync(connector, target, tcpAbandoned.Token, new(quic, started)).AsTask();
+        Task<ConnectResult> tcp = plan.Deadline.ConnectAsync(connector, target with { RaceStarted = started }, tcpAbandoned.Token, new(quic, started)).AsTask();
         ConnectResult raced = await FirstConnectionAsync(
             quic,
             quicAbandoned,

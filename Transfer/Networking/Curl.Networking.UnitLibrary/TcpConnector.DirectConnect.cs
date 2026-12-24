@@ -76,7 +76,7 @@ public sealed partial class TcpConnector
         var (dialed, lastDialError, lastBindFailure) = await DialFirstReachableAsync(addresses, destination.Port, destination.Host, target, cancellationToken, trace).ConfigureAwait(false);
         if (dialed is null)
         {
-            var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(nameResolved).TotalMilliseconds;
+            var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(target.RaceStarted ?? nameResolved).TotalMilliseconds;
             return DialFailure(
                 target.Events,
                 lastDialError,

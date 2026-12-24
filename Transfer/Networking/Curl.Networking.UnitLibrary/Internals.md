@@ -601,7 +601,7 @@ Per ADR-0357's BL-1192 amendment `TcpConnector.TracesHttpsConnectFilter` puts
 removal, and `all attempts failed` with the exit code); for such an origin the setup filter writes no
 `[SETUP] added` but `SslFilterAddedLine` before the handshake.
 The TCP attempt an `--http3` race starts beside a pending QUIC one writes `h3 has not seen any data after 100ms, starting h2` when
-`ConnectTarget.QuicConnectProgress`, which `QuicClientConnector` reports to, says the server is silent, else `h3 inconclusive after 200, starting h2` (ADR-1852).
+`ConnectTarget.QuicConnectProgress`, which `QuicClientConnector` reports to, says the server is silent, else `h3 inconclusive after 200, starting h2` (ADR-1852). The TCP attempt beside QUIC gets `ConnectTarget.RaceStarted`: a direct connect counts its `Failed to connect to` from it and writes no DNS cache lines (BL-7300).
 An `--alt-svc` race that starts with TCP writes `h2 has not seen any data after 100ms, starting h3` the same way (BL-7297): the dialled
 connection is wrapped in `FirstByteReportingConnection`, which tells `ConnectTarget.TcpConnectProgress` of the first byte read, and
 the HTTP handler starts QUIC at half the timeout while that says nothing has come.

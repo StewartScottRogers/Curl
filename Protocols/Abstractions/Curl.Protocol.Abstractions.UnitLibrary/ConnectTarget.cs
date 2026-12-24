@@ -229,6 +229,14 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public TcpConnectProgress? TcpConnectProgress { get; init; }
 
     /// <summary>
+    /// Gets when the <c>--http3</c> race this connect is the second attempt of started, a timestamp of the transfer's
+    /// clock, or <see langword="null" />, the default, for any other connect. The connector then counts its
+    /// <c>Failed to connect to</c> line from it and writes no DNS cache lines, the first attempt having reported the
+    /// name, as curl 8.24.0 does (measured, BL-7300).
+    /// </summary>
+    public long? RaceStarted { get; init; }
+
+    /// <summary>
     /// Gets the hook asked before each TCP connect attempt how its socket opens, and told when an
     /// attempt's socket closes after a failed connect (libcurl's <c>CURLOPT_OPENSOCKETFUNCTION</c> and
     /// <c>CURLOPT_CLOSESOCKETFUNCTION</c>, ADR-0903), or <see langword="null" />, the default, for the

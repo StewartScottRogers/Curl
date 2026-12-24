@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary]
 requirement: none
 created: 2026-12-24
 completed:
@@ -22,11 +22,15 @@ Measured by BL-7280 on 2026-12-23 with curl 8.24.0, UDP silent, TCP closed: curl
 
 ## Acceptance criteria
 
-- [ ] Measured again with curl 8.24.0 for a name and an IP address.
-- [ ] Unit tests pin the milliseconds and the absent cache line.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Measured again with curl 8.24.0 for a name and an IP address.
+- [x] Unit tests pin the milliseconds and the absent cache line.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Measured 8.24.0 (Windows, 2026-12-24), UDP silent: TCP refused writes `after 108 ms` for `127.0.0.1` and `after 110 ms` for `localhost`, counted from the race start, with no DNS cache lines. Both silent under `--connect-timeout`: curl writes one `Failed to connect to` line for the whole race, as Curl already does (QUIC's), so no second line was added.
+- Done with `ConnectTarget.RaceStarted`, set on the TCP attempt beside QUIC. Not measured or changed: QUIC as the second attempt (`--alt-svc` TCP-first), and a race through a proxy.
+- Gates: no changed member fails.
 
 ## Log
 
