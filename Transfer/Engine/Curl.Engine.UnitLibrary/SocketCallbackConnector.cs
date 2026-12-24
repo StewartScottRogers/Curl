@@ -403,11 +403,15 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
 
             return callbacks is { OpenSocket: null, SocketOption: null }
                 ? TcpSocketOpenDecision.Proceed
-                : TcpSocketOpenDecision.Supplied(
-                    socket.Handle,
-                    option == SocketOptionResult.AlreadyConnected,
-                    openerClosesSocket: callbacks.OpenSocket is null || callbacks.CloseSocket is not null);
+                : SuppliedDecisionFor(socket, option);
         }
+
+        // Supplies the dialer the socket the callbacks saw, saying whether closing it is left to this side.
+        private TcpSocketOpenDecision SuppliedDecisionFor(CurlSocket socket, SocketOptionResult? option) =>
+            TcpSocketOpenDecision.Supplied(
+                socket.Handle,
+                option == SocketOptionResult.AlreadyConnected,
+                openerClosesSocket: callbacks.OpenSocket is null || callbacks.CloseSocket is not null);
 
         // The in-memory connection the open-socket callback's socket number stands for, when there is one.
         private IConnection? SuppliedConnectionOf(CurlSocket socket) =>
