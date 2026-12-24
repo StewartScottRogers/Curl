@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/CompressionDictionary, Extended/Abstractions, Original/Protocols/Http, Protocols/Abstractions]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7343 — Keep compression dictionary headers off an http redirect hop
 
@@ -39,3 +39,4 @@ ADR-1935 (BL-7339). The hook adds its headers to the whole transfer and curl's h
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 8ceec6da.
+- 2026-12-24: Doing -> Done. CI run 51684663875 passed
