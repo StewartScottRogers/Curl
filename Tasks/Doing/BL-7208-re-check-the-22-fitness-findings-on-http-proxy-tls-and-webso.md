@@ -324,6 +324,31 @@ The findings, verbatim:
 
 ## Notes
 
+### Method (session lane 2, 2026-12-23)
+
+Built curl: `Hosts/Curl/Curl.Console` Debug at 46cb3acc6e, run with `dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj -- <args>`. Reference on Windows: curl 8.24.0 from `Get-ReferenceCurl.ps1`. Each command ran against both, one after the other, against a throwaway PowerShell loopback mock written from the finding's set-up (not committed). `P` is the mock's port. `ref = built` means exit code, stdout and stderr were the same (elapsed-time numbers aside).
+
+### Windows results, part 1
+
+- STD-475 PASS. `-sS -p -x http://127.0.0.1:P -U a:b -m 5 -w "[%{http_connect} %{http_code} %{exitcode} %{time_total}]" http://s.example/` with an endless chunked, a truncated and a bad-chunk-size 407 body: built `[407 000 7]` in 0.17 to 0.32 s, `curl: (7) CONNECT tunnel failed, response 407`; ref = built.
+- STD-531 PASS. `-sSL -m 5 -b "" -H "Host: foo" http://127.0.0.1:P/`, the same with `-k` to an https target, and with `--location-trusted`: the second request had its own `Host` and no `Cookie`; exit 0.
+- STD-534 PASS on Windows. `--digest -u :`, `--anyauth -u :` and `--proxy-digest -U :` (GET through the proxy): one request, `body[0]`. With `-p`: `[7]`, `CONNECT tunnel failed, response 407`. ref = built.
+- STD-536 acceptance check PASS; one related row STILL REPRODUCES. h2c GOAWAY (last stream 1) code 1, 2, 11 and 13 then HEADERS 200 and DATA: `abcdef[200 0]`, ref = built. Code 11, partial body, close: both `abc[200 18]`. Code 13 with last stream 0, then close: curl 8.24.0 says "Downgrades to HTTP/1.1", sends `GET / HTTP/1.1` on a new connection and ends with what that gets (52 when closed, `ok[200 0]` when answered); built stops with `curl: (92) HTTP/2 stream 1 reset by curl (error 0xd HTTP_1_1_REQUIRED)` and makes one connection.
+- STD-537 PASS. `-sS -m 4 -I -w "[%{http_code} %{exitcode}]" ws://127.0.0.1:P/` (and `-k` wss): `[101 28]` after 4 s, ref = built.
+- STD-538 PASS. Four 50 KB headers on a 101: `[101 0]`; on a 404: `[404 22]`; six 60 KB 103 heads: `[103 56]`, `Too large response headers: 360184 > 307200`. ref = built.
+- STD-539 PASS. `--http2-prior-knowledge -H "Expect: 100-continue"` with `-d abc` and `-T file`: `abc[200 1]`; with `-F x=abc` the form body and `[200 1]`. ref = built.
+- STD-540 ws, http and h2 rows PASS (ws: close 52, reset 56, garbage 8, hang 28, `HTTP/2 200` 22, a reply starting `HTTP/2 101` 8; http: reset 56, hang 28; h2: close 16, hang 28): same `-w` code and `head.txt` as ref. h3 rows are recorded below.
+- STD-554 PASS. `[56]` `Proxy CONNECT aborted` after one connection, ref = built.
+- STD-555 PASS. `[56]` `Recv failure: Connection was reset`, ref = built.
+- STD-558 texts PASS on Windows. `--connect-timeout 1 -p -x http://` silent proxy: `Proxy CONNECT aborted due to timeout`; socks4, socks5, socks4a, socks5h (targets `127.0.0.1` or a name the proxy resolves): `Connection timed out after N milliseconds`. ref = built. Found beside it: `-x socks5://` with the unresolvable `http://x.test/` and a silent proxy: curl 8.24.0 exits 6 at once, built waits for the timeout and exits 28.
+- STD-559 PASS. The three `Location` forms give `http://127.0.0.1:1/b?x+y`, `http://127.0.0.1:1/x` and `http://127.0.0.1:1/%7Ea/b`, ref = built.
+- STD-562 PASS. Address type 9 held open: 28; closed: 97 `Failed to receive SOCKS response, proxy closed connection`; reply version 4: `SOCKS5 reply has version 4, version should be 5.`; `-v` to `http://[::1]:81/` through `--socks5` and `--socks5-hostname`: the same lines. ref = built.
+- STD-563 PASS. Part 1 (`-U` with byte 0x01): both exit 94 `Failed sending CONNECT to proxy`. Part 2 (`--proxy-anyauth` against Negotiate): two CONNECTs, `ok[0]`. ref = built.
+- STD-565 PASS. `--http2 -I` with HEADERS and DATA after the upgrade: `[200 0]`, ref = built.
+- STD-569 PASS, all rows, ref = built: `content-length` in a 103 (92) and on a 204 (92), second GOAWAY with a higher ID, extra SETTINGS ACK and `ENABLE_CONNECT_PROTOCOL` 2 (16), self-dependent PRIORITY (`abcdef[200 0]`), close after HEADERS (16), cut DATA frame (18, 3 bytes written).
+- STD-570 h2 rows PASS: same `head.txt` and `%{size_header}` as ref for 0x01, 0x7F and outer spaces (40), a 204 with `content-length: 0` (24), `content-length` in a 103 (92, 13) and trailers (60). h3 rows are recorded below.
+- STD-571 acceptance check PASS, value STILL DIFFERS on download. Upload (`--data-binary` 1.2 MB, window never opened): both `130920 131072`. Download (`--limit-rate 1K`, 300,000 bytes in 16,384-byte DATA frames, `-m 3`): curl 8.24.0 message and `%{size_download}` 8192 with 8192 bytes written; built message and counter 16384 with 4096 bytes written (same twice).
+
 ## Log
 
 - 2026-12-23: Created.
