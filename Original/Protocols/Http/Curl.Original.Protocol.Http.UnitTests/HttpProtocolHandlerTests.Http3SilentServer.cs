@@ -168,6 +168,34 @@ public sealed partial class HttpProtocolHandlerTests
 
     [TestMethod]
     [Timeout(RaceHangLimitMilliseconds, CooperativeCancellation = true)]
+    public async Task ExecuteAsync_Http3MaxTimePassedBeforeTheQuicDial_WritesConnectionTimeOutAfterItsLines()
+    {
+        // curl 8.24.0 --http3 -m 0.001 (BL-7279).
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        RacingConnector connector = new();
+        RecordingTransferEvents events = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse(RaceUrl),
+            Output = new MemoryStream(),
+            Events = events,
+            TimeProvider = time,
+            MaxTime = RaceConnectTimeout,
+            Http = LateTcp with { Version = HttpVersionPreference.Http3 },
+        };
+
+        Task<TransferResult> transfer = RaceHandler(connector).ExecuteAsync(context).AsTask();
+        await connector.QuicStarted.WaitAsync(TestContext.CancellationToken);
+        using CancellationTokenRegistration quicTimesOut = connector.QuicToken.Register(() => connector.QuicResult.TrySetResult(MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, "Connection timeout after 60000 ms")));
+        time.Advance(RaceConnectTimeout);
+        TransferResult result = await transfer.WaitAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual((CurlExitCode.OperationTimedOut, "Connection timeout after 60000 ms"), (result.ExitCode, result.ErrorMessage));
+        Assert.Contains("Connection time-out", events.Info);
+    }
+
+    [TestMethod]
+    [Timeout(RaceHangLimitMilliseconds, CooperativeCancellation = true)]
     public async Task ExecuteAsync_Http3TransferCancelledDuringTheRace_CancelsBothAttemptsAndDisposesWhatTheyStillOpen()
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);

@@ -149,14 +149,78 @@ public sealed class QuicTimedOutLineTests
         AssertTimedOutLine(result, events, $"Connection timed out after {reported} milliseconds");
     }
 
+    [TestMethod]
+    [DataRow(false, DisplayName = "--connect-timeout")]
+    [DataRow(true, DisplayName = "-m")]
+    public async Task ConnectMultiplexedAsync_WhenTheResolveUsesTheLimitUp_NamesTheFirstAddressThenTimesOut(bool isMaxTime)
+    {
+        var time = new ManualTimeProvider();
+        var opener = new QuicServerChannelOpener();
+        var events = new RecordingTransferEvents();
+        var connector = Connector(new FakeTcpDialer(), opener, time, isMaxTime, new CallbackDnsResolver(_ => time.Advance(3000)));
+
+        var result = await connector.ConnectMultiplexedAsync(Target(events), CancellationToken.None);
+
+        AssertTimedOutBeforeTheDial(result, events, "quic.test");
+        Assert.IsEmpty(opener.Opened);
+    }
+
+    [TestMethod]
+    [DataRow("192.0.2.20")]
+    [DataRow("localhost")]
+    public async Task ConnectMultiplexedAsync_WhenTheLimitPassedBeforeAHostThatNeedsNoLookUp_NamesItsAddressThenTimesOut(string host)
+    {
+        using var deadline = new CancellationTokenSource();
+        await deadline.CancelAsync();
+        var time = new ManualTimeProvider();
+        var events = new RecordingTransferEvents();
+        var resolver = new CallbackDnsResolver(token =>
+        {
+            time.Advance(3000);
+            token.ThrowIfCancellationRequested();
+        });
+        var connector = Connector(new FakeTcpDialer(), new QuicServerChannelOpener(), time, resolver: resolver);
+
+        var result = await connector.ConnectMultiplexedAsync(Target(events, host), deadline.Token);
+
+        AssertTimedOutBeforeTheDial(result, events, host);
+    }
+
+    [TestMethod]
+    public async Task ConnectMultiplexedAsync_WhenTheCallerHasCancelledBeforeAnAddressLiteralIsDialled_LetsTheCancellationEscape()
+    {
+        var opener = new QuicServerChannelOpener();
+        var events = new RecordingTransferEvents();
+        var connector = Connector(new FakeTcpDialer(), opener, new ManualTimeProvider());
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            async () => await connector.ConnectMultiplexedAsync(Target(events, "192.0.2.20"), new CancellationToken(canceled: true)));
+
+        Assert.IsTrue(opener.Opened.Single().IsDisposed);
+        Assert.DoesNotContain(IsTimedOutLine, events.Info);
+    }
+
+    private static void AssertTimedOutBeforeTheDial(MultiplexedConnectResult result, RecordingTransferEvents events, string host)
+    {
+        Assert.AreEqual((CurlExitCode.OperationTimedOut, "Connection timeout after 3000 ms"), (result.ExitCode, result.ErrorMessage));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "  Trying 192.0.2.20:443...",
+                "Connection timeout after 3000 ms",
+                $"Failed to connect to {host}:443 after 3000 ms: Timeout was reached",
+            },
+            events.Info.TakeLast(3).ToArray());
+    }
+
     private static bool IsTimedOutLine(string line) => line.StartsWith("Connection timed out", StringComparison.Ordinal);
 
-    private static ConnectTarget Target(ITransferEvents events) =>
-        new("quic.test", 443, UseTls: true) { PoolScheme = "https", Events = events };
+    private static ConnectTarget Target(ITransferEvents events, string host = "quic.test") =>
+        new(host, 443, UseTls: true) { PoolScheme = "https", Events = events };
 
-    private static TcpConnector Connector(ITcpDialer dialer, QuicServerChannelOpener opener, TimeProvider time, bool isConnectLimitMaxTime = false) =>
+    private static TcpConnector Connector(ITcpDialer dialer, QuicServerChannelOpener opener, TimeProvider time, bool isConnectLimitMaxTime = false, IDnsResolver? resolver = null) =>
         new(
-            new FakeDnsResolver(PeerAddress),
+            resolver ?? new FakeDnsResolver(PeerAddress),
             dialer,
             new FakeTlsProvider(),
             time,
@@ -190,6 +254,16 @@ public sealed class QuicTimedOutLineTests
                 $"Failed to connect to quic.test:443 after {milliseconds} ms: Timeout was reached",
             },
             events.Info.TakeLast(3).ToArray());
+    }
+
+    /// <summary>Answers every host with the peer's address, after <paramref name="onLookUp" /> has seen the look-up's token.</summary>
+    private sealed class CallbackDnsResolver(Action<CancellationToken> onLookUp) : IDnsResolver
+    {
+        public ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken)
+        {
+            onLookUp(cancellationToken);
+            return ValueTask.FromResult<IReadOnlyList<IPAddress>>([PeerAddress]);
+        }
     }
 
     /// <summary>

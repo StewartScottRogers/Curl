@@ -265,7 +265,9 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// connector opens a new one, numbered next. The session is known as soon as it is open,
     /// so transfers waiting for multiplexing (<see cref="WaitsForMultiplexing" />) wait only
     /// for the QUIC handshake. A failed QUIC connect is not numbered: <c>--http3</c> races it
-    /// against a TCP connect, which curl numbers as the same connection (ADR-0338).
+    /// against a TCP connect, which curl numbers as the same connection (ADR-0338). A token that is
+    /// already cancelled reaches the inner connector, which writes curl's lines for a time limit
+    /// that passed before the dial (BL-7279).
     /// </remarks>
     public async ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(
         ConnectTarget target,
@@ -274,7 +276,6 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(openSession);
-        cancellationToken.ThrowIfCancellationRequested();
 
         return await ConnectThroughPoolAsync(
             target,
