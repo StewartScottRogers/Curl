@@ -44,3 +44,4 @@ parallel transfers. OpenSSL's limit for a Certificate message is 100 KB by defau
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: f591d34a 378b6150 6fb22ea4 47f88e4b c271975f.
