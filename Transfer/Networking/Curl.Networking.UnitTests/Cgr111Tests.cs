@@ -179,9 +179,10 @@ public sealed class Cgr111Tests
         Assert.AreNotEqual(OpenSslSubjectNameHash.Of(utf8), OpenSslSubjectNameHash.Of(tagged));
     }
 
+    // Without a built-in bundle file the directory is all that is trusted (ADR-1869).
     private static X509Certificate2Collection AnchorsFor(string directory) =>
-        new ServerCertificateVerification(new TlsClientOptions(CaCertificateDirectory: directory), OpenSslBuild, TimeProvider.System)
-            .ReadTrustAnchors().AnchorsBesideSystemStore;
+        new ServerCertificateVerification(new TlsClientOptions(CaCertificateDirectory: directory), OpenSslBuild, TimeProvider.System) { DefaultCaBundleCandidates = [] }
+            .ReadTrustAnchors().ChainPolicy!.CustomTrustStore;
 
     private static string HashName(X509Certificate2 certificate, int number) =>
         $"{OpenSslSubjectNameHash.Of(certificate.SubjectName)}.{number}";

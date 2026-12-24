@@ -295,10 +295,13 @@ public sealed class ServerCertificateVerificationTrustedCertificateTests
         var certificate = rejectsRoot ? chain.Root : chain.Intermediate;
         var directory = Directory(certificate, Trusted(certificate, null, ServerAuthentication));
         var verification = new ServerCertificateVerification(
-            new TlsClientOptions(CaCertificateDirectory: directory), matchesSchannelBuild: false, TimeProvider.System);
+            new TlsClientOptions(CaCertificateDirectory: directory), matchesSchannelBuild: false, TimeProvider.System)
+        {
+            TrustsOwnRootsBesideTheWindowsStores = true,
+        };
         var (_, anchors, _) = verification.ReadTrustAnchors();
 
-        // Stands for the system store's chain: built without fault up to its root.
+        // Stands for the Windows stores' chain: built without fault up to its root.
         using var sound = new X509Chain();
         sound.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         sound.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;

@@ -152,9 +152,8 @@ public sealed class RebuiltChainVerifyReasonTests
     private static (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) Judge(TlsClientOptions options, X509Certificate2 leaf)
     {
         var verification = new ServerCertificateVerification(options, false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = new X509Chain();
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = new X509Chain { ChainPolicy = chainPolicy! };
         chain.Build(leaf);
         return verification.Judge(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors, null, []);
     }

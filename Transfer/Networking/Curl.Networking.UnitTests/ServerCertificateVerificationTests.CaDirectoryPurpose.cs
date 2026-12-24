@@ -59,8 +59,8 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
         using var leaf = CreateLeaf(root, usage);
         var verification = new ServerCertificateVerification(
             new TlsClientOptions(CaCertificateDirectory: WriteDirectory(root)), false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
 
         var (_, failure) = verification.Judge(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors, null, []);
 
@@ -120,8 +120,8 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
         using var leaf = CreateLeaf(root, ClientAuthentication);
         var verification = new ServerCertificateVerification(
             new TlsClientOptions(CaCertificateDirectory: WriteDirectory(root)), false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
 
         var failure = verification.VerifyPeer(
             SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch, chain, "other.test", anchors);
@@ -136,8 +136,8 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
         using var leaf = CreateLeaf(root, ClientAuthentication);
         var verification = new ServerCertificateVerification(
             new TlsClientOptions(CaCertificateDirectory: WriteDirectory(root), Insecure: true, ChecksHostNameWhenInsecure: true), false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
 
         var failure = verification.VerifyPeer(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors);
 
@@ -163,15 +163,14 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
     private static (CurlExitCode ExitCode, string Message)? Verify(TlsClientOptions options, X509Certificate2 leaf)
     {
         var verification = new ServerCertificateVerification(options, false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
         return verification.VerifyPeer(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors);
     }
 
-    private static X509Chain BuildSystemChain(X509Certificate2 leaf)
+    private static X509Chain BuildChain(X509ChainPolicy chainPolicy, X509Certificate2 leaf)
     {
-        var chain = new X509Chain();
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        var chain = new X509Chain { ChainPolicy = chainPolicy };
         chain.Build(leaf);
         return chain;
     }
