@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/OpenLdapUrlReader.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferContextFactory.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7193 — Fix fitness finding STD-604: Linux: LDAP with `-u :` logs in anonymously where curl refuses
 
@@ -41,7 +41,7 @@ The finding, verbatim:
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -58,3 +58,4 @@ the changed ones. Seen on the way, filed separately: `-v` writes `closing connec
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: be12cedc be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51564410909 passed

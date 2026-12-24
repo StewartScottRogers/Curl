@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7257 — Accept a PKCS#12 client certificate whose key is id-RSASSA-PSS
 
@@ -24,7 +24,7 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 
 - [x] A focused unit test loads a PKCS#12 file with an `id-RSASSA-PSS` key as the OpenSSL build and signs with `rsa_pss_pss_sha256`.
 - [x] A PKCS#12 file with an `rsaEncryption` or EC key loads as before.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -41,3 +41,4 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 18427bb6 411c1320 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51564410909 passed

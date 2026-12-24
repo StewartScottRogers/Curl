@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7259 — Give exit 58 for a client key of another type than its certificate on the OpenSSL build
 
@@ -24,7 +24,7 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 
 - [x] curl 8.24.0 is measured for the pairs of key and certificate types, and the table is in this task.
 - [x] Unit tests pin the exit code and text of each measured pair.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -60,3 +60,4 @@ RSA or PSS, are 58; RSA with PSS, and any other key type, are 43. It refuses eve
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 6166466d b0b0229c c271975f.
+- 2026-12-24: Doing -> Done. CI run 51564410909 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamTest1173Script.cs, Conformance/Harness/Curl.Conformance.UnitTests/UpstreamTest1173ScriptTests.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7295 — Keep upstream case 1173 from running out of its 20 seconds on a slow CI computer
 
@@ -69,3 +69,4 @@ A computer slow enough can still pass any limit; what is left is mostly opening 
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 97fd65ed f4ad73b6 a8224079 052b8b23.
+- 2026-12-24: Doing -> Done. CI run 51564410909 passed

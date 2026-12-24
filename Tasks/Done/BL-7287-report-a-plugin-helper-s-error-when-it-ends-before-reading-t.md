@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7287 — Report a plugin helper's error when it ends before reading the capabilities line
 
@@ -38,3 +38,4 @@ when the pipe holds; `Execute_BrokenPipe_FailsWithExit56`'s stand-in now sends i
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 7156a6aa c94f72a6 aa16e487.
+- 2026-12-24: Doing -> Done. CI run 51564410909 passed
