@@ -37,8 +37,7 @@ Only read: other cases still pass `-m 10` or the like on the real clock, among t
 - `UnmovingClockRun` (test project, `Harness/`) runs a case on `UnmovingClock`, which reads one instant and fires no timer. 64 files use it in
   place of `ExtendedConformanceHarness`, and their `-m 3`, `-m 10`, `-m 30` and `-m 60` are gone. `DnsReferenceRun` moved to the test project for it.
 - A run that never ends stops after 5 minutes of real time with "<test>: "curl <arguments>" had not ended after 00:05:00."; a test pins the text.
-- Cases about a time limit keep their `-m` and exit 28: `TimerJumpingRun` moves the clock once curl waits in vain (`-m 1` of mqtt5, amqp1, redis
-  and gopher).
+- Cases about a time limit keep their `-m` and exit 28: `TimerJumpingRun` moves the clock once curl waits in vain (`-m 1` of mqtt5, amqp1 and redis).
 - Cases about one of curl's own waits use `SelectedWaitClock`, which ends only waits of that length: the Kafka leader retry (250 ms), the MCP
   server's grace period (5 s), the AMQP 1.0 idle-time-out (500 ms) and the MQTT 5 keep-alive.
 - One assertion is stricter: the AMQP 1.0 idle case now sees exactly the five empty frames of 2500 ms, where real time only allowed "at least one".
