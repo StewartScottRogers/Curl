@@ -44,7 +44,7 @@ Measured 2026-12-24 with `Record-CurlExchange.ps1 -Ftp -FtpDataKeepOpen`, `-sS -
 - A data connection that is reset instead: curl 8.24.0 with OpenSSL ends with 56 `Recv failure: Connection reset by peer`, the LibreSSL and Schannel builds with 0. Curl on Windows gives 0.
 - Pinned by `TlsDataConnectionDroppedTests`.
 - Gate on 2026-12-24: `Curl.Original.Protocol.Ftp` 0 failing members. Ftp tests: 1524 passed on Windows and on Linux.
-- Other protocols over TLS were not measured: BL-7343.
+- Other protocols over TLS were not measured: BL-7344.
 
 ## Log
 

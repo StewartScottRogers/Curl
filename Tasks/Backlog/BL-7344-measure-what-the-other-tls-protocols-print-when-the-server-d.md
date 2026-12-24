@@ -1,5 +1,5 @@
 ---
-id: BL-7343
+id: BL-7344
 title: Measure what the other TLS protocols print when the server drops the connection without close_notify
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7343 — Measure what the other TLS protocols print when the server drops the connection without close_notify
+# BL-7344 — Measure what the other TLS protocols print when the server drops the connection without close_notify
 
 ## Goal
 
