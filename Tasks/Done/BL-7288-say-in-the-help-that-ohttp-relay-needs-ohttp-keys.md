@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary, Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitTests, Extended/Composition/Curl.Extension.Composition.UnitLibrary, Extended/Composition/Curl.Extension.Composition.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7288 — Say in the help that --ohttp-relay needs --ohttp-keys
 
@@ -40,3 +40,4 @@ Done in the `fix(ohttp): BL-7288` commit: the extension's summary states that ea
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 345a8f2a aa16e487.
 - 2026-12-24: Doing -> Backlog. correct a criterion: --ai-help all lists no extension option (ADR-1008); --ai-help extensions does
 - 2026-12-24: Backlog -> Doing. Criteria at claim: ff8ef99b aa16e487.
+- 2026-12-24: Doing -> Done. CI run 51546132525 passed

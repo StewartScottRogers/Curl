@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7280 — --http3 against a silent server starts the TCP attempt while QUIC is still pending, as curl does
 
@@ -38,3 +38,4 @@ Measured by BL-7130 on Windows, 2026-12-23, `--http3 -sSv -k --connect-timeout 1
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 114465d1 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51546132525 passed

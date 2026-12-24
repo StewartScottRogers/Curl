@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltPrivateKeyReader.cs, Security/Tls/Curl.Tls.UnitLibrary/RsaTlsSigningKey.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7258 — Refuse to sign with an id-RSASSA-PSS key whose parameters ask for a longer salt than the hash
 
@@ -24,7 +24,7 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 
 - [x] A focused unit test pins exit 35 and that text for a key whose parameters ask for a salt longer than its hash.
 - [x] A key whose minimum salt is at most the hash length still signs.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -40,3 +40,4 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 5804787b a4a92922 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51546132525 passed
