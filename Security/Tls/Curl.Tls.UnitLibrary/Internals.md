@@ -226,7 +226,10 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   (ADR-1432). With `RequestOcspStatus` (and the settings' `TimeProvider`)
   both handshakes run it once the verifier accepts the chain, expose `CertificateStatus`,
   and fail anything but good with `bad_certificate_status_response` and
-  `TlsHandshakeFailure.CertificateStatusRejection`.
+  `TlsHandshakeFailure.CertificateStatusRejection`. Three TLS 1.3 settings follow the matched library where the server sends what
+  was not asked for: `IgnoresUnrequestedOcspResponse`, `RefusesUndecodableOcspResponse` (its bytes are
+  `TlsHandshakeFailure.UndecodableOcspResponse`) and `RecognisedExtensions`, outside which an extension not offered is passed over
+  (ADR-1868, ADR-1895).
 - Signatures: `TlsSignatureScheme` (codes, the TLS 1.3 and TLS 1.2 scheme tables - the
   brainpool `tls13` schemes and `mldsa44/65/87` are TLS 1.3 only; TLS 1.2 adds
   `rsa_pkcs1_*` (SHA-224 included), `ecdsa_sha1`, `ecdsa_sha224` and the five `dsa_*`

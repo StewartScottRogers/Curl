@@ -893,13 +893,15 @@ public sealed class QuicClientConnectionState : IDisposable
     {
         if (tls.ApplicationProtocol is null)
         {
-            Fail(new QuicHandshakeFailure(CurlExitCode.SslConnectError, "The server chose no ALPN protocol; QUIC requires one."), QuicHandshakeFailures.CryptoError(TlsAlertDescription.NoApplicationProtocol));
+            // QUIC requires one (RFC 9001 section 8.1). curl connects without; Curl does not (Known-Upstream-Curl-Defects.md).
+            var failure = new TlsHandshakeFailure(TlsAlertDescription.NoApplicationProtocol, null);
+            Fail(QuicHandshakeFailures.FromTls(failure), QuicHandshakeFailures.CryptoError(failure.Alert));
             return;
         }
 
         if (ServerTransportParameters is null)
         {
-            Fail(new QuicHandshakeFailure(CurlExitCode.SslConnectError, "The server sent no QUIC transport parameters."), QuicHandshakeFailures.CryptoError(TlsAlertDescription.MissingExtension));
+            Fail(QuicHandshakeFailures.TransportParametersRefused, QuicHandshakeFailures.CryptoError(TlsAlertDescription.MissingExtension));
             return;
         }
 

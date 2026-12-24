@@ -3,8 +3,8 @@ using Curl.Testing;
 namespace Curl.Tls;
 
 /// <summary>
-/// A stapled OCSP response the client did not ask for, or cannot decode, as each TLS library behind curl 8.24.0 treats it over QUIC
-/// (BL-7144, ADR-1868).
+/// A stapled OCSP response the client did not ask for, or cannot decode, as each TLS library behind curl 8.24.0 treats it
+/// (BL-7144, ADR-1868; over TCP BL-7282, ADR-1895).
 /// </summary>
 [TestClass]
 public sealed class StapledResponseRefusalTests
@@ -26,28 +26,43 @@ public sealed class StapledResponseRefusalTests
         Assert.AreEqual(ignores, output.IsComplete);
         Assert.IsNull(status);
         Assert.AreEqual(ignores ? null : TlsAlertDescription.UnsupportedExtension, output.Failure?.Alert);
-        Assert.AreEqual(!ignores, output.Failure?.StapledResponseRefused ?? false);
+        Assert.IsNull(output.Failure?.UndecodableOcspResponse);
+    }
+
+    // CertificateStatus framings, measured with curl 8.24.0 on Windows (LibreSSL) over QUIC.
+    [TestMethod]
+    [DataRow("0100000107", null)]
+    [DataRow("01000000", null, DisplayName = "an empty response")]
+    [DataRow("", TlsAlertDescription.DecodeError, DisplayName = "nothing")]
+    [DataRow("01", TlsAlertDescription.DecodeError)]
+    [DataRow("010000010000", TlsAlertDescription.DecodeError, DisplayName = "a byte after the response")]
+    [DataRow("0100000500", TlsAlertDescription.DecodeError, DisplayName = "cut off")]
+    [DataRow("0200000100", TlsAlertDescription.IllegalParameter, DisplayName = "another status type")]
+    public void AStatusNotAskedFor_IsPassedOverOnlyWhenItIsFramedAsOne(string status, TlsAlertDescription? expected)
+    {
+        (Tls13HandshakeOutput output, _) = Run(
+            HandshakeDriver.DefaultSettings with { IgnoresUnrequestedOcspResponse = true },
+            new TlsExtension(TlsExtensionType.StatusRequest, Convert.FromHexString(status)));
+
+        Assert.AreEqual(expected, output.Failure?.Alert);
+        Assert.AreEqual(expected is null, output.IsComplete);
     }
 
     [TestMethod]
-    public void AnotherExtensionNotOffered_IsRefusedAsNoStaple()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnotherExtensionNotOffered_IsRefusedAsNoStaple(bool asksForTheStatus)
     {
-        (Tls13HandshakeOutput output, _) = Run(HandshakeDriver.DefaultSettings with { IgnoresUnrequestedOcspResponse = true }, new TlsExtension((TlsExtensionType)0xFE00, []));
+        Tls13ClientSettings settings = asksForTheStatus ? AskingForTheStatus(refuses: true) : HandshakeDriver.DefaultSettings with { IgnoresUnrequestedOcspResponse = true };
+
+        (Tls13HandshakeOutput output, _) = Run(settings, new TlsExtension((TlsExtensionType)0xFE00, []));
 
         Assert.AreEqual(TlsAlertDescription.UnsupportedExtension, output.Failure!.Alert);
-        Assert.IsFalse(output.Failure.StapledResponseRefused);
+        Assert.IsNull(output.Failure.UndecodableOcspResponse);
     }
 
     [TestMethod]
-    public void AnotherExtensionNotOffered_BesideAStapleAskedFor_IsRefusedAsNoStaple()
-    {
-        (Tls13HandshakeOutput output, _) = Run(AskingForTheStatus(refuses: true), new TlsExtension((TlsExtensionType)0xFE00, []));
-
-        Assert.AreEqual(TlsAlertDescription.UnsupportedExtension, output.Failure!.Alert);
-        Assert.IsFalse(output.Failure.StapledResponseRefused);
-    }
-
-    [TestMethod]
+    [DataRow("", true, DisplayName = "empty")]
     [DataRow("01020304", true)]
     [DataRow("00", true)]
     [DataRow("30030A01", true, DisplayName = "cut off")]
@@ -64,11 +79,21 @@ public sealed class StapledResponseRefusalTests
         (Tls13HandshakeOutput strict, _) = Run(AskingForTheStatus(refuses: true), staple);
         (Tls13HandshakeOutput lenient, OcspStapleOutcome? judged) = Run(AskingForTheStatus(refuses: false), staple);
 
-        Assert.AreEqual(refused, strict.Failure?.StapledResponseRefused ?? false);
+        CollectionAssert.AreEqual(refused ? Convert.FromHexString(response) : null, strict.Failure?.UndecodableOcspResponse);
         Assert.AreEqual(refused ? TlsAlertDescription.BadCertificateStatusResponse : null, strict.Failure?.Alert);
         Assert.AreEqual(!refused, strict.IsComplete);
         Assert.IsTrue(lenient.IsComplete);
         Assert.IsFalse(judged!.IsGood);
+    }
+
+    // A status type other than ocsp(1): the extension itself is wrong, not the response in it.
+    [TestMethod]
+    public void AStatusOfAnotherTypeAskedFor_IsRefusedAsNoUndecodableResponse()
+    {
+        (Tls13HandshakeOutput output, _) = Run(AskingForTheStatus(refuses: true), new TlsExtension(TlsExtensionType.StatusRequest, [2, 0, 0, 1, 0]));
+
+        Assert.AreEqual(TlsAlertDescription.IllegalParameter, output.Failure!.Alert);
+        Assert.IsNull(output.Failure.UndecodableOcspResponse);
     }
 
     private static Tls13ClientSettings AskingForTheStatus(bool refuses) =>

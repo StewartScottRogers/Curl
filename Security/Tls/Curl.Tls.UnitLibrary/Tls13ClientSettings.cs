@@ -127,17 +127,25 @@ public sealed record Tls13ClientSettings
 
     /// <summary>
     /// Gets a value indicating whether an OCSP response stapled to a certificate though <c>status_request</c> was not offered is
-    /// passed over unread, as LibreSSL does (measured with curl 8.24.0 over QUIC, ADR-1868), instead of ending the handshake with
-    /// <c>unsupported_extension</c>.
+    /// passed over, as LibreSSL does (measured with curl 8.24.0 over QUIC, ADR-1868), instead of ending the handshake with
+    /// <c>unsupported_extension</c>. Like LibreSSL it still refuses one beside any certificate that is not framed as a
+    /// <c>CertificateStatus</c> (ADR-1895).
     /// </summary>
     public bool IgnoresUnrequestedOcspResponse { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether a response stapled to the leaf that is not an <c>OCSPResponse</c> ends the handshake, as in
-    /// OpenSSL 4 (measured with curl 8.24.0 over QUIC, ADR-1868). What the response says, and the <c>BasicOCSPResponse</c> in it,
+    /// OpenSSL 4 (measured with curl 8.24.0, ADR-1868 and ADR-1895). What the response says, and the <c>BasicOCSPResponse</c> in it,
     /// is not judged here.
     /// </summary>
     public bool RefusesUndecodableOcspResponse { get; init; }
+
+    /// <summary>
+    /// Gets the extensions the TLS library being matched knows. One it does not know, sent in EncryptedExtensions or beside a
+    /// certificate without having been offered, is passed over, as OpenSSL and LibreSSL do (measured with curl 8.24.0, ADR-1895).
+    /// <see langword="null" /> refuses every extension that was not offered, as RFC 8446 section 4.2 says.
+    /// </summary>
+    public IReadOnlySet<TlsExtensionType>? RecognisedExtensions { get; init; }
 
     /// <summary>
     /// Gets the certificate compression algorithms offered in <c>compress_certificate</c>

@@ -32,11 +32,28 @@ public sealed class QuicHandshakeFailuresTests
     }
 
     [TestMethod]
-    public void FromTls_AnyOtherFailure_IsExit35()
+    public void FromTls_AnyOtherFailure_IsExit60WithNoReason()
     {
-        QuicHandshakeFailure failure = QuicHandshakeFailures.FromTls(new TlsHandshakeFailure(TlsAlertDescription.HandshakeFailure, null));
+        TlsHandshakeFailure tls = new(TlsAlertDescription.DecryptError, null);
 
-        Assert.AreEqual(CurlExitCode.SslConnectError, failure.ExitCode);
+        QuicHandshakeFailure failure = QuicHandshakeFailures.FromTls(tls);
+
+        Assert.AreEqual(new QuicHandshakeFailure(CurlExitCode.PeerFailedVerification, string.Empty, tls) { EndsWithFailedToConnect = true }, failure);
+    }
+
+    [TestMethod]
+    [DataRow(QuicTransportErrorCode.TransportParameterError, false, "")]
+    [DataRow(QuicTransportErrorCode.VersionNegotiationError, false, "")]
+    [DataRow(QuicTransportErrorCode.TransportParameterError, true, "Failure when receiving data from the peer")]
+    public void FromTransportError_InTheTransportParameters_IsExit56(QuicTransportErrorCode code, bool handshakeComplete, string message)
+    {
+        QuicTransportException error = new(code, "bad");
+
+        QuicHandshakeFailure failure = QuicHandshakeFailures.FromTransportError(error, handshakeComplete);
+
+        Assert.AreEqual(CurlExitCode.RecvError, failure.ExitCode);
+        Assert.AreEqual(message, failure.Message);
+        Assert.AreEqual(!handshakeComplete, failure.EndsWithFailedToConnect);
     }
 
     [TestMethod]

@@ -113,7 +113,7 @@ internal static class PemClientCertificateChain
     // OpenSSL ignores what follows the certificate in its block, as it does a TRUSTED CERTIFICATE's trust settings.
     private static (string? CertificatePem, string? OpenSslError) ReadCertificate(byte[] contents, bool isFirst, int securityLevel)
     {
-        if (CertificateFramingError.Of(contents, out var length) is { } framingError)
+        if (DerFramingError.Of(contents, out var length) is { } framingError)
         {
             return (null, framingError);
         }

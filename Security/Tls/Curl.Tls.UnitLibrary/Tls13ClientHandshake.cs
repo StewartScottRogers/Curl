@@ -40,8 +40,12 @@ public sealed class Tls13ClientHandshake : IDisposable
     private static readonly TlsExtensionType[] ForbiddenInEncryptedExtensions =
     [
         TlsExtensionType.StatusRequest,
+        TlsExtensionType.EcPointFormats,
         TlsExtensionType.SignatureAlgorithms,
         TlsExtensionType.Padding,
+        TlsExtensionType.EncryptThenMac,
+        TlsExtensionType.ExtendedMasterSecret,
+        TlsExtensionType.CompressCertificate,
         TlsExtensionType.PreSharedKey,
         TlsExtensionType.SupportedVersions,
         TlsExtensionType.Cookie,
@@ -80,7 +84,8 @@ public sealed class Tls13ClientHandshake : IDisposable
     private IReadOnlyList<byte[]> requestedAuthorities = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
-    private bool stapledResponseRefused;
+    private byte[]? undecodableOcspResponse;
+    private bool extensionMisplaced;
     private bool clientCertificateChainRefused;
     private bool clientKeyRequiresLongerSalt;
 
@@ -668,7 +673,7 @@ public sealed class Tls13ClientHandshake : IDisposable
             return decoded.Alert;
         }
 
-        IReadOnlyList<TlsExtension> extensions = decoded.Value.Extensions;
+        IReadOnlyList<TlsExtension> extensions = [.. decoded.Value.Extensions.Where(extension => !IsPassedOver(extension.Type))];
         TlsAlertDescription? alert = ReadEncryptedExtensions(extensions);
         if (alert is not null)
         {
@@ -741,13 +746,23 @@ public sealed class Tls13ClientHandshake : IDisposable
     {
         if (ForbiddenInEncryptedExtensions.Contains(type))
         {
-            return TlsAlertDescription.IllegalParameter;
+            return RefuseMisplacedExtension();
         }
 
         return type == TlsExtensionType.SupportedGroups || WasOffered(type) ? null : TlsAlertDescription.UnsupportedExtension;
     }
 
     private bool WasOffered(TlsExtensionType type) => transcriptHello!.Extensions.Any(extension => extension.Type == type);
+
+    private bool IsPassedOver(TlsExtensionType type) =>
+        settings.RecognisedExtensions is { } recognised && !recognised.Contains(type) && !WasOffered(type);
+
+    // RFC 8446 section 4.2: an extension the client knows, in a message it is not specified for.
+    private TlsAlertDescription RefuseMisplacedExtension()
+    {
+        extensionMisplaced = true;
+        return TlsAlertDescription.IllegalParameter;
+    }
 
     private TlsAlertDescription? ReadApplicationProtocol(byte[]? data)
     {
@@ -966,19 +981,40 @@ public sealed class Tls13ClientHandshake : IDisposable
     private TlsAlertDescription? ReadCertificateEntryExtensions(IReadOnlyList<CertificateEntry> entries, out byte[]? ocspResponse)
     {
         ocspResponse = null;
-        TlsExtensionType[] refused = [.. entries.SelectMany(entry => entry.Extensions).Select(extension => extension.Type).Where(type => !IsAllowedInCertificateEntry(type))];
-        if (refused.Length > 0)
+        TlsAlertDescription? refusal = entries.SelectMany(entry => entry.Extensions)
+            .Select(extension => CheckCertificateEntryExtension(extension)).FirstOrDefault(found => found is not null);
+        if (refusal is not null)
         {
-            stapledResponseRefused = refused.Contains(TlsExtensionType.StatusRequest);
-            return TlsAlertDescription.UnsupportedExtension;
+            return refusal;
         }
 
         byte[]? data = WasOffered(TlsExtensionType.StatusRequest) ? FindExtension(entries[0].Extensions, TlsExtensionType.StatusRequest) : null;
         return data is null ? null : ReadStapledResponse(data, out ocspResponse);
     }
 
-    private bool IsAllowedInCertificateEntry(TlsExtensionType type) =>
-        WasOffered(type) || (type == TlsExtensionType.StatusRequest && settings.IgnoresUnrequestedOcspResponse);
+    // Of what this client offers, only status_request is specified for a Certificate (RFC 8446 section 4.2).
+    private TlsAlertDescription? CheckCertificateEntryExtension(TlsExtension extension)
+    {
+        if (extension.Type == TlsExtensionType.StatusRequest)
+        {
+            return CheckStatusRequest(extension.Data);
+        }
+
+        return IsPassedOver(extension.Type) ? null : RefuseCertificateEntryExtension(extension.Type);
+    }
+
+    private TlsAlertDescription? CheckStatusRequest(byte[] data)
+    {
+        if (settings.IgnoresUnrequestedOcspResponse)
+        {
+            return StatusRequestExtension.DecodeOcspResponse(data).Alert;
+        }
+
+        return WasOffered(TlsExtensionType.StatusRequest) ? null : TlsAlertDescription.UnsupportedExtension;
+    }
+
+    private TlsAlertDescription RefuseCertificateEntryExtension(TlsExtensionType type) =>
+        settings.RecognisedExtensions is not null || WasOffered(type) ? RefuseMisplacedExtension() : TlsAlertDescription.UnsupportedExtension;
 
     private TlsAlertDescription? ReadStapledResponse(byte[] data, out byte[]? ocspResponse)
     {
@@ -989,7 +1025,7 @@ public sealed class Tls13ClientHandshake : IDisposable
             return decoded.Alert;
         }
 
-        stapledResponseRefused = true;
+        undecodableOcspResponse = ocspResponse;
         return TlsAlertDescription.BadCertificateStatusResponse;
     }
 
@@ -1294,6 +1330,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, StapledResponseRefused = stapledResponseRefused };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse, ExtensionMisplaced = extensionMisplaced };
     }
 }

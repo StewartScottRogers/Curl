@@ -105,10 +105,17 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     public bool ClientKeyRequiresLongerSalt { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the client ended the handshake over an OCSP response the server stapled: one it did not
-    /// ask for, or one that cannot be decoded (<see cref="Tls13ClientSettings.RefusesUndecodableOcspResponse" />).
+    /// Gets the stapled response that ended the handshake because it cannot be decoded
+    /// (<see cref="Tls13ClientSettings.RefusesUndecodableOcspResponse" />), empty when the extension held none, or
+    /// <see langword="null" /> when that is not what ended it.
     /// </summary>
-    public bool StapledResponseRefused { get; init; }
+    public byte[]? UndecodableOcspResponse { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended a TLS 1.3 handshake over an extension it knows in EncryptedExtensions or a
+    /// Certificate, neither of which that extension is specified for (RFC 8446 section 4.2).
+    /// </summary>
+    public bool ExtensionMisplaced { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the client ended the handshake because the server chose a DHE prime shorter than

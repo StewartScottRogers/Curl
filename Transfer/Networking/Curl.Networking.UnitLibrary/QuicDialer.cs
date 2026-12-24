@@ -414,18 +414,19 @@ public sealed class QuicDialer
     }
 
     private QuicHandshakeFailure? ReportAnyRefusedCertificate(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure? failure) =>
-        failure?.TlsFailure is { } tlsFailure ? ReportAnyRefusedCertificate(request, handshake, verifier, failure, tlsFailure) : failure;
-
-    private QuicHandshakeFailure ReportAnyRefusedCertificate(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure failure, TlsHandshakeFailure tlsFailure)
-    {
-        if (tlsFailure.StapledResponseRefused)
+        failure switch
         {
-            // Refused before the certificate was judged: %{ssl_verify_result} is 1 (measured, ADR-1868).
-            request.Target.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
-            return failure;
-        }
+            { TlsFailure.IsCertificateRejection: true } => ReportRefusedCertificate(request, handshake, verifier, failure),
+            { TlsFailure: not null } or { ExitCode: CurlExitCode.RecvError } => ReportUnfinishedHandshake(request, failure),
+            _ => failure,
+        };
 
-        return tlsFailure.IsCertificateRejection ? ReportRefusedCertificate(request, handshake, verifier, failure) : failure;
+    // The TLS handshake failed for another reason, or the transport parameters in it were refused, the one exit 56 a handshake ends
+    // with: %{ssl_verify_result} is 1 even where the certificate was found good (measured, ADR-1895).
+    private static QuicHandshakeFailure ReportUnfinishedHandshake(QuicDialRequest request, QuicHandshakeFailure failure)
+    {
+        request.Target.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
+        return failure;
     }
 
     // A certificate the verifier refused, as curl 8.24.0 reports it over QUIC (ADR-1781): the error is always the closing "Failed to
@@ -539,6 +540,7 @@ public sealed class QuicDialer
         DefersCertificateStatusRejection = _options.RequireCertificateStatus,
         IgnoresUnrequestedOcspResponse = _matchesSchannelBuild,
         RefusesUndecodableOcspResponse = !_matchesSchannelBuild,
+        RecognisedExtensions = _matchesSchannelBuild ? RecognisedTlsExtensions.LibreSsl : RecognisedTlsExtensions.OpenSsl,
         TimeProvider = _timeProvider,
         ExtensionOrder = ClientHelloProfileMapping.WithStatusRequest(tls.ExtensionOrder, _options.RequireCertificateStatus),
     };

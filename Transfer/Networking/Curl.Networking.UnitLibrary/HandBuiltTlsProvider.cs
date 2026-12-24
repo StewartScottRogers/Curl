@@ -1200,6 +1200,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             ClientCertificateChooser = clientCertificate.Chooser,
             RequestOcspStatus = _options.RequireCertificateStatus,
+            MatchesOpenSslBuild = !_matchesSchannelBuild,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
@@ -1468,6 +1469,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // --cert-status: ask for a stapled OCSP response and judge it on this clock.
         internal bool RequestOcspStatus { get; init; }
 
+        // Treat an extension or a staple the server should not have sent as OpenSSL does (measured over TLS 1.3 only, ADR-1895).
+        internal bool MatchesOpenSslBuild { get; init; }
+
         // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
         internal int MinimumDhPrimeBits { get; init; }
 
@@ -1517,6 +1521,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
             DefersCertificateStatusRejection = RequestOcspStatus,
+            RefusesUndecodableOcspResponse = MatchesOpenSslBuild,
+            RecognisedExtensions = MatchesOpenSslBuild ? RecognisedTlsExtensions.OpenSsl : null,
             TimeProvider = TimeProvider,
             ResumptionSession = ResumptionSession,
             OfferEarlyData = OfferEarlyData,
