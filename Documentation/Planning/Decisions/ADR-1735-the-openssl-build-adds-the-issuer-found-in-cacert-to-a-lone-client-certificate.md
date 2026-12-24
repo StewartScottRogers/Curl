@@ -49,7 +49,7 @@ Blocks of other labels, a further `TRUSTED CERTIFICATE` and text between blocks 
 - `ClientCertificateIssuer` completes a lone certificate from the `--cacert` and `--capath` anchors and the default trust store
   before the handshake, over TCP and QUIC, and sets
   `TlsClientCertificate.IsChainRefused` when the issuer's key is below the level.
-- `PemClientCertificateChain` reads the file block by block, and `CertificateFramingError` names the first framing fault of the DER.
+- `PemClientCertificateChain` reads the file block by block, and `DerFramingError` names the first framing fault of the DER.
 - Neither applies to the Schannel build.
 
 ## Consequences

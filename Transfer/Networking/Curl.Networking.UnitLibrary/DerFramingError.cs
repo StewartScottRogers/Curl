@@ -1,10 +1,10 @@
 namespace Curl.Networking;
 
 /// <summary>
-/// Names OpenSSL's error for a certificate whose DER tags and lengths do not fit together, in the order OpenSSL meets
-/// them (measured with curl 8.24.0 on OpenSSL 4.1.1, ADR-1735). A fault in what a well-framed element means is not judged here.
+/// Names OpenSSL's error for a DER SEQUENCE, a certificate or a stapled OCSP response, whose tags and lengths do not fit together, in the
+/// order OpenSSL meets them (measured with curl 8.24.0 on OpenSSL 4.1.1, ADR-1735 and ADR-1895). A fault in what a well-framed element means is not judged here.
 /// </summary>
-internal static class CertificateFramingError
+internal static class DerFramingError
 {
     private const byte SequenceTag = 0x30;
 
@@ -16,12 +16,12 @@ internal static class CertificateFramingError
 
     private static ReadOnlySpan<byte> EndOfContents => [0, 0];
 
-    // Deeper than any certificate nests; bounds the recursion over a hostile file.
+    // Deeper than any certificate or OCSP response nests; bounds the recursion over a hostile file.
     private const int MaximumDepth = 32;
 
-    /// <summary>Checks the framing of the certificate at the start of some bytes.</summary>
+    /// <summary>Checks the framing of the SEQUENCE at the start of some bytes.</summary>
     /// <param name="contents">The bytes, not empty.</param>
-    /// <param name="length">How many of them the certificate takes, when there is no error.</param>
+    /// <param name="length">How many of them the SEQUENCE takes, when there is no error.</param>
     /// <returns>The OpenSSL error string, or <see langword="null" /> when every length fits.</returns>
     internal static string? Of(ReadOnlySpan<byte> contents, out int length)
     {

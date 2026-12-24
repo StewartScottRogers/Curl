@@ -301,11 +301,10 @@ public sealed class QuicClientConnectionStateTests
         };
         using QuicTestServer server = new() { EncodeTransportParameters = parameters => change(parameters).Encode() };
 
-        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.CouldntConnect);
+        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.RecvError);
 
-        Diagnostics.Act("failure message", client.Failure!.Message);
-        Diagnostics.Assert("message names the parameter", true, client.Failure.Message.Contains(parameter, StringComparison.Ordinal));
-        StringAssert.Contains(client.Failure!.Message, parameter);
+        Assert.AreEqual(string.Empty, client.Failure!.Message);
+        Assert.IsTrue(client.Failure.EndsWithFailedToConnect);
         client.Dispose();
     }
 
@@ -315,7 +314,7 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server transport parameters bytes", "01 05 (malformed)");
         using QuicTestServer server = new() { EncodeTransportParameters = _ => [0x01, 0x05] };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.CouldntConnect).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.RecvError).Dispose();
     }
 
     [TestMethod]
@@ -324,7 +323,7 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server version_information", "chosen version 2, available [2]");
         using QuicTestServer server = new() { EncodeTransportParameters = parameters => (parameters with { VersionInformation = new QuicVersionInformation(2, [2]) }).Encode() };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.VersionNegotiationError, CurlExitCode.CouldntConnect).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.VersionNegotiationError, CurlExitCode.RecvError).Dispose();
     }
 
     [TestMethod]
@@ -368,7 +367,7 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server transport parameters", "none (extension missing)");
         using QuicTestServer server = new() { EncodeTransportParameters = _ => null };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 109, CurlExitCode.SslConnectError).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 109, CurlExitCode.RecvError).Dispose();
     }
 
     [TestMethod]
@@ -377,22 +376,21 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server application protocol", "none");
         using QuicTestServer server = new() { ApplicationProtocol = null };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 120, CurlExitCode.SslConnectError).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 120, CurlExitCode.PeerFailedVerification).Dispose();
     }
 
     [TestMethod]
-    public void Receive_TlsAlertFromTheClient_ClosesWithItsCryptoErrorAndExit35()
+    public void Receive_TlsAlertFromTheClient_ClosesWithItsCryptoErrorAndExit60()
     {
         Diagnostics.Arrange("server application protocol", "h2 (client offered h3, h3-29)");
         using QuicTestServer server = new() { ApplicationProtocol = "h2" };
 
-        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + (int)TlsAlertDescription.IllegalParameter, CurlExitCode.SslConnectError);
+        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + (int)TlsAlertDescription.IllegalParameter, CurlExitCode.PeerFailedVerification);
 
         Diagnostics.Act("TLS failure alert / message", FormattableString.Invariant($"{client.Failure!.TlsFailure!.Alert} / {client.Failure.Message}"));
         Diagnostics.Assert("TLS alert", TlsAlertDescription.IllegalParameter, client.Failure.TlsFailure.Alert);
         Assert.AreEqual(TlsAlertDescription.IllegalParameter, client.Failure!.TlsFailure!.Alert);
-        Diagnostics.Assert("message names the alert", true, client.Failure.Message.Contains("IllegalParameter", StringComparison.Ordinal));
-        StringAssert.Contains(client.Failure.Message, "IllegalParameter");
+        Assert.AreEqual(string.Empty, client.Failure.Message);
         client.Dispose();
     }
 
