@@ -31,3 +31,4 @@ The helper part of fitness finding EXT-263 (review of 2026-12-23T0615), still re
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 7156a6aa c94f72a6 aa16e487.
