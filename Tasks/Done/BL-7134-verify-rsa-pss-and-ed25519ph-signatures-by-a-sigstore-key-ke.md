@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/ManagedKey.cs, Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/PublicKeySignature.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-24
 ---
 # BL-7134 — Verify RSA-PSS and Ed25519ph signatures by a --sigstore-key key
 
@@ -41,3 +41,4 @@ Found in BL-7122 (ADR-1772, "Still left out"). `ManagedKey` checks RSA keys with
 
 - 2026-12-22: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 61f85d6a 197d7b3b c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51662325923 passed

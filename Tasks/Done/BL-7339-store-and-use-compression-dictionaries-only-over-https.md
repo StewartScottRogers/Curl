@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/CompressionDictionary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7339 — Store and use compression dictionaries only over https
 
@@ -40,3 +40,4 @@ Surly's report of 2026-12-24 against v0.4.0-preview.31: `Documentation/Bug-Repor
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: fb1ad6dc 4610e781 342a5f31 24bacccb c271975f.
+- 2026-12-24: Doing -> Done. CI run 51662325923 passed

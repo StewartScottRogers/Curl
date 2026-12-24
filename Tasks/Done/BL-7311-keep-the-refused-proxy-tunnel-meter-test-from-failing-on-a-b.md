@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/Cgr242Tests.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7311 — Keep the refused proxy tunnel meter test from failing on a busy computer
 
@@ -37,3 +37,4 @@ the meter's one second passed and it drew again.
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 90b78d70 75fe0b75.
+- 2026-12-24: Doing -> Done. CI run 51662325923 passed

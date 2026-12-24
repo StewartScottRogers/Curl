@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/ServerCertificateVerificationTests.NameConstraints.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7294 — Find why two SMTP UTF-8 mailbox constraint tests fail in the .NET SDK container on Linux
 
@@ -47,3 +47,4 @@ Networking unit tests: 7,202 passed and none failed in that container, 7,239 pas
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 78c8fe67 f0bab5a6.
+- 2026-12-24: Doing -> Done. CI run 51662325923 passed

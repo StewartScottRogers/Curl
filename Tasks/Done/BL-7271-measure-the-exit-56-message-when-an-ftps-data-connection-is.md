@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7271 — Measure the exit 56 message when an FTPS data connection is dropped without close_notify
 
@@ -50,3 +50,4 @@ Measured 2026-12-24 with `Record-CurlExchange.ps1 -Ftp -FtpDataKeepOpen`, `-sS -
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 7a80f150.
+- 2026-12-24: Doing -> Done. CI run 51662325923 passed
