@@ -30,3 +30,4 @@ Found while working BL-7233; read in the code, not measured. `CoapBlockwiseTrans
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5f89d7d4 67b50437.
