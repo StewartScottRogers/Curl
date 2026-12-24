@@ -315,6 +315,12 @@ if not exist "%REPO_DIR%\.git" (
     goto :die
 )
 
+REM  List the messages from the linked repositories (Messages\README.md). This never stops the launch.
+REM  Delayed expansion is off for it, because it would swallow the "!" that makes git run its own shell.
+setlocal DisableDelayedExpansion
+if exist "%REPO_DIR%\Messages\messages.sh" "%GIT%" -C "%REPO_DIR%" -c "alias.messages=!sh Messages/messages.sh" messages check
+endlocal
+
 
 REM -----------------------------------------------------------------------------
 REM  [7/8]  Ensure a COMPATIBLE herdr server is running to host the pane
