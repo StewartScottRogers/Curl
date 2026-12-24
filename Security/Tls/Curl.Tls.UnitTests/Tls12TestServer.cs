@@ -69,6 +69,9 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
 
     public bool IssueTicket { get; init; }
 
+    /// <summary>Gets a value indicating whether the ticket <see cref="IssueTicket" /> promised is sent empty, as a server that gives none after all does (RFC 5077 section 3.3).</summary>
+    public bool TicketIsEmpty { get; init; }
+
     public bool SendRenegotiationInfo { get; init; } = true;
 
     public bool EchoExtendedMasterSecret { get; set; } = true;
@@ -392,7 +395,7 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
     {
         if (IssueTicket && Offered(TlsExtensionType.SessionTicket))
         {
-            byte[] ticket = RandomNumberGenerator.GetBytes(16);
+            byte[] ticket = TicketIsEmpty ? [] : RandomNumberGenerator.GetBytes(16);
             Sessions.AddTicket(ticket, new Tls12TestSession(MasterSecret, extendedMasterSecret));
             Add(flight, new Tls12NewSessionTicket(7200, ticket).Encode());
         }

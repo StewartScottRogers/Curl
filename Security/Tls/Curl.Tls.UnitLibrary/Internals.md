@@ -146,7 +146,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   `Curl.Cryptography`'s `DsaSignature`, ADR-0211), `renegotiation_info` (a server without it is refused), extended
   master secret, encrypt-then-MAC, ALPN, SNI, `status_request` with the CertificateStatus
   handed to the verifier with the chain, resumption by session ID and by ticket
-  (`Tls12Session`, `Tls12NewSessionTicket`), and an optional client certificate (an RSA
+  (`Tls12Session`, `Tls12NewSessionTicket`; an empty ticket is ignored, so the session ID still resumes), and an optional client certificate (an RSA
   key cannot yet sign TLS 1.0/1.1's CertificateVerify, so it sends an empty Certificate).
   A HelloRequest during a handshake is ignored; `CreateRenegotiation()` gives the handshake
   that renegotiates a completed one (`Tls12RenegotiatedHandshake`, ADR-1760). The TLS 1.2 codecs: `Tls12CertificateMessage`,

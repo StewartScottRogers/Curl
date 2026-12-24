@@ -893,7 +893,8 @@ public sealed class Tls12ClientHandshake
             return decoded.Alert;
         }
 
-        newTicket = decoded.Value;
+        // RFC 5077 section 3.3: an empty ticket means the server gives none, so OpenSSL ignores it.
+        newTicket = decoded.Value.Ticket.Length > 0 ? decoded.Value : null;
         state = State.WaitChangeCipherSpec;
         return null;
     }
