@@ -43,6 +43,23 @@ public sealed class FakeTimeProviderTests
     }
 
     [TestMethod]
+    public void TimerDisposedAsync_CompletesOnceATimerCreatedWithThatDueTimeIsDisposed()
+    {
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        TimeSpan second = TimeSpan.FromSeconds(1);
+        ITimer timer = time.CreateTimer(_ => { }, null, second, Timeout.InfiniteTimeSpan);
+        ITimer other = time.CreateTimer(_ => { }, null, TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
+
+        Task disposed = time.TimerDisposedAsync(second);
+        other.Dispose();
+        Assert.IsFalse(disposed.IsCompleted);
+        timer.Dispose();
+
+        Assert.IsTrue(disposed.IsCompleted);
+        Assert.IsTrue(time.TimerDisposedAsync(second).IsCompleted);
+    }
+
+    [TestMethod]
     public void TimerCreatedAsync_ForTheSecondTimer_CompletesOnlyOnceTwoAreCreated()
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);

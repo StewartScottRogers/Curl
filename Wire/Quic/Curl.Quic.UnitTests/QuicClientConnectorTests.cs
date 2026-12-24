@@ -42,6 +42,29 @@ public sealed class QuicClientConnectorTests
 
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    [DataRow(true, DisplayName = "the server answers")]
+    [DataRow(false, DisplayName = "the server is silent")]
+    public async Task RunHandshakeAsync_Progress_ReportsTheClientHelloSentAndWhetherTheServerAnswered(bool serverAnswers)
+    {
+        // An --http3 race starts TCP early on exactly this difference (BL-7280, ADR-1852).
+        ManualTimerTimeProvider clock = new();
+        using QuicTestServer server = new();
+        QuicTestChannel channel = new(serverAnswers ? server : null);
+        using QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client();
+        QuicConnectProgress progress = new();
+
+        Task<QuicHandshakeFailure?> run = new QuicClientConnector(clock) { Progress = progress }.RunHandshakeAsync(handshake, channel, TimeSpan.FromSeconds(1), TestContext.CancellationToken);
+        await progress.ClientHelloSent.WaitAsync(TestContext.CancellationToken);
+        clock.Advance(serverAnswers ? 0 : 1000);
+        await run;
+
+        Diagnostics.Assert("server answered", serverAnswers, progress.HasServerAnswered);
+        Assert.AreEqual(serverAnswers, progress.HasServerAnswered);
+        Assert.AreEqual(!serverAnswers, progress.IsAwaitingFirstAnswer);
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task RunHandshakeAsync_SilentPeerAndNoConnectTimeout_ClosesWithInternalErrorAndExit55After10Seconds()
     {
         Diagnostics.Arrange("peer", "silent, no connect timeout; clock advances 9999 ms then 1 ms");

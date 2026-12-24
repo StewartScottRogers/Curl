@@ -5,6 +5,7 @@
 - **Supersedes:** ADR-0017, for HTTP/3 (its HTTP/2 half is superseded by ADR-0141)
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-718.
+- Amended by [ADR-1852](ADR-1852-http3-starts-tcp-half-the-head-start-after-the-clienthello-when-the-server-is-silent.md) (2026-12-23, BL-7280): TCP starts at half the happy-eyeballs timeout when the server has sent nothing, as curl 8.24.0 does, and both attempts share one `--connect-timeout`.
 
 ## Context
 

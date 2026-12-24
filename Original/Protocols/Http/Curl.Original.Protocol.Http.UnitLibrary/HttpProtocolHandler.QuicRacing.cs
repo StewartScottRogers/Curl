@@ -10,60 +10,57 @@ public sealed partial class HttpProtocolHandler
     /// Connects over QUIC as an <see cref="Http3Session" />, which a pooling connector shares
     /// between the transfers to the origin, each on a request stream of its own (BL-735).
     /// </summary>
-    private ValueTask<ConnectResult> ConnectOverQuicAsync(HttpRequestPlan plan, ConnectTarget target, CancellationToken abandoned = default) =>
-        plan.Deadline.ConnectMultiplexedSessionAsync(connector, target, quic => new Http3Session(quic), abandoned);
+    private ValueTask<ConnectResult> ConnectOverQuicAsync(HttpRequestPlan plan, ConnectTarget target, CancellationToken abandoned = default, HttpTransferDeadline.FirstRaceAttempt? firstAttempt = null) =>
+        plan.Deadline.ConnectMultiplexedSessionAsync(connector, target, quic => new Http3Session(quic), abandoned, firstAttempt);
 
     /// <summary>
     /// Races QUIC against TCP for <c>--http3</c> as curl's ngtcp2 build does
     /// (<c>lib/cf-https-connect.c</c>, ADR-0144 section 4): the TCP connect starts when the QUIC
-    /// connect fails or once <see cref="HttpRequestOptions.HappyEyeballsTimeout" /> has passed on
-    /// the transfer's clock without it completing; the first to connect carries the transfer
-    /// and the other is cancelled, its connection disposed should it still complete; when both
-    /// fail the transfer fails with the QUIC attempt's exit code and the TCP attempt's message (measured with curl
-    /// 8.24.0, BL-7129, ADR-1781), listing the certificates the QUIC attempt refused (BL-7102), or through a proxy with both of the TCP <c>CONNECT</c>'s, as curl 8.22.0 does after a refused CONNECT-UDP (measured,
-    /// BL-942). A TCP attempt the connector refused before opening anything, as <c>--masque</c>'s does, leaves the QUIC attempt's
-    /// result as it is, which says why its tunnel failed (ADR-1813).
+    /// connect fails or <see cref="UntilTcpMayStartAsync" /> says so; the first to connect carries the transfer
+    /// and the other is cancelled, its connection disposed should it still complete; both share one
+    /// <c>--connect-timeout</c>. When both fail the transfer fails as <see cref="AfterQuicFailed" /> says.
     /// </summary>
     private async ValueTask<ConnectResult> RaceQuicAgainstTcpAsync(HttpRequestPlan plan, ConnectTarget target)
     {
+        QuicConnectProgress progress = new();
+        target = target with { QuicConnectProgress = progress };
         using CancellationTokenSource quicAbandoned = new();
         using CancellationTokenSource tcpAbandoned = new();
+        long started = plan.Deadline.Timestamp;
         Task<ConnectResult> quic = ConnectOverQuicAsync(plan, target, quicAbandoned.Token).AsTask();
-        await FirstAttemptOrHappyEyeballsTimeoutAsync(plan, quic, HeadStartOfFirstQuicAttempt(plan)).ConfigureAwait(false);
-        if (quic.IsCompleted && (await quic.ConfigureAwait(false)).Connection is not null)
+        await UntilTcpMayStartAsync(plan, quic, progress).ConfigureAwait(false);
+        bool quicEndedAlone = quic.IsCompleted;
+        if (quicEndedAlone && EndsTheRaceAlone(plan, target, await quic.ConfigureAwait(false)))
         {
             return quic.Result;
         }
 
-        Task<ConnectResult> tcp = plan.Deadline.ConnectAsync(connector, target, tcpAbandoned.Token).AsTask();
-        if (await Task.WhenAny(quic, tcp).ConfigureAwait(false) == tcp && (await tcp.ConfigureAwait(false)).Connection is not null)
-        {
-            await quicAbandoned.CancelAsync().ConfigureAwait(false);
-            _ = DisposeLosingAttemptAsync(quic);
-            return tcp.Result;
-        }
-
-        ConnectResult quicResult = await quic.ConfigureAwait(false);
-        if (quicResult.Connection is not null)
-        {
-            await tcpAbandoned.CancelAsync().ConfigureAwait(false);
-            _ = DisposeLosingAttemptAsync(tcp);
-            return quicResult;
-        }
-
-        return AfterQuicFailed(target, quicResult, await tcp.ConfigureAwait(false));
+        Task<ConnectResult> tcp = plan.Deadline.ConnectAsync(connector, target, tcpAbandoned.Token, new(quic, started)).AsTask();
+        return await FirstConnectionAsync(
+            quic,
+            quicAbandoned,
+            tcp,
+            tcpAbandoned,
+            (quicResult, tcpResult, tcpFailedFirst) => AfterQuicFailed(target, quicResult, tcpResult, quicFailedFirst: !quicEndedAlone && !tcpFailedFirst)).ConfigureAwait(false);
     }
 
-    // What the race gives once its QUIC attempt has failed: TCP's connection, or the failure of both attempts.
-    private static ConnectResult AfterQuicFailed(ConnectTarget target, ConnectResult quicResult, ConnectResult tcpResult)
+    /// <summary>
+    /// What <c>--http3</c> gives when both attempts failed: the QUIC attempt's exit code, with the message of the attempt
+    /// that failed first while both were running, or TCP's when QUIC had failed before TCP started (measured with curl
+    /// 8.24.0, BL-7129, ADR-1781, BL-7280, ADR-1852), listing the certificates the QUIC attempt refused (BL-7102); through
+    /// a proxy, both of the TCP <c>CONNECT</c>'s, as curl 8.22.0 does after a refused CONNECT-UDP (measured, BL-942). A TCP
+    /// attempt the connector refused before opening anything, as <c>--masque</c>'s does, leaves the QUIC attempt's
+    /// result as it is, which says why its tunnel failed (ADR-1813).
+    /// </summary>
+    private static ConnectResult AfterQuicFailed(ConnectTarget target, ConnectResult quicResult, ConnectResult tcpResult, bool quicFailedFirst)
     {
         if (tcpResult.IsRefusedBeforeOpening)
         {
             return quicResult;
         }
 
-        return tcpResult.Connection is null && target.Proxy is null
-            ? ConnectResult.Failed(quicResult.ExitCode, tcpResult.ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
+        return target.Proxy is null
+            ? ConnectResult.Failed(quicResult.ExitCode, (quicFailedFirst ? quicResult : tcpResult).ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
                 .WithPeerCertificates(quicResult.PeerCertificates.Count > 0 ? quicResult.PeerCertificates : tcpResult.PeerCertificates)
             : tcpResult;
     }
@@ -84,31 +81,88 @@ public sealed partial class HttpProtocolHandler
         target = target with { TcpFirstAttemptVersion = plan.Options.TcpFirstAttemptVersion };
         using CancellationTokenSource quicAbandoned = new();
         using CancellationTokenSource tcpAbandoned = new();
+        long started = plan.Deadline.Timestamp;
         Task<ConnectResult> tcp = plan.Deadline.ConnectAsync(connector, target, tcpAbandoned.Token).AsTask();
-        await FirstAttemptOrHappyEyeballsTimeoutAsync(plan, tcp, plan.Options.HappyEyeballsTimeout).ConfigureAwait(false);
-        if (tcp.IsCompleted && (await tcp.ConfigureAwait(false)).Connection is not null)
+        await FirstAttemptOrHappyEyeballsTimeoutAsync(plan, tcp).ConfigureAwait(false);
+        if (tcp.IsCompleted && EndsTheRaceAlone(plan, target, await tcp.ConfigureAwait(false)))
         {
             return tcp.Result;
         }
 
-        Task<ConnectResult> quic = ConnectOverQuicAsync(plan, target, quicAbandoned.Token).AsTask();
-        if (await Task.WhenAny(tcp, quic).ConfigureAwait(false) == quic && (await quic.ConfigureAwait(false)).Connection is not null)
+        Task<ConnectResult> quic = ConnectOverQuicAsync(plan, target, quicAbandoned.Token, new(tcp, started)).AsTask();
+        return await FirstConnectionAsync(
+            tcp,
+            tcpAbandoned,
+            quic,
+            quicAbandoned,
+            static (tcpResult, quicResult, _) => tcpResult.IsRefusedBeforeOpening ? quicResult : tcpResult).ConfigureAwait(false);
+    }
+
+    // True when the first attempt's end leaves nothing for the second: it connected, or it used up --connect-timeout or -m.
+    // curl 8.24.0 then opens nothing more and, for --connect-timeout, says so (measured, BL-7280).
+    private static bool EndsTheRaceAlone(HttpRequestPlan plan, ConnectTarget target, ConnectResult firstResult)
+    {
+        bool isTimedOut = firstResult.ExitCode == CurlExitCode.OperationTimedOut;
+        if (isTimedOut && !plan.Deadline.Token.IsCancellationRequested)
         {
-            await tcpAbandoned.CancelAsync().ConfigureAwait(false);
-            _ = DisposeLosingAttemptAsync(tcp);
-            return quic.Result;
+            target.Events.ReportInfo("Connection time-out");
         }
 
-        ConnectResult tcpResult = await tcp.ConfigureAwait(false);
-        if (tcpResult.Connection is not null)
+        return isTimedOut || firstResult.Connection is not null;
+    }
+
+    /// <summary>
+    /// Waits for the first of two attempts to connect, cancels the other and disposes the connection it may still open. When
+    /// both fail, gives what <paramref name="bothFailed" /> makes of the first attempt's failure, the second's and whether the
+    /// second failed first; two that fail together count as the first attempt failing first. A cancelled transfer leaves neither attempt running.
+    /// </summary>
+    private static async ValueTask<ConnectResult> FirstConnectionAsync(
+        Task<ConnectResult> first,
+        CancellationTokenSource firstAbandoned,
+        Task<ConnectResult> second,
+        CancellationTokenSource secondAbandoned,
+        Func<ConnectResult, ConnectResult, bool, ConnectResult> bothFailed)
+    {
+        Task<ConnectResult> decided = DecideTheRaceAsync(first, firstAbandoned, second, secondAbandoned, bothFailed);
+        await ((Task)decided).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!decided.IsCompletedSuccessfully)
         {
-            await quicAbandoned.CancelAsync().ConfigureAwait(false);
-            _ = DisposeLosingAttemptAsync(quic);
-            return tcpResult;
+            await AbandonAsync(first, firstAbandoned).ConfigureAwait(false);
+            await AbandonAsync(second, secondAbandoned).ConfigureAwait(false);
         }
 
-        ConnectResult quicResult = await quic.ConfigureAwait(false);
-        return quicResult.Connection is not null || tcpResult.IsRefusedBeforeOpening ? quicResult : tcpResult;
+        return await decided.ConfigureAwait(false);
+    }
+
+    private static async Task<ConnectResult> DecideTheRaceAsync(
+        Task<ConnectResult> first,
+        CancellationTokenSource firstAbandoned,
+        Task<ConnectResult> second,
+        CancellationTokenSource secondAbandoned,
+        Func<ConnectResult, ConnectResult, bool, ConnectResult> bothFailed)
+    {
+        bool secondEndedFirst = await Task.WhenAny(first, second).ConfigureAwait(false) == second;
+        if (secondEndedFirst && (await second.ConfigureAwait(false)).Connection is not null)
+        {
+            await AbandonAsync(first, firstAbandoned).ConfigureAwait(false);
+            return second.Result;
+        }
+
+        ConnectResult firstResult = await first.ConfigureAwait(false);
+        if (firstResult.Connection is not null)
+        {
+            await AbandonAsync(second, secondAbandoned).ConfigureAwait(false);
+            return firstResult;
+        }
+
+        ConnectResult secondResult = await second.ConfigureAwait(false);
+        return secondResult.Connection is not null ? secondResult : bothFailed(firstResult, secondResult, secondEndedFirst);
+    }
+
+    private static async Task AbandonAsync(Task<ConnectResult> attempt, CancellationTokenSource abandoned)
+    {
+        await abandoned.CancelAsync().ConfigureAwait(false);
+        _ = DisposeLosingAttemptAsync(attempt);
     }
 
     /// <summary>
@@ -121,13 +175,33 @@ public sealed partial class HttpProtocolHandler
             : plan.Options.HappyEyeballsTimeout;
 
     /// <summary>
+    /// Waits until the QUIC attempt completes or TCP may start beside it: half the happy-eyeballs timeout after QUIC sent
+    /// its ClientHello when the server has answered nothing (curl's soft timeout, measured with 8.24.0, BL-7280, ADR-1852),
+    /// and the whole head start (<see cref="HeadStartOfFirstQuicAttempt" />) otherwise.
+    /// </summary>
+    private async Task UntilTcpMayStartAsync(HttpRequestPlan plan, Task quic, QuicConnectProgress progress)
+    {
+        using CancellationTokenSource waited = new();
+        Task headStart = Task.Delay(HeadStartOfFirstQuicAttempt(plan), plan.Context.TimeProvider, waited.Token);
+        await Task.WhenAny(quic, headStart, progress.ClientHelloSent).ConfigureAwait(false);
+        Task noAnswer = Task.Delay(plan.Options.HappyEyeballsTimeout / 2, plan.Context.TimeProvider, waited.Token);
+        await Task.WhenAny(quic, headStart, noAnswer).ConfigureAwait(false);
+        if (progress.HasServerAnswered)
+        {
+            await Task.WhenAny(quic, headStart).ConfigureAwait(false);
+        }
+
+        await waited.CancelAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Waits until the first attempt of a race, <paramref name="first" />, completes or the
     /// happy-eyeballs timeout passes on the transfer's clock, whichever comes first.
     /// </summary>
-    private static async Task FirstAttemptOrHappyEyeballsTimeoutAsync(HttpRequestPlan plan, Task first, TimeSpan headStart)
+    private static async Task FirstAttemptOrHappyEyeballsTimeoutAsync(HttpRequestPlan plan, Task first)
     {
         using CancellationTokenSource firstCompleted = new();
-        Task timeout = Task.Delay(headStart, plan.Context.TimeProvider, firstCompleted.Token);
+        Task timeout = Task.Delay(plan.Options.HappyEyeballsTimeout, plan.Context.TimeProvider, firstCompleted.Token);
         await Task.WhenAny(first, timeout).ConfigureAwait(false);
         await firstCompleted.CancelAsync().ConfigureAwait(false);
     }
