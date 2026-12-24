@@ -38,3 +38,4 @@ shorter than Curl's start (BL-7119). See `QuicDialer.TimedOut`, ADR-1457 and ADR
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: cda45441 c271975f.
