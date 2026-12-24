@@ -44,7 +44,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-289's acceptance check holds on the platforms it names.
+- [x] EXT-289's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -58,6 +58,8 @@ The finding, verbatim:
 - Tests: HttpCache 247, Engine 3639, Extended conformance 1751, Composition 90, Console 3927, Networking 6597, all passed. Gates: 0 failing members in HttpCache, Protocol.Abstractions and Engine.
 - `touches` was wider than filed: also `HttpRequestOptions`, `HttpRequestOptionsMapping` and `CookieEngine`.
 - 2026-12-23, lane 6: the three steps have not been run with a built Windows curl.exe; that waits for a decision on lanes running the built binary. A throwaway mock server for them is `handoff/web.cs` on branch `lane-work/lane-6` (`web <port> <log> h1 <user file>`; the user file holds ALICE, then BOB).
+
+- 2026-12-23, lane 1: run on Windows with the curl built from 666875248c, against `web.cs` (from `lane-work/lane-6`) on 127.0.0.1:18640, `curl` being `dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj --`. `-s --cache-dir cc -c jar1 /login /me` printed `ck=sid=ALICE`; `-s --cache-dir cc /me` printed `ck=` and reached the server; after the user file changed to BOB, `-s --cache-dir cc -c jar2 /login /me` printed `ck=sid=BOB`; every run exit 0. With lane 6's Linux run above, the check holds on both platforms named.
 
 ## Log
 
