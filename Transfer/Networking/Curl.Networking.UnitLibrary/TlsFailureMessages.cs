@@ -1322,6 +1322,10 @@ internal static class TlsFailureMessages
     /// </summary>
     public const string OpenSslPkcs12ClientKeyTooSmall = $"could not load PKCS12 client certificate, OpenSSL error {OpenSslClientKeyTooSmall}";
 
+    /// <summary>The OpenSSL build's message for a <c>--cert-type P12</c> file that holds no certificate of its private key (BL-7257, measured with curl 8.24.0).</summary>
+    public const string OpenSslPkcs12ClientCertificateMissing =
+        "could not load PKCS12 client certificate, OpenSSL error error:0A0C0102:SSL routines::passed a null parameter";
+
     /// <summary>
     /// The OpenSSL build's message for exit 43: <c>--cert-type</c> names no type it knows.
     /// </summary>
