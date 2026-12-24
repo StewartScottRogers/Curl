@@ -34,3 +34,4 @@ Measure curl 8.24.0 again first (`DarkFactory/SessionLanes/Get-ReferenceCurl.ps1
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: cde12ae8 76295156 c271975f efc6e1b7.
