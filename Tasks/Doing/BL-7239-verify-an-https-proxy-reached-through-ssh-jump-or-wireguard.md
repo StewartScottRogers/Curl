@@ -35,7 +35,7 @@ So `-k`, meant for the origin, turns off the proxy's certificate check. The conn
 
 ## Notes
 
-- Fixed in 41afc2c3b3 (ADR-1827). Cause: the connector handed an `https://` proxy the origin's TLS provider. `ForwardProxyAwareTlsProvider` now gives it the one built from the `--proxy-*` options; `--named-pipe` and `--vsock` use it too.
+- Fixed in dec54ed772 (ADR-1827). Cause: the connector handed an `https://` proxy the origin's TLS provider. `ForwardProxyAwareTlsProvider` now gives it the one built from the `--proxy-*` options; `--named-pipe` and `--vsock` use it too.
 - Measured, preview.30 -> now, the same for `--ssh-jump` and `--wireguard`: `--proxy-cacert ca.pem` exit 60 -> 200; `-k` 200 -> exit 60; `--proxy-insecure` exit 60 -> 200. Each now equals the run without a tunnel.
 - End to end on Windows, against loopback servers, an SSH server and a WireGuard peer built from the test code, rerun after the rebase. Not run on Linux.
 - Gates: every member this task changed is at 100% line and branch coverage, complexity at most 10, CRAP at most 30. Measured in the Curl.Console, Curl.Engine, Curl.Networking, NamedPipe and VirtualMachineSocket libraries.

@@ -28,7 +28,7 @@ Found in BL-7160, which sends passive FTP data through the tunnel. Measured on 2
 
 ## Notes
 
-- Fixed in bb20edb3d5 (ADR-1829). Under a tunnel the FTP listener refuses before it listens, so no `EPRT` or `PORT` is sent.
+- Fixed in 10d05636be (ADR-1829). Under a tunnel the FTP listener refuses before it listens, so no `EPRT` or `PORT` is sent.
 - Measured: `--ssh-jump` and `--wireguard` with `-P 127.0.0.1` end with exit 30 and `--ssh-jump cannot be used with --ftp-port (-P): the server would have to connect back outside the tunnel` (or `--wireguard`); the server log stops at `PWD`. preview.30 sent `EPRT |1|127.0.0.1|51691|`. Passive mode still works under both.
 - End to end on Windows, against loopback servers, an SSH server and a WireGuard peer built from the test code, rerun after the rebase. Not run on Linux.
 - Gates: every member this task changed is at 100% line and branch coverage, complexity at most 10, CRAP at most 30. Measured in Curl.Api, Curl.Console, Curl.Engine, Extension.Abstractions, SshJump, WireGuard, Ftp and Protocol.Abstractions (there the script also lists two members in files this task did not touch).

@@ -34,7 +34,7 @@ Only read, not measured: `--dane` with `--wireguard` takes the same path; `--dns
 
 ## Notes
 
-- Fixed in 89b6f64b11 (ADR-1828). Cause: `--dane` built its own dialers. The host now lends the checks the group's tunnel, and a lookup the tunnel cannot carry fails the transfer with exit 60.
+- Fixed in fbf8d2cdbc and 32e2dab702 (ADR-1828). Cause: `--dane` built its own dialers. The host now lends the checks the group's tunnel, and a lookup the tunnel cannot carry fails the transfer with exit 60.
 - `--ssh-jump`: preview.30 asked the resolver by UDP directly; now the query arrives through the jump host over TCP, and SERVFAIL ends with exit 60. `--wireguard`: the query reaches the resolver from the peer, over UDP, and SERVFAIL ends with exit 60; `--dane 1.1.1.1 https://ripe.net/` succeeds through the peer.
 - A `--doh-url` or `--dns-over-tls` server asked only for the jump host's own name is judged before the tunnel is open, so with `--dane` that lookup is refused (exit 6) and nothing is sent.
 - `--dns-over-tls`, `--dns-over-quic`, `--odoh-proxy` and `--doh-url`: with `--wireguard` exit 2 naming both options, as before; with `--ssh-jump` still unused, which the options' help now says.
