@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OAuth2, Hosts/Curl/Curl.Console]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7340 — Write the --oauth2-pkce sign-in address where --stderr points
 
@@ -40,3 +40,4 @@ Surly's report of 2026-12-24 against v0.4.0-preview.31: `Documentation/Bug-Repor
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 9248b67a e9604a92 342a5f31 24bacccb c271975f.
+- 2026-12-24: Doing -> Done. CI run 51673043483 passed
