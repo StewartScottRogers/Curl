@@ -41,7 +41,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-291's acceptance check holds on the platforms it names.
+- [x] EXT-291's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -55,6 +55,8 @@ The finding, verbatim:
 - Tests: WebSocketExtendedConnect 111, Extended conformance 1751, Composition 90, Console 3927, all passed. Gates: 0 failing members.
 - Ordinary `ws://` sends no `Cookie` for `-b`, and that is right: the verified curl 8.24.0 from `Get-ReferenceCurl.ps1` sends none for `-b c=d` and sends the one `-H 'Cookie: c=d'` gives. No task filed. It was first measured with the recorder's default curl, 8.22.0, with the same result. No other result in BL-7164 to BL-7166 came from a reference curl.
 - 2026-12-23, lane 6: the repro commands have not been run with a built Windows curl.exe; that waits for a decision on lanes running the built binary. A throwaway mock server is `handoff/web.cs` on branch `lane-work/lane-6` (`web <port> <log> h2`); its log lists the request fields.
+
+- 2026-12-23, lane 1: run on Windows with the built curl (`dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj --`, commit 4e9692fbf4) against `web.cs` (from `lane-work/lane-6`) as `h2`. `-sS --ws-extended-connect h2 -u u:p -H 'X-A: b' -b c=d -A ag -d x ws://127.0.0.1:18661/ok` printed `hi`, exit 0, and the server log showed `Authorization: Basic dTpw`, `x-a: b`, `Cookie: c=d` and `User-Agent: ag`. With `-x http://127.0.0.1:1 -d x` and again with `ALL_PROXY=http://127.0.0.1:1` it failed with exit 7 and the server logged no request. With the Linux run above, the check holds on both.
 
 ## Log
 
