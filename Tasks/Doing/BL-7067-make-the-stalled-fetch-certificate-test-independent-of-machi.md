@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitTests]
+touches: [Transfer/Networking/Curl.Networking.UnitTests/IntermediateOnlyProxyCacertTests.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/S3/S3ReferenceEndpointTests.cs]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,13 +22,17 @@ During BL-6978 it took 31 s against its 20 s limit on a busy machine, then passe
 
 ## Acceptance criteria
 
-- [ ] The test asserts on injected time, still fails if the budget is ignored, and has no wall-clock limit.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The test asserts on injected time, still fails if the budget is ignored, and has no wall-clock limit.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22 (from BL-6979): `ServeAsync_CurlClosingBeforeTheRequestEnds_Throws` uses a real `-m 1` and also failed once under load. Treat it the same way.
+- 2026-12-24, session lane 4. The test failed once more on a busy computer that day. It and `ForHandshake_StalledFetch_DoesNotOutlastTheConnectLimit`, written the same way, now run on `ManualTimeProvider`: the fetch moves the clock to one millisecond before its limit and then to the limit, and the test asserts it was cancelled at the second and not at the first.
+- Shown, and not committed: with the fetch stalled 25 s of real time both pass; with the budget and the connect limit left out of the fetch's token both fail. The old test passed or failed by the clock alone: exit 60 also came from a fetch that was never cancelled.
+- The S3 test of the note above needed no curl and no clock: it now hands the endpoint a connection that ends inside the request, and is named `ServeAsync_ClientClosingBeforeTheRequestEnds_Throws`.
+- No library changed, so no gate did.
 
 ## Log
 
