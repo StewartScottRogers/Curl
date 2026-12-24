@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSystemPolicy.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSecurityLevel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsSessionVerificationKey.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7301 — Hold TLS to the system openssl.cnf policy in the OpenSSL build
 
@@ -60,3 +60,4 @@ and `.include` work; an unknown command, group or suite is passed over and the r
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 316697d0 73f282f6 1179f320 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51569928160 passed

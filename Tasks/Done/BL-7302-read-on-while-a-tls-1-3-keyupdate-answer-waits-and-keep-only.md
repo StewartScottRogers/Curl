@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientStream.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13RecordLayer.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7302 — Read on while a TLS 1.3 KeyUpdate answer waits and keep only the newest tickets
 
@@ -46,3 +46,4 @@ write, which RFC 8446 section 4.6.3 allows ("prior to sending its next Applicati
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 2d610360 23cd4552 8bbb6467 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51569928160 passed

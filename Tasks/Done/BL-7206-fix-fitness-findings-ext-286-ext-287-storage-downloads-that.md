@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Http/S3HttpClientConnection.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Http/GcsHttpClientConnection.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Http/AzureStorageHttpClientConnection.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7206 — Fix fitness findings EXT-286, EXT-287: storage downloads that ignore -R and --compressed, and uploads closed early that exit 2
 
@@ -51,7 +51,7 @@ The findings, verbatim:
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -68,3 +68,4 @@ The findings, verbatim:
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: a7d915f7 9967b9b6 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51569928160 passed
