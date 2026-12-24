@@ -27,6 +27,7 @@ Seen on Windows, 2026-12-24, `--http3 -sSv -k -m 1` with UDP and TCP silent: cur
 
 ## Notes
 
+- Correction: the first push (b7f86b62fa) replaced the race's error with the written timeout line for every exit 28 race. Affected: `--http3` with `--connect-timeout` against a server silent on UDP and TCP (`curl -sS -k --http3 --connect-timeout 0.3 https://127.0.0.1:PORT/`, and the same for `localhost`), whose `curl: (28)` line read `Connection timed out after N milliseconds` instead of curl 8.24.0's `ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT`; by the same condition, any exit 28 race whose error was not the timeout line. Exit code and `-v` lines were unaffected. Now only an error that is itself a timeout line is replaced; `ExecuteAsync_Http3RaceEndedByQuicsExpiry_KeepsThatErrorThoughATimedOutLineWasWritten` fails on b7f86b62fa and passes now. Built Curl compared with 8.24.0 on Windows again: both-silent `--connect-timeout` errors and the single `-m` line match.
 - Cause: each attempt -m ended reported its own line, the connector's own or the deadline's. Fix: the race's events (`InfoLineStoppingTransferEvents`, once-only prefix) pass the first one on, and the race's error is that line. Built curl on Windows writes one line, as curl 8.24.0 does.
 - Gates: no changed member fails (the libraries' other failing members were already there).
 

@@ -65,4 +65,42 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
         Assert.AreNotEqual(TimedOutLine, result.ErrorMessage);
     }
+
+    [TestMethod]
+    [Timeout(RaceHangLimitMilliseconds, CooperativeCancellation = true)]
+    public async Task ExecuteAsync_Http3RaceEndedByQuicsExpiry_KeepsThatErrorThoughATimedOutLineWasWritten()
+    {
+        const string Expiry = "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT";
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        RacingConnector connector = new();
+
+        Task<TransferResult> transfer = RaceHandler(connector).ExecuteAsync(RaceContext(time)).AsTask();
+        await StartTcpAfterTheTimeoutAsync(connector, time);
+        connector.QuicTarget!.Events.ReportInfo(TimedOutLine);
+        connector.QuicResult.SetResult(MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, Expiry));
+        connector.TcpResult.SetResult(ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, "refused"));
+        TransferResult result = await transfer.WaitAsync(TestContext.CancellationToken);
+
+        WriteResult(result);
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(Expiry, result.ErrorMessage);
+    }
+
+    [TestMethod]
+    [Timeout(RaceHangLimitMilliseconds, CooperativeCancellation = true)]
+    public async Task ExecuteAsync_Http3RaceWonAfterATimedOutLineWasWritten_Succeeds()
+    {
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        RacingConnector connector = new();
+
+        Task<TransferResult> transfer = RaceHandler(connector).ExecuteAsync(RaceContext(time)).AsTask();
+        await StartTcpAfterTheTimeoutAsync(connector, time);
+        connector.QuicTarget!.Events.ReportInfo(TimedOutLine);
+        connector.TcpResult.SetResult(ConnectResult.Connected(Connection("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", 65536)));
+        connector.QuicResult.SetResult(MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, TimedOutLine));
+        TransferResult result = await transfer.WaitAsync(TestContext.CancellationToken);
+
+        WriteResult(result);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+    }
 }

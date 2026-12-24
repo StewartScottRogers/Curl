@@ -108,7 +108,7 @@ public sealed partial class HttpProtocolHandler
     private const string TimedOutLinePrefix = "Connection timed out after ";
 
     private static ConnectResult NamingTheWrittenTimeout(InfoLineStoppingTransferEvents events, ConnectResult raced) =>
-        events.WrittenOnceLine is { } line && raced.ExitCode == CurlExitCode.OperationTimedOut
+        events.WrittenOnceLine is { } line && raced.ErrorMessage?.StartsWith(TimedOutLinePrefix, StringComparison.Ordinal) == true
             ? raced.WithErrorMessage(line)
             : raced;
 
