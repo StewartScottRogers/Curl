@@ -75,8 +75,9 @@ public sealed partial class TcpConnector
         var cacheKey = DnsCacheKey(host, port);
         if ((_dnsCache.Find(cacheKey) ?? _dnsCache.Find(DnsCacheKey(AnyHost, port))) is { } cached)
         {
-            ReportCachedHttpsRecord(host, port, cacheKey, target);
-            var fromCache = AnswerFromCache(host, cached, target.Events, failureEvents);
+            var reported = ReportingCacheAnswers(target);
+            ReportCachedHttpsRecord(host, port, cacheKey, reported);
+            var fromCache = AnswerFromCache(host, cached, reported.Events, failureEvents);
             LogResolution(log, host, port, fromCache, fromCache: true, resolveStarted);
             return (new DnsResolution(fromCache, DnsLookupFailure.None), true);
         }
@@ -229,6 +230,10 @@ public sealed partial class TcpConnector
         ReportResolved(cached, events);
         return dialable;
     }
+
+    // The second attempt of an --http3 race writes no DNS cache lines: curl 8.24.0 resolves once for both (BL-7300).
+    private static ConnectTarget ReportingCacheAnswers(ConnectTarget target) =>
+        target.RaceStarted is null ? target : target with { Events = NoTransferEvents.Instance };
 
     // curl 8.21.0 answers localhost and every name under .localhost itself, with ::1 and 127.0.0.1,
     // each also with one trailing dot: with --doh-url, http://localhost.:21802/ sends no DoH query
