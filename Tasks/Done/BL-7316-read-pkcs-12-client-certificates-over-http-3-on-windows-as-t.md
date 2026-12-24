@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Pkcs12LegacyEncryption.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7316 — Read PKCS#12 client certificates over HTTP/3 on Windows as the LibreSSL curl does
 
@@ -43,3 +43,4 @@ Measured by session lane 4 on 2026-12-24 beside BL-7305 (ADR-1893) with the offi
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 7db98a9f ebf760cb c271975f.
+- 2026-12-24: Doing -> Done. CI run 51674165033 passed
