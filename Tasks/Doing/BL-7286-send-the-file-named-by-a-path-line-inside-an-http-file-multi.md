@@ -22,12 +22,16 @@ Left from fitness finding EXT-257 (review of 2026-12-23T0615) when BL-7211 re-ch
 
 ## Acceptance criteria
 
-- [ ] The request above sends the file's bytes in the part, or exits non-zero and sends nothing.
-- [ ] An ADR, or an amendment to ADR-1776, states which `<` lines are read.
-- [ ] A focused platform-neutral unit test pins it.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] The request above sends the file's bytes in the part, or exits non-zero and sends nothing.
+- [x] An ADR, or an amendment to ADR-1776, states which `<` lines are read.
+- [x] A focused platform-neutral unit test pins it.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Done in the `fix(http-file): BL-7286` commit, ADR-1883. Cause: only a whole-body `< path` was read. In a `multipart/*` body
+each `<` and `<@` line now sends its file, bytes exact (surrogate escapes carry non-UTF-8 ones). Pinned by
+`FitnessExt257MultipartTests` (the multipart cases failed before the fix). Not re-run against a server with the built curl.
 
 ## Log
 
