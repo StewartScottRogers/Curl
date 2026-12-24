@@ -68,7 +68,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   handshake takes a CompressedCertificate in place of the Certificate; anything that does
   not decompress is `bad_certificate`.
 - `ClientHelloProfile` (BL-787): ADR-0140's three measured hellos as data -
-  `Schannel`, `OpenSsl` (OpenSSL 3.5.5) and `LibreSsl` (curl.se's LibreSSL 4.2.1 build, with the signature algorithms of curl 8.24.0's HTTP/3 hello, BL-7260):
+  `Schannel`, `OpenSsl` (OpenSSL 3.5.5) and `LibreSsl` (curl.se's LibreSSL 4.2.1 build, with the signature algorithms, groups and key shares of curl 8.24.0's HTTP/3 hello, BL-7260, BL-7322):
   record version, suites, extension order and each extension's list. `Build(host, random,
   sessionId, keyShares)` returns the build's ClientHello byte for byte; `EncodeRecord`
   wraps it in the record header. Options change the lists with `with`, never the order.

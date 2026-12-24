@@ -550,11 +550,20 @@ public sealed class QuicDialer
     private static QuicHandshakeFailure RefusedCipherSetting(string message) =>
         new(CurlExitCode.SslCipher, message) { EndsWithFailedToConnect = true };
 
-    // --curves as the OpenSSL API both QUIC builds run on reads it (BL-6572, STD-385): the same
-    // reading the TCP path gives it, over the groups and key shares the QUIC hello offers; without
-    // --curves the hello's own stay. QUIC always offers TLS 1.3, so the TLS 1.3 failures apply.
-    // The lists of the system's openssl.cnf stand where no option does; --sigalgs reaches no QUIC handshake (ADR-1879).
-    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurves(Tls13ClientSettings profile)
+    // --curves over the groups and key shares the QUIC hello offers, read as the build's TLS library reads it:
+    // LibreSSL in the Windows build (ADR-1923), OpenSSL elsewhere.
+    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurves(Tls13ClientSettings profile) =>
+        _matchesSchannelBuild && _options.Curves is { } curves ? ApplyCurvesAsLibreSsl(profile, curves) : ApplyCurvesAsOpenSsl(profile);
+
+    private static (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurvesAsLibreSsl(Tls13ClientSettings profile, string curves) =>
+        LibreSslGroupList.Parse(curves) is { } offered
+            ? (profile with { SupportedGroups = offered.Groups, KeyShareGroups = offered.KeyShares }, null)
+            : (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.CurvesListRefused(curves)));
+
+    // The same reading the TCP path gives it (BL-6572, STD-385); without --curves the hello's own stay. QUIC always offers
+    // TLS 1.3, so the TLS 1.3 failures apply. The lists of the system's openssl.cnf stand where no option does; --sigalgs
+    // reaches no QUIC handshake (ADR-1879).
+    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurvesAsOpenSsl(Tls13ClientSettings profile)
     {
         if (_options.Curves is null && _options.SystemPolicy.KeepsDefaultGroupsAndSignatureAlgorithms)
         {

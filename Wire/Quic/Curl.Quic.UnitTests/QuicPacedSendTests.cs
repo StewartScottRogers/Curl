@@ -136,7 +136,7 @@ public sealed class QuicPacedSendTests
         {
             ConfigureTransportParameters = parameters => GenerousServerLimits(parameters) with { InitialMaxStreamDataBidiRemote = 1 << 20 },
         });
-        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = GenerousServerLimits(QuicTransportParameters.CurlClientDefaults) }, clock: clock);
+        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = GenerousServerLimits(QuicTransportParameters.CurlClientDefaults) }, clock: clock);
         Assert.IsNull(await new QuicClientConnector(clock).RunHandshakeAsync(handshake, channel, null, TestContext.CancellationToken));
         return (new QuicConnection(handshake, channel, clock), channel);
     }

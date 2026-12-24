@@ -584,7 +584,7 @@ public sealed class QuicConnectionTests
         QuicTestServer server = new() { ConfigureTransportParameters = GenerousServerLimits };
         QuicTestLiveChannel channel = new(server);
         QuicTestPathCheckingChannel pathChecking = new(channel);
-        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = SmallClientLimits }, clock: clock);
+        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits }, clock: clock);
         Assert.IsNull(await new QuicClientConnector(clock).RunHandshakeAsync(handshake, pathChecking, null, TestContext.CancellationToken));
         long connected = clock.GetTimestamp();
 
@@ -603,7 +603,7 @@ public sealed class QuicConnectionTests
         ManualTimerTimeProvider clock = new();
         QuicTestServer server = new() { ConfigureTransportParameters = serverLimits ?? GenerousServerLimits };
         QuicTestLiveChannel channel = new(server);
-        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = SmallClientLimits }, clock: clock);
+        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits }, clock: clock);
         object? handshakeFailure;
         using (Diagnostics.Phase("handshake"))
         {
