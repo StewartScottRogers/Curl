@@ -41,7 +41,7 @@ public sealed partial class HttpProtocolHandler
             quicAbandoned,
             tcp,
             tcpAbandoned,
-            (quicResult, tcpResult, tcpFailedFirst) => AfterQuicFailed(target, quicResult, tcpResult, quicFailedFirst: !quicEndedAlone && !tcpFailedFirst)).ConfigureAwait(false);
+            (quicResult, tcpResult, tcpFailedFirst) => AfterQuicFailed(target, quicResult, tcpResult, quicEndedAlone, tcpFailedFirst)).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ public sealed partial class HttpProtocolHandler
     /// attempt the connector refused before opening anything, as <c>--masque</c>'s does, leaves the QUIC attempt's
     /// result as it is, which says why its tunnel failed (ADR-1813).
     /// </summary>
-    private static ConnectResult AfterQuicFailed(ConnectTarget target, ConnectResult quicResult, ConnectResult tcpResult, bool quicFailedFirst)
+    internal static ConnectResult AfterQuicFailed(ConnectTarget target, ConnectResult quicResult, ConnectResult tcpResult, bool quicEndedAlone, bool tcpFailedFirst)
     {
         if (tcpResult.IsRefusedBeforeOpening)
         {
@@ -60,7 +60,7 @@ public sealed partial class HttpProtocolHandler
         }
 
         return target.Proxy is null
-            ? ConnectResult.Failed(quicResult.ExitCode, (quicFailedFirst ? quicResult : tcpResult).ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
+            ? ConnectResult.Failed(quicResult.ExitCode, (quicEndedAlone || tcpFailedFirst ? tcpResult : quicResult).ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
                 .WithPeerCertificates(quicResult.PeerCertificates.Count > 0 ? quicResult.PeerCertificates : tcpResult.PeerCertificates)
             : tcpResult;
     }
@@ -135,7 +135,7 @@ public sealed partial class HttpProtocolHandler
         return await decided.ConfigureAwait(false);
     }
 
-    private static async Task<ConnectResult> DecideTheRaceAsync(
+    internal static async Task<ConnectResult> DecideTheRaceAsync(
         Task<ConnectResult> first,
         CancellationTokenSource firstAbandoned,
         Task<ConnectResult> second,

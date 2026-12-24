@@ -26,6 +26,7 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await transfer;
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        Assert.AreEqual("tcp", result.ErrorMessage, "QUIC had failed before TCP started.");
         Assert.AreEqual(expected, result.Report!.PeerCertificates.Single().Span[0]);
     }
 }
