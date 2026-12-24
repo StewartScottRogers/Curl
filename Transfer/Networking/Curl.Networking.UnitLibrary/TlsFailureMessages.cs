@@ -628,6 +628,11 @@ internal static class TlsFailureMessages
             return OpenSslUndecodableOcspResponse(response);
         }
 
+        if (failure.ExtensionMisplaced)
+        {
+            return OpenSslBadExtension;
+        }
+
         return OpenSslUnusableKeyError(failure) ?? OpenSslErrorOfAlert(failure);
     }
 
@@ -667,6 +672,8 @@ internal static class TlsFailureMessages
 
     // An extension the server sent unasked, a staple included, measured with curl 8.24.0 (ADR-1895).
     private const string OpenSslUnsolicitedExtension = "error:0A0000D9:SSL routines::unsolicited extension";
+
+    private const string OpenSslBadExtension = "error:0A00006E:SSL routines::bad extension";
 
     private const string OpenSslBadPacket = "error:0A0000F0:SSL routines::bad packet";
 

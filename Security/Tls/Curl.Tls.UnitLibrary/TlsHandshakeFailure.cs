@@ -112,6 +112,12 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     public byte[]? UndecodableOcspResponse { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the client ended a TLS 1.3 handshake over an extension it knows in EncryptedExtensions or a
+    /// Certificate, neither of which that extension is specified for (RFC 8446 section 4.2).
+    /// </summary>
+    public bool ExtensionMisplaced { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the client ended the handshake because the server chose a DHE prime shorter than
     /// <see cref="Tls12ClientSettings.MinimumDhPrimeBits" />.
     /// </summary>

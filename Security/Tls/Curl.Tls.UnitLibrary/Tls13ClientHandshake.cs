@@ -34,8 +34,12 @@ public sealed class Tls13ClientHandshake : IDisposable
     private static readonly TlsExtensionType[] ForbiddenInEncryptedExtensions =
     [
         TlsExtensionType.StatusRequest,
+        TlsExtensionType.EcPointFormats,
         TlsExtensionType.SignatureAlgorithms,
         TlsExtensionType.Padding,
+        TlsExtensionType.EncryptThenMac,
+        TlsExtensionType.ExtendedMasterSecret,
+        TlsExtensionType.CompressCertificate,
         TlsExtensionType.PreSharedKey,
         TlsExtensionType.SupportedVersions,
         TlsExtensionType.Cookie,
@@ -75,6 +79,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
     private byte[]? undecodableOcspResponse;
+    private bool extensionMisplaced;
     private bool clientCertificateChainRefused;
     private bool clientKeyRequiresLongerSalt;
 
@@ -732,7 +737,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     {
         if (ForbiddenInEncryptedExtensions.Contains(type))
         {
-            return TlsAlertDescription.IllegalParameter;
+            return RefuseMisplacedExtension();
         }
 
         return type == TlsExtensionType.SupportedGroups || WasOffered(type) ? null : TlsAlertDescription.UnsupportedExtension;
@@ -742,6 +747,13 @@ public sealed class Tls13ClientHandshake : IDisposable
 
     private bool IsPassedOver(TlsExtensionType type) =>
         settings.RecognisedExtensions is { } recognised && !recognised.Contains(type) && !WasOffered(type);
+
+    // RFC 8446 section 4.2: an extension the client knows, in a message it is not specified for.
+    private TlsAlertDescription RefuseMisplacedExtension()
+    {
+        extensionMisplaced = true;
+        return TlsAlertDescription.IllegalParameter;
+    }
 
     private TlsAlertDescription? ReadApplicationProtocol(byte[]? data)
     {
@@ -960,17 +972,30 @@ public sealed class Tls13ClientHandshake : IDisposable
     private TlsAlertDescription? ReadCertificateEntryExtensions(IReadOnlyList<CertificateEntry> entries, out byte[]? ocspResponse)
     {
         ocspResponse = null;
-        if (!entries.SelectMany(entry => entry.Extensions).All(extension => IsAllowedInCertificateEntry(extension.Type)))
+        TlsAlertDescription? refusal = entries.SelectMany(entry => entry.Extensions)
+            .Select(extension => CheckCertificateEntryExtensionType(extension.Type)).FirstOrDefault(found => found is not null);
+        if (refusal is not null)
         {
-            return TlsAlertDescription.UnsupportedExtension;
+            return refusal;
         }
 
         byte[]? data = WasOffered(TlsExtensionType.StatusRequest) ? FindExtension(entries[0].Extensions, TlsExtensionType.StatusRequest) : null;
         return data is null ? null : ReadStapledResponse(data, out ocspResponse);
     }
 
-    private bool IsAllowedInCertificateEntry(TlsExtensionType type) =>
-        WasOffered(type) || IsPassedOver(type) || (type == TlsExtensionType.StatusRequest && settings.IgnoresUnrequestedOcspResponse);
+    // Of what this client offers, only status_request is specified for a Certificate (RFC 8446 section 4.2).
+    private TlsAlertDescription? CheckCertificateEntryExtensionType(TlsExtensionType type)
+    {
+        if (type == TlsExtensionType.StatusRequest)
+        {
+            return WasOffered(type) || settings.IgnoresUnrequestedOcspResponse ? null : TlsAlertDescription.UnsupportedExtension;
+        }
+
+        return IsPassedOver(type) ? null : RefuseCertificateEntryExtension(type);
+    }
+
+    private TlsAlertDescription RefuseCertificateEntryExtension(TlsExtensionType type) =>
+        settings.RecognisedExtensions is not null || WasOffered(type) ? RefuseMisplacedExtension() : TlsAlertDescription.UnsupportedExtension;
 
     private TlsAlertDescription? ReadStapledResponse(byte[] data, out byte[]? ocspResponse)
     {
@@ -1275,6 +1300,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse, ExtensionMisplaced = extensionMisplaced };
     }
 }
