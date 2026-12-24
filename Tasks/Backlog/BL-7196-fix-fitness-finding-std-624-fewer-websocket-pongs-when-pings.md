@@ -39,14 +39,24 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] STD-624's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): no product change. `FitnessStd624Tests` (in the `test(ws): BL-7196` commit) pins that ten
+  pings read one byte at a time get ten pongs, so the merging rule of ADR-0131 is not the cause; the measurements are in
+  that ADR. Against a PowerShell mock on Windows, ten runs each: with 2 ms between bytes curl 8.24.0 and the native AOT
+  Curl both sent ten pongs every time; with no gap curl sent 2 to 10 and Curl 1 to 10, fewer on average, because Curl
+  reads later or more slowly and finds more pings in one read, which it then merges as curl does.
+- Not proved: criterion 1. Autobahn case 2.11 was not run (nothing may be installed here), and no Linux run was made.
+- Next step: run case 2.11 where Autobahn is installed. If Curl still fails it, time Curl from the 101 response to its
+  first and later reads; do not answer every ping, curl 8.24.0 answers only the last of pings that arrive together.
 
 ## Log
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 03eefad5 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-24: Doing -> Backlog. Autobahn case 2.11 cannot be run here; unit test and measurements pushed, see Notes.
