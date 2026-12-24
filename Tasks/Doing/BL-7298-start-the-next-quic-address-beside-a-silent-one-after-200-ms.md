@@ -22,11 +22,15 @@ Measured by BL-7280 on 2026-12-23 with curl 8.24.0 on Windows: `--http3-only --c
 
 ## Acceptance criteria
 
-- [ ] Measured with curl 8.24.0 for a silent first address and a working second one.
-- [ ] Unit tests pin the second dial's start, either address winning, the loser being closed, and all failing.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Measured with curl 8.24.0 for a silent first address and a working second one.
+- [x] Unit tests pin the second dial's start, either address winning, the loser being closed, and all failing.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Measured 8.24.0 on Windows (Caddy on 127.0.0.1, silent UDP sockets on 127.0.0.2/3): the next address starts --happy-eyeballs-timeout-ms (200) after the last; at once when the only running one fails; the first connection wins; a passed connect limit ends all. Both silent without a limit: each writes its handshake expiry, one 'Failed to connect', exit 55.
+- Cause: QuicDialer tried addresses one after another. Fix: QuicAddressRace and QuicRaceReport. No ADR: it matches the measurement. Addresses keep the resolved order, as on the TCP path (curl tried ::1 first here).
+- Checked: Networking 7080 passed 39 skipped; Conformance 4713 passed 1 skipped; Linux new race tests 6 passed; 3 dialer tests fail on the old code; built curl matches on Windows. 8 gate failures left in the library, all in members this task did not change. Commit: fix(http3): BL-7298.
 
 ## Log
 

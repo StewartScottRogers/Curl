@@ -162,9 +162,10 @@ public sealed class QuicDialer
     public bool WritesHttp3ConnectionLines { get; init; }
 
     /// <summary>
-    /// Tries each address in turn until a QUIC handshake completes. A failure moves on to the
-    /// next address, a refused TLS setting too, unless it is a timeout (exit 28 or 55); when every address fails, the last failure is the result, and
-    /// only it writes curl's closing <c>Failed to connect to</c> line.
+    /// Races the addresses until a QUIC handshake completes, as curl does (<see cref="QuicAddressRace" />): the
+    /// next is dialled beside a silent one after <see cref="QuicDialRequest.HappyEyeballsTimeout" />, or at once when the
+    /// last one running fails. A connect limit that passes ends the race; when every address fails, the last
+    /// failure is the result, and only it writes curl's closing <c>Failed to connect to</c> line.
     /// </summary>
     /// <param name="request">What to dial.</param>
     /// <param name="cancellationToken">Cancels the handshake.</param>
@@ -178,21 +179,13 @@ public sealed class QuicDialer
             return TimedOutBeforeTheFirstDial(request);
         }
 
-        var lastFailure = default(MultiplexedConnectResult);
-        for (var index = 0; index < request.Addresses.Count; index++)
-        {
-            var endPoint = new IPEndPoint(request.Addresses[index], request.Port);
-            var attempt = request with { HasNextAddress = index + 1 < request.Addresses.Count };
-            var (result, tryNextAddress) = await AttemptWithinTheConnectLimitAsync(attempt, endPoint, tunnel: null, cancellationToken).ConfigureAwait(false);
-            if (!tryNextAddress || result.ExitCode == CurlExitCode.OperationTimedOut)
-            {
-                return result;
-            }
-
-            lastFailure = result;
-        }
-
-        return lastFailure!;
+        var report = new QuicRaceReport(request.Addresses.Count);
+        var race = new QuicAddressRace(
+            request.Addresses.Count,
+            request.HappyEyeballsTimeout,
+            _timeProvider,
+            (index, token) => AttemptWithinTheConnectLimitAsync(request with { Race = report }, new IPEndPoint(request.Addresses[index], request.Port), tunnel: null, token));
+        return await race.RunAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -237,7 +230,7 @@ public sealed class QuicDialer
         CancellationToken cancellationToken)
     {
         request = WithoutDefaultConnectTimeout(request);
-        var (result, _) = await AttemptWithinTheConnectLimitAsync(request, proxyEndPoint, tunnel, cancellationToken).ConfigureAwait(false);
+        var result = await AttemptWithinTheConnectLimitAsync(request, proxyEndPoint, tunnel, cancellationToken).ConfigureAwait(false);
         if (result.Connection is null)
         {
             await tunnel.DisposeAsync().ConfigureAwait(false);
@@ -247,7 +240,7 @@ public sealed class QuicDialer
     }
 
     // One attempt in what is left of the connect's limit, or the timeout when nothing is left.
-    private async ValueTask<(MultiplexedConnectResult Result, bool TryNextAddress)> AttemptWithinTheConnectLimitAsync(
+    private async ValueTask<MultiplexedConnectResult> AttemptWithinTheConnectLimitAsync(
         QuicDialRequest request,
         IPEndPoint endPoint,
         IDatagramChannel? tunnel,
@@ -255,7 +248,7 @@ public sealed class QuicDialer
     {
         var remaining = RemainingOfTheConnectLimit(request);
         return remaining <= TimeSpan.Zero
-            ? (TimedOut(request, handshakeExpiry: null), false)
+            ? TimedOut(request, handshakeExpiry: null)
             : await AttemptAsync(request, endPoint, remaining, tunnel, cancellationToken).ConfigureAwait(false);
     }
 
@@ -279,7 +272,7 @@ public sealed class QuicDialer
     // One address: curl's Trying line (none through a tunnel), the ClientHello's suites and
     // --cert certificate, then the connect; the certificate is disposed once the handshake no
     // longer needs it.
-    private async ValueTask<(MultiplexedConnectResult Result, bool TryNextAddress)> AttemptAsync(
+    private async ValueTask<MultiplexedConnectResult> AttemptAsync(
         QuicDialRequest request,
         IPEndPoint endPoint,
         TimeSpan? handshakeTimeout,
@@ -294,19 +287,19 @@ public sealed class QuicDialer
         if (CeilingExcludesTls13)
         {
             var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, "QUIC needs TLS 1.3, which the TLS version ceiling excludes.") { EndsWithFailedToConnect = true, ClosingWords = WordsOf(CurlExitCode.CouldntConnect) };
-            return FailedAttempt(request, endPoint, noVersion);
+            return Failed(request, endPoint, noVersion);
         }
 
         var (tls, loadedCertificate, preparationFailure) = PrepareTls(request, endPoint);
         using var clientCertificate = loadedCertificate;
         return tls is null
-            ? (preparationFailure!, true)
+            ? preparationFailure!
             : await ConnectAsync(request, endPoint, tls, handshakeTimeout, tunnel, cancellationToken).ConfigureAwait(false);
     }
 
     // The trust anchors, the channel (the tunnel when there is one) and the handshake, once
     // the ClientHello is ready.
-    private async ValueTask<(MultiplexedConnectResult Result, bool TryNextAddress)> ConnectAsync(
+    private async ValueTask<MultiplexedConnectResult> ConnectAsync(
         QuicDialRequest request,
         IPEndPoint endPoint,
         Tls13ClientSettings tls,
@@ -318,7 +311,7 @@ public sealed class QuicDialer
         var (channel, openFailure) = await OpenChannelAsync(request, endPoint, tunnel, cancellationToken).ConfigureAwait(false);
         if (channel is null)
         {
-            return (openFailure!, true);
+            return openFailure!;
         }
 
         var (verifier, clientCertificate, unusable) = CreateVerifier(request.Target.Host, tls.ClientCertificate);
@@ -326,7 +319,7 @@ public sealed class QuicDialer
         if (verifier is null)
         {
             var trustFailure = await TrustAnchorsUnusableAsync(request, channel, tunnel, unusable!).ConfigureAwait(false);
-            return FailedAttempt(request, endPoint, trustFailure);
+            return Failed(request, endPoint, trustFailure);
         }
 
         var handshakeStarted = _timeProvider.GetTimestamp();
@@ -334,15 +327,15 @@ public sealed class QuicDialer
         var (status, failure, cancellation) = await RunHandshakeAndJudgeStatusAsync(request, endPoint, handshake, channel, verifier, handshakeTimeout, cancellationToken).ConfigureAwait(false);
         if (failure is null && cancellation is null)
         {
-            return (Connected(request, endPoint, handshake, channel, verifier, status, handshakeStarted), false);
+            return Connected(request, endPoint, handshake, channel, verifier, status, handshakeStarted);
         }
 
         failure = ReportAnyRefusedCertificate(request, handshake, verifier, failure);
         handshake.Dispose();
         await channel.DisposeAsync().ConfigureAwait(false);
         cancellation?.Throw();
-        var (result, tryNextAddress) = FailedAttempt(request, endPoint, failure!);
-        return (result.WithPeerCertificates(CertificatesListedFor(failure!, verifier)), tryNextAddress);
+        var result = Failed(request, endPoint, failure!);
+        return result.WithPeerCertificates(CertificatesListedFor(failure!, verifier));
     }
 
     // The handshake, then --cert-status over what it accepted; a status refused is the failure (ADR-1795).
@@ -466,13 +459,6 @@ public sealed class QuicDialer
 
     private static string NameMismatchReason(string targetHost) =>
         TlsFailureMessages.OpenSslPeerFailedVerification(SslPolicyErrors.RemoteCertificateNameMismatch, chain: null, SslStreamTlsProvider.VerifiedHostName(targetHost, insecure: false)!);
-
-    // A failed attempt's result, and whether the next address is tried: not once the connect has timed out.
-    private (MultiplexedConnectResult Result, bool TryNextAddress) FailedAttempt(QuicDialRequest request, IPEndPoint endPoint, QuicHandshakeFailure failure)
-    {
-        var leavesTime = LeavesTimeForTheNextAddress(failure);
-        return (Failed(request with { HasNextAddress = request.HasNextAddress && leavesTime }, endPoint, failure), leavesTime);
-    }
 
     // The failure for trust anchors or revocation lists that cannot be read; the socket opened is closed,
     // and a tunnel left to DialThroughTunnelAsync, which closes it. curl goes on to the next address (measured with 8.24.0, ADR-1796).
@@ -759,10 +745,6 @@ public sealed class QuicDialer
     private bool IsAtConnectLimit(QuicDialRequest request) =>
         request.ConnectTimeout is { } limit && TcpConnector.IsAtConnectLimit(_timeProvider.GetElapsedTime(request.Started), limit);
 
-    // A timeout used the connect's time up; any other failure leaves the next address worth trying.
-    private static bool LeavesTimeForTheNextAddress(QuicHandshakeFailure failure) =>
-        failure.ExitCode is not (CurlExitCode.OperationTimedOut or CurlExitCode.SendError);
-
     // curl.se's Windows build words WSAECONNRESET "Connection was reset" here (measured, ADR-0144).
     private string SocketFailureReason(SocketException exception) =>
         _matchesSchannelBuild && exception.SocketErrorCode == SocketError.ConnectionReset
@@ -881,7 +863,7 @@ public sealed class QuicDialer
 
         if (_timeProvider.GetElapsedTime(request.Started) >= request.ConnectTimeout)
         {
-            return FailedAfterTheConnectLimit(request, failure);
+            return request.Race.TimeOutOnce(() => FailedAfterTheConnectLimit(request, failure));
         }
 
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
@@ -897,7 +879,7 @@ public sealed class QuicDialer
     // curl closes a connect with this line once, when no address is left to try (measured with 8.24.0, BL-7283).
     private static void ReportFailedToConnectAfterTheLastAddress(QuicDialRequest request, string failedToConnect)
     {
-        if (!request.HasNextAddress)
+        if (request.Race.CountFailure())
         {
             request.Target.Events.ReportInfo(failedToConnect);
         }
@@ -935,7 +917,11 @@ public sealed class QuicDialer
     // message never names less than it (ADR-1457). Only a connect with a limit times out. -m ending it gives the timeout
     // line alone; --connect-timeout follows it with "Failed to connect to", and, when it ends a handshake, puts ngtcp2's
     // handshake expiry before it and makes that the error (curl 8.24.0, BL-7130).
-    private MultiplexedConnectResult TimedOut(QuicDialRequest request, string? handshakeExpiry)
+    private MultiplexedConnectResult TimedOut(QuicDialRequest request, string? handshakeExpiry) =>
+        // Beside an attempt that already failed, curl's error is the timeout's, not the handshake expiry's (measured, BL-7298).
+        request.Race.TimeOutOnce(() => ReportTimedOut(request, request.Race.HasFailure ? null : handshakeExpiry));
+
+    private MultiplexedConnectResult ReportTimedOut(QuicDialRequest request, string? handshakeExpiry)
     {
         var milliseconds = TcpConnector.TimedOutMilliseconds(_timeProvider.GetElapsedTime(request.Started), request.ConnectTimeout.GetValueOrDefault());
         var message = TcpConnector.ConnectionTimeoutMessage(milliseconds, request.IsConnectLimitMaxTime);

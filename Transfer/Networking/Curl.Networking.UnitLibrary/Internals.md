@@ -637,7 +637,7 @@ round on its `TimeProvider`; a truncated reply is asked again over TCP. Replies 
 Per ADR-0180 (BL-728) `TcpConnector` takes an optional `QuicDialer`, and its
 `ConnectMultiplexedAsync` resolves the host exactly as `ConnectAsync` does (the same DNS cache,
 `--resolve`, `--connect-to`, `-4`/`-6` and `-v` lines) and hands the addresses, as a
-`QuicDialRequest`, to the dialer. `QuicDialer` opens a UDP channel for each address in turn
+`QuicDialRequest`, to the dialer. `QuicDialer` races the addresses (`QuicAddressRace`), opening a UDP channel to each
 through `IUdpChannelOpener` (`UdpChannelOpener` in production, binding `UdpDatagramChannel` to a
 local address and port, or to the first free port of a range through `OpenFrom`), runs `Curl.Quic`'s `QuicClientConnector` with curl's ClientHello and a
 `HandBuiltCertificateVerifier`, and returns a `QuicConnection`. Per BL-847 the ClientHello is
@@ -651,8 +651,11 @@ recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on 
 once the connect's limit has passed ends the connect with exit 28 (ADR-1761). A handshake that
 `--connect-timeout` ends writes ngtcp2's handshake expiry, the timeout line and `Failed to connect to`, and the expiry is the error; `-m` writes its
 timeout line alone (ADR-1851). A limit spent before the first address is dialled gives its `Trying` line, the timeout line and
-`Failed to connect to` (BL-7279). Every failure but a timeout moves on to the next address, and `Failed to connect to` is written
-once, after the last (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
+`Failed to connect to` (BL-7279). The first address is dialled at once, the next beside it `--happy-eyeballs-timeout-ms` (200 ms)
+after the last start, or at once when no attempt is left running; the first handshake to complete wins and the rest are
+cancelled. Each attempt has its own 10 s handshake timeout, a connect limit writes its lines once (`QuicRaceReport`), and
+`--masque` and CONNECT-UDP tunnels dial one channel (measured with curl 8.24.0, BL-7298). `Failed to connect to` is written
+once, when the last has failed (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
 under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
 `StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795).
