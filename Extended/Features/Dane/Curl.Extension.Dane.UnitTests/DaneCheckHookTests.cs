@@ -58,7 +58,7 @@ public sealed class DaneCheckHookTests
         SignedTree tree = new();
         (byte[] leaf, byte[] anchor, byte[] anchorSpkiSha256) = CreateBelowAnchor(certificateName);
         tree.Server.Reply(SignedTree.TlsaName, DnssecRecordType.Tlsa, new DnsReply(0, tree.Example.Signed(TlsaFor(2, anchorSpkiSha256)), []));
-        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, _ => tree.Lookup());
+        var hook = new DaneCheckHook("192.0.2.53", TimeProvider.System, (_, _) => tree.Lookup());
 
         Assert.AreEqual(expected, await hook.RefusalOfAsync([leaf, anchor], "example.test", 443, CancellationToken.None));
     }
