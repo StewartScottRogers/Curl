@@ -56,6 +56,17 @@ The finding, verbatim:
   Debug curl.exe then sent the same request bytes, output and exit code in every case but `--ntlm`, which that curl build
   does not support. No ADR: measured behaviour.
 
+- Handoff 2026-12-23 (reboot): fix committed locally (`fix(http): BL-7174`) with BL-7253 filed; all 3425 HTTP tests,
+  gates (0 failing) and build passed before the last rebase. Not yet retested after rebasing (only dpop files changed
+  since the Http retest was queued, plus Http2/Http changes before it), so not pushed. Next: build and test
+  `Curl.Original.Protocol.Http.UnitTests`, rebase, dedupe, push. Then a Linux (WSL) end-to-end check of `-C` with
+  `-H "Transfer-Encoding: chunked"` before ticking the first criterion (`handoff/BL-7174-measure.ps1`; the linux-x64
+  publish must not be piped through `Select-Object -First`, which stops it early).
+- BL-7175 (next, not claimed): measured with curl 8.24.0 (`handoff/BL-7175-measure.ps1`): on a hidden file a failed
+  `-D` truncation is ignored and headers are appended; `--etag-save` succeeds, replacing the content. Fix in
+  `Curl.Console`: `-D` falls back to Append when Truncate fails; `SaveEtagToFileAsync` opens Append and SetLength(0).
+  `-o`, `--stderr`, `--trace`, `--libcurl`, `-w %output{}` already match. BL-7171 looks already fixed by BL-7153.
+
 ## Log
 
 - 2026-12-23: Created.
