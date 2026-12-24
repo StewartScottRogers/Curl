@@ -4,6 +4,7 @@
 - Date: 2026-10-30
 - Task: BL-4354
 - Decided by Claude under Stewart's delegation
+- Amended by [ADR-1862](ADR-1862-wireguard-connections-to-one-peer-share-one-tunnel.md) (2026-12-24, BL-7254): the query runs in the tunnel the connection after it uses, so a name costs no second handshake.
 
 ## Context
 
