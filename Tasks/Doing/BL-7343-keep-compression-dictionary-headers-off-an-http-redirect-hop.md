@@ -29,3 +29,4 @@ ADR-1935 (BL-7339). The hook adds its headers to the whole transfer and curl's h
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 8ceec6da.
