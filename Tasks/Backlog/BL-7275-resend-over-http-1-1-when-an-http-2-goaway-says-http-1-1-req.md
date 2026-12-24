@@ -1,5 +1,5 @@
 ---
-id: BL-7271
+id: BL-7275
 title: Resend over HTTP/1.1 when an HTTP/2 GOAWAY says HTTP_1_1_REQUIRED (STD-536 related row)
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7271 — Resend over HTTP/1.1 when an HTTP/2 GOAWAY says HTTP_1_1_REQUIRED (STD-536 related row)
+# BL-7275 — Resend over HTTP/1.1 when an HTTP/2 GOAWAY says HTTP_1_1_REQUIRED (STD-536 related row)
 
 ## Goal
 

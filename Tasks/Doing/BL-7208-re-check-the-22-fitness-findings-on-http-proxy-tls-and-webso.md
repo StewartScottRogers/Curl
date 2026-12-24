@@ -374,7 +374,7 @@ HTTP/3 stand-in: a file-based app over `Curl.Conformance.Http3Server.UnitLibrary
 ### Summary
 
 - Fixed (passes the finding's own check), with the task that fixed it: STD-475 (BL-6883, BL-7003), 518 (BL-6974), 530 (BL-7001), 531 (BL-7002), 534 (BL-7007), 537 (BL-7010), 538 (BL-7011), 539 (BL-7012), 540 (BL-7013), 541 (BL-7014), 554, 555, 558, 562, 563 (BL-7044), 559 (BL-7046), 565, 569 (BL-7048), 570 (BL-7048, BL-7110).
-- Passes its acceptance check, with a difference left that has its own new task: STD-536 (BL-7009; `HTTP_1_1_REQUIRED` GOAWAY, BL-7271), 558 (`socks5://` unresolvable name, BL-7272), 571 (BL-7048; download counter, BL-7273), 593 (no task names it; Linux renegotiation without `-v` or `--cert`, BL-7274).
+- Passes its acceptance check, with a difference left that has its own new task: STD-536 (BL-7009; `HTTP_1_1_REQUIRED` GOAWAY, BL-7275), 558 (`socks5://` unresolvable name, BL-7272), 571 (BL-7048; download counter, BL-7273), 593 (no task names it; Linux renegotiation without `-v` or `--cert`, BL-7274).
 - Not checked: STD-593 against Apache, and against a server that requires a certificate when none is given; the `curlimages` comparison for HTTP/3 (no HTTP/3 in it); `i81b4u/byo-curl` for the non-HTTP/3 findings (`curlimages/curl:8.24.0` was used). The mocks are this lane's rebuild from each finding's set-up, not the reviewer's own.
 
 ## Log
