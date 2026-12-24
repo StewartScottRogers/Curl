@@ -50,7 +50,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-617's acceptance check holds on the platforms it names.
+- [x] STD-617's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -65,7 +65,10 @@ The finding, verbatim:
   `InvalidOperationException` and the run ended with exit 2 (3 of 10 runs over h2c). Fixed in bd46570f0a: the write fails its own transfer
   with that error, exit 16, as curl 8.24.0 does.
 - After: 240 early-answer runs, all five results each, exit 0; 120 bad-frame runs, all five results each, exit 16.
-- Not measured: nginx, and Linux. The mock is C# and the changed code is the same on every platform.
+- Linux check, 2026-12-23: the linux-x64 build (published self-contained, not native AOT) in WSL Ubuntu against the C# mock on loopback, 20 runs of the
+  repro each for TLS and h2c with RST_STREAM at once, at the first DATA, and never. All 120 runs printed five `405/0` results and exited 0; none exited 2.
+- Not measured: nginx.
+- Handoff 2026-12-23 17:25, before a reboot: the Linux check above is done and holds. Nothing is untested but nginx. Next step: push this file with BL-7238 to BL-7240, which are on lane-work/lane-7.
 
 ## Log
 
