@@ -70,6 +70,7 @@ public sealed class Tls12ClientHandshake
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
     private bool clientCertificateChainRefused;
+    private bool clientKeyRequiresLongerSalt;
     private bool dhePrimeTooSmall;
     private bool tls13Offered;
 
@@ -777,7 +778,11 @@ public sealed class Tls12ClientHandshake
 
         Send(new Tls12ClientKeyExchange(CipherSuite!.KeyExchange, clientExchangeKeys).Encode(), output);
         masterSecret = ComputeMasterSecret();
-        SendCertificateVerify(signature, output);
+        if (!TrySendCertificateVerify(signature, output))
+        {
+            return TlsAlertDescription.InternalError;
+        }
+
         InstallKeys();
         SendChangeCipherSpecAndFinished(output);
         AwaitServerFinish();
@@ -834,16 +839,25 @@ public sealed class Tls12ClientHandshake
         return scheme == 0 ? null : new ClientSignature(TlsSignatureScheme.FindTls12Rule(scheme)!, scheme);
     }
 
-    private void SendCertificateVerify(ClientSignature? signature, List<Tls12OutgoingMessage> output)
+    /// <summary>Sends the CertificateVerify that goes with a certificate, if one was sent; false, with nothing sent, when its key asks for a longer salt than TLS's.</summary>
+    private bool TrySendCertificateVerify(ClientSignature? signature, List<Tls12OutgoingMessage> output)
     {
         if (signature is null)
         {
-            return;
+            return true;
+        }
+
+        TlsSigningKey key = presentedCertificate!.SigningKey;
+        if (key.RequiresLongerSaltThan(signature.Rule))
+        {
+            clientKeyRequiresLongerSalt = true;
+            return false;
         }
 
         // RFC 5246 section 7.4.8: the signature covers every handshake message so far.
         byte[] content = [.. transcript];
-        Send(new Tls12CertificateVerify(signature.Scheme, presentedCertificate!.SigningKey.SignByRule(signature.Rule, content)).Encode(), output);
+        Send(new Tls12CertificateVerify(signature.Scheme, key.SignByRule(signature.Rule, content)).Encode(), output);
+        return true;
     }
 
     private byte[] ComputeMasterSecret()
@@ -928,7 +942,7 @@ public sealed class Tls12ClientHandshake
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, DhePrimeTooSmall = dhePrimeTooSmall };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>

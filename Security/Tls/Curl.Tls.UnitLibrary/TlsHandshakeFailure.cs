@@ -99,6 +99,12 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     public bool ClientCertificateChainRefused { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the client ended the handshake, its Certificate already sent, because the certificate's
+    /// <c>id-RSASSA-PSS</c> key asks for a longer salt than TLS signs with (<see cref="RsaPssKeyRestriction.MinimumSaltLength" />).
+    /// </summary>
+    public bool ClientKeyRequiresLongerSalt { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the client ended the handshake over an OCSP response the server stapled: one it did not
     /// ask for, or one that cannot be decoded (<see cref="Tls13ClientSettings.RefusesUndecodableOcspResponse" />).
     /// </summary>

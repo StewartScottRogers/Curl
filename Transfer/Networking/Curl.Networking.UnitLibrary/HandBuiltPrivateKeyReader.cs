@@ -95,13 +95,13 @@ internal static class HandBuiltPrivateKeyReader
     // it to their hash (RFC 4055 section 3.3), which curl's OpenSSL build chooses the TLS signature by (measured).
     private static TlsSigningKey ReadRsaSsaPss(byte[] privateKey, byte[] certificatePublicKey, ReadOnlyMemory<byte>? parameters)
     {
-        HashAlgorithmName? onlyHash = parameters is { } restriction ? HashOf(restriction) : null;
+        var restriction = parameters is { } pssParameters ? RestrictionOf(pssParameters) : null;
         var key = RSA.Create();
         try
         {
             key.ImportRSAPrivateKey(privateKey, out _);
             RequireThat(key.ExportRSAPublicKey().AsSpan().SequenceEqual(certificatePublicKey), "The private key is not the certificate's.");
-            return new RsaTlsSigningKey(key, certifiedAsPss: true, onlyHash);
+            return new RsaTlsSigningKey(key, certifiedAsPss: true, restriction);
         }
         catch
         {
@@ -110,8 +110,10 @@ internal static class HandBuiltPrivateKeyReader
         }
     }
 
-    private static HashAlgorithmName HashOf(ReadOnlyMemory<byte> pssParameters) =>
-        RsaPssSignatureParameters.Read(pssParameters)?.Hash ?? throw new CryptographicException("The key's RSASSA-PSS parameters cannot be read.");
+    private static RsaPssKeyRestriction RestrictionOf(ReadOnlyMemory<byte> pssParameters) =>
+        RsaPssSignatureParameters.Read(pssParameters) is { } read
+            ? new RsaPssKeyRestriction(read.Hash, read.SaltLength)
+            : throw new CryptographicException("The key's RSASSA-PSS parameters cannot be read.");
 
     // RFC 8410 section 7: the private key is a CurvePrivateKey, an OCTET STRING holding the seed.
     private static TlsSigningKey ReadEdwards(

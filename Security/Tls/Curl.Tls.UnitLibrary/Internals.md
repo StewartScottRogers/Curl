@@ -237,8 +237,10 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   DigestInfo block checked with the public operation as TLS 1.0's MD5+SHA-1 block is -
   and the RSA pre-master secret encryption), `TlsSigningKey` with `RsaTlsSigningKey`, `EcdsaTlsSigningKey`,
   `Ed25519TlsSigningKey`, `Ed448TlsSigningKey` and `MlDsaTlsSigningKey` (the last two over
-  `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064). `RsaTlsSigningKey`'s `onlyHash` holds an
-  `id-RSASSA-PSS` key to the one hash its parameters name (ADR-1865).
+  `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064). `RsaTlsSigningKey`'s `RsaPssKeyRestriction` holds an
+  `id-RSASSA-PSS` key to the one hash its parameters name (ADR-1865). A key whose parameters ask for a longer salt than that hash is
+  still chosen, but `RequiresLongerSaltThan` ends the handshake with `internal_error` after the Certificate, and in TLS 1.2 the
+  ClientKeyExchange, went out (`TlsHandshakeFailure.ClientKeyRequiresLongerSalt`, ADR-1889).
 - Tests: `Tls13TestServer` and `Tls12TestServer` in `Curl.Tls.UnitTests` are in-memory
   servers built from these codecs; `Tls12TestServer` resumes from a shared
   `Tls12TestSessionCache` and signs TLS 1.0/1.1 RSA with `BigInteger` (test code only).
