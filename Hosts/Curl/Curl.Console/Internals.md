@@ -426,7 +426,7 @@ Each attempt `--retry` runs again is a transfer of its own, as in curl 8.21.0: i
 200 prints `2 2` on closed connections and `2 0` on one kept alive, and the next URL counts on from
 there (BL-799). The `--trace-ids` markers keep the first attempt's `xfer_id`. A retried attempt
 whose `-o` file could not be opened is reported for itself (`DeferredOutputFileStream.SettleRetriedAttempt`):
-its `Warning: Failed to open the file` line and `client returned ERROR on write of N bytes`, before
+its `Warning: Failed to open the file` line (wrapped at the terminal width, under `-v` too, BL-7269) and `client returned ERROR on write of N bytes`, before
 the retry warning. A `-J` name lasts for the whole transfer (`NamedByContentDisposition`, curl's
 `honor_cd_filename`), so a later attempt opens that file at its first body write. Each attempt's
 progress meter starts once the retry wait is over (upstream test 3036, BL-1849). The attempt's

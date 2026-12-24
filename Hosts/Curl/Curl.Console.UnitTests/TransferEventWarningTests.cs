@@ -104,7 +104,7 @@ public sealed class TransferEventWarningTests
         [
             new ConnectionIdRecordingTransferEvents(inner, state, new ConcurrentDictionary<long, long>(), () => 1),
             new MultiStateTraceEvents(inner, TimeProvider.System, () => 1),
-            new OutputFileOpenFailureTransferEvents(inner, state, null),
+            new OutputFileOpenFailureTransferEvents(inner, state, null, 80),
             new ResponseCodeRecordingTransferEvents(inner, state),
             new TlsResultRecordingTransferEvents(inner, state),
         ];

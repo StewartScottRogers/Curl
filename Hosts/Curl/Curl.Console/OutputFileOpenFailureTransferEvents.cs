@@ -18,7 +18,8 @@ namespace Curl.Console;
 /// <param name="inner">The transfer's own events.</param>
 /// <param name="state">The running transfer whose <c>-o</c> file is read.</param>
 /// <param name="warningOutput">Where the warning goes, or <see langword="null" /> when <c>-s</c> hides it.</param>
-internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner, RunningTransferState state, Stream? warningOutput) : ITransferEvents
+/// <param name="terminalColumns">The terminal width the warning is wrapped at (<see cref="WarningLineWrapper" />).</param>
+internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner, RunningTransferState state, Stream? warningOutput, int terminalColumns) : ITransferEvents
 {
     private const string HandlersWriteFailure = "Failure writing output to destination, passed ";
 
@@ -49,7 +50,7 @@ internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner,
     private static bool IsHandlersWriteFailure(string text) =>
         text.StartsWith(HandlersWriteFailure, StringComparison.Ordinal) || text.StartsWith(HandlersHeaderWriteFailure, StringComparison.Ordinal);
 
-    /// <summary>Writes the warning line to <c>warningOutput</c>, when there is both.</summary>
+    /// <summary>Writes the warning, wrapped as curl wraps it, to <c>warningOutput</c>, when there is both.</summary>
     /// <param name="warning">The warning, or <see langword="null" />.</param>
     private void WriteWarning(string? warning)
     {
@@ -58,7 +59,11 @@ internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner,
             return;
         }
 
-        warningOutput.Write(Encoding.UTF8.GetBytes(warning + Environment.NewLine));
+        foreach (string line in WarningLineWrapper.WrapLine(warning, terminalColumns))
+        {
+            warningOutput.Write(Encoding.UTF8.GetBytes(line + Environment.NewLine));
+        }
+
         warningOutput.Flush();
     }
 
