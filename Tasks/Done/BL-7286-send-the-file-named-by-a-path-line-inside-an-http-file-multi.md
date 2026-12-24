@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpFile/Curl.Extension.HttpFile.UnitLibrary, Extended/Features/HttpFile/Curl.Extension.HttpFile.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7286 — Send the file named by a < path line inside an --http-file multipart body
 
@@ -37,3 +37,4 @@ each `<` and `<@` line now sends its file, bytes exact (surrogate escapes carry 
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 1557afe7 9bcad47e 2f33de60 aa16e487.
+- 2026-12-24: Doing -> Done. CI run 51544547340 passed

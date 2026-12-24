@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Amqp0, Extended/Protocols/Amqp1, Extended/Protocols/Kafka, Extended/Protocols/Mqtt5, Extended/Protocols/Nats, Extended/Protocols/Redis, Extended/Protocols/SignalR, Extended/Protocols/SocketIo, Extended/Protocols/Stomp, Extended/Protocols/WebTransport, Extended/Protocols/Xmpp]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7248 — Extended protocols other than plugin and mcp accept -r and -C and ignore them
 
@@ -37,3 +37,4 @@ of its schemes), socketio, webtransport and xmpp still went on to connect: they 
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: ab70575d 892cfaac c271975f.
+- 2026-12-24: Doing -> Done. CI run 51544547340 passed
