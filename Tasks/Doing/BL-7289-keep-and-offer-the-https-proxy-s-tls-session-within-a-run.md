@@ -22,12 +22,19 @@ Read in BL-7247, not measured: curl 8.24.0's session cache also holds sessions o
 
 ## Acceptance criteria
 
-- [ ] Whether curl 8.24.0 resumes with an HTTPS proxy is measured, and Curl does the same.
-- [ ] `--proxy-insecure`, `--proxy-cacert`, `--proxy-cert` or `--proxy-pinnedpubkey` added, removed or changed makes a full handshake.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Whether curl 8.24.0 resumes with an HTTPS proxy is measured, and Curl does the same.
+- [x] `--proxy-insecure`, `--proxy-cacert`, `--proxy-cert` or `--proxy-pinnedpubkey` added, removed or changed makes a full handshake.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause as read: `EngineComposition.CreateTransports` gave the HTTPS proxy's TLS provider no session cache. It now shares the run's (ADR-1916).
+- Measured on 2026-12-24 on Linux beside curl 8.24.0, with `openssl s_server -www` as the proxy: 18 cases over TLS 1.2 and again over TLS 1.3, the same exit code and
+  `New` or `Reused` in 17. The other: curl makes a full handshake with the proxy when the origin's `-k` or `--cacert` changes, and Curl resumes. Those decide
+  nothing about the proxy, so Curl leaves them out (ADR-1916).
+- A `--ssl-sessions` file now holds the proxy's TLS 1.3 sessions. The reference curl has no such option, so what curl writes for a proxy is not known.
+- The `-v` lines of any resumed handshake still differ from curl's; added to BL-7319.
 
 ## Log
 

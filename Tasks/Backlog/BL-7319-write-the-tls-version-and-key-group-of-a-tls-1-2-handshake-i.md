@@ -24,10 +24,17 @@ Measured on 2026-12-24 in BL-7291 on Linux: `curl -v` with two URLs of `openssl 
 - For the resumed connection curl writes `SSL connection using TLSv1.2 / ECDHE-RSA-AES256-GCM-SHA384 / x25519 / UNDEF`; Curl writes `[blank]` for `x25519`.
   The full handshake's line is the same in both.
 
-Every other TLS line of that run is the same. Other curl or OpenSSL versions were not measured.
+Measured again in BL-7289 with `--cacert` in place of `-k`, for an origin and for an HTTPS proxy. Three more differences, all in a resumed handshake:
+
+- curl writes the whole `Server certificate:` or `Proxy certificate:` block again, with `OpenSSL verify result: 0` and `SSL certificate verified via OpenSSL.`; Curl writes none of it.
+- curl writes `SSL verify result: 0` after `SSL reusing session with ALPN '-'`; Curl does not.
+- For an origin, curl writes both of those before `ALPN: curl offers ...`; Curl writes `SSL reusing session` after it.
+
+The proxy was measured over TLS 1.2 and TLS 1.3, the origin over TLS 1.2 only. Other curl or OpenSSL versions were not measured.
 
 ## Acceptance criteria
 
+- [ ] The other lines of a resumed handshake, with an origin and with an HTTPS proxy, over TLS 1.2 and TLS 1.3, are as curl 8.24.0 writes them.
 - [ ] Both lines are as curl 8.24.0 writes them, also with `--tls-max 1.2`, which is to be measured first.
 - [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected line (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
