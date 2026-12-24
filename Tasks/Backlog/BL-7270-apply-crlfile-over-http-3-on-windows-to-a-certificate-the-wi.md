@@ -1,5 +1,5 @@
 ---
-id: BL-7266
+id: BL-7270
 title: Apply --crlfile over HTTP/3 on Windows to a certificate the Windows stores trust
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7266 — Apply --crlfile over HTTP/3 on Windows to a certificate the Windows stores trust
+# BL-7270 — Apply --crlfile over HTTP/3 on Windows to a certificate the Windows stores trust
 
 ## Goal
 
