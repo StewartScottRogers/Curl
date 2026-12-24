@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7334 — End every -Z transfer at once when DATA comes before a head on a shared HTTP/2 TLS connection
 
@@ -37,3 +37,4 @@ Seen by session lane 2 on 2026-12-24 during BL-7236; the build before BL-7236 di
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: ecefb6b1 76295156 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51670225677 passed
