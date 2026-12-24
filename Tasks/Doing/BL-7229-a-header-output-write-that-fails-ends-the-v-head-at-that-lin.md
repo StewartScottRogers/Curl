@@ -36,3 +36,4 @@ Exit code and the `curl: (23)` line are the same. Read only, not measured: the h
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 19151b27 35b9ce69 c271975f.
