@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7263 — Trust only the bundle file and the --capath directory when --capath is given without a CA file on the OpenSSL build
 
@@ -37,3 +37,4 @@ Measured on Linux by session lane 3 on 2026-12-23 beside BL-7145 (ADR-1866), ove
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 8dae0f4e 0ce3428a c271975f.
+- 2026-12-24: Doing -> Done. CI run 51538327836 passed
