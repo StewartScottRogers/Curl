@@ -48,6 +48,13 @@ The finding, verbatim:
 
 ## Notes
 
+Handoff (2026-12-23, before a reboot). Code and unit tests are written, in the local commit "fix(tls): BL-7170 ..." on the lane 3 work branch. NOTHING is
+built or tested yet. Causes: the TLS 1.2 client refused an id-RSASSA-PSS certificate, and ClientCertificateLoader gave such keys to the BCL.
+Next step: build and test Curl.Tls.UnitTests and Curl.Networking.UnitTests, run the gates for both libraries, update their Internals.md, and compare a
+Linux build with `handoff/lane-3/pss/ref.txt` (`gen.sh`, `srv.sh`, `run.sh`; run the containers with `--user 0`).
+Still to check or file: PKCS#12 with a PSS key, a minimum salt restriction, exit 58 where the key type differs from the certificate's (Curl gives 43, read
+only), and the LibreSSL hello profile, which lacks 0x080b, 0x080a and 0x0809 that curl 8.24.0 offers.
+
 ## Log
 
 - 2026-12-23: Created.

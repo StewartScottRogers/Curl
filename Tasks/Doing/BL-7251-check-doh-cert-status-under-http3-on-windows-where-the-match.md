@@ -33,6 +33,11 @@ exit 0, 6 and 6, Curl 0, 0 and 0. With `--doh-insecure` curl gives 6 in all thre
 
 ## Notes
 
+Handoff (2026-12-23, before a reboot). Code, tests, ADR-1840 and Internals are written, in the local commit "fix(engine): BL-7251 ..." on the lane 3
+work branch. NOTHING is built, tested, formatted or measured for quality yet. Measured with curl 8.24.0 before the fix (`handoff/lane-3/doh`).
+Next step: build and test Curl.Engine.UnitTests, Curl.Console.UnitTests and Curl.Conformance.UnitTests, run the gates for Curl.Engine.UnitLibrary and
+Curl.Console, and compare the built curl with `doh.ref.txt` (the nginx container of `doh.ps1` must be made again). Then push.
+
 ## Log
 
 - 2026-12-23: Created.
