@@ -42,19 +42,20 @@ public sealed partial class HttpProtocolHandler
             quicAbandoned,
             tcp,
             tcpAbandoned,
-            (quicResult, tcpResult, tcpFailedFirst) => AfterQuicFailed(target, quicResult, tcpResult, quicEndedAlone, tcpFailedFirst)).ConfigureAwait(false);
+            (quicResult, tcpResult, tcpFailedFirst) => AfterQuicFailed(target, quicResult, tcpResult, quicEndedAlone, tcpFailedFirst && !events.ReportedTryingAfterFailedToConnect)).ConfigureAwait(false);
         return NamingTheWrittenTimeout(events, raced);
     }
 
     /// <summary>
-    /// What <c>--http3</c> gives when both attempts failed: the QUIC attempt's exit code, with the message of the attempt
-    /// that failed first while both were running, or TCP's when QUIC had failed before TCP started (measured with curl
+    /// What <c>--http3</c> gives when both attempts failed: the QUIC attempt's exit code, with TCP's message when
+    /// <paramref name="tcpErrorStands" /> - it failed first while both were running, and QUIC tried no further address
+    /// after it (BL-7342) - or QUIC had failed before TCP started, and QUIC's message otherwise (measured with curl
     /// 8.24.0, BL-7129, ADR-1781, BL-7280, ADR-1852), listing the certificates the QUIC attempt refused (BL-7102); through
     /// a proxy, both of the TCP <c>CONNECT</c>'s, as curl 8.22.0 does after a refused CONNECT-UDP (measured, BL-942). A TCP
     /// attempt the connector refused before opening anything, as <c>--masque</c>'s does, leaves the QUIC attempt's
     /// result as it is, which says why its tunnel failed (ADR-1813).
     /// </summary>
-    internal static ConnectResult AfterQuicFailed(ConnectTarget target, ConnectResult quicResult, ConnectResult tcpResult, bool quicEndedAlone, bool tcpFailedFirst)
+    internal static ConnectResult AfterQuicFailed(ConnectTarget target, ConnectResult quicResult, ConnectResult tcpResult, bool quicEndedAlone, bool tcpErrorStands)
     {
         if (tcpResult.IsRefusedBeforeOpening)
         {
@@ -62,7 +63,7 @@ public sealed partial class HttpProtocolHandler
         }
 
         return target.Proxy is null
-            ? ConnectResult.Failed(quicResult.ExitCode, (quicEndedAlone || tcpFailedFirst ? tcpResult : quicResult).ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
+            ? ConnectResult.Failed(quicResult.ExitCode, (quicEndedAlone || tcpErrorStands ? tcpResult : quicResult).ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
                 .WithPeerCertificates(quicResult.PeerCertificates.Count > 0 ? quicResult.PeerCertificates : tcpResult.PeerCertificates)
             : tcpResult;
     }
