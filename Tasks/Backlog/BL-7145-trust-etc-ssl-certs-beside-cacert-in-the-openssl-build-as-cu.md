@@ -35,6 +35,13 @@ default directory.
 
 ## Notes
 
+Measured, not started (2026-12-23, lane 3; scripts and results in `handoff/lane-3/trust`). curl.se's static Linux 8.24.0 (over TCP and HTTP/3) and Debian's
+8.24.0-rc2 (TCP) search `/etc/ssl/certs` by hashed name beside `--cacert`, `CURL_CA_BUNDLE` and `--proxy-cacert`; not the bundle file there. `--capath` (an empty directory
+too) replaces it; `SSL_CERT_DIR` does not. The directory's `<hash>.r0` lists are used with `--crlfile`. The curlimages, byo-curl and Fedora 8.21 builds
+do not trust it. A CA blob was not measured, so leave it unchanged.
+Plan: `CaCertificateDirectories()` gives `DefaultCaCertificateDirectory` when `HasCaCertificates`, without a blob or `--capath`. Trap: `QuicDialer` on Windows judges
+`--cacert` as the OpenSSL build, so it must have no default directory there.
+
 ## Log
 
 - 2026-12-23: Created.
