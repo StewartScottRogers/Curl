@@ -30,3 +30,4 @@ Found during BL-7048 (ADR-1779). Measured with `Record-CurlExchange.ps1 -Http2Or
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: b212f308 67101248.
