@@ -31,3 +31,4 @@ Left unmeasured by BL-7144 (ADR-1868), which settled the staples over HTTP/3 onl
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 8ae854cd dff6ca0f c271975f.
