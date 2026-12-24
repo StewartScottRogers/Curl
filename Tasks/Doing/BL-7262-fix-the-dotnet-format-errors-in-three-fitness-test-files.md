@@ -29,3 +29,4 @@ Measured by lane 6 on 2026-12-23: `dotnet format --verify-no-changes` reports `I
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 77298bc8.

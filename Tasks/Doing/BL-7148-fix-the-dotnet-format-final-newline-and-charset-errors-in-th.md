@@ -30,3 +30,4 @@ FitnessStd337Tests.cs, and in Curl.Core also whitespace errors under AltSvc. Run
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 437dad0a.

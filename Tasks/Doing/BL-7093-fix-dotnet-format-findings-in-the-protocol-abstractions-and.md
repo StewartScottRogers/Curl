@@ -29,3 +29,4 @@ Seen on 2026-12-22 while verifying BL-6984 (measured, `dotnet format <project> -
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 9b0984a4.

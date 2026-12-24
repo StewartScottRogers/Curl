@@ -29,3 +29,4 @@ Measured 2026-12-22 (BL-7105, BL-7036): IMPORTS in `OciPullFlow.cs`, `OciRegistr
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: aa141531.

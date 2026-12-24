@@ -35,3 +35,4 @@ Measured on 2026-12-23: the command reported `FINALNEWLINE` at line 115 of that 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 26075d80 fbecace0.

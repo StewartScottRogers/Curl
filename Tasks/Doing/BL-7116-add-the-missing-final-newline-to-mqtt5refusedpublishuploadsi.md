@@ -30,3 +30,4 @@ Measured 2026-12-22: `dotnet format` on the Mqtt5 `.UnitTests` project reports F
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: dd56113e.

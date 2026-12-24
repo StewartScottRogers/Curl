@@ -29,3 +29,4 @@ Measured 2026-12-22 (BL-7004): it reports WHITESPACE errors at `FitnessStd387Tes
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 2d409bcf.

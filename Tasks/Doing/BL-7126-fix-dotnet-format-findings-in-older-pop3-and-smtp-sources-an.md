@@ -29,3 +29,4 @@ Measured on 2026-12-22 by the lane on BL-7020: FINALNEWLINE findings in `Pop3Rep
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5bd53b7d.
