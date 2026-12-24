@@ -27,10 +27,10 @@ So a server that takes only the hybrid group works with curl and not with Curl, 
 
 ## Acceptance criteria
 
-- [ ] The two extensions of curl 8.24.0's hello are measured again and recorded in this task, with and without `--curves`.
-- [ ] Unit tests pin the groups and key shares of the Windows build's HTTP/3 hello as curl's.
-- [ ] Curl on Windows opens an HTTP/3 server that takes only X25519MLKEM768, as curl does.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The two extensions of curl 8.24.0's hello are measured again and recorded in this task, with and without `--curves`.
+- [x] Unit tests pin the groups and key shares of the Windows build's HTTP/3 hello as curl's.
+- [x] Curl on Windows opens an HTTP/3 server that takes only X25519MLKEM768, as curl does.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -53,7 +53,11 @@ Initials; the built Curl was run against the same reader afterwards and sent the
   taking only X25519 or P-384.
 - No new cryptography: `X25519MlKem768KeyShare` was there. New tests pin it with the ACVP ML-KEM-768 and RFC 7748 vectors; shares of the wrong
   length were already refused by tests.
-- `--curves` over HTTP/3 on Windows is now read as LibreSSL reads it (ADR-1923). The names left out: BL-7328.
+- `--curves` over HTTP/3 on Windows is now read as LibreSSL reads it (ADR-1923). The names left out: BL-7330.
+- Gates on 2026-12-24, `Curl.Tls`, `Curl.Quic` and `Curl.Networking` in one measurement: 0 failing members. Its first run stopped on
+  `ExecuteAsync_Http3BothFailAfterTheTimeoutTcpFirst_...` (BL-7314, open: it fails now and then on a busy computer); the Http tests passed when run again.
+- Linux (`dotnet/sdk:10.0` container): seven `Curl.Networking` tests fail there with and without this change, five about Punycode hosts and two about SMTP
+  UTF-8 mailboxes.
 ## Log
 
 - 2026-12-24: Created.

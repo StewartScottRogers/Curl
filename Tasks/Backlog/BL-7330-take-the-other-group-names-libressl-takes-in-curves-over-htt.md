@@ -1,5 +1,5 @@
 ---
-id: BL-7328
+id: BL-7330
 title: Take the other group names LibreSSL takes in --curves over HTTP/3 on Windows
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7328 — Take the other group names LibreSSL takes in --curves over HTTP/3 on Windows
+# BL-7330 — Take the other group names LibreSSL takes in --curves over HTTP/3 on Windows
 
 ## Goal
 
