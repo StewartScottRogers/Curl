@@ -67,13 +67,19 @@ internal static class Socks5Handshake
         }
 
         var unreadableReply = new StrongBox<string?>();
+        byte[] address = [];
         var failure = await AuthenticateThenRequestAsync(
             connection,
             proxy,
             authentication,
             events,
             trace,
-            () => RequestConnectAsync(connection, destination, resolve, unreadableReply, trace, cancellationToken),
+            async () =>
+            {
+                (address, var resolveFailure) = await AddressFieldOfAsync(destination, resolve, cancellationToken).ConfigureAwait(false);
+                return resolveFailure;
+            },
+            () => RequestConnectAsync(connection, destination, address, unreadableReply, trace, cancellationToken),
             cancellationToken).ConfigureAwait(false);
         if (unreadableReply.Value is { } followingLine)
         {
@@ -128,6 +134,7 @@ internal static class Socks5Handshake
             authentication,
             events,
             trace,
+            static () => ValueTask.FromResult<ConnectResult?>(null),
             async () =>
             {
                 (association, var requestFailure) = await RequestUdpAssociateAsync(connection, destination, resolve, trace, cancellationToken).ConfigureAwait(false);
@@ -138,18 +145,23 @@ internal static class Socks5Handshake
     }
 
     // The greeting and authentication, then the request once they succeed; a failure is echoed as a -v line unless
-    // a failed GSS-API exchange already wrote its own.
+    // a failed GSS-API exchange already wrote its own. A failure from afterGreeting ends the handshake before the
+    // proxy's answer is read: curl 8.24.0 looks a SOCKS5 destination up once its greeting is on the wire and ends
+    // with exit 6 without waiting for the proxy (measured, BL-7272).
     private static async ValueTask<ConnectResult?> AuthenticateThenRequestAsync(
         IConnection connection,
         ProxyEndpoint proxy,
         Socks5AuthenticationOptions authentication,
         ITransferEvents events,
         ITransferEvents? trace,
+        Func<ValueTask<ConnectResult?>> afterGreeting,
         Func<ValueTask<ConnectResult?>> request,
         CancellationToken cancellationToken)
     {
         var gssapiEchoed = new StrongBox<bool>();
-        var failure = await NegotiateAuthenticationAsync(connection, proxy, authentication, events, trace, gssapiEchoed, cancellationToken).ConfigureAwait(false)
+        await SendGreetingAsync(connection, proxy, authentication, cancellationToken).ConfigureAwait(false);
+        var failure = await afterGreeting().ConfigureAwait(false)
+            ?? await NegotiateAuthenticationAsync(connection, proxy, authentication, events, trace, gssapiEchoed, cancellationToken).ConfigureAwait(false)
             ?? await request().ConfigureAwait(false);
         return gssapiEchoed.Value ? failure : EchoFailure(failure, events);
     }
@@ -202,9 +214,7 @@ internal static class Socks5Handshake
         StrongBox<bool> gssapiEchoed,
         CancellationToken cancellationToken)
     {
-        // Without user name and password allowed, curl forgets the credential (measured).
-        var credential = authentication.AllowUserNameAndPassword ? proxy.Credential : null;
-        await SocksProxyTunnel.SendAsync(connection, Greeting(authentication.AllowGssapi, credential is not null, !authentication.RequiresAuthentication), CurlProxyCode.SendRequest, "Unable to send initial SOCKS5 request.", cancellationToken).ConfigureAwait(false);
+        var credential = OfferedCredential(proxy, authentication);
         SocksProxyTunnel.Trace(trace, "adjust pollset in (7)");
 
         return await SocksProxyTunnel.ReadReplyAsync(connection, 2, cancellationToken).ConfigureAwait(false) switch
@@ -222,6 +232,18 @@ internal static class Socks5Handshake
             _ => SocksProxyTunnel.Failed(CurlProxyCode.UnknownMode, "Unknown SOCKS5 mode attempted to be used by server."),
         };
     }
+
+    // Without user name and password allowed, curl forgets the credential (measured).
+    private static NetworkCredential? OfferedCredential(ProxyEndpoint proxy, Socks5AuthenticationOptions authentication) =>
+        authentication.AllowUserNameAndPassword ? proxy.Credential : null;
+
+    private static ValueTask SendGreetingAsync(IConnection connection, ProxyEndpoint proxy, Socks5AuthenticationOptions authentication, CancellationToken cancellationToken) =>
+        SocksProxyTunnel.SendAsync(
+            connection,
+            Greeting(authentication.AllowGssapi, OfferedCredential(proxy, authentication) is not null, !authentication.RequiresAuthentication),
+            CurlProxyCode.SendRequest,
+            "Unable to send initial SOCKS5 request.",
+            cancellationToken);
 
     // Version 5, the method count, then no authentication, GSSAPI and user name and password
     // as allowed, in that order (measured).
@@ -285,17 +307,12 @@ internal static class Socks5Handshake
     private static async ValueTask<ConnectResult?> RequestConnectAsync(
         IConnection connection,
         Socks5Destination destination,
-        Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        byte[] address,
         StrongBox<string?> unreadableReply,
         ITransferEvents? trace,
         CancellationToken cancellationToken)
     {
         var (host, port) = (destination.Host, destination.Port);
-        var (address, failure) = await AddressFieldOfAsync(destination, resolve, cancellationToken).ConfigureAwait(false);
-        if (failure is not null)
-        {
-            return failure;
-        }
 
         // SOCKS5h names the host as given, an address literal too; SOCKS5 the address it sends,
         // an IPv6 one in brackets (measured, BL-1191 Notes).

@@ -22,10 +22,12 @@ Measured in BL-7208 (2026-12-23, build at 46cb3acc6e) against curl 8.24.0 and a 
 
 ## Acceptance criteria
 
-- [ ] A unit test pins exit 6 and curl's message for a socks5 target that does not resolve behind a silent proxy.
-- [ ] The built curl and curl 8.24.0 give the same exit code and stderr for the command above, with and without -p.
+- [x] A unit test pins exit 6 and curl's message for a socks5 target that does not resolve behind a silent proxy.
+- [x] The built curl and curl 8.24.0 give the same exit code and stderr for the command above, with and without -p.
 
 ## Notes
+
+- 2026-12-24: Cause: `Socks5Handshake` resolved a `socks5://` destination only after the proxy had answered the greeting and authentication. curl 8.24.0 (measured against a loopback proxy that records bytes) sends the greeting `05 02 00 01`, looks the name up and ends with exit 6 without waiting for any answer; with a resolvable name its `--trace-config socks` shows the resolve lines before `adjust pollset in (7)`. Curl now does both in that order. SOCKS5h and the UDP ASSOCIATE path are unchanged. Unresolvable name used: a 64-character label under `.invalid`, refused locally, so no query left the computer. `Bl7272Tests`; built curl matches stderr and exit code with and without -p. No ADR.
 
 ## Log
 

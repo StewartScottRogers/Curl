@@ -333,7 +333,9 @@ either build, BL-6907). `--connect-timeout` passing while a CONNECT reply is awa
 (BL-213): `Socks4Handshake` resolves the target locally and sends its first IPv4 address,
 SOCKS4a sends the host as written; `Socks5Handshake` offers no authentication and GSSAPI (and
 user name and password with a credential), resolves locally for SOCKS5 and sends the name for
-SOCKS5h. Every read takes exactly the reply's bytes, so the tunnel's bytes stay on the
+SOCKS5h. SOCKS5's local resolve runs once the greeting is sent and before the proxy's answer is
+read, so a name that does not resolve is exit 6 even through a proxy that never answers, as curl
+8.24.0 (BL-7272). Every read takes exactly the reply's bytes, so the tunnel's bytes stay on the
 connection, except that SOCKS5's CONNECT reply is read ten bytes first, as curl reads it, and one cut short or unreadable is followed by `cannot complete SOCKS5 connection to <host>. (0)` (ADR-1793). A refused or cut-short handshake is exit 97 with curl's message. ADR-0084 records
 these choices (first address, literals, UTF-8, disposal). Per ADR-0276 (BL-615) `TcpConnector`
 takes optional `Socks5AuthenticationOptions` (`--socks5-basic`, `--socks5-gssapi`, and the
