@@ -31,3 +31,4 @@ Measured on Linux by session lane 3 on 2026-12-23 beside BL-7145 (ADR-1866), ove
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 8dae0f4e 0ce3428a c271975f.
