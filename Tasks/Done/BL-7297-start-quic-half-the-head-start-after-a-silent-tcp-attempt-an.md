@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7297 — Start QUIC half the head start after a silent TCP attempt an --alt-svc entry puts first
 
@@ -36,3 +36,4 @@ Measured by BL-7280 on 2026-12-23 with curl 8.24.0 on Windows: with an h1 or h2 
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 98e33dcf 4b4857c7 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51616771716 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/IntermediateOnlyProxyCacertTests.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/S3/S3ReferenceEndpointTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-24
 ---
 # BL-7067 — Make the stalled-fetch certificate test independent of machine load
 
@@ -24,7 +24,7 @@ During BL-6978 it took 31 s against its 20 s limit on a busy machine, then passe
 
 - [x] The test asserts on injected time, still fails if the budget is ignored, and has no wall-clock limit.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -38,3 +38,4 @@ During BL-6978 it took 31 s against its 20 s limit on a busy machine, then passe
 
 - 2026-12-22: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: a84b2d2c c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51616771716 passed

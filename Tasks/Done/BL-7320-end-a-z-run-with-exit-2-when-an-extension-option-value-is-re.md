@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7320 — End a -Z run with exit 2 when an extension option value is refused
 
@@ -38,3 +38,4 @@ Only read, not proven: `CurlCommandRunner.TransferAllAsync` returns `FailedInit`
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 387f89af 8f8df237 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51616771716 passed
