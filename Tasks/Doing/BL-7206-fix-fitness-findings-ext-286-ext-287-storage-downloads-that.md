@@ -46,14 +46,23 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-286's acceptance check holds on the platforms it names.
-- [ ] EXT-287's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-286's acceptance check holds on the platforms it names.
+- [x] EXT-287's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): fixed on `work/dark-factory` in the `fix(extended): BL-7206` commit, ADR-1900.
+  Both reproduced with the built curl first. Cause: the storage handlers returned no remote time and never looked
+  at `--compressed`, and their connections let a write's `IOException` escape as exit 2. Now `-R` keeps the
+  response's `Last-Modified`, `--compressed` exits 4, and a send the server stops reading ends with the server's
+  refusal (exit 22) or exit 55; Cloud Storage and Azure also report a reset during a read as exit 56.
+- The change is wider than `touches`: `UnsentRequestOptionRefusal` (Protocol Abstractions, so `oci://` refuses
+  `--compressed` too) and each scheme's reader, failure, head reporter and handler.
+- Not done: `oci://` downloads still ignore `-R`; no finding names it.
 
 ## Log
 

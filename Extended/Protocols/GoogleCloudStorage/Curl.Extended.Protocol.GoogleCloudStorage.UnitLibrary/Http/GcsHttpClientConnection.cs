@@ -35,15 +35,55 @@ public sealed class GcsHttpClientConnection(IConnection connection, GcsHttpHeadR
     {
         ArgumentNullException.ThrowIfNull(request);
         byte[] head = Encoding.Latin1.GetBytes(FormatHead(request));
-        await connection.WriteAsync(head, cancellationToken);
+        try
+        {
+            await WriteRequestAsync(request, head, cancellationToken);
+        }
+        catch (GcsHttpException failure) when (failure.Failure == GcsHttpFailure.SendFailed)
+        {
+            return await ReadRefusalAsync(request.Method, failure, cancellationToken);
+        }
+
+        return await ReadResponseAsync(request.Method, cancellationToken);
+    }
+
+    private async Task WriteRequestAsync(GcsHttpRequest request, byte[] head, CancellationToken cancellationToken)
+    {
+        await SendOrFailAsync(() => connection.WriteAsync(head, cancellationToken));
         headReporter.ReportRequestHead(head);
         if (request.Body is not null)
         {
             await WriteBodyAsync(request.Body, request.BodyLength, cancellationToken);
         }
 
-        await connection.FlushAsync(cancellationToken);
-        return await ReadResponseAsync(request.Method, cancellationToken);
+        await SendOrFailAsync(() => connection.FlushAsync(cancellationToken));
+    }
+
+    // A server that closes without reading the whole request fails the send; curl names that exit 55.
+    private static async ValueTask SendOrFailAsync(Func<ValueTask> send)
+    {
+        try
+        {
+            await send();
+        }
+        catch (IOException)
+        {
+            throw new GcsHttpException(GcsHttpFailure.SendFailed, "Send failure: Connection was reset");
+        }
+    }
+
+    // A server that refuses an upload may answer before it closes: its answer says why, so it wins over the failed send.
+    private async Task<GcsHttpResponse> ReadRefusalAsync(string method, GcsHttpException sendFailure, CancellationToken cancellationToken)
+    {
+        try
+        {
+            GcsHttpResponse response = await ReadResponseAsync(method, cancellationToken);
+            return response.StatusCode >= 300 ? response : throw sendFailure;
+        }
+        catch (GcsHttpException)
+        {
+            throw sendFailure;
+        }
     }
 
     private static string FormatHead(GcsHttpRequest request)
@@ -81,7 +121,7 @@ public sealed class GcsHttpClientConnection(IConnection connection, GcsHttpHeadR
                 throw new GcsHttpException(GcsHttpFailure.RequestBodyTooShort, $"The request body ended {remaining} bytes before its length of {length}.");
             }
 
-            await connection.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            await SendOrFailAsync(() => connection.WriteAsync(buffer.AsMemory(0, read), cancellationToken));
             remaining -= read;
         }
     }

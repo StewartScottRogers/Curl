@@ -41,6 +41,17 @@ public sealed class GcsHttpHeadReporter(ITransferEvents events, Stream? headerOu
         ? null
         : new TransferReport { AnsweredOverHttp = true, ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, ResponseHeaders = headers.ToArray(), DownloadSize = downloadSize, ServerHost = serverHost, ServerPort = serverPort };
 
+    /// <summary>Gets the time <c>-R</c> gives the downloaded file: the last response's <c>Last-Modified</c>, read as curl reads a date; <see langword="null"/> when it has none or it is the instant before the epoch, which curl takes as no time.</summary>
+    public long? LastModifiedUnixSeconds
+    {
+        get
+        {
+            string? value = headers.LastOrDefault(header => header.Key.Equals("Last-Modified", StringComparison.OrdinalIgnoreCase)).Value;
+            long? seconds = value is null ? null : CurlDateParser.ParseOrEpoch(value);
+            return seconds == -1 ? null : seconds;
+        }
+    }
+
     /// <summary>Remembers the server the requests go to, which <see cref="ReportWith"/> puts in the report as <see cref="TransferReport.ServerHost"/> and <see cref="TransferReport.ServerPort"/>.</summary>
     /// <param name="host">The server's host.</param>
     /// <param name="port">The server's port.</param>

@@ -7,6 +7,8 @@ namespace Curl.Protocol.Abstractions;
 /// An empty user agent, which asks for no <c>User-Agent</c> line, is not refused (BL-6547).
 /// Also refuses <c>-a</c>/<c>--append</c> on an upload, which these schemes can only send as a replacement of the whole
 /// object (EXT-231, ADR-1699); without <c>-T</c> there is nothing to append, so the option is let through.
+/// Also refuses <c>--compressed</c>, since these schemes write a stored body as it is and decode no
+/// <c>Content-Encoding</c> (EXT-286, ADR-1900).
 /// </summary>
 public static class UnsentRequestOptionRefusal
 {
@@ -14,9 +16,15 @@ public static class UnsentRequestOptionRefusal
     /// Gives why <paramref name="context"/> asks for an option its scheme cannot send, naming the option, or
     /// <see langword="null"/> when it carries none.
     /// </summary>
-    /// <param name="context">The transfer, whose append flag, upload, time condition, cookies, user agent and referer are read.</param>
+    /// <param name="context">The transfer, whose append flag, upload, compression option, time condition, cookies, user agent and referer are read.</param>
     /// <returns>The refusal's message, or <see langword="null"/>.</returns>
-    public static string? RefusalOf(ITransferContext context) => AppendRefusalOf(context) ?? HeaderOptionRefusalOf(context);
+    public static string? RefusalOf(ITransferContext context) =>
+        AppendRefusalOf(context) ?? CompressedRefusalOf(context) ?? HeaderOptionRefusalOf(context);
+
+    private static string? CompressedRefusalOf(ITransferContext context) =>
+        context.Http is { Compressed: true }
+            ? $"{context.Url.Scheme}:// does not support --compressed; it writes the object's bytes as stored and decodes no Content-Encoding"
+            : null;
 
     private static string? AppendRefusalOf(ITransferContext context) =>
         context.Append && context.Upload is not null

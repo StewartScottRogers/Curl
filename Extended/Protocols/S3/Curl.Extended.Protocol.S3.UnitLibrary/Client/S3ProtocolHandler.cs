@@ -52,7 +52,7 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
         try
         {
             long downloaded = await TransferAsync(operations, context, key, output);
-            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
+            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0), SourceLastWriteUnixSeconds = headReporter.LastModifiedUnixSeconds };
         }
         catch (S3TransferException failure)
         {
@@ -72,6 +72,7 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
     private static CurlExitCode ExitCodeOf(S3HttpFailure failure) => failure switch
     {
         S3HttpFailure.ReceiveFailed => CurlExitCode.RecvError,
+        S3HttpFailure.SendFailed => CurlExitCode.SendError,
         S3HttpFailure.BodyShort => CurlExitCode.PartialFile,
         _ => CurlExitCode.WeirdServerReply,
     };

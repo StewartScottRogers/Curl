@@ -72,6 +72,11 @@ internal sealed class GcsHttpConnectionReader(IConnection connection)
             end = 0;
             throw new GcsHttpException(GcsHttpFailure.ReceiveFailed, failure.Message);
         }
+        catch (IOException)
+        {
+            end = 0;
+            throw new GcsHttpException(GcsHttpFailure.ReceiveFailed, "Recv failure: Connection was reset");
+        }
 
         return end > 0;
     }

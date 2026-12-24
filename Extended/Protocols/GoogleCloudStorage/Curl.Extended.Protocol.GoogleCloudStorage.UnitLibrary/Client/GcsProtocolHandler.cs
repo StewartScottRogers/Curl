@@ -54,7 +54,7 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         try
         {
             long downloaded = await TransferAsync(operations, context, objectName, output);
-            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
+            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0), SourceLastWriteUnixSeconds = headReporter.LastModifiedUnixSeconds };
         }
         catch (GcsTransferException failure)
         {
@@ -70,6 +70,7 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         failure switch
         {
             GcsHttpFailure.ReceiveFailed => CurlExitCode.RecvError,
+            GcsHttpFailure.SendFailed => CurlExitCode.SendError,
             GcsHttpFailure.BodyShort => CurlExitCode.PartialFile,
             _ => CurlExitCode.WeirdServerReply,
         };
