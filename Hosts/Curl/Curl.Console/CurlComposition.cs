@@ -97,10 +97,10 @@ internal static class CurlComposition
         TlsSessionCache tlsSessions = new(TimeProvider.System);
         DnsCache runDnsCache = new();
         LateBoundDiagnosticLog runLog = new();
-        TextWriter hookStandardError = HookStandardErrorOver(standardError);
+        HookStandardError hookStandardError = new();
         TransferPerformer performer = new(TimeProvider.System, EasyErrorText);
-        return new(
-            SharingRunCookies((options, cookies) => CreateNetworkTransferDispatch(options, cookies, ExtensionResolverHooksOf(options, new ProxySelector(ProcessEnvironmentVariable)), runConnections, tlsSessions, runLog, runDnsCache, performer, standardInput, hookStandardError)),
+        return hookStandardError.Following(new CurlCommandRunner(
+            SharingRunCookies((options, cookies) => CreateNetworkTransferDispatch(options, cookies, ExtensionResolverHooksOf(options, new ProxySelector(ProcessEnvironmentVariable)), runConnections, tlsSessions, runLog, runDnsCache, performer, standardInput, hookStandardError.Writer)),
             new PhysicalFileSystem(),
             new PhysicalFileSystem(),
             standardOutput,
@@ -122,7 +122,7 @@ internal static class CurlComposition
             extendedAttributeWriter: NativeExtendedAttributeWriter.ForCurrentPlatform(),
             lateBoundDiagnosticLog: runLog,
             transferPerformer: performer,
-            curlEngine: new ManagedCurlEngine(TimeProvider.System, null, EasyErrorText));
+            curlEngine: new ManagedCurlEngine(TimeProvider.System, null, EasyErrorText)));
     }
 
     /// <summary>
@@ -265,11 +265,11 @@ internal static class CurlComposition
         Func<string, string?>? readEnvironmentVariable = null)
     {
         LateBoundDiagnosticLog runLog = new();
-        TextWriter hookStandardError = HookStandardErrorOver(standardError);
+        HookStandardError hookStandardError = new();
         IReadOnlyList<Func<ExtensionOptionValues, ITransferHook?>> activators = extensionTransferHookActivators ?? ExtensionTransferHookCatalogue.Entries;
         IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>> connectionActivators = extensionConnectionHookActivators ?? ExtensionConnectionHookCatalogue.Entries;
-        return new(
-            SharingRunCookies((options, cookies) => CreateTransferDispatch(GroupConnectorOf(options, connector, runConnections), datagramConnector, CreateTlsProvider(TlsClientOptionsMapping.Of(EasyOptionsFromCommandLine.TlsOf(options), options.UseAlpn, options.SslSessionsFile, EasyOptionsFromCommandLine.HttpOf(options).HttpVersion), TimeProvider.System), cookies, proxySelector, securityContexts, options, signingClock, runLog, activators, connectionActivators, extensionCertificateCheckHookActivators ?? ExtensionCertificateCheckHookCatalogue.Entries, extensionSchemeHookActivators ?? ExtensionSchemeHookCatalogue.Entries, standardInput, hookStandardError)),
+        return hookStandardError.Following(new CurlCommandRunner(
+            SharingRunCookies((options, cookies) => CreateTransferDispatch(GroupConnectorOf(options, connector, runConnections), datagramConnector, CreateTlsProvider(TlsClientOptionsMapping.Of(EasyOptionsFromCommandLine.TlsOf(options), options.UseAlpn, options.SslSessionsFile, EasyOptionsFromCommandLine.HttpOf(options).HttpVersion), TimeProvider.System), cookies, proxySelector, securityContexts, options, signingClock, runLog, activators, connectionActivators, extensionCertificateCheckHookActivators ?? ExtensionCertificateCheckHookCatalogue.Entries, extensionSchemeHookActivators ?? ExtensionSchemeHookCatalogue.Entries, standardInput, hookStandardError.Writer)),
             new PhysicalFileSystem(),
             new PhysicalFileSystem(),
             standardOutput,
@@ -288,7 +288,7 @@ internal static class CurlComposition
             parsesAsNtlmBuild: parsesAsNtlmBuild,
             transferPerformer: new TransferPerformer(TimeProvider.System, EasyErrorText),
             extensionOptions: extensionOptions,
-            readEnvironmentVariable: readEnvironmentVariable);
+            readEnvironmentVariable: readEnvironmentVariable));
     }
 
     /// <summary>
@@ -451,17 +451,17 @@ internal static class CurlComposition
         ConnectionCache runConnections = new(clock);
         TransferPerformer performer = new(clock, EasyErrorText);
         LateBoundDiagnosticLog runLog = new();
-        TextWriter hookStandardError = HookStandardErrorOver(standardError);
+        HookStandardError hookStandardError = new();
         Func<string, string?> environment = readEnvironmentVariable ?? (_ => null);
         string? dnsServer = HonouredDnsServerOf(honoursDnsServerVariable, environment);
         IReadOnlyList<Func<ExtensionOptionValues, IResolverHook?>> resolverActivators = ResolverHookActivatorsOf(extensionResolverHookActivators);
         IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>> connectionActivators = ConnectionHookActivatorsOf(extensionConnectionHookActivators);
-        return new(
+        return hookStandardError.Following(new CurlCommandRunner(
             SharingRunCookies((options, cookies) =>
             {
                 IDnsResolver serverResolver = DnsServerVariableResolverOf(EasyOptionsFromCommandLine.NetworkOf(options), dnsServer, dnsResolver, datagramConnector, clock);
                 IDnsResolver groupResolver = DialingDohResolverOf(options, tcpDialer, serverResolver, clock, DohConnectionNumbersOf(performer, runConnections), connectionActivators);
-                return CreateDialingTransferDispatch(tcpDialer, ExtensionResolverHooksOf(options, resolverActivators, new ProxySelector(environment), connectionActivators).ResolverOver(groupResolver), datagramConnector, cookies, options, runConnections, runLog, usesHandBuiltNtlm, environment, ftpListener, signingClock, webSocketRandomSource, securityContexts, featureMask, digestRandomBytes, connectionActivators, clock, extensionProcessStarter, BuiltDohResolverOf(groupResolver, serverResolver), standardInput, hookStandardError);
+                return CreateDialingTransferDispatch(tcpDialer, ExtensionResolverHooksOf(options, resolverActivators, new ProxySelector(environment), connectionActivators).ResolverOver(groupResolver), datagramConnector, cookies, options, runConnections, runLog, usesHandBuiltNtlm, environment, ftpListener, signingClock, webSocketRandomSource, securityContexts, featureMask, digestRandomBytes, connectionActivators, clock, extensionProcessStarter, BuiltDohResolverOf(groupResolver, serverResolver), standardInput, hookStandardError.Writer);
             }),
             RunFileSystemOf(fileSystem),
             new PhysicalFileSystem(),
@@ -492,7 +492,7 @@ internal static class CurlComposition
             extendedAttributeWriter: extendedAttributeWriter,
             debugWriteOut: DebugWriteOutStandIn.OfHonoured(honoursDebugWriteOutVariables, environment),
             extensionOptions: extensionOptions,
-            maxNoClobberNumber: NoClobberLimit.Of(honoursMaxClobberVariable, environment));
+            maxNoClobberNumber: NoClobberLimit.Of(honoursMaxClobberVariable, environment)));
     }
 
     /// <summary>The connection hook activators the dialing runner activates: <paramref name="given" />, or <see cref="ExtensionConnectionHookCatalogue.Entries" /> when none were given.</summary>
@@ -1202,10 +1202,4 @@ internal static class CurlComposition
             cookies,
             proxySelector);
     }
-
-    /// <summary>Gives the writer the extension hooks write the run's standard error through (ADR-1635): UTF-8 without a byte order mark, flushed after every write, over <paramref name="standardError" /> without closing it.</summary>
-    /// <param name="standardError">The run's standard error, the stream the <c>curl: (N)</c> lines go to.</param>
-    /// <returns>The writer.</returns>
-    private static StreamWriter HookStandardErrorOver(Stream standardError) =>
-        new(standardError, new UTF8Encoding(false), 256, leaveOpen: true) { AutoFlush = true };
 }

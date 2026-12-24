@@ -95,7 +95,7 @@ everything else is reached from there.
   `ParallelHostQueue`, `ParallelTransferMulti`, `ParallelTransferProgress`, `ParallelProgressMeter`,
   `WriteGate`, `WriteGateStream`, `RunningTransferState`, `TransferProgressRecorder`,
   `ProgressBarRecorder`, `ProgressMeterLines`.
-- **Diagnostics and notes**: `RunDiagnosticLog`, `GatedDiagnosticLog`, `StandardErrorLogTarget`,
+- **Diagnostics and notes**: `RunDiagnosticLog`, `GatedDiagnosticLog`, `CurrentStandardErrorWriter`, `HookStandardError`,
   `TransferDiagnosticLines`, `RecordingDataFileReader`, `TransferEventOutput`,
   `ConnectionIdRecordingTransferEvents`, `TlsResultRecordingTransferEvents`,
   `MultiStateTraceEvents`, `TlsSessionFileLines`, `ToolNotes`, `WarningLineWrapper`,

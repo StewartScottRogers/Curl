@@ -703,7 +703,7 @@ Curl's own diagnostic log (ADR-0222, ADR-0236, BL-919) is opened by the runner, 
 composition, because its level and file come from the command line: after an accepted parse, the
 `--stderr` redirects and the config-file note, `RunDiagnosticLog` builds `NoDiagnosticLog.Instance`
 at `--log-level none` (no file created, no byte changed), otherwise a `Curl.Output`
-`DiagnosticLogWriter` over `StandardErrorLogTarget` (the runner's standard error at each write, so
+`DiagnosticLogWriter` over `CurrentStandardErrorWriter` (the runner's standard error at each write, so
 it follows `--stderr`) or over the `--log-file`, truncated, UTF-8 without a byte order mark, and
 closed when the run ends. Off Windows the `--log-file`, new or existing, is left `0600`
 (`OwnerOnlyFile.RestrictToOwner`, ADR-1705). Every line goes through `GatedDiagnosticLog`, which takes the run's

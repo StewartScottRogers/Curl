@@ -386,6 +386,9 @@ internal sealed partial class CurlCommandRunner(
     /// </summary>
     private Stream standardError = standardError;
 
+    /// <summary><see cref="standardError" /> as it stands now, for the writer the extension hooks are lent, which is made before the runner is (BL-7340).</summary>
+    internal Stream CurrentStandardError => standardError;
+
     /// <summary>
     /// What curl's C <c>stderr</c> is, where <c>-D %</c> writes: the stream the runner was given, until a
     /// <c>--stderr</c> file replaces it, as curl's <c>freopen</c> does; <c>--stderr -</c> leaves it alone

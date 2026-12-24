@@ -111,9 +111,21 @@ public sealed class RunDiagnosticLogTests
     }
 
     [TestMethod]
-    public void StandardErrorLogTarget_NullText_WritesNothing()
+    public void CurrentStandardErrorWriter_CharactersAndLines_WritesEveryByte()
     {
-        using StandardErrorLogTarget target = new(() => standardError);
+        using MemoryStream standardError = new();
+        using CurrentStandardErrorWriter target = new(() => standardError) { NewLine = "\n" };
+
+        target.Write('a');
+        target.WriteLine("bc");
+
+        CollectionAssert.AreEqual("abc\n"u8.ToArray(), standardError.ToArray());
+    }
+
+    [TestMethod]
+    public void CurrentStandardErrorWriter_NullText_WritesNothing()
+    {
+        using CurrentStandardErrorWriter target = new(() => standardError);
         Diagnostics.Arrange("text", "null");
 
         target.Write((string?)null);
