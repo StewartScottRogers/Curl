@@ -1,5 +1,5 @@
 ---
-id: BL-7351
+id: BL-7352
 title: Refuse a PKCS#12 file whose encrypted key is broken with exit 58 instead of a crash or exit 2
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7351 — Refuse a PKCS#12 file whose encrypted key is broken with exit 58 instead of a crash or exit 2
+# BL-7352 — Refuse a PKCS#12 file whose encrypted key is broken with exit 58 instead of a crash or exit 2
 
 ## Goal
 
