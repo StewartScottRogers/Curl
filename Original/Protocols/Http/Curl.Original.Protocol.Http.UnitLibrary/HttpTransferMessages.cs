@@ -900,6 +900,14 @@ internal static class HttpTransferMessages
             $"Failure writing output to destination, passed {passed} returned {returned}");
 
     /// <summary>
+    /// Formats the exit 23 message for a header write the header output failed.
+    /// </summary>
+    /// <param name="passed">The size of the header line offered to the output.</param>
+    /// <returns>The message, such as <c>client returned ERROR on write of 20 bytes</c>.</returns>
+    internal static string ClientReturnedWriteError(int passed) =>
+        string.Create(CultureInfo.InvariantCulture, $"client returned ERROR on write of {passed} bytes");
+
+    /// <summary>
     /// Formats the exit 26 message for a request body stream that failed a read, or ended,
     /// before its known length was sent. curl cannot tell the two apart: a failed read ends
     /// its body reader as the end of the stream does.

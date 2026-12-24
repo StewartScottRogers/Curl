@@ -124,6 +124,7 @@ public sealed partial class HttpProtocolHandler
         return new HttpResponseHeadReader(responseConnection)
         {
             Events = context.Events,
+            LeavesFinalHeadHeld = context.HeaderOutput is not null,
             HeadersStoredBefore = body.HeadersStoredBefore,
             LineReporting = line => (requestStream as Http3StreamConnection)?.EchoResponseLineBefore(line),
             LineReported = line => EchoResponseLineAfter(requestStream, connection, line),

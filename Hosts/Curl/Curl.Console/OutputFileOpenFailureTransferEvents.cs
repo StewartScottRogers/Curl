@@ -5,8 +5,9 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Console;
 
 /// <summary>
-/// Passes every event on to <paramref name="inner" /> unchanged, except the handler's
-/// <c>Failure writing output to destination</c> info line once the <c>-o</c> file could not be opened:
+/// Passes every event on to <paramref name="inner" /> unchanged, except the handler's write-failure info line
+/// (<c>Failure writing output to destination</c>, or <c>client returned ERROR on write of</c> for a header line)
+/// once the <c>-o</c> file could not be opened:
 /// curl 8.22.0 writes that line only for a write callback that took fewer bytes than it was given, and
 /// for the tool's failed open it writes its <c>Warning: Failed to open the file</c> line and then
 /// <c>* client returned ERROR on write of N bytes</c>, N being the size of the write the file refused
@@ -21,6 +22,9 @@ internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner,
 {
     private const string HandlersWriteFailure = "Failure writing output to destination, passed ";
 
+    /// <summary>The line a handler already writes for a failed header write, which the pending warning precedes.</summary>
+    private const string HandlersHeaderWriteFailure = "client returned ERROR on write of ";
+
     /// <inheritdoc />
     public void ReportInfo(string text) => inner.ReportInfo(ClientWriteErrorFor(text) ?? text);
 
@@ -32,7 +36,7 @@ internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner,
     /// <returns>curl's <c>client returned ERROR on write of N bytes</c>, or <see langword="null" /> to keep the line.</returns>
     private string? ClientWriteErrorFor(string text)
     {
-        if (!text.StartsWith(HandlersWriteFailure, StringComparison.Ordinal) || state.OutputFile?.FailedWriteLength is not { } length)
+        if (!IsHandlersWriteFailure(text) || state.OutputFile?.FailedWriteLength is not { } length)
         {
             return null;
         }
@@ -41,6 +45,9 @@ internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner,
 
         return "client returned ERROR on write of " + length.ToString(CultureInfo.InvariantCulture) + " bytes";
     }
+
+    private static bool IsHandlersWriteFailure(string text) =>
+        text.StartsWith(HandlersWriteFailure, StringComparison.Ordinal) || text.StartsWith(HandlersHeaderWriteFailure, StringComparison.Ordinal);
 
     /// <summary>Writes the warning line to <c>warningOutput</c>, when there is both.</summary>
     /// <param name="warning">The warning, or <see langword="null" />.</param>
