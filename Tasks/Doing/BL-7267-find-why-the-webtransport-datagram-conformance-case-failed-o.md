@@ -34,3 +34,4 @@ Only read, not proven: the case runs `curl -m 10` on the real clock (`WebTranspo
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 846b4492 ff146cb4 d936566d.
