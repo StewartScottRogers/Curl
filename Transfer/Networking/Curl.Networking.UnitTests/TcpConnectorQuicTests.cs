@@ -372,8 +372,10 @@ public sealed partial class TcpConnectorQuicTests
         CollectionAssert.AreEqual(
             new[] { new IPEndPoint(IPAddress.Loopback, 443), new IPEndPoint(SecondAddress, 443) },
             opener.Opened.Select(channel => channel.ServerEndPoint).ToArray());
-        Assert.AreEqual("  Trying 127.0.0.2:443...", events.Info[7]);
+        Assert.AreEqual("  Trying 127.0.0.2:443...", events.Info[6]);
         Assert.AreEqual("QUIC connect to 127.0.0.2 port 443 failed: Could not connect to server", events.Info[^2]);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not connect to server", events.Info[^1]);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine), "curl 8.24.0 writes the closing line once, after the last address (BL-7283).");
     }
 
     [TestMethod]
@@ -471,6 +473,8 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer", result.ErrorMessage);
     }
 
+    private static bool IsFailedToConnectLine(string line) => line.StartsWith("Failed to connect to ", StringComparison.Ordinal);
+
     [TestMethod]
     public async Task ConnectMultiplexedAsync_WhenASocketCannotBeOpened_MovesOnToTheNextAddress()
     {
@@ -496,6 +500,7 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Assert("remote end point", new IPEndPoint(SecondAddress, 443), connection.RemoteEndPoint);
         Assert.AreEqual(new IPEndPoint(SecondAddress, 443), connection.RemoteEndPoint);
         Assert.AreEqual("QUIC connect to 127.0.0.1 port 443 failed: Could not connect to server", events.Info[5]);
+        Assert.DoesNotContain(IsFailedToConnectLine, events.Info);
     }
 
     [TestMethod]
@@ -520,6 +525,7 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual("Connection timeout after 2000 ms", result.ErrorMessage);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine));
         Assert.DoesNotContain("  Trying 127.0.0.2:443...", events.Info);
     }
 
