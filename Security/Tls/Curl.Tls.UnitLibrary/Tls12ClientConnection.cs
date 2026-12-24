@@ -160,12 +160,12 @@ public sealed class Tls12ClientConnection
                 layer.FixVersion(version);
             }
 
+            // What the handshake made before it failed goes out before the alert: the Certificate of a key that then cannot sign.
+            await SendAsync(output, cancellationToken).ConfigureAwait(false);
             if (output.Failure is { } failure)
             {
                 return failure;
             }
-
-            await SendAsync(output, cancellationToken).ConfigureAwait(false);
         }
 
         return null;

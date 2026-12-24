@@ -629,6 +629,11 @@ internal static class TlsFailureMessages
             return OpenSslIssuerKeyTooSmall;
         }
 
+        if (failure.ClientKeyRequiresLongerSalt)
+        {
+            return OpenSslPssSaltTooSmall;
+        }
+
         if (failure.DhePrimeTooSmall)
         {
             return OpenSslDhKeyTooSmall;
@@ -1304,6 +1309,9 @@ internal static class TlsFailureMessages
 
     /// <summary>OpenSSL's error string for a certificate sent after the client's own whose key is below the security level.</summary>
     public const string OpenSslIssuerKeyTooSmall = "error:0A00018D:SSL routines::ca key too small";
+
+    /// <summary>OpenSSL's error string for a client key whose RSASSA-PSS parameters ask for a longer salt than TLS signs with (BL-7258, measured).</summary>
+    public const string OpenSslPssSaltTooSmall = "error:1C8000AC:Provider routines::pss saltlen too small";
 
     /// <summary>OpenSSL's error string for a server's DHE prime below the security level.</summary>
     public const string OpenSslDhKeyTooSmall = "error:0A00018A:SSL routines::dh key too small";

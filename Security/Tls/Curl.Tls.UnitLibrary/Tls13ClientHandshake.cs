@@ -76,6 +76,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private OcspStapleOutcome? certificateStatusRejection;
     private bool stapledResponseRefused;
     private bool clientCertificateChainRefused;
+    private bool clientKeyRequiresLongerSalt;
 
     /// <summary>Creates a handshake that has not started.</summary>
     /// <param name="settings">What to offer and present.</param>
@@ -1030,7 +1031,7 @@ public sealed class Tls13ClientHandshake : IDisposable
         return SendClientFinishedFlight(output);
     }
 
-    /// <summary>Sends the client's last flight: EndOfEarlyData when accepted early data ends, the requested certificate, and Finished; then the connection is up. Returns the alert that ends the handshake instead when the requested certificate's chain is refused.</summary>
+    /// <summary>Sends the client's last flight: EndOfEarlyData when accepted early data ends, the requested certificate, and Finished; then the connection is up. Returns the alert that ends the handshake instead when the requested certificate cannot be sent or signed.</summary>
     private TlsAlertDescription? SendClientFinishedFlight(Tls13HandshakeOutputBuilder output)
     {
         if (EarlyDataAccepted && settings.SendEndOfEarlyData)
@@ -1052,7 +1053,10 @@ public sealed class Tls13ClientHandshake : IDisposable
         return null;
     }
 
-    /// <summary>Sends the certificate that fits the request, or an empty one; false, with nothing sent, when that certificate's chain is refused.</summary>
+    /// <summary>
+    /// Sends the certificate that fits the request, or an empty one; false when that certificate's chain is refused, with nothing sent,
+    /// or its key asks for a longer salt than TLS's, with its Certificate sent.
+    /// </summary>
     private bool TrySendClientCertificate(
         byte[] context,
         IReadOnlyList<ushort> schemes,
@@ -1079,9 +1083,21 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         CertificateEntry[] entries = [.. certificate.CertificateChain.Select(der => new CertificateEntry(der, []))];
         SendHandshakeMessage(new CertificateMessage(context, entries).Encode(), to, level, output);
-        byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(false, to.GetCurrentHash());
-        SendHandshakeMessage(new CertificateVerify(scheme, certificate.SigningKey.Sign(scheme, content)).Encode(), to, level, output);
         ClientCertificateSent = true;
+        return TrySendCertificateVerify(certificate.SigningKey, scheme, to, level, output);
+    }
+
+    /// <summary>Signs the transcript with the client's key; false, with nothing sent, when the key asks for a longer salt than TLS's.</summary>
+    private bool TrySendCertificateVerify(TlsSigningKey key, ushort scheme, TranscriptHash to, TlsEncryptionLevel level, Tls13HandshakeOutputBuilder output)
+    {
+        if (key.RequiresLongerSaltThan(TlsSignatureScheme.FindRule(scheme)!))
+        {
+            clientKeyRequiresLongerSalt = true;
+            return false;
+        }
+
+        byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(false, to.GetCurrentHash());
+        SendHandshakeMessage(new CertificateVerify(scheme, key.Sign(scheme, content)).Encode(), to, level, output);
         return true;
     }
 
@@ -1250,6 +1266,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, StapledResponseRefused = stapledResponseRefused };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, StapledResponseRefused = stapledResponseRefused };
     }
 }

@@ -22,11 +22,19 @@ Measured: curl 8.24.0 on Linux (OpenSSL), measured by session lane 3 on 2026-12-
 
 ## Acceptance criteria
 
-- [ ] A focused unit test pins exit 35 and that text for a key whose parameters ask for a salt longer than its hash.
-- [ ] A key whose minimum salt is at most the hash length still signs.
+- [x] A focused unit test pins exit 35 and that text for a key whose parameters ask for a salt longer than its hash.
+- [x] A key whose minimum salt is at most the hash length still signs.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: `HandBuiltPrivateKeyReader` dropped the salt length of the key's parameters, so Curl made a signature the key forbids. Fixed in
+  the commit `fix(tls): BL-7258 ...`; ADR-1889 holds the measurements (curl 8.24.0, OpenSSL 3.5.10 and 4.1.1, TLS 1.2, TLS 1.3 and HTTP/3).
+- Tests: `RsaPssClientKeyTests`, `RsaPssKeyRestrictionTests`, `QuicHandshakeFailuresClientKeySaltTests` and one in `TlsFailureMessagesTests`.
+- Gates, measured from each library's own tests: Curl.Tls and Curl.Quic have no member outside them. Curl.Networking has 8, in files this
+  task does not change (`KerberosKdcProxyHttpsTransport`, `DohDnsResolver`, `PooledConnection`, `TcpConnector`, `QuicDialer`,
+  `TerminalPemPassPhrasePrompt`, `ConnectionCache`), so the third box is left for CI's quality job, which adds up the coverage of every test project.
+- Not measured: curl's Windows build over HTTP/3 (LibreSSL) against a server.
 
 ## Log
 

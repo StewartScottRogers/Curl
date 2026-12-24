@@ -30,6 +30,13 @@ public abstract class TlsSigningKey
     /// <summary>Signs <paramref name="content" /> by <paramref name="rule" />, which <see cref="CanSign(TlsSignatureRule)" /> accepted.</summary>
     internal byte[] SignByRule(TlsSignatureRule rule, byte[] content) => Sign(rule, content);
 
+    /// <summary>
+    /// Returns whether the key asks for a longer salt than the one TLS signs with by <paramref name="rule" />, which
+    /// <see cref="CanSign(TlsSignatureRule)" /> accepted. OpenSSL chooses the scheme all the same and then fails to sign, which
+    /// ends the handshake.
+    /// </summary>
+    internal virtual bool RequiresLongerSaltThan(TlsSignatureRule rule) => false;
+
     private protected abstract bool Fits(TlsSignatureRule rule);
 
     private protected abstract byte[] Sign(TlsSignatureRule rule, byte[] content);

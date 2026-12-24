@@ -14,8 +14,8 @@ namespace Curl.Tls;
 /// </summary>
 /// <param name="key">The RSA private key.</param>
 /// <param name="certifiedAsPss"><see langword="true" /> when the certificate names the key <c>id-RSASSA-PSS</c> rather than <c>rsaEncryption</c>.</param>
-/// <param name="onlyHash">The one hash an <c>id-RSASSA-PSS</c> key's own parameters let it sign with (RFC 4055 section 3.3), or <see langword="null" /> for any.</param>
-public sealed class RsaTlsSigningKey(RSA key, bool certifiedAsPss = false, HashAlgorithmName? onlyHash = null) : TlsSigningKey
+/// <param name="restriction">What an <c>id-RSASSA-PSS</c> key's own parameters hold its signatures to, or <see langword="null" /> for a key without parameters.</param>
+public sealed class RsaTlsSigningKey(RSA key, bool certifiedAsPss = false, RsaPssKeyRestriction? restriction = null) : TlsSigningKey
 {
     private bool? privateParametersExportable;
 
@@ -24,7 +24,11 @@ public sealed class RsaTlsSigningKey(RSA key, bool certifiedAsPss = false, HashA
         && MaySignWith(rule.Hash)
         && (!IsHandBuilt(rule.Kind) || CanExportPrivateParameters());
 
-    private bool MaySignWith(HashAlgorithmName hash) => onlyHash is not { } only || only == hash;
+    private bool MaySignWith(HashAlgorithmName hash) => restriction is null || restriction.Hash == hash;
+
+    // TLS signs RSA-PSS with a salt as long as the hash (RFC 8446 section 4.2.3).
+    internal override bool RequiresLongerSaltThan(TlsSignatureRule rule) =>
+        restriction is not null && restriction.MinimumSaltLength > CryptographicOperations.HashData(rule.Hash, []).Length;
 
     private protected override byte[] Sign(TlsSignatureRule rule, byte[] content) => rule.Kind switch
     {

@@ -109,6 +109,13 @@ public sealed partial class TlsFailureMessagesTests
             "TLS connect error: error:0A00018A:SSL routines::dh key too small",
             TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(new TlsHandshakeFailure(TlsAlertDescription.HandshakeFailure, null) { DhePrimeTooSmall = true }));
 
+    // BL-7258, ADR-1889: measured with curl 8.24.0 on OpenSSL 3.5.10 and 4.1.1.
+    [TestMethod]
+    public void OpenSslHandBuiltHandshakeFailure_AClientKeyThatRequiresALongerSalt_IsPssSaltlenTooSmall() =>
+        Assert.AreEqual(
+            "TLS connect error: error:1C8000AC:Provider routines::pss saltlen too small",
+            TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(new TlsHandshakeFailure(TlsAlertDescription.InternalError, null) { ClientKeyRequiresLongerSalt = true }));
+
     // BL-6971: only a certificate_expired alert the server sent is exit 60; one the client sent, or any other alert, is exit 35.
     [TestMethod]
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.CertificateExpired, CurlExitCode.PeerFailedVerification)]

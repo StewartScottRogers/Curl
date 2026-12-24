@@ -672,7 +672,7 @@ public sealed class Tls12ClientHandshakeTests
     [TestMethod]
     public void AnRsaPssClientCertificateRestrictedToAHashSignsWithTheRequestedSchemeOfThatHash()
     {
-        TestServerCredential clientCredential = TestServerCredential.RsaPss(TlsSignatureScheme.RsaPssPssSha512, HashAlgorithmName.SHA512);
+        TestServerCredential clientCredential = TestServerCredential.RsaPss(TlsSignatureScheme.RsaPssPssSha512, new RsaPssKeyRestriction(HashAlgorithmName.SHA512, 64));
         Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256))
         {
             RequestClientCertificate = true,
