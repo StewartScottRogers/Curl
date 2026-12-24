@@ -19,8 +19,19 @@ public sealed class InfoLineStoppingTransferEvents(ITransferEvents transferEvent
 
     private string? writtenOnceLine;
 
+    private volatile bool reportedFailedToConnect;
+
+    private volatile bool reportedTryingAfterFailedToConnect;
+
     /// <summary>Gets the line with the once-only prefix that was passed on, or <see langword="null" /> when none was.</summary>
     public string? WrittenOnceLine => writtenOnceLine;
+
+    /// <summary>
+    /// Gets a value indicating whether an address was tried (<c>  Trying </c>) after a <c>Failed to connect to </c>
+    /// line: curl then starts its error message afresh, so an <c>--http3</c> race no longer fails with the earlier
+    /// attempt's (measured with curl 8.24.0, BL-7342).
+    /// </summary>
+    public bool ReportedTryingAfterFailedToConnect => reportedTryingAfterFailedToConnect;
 
     /// <summary>Drops every info line reported from now on.</summary>
     public void StopInfoLines() => writesInfoLines = false;
@@ -28,10 +39,17 @@ public sealed class InfoLineStoppingTransferEvents(ITransferEvents transferEvent
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
+        NoteConnectProgress(text);
         if (writesInfoLines && !IsRepeat(text))
         {
             transferEvents.ReportInfo(text);
         }
+    }
+
+    private void NoteConnectProgress(string text)
+    {
+        reportedFailedToConnect |= text.StartsWith("Failed to connect to ", StringComparison.Ordinal);
+        reportedTryingAfterFailedToConnect |= reportedFailedToConnect && text.StartsWith("  Trying ", StringComparison.Ordinal);
     }
 
     // The two attempts of a race report from different threads.
