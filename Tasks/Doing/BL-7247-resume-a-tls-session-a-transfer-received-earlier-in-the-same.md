@@ -40,3 +40,4 @@ Not measured: transfers `SslStream` carries, `--no-sessionid`, `-Z`, and what th
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 92366e5b 8a2fd83d 47f88e4b c271975f efc6e1b7.
