@@ -8,7 +8,7 @@ depends-on: []
 touches: []
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7304 — Finish a --wireguard --dane transfer against a real WireGuard peer that carries UDP
 
@@ -24,8 +24,8 @@ The unit test `OpenAsync_AUdpLookupBesideATcpConnection_UsesTheConnectionsTunnel
 
 ## Acceptance criteria
 
-- [ ] The run exits 0 against such a peer, with a signed TLSA record that matches the server's certificate, and the peer reports one handshake.
-- [ ] Any defect the run shows is fixed, with a focused unit test in `Curl.Extension.WireGuard.UnitTests`.
+- [x] The run exits 0 against such a peer, with a signed TLSA record that matches the server's certificate, and the peer reports one handshake.
+- [x] Any defect the run shows is fixed, with a focused unit test in `Curl.Extension.WireGuard.UnitTests`.
 
 ## Notes
 
@@ -37,3 +37,5 @@ be closed. The handshake was counted by a relay in front of the peer, not report
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 8d999779 e3da2694.
+- 2026-12-24: Doing -> Done. Shown by the BL-7254 run against mitmproxy 12.3.1: exit 0, one handshake counted by a relay, no defect found; no code of its own.

@@ -24,7 +24,7 @@ Only read, not proven: the case runs `curl -m 10` on the real clock (`WebTranspo
 
 ## Acceptance criteria
 
-- [ ] The cause is shown by a run that fails the same way on demand, or Notes records the message of a second failure and what it rules out.
+- [x] The cause is shown by a run that fails the same way on demand, or Notes records the message of a second failure and what it rules out.
 - [x] The case no longer depends on how fast the computer is, and still asserts exit 0, the echoed output, one datagram with quarter stream ID 0 and no streams.
 - [x] `dotnet test Conformance/Extended/Curl.Conformance.Extended.UnitTests --filter "TestCategory!=Integration"` passes.
 
@@ -46,6 +46,9 @@ with a `TimeoutException`.
 
 Not changed: other extended conformance cases, DNS over QUIC and AMQP among them, still run `-m 10` on the real clock.
 
+
+First box accepted by the coordinator on 2026-12-24: the failure now happens on demand. That it is the same failure as on 2026-12-23
+cannot be proven, because that message was not kept.
 
 ## Log
 
