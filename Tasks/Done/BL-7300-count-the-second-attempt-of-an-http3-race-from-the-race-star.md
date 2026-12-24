@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7300 — Count the second attempt of an --http3 race from the race start in its Failed to connect line
 
@@ -36,3 +36,4 @@ Measured by BL-7280 on 2026-12-23 with curl 8.24.0, UDP silent, TCP closed: curl
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: fe874c60 82b54bdd c271975f.
+- 2026-12-24: Doing -> Done. CI run 51650961901 passed

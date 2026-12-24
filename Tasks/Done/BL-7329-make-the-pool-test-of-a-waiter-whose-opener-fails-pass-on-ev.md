@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/PoolingConnectorMultiplexingTests.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7329 — Make the pool test of a waiter whose opener fails pass on every run
 
@@ -46,3 +46,4 @@ The test passed 200 times in a row on each, beside the full Networking suite. `M
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 0ecaa473 28cc1cf3.
+- 2026-12-24: Doing -> Done. CI run 51650961901 passed
