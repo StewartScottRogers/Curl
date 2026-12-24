@@ -8,7 +8,7 @@ clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at 
 1. Install git and PowerShell 7 (`pwsh`), then clone the repository.
 2. Run `pwsh -NoProfile -File DarkFactory/SessionLanes/Initialize-Workstation.ps1`: it names what else is missing and where to get
    it, and with `-Lanes <n>` makes the lane worktrees. No secret is kept in the repository; `gh auth login` signs in to GitHub.
-3. Look at `Tasks/Doing` on `work/dark-factory` and at the branches `lane-work/lane-<n>`: work another computer left unfinished is there.
+3. Read [Handover.md](Handover.md), where the last shift stopped. Look at `Tasks/Doing` on `work/dark-factory` and at the branches `lane-work/lane-<n>`: work another computer left unfinished is there.
    The head of `Save-LaneWork.ps1` says how to take it up.
 
 ## Give a computer up
@@ -19,7 +19,7 @@ clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at 
 - Gives each lane a prompt naming its worktree, `LaneBrief.md`, its tasks in order and the ADR numbers it may use. At most seven lanes.
 - `Set-LaneStatus.ps1 -Lane <n> -Task BL-<n>` when a lane starts a task, `-Phase finished` when it stops. It publishes the board page.
 - `Wait-CiRun.ps1` waits for the next CI result; `Close-PassedTasks.ps1 -Run <id>` closes what a green run covers.
-- `Save-LaneWork.ps1 -Lane <n>` for every lane before the session ends.
+- `Save-LaneWork.ps1 -Lane <n>` for every lane before the session ends, then rewrite `Handover.md`.
 
 ## Scripts
 | Script | What it does |
