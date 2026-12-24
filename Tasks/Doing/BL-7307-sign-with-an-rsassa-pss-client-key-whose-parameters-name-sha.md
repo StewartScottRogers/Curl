@@ -36,3 +36,4 @@ The BCL has neither hash, so both are built by hand (FIPS 180-4 section 5.3.6).
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: d1c91df0 e43aee81 c271975f.
