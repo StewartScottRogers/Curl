@@ -125,6 +125,7 @@ internal sealed partial class CurlCommandRunner
         {
             if (!await AcceptsRequestMethodsAsync(groupsThatRun[group]).ConfigureAwait(false))
             {
+                runStoppedByFailure = true;
                 return null;
             }
 
@@ -132,6 +133,7 @@ internal sealed partial class CurlCommandRunner
             (exitCode, bool runEnded) = await TransferAllAsync(groupsThatRun[group], exitCode).ConfigureAwait(false);
             if (runEnded)
             {
+                runStoppedByFailure = parallelRun is null && exitCode != CurlExitCode.Ok;
                 break;
             }
         }

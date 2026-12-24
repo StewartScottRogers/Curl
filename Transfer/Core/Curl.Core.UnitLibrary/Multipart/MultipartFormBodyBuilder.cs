@@ -291,7 +291,7 @@ public sealed class MultipartFormBodyBuilder(
         // SMTP sends no SIZE= and IMAP refuses to APPEND it, as curl 8.21.0 does (BL-2025).
         Stream content = segments.ToStream(allowsSeeking: !forMail || segments.Length is not null);
         StreamBody body = new(content, segments.Length, labelledContentType);
-        return new MultipartFormBuildResult(body, null);
+        return new MultipartFormBuildResult(body, null) { StandardInputDataOffset = segments.StandardInputDataOffset };
     }
 
     private async ValueTask<TransferResult?> AddPartsAsync(
@@ -752,6 +752,7 @@ public sealed class MultipartFormBodyBuilder(
         }
 
         segments.AddText(head);
+        segments.MarkStandardInputData();
         AddData(segments, copy.ToArray(), encoder, forMail);
         return null;
     }
@@ -847,6 +848,41 @@ public sealed class MultipartFormBodyBuilder(
     /// <see cref="CurlExitCode.AbortedByCallback" />, and curl's message for it. It derives from
     /// <see cref="MemoryStream" /> so every other read overload comes to this one.
     /// </summary>
+    /// <summary>
+    /// The body a later transfer sends once standard input is drained: <paramref name="drained" /> up to
+    /// <paramref name="standardInputDataOffset" />, where its <c>@-</c> data should start, then a read that fails,
+    /// declared as long as the first body. curl 8.24.0 connects, sends the request head and that much, and ends with
+    /// exit 26 <see cref="ReadFailedMessage" /> (BL-7204, ADR-1901).
+    /// </summary>
+    /// <param name="drained">The body built from the drained standard input, whose content the caller still disposes.</param>
+    /// <param name="standardInputDataOffset">The build's <see cref="MultipartFormBuildResult.StandardInputDataOffset" />.</param>
+    /// <param name="declaredLength">The first body's length.</param>
+    /// <returns>The failing body.</returns>
+    public static StreamBody FailingWhereStandardInputRanOut(StreamBody drained, long standardInputDataOffset, long declaredLength)
+    {
+        ArgumentNullException.ThrowIfNull(drained);
+        return new StreamBody(new ReadFailsAfterPrefixStream(drained.Content, standardInputDataOffset), declaredLength, drained.ContentType);
+    }
+
+    private sealed class ReadFailsAfterPrefixStream(Stream content, long prefixLength) : MemoryStream
+    {
+        private long remaining = prefixLength;
+
+        public override bool CanSeek => false;
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (remaining == 0)
+            {
+                throw new RequestBodyReadFailedException(ReadFailedMessage);
+            }
+
+            int read = content.Read(buffer, offset, (int)Math.Min(count, remaining));
+            remaining -= read;
+            return read;
+        }
+    }
+
     private sealed class UnreadableFileStream : MemoryStream
     {
         public override int Read(byte[] buffer, int offset, int count) =>
