@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http3Race.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7314 — Make the test of two failed HTTP/3 and TCP attempts wait until the TCP failure is read
 
@@ -36,3 +36,4 @@ Seen by session lane 3 on 2026-12-24 during BL-7282: `HttpProtocolHandlerTests.E
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: fada783e 28cc1cf3.
+- 2026-12-24: Doing -> Done. CI run 51623940485 passed
