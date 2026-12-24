@@ -153,9 +153,9 @@ internal static partial class EngineComposition
         TcpDialer tcpDialer = new(TcpSocketOptionsOf(network));
         FlowScopedTransferEvents? resolverEvents = TracesDns(traces) ? new() : null;
         Func<IDnsResolver> createResolver = () => dialing is null
-            ? CreateDnsResolver(network, tls, timeProvider, tcpDialer, resolverEvents, easyErrorText, traces, takeDohConnectionId: takeDohConnectionId, extensionCertificateConnector: extensionCertificateConnector)
-            : DialingResolverOf(dialing, network, tls, timeProvider, resolverEvents, easyErrorText, traces, extensionCertificateConnector);
-        IDnsResolver dnsResolver = keptDohResolver?.ResolverFor(network, tls, createResolver, certificateCheckOptions) ?? createResolver();
+            ? CreateDnsResolver(network, tls, http.HttpVersion, timeProvider, tcpDialer, resolverEvents, easyErrorText, traces, takeDohConnectionId: takeDohConnectionId, extensionCertificateConnector: extensionCertificateConnector)
+            : DialingResolverOf(dialing, network, tls, http.HttpVersion, timeProvider, resolverEvents, easyErrorText, traces, extensionCertificateConnector);
+        IDnsResolver dnsResolver = keptDohResolver?.ResolverFor(network, tls, http.HttpVersion, createResolver, certificateCheckOptions) ?? createResolver();
         IDnsResolver lookUps = LookUpsOf(dnsResolver, network, resolver => wrapLookUps(SocketActionGatedResolver.Over(resolver, socketWait)));
         TlsClientOptions tlsClientOptions = TlsClientOptionsMapping.Of(tls, http.SslEnableAlpn, tool.SslSessionsFile, http.HttpVersion, tracesHandshakeMessages: tool.TracesTransfer);
         ITlsProviderWithWarnings tlsProvider = CreateTlsProvider(tlsClientOptions, timeProvider, tlsSessions, dnsResolver as IEchConfigListLookup);

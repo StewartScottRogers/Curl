@@ -176,12 +176,13 @@ internal static class TlsClientOptionsMapping
 
     /// <summary>
     /// Has the Schannel build check <c>--cert-status</c> over TCP too when the group asks for HTTP/3, so a transfer whose QUIC
-    /// is blocked is held to the check it would have met over QUIC. Only curl's LibreSSL build has <c>--http3</c> on Windows, and it
-    /// checks the status on the connection it falls back to (measured with curl 8.24.0, ADR-1822). As over QUIC, the stapled
+    /// is blocked is held to the check it would have met over QUIC, and <c>--doh-cert-status</c> on the DoH server's connections,
+    /// which are always TCP. Only curl's LibreSSL build has <c>--http3</c> on Windows, and it
+    /// checks the status on the connection it falls back to and on the DoH server's (measured with curl 8.24.0, ADR-1822, ADR-1840). As over QUIC, the stapled
     /// status then answers for a <c>--cacert</c> chain's revocation in place of Schannel's online check, which that build has not.
     /// </summary>
     /// <param name="overTcp">The settings without the check.</param>
-    /// <param name="verifyStatus"><see cref="EasyTlsOptions.VerifyStatus" />.</param>
+    /// <param name="verifyStatus"><see cref="EasyTlsOptions.VerifyStatus" />, or <see cref="EasyTlsOptions.DohVerifyStatus" /> for the DoH server.</param>
     /// <param name="httpVersion">The option group's HTTP version.</param>
     /// <param name="matchesSchannelBuild">Whether the platform's curl is the Schannel build (Windows).</param>
     /// <returns><paramref name="overTcp" />, asking for the status under <c>--http3</c> and <c>--http3-only</c> on the Schannel build.</returns>
@@ -218,31 +219,34 @@ internal static class TlsClientOptionsMapping
     /// the two DoH options themselves. <c>-k</c> and <c>--cert-status</c> never reach it (measured).
     /// </summary>
     /// <param name="tls">The option group's TLS options.</param>
+    /// <param name="httpVersion">The option group's HTTP version, which decides whether the Schannel build checks <c>--doh-cert-status</c> (<see cref="WithStatusCheckedUnderHttp3" />).</param>
+    /// <param name="matchesSchannelBuild">Whether the platform's curl is the Schannel build (Windows).</param>
     /// <returns>
     /// <see cref="EasyTlsOptions.DohVerifyPeer" /> negated as <see cref="TlsClientOptions.Insecure" />,
-    /// <see cref="EasyTlsOptions.DohVerifyStatus" /> as <see cref="TlsClientOptions.RequireCertificateStatus" /> outside the
-    /// Schannel build, which ignores <c>--doh-cert-status</c> as it does <c>--cert-status</c> (measured, CGR-154, ADR-0795),
+    /// <see cref="EasyTlsOptions.DohVerifyStatus" /> as <see cref="TlsClientOptions.RequireCertificateStatus" />, which the
+    /// Schannel build ignores as it does <c>--cert-status</c> (measured, CGR-154, ADR-0795) unless the group asks for HTTP/3 (ADR-1840),
     /// and the origin's CA file and directory, revocation list, <see cref="SslOptions.NoRevoke" />,
     /// <see cref="SslOptions.RevokeBestEffort" /> and <see cref="SslOptions.AutoClientCert" />, and
     /// <see cref="EasyTlsOptions.EllipticCurves" /> and <see cref="EasyTlsOptions.ResumesOnlyFtpControlSession" /> (ADR-1703), verbatim; every other setting is its default, so ALPN
     /// offers <c>http/1.1</c> only.
     /// </returns>
-    internal static TlsClientOptions DohOf(EasyTlsOptions tls)
+    internal static TlsClientOptions DohOf(EasyTlsOptions tls, HttpVersion httpVersion, bool matchesSchannelBuild)
     {
         TlsPeerOptions origin = tls.Origin;
-        return new(
+        TlsClientOptions options = new(
             Insecure: !tls.DohVerifyPeer,
             CaCertificateFile: origin.CertificateAuthorityFile,
             CaCertificateDirectory: origin.CertificateAuthorityPath,
             SkipRevocationCheck: origin.SslOptions.HasFlag(SslOptions.NoRevoke),
             RevocationCheckBestEffort: origin.SslOptions.HasFlag(SslOptions.RevokeBestEffort),
             Curves: tls.EllipticCurves,
-            RequireCertificateStatus: RequiresCertificateStatus(tls.DohVerifyStatus, OperatingSystem.IsWindows()),
+            RequireCertificateStatus: RequiresCertificateStatus(tls.DohVerifyStatus, matchesSchannelBuild),
             AutoClientCertificate: origin.SslOptions.HasFlag(SslOptions.AutoClientCert),
             CertificateRevocationListFile: origin.RevocationListFile,
             KeyLogFile: KeyLogFile(null),
             CaCertificateBlob: origin.CertificateAuthorityBlob,
             ResumesOnlyFtpControlSession: tls.ResumesOnlyFtpControlSession);
+        return WithStatusCheckedUnderHttp3(options, tls.DohVerifyStatus, httpVersion, matchesSchannelBuild);
     }
 
     /// <summary>Maps a lowest TLS version from the record onto the one the TLS provider applies.</summary>

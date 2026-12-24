@@ -549,7 +549,7 @@ internal static class CurlComposition
         EasyNetworkOptions network = EasyOptionsFromCommandLine.NetworkOf(options);
         CertificateCheckHooks checks = ResolverCertificateChecksOf(options, connectionActivators);
         return network.DohUrl is { } dohUrl
-            ? CreateDohResolver(dohUrl, checks.ConnectorOver(CreateDohConnector(EasyOptionsFromCommandLine.TraceComponentsOf(options), TlsOptionsUnderChecks(options, checks), tcpDialer, clock, dnsResolver)), AddressFamilyOf(network), easyErrorText: EasyErrorText, takeConnectionId: takeConnectionId)
+            ? CreateDohResolver(dohUrl, checks.ConnectorOver(CreateDohConnector(EasyOptionsFromCommandLine.TraceComponentsOf(options), TlsOptionsUnderChecks(options, checks), EasyOptionsFromCommandLine.HttpOf(options).HttpVersion, tcpDialer, clock, dnsResolver)), AddressFamilyOf(network), easyErrorText: EasyErrorText, takeConnectionId: takeConnectionId)
             : dnsResolver;
     }
 
