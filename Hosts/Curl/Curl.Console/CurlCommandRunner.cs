@@ -536,6 +536,13 @@ internal sealed partial class CurlCommandRunner(
         TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL");
 
     /// <summary>
+    /// The result of <c>-G</c> or <c>--url-query</c> on a URL of a scheme that is not served: exit 1 (BL-7268). Compared by
+    /// reference and reported as <see cref="QueryRejectedFailure" /> is.
+    /// </summary>
+    private static readonly TransferResult QueryOnUnservedSchemeFailure =
+        TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol");
+
+    /// <summary>
     /// The result of an <c>ipfs://</c> or <c>ipns://</c> URL whose gateway, or rewritten URL, curl
     /// rejects: exit 3, whose <c>%{errormsg}</c> curl 8.21.0 prints as its generic text for the
     /// code (measured 2026-09-27, BL-240 Notes). It is compared by reference, so that
@@ -919,6 +926,7 @@ internal sealed partial class CurlCommandRunner(
         RemoteNameUnsupportedSchemeFailure,
         IpfsQueryFailure,
         QueryRejectedFailure,
+        QueryOnUnservedSchemeFailure,
         UploadUrlMalformedFailure,
         TransferPerformer.InterfaceSetoptFailure,
         TransferPerformer.EchSetoptFailure,

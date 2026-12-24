@@ -29,7 +29,7 @@ internal sealed partial class CurlCommandRunner
     {
         // A rejected query is kept as it is: curl prints no line for the transfers it ends this way, only the one
         // errorf wrote at set-up.
-        TransferResult skipped = ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure) || ReferenceEquals(firstFailure, QueryRejectedFailure)
+        TransferResult skipped = ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure) || IsQueryRejection(firstFailure)
             ? firstFailure
             : TransferResult.Failure(firstFailure.ExitCode, CurlEasyErrorText.Of(firstFailure.ExitCode));
         NoteSetupFailureOfSkipped(firstFailure, options, transfer, state);

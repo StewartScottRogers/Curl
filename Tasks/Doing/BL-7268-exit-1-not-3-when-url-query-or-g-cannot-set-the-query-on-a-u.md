@@ -27,12 +27,25 @@ The `foo://x y/` clause of fitness finding STD-532 (review of 2026-12-23T0615), 
 
 ## Acceptance criteria
 
-- [ ] Both command lines above exit 1 with curl 8.24.0's stderr and `%{exitcode}` bytes, and nothing is sent.
-- [ ] `http://a b/`, `http://127.0.0.1:99999/` and `http://a.com:1a/` with `--url-query a` still exit 3.
-- [ ] A focused platform-neutral unit test in `Curl.Console.UnitTests` pins both exit codes.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Both command lines above exit 1 with curl 8.24.0's stderr and `%{exitcode}` bytes, and nothing is sent.
+- [x] `http://a b/`, `http://127.0.0.1:99999/` and `http://a.com:1a/` with `--url-query a` still exit 3.
+- [x] A focused platform-neutral unit test in `Curl.Console.UnitTests` pins both exit codes.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- 2026-12-23 (session lane 7): Measured with curl 8.24.0 (`curl-8.24.0_1-win64-mingw`, and `curlimages/curl:8.24.0` on Linux).
+  `(1)`, `%{errormsg}` `Unsupported protocol`, nothing sent, the run ends: any URL written `scheme:/...` whose scheme the build's
+  URL API does not know (`foo`, `FOO`, `rtmp`, `smb`, `amqp`, `ipfs`), valid or not (`foo://x/`, `foo://a:99999/`), even with an
+  empty query (`--url-query ""`, `-G -d ""`). `(3)`: a known scheme that does not parse, `foo:x y`, `x y`, `1foo://`, `h_t://`,
+  a scheme over 40 letters, and `c:/x y` on Windows (on Linux `c:/x` is scheme `c`, so `(1)`).
+- Cause: `CurlCommandRunner.UrlChecks.cs` rejected only a URL that did not parse, always with `(3)`, and only when the query
+  changed the URL. Now `QueryRejectionOf` answers for any asked-for query; "known" is `UrlHandleParts.IsSupportedScheme` or
+  served by the dispatcher, so extension schemes keep working. No ADR: it copies measured curl.
+- `touches` widened to the other `CurlCommandRunner` partials that compared the old failure, and `Internals.md`.
+- Gates: `Curl.Console` 100% line, 100% branch, 0 failing members. Tests: Console 3981, Conformance 4712,
+  Conformance.Extended 1751 passed. `dotnet format --verify-no-changes` on the test project still reports whitespace in files
+  this task did not touch (`FitnessStd387Tests.cs`, `FitnessStd417Tests.cs` and others).
 
 ## Log
 

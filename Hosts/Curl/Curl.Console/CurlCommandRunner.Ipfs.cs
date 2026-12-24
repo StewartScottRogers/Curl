@@ -105,7 +105,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="transfer">The transfer.</param>
     /// <returns><see langword="true" /> when a query, even an empty one, is to be appended to an IPFS URL.</returns>
     private static bool AppendsQueryToIpfsUrl(CommandLineOptions options, UrlTransfer transfer) =>
-        ((options.DataInQuery && options.PostData is not null) || options.UrlQuery is not null)
+        AsksForQuery(options)
         && CurlUrl.TryParse(transfer.Url, pathAsIs: false, out CurlUrl? parsed)
         && IpfsGatewayRewriter.IsIpfsUrl(parsed);
 
