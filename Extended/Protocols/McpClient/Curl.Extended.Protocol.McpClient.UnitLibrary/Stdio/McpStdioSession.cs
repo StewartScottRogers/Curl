@@ -55,8 +55,8 @@ public sealed class McpStdioSession : IAsyncDisposable
 
     /// <summary>
     /// Writes <paramref name="request"/> as one line and returns the response to it, reading
-    /// standard output line by line and skipping empty lines, server notifications, server requests
-    /// and responses to other ids.
+    /// standard output line by line. A server's <c>ping</c> is answered with an empty result; empty lines, server
+    /// notifications, other server requests and responses to other ids are skipped.
     /// </summary>
     /// <exception cref="McpServerExitedException">Standard output ended before the response came.</exception>
     /// <exception cref="McpWireFormatException">A line is not a JSON-RPC 2.0 message, or the response is malformed.</exception>
@@ -68,10 +68,19 @@ public sealed class McpStdioSession : IAsyncDisposable
         {
             var line = await lineReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)
                 ?? throw new McpServerExitedException($"The MCP server exited before it answered request {request.Id}.");
-            var response = line.Length == 0 ? null : McpResponseReader.ReadResponse(line, request.Id);
-            if (response is not null)
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            if (McpResponseReader.ReadResponse(line, request.Id) is { } response)
             {
                 return response;
+            }
+
+            if (McpResponseReader.WritePingAnswer(line) is { } answer)
+            {
+                await SendMessageAsync(answer, cancellationToken).ConfigureAwait(false);
             }
         }
     }

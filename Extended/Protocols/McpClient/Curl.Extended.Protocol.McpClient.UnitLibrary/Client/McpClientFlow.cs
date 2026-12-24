@@ -90,7 +90,10 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
         return tool.Description is null ? name : name + "\t" + ServerTextEscaping.EscapeControlCharacters(tool.Description.ReplaceLineEndings(" "));
     }
 
-    /// <summary>Calls the tool and writes each content item on its own line: a text item's text, any other item as its JSON.</summary>
+    /// <summary>
+    /// Calls the tool and writes each content item on its own line: a text item's text, any other item as its JSON. A result
+    /// with no content items writes its <c>structuredContent</c> object, when it has one, as its JSON.
+    /// </summary>
     /// <param name="call">The tool and its arguments.</param>
     /// <returns><see langword="false"/> when the result has <c>isError</c> set (a tool execution error, "Error Handling").</returns>
     public async Task<bool> CallToolAsync(McpToolCall call)
@@ -101,6 +104,11 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
         foreach (McpContent item in result.Content)
         {
             await WriteLineAsync(item.Text ?? item.Json).ConfigureAwait(false);
+        }
+
+        if (result.Content.Count == 0 && result.StructuredContentJson is { } structured)
+        {
+            await WriteLineAsync(structured).ConfigureAwait(false);
         }
 
         return !result.IsError;
