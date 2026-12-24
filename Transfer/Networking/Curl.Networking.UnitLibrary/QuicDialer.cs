@@ -513,7 +513,10 @@ public sealed class QuicDialer
             return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
-        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options, SecurityLevel, matchesLibreSsl: _matchesSchannelBuild);
+        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(
+            _options,
+            SecurityLevel,
+            _matchesSchannelBuild ? ClientCertificateLibrary.LibreSsl : ClientCertificateLibrary.OpenSsl);
         if (certificateFailure is not null)
         {
             return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));

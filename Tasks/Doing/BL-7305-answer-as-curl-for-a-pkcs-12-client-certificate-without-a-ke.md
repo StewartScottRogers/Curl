@@ -28,10 +28,18 @@ Measured by session lane 4 on 2026-12-24 with curl 8.24.0 on Linux (`curlimages/
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin the exit code and text of each row, re-measured first, for an RSA key and an RSASSA-PSS key.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin the exit code and text of each row, re-measured first, for an RSA key and an RSASSA-PSS key.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- 2026-12-24, session lane 4. Commit: `fix(tls): BL-7305`. Decision: ADR-1893.
+- Cause: `ClientCertificateLoader` gave every file to the base class library, which returns a certificate that has no key, takes the ciphers of OpenSSL's legacy provider, and has one error for every other failure.
+- Measured again with curl 8.24.0 (OpenSSL 3.5.10 and 4.1.1, same output; TLS 1.2 and 1.3; RSA, RSASSA-PSS and EC keys). All three rows are as in the table. RC4, DES, Blowfish and CAST5 answer as RC2 does, and a wrong passphrase is reported before the cipher is.
+- The LibreSSL curl on Windows opens RC2 files, so its HTTP/3 dial keeps opening them for RSA and EC keys.
+- `Pkcs12UnusableFileTests` pins it: 23 of the PKCS#12 tests failed before the fix. Now Curl.Networking.UnitTests 6892 passed (397 of the client certificate tests also in a Linux container), Curl.Console.UnitTests 3983 passed, Integration 19 passed.
+- The built Curl on Linux gives curl's exit code and text for all 80 measured files but those with PBMAC1 (BL-7306) and Camellia (follow-up task).
+- Gates: no changed member fails. The 8 members of Curl.Networking that do were failing before (BL-7258's Notes).
 
 ## Log
 

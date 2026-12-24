@@ -1,4 +1,3 @@
-using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -6,7 +5,7 @@ using Curl.Protocol.Abstractions;
 using Curl.Testing;
 using Curl.Tls;
 
-using CertificateRequest = System.Security.Cryptography.X509Certificates.CertificateRequest;
+using static Curl.Networking.Pkcs12FileBuilder;
 
 namespace Curl.Networking;
 
@@ -28,13 +27,7 @@ public sealed class Pkcs12HandBuiltKeyTests
     private const string CertificateMissing =
         "could not load PKCS12 client certificate, OpenSSL error error:0A0C0102:SSL routines::passed a null parameter";
 
-    private const string DataOid = "1.2.840.113549.1.7.1";
-
-    private const string KeyBagOid = "1.2.840.113549.1.12.10.1.1";
-
-    private const string CertificateBagOid = "1.2.840.113549.1.12.10.1.3";
-
-    private const string X509CertificateOid = "1.2.840.113549.1.9.22.1";
+    private const string SignedDataOid = "1.2.840.113549.1.7.2";
 
     // Written for this test by OpenSSL 3.5.5: openssl pkcs12 -export -inkey pss.key -in pss.pem -certfile root.pem, where pss.key is an
     // id-RSASSA-PSS key held to SHA-256 and a 32-byte salt, and root.pem holds CN=test root, which issued CN=client.
@@ -222,14 +215,16 @@ public sealed class Pkcs12HandBuiltKeyTests
 
     [TestMethod]
     [DataRow("no PFX")]
-    [DataRow("signed content")]
+    [DataRow("a signed file")]
+    [DataRow("a signed safe")]
     [DataRow("no PrivateKeyInfo")]
     public void AMalformedFile_IsACryptographicException(string malformation)
     {
         Assert.ThrowsExactly<CryptographicException>(() => malformation switch
         {
             "no PFX" => Pkcs12FirstPrivateKey.Read([0x30, 0x01], Passphrase),
-            "signed content" => Pkcs12FirstPrivateKey.Read(Pfx([], "1.2.840.113549.1.7.2"), Passphrase),
+            "a signed file" => Pkcs12FirstPrivateKey.Read(Sequence(Encode(writer => writer.WriteInteger(3)), TypedValue(SignedDataOid, OctetString([]))), Passphrase),
+            "a signed safe" => Pkcs12FirstPrivateKey.Read(FileOf(TypedValue(SignedDataOid, OctetString([]))), Passphrase),
             _ => System.Text.Encoding.ASCII.GetBytes(HandBuiltPrivateKeyReader.AlgorithmOf([0x30, 0x01])),
         });
     }
@@ -255,81 +250,6 @@ public sealed class Pkcs12HandBuiltKeyTests
         ClientCertificateLoader.LoadAsOpenSslBuild(
             new TlsClientOptions(ClientCertificateBlob: contents, CertificateType: "P12", Passphrase: passphrase), securityLevel);
 
-    private static X509Certificate2 CertificateFor(string keyAlgorithmOid, byte[] publicKey)
-    {
-        using var issuerKey = RSA.Create(2048);
-        var subjectPublicKey = new PublicKey(new Oid(keyAlgorithmOid), null, new AsnEncodedData(publicKey));
-        return new CertificateRequest(new X500DistinguishedName("CN=client"), subjectPublicKey, HashAlgorithmName.SHA256).Create(
-            new X500DistinguishedName("CN=issuer"),
-            X509SignatureGenerator.CreateForRSA(issuerKey, RSASignaturePadding.Pkcs1),
-            DateTimeOffset.UtcNow.AddDays(-1),
-            DateTimeOffset.UtcNow.AddDays(1),
-            RandomNumberGenerator.GetBytes(8));
-    }
-
-    private static byte[] PrivateKeyInfo(string keyAlgorithmOid, RSA key) => Encode(writer =>
-    {
-        using (writer.PushSequence())
-        {
-            writer.WriteInteger(0);
-            using (writer.PushSequence())
-            {
-                writer.WriteObjectIdentifier(keyAlgorithmOid);
-            }
-
-            writer.WriteOctetString(key.ExportRSAPrivateKey());
-        }
-    });
-
-    private static byte[] KeyBag(byte[] privateKeyInfo) => Tagged(KeyBagOid, privateKeyInfo);
-
-    private static byte[] CertificateBag(X509Certificate2 certificate) => Tagged(CertificateBagOid, Tagged(X509CertificateOid, OctetString(certificate.RawData)));
-
     // A PFX without a MAC whose one safe holds the bags unencrypted.
-    private static byte[] Pfx(byte[][] bags, string safeContentType = DataOid)
-    {
-        var safeContents = Encode(writer => WriteSequence(writer, bags));
-        var safes = Encode(writer => WriteSequence(writer, [Tagged(safeContentType, OctetString(safeContents))]));
-        return Encode(writer =>
-        {
-            using (writer.PushSequence())
-            {
-                writer.WriteInteger(3);
-                writer.WriteEncodedValue(Tagged(DataOid, OctetString(safes)));
-            }
-        });
-    }
-
-    // SEQUENCE { OBJECT IDENTIFIER, [0] EXPLICIT value }: a ContentInfo, a SafeBag and a CertBag alike.
-    private static byte[] Tagged(string oid, byte[] value) => Encode(writer =>
-    {
-        using (writer.PushSequence())
-        {
-            writer.WriteObjectIdentifier(oid);
-            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true)))
-            {
-                writer.WriteEncodedValue(value);
-            }
-        }
-    });
-
-    private static void WriteSequence(AsnWriter writer, byte[][] values)
-    {
-        using (writer.PushSequence())
-        {
-            foreach (var value in values)
-            {
-                writer.WriteEncodedValue(value);
-            }
-        }
-    }
-
-    private static byte[] OctetString(byte[] contents) => Encode(writer => writer.WriteOctetString(contents));
-
-    private static byte[] Encode(Action<AsnWriter> write)
-    {
-        AsnWriter writer = new(AsnEncodingRules.DER);
-        write(writer);
-        return writer.Encode();
-    }
+    private static byte[] Pfx(byte[][] bags) => FileOf(Safe(bags));
 }

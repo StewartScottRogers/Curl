@@ -18,7 +18,8 @@ namespace Curl.Networking;
 /// </summary>
 internal static class EncryptedPrivateKeyInfoDecryption
 {
-    private const string Pbes2Oid = "1.2.840.113549.1.5.13";
+    /// <summary>The PBES2 encryption scheme (RFC 8018 section 6.2), whose parameters name the cipher.</summary>
+    public const string Pbes2Oid = "1.2.840.113549.1.5.13";
 
     private const string Pbkdf2Oid = "1.2.840.113549.1.5.12";
 
