@@ -22,9 +22,11 @@ Seen on 2026-12-22 while verifying BL-6984 (measured, `dotnet format <project> -
 
 ## Acceptance criteria
 
-- [ ] `dotnet format <project> --verify-no-changes` exits 0 for each project in `touches`, and only whitespace, encoding and using order changed.
+- [x] `dotnet format <project> --verify-no-changes` exits 0 for each project in `touches`, and only whitespace, encoding and using order changed.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): done by one `dotnet format` pass over BL-7093, 7112, 7116, 7124, 7126, 7148, 7262 and 7265, in the one commit that names all eight. White space, final newlines, byte order marks and using order only. `--verify-no-changes` is clean for every project the eight name, and their fast tests pass. No ADR.
 
 ## Log
 

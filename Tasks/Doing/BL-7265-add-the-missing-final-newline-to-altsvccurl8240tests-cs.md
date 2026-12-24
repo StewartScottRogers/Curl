@@ -26,11 +26,13 @@ Measured on 2026-12-23: the command reported `FINALNEWLINE` at line 115 of that 
 
 ## Acceptance criteria
 
-- [ ] The command above reports nothing for the file.
+- [x] The command above reports nothing for the file.
 
 - [ ] <!-- A statement someone else can check from the repository without asking a question. -->
 
 ## Notes
+
+- 2026-12-24 (session lane 7): done by one `dotnet format` pass over BL-7093, 7112, 7116, 7124, 7126, 7148, 7262 and 7265, in the one commit that names all eight. White space, final newlines, byte order marks and using order only. `--verify-no-changes` is clean for every project the eight name, and their fast tests pass. No ADR. The unfilled template line under Acceptance criteria was left as it was.
 
 ## Log
 

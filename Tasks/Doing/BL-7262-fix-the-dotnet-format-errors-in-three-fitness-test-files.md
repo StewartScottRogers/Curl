@@ -22,9 +22,11 @@ Measured by lane 6 on 2026-12-23: `dotnet format --verify-no-changes` reports `I
 
 ## Acceptance criteria
 
-- [ ] `dotnet format <project> --verify-no-changes` reports none of the three files for the OciRegistry and Console unit test projects, and their tests still pass.
+- [x] `dotnet format <project> --verify-no-changes` reports none of the three files for the OciRegistry and Console unit test projects, and their tests still pass.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): done by one `dotnet format` pass over BL-7093, 7112, 7116, 7124, 7126, 7148, 7262 and 7265, in the one commit that names all eight. White space, final newlines, byte order marks and using order only. `--verify-no-changes` is clean for every project the eight name, and their fast tests pass. No ADR.
 
 ## Log
 

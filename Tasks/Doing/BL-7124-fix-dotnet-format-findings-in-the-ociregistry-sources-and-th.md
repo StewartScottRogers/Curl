@@ -22,9 +22,11 @@ Measured 2026-12-22 (BL-7105, BL-7036): IMPORTS in `OciPullFlow.cs`, `OciRegistr
 
 ## Acceptance criteria
 
-- [ ] `dotnet format --verify-no-changes` is clean for those projects, with no behaviour change.
+- [x] `dotnet format --verify-no-changes` is clean for those projects, with no behaviour change.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): done by one `dotnet format` pass over BL-7093, 7112, 7116, 7124, 7126, 7148, 7262 and 7265, in the one commit that names all eight. White space, final newlines, byte order marks and using order only. `--verify-no-changes` is clean for every project the eight name, and their fast tests pass. No ADR.
 
 ## Log
 
