@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/RsaTlsSigningKey.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltPrivateKeyReader.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7264 — Sign with the MGF1 hash an id-RSASSA-PSS client key names
 
@@ -24,7 +24,7 @@ Measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), against `ope
 
 - [x] A focused unit test signs with such a key and verifies the signature with MGF1 over SHA-1.
 - [x] Curl on Linux gives exit 0 against `openssl s_server -Verify 3` for TLS 1.2 and 1.3.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -41,3 +41,4 @@ Measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), against `ope
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: c83d96a6 ebd04901 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51556096224 passed

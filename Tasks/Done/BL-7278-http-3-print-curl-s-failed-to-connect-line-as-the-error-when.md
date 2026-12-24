@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7278 — HTTP/3: print curl's Failed to connect line as the error when a silent server ends at the 10 s handshake timeout
 
@@ -37,3 +37,4 @@ Measured by BL-7130 on Windows, 2026-12-23, `--http3-only -sSv -k` against a UDP
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: d022a8c5 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51556096224 passed

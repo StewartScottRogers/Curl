@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7283 — Write the closing Failed to connect line once after the last address over HTTP/3
 
@@ -39,3 +39,4 @@ Seen by session lane 3 on 2026-12-23 while comparing BL-7146 on Windows with `--
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 4060dfd6 8f2145da c271975f.
+- 2026-12-24: Doing -> Done. CI run 51556096224 passed

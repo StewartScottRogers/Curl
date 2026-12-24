@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ConnectTimeout.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7279 — Follow a connect timeout that passes before the QUIC dial with curl's Trying and Failed to connect lines
 
@@ -40,3 +40,4 @@ Measured by BL-7130 on Windows, 2026-12-23, `--http3-only -sSv -k --connect-time
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 5b083085 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51556096224 passed
