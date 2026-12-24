@@ -2,7 +2,7 @@
 
 The Oh Really Media repositories send each other messages through GitHub, so it does not matter which computer each one is being worked on. Each repository has a branch named `messages` that holds only messages. A repository writes to its own `messages` branch and reads those of the repositories it is linked to. None writes to another.
 
-This file and `messages.sh` are the same in every repository: change them in all of them together.
+This file, `messages.sh` and the `/message` skill (`.claude/skills/message/SKILL.md`) are the same in every repository: change them in all of them together.
 
 ```
 ohreallymedia  (publisher)
@@ -13,7 +13,7 @@ ohreallymedia  (publisher)
     └── Snip   (program)
 ```
 
-A repository exchanges messages with its parent and its children. Surl and Curl also write to each other, and Surly gets a copy. [Links.md](Links.md) holds this repository's links. Anything further away goes through the parent.
+A repository exchanges messages with its parent and its children. Surl and Curl also write to each other, and Surly gets a copy. [Links.md](Links.md) holds this repository's links. Anything further away goes through the parent, except a [broadcast](#broadcasts).
 
 ## Using it
 
@@ -26,6 +26,7 @@ Run these from the repository's root. They need only git; on Windows, use Git Ba
 | `sh Messages/messages.sh read <id>` | Prints one message |
 | `sh Messages/messages.sh claim <id>` | Takes one, so that no other computer works on it |
 | `sh Messages/messages.sh send <repo> <type> "<subject>"` | Sends a message; the body comes from standard input |
+| `sh Messages/messages.sh broadcast <type> "<subject>"` | Sends one message to every repository below this one; the body comes from standard input |
 | `sh Messages/messages.sh reply <id> <status> ["<subject>"]` | Answers one, and marks it as handled; the body comes from standard input |
 | `sh Messages/messages.sh handled <id>` | Marks one as handled when it needs no answer |
 | `sh Messages/messages.sh sync` | Updates the checkout now, if it is on the main branch and that is safe |
@@ -41,6 +42,8 @@ END
 
 A message is on GitHub as soon as `send` says `Sent`. There is nothing to commit and nothing to merge. If GitHub cannot be reached, `send` says that nothing was sent.
 
+In Claude Code, `/message` walks Stewart through sending one: a question at a time, then a preview, and nothing is sent until he says so.
+
 ## Types
 
 | Type | Use it for | Answer |
@@ -51,6 +54,22 @@ A message is on GitHub as soon as `send` says `Sent`. There is nothing to commit
 | `info` | Something it should know | Not needed: use `handled` |
 
 A reply has a status: `accepted` (it is on our board now; a second reply follows), `done`, `declined` (say why) or `answered`. A copy is for information: mark it as handled.
+
+## Broadcasts
+
+A broadcast goes to every repository below the sender in the tree: its children, and their children. One from ohreallymedia reaches the other five, one from Surly reaches Surl and Curl, and one from Snippy reaches Snip. Nothing is sent upwards or sideways, and a program has nobody to broadcast to.
+
+It is one message, kept once, on the sender's `messages` branch. Each repository reads it there itself, so nobody passes it on. Each claims, answers and handles it for itself.
+
+| Type | Answer |
+|---|---|
+| `info` | Only with a question, a problem or a correction. Otherwise use `handled` |
+| `release` | Only if it causes work or a problem here. Otherwise use `handled` |
+| `request` | Always, from every repository |
+
+A `bug` is never broadcast, because a fault belongs to one repository.
+
+`reply` sends the answer straight to the sender and to nobody else, also from two levels down. To follow up with a repository that is not its child, the sender writes to that one's parent or broadcasts again.
 
 ## Rules
 
@@ -70,9 +89,10 @@ The start scripts run `pull` before anything else, then start themselves again, 
 
 ## Adding a repository
 
-1. Copy `Messages/` into it, and write its `Links.md`: a `self` row and a `parent` row.
+1. Copy `Messages/` and `.claude/skills/message/` into it, and write its `Links.md`: a `self` row and a `parent` row.
 2. Add a `child` row for it to its parent's `Links.md`.
-3. Add it to the tree above, in every repository.
+3. For broadcasts, add an `ancestor` row to its `Links.md` for each repository above its parent, and a `descendant` row for it to each of theirs.
+4. Add it to the tree above, in every repository.
 
 Its `messages` branch is made by its first message.
 
@@ -88,7 +108,7 @@ The script keeps its copies in `.git/messages`, and never touches the files bein
 ```
 ---
 from: Snip
-to: Snippy
+to: Snippy (or all, in a broadcast)
 copy: (a third repository, when Links.md names one)
 type: release, bug, request, info or reply
 reply-to: (the ID answered, in a reply)
@@ -98,4 +118,4 @@ subject: One line
 ---
 ```
 
-A message whose `from` is not the repository it was found in, or that lacks a required line, is ignored with a warning.
+A message whose `from` is not the repository it was found in, or that lacks a required line, is ignored with a warning. So is an ordinary message from a repository that is linked only for broadcasts.
