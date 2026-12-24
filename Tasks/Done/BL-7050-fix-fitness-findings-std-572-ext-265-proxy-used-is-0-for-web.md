@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Engine/Curl.Engine.UnitTests/ConnectionEndPointRecorderUsedProxyTests.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-24
 ---
 # BL-7050 — Fix fitness findings STD-572, EXT-265: proxy_used is 0 for WebSocket, DICT and extended schemes through a proxy
 
@@ -77,7 +77,7 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -90,3 +90,4 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 - 2026-12-21: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 0cb78191 5ee339a7 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51678646789 passed

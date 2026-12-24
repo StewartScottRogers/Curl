@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsSessionCache.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7326 — Keep the TLS sessions of at most 25 servers in a run, as curl does
 
@@ -57,3 +57,4 @@ handshake with every server, for an FTP data connection to resume, and has no li
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: e5897ac3 9130fe72 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51678646789 passed
