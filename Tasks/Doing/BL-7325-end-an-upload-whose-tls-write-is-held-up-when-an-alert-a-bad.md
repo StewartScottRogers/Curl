@@ -48,3 +48,4 @@ write keeps. The server's own alert needs neither, so there the read has probabl
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: ad28c05b dcd7c151 47f88e4b c271975f.
