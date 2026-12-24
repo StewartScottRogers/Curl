@@ -37,3 +37,4 @@ ADR-1135 puts only the `-d` body in the exchange key and lists headers and `-F` 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 55f5710b ad923dc3 3e377f16 aa16e487.
