@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7321 — Perform nothing when a later --next group mixes -d with -I under -Z
 
@@ -37,3 +37,4 @@ Seen while fixing BL-7204 (ADR-1901, "Not modelled"). That conflict is found whi
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 819e0287 39a9cb7f.
+- 2026-12-24: Doing -> Done. CI run 51607833278 passed
