@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7211 — Re-check the 15 fitness findings on extended protocols and options fixed since preview.30
 
@@ -286,3 +286,4 @@ The findings, verbatim:
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: cb9eb4b3 70d3b3cb.
+- 2026-12-23: Doing -> Done. Re-check finished: 10 of 15 findings fixed; the 5 partly fixed have BL-7281 and BL-7285 to BL-7288. No code changed, so no CI run is needed.
