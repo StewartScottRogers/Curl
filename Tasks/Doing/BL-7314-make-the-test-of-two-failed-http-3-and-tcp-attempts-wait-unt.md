@@ -22,11 +22,16 @@ Seen by session lane 3 on 2026-12-24 during BL-7282: `HttpProtocolHandlerTests.E
 
 ## Acceptance criteria
 
-- [ ] The cause is shown, and is in the test or, if the handler can choose the wrong message in a real transfer, fixed in the handler.
-- [ ] The test passes 200 times in a row while other tests load the computer.
+- [x] The cause is shown, and is in the test or, if the handler can choose the wrong message in a real transfer, fixed in the handler.
+- [x] The test passes 200 times in a row while other tests load the computer.
 
 ## Notes
 
+- Done in 9b6cea592c, waiting on CI. The cause is in the test, shown by a 100 ms pause after the fake's "TCP started" signal: the old test then failed with the QUIC message.
+  The test failed QUIC on that signal, before the handler waited on both attempts, and `Task.WhenAny` gives the first of two that have ended. A real transfer meets it only
+  when both attempts fail before the handler looks, which the handler counts as QUIC failing first; it does what it did.
+- The order is now tested on `DecideTheRaceAsync` with both attempts pending, and the message on `AfterQuicFailed`; both became `internal` for it. The whole-transfer test no longer checks the message.
+- 200 runs of the 9 tests passed while four full runs of the project looped beside them. Http tests: 3482 passed on Linux; `Measure-CodeQuality.ps1` on the library: 0 failing members.
 ## Log
 
 - 2026-12-24: Created.
