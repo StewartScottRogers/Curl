@@ -11,9 +11,8 @@ namespace Curl.Networking;
 /// block, RFC 5958 section 3) to the <c>PrivateKeyInfo</c> it holds, for the keys
 /// <see cref="HandBuiltPrivateKeyReader" /> reads: the BCL decrypts PKCS #8 only into the RSA,
 /// EC and other key types it holds itself (ADR-0354). It takes PBES2 (RFC 8018 section 6.2)
-/// with PBKDF2 over HMAC-SHA-1, -256, -384 or -512 and AES-128, -192 or -256 or DES-EDE3 in
-/// CBC mode, which covers what <c>openssl pkcs8 -topk8</c> and <c>openssl genpkey</c> write, and PKCS#12's own
-/// SHA-1 schemes with three-key and two-key triple DES (RFC 7292 appendix C), which older tools write (ADR-1891).
+/// with PBKDF2 over HMAC-SHA-1, -256, -384 or -512 and a cipher of <see cref="Pbes2Cipher" />, which covers
+/// what <c>openssl pkcs8 -topk8</c> and <c>openssl genpkey</c> write, and PKCS#12's own SHA-1 schemes with three-key and two-key triple DES (RFC 7292 appendix C), which older tools write (ADR-1891).
 /// PKCS#12's RC2 and RC4 schemes are refused, as curl's OpenSSL build refuses them.
 /// </summary>
 internal static class EncryptedPrivateKeyInfoDecryption
@@ -42,14 +41,6 @@ internal static class EncryptedPrivateKeyInfoDecryption
     };
 
     // Each CBC cipher's key length in bytes and its BCL implementation.
-    private static readonly Dictionary<string, (int KeyLength, Func<SymmetricAlgorithm> Create)> Ciphers = new()
-    {
-        ["2.16.840.1.101.3.4.1.2"] = (16, Aes.Create),
-        ["2.16.840.1.101.3.4.1.22"] = (24, Aes.Create),
-        ["2.16.840.1.101.3.4.1.42"] = (32, Aes.Create),
-        ["1.2.840.113549.3.7"] = (24, TripleDES.Create),
-    };
-
     /// <summary>Decrypts an <c>EncryptedPrivateKeyInfo</c> with the <c>--pass</c> passphrase.</summary>
     /// <param name="encryptedPrivateKeyInfo">The DER (or BER) of the <c>EncryptedPrivateKeyInfo</c>.</param>
     /// <param name="passphrase">The passphrase, whose UTF-8 bytes are PBKDF2's password and whose UTF-16 ones PKCS#12's.</param>
@@ -110,16 +101,14 @@ internal static class EncryptedPrivateKeyInfoDecryption
         var (salt, iterations, prf) = ReadPbkdf2(parameters.ReadSequence());
         var encryption = parameters.ReadSequence();
         parameters.ThrowIfNotEmpty();
-        var (keyLength, create) = Ciphers[encryption.ReadObjectIdentifier()];
-        var iv = encryption.ReadOctetString();
-        encryption.ThrowIfNotEmpty();
-
-        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, prf, keyLength);
-        CryptographicOperations.ZeroMemory(password);
-        using var cipher = create();
-        cipher.Key = key;
-        CryptographicOperations.ZeroMemory(key);
-        return cipher.DecryptCbc(encryptedData, iv);
+        try
+        {
+            return Pbes2Cipher.Decrypt(encryption, keyLength => Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, prf, keyLength), encryptedData);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(password);
+        }
     }
 
     // keyDerivationFunc AlgorithmIdentifier { PBKDF2, PBKDF2-params }, where PBKDF2-params ::=

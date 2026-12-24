@@ -163,6 +163,8 @@ public sealed class Pkcs12UnusableFileTests
     [DataRow("1.2.840.113549.3.2")]
     [DataRow("1.3.6.1.4.1.3029.1.2")]
     [DataRow("1.2.840.113533.7.66.10")]
+    [DataRow("1.3.6.1.4.1.188.7.1.1.2")]
+    [DataRow("1.2.410.200004.1.4")]
     public void OnOpenSsl_ACertificateOrKeyUnderPbes2WithALegacyCipher_IsExit58(string cipher) =>
         AssertUnsupportedInEitherPlace(Pbes2(cipher));
 
@@ -175,7 +177,7 @@ public sealed class Pkcs12UnusableFileTests
     {
         var algorithm = scheme is null ? Pbes2(cipher!) : PasswordScheme(scheme);
 
-        Assert.IsFalse(Pkcs12LegacyEncryption.IsUsedBy(FileOf(UnopenableSafe(algorithm), Safe(UnopenableKeyBag(algorithm)))));
+        Assert.IsFalse(Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses(FileOf(UnopenableSafe(algorithm), Safe(UnopenableKeyBag(algorithm)))));
     }
 
     // OpenSSL decrypts the first key alone, so the scheme of a second one does not matter.
@@ -188,14 +190,14 @@ public sealed class Pkcs12UnusableFileTests
         var first = KeyBag(PrivateKeyInfo(Rsa, key));
         var second = UnopenableKeyBag(PasswordScheme("1.2.840.113549.1.12.1.6"));
 
-        Assert.IsFalse(Pkcs12LegacyEncryption.IsUsedBy(inTheSameSafe ? FileOf(Safe(first, second)) : FileOf(Safe(first), Safe(second))));
+        Assert.IsFalse(Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses(inTheSameSafe ? FileOf(Safe(first, second)) : FileOf(Safe(first), Safe(second))));
     }
 
     [TestMethod]
     public void AMalformedOrSignedFile_NamesNoLegacyScheme()
     {
-        Assert.IsFalse(Pkcs12LegacyEncryption.IsUsedBy([0x30, 0x01]));
-        Assert.IsFalse(Pkcs12LegacyEncryption.IsUsedBy(Sequence(Encode(writer => writer.WriteInteger(3)), TypedValue("1.2.840.113549.1.7.2", OctetString([])))));
+        Assert.IsFalse(Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses([0x30, 0x01]));
+        Assert.IsFalse(Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses(Sequence(Encode(writer => writer.WriteInteger(3)), TypedValue("1.2.840.113549.1.7.2", OctetString([])))));
     }
 
     private void AssertUnsupportedInEitherPlace(byte[] algorithm)

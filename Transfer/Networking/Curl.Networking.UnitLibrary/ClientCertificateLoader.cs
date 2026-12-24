@@ -1,3 +1,4 @@
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -507,21 +508,50 @@ internal static class ClientCertificateLoader
     }
 
     private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12WithoutPbmac1(byte[] contents, string? passphrase, int securityLevel) =>
-        Pkcs12LegacyEncryption.IsUsedBy(contents)
-            ? Failed(OpenSslLegacyPkcs12Refusal(contents, passphrase))
-            : LoadReadablePkcs12(contents, passphrase, securityLevel);
+        Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses(contents) ? Failed(OpenSslPkcs12MacRefusal(contents, passphrase) ?? TlsFailureMessages.OpenSslPkcs12EncryptionUnsupported)
+        : Pkcs12EncryptionSchemes.IncludeOneOnlyDecryptedByHand(contents) ? LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel)
+        : LoadReadablePkcs12(contents, passphrase, securityLevel);
 
-    // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893).
-    private static string OpenSslLegacyPkcs12Refusal(byte[] contents, string? passphrase)
+    // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893). A file without a MAC has none to refuse.
+    private static string? OpenSslPkcs12MacRefusal(byte[] contents, string? passphrase)
     {
         try
         {
             SslStreamTlsProvider.DisposeAll(X509CertificateLoader.LoadPkcs12Collection(contents, passphrase, loaderLimits: MacAlone));
-            return TlsFailureMessages.OpenSslPkcs12EncryptionUnsupported;
+            return null;
         }
         catch (CryptographicException)
         {
             return TlsFailureMessages.OpenSslPkcs12PassphraseBad;
+        }
+    }
+
+    // A file under a cipher the BCL's loader does not have: the BCL gets it decrypted, once the MAC is checked (ADR-1915).
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12DecryptedByHand(byte[] contents, string? passphrase, int securityLevel)
+    {
+        if (OpenSslPkcs12MacRefusal(contents, passphrase) is { } refusal)
+        {
+            return Failed(refusal);
+        }
+
+        byte[] decrypted = [];
+        try
+        {
+            decrypted = Pkcs12Decryption.WithoutEncryptionAndMac(contents, passphrase ?? string.Empty);
+            return LoadReadablePkcs12(decrypted, passphrase: null, securityLevel);
+        }
+        catch (AsnContentException)
+        {
+            // A cipher without padding decrypts to anything, and only then is it found to be no safe or key.
+            return Failed(TlsFailureMessages.OpenSslPkcs12ContentsMalformed);
+        }
+        catch (CryptographicException)
+        {
+            return Failed(TlsFailureMessages.OpenSslPkcs12NotDecrypted);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(decrypted);
         }
     }
 

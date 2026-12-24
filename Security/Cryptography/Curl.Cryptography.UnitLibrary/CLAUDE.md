@@ -22,7 +22,7 @@ instead and never rebuilt here. Namespace `Curl.Cryptography`.
   or `BigInteger` on a secret. Compare tags and MACs with
   `CryptographicOperations.FixedTimeEquals`. Each public type says in its XML docs
   whether it is constant-time. Camellia (ADR-0393), ARIA (ADR-0395), DES (ADR-0396),
-  CAST-128 (ADR-0398), RC4 (ADR-0399) and Blowfish (ADR-0400) read their tables by masked
+  CAST-128 (ADR-0398), RC4 (ADR-0399), Blowfish (ADR-0400) and SM4 (ADR-1915) read their tables by masked
   scan and are.
 - **Zeroing.** Every secret, `stackalloc` temporaries and intermediate key material
   included, is cleared with `CryptographicOperations.ZeroMemory` in a `finally` block or
