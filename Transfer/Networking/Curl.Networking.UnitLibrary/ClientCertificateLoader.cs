@@ -88,15 +88,19 @@ internal static class ClientCertificateLoader
     /// </summary>
     /// <param name="options">The handshake's settings.</param>
     /// <param name="securityLevel">The OpenSSL security level the certificates' keys must reach (ADR-1734), 0 for none.</param>
+    /// <param name="matchesLibreSsl">Whether to tell key types apart as the LibreSSL build does (ADR-1892), rather than the OpenSSL build.</param>
     /// <returns>
     /// No certificate and no failure without <c>--cert</c>; otherwise the certificate with its
-    /// key, or the exit 58 or exit 43 failure <see cref="LoadAsOpenSslBuild(string, string?, string?, string?, string?, IPemPassPhrasePrompt?, int)" /> reports.
+    /// key, or the exit 58 or exit 43 failure <see cref="LoadAsOpenSslBuild(string, string?, string?, string?, string?, IPemPassPhrasePrompt?, int, bool)" /> reports.
     /// </returns>
-    public static (X509Certificate2? Certificate, ConnectResult? Failure) LoadAsOpenSslBuild(TlsClientOptions options, int securityLevel = OpenSslSecurityLevel.Default) =>
+    public static (X509Certificate2? Certificate, ConnectResult? Failure) LoadAsOpenSslBuild(
+        TlsClientOptions options,
+        int securityLevel = OpenSslSecurityLevel.Default,
+        bool matchesLibreSsl = false) =>
         options.ClientCertificateBlob is not null
-            ? LoadFromBlobsAsOpenSslBuild(options, securityLevel)
+            ? LoadFromBlobsAsOpenSslBuild(options, securityLevel, matchesLibreSsl)
             : options.ClientCertificate is { } path
-            ? LoadAsOpenSslBuild(path, options.Passphrase, options.PrivateKey, options.CertificateType, options.PrivateKeyType, options.PemPassPhrasePrompt, securityLevel)
+            ? LoadAsOpenSslBuild(path, options.Passphrase, options.PrivateKey, options.CertificateType, options.PrivateKeyType, options.PemPassPhrasePrompt, securityLevel, matchesLibreSsl)
             : (null, null);
 
     /// <summary>
@@ -219,6 +223,7 @@ internal static class ClientCertificateLoader
     /// <see langword="null" /> to ask nothing.
     /// </param>
     /// <param name="securityLevel">The OpenSSL security level the certificates' keys must reach, 0 for none.</param>
+    /// <param name="matchesLibreSsl">Whether to tell key types apart as the LibreSSL build does (ADR-1892), rather than the OpenSSL build.</param>
     /// <returns>
     /// The certificate with its key, or the exit 58 or exit 43
     /// (<see cref="CurlExitCode.BadFunctionArgument" />) failure curl's OpenSSL build reports.
@@ -230,7 +235,8 @@ internal static class ClientCertificateLoader
         string? certificateType,
         string? privateKeyType,
         IPemPassPhrasePrompt? passPhrasePrompt = null,
-        int securityLevel = OpenSslSecurityLevel.Default)
+        int securityLevel = OpenSslSecurityLevel.Default,
+        bool matchesLibreSsl = false)
     {
         var certificateFileType = ClientCertificateFileTypeName.Parse(certificateType);
         if (certificateFileType == ClientCertificateFileType.Pkcs12)
@@ -247,12 +253,12 @@ internal static class ClientCertificateLoader
 
         return certificatePem is null
             ? (null, failure)
-            : CombineWithPrivateKeyFile(certificatePem, privateKeyPath ?? path, privateKeyType, passphrase ?? AskedPassPhrase(privateKeyPath ?? path, privateKeyType, passPhrasePrompt));
+            : CombineWithPrivateKeyFile(certificatePem, privateKeyPath ?? path, privateKeyType, passphrase ?? AskedPassPhrase(privateKeyPath ?? path, privateKeyType, passPhrasePrompt), matchesLibreSsl);
     }
 
     // CURLOPT_SSLCERT_BLOB and CURLOPT_SSLKEY_BLOB (BL-6300): the certificate and its key from memory, in the format
     // --cert-type and --key-type name, the key taken from the certificate's own bytes when no key blob is given.
-    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadFromBlobsAsOpenSslBuild(TlsClientOptions options, int securityLevel)
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadFromBlobsAsOpenSslBuild(TlsClientOptions options, int securityLevel, bool matchesLibreSsl)
     {
         byte[] certificate = options.ClientCertificateBlob!.Value.ToArray();
         var certificateFileType = ClientCertificateFileTypeName.Parse(options.CertificateType);
@@ -270,7 +276,7 @@ internal static class ClientCertificateLoader
         byte[] key = options.PrivateKeyBlob is { } keyBlob ? keyBlob.ToArray() : certificate;
         return certificatePem is null
             ? (null, failure)
-            : CombineWithPrivateKey(certificatePem, MemoryBlobName, () => key, options.PrivateKeyType, options.Passphrase);
+            : CombineWithPrivateKey(certificatePem, MemoryBlobName, () => key, options.PrivateKeyType, options.Passphrase, matchesLibreSsl);
     }
 
     // The certificates read from a PEM file or blob, or the exit 58 failure: they did not load, or one is too weak.
@@ -347,15 +353,17 @@ internal static class ClientCertificateLoader
         string certificatePem,
         string keyPath,
         string? privateKeyType,
-        string? passphrase) =>
-        CombineWithPrivateKey(certificatePem, keyPath, () => File.ReadAllBytes(keyPath), privateKeyType, passphrase);
+        string? passphrase,
+        bool matchesLibreSsl) =>
+        CombineWithPrivateKey(certificatePem, keyPath, () => File.ReadAllBytes(keyPath), privateKeyType, passphrase, matchesLibreSsl);
 
     private static (X509Certificate2? Certificate, ConnectResult? Failure) CombineWithPrivateKey(
         string certificatePem,
         string keyPath,
         Func<byte[]> readKey,
         string? privateKeyType,
-        string? passphrase)
+        string? passphrase,
+        bool matchesLibreSsl)
     {
         var keyFileType = ClientCertificateFileTypeName.Parse(privateKeyType);
         var refusal = OpenSslPrivateKeyTypeRefused(keyFileType, keyPath);
@@ -366,7 +374,14 @@ internal static class ClientCertificateLoader
 
         try
         {
-            return (LoadWithPrivateKey(certificatePem, readKey(), keyFileType == ClientCertificateFileType.Der, passphrase), null);
+            var key = readKey();
+            var isDer = keyFileType == ClientCertificateFileType.Der;
+
+            // Before the BCL pairs them: it would take an id-RSASSA-PSS key for an RSA certificate with the same modulus.
+            using var certificate = X509Certificate2.CreateFromPem(certificatePem);
+            return ClientPrivateKeyAlgorithm.IsAnotherThan(certificate.GetKeyAlgorithm(), key, isDer, passphrase, matchesLibreSsl)
+                ? (null, SslCertProblem(TlsFailureMessages.OpenSslPrivateKeyOfAnotherType))
+                : (LoadWithPrivateKey(certificatePem, key, isDer, passphrase), null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException)
         {
