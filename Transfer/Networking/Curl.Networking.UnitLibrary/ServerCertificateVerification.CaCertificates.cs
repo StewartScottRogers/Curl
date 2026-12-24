@@ -100,9 +100,15 @@ internal sealed partial class ServerCertificateVerification
         OpenSslCaFile.Of(CaCertificateDirectories().SelectMany(ReadHashedDirectory));
 
     private string[] CaCertificateDirectories() =>
-        matchesSchannelBuild || options.CaCertificateDirectory is not { } directories
+        matchesSchannelBuild
             ? []
-            : directories.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+            : options.CaCertificateDirectory?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? DefaultDirectoryBesideTheCaFile();
+
+    // --cacert and CURL_CA_BUNDLE replace the built-in bundle file and not the directory beside it, which --capath replaces
+    // (measured with curl 8.24.0, ADR-1866). Without either, .NET's system store reads the directory itself; beside a
+    // CURLOPT_CAINFO_BLOB it was not measured.
+    private string[] DefaultDirectoryBesideTheCaFile() =>
+        HasCaCertificates && options.CaCertificateBlob is null && DefaultCaCertificateDirectory is { } directory ? [directory] : [];
 
     private static IEnumerable<(X509Certificate2 Certificate, bool Rejects)> ReadHashedDirectory(string directory) =>
         SubjectHashesNamedIn(directory).SelectMany(subjectHash => ReadHashedCertificates(directory, subjectHash));

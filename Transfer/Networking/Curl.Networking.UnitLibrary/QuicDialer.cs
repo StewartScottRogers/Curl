@@ -117,9 +117,16 @@ public sealed class QuicDialer
         {
             TrustsCaCertificateDirectoryAlone = TrustsCaCertificateDirectoryAlone,
             IsOverQuic = true,
+            DefaultCaCertificateDirectory = DefaultCaCertificateDirectoryOf(matchesSchannelBuild),
             SecurityLevel = matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default,
         };
     }
+
+    /// <summary>Gets the hashed directory trusted beside <c>--cacert</c>, or <see langword="null" /> on the Windows build, which has none (ADR-1866).</summary>
+    internal string? DefaultCaCertificateDirectory => _verification.DefaultCaCertificateDirectory;
+
+    private static string? DefaultCaCertificateDirectoryOf(bool matchesSchannelBuild) =>
+        matchesSchannelBuild ? null : SslStreamTlsProvider.OpenSslDefaultCaCertificateDirectory;
 
     private bool JudgesByTheWindowsStores =>
         _matchesSchannelBuild && !_options.HasCaCertificates && !_options.Insecure && !TrustsCaCertificateDirectoryAlone;

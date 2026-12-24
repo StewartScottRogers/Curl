@@ -235,7 +235,7 @@ the Schannel build reports none. A trust error beats a date error in `OfChainSta
 Per BL-452 the provider reports a `TlsTrustEvent` before each handshake, once the cipher suites
 and client certificate are ready (`-k`, the `--cacert` file or else the reference build's
 default bundle name `/cacert.pem`, which is named but never read, and `--capath` or else `/etc/ssl/certs`, which the OpenSSL
-build names beside `--cacert` too (ADR-1796)), sets the
+build names beside `--cacert` too (ADR-1796)) and trusts there (`DefaultDirectoryBesideTheCaFile`, ADR-1866), sets the
 event's `VerifiedHostName` (the host without IPv6 brackets, `null` with `-k`) and `IsProxy`;
 `TcpConnector` reports the HTTPS proxy's handshake, and a forward proxy's, with `IsProxy` set
 through `IHandshakeReportingTlsProvider`'s `isProxy` argument. Per ADR-0305 (BL-1088) a `--cert`
@@ -643,7 +643,8 @@ under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hel
 `StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795).
 On the Windows build `--capath` without `--cacert` or `--ca-native` is all a QUIC connect trusts
 (`ServerCertificateVerification.TrustsCaCertificateDirectoryAlone`), and on every build an unusable `--cacert` (exit 77) or
-`--crlfile` (exit 82) fails that address like a refused handshake and the next is tried (ADR-1796). This project therefore references `Curl.Quic.UnitLibrary`, which lets
+`--crlfile` (exit 82) fails that address like a refused handshake and the next is tried (ADR-1796). The Windows build has no default hashed
+directory over QUIC, where the OpenSSL build trusts `/etc/ssl/certs` beside `--cacert` (ADR-1866). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
 A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).
