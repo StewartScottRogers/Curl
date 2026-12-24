@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7235 — Report the informational status in http_code when an HTTP/2 stream is reset after it
 
@@ -27,7 +27,7 @@ Measure curl 8.24.0 again first (`DarkFactory/SessionLanes/Get-ReferenceCurl.ps1
 - [x] Notes hold curl 8.24.0's and Curl's `%{http_code}`, exit code and stderr for a 100 and a 103 followed by a reset, and they match.
 - [x] A focused unit test in the library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -55,3 +55,4 @@ Seen while measuring and not part of this task: `-v` lacks curl's `* HTTP/2 stre
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: cde12ae8 76295156 c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51596913940 passed
