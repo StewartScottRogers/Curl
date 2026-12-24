@@ -47,8 +47,8 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-283's acceptance check holds on the platforms it names.
-- [ ] EXT-288's acceptance check holds on the platforms it names.
+- [x] EXT-283's acceptance check holds on the platforms it names.
+- [x] EXT-288's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -57,6 +57,8 @@ The findings, verbatim:
 ## Notes
 
 Committed as 56d20b1f0d (ADR-1825). Cause: a short read ended a download as success without comparing with the opened size, and a write declared bytes a shrunk source no longer had. Smb tests: 263 passed, 10 skipped; the three tests of the new behaviour fail without the fix. Smb library inside the gates; format clean. Two existing "empty file" tests used an open response of 11 bytes and now give size 0. The two acceptance checks were not run against a Samba server: that needs a built curl binary, which lanes may not use until Stewart decides, so those criteria are unticked.
+
+- 2026-12-23, lane 1: run against a real Samba 4.12.2 from the image `dperson/samba:latest` already on this computer (nothing installed): `docker run -p 127.0.0.1:14445:445 dperson/samba -u "alice;alice" -s "share;/share;yes;no;no;alice" -g "server min protocol = NT1" -g "ntlm auth = yes"`, container removed afterwards. Curl built from 77913cc981; Windows by `dotnet run --no-build`, Linux by the published `linux-x64` curl in a `dotnet/runtime:10.0` container sharing the server's network. EXT-283: `--limit-rate 4M` download of 20,000,000 bytes, `truncate -s 3000000` on the server after about 2 s: exit 18 on both (`transfer closed with N bytes remaining to read`); unchanged file exit 0, 20,000,000 bytes, on both. EXT-288: `--limit-rate 4M -T` of 20,000,000 bytes, local file truncated to 6,000,000 during the upload: exit 26 (`client read function EOF fail`) on both, at once (Windows 1.6 s after truncating with 2.2 MB sent; Linux the whole run took 2.9 s).
 
 ## Log
 
