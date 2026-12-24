@@ -118,6 +118,11 @@ Namespace `Curl.Cryptography`. It holds:
 - `Pkcs12KeyDerivation` (public, static): RFC 7292 appendix B.2's key derivation with SHA-1, for
   the key and the initialization vector of PKCS#12's own encryption schemes; a client key in a
   PKCS#12 file uses it (ADR-1891). Constant-time in the password's characters, not in its length.
+- `HmacByHashName` (public, static): HMAC with the hash a `HashAlgorithmName` names - MD5, SHA-1, SHA-2
+  or SHA-3. SHA-224 runs on `FixedBlockHmac` and SHA-3 on `KeccakSponge`, the rest on the BCL. The
+  PBMAC1 of a PKCS#12 file uses it (ADR-1912). Constant-time.
+- `Pbkdf2` (public, static): RFC 8018's PBKDF2 on `HmacByHashName`, for the same PBMAC1; SHA-1, SHA-256,
+  SHA-384 and SHA-512 go to the BCL's `Rfc2898DeriveBytes`. Constant-time in the password, not in its length.
 - `FiniteFieldDiffieHellmanGroup` (public): p and g - `Group1`, `Group2` (RFC 2409),
   `Group14`, `Group16`, `Group18` (RFC 3526), `Ffdhe2048` to `Ffdhe8192` (RFC 7919), and
   `TryCreate` for an SSH group-exchange group, `false` for an even p, p below 2^8, or g

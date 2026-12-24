@@ -24,7 +24,8 @@ public static class Sha3
     /// <summary>The length in bytes of a SHA3-512 digest.</summary>
     public const int Sha3_512HashSize = 64;
 
-    private const byte DomainPadding = 0x06;
+    /// <summary>The domain bits of SHA-3 and the first padding bit, for <see cref="KeccakSponge" />.</summary>
+    internal const byte DomainPadding = 0x06;
 
     /// <summary>Writes the SHA3-224 digest of <paramref name="source" /> to <paramref name="destination" />.</summary>
     /// <exception cref="ArgumentException"><paramref name="destination" /> is not 28 bytes.</exception>
@@ -46,6 +47,9 @@ public static class Sha3
     public static void HashData512(ReadOnlySpan<byte> source, Span<byte> destination) =>
         HashData(source, destination, Sha3_512HashSize);
 
+    /// <summary>Gives the sponge's rate, the block length HMAC works with, in bytes for a digest of <paramref name="hashSize" /> bytes.</summary>
+    internal static int Rate(int hashSize) => 200 - (2 * hashSize);
+
     private static void HashData(ReadOnlySpan<byte> source, Span<byte> destination, int hashSize)
     {
         if (destination.Length != hashSize)
@@ -53,7 +57,7 @@ public static class Sha3
             throw new ArgumentException($"The destination must be {hashSize} bytes.", nameof(destination));
         }
 
-        using KeccakSponge sponge = new(200 - (2 * hashSize), DomainPadding);
+        using KeccakSponge sponge = new(Rate(hashSize), DomainPadding);
         sponge.Absorb(source);
         sponge.Squeeze(destination);
     }
