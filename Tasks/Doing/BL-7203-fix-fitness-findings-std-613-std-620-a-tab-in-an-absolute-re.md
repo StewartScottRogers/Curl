@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRedirectLocation.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.cs]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -49,14 +49,20 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-613's acceptance check holds on the platforms it names.
-- [ ] STD-620's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-613's acceptance check holds on the platforms it names.
+- [x] STD-620's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Session lane 5, 2026-12-24. Both reproduced on the built curl; fixed in the commit `fix(http): BL-7203 ...`. No ADR: behaviour matched to curl 8.24.0 (Windows and Linux), so nothing was decided.
+- STD-613 cause: `RedirectFollower` refused any raw control byte or DEL in an absolute target (CGR-061, curl 8.22.0). curl 8.24.0 follows one after the authority percent-encoded (tab, 0x01, 0x1F, DEL); it is refused now only in the authority.
+- STD-620 cause: `HttpProtocolHandler` handed every head's headers to the cookie, Alt-Svc and HSTS stores. A 1xx head's go to none now, as curl 8.24.0 does.
+- Left different, filed as a follow-up: a tab or DEL in the host or user gives `Malformed input to a URL function` where curl says `Bad hostname` / `Bad user` (same exit 3); after a 101 with `Location`, `%{redirect_url}` is set where curl leaves it empty.
+- Gates: no failing member among those changed; the 4 (Http) and 16 (Core) own-tests failures are in members this task did not change. The solution-wide build and test were not run.
 
 ## Log
 

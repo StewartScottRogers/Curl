@@ -135,9 +135,7 @@ public sealed partial class HttpProtocolHandler
                 ReportNtlmAuthRestart(plan, statusLine, header);
                 ReadNegotiateHeader(plan, negotiateState, statusLine, header);
                 ReadProxyNegotiateHeader(plan, proxyNegotiateState, statusLine, header);
-                cookiesStored = StoreCookie(context, options, header, cookiesStored);
-                StoreAltSvc(context, options.AltSvcStore, statusLine.Version, header);
-                StoreHsts(context, options.HstsStore, header);
+                cookiesStored = StoreFromHeader(context, options, statusLine, header, cookiesStored);
             },
             FindRefusal = head => HttpHeadRefusal.Earlier(
                 body.FindHeadRefusal(head, context.NoBody, DecodesContent(options)),

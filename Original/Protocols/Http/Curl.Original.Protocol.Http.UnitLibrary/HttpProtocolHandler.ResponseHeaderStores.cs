@@ -30,9 +30,30 @@ public sealed partial class HttpProtocolHandler
             : url;
 
     /// <summary>
+    /// Hands <paramref name="header" /> to the cookie, Alt-Svc and HSTS stores as it arrives, unless it is a 1xx
+    /// response's: curl 8.24.0 keeps nothing from those (measured, STD-620).
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <param name="options">The request's options, which name the Alt-Svc and HSTS stores.</param>
+    /// <param name="statusLine">The status line of the head the header is in.</param>
+    /// <param name="header">A whole header of the response.</param>
+    /// <param name="cookiesStored">How many cookies the store has stored from this request's responses.</param>
+    /// <returns>How many it has stored after this header.</returns>
+    private int StoreFromHeader(ITransferContext context, HttpRequestOptions options, HttpStatusLine statusLine, HttpResponseHeader header, int cookiesStored)
+    {
+        if (statusLine.IsInformational)
+        {
+            return cookiesStored;
+        }
+
+        StoreAltSvc(context, options.AltSvcStore, statusLine.Version, header);
+        StoreHsts(context, options.HstsStore, header);
+        return StoreCookie(context, options, header, cookiesStored);
+    }
+
+    /// <summary>
     /// Hands <paramref name="header" />, when it is a <c>Set-Cookie</c> header and cookies are
-    /// on, to the cookie store with the transfer's events for its <c>-v</c> lines, as it arrives
-    /// in any head of the response, 1xx heads' included (measured, BL-468 Notes).
+    /// on, to the cookie store with the transfer's events for its <c>-v</c> lines.
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <param name="options">The request's options, whose <c>-H</c> <c>Host</c> value gives the cookie host (<see cref="CookieUrlOf" />).</param>

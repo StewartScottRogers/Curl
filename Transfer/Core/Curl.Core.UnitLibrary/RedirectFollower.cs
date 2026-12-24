@@ -18,7 +18,7 @@ namespace Curl.Core;
 /// A hop is followed when it succeeded with a 3xx status and a redirect URL. Before
 /// following, the limit is checked (exit 47, <c>Maximum (N) redirects followed</c>), then
 /// whether the target parses (exit 3, <c>The redirect target URL could not be parsed:
-/// Malformed input to a URL function</c> for a control byte or DEL, <c>Bad IPv6 address</c>, <c>Bad hostname</c> or the port reason), then the target's scheme: one this curl build cannot parse fails with exit 1,
+/// Malformed input to a URL function</c> for a control byte or DEL in the authority, <c>Bad IPv6 address</c>, <c>Bad hostname</c> or the port reason), then the target's scheme: one this curl build cannot parse fails with exit 1,
 /// <c>The redirect target URL could not be parsed: Unsupported URL scheme</c>, and one
 /// <see cref="RedirectPolicy.AllowedSchemes" /> (<c>--proto-redir</c>) or
 /// <see cref="RedirectPolicy.AllowedTransferSchemes" /> (<c>--proto</c>) does not allow with exit 1,
@@ -516,7 +516,7 @@ public sealed class RedirectFollower(
             return (CurlExitCode.UnsupportedProtocol, "The redirect target URL could not be parsed: Unsupported URL scheme", false, false);
         }
 
-        if (HasControlByte(target))
+        if (AuthorityHasControlByte(target))
         {
             return (CurlExitCode.UrlMalformat, $"The redirect target URL could not be parsed: {ProxyUrlParser.MalformedReason}", false, false);
         }
@@ -599,7 +599,8 @@ public sealed class RedirectFollower(
     }
 
     /// <summary>
-    /// The target as curl 8.21.0 follows it (CURLU_URLENCODE with CURLU_ALLOW_SPACE): a space
+    /// The target as curl follows it (CURLU_URLENCODE with CURLU_ALLOW_SPACE): a tab or other control byte after
+    /// the authority becomes its percent escape (curl 8.24.0, STD-613), a space
     /// becomes <c>+</c> in the query and <c>%20</c> elsewhere, the digits of a <c>%xx</c> escape
     /// become upper case (curl 8.24.0, STD-559), and a raw byte at or above 0x80
     /// (one Latin-1 character of the header) becomes its own percent escape (BL-1801). An
@@ -610,7 +611,7 @@ public sealed class RedirectFollower(
     internal static string EncodedForFollow(string target) => Encoded(target, spacesOnly: false);
 
     /// <summary>
-    /// The target with only its spaces encoded, as <see cref="EncodedForFollow" /> does: curl 8.23.0's
+    /// The target with only its spaces and, after the authority, its control bytes encoded, as <see cref="EncodedForFollow" /> does: curl 8.23.0's
     /// <c>%{url_effective}</c> after an absolute <c>Location</c> shows <c>?q=a+b</c> and <c>#frag%20ment</c>,
     /// while the header bytes stay as the header held them (CGR-062, STD-294).
     /// </summary>
@@ -671,11 +672,12 @@ public sealed class RedirectFollower(
         int queryStart = question < 0 ? target.Length : question + 1;
         int queryEnd = hash < 0 ? target.Length : hash;
         (int textStart, int textEnd) = TextAuthority(target);
+        int authorityEnd = AuthorityEnd(target);
         for (int index = 0; index < target.Length; index++)
         {
             encoded.Append(IsWithin(index, textStart, textEnd)
                 ? target[index].ToString()
-                : EncodedCharacter(target[index], IsWithin(index, queryStart, queryEnd), spacesOnly));
+                : EncodedCharacter(target[index], IsWithin(index, queryStart, queryEnd), spacesOnly, index >= authorityEnd));
         }
 
         return WithUpperCaseEscapes(encoded);
@@ -701,6 +703,19 @@ public sealed class RedirectFollower(
 
     private static bool IsWithin(int index, int start, int end) => index >= start && index < end;
 
+    /// <summary>Where the authority of <paramref name="target" /> ends, or 0 when it has none.</summary>
+    private static int AuthorityEnd(string target)
+    {
+        int separator = target.IndexOf("://", StringComparison.Ordinal);
+        if (separator < 0)
+        {
+            return 0;
+        }
+
+        ReadOnlySpan<char> rest = target.AsSpan(separator + 3);
+        return separator + 3 + IndexOrLength(rest, rest.IndexOfAny('/', '?', '#'));
+    }
+
     /// <summary>
     /// The start and end of <paramref name="target" />'s authority when it is text: when it holds
     /// a character above <c>U+00FF</c>, or Latin-1 characters whose bytes are not valid UTF-8, so
@@ -723,10 +738,15 @@ public sealed class RedirectFollower(
     private static bool IsHeaderBytes(ReadOnlySpan<char> authority) =>
         !authority.ContainsAnyExceptInRange('\0', 'ÿ') && System.Text.Unicode.Utf8.IsValid(System.Text.Encoding.Latin1.GetBytes(authority.ToArray()));
 
+    private static string EncodedCharacter(char character, bool inQuery, bool spacesOnly, bool afterAuthority) =>
+        afterAuthority && char.IsAscii(character) && char.IsControl(character) ? PercentEscape(character) : EncodedCharacter(character, inQuery, spacesOnly);
+
+    private static string PercentEscape(char character) => "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture);
+
     private static string EncodedCharacter(char character, bool inQuery, bool spacesOnly) => character switch
     {
         ' ' => inQuery ? "+" : "%20",
-        > '~' and <= 'ÿ' when !spacesOnly => "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture),
+        > '~' and <= 'ÿ' when !spacesOnly => PercentEscape(character),
         _ => character.ToString(),
     };
 
@@ -789,12 +809,15 @@ public sealed class RedirectFollower(
     }
 
     /// <summary>
-    /// Whether <paramref name="target" /> holds a control byte (0x00-0x1F) or DEL, which curl 8.22.0's
-    /// URL parser refuses as malformed input: the HTTP handler escapes them in a relative
-    /// <c>Location</c>, so only an absolute one still holds them (CGR-061).
+    /// Whether the authority of <paramref name="target" /> holds a control byte (0x00-0x1F) or DEL, which curl
+    /// refuses (exit 3). After the authority curl 8.24.0 follows them percent-encoded (STD-613), where
+    /// curl 8.22.0 refused those too (CGR-061).
     /// </summary>
-    private static bool HasControlByte(string target) =>
-        target.AsSpan().ContainsAnyInRange('\0', '\x1f') || target.Contains('\x7f', StringComparison.Ordinal);
+    private static bool AuthorityHasControlByte(string target)
+    {
+        ReadOnlySpan<char> upToPath = target.AsSpan(0, AuthorityEnd(target));
+        return upToPath.ContainsAnyInRange('\0', '\x1f') || upToPath.Contains('\x7f');
+    }
 
     private static int IndexOrLength(ReadOnlySpan<char> text, int index) => index < 0 ? text.Length : index;
 

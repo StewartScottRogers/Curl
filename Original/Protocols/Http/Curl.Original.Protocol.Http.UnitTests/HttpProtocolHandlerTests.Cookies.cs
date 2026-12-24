@@ -369,17 +369,16 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     /// <summary>
-    /// Measured (BL-468 Notes): curl 8.21.0 stores a cookie a 1xx head sets, reporting it before
-    /// its header line, and counts it toward the request's cookies.
+    /// Measured on curl 8.24.0 (STD-620): a cookie a 1xx head sets is neither stored nor reported, where
+    /// curl 8.21.0 stored it (BL-468); the header line is still written.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_InformationalHeadSetsACookie_StoresItBeforeItsHeaderLine()
+    public async Task ExecuteAsync_InformationalHeadSetsACookie_WritesItsHeaderLineAndDoesNotStoreIt()
     {
         const string head = "HTTP/1.1 100 Continue\r\nSet-Cookie: z=9\r\n\r\nHTTP/1.1 200 OK\r\nSet-Cookie: y=8\r\nContent-Length: 0\r\n\r\n";
         string[] expected =
         [
             "< HTTP/1.1 100 Continue\r\n",
-            "* Added z=9",
             "< Set-Cookie: z=9\r\n",
             "< \r\n",
             "< HTTP/1.1 200 OK\r\n",
@@ -400,8 +399,8 @@ public sealed partial class HttpProtocolHandlerTests
         WriteEvents("head events", HeadEvents(events));
         WriteExpectedLines("head events", expected, HeadEvents(events));
         CollectionAssert.AreEqual(expected, HeadEvents(events));
-        Diagnostics.Assert("stored from response", "0 | 1", string.Join(" | ", store.Responses.Select(call => call.StoredFromResponse)));
-        CollectionAssert.AreEqual(new[] { 0, 1 }, store.Responses.Select(call => call.StoredFromResponse).ToArray());
+        Diagnostics.Assert("stored from response", "0", string.Join(" | ", store.Responses.Select(call => call.StoredFromResponse)));
+        CollectionAssert.AreEqual(new[] { 0 }, store.Responses.Select(call => call.StoredFromResponse).ToArray());
     }
 
     /// <summary>
