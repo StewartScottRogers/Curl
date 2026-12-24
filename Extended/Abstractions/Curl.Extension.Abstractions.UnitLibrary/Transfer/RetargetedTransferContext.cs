@@ -12,12 +12,13 @@ namespace Curl.Extension.Abstractions.Transfer;
 /// <param name="postData">The request body.</param>
 /// <param name="credentials">The credentials to send, or <see langword="null" /> for none.</param>
 /// <param name="proxy">The proxy to go through, or <see langword="null" /> to connect directly.</param>
-internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl url, HttpRequestOptions? http, ReadOnlyMemory<byte>? postData, System.Net.NetworkCredential? credentials, ProxyEndpoint? proxy) : IWrappingTransferContext
+/// <param name="upload">The <c>-T</c> upload, or <see langword="null" /> for none.</param>
+internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl url, HttpRequestOptions? http, ReadOnlyMemory<byte>? postData, System.Net.NetworkCredential? credentials, ProxyEndpoint? proxy, Stream? upload) : IWrappingTransferContext
 {
     public ITransferContext Inner => inner;
     public CurlUrl Url => url;
     public Stream Output => inner.Output;
-    public Stream? Upload => inner.Upload;
+    public Stream? Upload => upload;
     public long? ResumeFrom => inner.ResumeFrom;
     public bool ResumeUploadFromUnknownOffset => inner.ResumeUploadFromUnknownOffset;
     public ByteRange? Range => inner.Range;

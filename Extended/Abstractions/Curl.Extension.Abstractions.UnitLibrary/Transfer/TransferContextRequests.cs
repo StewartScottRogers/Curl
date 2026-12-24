@@ -23,7 +23,7 @@ public static class TransferContextRequests
         HttpRequestOptions? http = WithMethod(context.Http, method);
         http = WithoutRequestTarget(http);
         http = WithBody(http, body);
-        return new RetargetedTransferContext(context, url, http, body ?? context.PostData, context.Credentials, context.Proxy);
+        return new RetargetedTransferContext(context, url, http, body ?? context.PostData, context.Credentials, context.Proxy, context.Upload);
     }
 
     private static HttpRequestOptions? WithMethod(HttpRequestOptions? http, string? method) =>
@@ -60,7 +60,7 @@ public static class TransferContextRequests
                 AwsSigV4 = null,
                 HttpSignature = null,
             };
-        return new RetargetedTransferContext(context, context.Url, http, context.PostData, null, context.Proxy);
+        return new RetargetedTransferContext(context, context.Url, http, context.PostData, null, context.Proxy, context.Upload);
     }
 
     /// <summary>
@@ -78,6 +78,17 @@ public static class TransferContextRequests
     {
         ArgumentNullException.ThrowIfNull(context);
         HttpRequestOptions? http = context.Http is null ? null : context.Http with { ForwardProxy = proxy, AltSvcRoute = null };
-        return new RetargetedTransferContext(context, context.Url, http, context.PostData, context.Credentials, proxy);
+        return new RetargetedTransferContext(context, context.Url, http, context.PostData, context.Credentials, proxy, context.Upload);
+    }
+
+    /// <summary>Gives <paramref name="context" /> uploading <paramref name="upload" /> in place of its own <c>-T</c> data, for a hook that had to read it first.</summary>
+    /// <param name="context">The transfer the hook was given.</param>
+    /// <param name="upload">The data curl's handler reads instead.</param>
+    /// <returns>The same transfer with that upload; every other member its own.</returns>
+    public static ITransferContext WithUpload(this ITransferContext context, Stream upload)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(upload);
+        return new RetargetedTransferContext(context, context.Url, context.Http, context.PostData, context.Credentials, context.Proxy, upload);
     }
 }

@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitLibrary, Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitTests, Documentation/Planning/Decisions]
+touches: [Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitLibrary, Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitTests, Documentation/Planning/Decisions, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Transfer]
 requirement: none
 created: 2026-12-23
 completed:
@@ -27,12 +27,17 @@ ADR-1135 puts only the `-d` body in the exchange key and lists headers and `-F` 
 
 ## Acceptance criteria
 
-- [ ] The first command exits 63 and writes no more than the limit.
-- [ ] The second exits non-zero, or ADR-1135 and the help of `--replay` state that `-T` content is not matched.
-- [ ] Focused platform-neutral unit tests pin both.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] The first command exits 63 and writes no more than the limit.
+- [x] The second exits non-zero, or ADR-1135 and the help of `--replay` state that `-T` content is not matched.
+- [x] Focused platform-neutral unit tests pin both.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Done in the `fix(replay): BL-7285` commit, ADR-1882. Cause: `ExchangeKey` hashed only the `-d` body, and `ReplayAsync`
+never read `MaxFileSize`. The key now holds the `-T` bytes (standard input is read into memory first, through the new
+`WithUpload`), and a recorded body over the limit is exit 63 with no body written. Pinned by
+`FitnessExt256LimitAndUploadTests` (3 of 6 cases failed before the fix). Not re-run by hand with the built curl.
 
 ## Log
 
