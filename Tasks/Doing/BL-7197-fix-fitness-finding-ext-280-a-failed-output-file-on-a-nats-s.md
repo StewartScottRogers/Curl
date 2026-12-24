@@ -37,13 +37,21 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-280's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] EXT-280's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Already fixed, so no code changed here: commit `129c8f425f` (BL-7090) landed after the reviewed commit `23b14fca0e` and
+made `NatsSession.WriteOutputAsync` end a failed write with exit 23.
+
+Measured on 2026-12-24 with curl built from this branch, on Linux (.NET SDK container) against `nats:2-alpine`: the
+repro ends with exit 23, `curl: (23) Failure writing output to destination, passed 1 returned 0`; the same subscribe to
+stdout prints the message and exits 0. `NatsProtocolHandlerTests.ExecuteAsync_OutputFails_EndsWithWriteErrorAndSendsNothingMore`
+already pins the subscribe and the `?request` form.
 
 ## Log
 
