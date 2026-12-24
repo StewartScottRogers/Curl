@@ -17,6 +17,12 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
     /// <summary>How long the handshake may take when no connect timeout is given: curl's <c>QUIC_HANDSHAKE_TIMEOUT</c>.</summary>
     public static readonly TimeSpan DefaultHandshakeTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Gets where the handshake reports that its ClientHello has gone out and that the server has answered,
+    /// or <see langword="null" />, the default, when nobody waits on it (ADR-1852).
+    /// </summary>
+    public QuicConnectProgress? Progress { get; init; }
+
     private const int ReceiveBufferLength = (int)QuicTransportParameters.DefaultMaxUdpPayloadSize;
 
     /// <summary>
@@ -40,6 +46,7 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
         try
         {
             await SendAsync(channel, handshake.Start(), linked.Token).ConfigureAwait(false);
+            Progress?.ReportClientHelloSent();
             await ExchangeAsync(handshake, channel, linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -68,6 +75,7 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
                 var received = await channel.ReceiveAsync(buffer, receiveCancellation.Token).ConfigureAwait(false);
                 if (received.RemoteEndPoint.Equals(channel.ServerEndPoint))
                 {
+                    Progress?.ReportServerAnswered();
                     await SendAsync(channel, handshake.Receive(buffer.AsMemory(0, received.Length)), cancellationToken).ConfigureAwait(false);
                 }
             }

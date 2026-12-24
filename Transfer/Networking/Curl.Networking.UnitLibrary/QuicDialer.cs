@@ -698,7 +698,7 @@ public sealed class QuicDialer
     {
         try
         {
-            return (await new QuicClientConnector(_timeProvider).RunHandshakeAsync(handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false), null);
+            return (await new QuicClientConnector(_timeProvider) { Progress = request.Target.QuicConnectProgress }.RunHandshakeAsync(handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false), null);
         }
         catch (SocketException exception)
         {
