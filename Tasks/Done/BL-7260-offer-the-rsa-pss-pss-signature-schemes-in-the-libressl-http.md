@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/ClientHelloProfile.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7260 — Offer the rsa_pss_pss signature schemes in the LibreSSL HTTP/3 ClientHello as curl 8.24.0 does
 
@@ -40,3 +40,4 @@ Noted by session lane 3 beside BL-7170: curl 8.24.0's official Windows build (Li
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: fd805488 9d0f8c53 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51581225937 passed
