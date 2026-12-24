@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Amends:** ADR-0795, ADR-1795
+- **Amended by:** ADR-1840 (`--doh-cert-status`)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-7232.
 
@@ -44,4 +45,4 @@ also written as a `*` line, after `SSL certificate status: revoked (1)` for a re
   over TCP that is what every Schannel curl does. `--http3` asks for the check on both.
 - A revoked staple for a chain of the Windows stores keeps Schannel's own wording, as that revocation check runs first. This was not
   measured: the reference build trusts its own CA file, not those stores.
-- `--doh-cert-status` is unchanged (ADR-0849).
+- `--doh-cert-status` is unchanged here (ADR-0849); ADR-1840 has it checked under `--http3` too.

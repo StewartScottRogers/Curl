@@ -36,7 +36,9 @@ public sealed class Tls12ClientHandshake
         TlsExtensionType.StatusRequest,
     ];
 
-    private static readonly string[] RsaKeyOids = [TlsSignatureScheme.RsaEncryptionOid];
+    // ECDHE_RSA and DHE_RSA suites also authenticate with an id-RSASSA-PSS certificate, which signs only rsa_pss_pss_*
+    // (RFC 8446 section 4.2.3) and cannot decrypt an RSA key exchange (measured with curl 8.24.0 on OpenSSL, STD-597).
+    private static readonly string[] RsaKeyOids = [TlsSignatureScheme.RsaEncryptionOid, TlsSignatureScheme.RsaSsaPssOid];
 
     // ECDHE_ECDSA suites authenticate with an ECDSA or an EdDSA certificate (RFC 8422 section 5.3).
     private static readonly string[] EcdsaKeyOids = [TlsSignatureScheme.EcPublicKeyOid, TlsSignatureScheme.Ed25519Oid, TlsSignatureScheme.Ed448Oid];
