@@ -22,6 +22,8 @@ A new rule goes here, not only into the notes of the computer it was given on.
   problems that resisted a first try.
 - Product code changes need a task on the board. Configuration, documents and git work do not.
 - Raise no permission prompt for `git merge`, and start scripts with `pwsh -NoProfile -File <literal path>`.
+- Never delete with a wildcard, such as `rm *` or `Remove-Item` with a `*` (2026-12-24). List the exact items first, check that each may go,
+  then delete them by full literal path, so that the permission check can see the command is safe. What cannot be named stays where it is.
 - Lanes may run the curl they build, against test servers on the same computer only (2026-12-23). `LaneBrief.md` says how, without reading `bin/`.
 
 ## Git

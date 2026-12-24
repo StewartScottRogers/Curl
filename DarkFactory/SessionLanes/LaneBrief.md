@@ -48,6 +48,8 @@ Stewart manages the lanes from the board page, so it must show what you are doin
 - On Windows, `pwsh -NoProfile -File <your worktree>/DarkFactory/SessionLanes/Get-ReferenceCurl.ps1` prints the path of the official curl 8.24.0 (LibreSSL), fetched and checked on first use. Measure against it, not an older curl, and never change its folder.
 - Take a new task ID only right after `git fetch` and rebase, and run `dedupe` before every push: two duplicate IDs were pushed on 2026-12-22. Never `git reset` onto a remote ref to regroup commits: it nearly reverted other lanes' work that day.
 - Raise no permission prompts: never run `git merge` (fetch and rebase instead), and start scripts with `pwsh -NoProfile -File <literal path>`, never `& "$variable"`.
+- Never delete with a wildcard (`rm *`, `rm -rf dir/*`, `Remove-Item` with a `*`; Stewart, 2026-12-24). List the exact items first, check that each is yours,
+  then delete them by full literal path, with no `*` and no unresolved variable in the command. What you cannot name, leave, and use a new folder instead.
 - Never use `git stash`: stashes are shared by all worktrees.
 - PowerShell traps: `R` is an alias of `Invoke-History`, so never name a function `R`; variable names ignore case, so `$T` and `$t` are one variable.
 - `Copy-Item` keeps the old timestamp. After you put a source file back that way, set its `LastWriteTime` to now, or the next build skips it.
