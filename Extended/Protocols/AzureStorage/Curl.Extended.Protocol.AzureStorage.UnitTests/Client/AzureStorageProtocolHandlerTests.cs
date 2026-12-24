@@ -59,6 +59,28 @@ public sealed class AzureStorageProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ListedBlobNameHoldingALineBreak_WritesItOnOneLine()
+    {
+        QueuedAzureStorageConnector connector = new(QueuedAzureStorageConnector.Reply(Listing(Blob("a&#13;&#10;b"), "<NextMarker/>")));
+        MemoryStream output = new();
+
+        await Handler(connector).ExecuteAsync(Context("az://account/container/", output));
+
+        Assert.AreEqual("a\\x0D\\x0Ab\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ListedPathNameHoldingALineBreak_WritesItOnOneLine()
+    {
+        QueuedAzureStorageConnector connector = new(QueuedAzureStorageConnector.Reply("""{"paths":[{"name":"a\r\nb","isDirectory":"true"}]}""", "x-ms-continuation: \r\n"));
+        MemoryStream output = new();
+
+        await Handler(connector).ExecuteAsync(Context("abfs://fs@account", output));
+
+        Assert.AreEqual("a\\x0D\\x0Ab/\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ListBlobsWithPrefixInTheUrlQuery_SendsItOnceAndKeepsTheOtherParameters()
     {
         QueuedAzureStorageConnector connector = new(QueuedAzureStorageConnector.Reply(Listing(Blob("logs/a"), "<NextMarker/>")));

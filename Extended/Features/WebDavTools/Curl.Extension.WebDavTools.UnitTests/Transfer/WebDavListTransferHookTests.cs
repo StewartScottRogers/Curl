@@ -47,6 +47,18 @@ public sealed class WebDavListTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_AnHrefHoldingALineBreakAndATab_WritesItInOneFieldOfOneLine()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("/dav/a%0D%0Afile%09b", 1, null)));
+        var output = new MemoryStream();
+
+        await new WebDavListTransferHook().ExecuteAsync(Context(output), origin.Invoke);
+
+        Assert.AreEqual("file\t1\t-\t/dav/a\\x0D\\x0Afile\\x09b\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AnAnswerThatIsNot207_FailsWithExit22AndWritesNothing()
     {
         var output = new MemoryStream();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebDavTools.Multistatus;
 
@@ -31,5 +32,5 @@ internal sealed class WebDavListTransferHook : ITransferHook
             entry.IsCollection ? "collection" : "file",
             entry.ContentLength?.ToString(CultureInfo.InvariantCulture) ?? "-",
             entry.LastModified?.ToString("r", CultureInfo.InvariantCulture) ?? "-",
-            entry.Href) + "\n";
+            ServerTextEscaping.EscapeListedName(entry.Href)) + "\n";
 }

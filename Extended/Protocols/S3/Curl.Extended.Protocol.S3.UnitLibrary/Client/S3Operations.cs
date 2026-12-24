@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Curl.Extended.Protocol.S3.Http;
 using Curl.Extended.Protocol.S3.Xml;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.S3.Client;
@@ -98,7 +99,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
         do
         {
             S3ObjectListing listing = await client.ExchangeAsync("GET", endpoint.PathOf(bucket, string.Empty), ListQuery(prefix, query, continuationToken), null, ReadListingAsync);
-            byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => name + "\n")));
+            byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => ServerTextEscaping.EscapeListedName(name) + "\n")));
             await output.WriteAsync(lines, cancellationToken);
             written += lines.Length;
             progress.ReportDownloaded(written, null);

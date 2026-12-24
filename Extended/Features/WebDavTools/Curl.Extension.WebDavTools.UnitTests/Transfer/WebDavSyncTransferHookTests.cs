@@ -94,6 +94,18 @@ public sealed class WebDavSyncTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ARefusedHrefHoldingALineBreak_WritesItOnOneLine()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("/other/a%0D%0Ab", 1, null)));
+        var output = new MemoryStream();
+
+        await Hook().ExecuteAsync(Context(output), origin.Invoke);
+
+        Assert.AreEqual("refused\t/other/a\\x0D\\x0Ab\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_MembersDifferingOnlyByCaseWhereTheFileSystemIgnoresCase_FailsWithExit23NamingBoth()
     {
         var origin = new DavOrigin();

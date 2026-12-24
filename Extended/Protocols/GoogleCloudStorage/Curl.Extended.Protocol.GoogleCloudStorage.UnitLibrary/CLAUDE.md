@@ -7,7 +7,7 @@ is written here rather than shared with the S3 extension. It is registered in
 `Curl.Extension.Composition` by `Client/GcsExtension` (ADR-1099).
 
 - `Client/GcsProtocolHandler` serves `gs://bucket/object`: `-T` uploads (one PUT Object), an empty
-  name or one ending in `/` lists (List objects, `list-type=2`, delimiter `/`, every page), anything
+  name or one ending in `/` lists (List objects, `list-type=2`, delimiter `/`, every page; names written through `ServerTextEscaping.EscapeListedName`, ADR-1887), anything
   else downloads (GET Object). `--oauth2-bearer` sends a bearer token, else `--user ACCESS_ID:SECRET`
   signs with an HMAC key (region `auto`, or the third field of `--aws-sigv4 goog4:goog:<region>:storage`,
   ADR-1191), else the request is unauthenticated. A download sends `-r` and `-C` as a `Range` header; an upload or a

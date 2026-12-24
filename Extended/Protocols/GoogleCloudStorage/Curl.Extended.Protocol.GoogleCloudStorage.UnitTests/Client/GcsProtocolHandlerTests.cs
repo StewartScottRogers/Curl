@@ -198,6 +198,17 @@ public sealed class GcsProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ListedNameHoldingALineBreak_WritesItOnOneLine()
+    {
+        QueuedGcsConnector connector = new(QueuedGcsConnector.Ok(Listing(Entry("a&#13;&#10;b"), "false", string.Empty)));
+        MemoryStream output = new();
+
+        await Handler(connector, Emulator).ExecuteAsync(Context("gs://bucket/", output));
+
+        Assert.AreEqual("a\\x0D\\x0Ab\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_UrlQuery_NarrowsTheListAndPassesOtherParametersOn()
     {
         QueuedGcsConnector connector = new(QueuedGcsConnector.Ok(Listing(Entry("d/b.txt"), "false", string.Empty)));
