@@ -99,11 +99,12 @@ public sealed partial class HttpProtocolHandler
     }
 
     // True when the first attempt's end leaves nothing for the second: it connected, or it used up --connect-timeout or -m.
-    // curl 8.24.0 then opens nothing more and, for --connect-timeout, says so (measured, BL-7280).
+    // curl 8.24.0 then opens nothing more and, for --connect-timeout, says so (measured, BL-7280); for -m only when it had
+    // passed before the first attempt began, which then words it as --connect-timeout's (measured, BL-7279).
     private static bool EndsTheRaceAlone(HttpRequestPlan plan, ConnectTarget target, ConnectResult firstResult)
     {
         bool isTimedOut = firstResult.ExitCode == CurlExitCode.OperationTimedOut;
-        if (isTimedOut && !plan.Deadline.Token.IsCancellationRequested)
+        if (isTimedOut && (!plan.Deadline.Token.IsCancellationRequested || firstResult.ErrorMessage!.StartsWith("Connection timeout after ", StringComparison.Ordinal)))
         {
             target.Events.ReportInfo("Connection time-out");
         }
