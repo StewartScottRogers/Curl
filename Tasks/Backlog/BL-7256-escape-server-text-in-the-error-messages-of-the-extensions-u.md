@@ -29,7 +29,25 @@ What BL-7228 did not cover. Read in the code on 2026-12-23, not measured: server
 
 ## Notes
 
+Lane 1, 2026-12-23: stopped before any code change, after a tool command was denied (a `cd` into a wildcard folder
+followed by `sed` could not be checked against the `bin/` deny rule). Analysis, read in the code only:
+
+- Needs `ServerTextEscaping.EscapeControlCharacters` at: `GrpcWebStatus` (the failed-call text, status and message);
+  `GrpcWebTrailers` (the line with no colon); `MasqueUpgrade.ParseStatus`; `HookRequest.ThrowIfNotAnswered` (`type`);
+  `WebDavMultistatusReader` (in `WebDavMultistatusResult.Refused` covers the status line, the root name's namespace and
+  `XmlException` text); `WebDavSyncTransferHook` (both hrefs in the case collision, and `item.Href` in the GET failure:
+  an absolute href's authority can hold control characters); `Http2WebSocketClient` and `Http3ExtendedConnectClient`
+  (`:status`); `WebSocketReplTransferHook` (the refused upgrade quotes the server's status line).
+- Also found, outside this task's `touches` but inside its goal: `CompressionDictionary` puts the server's
+  `Content-Encoding` codings into its `InvalidDataException` messages (`CompressedResponseBody.DecodeOne`,
+  `CompressionDictionaryTransferHook.DecodedBody`); escaping at the hook's one `catch` covers both.
+- Not an error message, so to file as its own task: `--webdav-list` and `--webdav-sync` write the percent-decoded href
+  into their output lines unescaped.
+- Seen as already safe by reading: the other Masque, Oblivious HTTP and WebSocket frame messages (numbers or fixed
+  text). Not exhaustively checked: the other extensions under `Extended/Features` and `Extended/Protocols`.
+
 ## Log
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a7f1a1ac 892cfaac c271975f efc6e1b7.
+- 2026-12-23: Doing -> Backlog. Lane 1 stopped after a denied tool command, before any code change; analysis is in Notes.
