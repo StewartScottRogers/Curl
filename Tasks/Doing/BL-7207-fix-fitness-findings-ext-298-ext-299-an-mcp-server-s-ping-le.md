@@ -44,14 +44,24 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-298's acceptance check holds on the platforms it names.
-- [ ] EXT-299's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-298's acceptance check holds on the platforms it names.
+- [x] EXT-299's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): both fixed in the `fix(extended): BL-7207` commit d35e9b33b8, ADR-1902. A `ping` is
+  answered on stdio and on a second connection over Streamable HTTP; a result with no content prints its
+  `structuredContent`. McpClient 281 tests, Composition 99 and extended conformance 1751 passed; quality 100%, 0
+  failing. CI run 51589185570 passed with this commit.
+- How each criterion was checked: EXT-298 and EXT-299 were run with the built curl against a small stdio MCP server
+  (PowerShell on Windows with the native AOT build; bash in WSL Ubuntu with a self-contained non-AOT linux-x64 build).
+  On both, the server got `{"jsonrpc":"2.0","id":"s1","result":{}}`, the tool `t` was listed, `{"v":1}` was printed and
+  the exit code was 0. `FitnessExt298And299Tests` pins both (criterion 3); it uses only in-memory streams and
+  connections, no paths or platform conditions (criterion 4).
 
 ## Log
 
