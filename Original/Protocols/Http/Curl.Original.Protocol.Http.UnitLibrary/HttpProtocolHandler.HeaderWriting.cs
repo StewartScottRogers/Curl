@@ -30,7 +30,10 @@ public sealed partial class HttpProtocolHandler
         }
     }
 
-    /// <summary>Writes one header line to the header output in one write.</summary>
+    /// <summary>
+    /// Writes one header line to the header output in one write. A failure carries the <c>-v</c> line curl 8.24.0
+    /// writes for it, <c>client returned ERROR on write of N bytes</c> (measured 2026-12-23, BL-7229).
+    /// </summary>
     /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
     private static async ValueTask WriteHeaderLineAsync(Stream headerOutput, ReadOnlyMemory<byte> line, CancellationToken cancellationToken)
     {
@@ -40,14 +43,17 @@ public sealed partial class HttpProtocolHandler
         }
         catch (OutputWriteFailedException failure)
         {
-            throw WriteFailed(line.Length, failure.BytesAccepted);
+            throw HeaderWriteFailed(line.Length, failure.BytesAccepted);
         }
         catch (IOException)
         {
-            throw WriteFailed(line.Length, 0);
+            throw HeaderWriteFailed(line.Length, 0);
         }
     }
 
-    private static HttpTransferException WriteFailed(int passed, int returned) =>
-        new(CurlExitCode.WriteError, HttpTransferMessages.OutputWriteFailed(passed, returned));
+    private static HttpTransferException HeaderWriteFailed(int passed, int returned) =>
+        new(CurlExitCode.WriteError, HttpTransferMessages.OutputWriteFailed(passed, returned))
+        {
+            InfoLines = [HttpTransferMessages.ClientReturnedWriteError(passed)],
+        };
 }
