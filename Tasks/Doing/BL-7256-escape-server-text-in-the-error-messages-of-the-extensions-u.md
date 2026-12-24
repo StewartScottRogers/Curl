@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/GrpcWeb, Extended/Features/Masque, Extended/Features/ObliviousHttp, Extended/Features/WebDavTools, Extended/Features/WebSocketExtendedConnect, Extended/Features/WebSocketRepl]
+touches: [Extended/Features/GrpcWeb, Extended/Features/Masque, Extended/Features/ObliviousHttp, Extended/Features/WebDavTools, Extended/Features/WebSocketExtendedConnect, Extended/Features/WebSocketRepl, Extended/Features/CompressionDictionary]
 requirement: none
 created: 2026-12-23
 completed:
@@ -29,6 +29,9 @@ What BL-7228 did not cover. Read in the code on 2026-12-23, not measured: server
 
 ## Notes
 
+Lane 1, 2026-12-23: `Extended/Features/CompressionDictionary` added to `touches`, because the goal covers every
+extension under `Extended/Features` and it puts the server's codings into its messages.
+
 Lane 1, 2026-12-23: stopped before any code change, after a tool command was denied (a `cd` into a wildcard folder
 followed by `sed` could not be checked against the `bin/` deny rule). Analysis, read in the code only:
 
@@ -51,3 +54,4 @@ followed by `sed` could not be checked against the `bin/` deny rule). Analysis, 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a7f1a1ac 892cfaac c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Lane 1 stopped after a denied tool command, before any code change; analysis is in Notes.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: a7f1a1ac 892cfaac c271975f efc6e1b7.
