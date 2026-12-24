@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/SshProtocolHandler.cs]
+touches: [Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests, Transfer/Engine/Curl.Engine.UnitLibrary/CallbackSshHostKeys.cs, Transfer/Engine/Curl.Engine.UnitTests/CallbackSshHostKeysTests.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -37,13 +37,21 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-603's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-603's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in `fix(ssh): BL-7192`, ADR-1873. Cause: a session was kept only after a success (ADR-0865). Now also after exit 9, 21,
+25, 33, 36, 70, 73, 78 and 79 with its own message; a refused SCP download closes its channel first. A kept session also needs
+the same known-hosts file, host key hashes and libcurl host key callbacks; curl 8.24.0 ignores a changed hash (recorded in
+Known-Upstream-Curl-Defects.md). Built Curl against OpenSSH 10.3 (Windows): missing file 78 and unreadable 9/78 reuse,
+`--max-filesize` 63 reconnects, as curl 8.24.0; another `--hostpubsha256` reconnects and exits 60. Ssh tests 1003 passed
+(Windows; Linux sdk:10.0 too), Console 3983 and Conformance 4713 passed; Ssh library 0 failing members; Engine 3697 passed
+on Linux, no gate member in `CallbackSshHostKeys`. `dotnet format` reports final newlines only in untouched files.
 
 ## Log
 

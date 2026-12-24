@@ -29,13 +29,29 @@ internal sealed class SshKeptSession(SshTransport transport, SshSessionConnectio
     internal SftpSessionSlot Sftp => sftp;
 
     /// <summary>
-    /// Gets what a session must have been authenticated with to serve a transfer: the user
-    /// name, the password and the key files, which curl's connection match compares for SSH.
+    /// Gets what a session must have been set up with to serve a transfer: the user
+    /// name, the password and the key files, which curl's connection match compares for SSH, and the
+    /// known-hosts file and host key hashes, which curl 8.24.0 does not compare (ADR-1873).
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <returns>The key, equal for transfers one session may serve.</returns>
-    internal static string LoginKeyOf(ITransferContext context) =>
-        string.Join('\0', context.Credentials?.UserName, context.Credentials?.Password, context.Ssh?.PrivateKeyPath, context.Ssh?.PublicKeyPath, context.Ssh?.PrivateKeyPassphrase);
+    internal static string LoginKeyOf(ITransferContext context)
+    {
+        SshOptions ssh = context.Ssh ?? new SshOptions();
+        return string.Join('\0', context.Credentials?.UserName, context.Credentials?.Password, ssh.PrivateKeyPath, ssh.PublicKeyPath, ssh.PrivateKeyPassphrase, ssh.KnownHostsPath, ssh.HostPublicKeyMd5, ssh.HostPublicKeySha256);
+    }
+
+    /// <summary>
+    /// Gets what answers a transfer's host key callbacks, libcurl's ssh key and host key functions;
+    /// a session is reused only by a transfer they are equal for.
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>The two callbacks' targets, each <see langword="null" /> when not set.</returns>
+    internal static (object? Acceptance, object? Decision) HostKeyCallbacksOf(ITransferContext context) =>
+        (context.Ssh?.HostKeyAcceptance?.Target, context.Ssh?.KnownHostDecision?.Target);
+
+    /// <summary>Gets the callbacks that accepted the session's host key (<see cref="HostKeyCallbacksOf" />).</summary>
+    internal (object? Acceptance, object? Decision) HostKeyCallbacks { get; init; }
 
     /// <summary>Tells whether the session was authenticated with <paramref name="key" />.</summary>
     /// <param name="key">A transfer's <see cref="LoginKeyOf" />.</param>

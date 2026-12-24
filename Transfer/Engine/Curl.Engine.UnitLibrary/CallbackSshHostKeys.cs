@@ -40,19 +40,19 @@ internal static class CallbackSshHostKeys
         _ => SshKeyType.Unknown,
     };
 
-    private sealed class HostKeyCallback(SshHostKeyCallback callback)
+    private sealed record HostKeyCallback(SshHostKeyCallback Callback)
     {
         internal bool Accepts(string keyTypeName, ReadOnlyMemory<byte> key) =>
-            callback(KeyTypeOf(keyTypeName), key.Span) == SshKeyMatch.Ok;
+            Callback(KeyTypeOf(keyTypeName), key.Span) == SshKeyMatch.Ok;
     }
 
-    private sealed class KeyCallback(SshKeyCallback callback)
+    private sealed record KeyCallback(SshKeyCallback Callback)
     {
         internal SshKnownHostVerdict Decide(SshKnownHostQuery query)
         {
             SshKeyType keyType = KeyTypeOf(query.KeyTypeName);
             SshKey? known = query.KnownKeyText is { } text ? new SshKey(Encoding.ASCII.GetBytes(text), keyType) : null;
-            return (SshKnownHostVerdict)(int)callback(known, new SshKey(query.FoundKey, keyType), (SshKeyMatch)(int)query.Match);
+            return (SshKnownHostVerdict)(int)Callback(known, new SshKey(query.FoundKey, keyType), (SshKeyMatch)(int)query.Match);
         }
     }
 }

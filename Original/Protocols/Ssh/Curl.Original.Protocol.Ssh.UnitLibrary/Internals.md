@@ -19,11 +19,12 @@ host-key list from the known-hosts file, connects through the injected `IConnect
 runs the handshake, requests `ssh-userauth`, checks the host key, authenticates, runs
 `SftpFileUpload` or `ScpFileUpload` for a transfer with an upload, and otherwise `SftpFileDownload`
 or `ScpFileDownload` - or `SftpDirectoryListing` for an `sftp` path
-ending with a slash - into the output, and after a success leaves the session
+ending with a slash - into the output, and after a success, or a failure met before any file
+byte moved (`KeepsConnection`), leaves the session
 (`SshKeptSession`, with its SFTP session and home directory in `SftpSessionSlot`) on the
-connection for the next URL of the same login, which skips the handshake and the
-authentication (ADR-0865); a failure, or the connection cache's close, ends the session with
-`DISCONNECT` 11 `Shutdown`; every `SshTransferException` becomes a failed
+connection for the next URL of the same login and host key settings, which skips the handshake
+and the authentication (ADR-0865, ADR-1873); any other failure, or the connection cache's close,
+ends the session with `DISCONNECT` 11 `Shutdown`; every `SshTransferException` becomes a failed
 `TransferResult`. On the way it reports curl's `-v` lines, worded in `SshInfoLines`, through
 `ITransferEvents`, and each block written to the output through
 `ReceivedDataReportingStream` (ADR-0262). Curl's own diagnostic log (component `ssh`,
