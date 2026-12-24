@@ -56,7 +56,7 @@ The findings, verbatim:
 
 ## Notes
 
-Committed as "fix(smb): BL-7201" (ADR-1825). Cause: a short read ended a download as success without comparing with the opened size, and a write declared bytes a shrunk source no longer had. Smb tests: 263 passed, 10 skipped; the three tests of the new behaviour fail without the fix. Smb library inside the gates; format clean. Two existing "empty file" tests used an open response of 11 bytes and now give size 0. The two acceptance checks were not run against a Samba server: that needs a built curl binary, which lanes may not use until Stewart decides, so those criteria are unticked.
+Committed as 56d20b1f0d (ADR-1825). Cause: a short read ended a download as success without comparing with the opened size, and a write declared bytes a shrunk source no longer had. Smb tests: 263 passed, 10 skipped; the three tests of the new behaviour fail without the fix. Smb library inside the gates; format clean. Two existing "empty file" tests used an open response of 11 bytes and now give size 0. The two acceptance checks were not run against a Samba server: that needs a built curl binary, which lanes may not use until Stewart decides, so those criteria are unticked.
 
 ## Log
 
