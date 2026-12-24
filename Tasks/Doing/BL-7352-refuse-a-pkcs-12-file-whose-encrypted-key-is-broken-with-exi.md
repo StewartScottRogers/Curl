@@ -41,3 +41,4 @@ The crash is in Windows' own `PFXImportCertStore`, which `X509CertificateLoader`
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: ccd94aa3 b3ab1389 c271975f.
