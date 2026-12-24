@@ -34,7 +34,7 @@ public sealed class QuicClientDatagramTests
     public void MaxDatagramPayloadLength_BeforeTheServersTransportParameters_IsZero()
     {
         Diagnostics.Arrange("handshake", "not started");
-        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = SmallClientLimits with { MaxDatagramFrameSize = Advertised } });
+        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits with { MaxDatagramFrameSize = Advertised } });
 
         int length = client.MaxDatagramPayloadLength;
 

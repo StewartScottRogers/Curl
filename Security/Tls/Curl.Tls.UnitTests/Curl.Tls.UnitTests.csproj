@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="KnownAnswers\*.txt" LogicalName="KnownAnswers.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Cryptography\Curl.Cryptography.UnitTests\KnownAnswers\ml-kem-acvp-fips203-selected.txt" LogicalName="KnownAnswers.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

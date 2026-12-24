@@ -102,7 +102,7 @@ public sealed class FitnessStd384Tests
         ManualTimerTimeProvider clock = new();
         QuicTestServer server = new() { ConfigureTransportParameters = GenerousServerLimits };
         QuicTestLiveChannel channel = new(server);
-        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = SmallClientLimits }, clock: clock);
+        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits }, clock: clock);
         object? handshakeFailure = await new QuicClientConnector(clock).RunHandshakeAsync(handshake, channel, null, TestContext.CancellationToken);
         Assert.IsNull(handshakeFailure);
         return (new QuicConnection(handshake, channel, clock), channel);
