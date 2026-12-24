@@ -235,6 +235,26 @@ The findings, verbatim:
 
 ## Notes
 
+- 2026-12-23 (session lane 7), build of `work/dark-factory` at `b2085703aa`. Windows: `dotnet build Hosts/Curl/Curl.Console`, run with
+  `dotnet run --no-build`. Linux: `dotnet publish -r linux-x64 --self-contained -p:PublishAot=false`, run in WSL. Servers ran in
+  containers from images already on this computer; scripted peers are one C# stand-in of this session's (not committed).
+  `P` is the server's local port. Each result below is Windows and Linux unless it says otherwise.
+- EXT-217 FIXED (BL-7028). RabbitMQ 4.4.0, 4 messages in `q`; `curl -q -sS -u guest:guest amqp://127.0.0.1:P/%2F/q | true` and the
+  `amqp1://.../%2Fqueues%2Fq` form, on Linux also `> /dev/full`: exit 23 every time, queue still 4. ActiveMQ Artemis not run.
+- EXT-246 FIXED (BL-7029). Redis 7.4.12, `redis://127.0.0.1:P/0/GET/k`: `-C - -o f` exit 4, `f` unchanged; `-r 2-4` exit 4, no
+  output; `--max-filesize 4` exit 63. The same three options on `amqp`, `amqp1`, `stomp` (RabbitMQ), `kafka` (4.4.0), `nats`
+  (2.15.3, `$JS.API.INFO?request`) and `signalr` (stand-in): `--max-filesize 4` exit 63, `-r` exit 4, `-C -` with `-o f` onto a
+  5-byte file exit 4 (`nats` and `signalr` with `-d`: exit 43), `f` unchanged. The oversized `amqp`, `amqp1` and `stomp` messages stayed queued.
+- EXT-247 FIXED (BL-7030). `server-everything` 2.3.1 over streamable HTTP, `curl -q -sS mcp://127.0.0.1:P/mcp -d @body.json`:
+  66,000 and 1,000,000 characters printed whole, exit 0.
+- EXT-248 FIXED (BL-7031). Kafka 4.4.0, `consumer_byte_rate=500000` for the default client, topic of 6,000,006 bytes of output:
+  `curl -q -sS -m 60 kafka://localhost:P/t -o out.bin` exit 0, bytes equal to the run without the quota, 14 to 18 s (two runs each).
+- EXT-249 FIXED (BL-7032). Stand-in that reads the first request and closes: `curl -q -sS -u a:b smb://127.0.0.1:P/s/f`, and the same
+  with `-a -T f`, exit 56 in under 0.15 s without `-m`. A real Samba session cut mid-transfer was not run.
+- EXT-250 PARTLY (BL-7033). socketio half frame and TCP close exit 8; signalr `{"type":7}`, Close 1011 and cut after one item exit
+  8; nats 404 and 408 exit 56 naming the status; amqp1 aborted, with and without a following message, exit 8 and no `HALF` on
+  stdout. STILL REPRODUCES: socketio Close 1011 after the event, exit 0. Filed BL-7281.
+
 ## Log
 
 - 2026-12-23: Created.
