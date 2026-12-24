@@ -66,7 +66,7 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
                 : await PullAsync(context, session, reference);
             await output.WriteAsync(body, context.CancellationToken);
             context.Progress.ReportDownloaded(body.Length, body.Length);
-            return TransferResult.Success(body.Length) with { Report = headReporter.ReportWith(body.Length) };
+            return TransferResult.Success(body.Length) with { Report = headReporter.ReportWith(body.Length), SourceLastWriteUnixSeconds = headReporter.LastModifiedUnixSeconds };
         }
         catch (OciTransferException failure)
         {

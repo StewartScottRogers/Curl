@@ -28,6 +28,6 @@ the file kept the current time and gzip bytes were written undecoded, both with 
 
 A `.curlrc` or a client default that asks for compression now makes these schemes fail with exit 4 where they used to
 succeed. Whether the server's answer survives the reset is up to the operating system, so a refused upload may report 55
-rather than 22. `oci` downloads still ignore `-R`.
+rather than 22. This decision left `oci` downloads ignoring `-R`; ADR-1910 honours it there too.
 
 `FitnessRemoteTimeAndFailedSendTests` (s3, gs, az) and `UnsentRequestOptionRefusalTests` pin it.
