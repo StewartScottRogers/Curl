@@ -31,3 +31,4 @@ abruptly`; Curl prints `curl: (56) Failure when receiving data from the peer`. N
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 7a80f150.
