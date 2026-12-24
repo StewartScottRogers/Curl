@@ -37,3 +37,4 @@ Only read: other cases still pass `-m 10` or the like on the real clock, among t
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 61599ecc a7cbe69d 243a5607 32da7c5a 08b61737.
