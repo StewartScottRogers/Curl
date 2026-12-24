@@ -19,7 +19,7 @@ curl 8.24.0 for Windows, `--http3-only -sSv` against a UDP socket that never ans
 
 `QuicDialer` writes the same: `--connect-timeout` ending a handshake gives the three lines with the expiry as the error,
 `--connect-timeout` spent before one of its attempts starts gives the last two, and `-m` the timeout line alone. A limit the
-connector ends before the dialer is reached (`--connect-timeout 0.001`) still writes the timeout line alone (BL-7270). It does so through a
+connector ends before the dialer is reached (`--connect-timeout 0.001`) still writes the timeout line alone (BL-7279). It does so through a
 UDP proxy tunnel too, naming the target as its other failure lines do; that case was not measured.
 
 ## Consequences

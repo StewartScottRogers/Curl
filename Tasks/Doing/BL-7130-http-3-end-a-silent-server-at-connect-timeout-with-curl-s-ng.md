@@ -30,10 +30,12 @@ shorter than Curl's start (BL-7119). See `QuicDialer.TimedOut`, ADR-1457 and ADR
 
 ## Acceptance criteria
 
-- [ ] `--http3-only --connect-timeout` against a silent server gives curl 8.24.0's `-v` lines and error, pinned by a unit test, and `-m` keeps its own.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `--http3-only --connect-timeout` against a silent server gives curl 8.24.0's `-v` lines and error, pinned by a unit test, and `-m` keeps its own.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done in the fix(quic) commit for BL-7130 (ADR-1851). Cause: `QuicDialer` wrote only the timeout line for any timed-out handshake. curl 8.24.0 measured on Windows 2026-12-23; -m keeps its single line. Networking 6679 and Console 3965 fast tests pass, 0 failing quality members. Follow-ups BL-7278, BL-7279, BL-7280.
 
 ## Log
 
