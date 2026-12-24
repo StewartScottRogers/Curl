@@ -4,6 +4,7 @@
 - Date: 2026-10-29
 - Task: BL-4104
 - Decided by Claude under Stewart's delegation
+- Amended by [ADR-1863](ADR-1863-a-connect-streaming-call-answered-with-an-http-error-writes-the-answer.md) (2026-12-24, BL-7198): a streaming call's answer with a status other than 200 is written unchanged.
 
 ## Context
 
