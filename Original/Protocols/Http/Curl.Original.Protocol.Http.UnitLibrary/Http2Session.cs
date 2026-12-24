@@ -296,7 +296,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
                     return await OpenStreamAsync(receiver, fields, isEndStream, cancellationToken).ConfigureAwait(false);
                 }
 
-                read = BeginReadTowardsNextFrame(cancellationToken);
+                read = BeginReadTowardsNextFrame(null, cancellationToken);
             }
             finally
             {
@@ -479,7 +479,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            read = receiver is not null && HasCauseToLookAgain(receiver) ? Task.CompletedTask : BeginReadTowardsNextFrame(cancellationToken);
+            read = receiver is not null && HasCauseToLookAgain(receiver) ? Task.CompletedTask : BeginReadTowardsNextFrame(receiver, cancellationToken);
         }
         finally
         {
@@ -497,10 +497,20 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     // Called holding the lock. Frames are read only under it, so a read begun or joined under it
     // cannot miss the frame its caller is waiting for: no other stream can take that frame between
     // the caller's check and the wait (BL-6170).
-    private Task BeginReadTowardsNextFrame(CancellationToken cancellationToken)
+    private Task BeginReadTowardsNextFrame(Http2StreamConnection? receiver, CancellationToken cancellationToken)
     {
-        connectionFailure?.Throw();
+        ThrowIfConnectionFailed(receiver);
         return incoming.ReadTowardsNextFrameAsync(cancellationToken);
+    }
+
+    // Called holding the lock. A stream handed something to take, such as the failure of a frame that names it,
+    // takes that before it hears of the connection's failure.
+    private void ThrowIfConnectionFailed(Http2StreamConnection? receiver)
+    {
+        if (receiver?.HasReceived != true)
+        {
+            connectionFailure?.Throw();
+        }
     }
 
     // Waits for the read, then routes the next frame unless another stream has read it or has
@@ -511,7 +521,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            connectionFailure?.Throw();
+            ThrowIfConnectionFailed(receiver);
             if (incoming.HasFrameOrEnded && receiver?.HasReceived != true)
             {
                 await ReadAndRouteFrameAsync(receiver, cancellationToken).ConfigureAwait(false);
@@ -623,10 +633,15 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            connectionFailure = ExceptionDispatchInfo.Capture(exception);
+            connectionFailure = ExceptionDispatchInfo.Capture(FailureForOtherStreams(exception));
             if (HandsUnfinishedHeadToReceiver(exception, receiver))
             {
                 return;
+            }
+
+            if (exception is Http2ProtocolException { UnfinishedHeaderBlock.IsEmpty: true, ReceiveError: Http2ReceiveError.None } error)
+            {
+                throw ShareOutProtocolError(error, receiver);
             }
 
             throw;
@@ -678,7 +693,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         IReadOnlyList<HeaderField>? fields;
         try
         {
-            fields = await DecodeHeaderBlockAsync(frame, cancellationToken).ConfigureAwait(false);
+            fields = await DecodeHeaderBlockAsync(frame, receiver, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException failure) when (HandsHeadBeforeFailureToReceiver(frame, failure, receiver))
         {
@@ -713,6 +728,67 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     }
 
     /// <summary>
+    /// Gives what a stream the session hands nothing fails with: for a protocol error, curl's framing layer message
+    /// and not the reader's (BL-7236); any other failure as it is.
+    /// </summary>
+    private static Exception FailureForOtherStreams(Exception exception) =>
+        exception is Http2ProtocolException { ReceiveError: Http2ReceiveError.None } ? Http2StreamConnection.FailureOfAnotherStreamsConnectionError() : exception;
+
+    /// <summary>
+    /// Shares out a protocol error among the streams as curl does (measured with curl 8.24.0, BL-7236 Notes): a
+    /// stream an invalid frame names gets that frame's message, the first unfinished one that nghttp2 shuts the
+    /// connection down, and every other one the framing layer's. A reader still waiting to open its stream is left
+    /// the error itself (not measured).
+    /// </summary>
+    /// <param name="error">What failed the connection.</param>
+    /// <param name="receiver">The stream reading, or <see langword="null" />.</param>
+    /// <returns>What the reader throws.</returns>
+    private Exception ShareOutProtocolError(Http2ProtocolException error, Http2StreamConnection? receiver)
+    {
+        Http2StreamConnection? named = StreamNamedBy(error);
+        if (receiver is null)
+        {
+            named?.TakeConnectionFailure(Http2StreamConnection.ConnectionErrorOf(error));
+            return error;
+        }
+
+        // nghttp2's shutting down goes to the first unfinished stream, unless the frame's own message is that one's.
+        Exception readersFailure = named is not null && named == FirstUnfinishedStream()
+            ? Http2StreamConnection.FailureOfAnotherStreamsConnectionError()
+            : HandShutDownToTheFirstStream(error.ErrorCode, receiver);
+        if (named == receiver)
+        {
+            return error;
+        }
+
+        named?.TakeConnectionFailure(Http2StreamConnection.ConnectionErrorOf(error));
+        return readersFailure;
+    }
+
+    private Http2StreamConnection? StreamNamedBy(Http2ProtocolException error) =>
+        error.InvalidFrame is { } frame && openStreams.TryGetValue(frame.StreamId, out Http2StreamConnection? named) ? named : null;
+
+    private Http2StreamConnection? FirstUnfinishedStream() =>
+        openStreams.Where(stream => !stream.Value.IsResponseEnded).OrderBy(stream => stream.Key).Select(stream => stream.Value).FirstOrDefault();
+
+    /// <summary>
+    /// Gives <c>nghttp2 shuts down connection</c> to the first unfinished stream, the transfer curl gives it to, and
+    /// what the reader then fails with: that message when it is the first, else the framing layer's.
+    /// </summary>
+    private HttpTransferException HandShutDownToTheFirstStream(Http2ErrorCode errorCode, Http2StreamConnection receiver)
+    {
+        HttpTransferException shutDown = new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(errorCode));
+        Http2StreamConnection? first = FirstUnfinishedStream();
+        if (first is null || first == receiver)
+        {
+            return shutDown;
+        }
+
+        first.TakeConnectionFailure(shutDown);
+        return Http2StreamConnection.FailureOfAnotherStreamsConnectionError();
+    }
+
+    /// <summary>
     /// For a HEADERS block that did not decode - a field over nghttp2's 65536-byte limit - gives its
     /// stream the whole fields before the bad one, as nghttp2 has handed them to curl's callbacks by
     /// then, so <c>%{http_code}</c> reports the <c>:status</c> (BL-6577), and tells whether that stream is
@@ -732,13 +808,14 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <summary>
     /// Closes the connection for DATA on a stream that has had no response head, as nghttp2 does (STD-481,
     /// measured with curl 8.24.0): GOAWAY PROTOCOL_ERROR, last stream 0, with the debug data
-    /// <c>DATA: stream not opened</c>, and the failure, exit 16, that every later read of the connection throws too.
+    /// <c>DATA: stream not opened</c>, and the failure, exit 16; every later read of the connection throws the framing
+    /// layer's (BL-7236).
     /// </summary>
     /// <returns>The failure to throw.</returns>
-    internal async ValueTask<HttpTransferException> ShutDownForDataOnUnopenedStreamAsync(CancellationToken cancellationToken)
+    internal async ValueTask<HttpTransferException> ShutDownForDataOnUnopenedStreamAsync(Http2StreamConnection receiver, CancellationToken cancellationToken)
     {
-        HttpTransferException failure = new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.ProtocolError));
-        connectionFailure = ExceptionDispatchInfo.Capture(failure);
+        HttpTransferException failure = HandShutDownToTheFirstStream(Http2ErrorCode.ProtocolError, receiver);
+        connectionFailure = ExceptionDispatchInfo.Capture(Http2StreamConnection.FailureOfAnotherStreamsConnectionError());
         try
         {
             await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "DATA: stream not opened"u8.ToArray(), cancellationToken).ConfigureAwait(false);
@@ -756,7 +833,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// other frame. A block that does not decode closes the connection with GOAWAY COMPRESSION_ERROR and no
     /// debug data, as nghttp2 does after a failed inflate (CGR-280), and fails the transfer with exit 16.
     /// </summary>
-    private async ValueTask<IReadOnlyList<HeaderField>?> DecodeHeaderBlockAsync(Http2StreamFrame frame, CancellationToken cancellationToken)
+    private async ValueTask<IReadOnlyList<HeaderField>?> DecodeHeaderBlockAsync(Http2StreamFrame frame, Http2StreamConnection? receiver, CancellationToken cancellationToken)
     {
         if (frame.Type is not (Http2FrameType.Headers or Http2FrameType.PushPromise))
         {
@@ -769,8 +846,10 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
         catch (HpackDecodingException)
         {
-            HttpTransferException failure = new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.CompressionError));
-            connectionFailure = ExceptionDispatchInfo.Capture(failure);
+            HttpTransferException failure = receiver is null
+                ? new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.CompressionError))
+                : HandShutDownToTheFirstStream(Http2ErrorCode.CompressionError, receiver);
+            connectionFailure = ExceptionDispatchInfo.Capture(Http2StreamConnection.FailureOfAnotherStreamsConnectionError());
             try
             {
                 await Frames.SendGoAwayAsync(Http2ErrorCode.CompressionError, cancellationToken).ConfigureAwait(false);
