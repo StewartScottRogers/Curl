@@ -903,10 +903,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>
     /// Gives the failure for a GOAWAY with an error that leaves this stream unprocessed: exit 92, before or after the
     /// final head (curl 8.23.0 closes it with the GOAWAY's error code, STD-419, STD-436). A GOAWAY that covers the
-    /// stream never reaches here: the stream is read on to its end (STD-420, STD-536).
+    /// stream never reaches here: the stream is read on to its end (STD-420, STD-536). One with HTTP_1_1_REQUIRED is
+    /// sent again over HTTP/1.1 on a new connection, as a reset with that code is (curl 8.24.0, BL-7275).
     /// </summary>
     private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) =>
-        new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode));
+        new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode))
+        {
+            RequiresHttp11 = goAway.GoAway.ErrorCode == Http2ErrorCode.Http11Required,
+        };
 
     /// <summary>
     /// Gives the failure for a close with the stream open: exit 18 once a body byte is in, else the HTTP/2 framing

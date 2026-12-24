@@ -22,10 +22,12 @@ Measured in BL-7208 (2026-12-23, build at 46cb3acc6e) against curl 8.24.0 and a 
 
 ## Acceptance criteria
 
-- [ ] A unit test pins the second connection's HTTP/1.1 request and the answers 0 and 52.
-- [ ] The built curl gives curl 8.24.0's output on both mocks.
+- [x] A unit test pins the second connection's HTTP/1.1 request and the answers 0 and 52.
+- [x] The built curl gives curl 8.24.0's output on both mocks.
 
 ## Notes
+
+- 2026-12-23: Cause: `Http2StreamConnection.GoAwayFailure` did not mark HTTP_1_1_REQUIRED as `RequiresHttp11`, unlike a RST_STREAM. Fixed, and `-v` now writes the stream's failure line before `Downgrades to HTTP/1.1` (measured for both). ADR-0906 amended; `Bl7275Tests`. Built curl matches 8.24.0 in stdout, stderr without -v and exit code on both mocks (Windows). Left different on `-v` only, not filed: curl also writes `* Empty reply from server` and a `Connection #0`/`shutting down connection #0` line before `Issue another request`, where Curl writes `* closing connection #0`.
 
 ## Log
 
