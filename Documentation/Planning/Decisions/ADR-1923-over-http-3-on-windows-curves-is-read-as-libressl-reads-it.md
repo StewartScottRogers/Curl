@@ -37,7 +37,7 @@ option also reached TCP there. Since ADR-0874 it does not: on Windows only HTTP/
 - A server that takes only X25519MLKEM768 answers Curl on Windows as it answers curl. The hello fills two Initial datagrams, as curl's does.
 - A list written for OpenSSL that the Windows curl refuses is now refused by Curl on Windows too.
 - LibreSSL also takes the brainpool curves, `secp256k1` and `P-224` for a TLS 1.3 key share, which `Curl.Tls` cannot make; Curl refuses those names
-  with exit 59 (BL-7328).
+  with exit 59 (BL-7330).
 
 ## Alternatives considered
 
