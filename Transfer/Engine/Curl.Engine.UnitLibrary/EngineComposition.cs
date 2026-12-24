@@ -131,6 +131,7 @@ internal static partial class EngineComposition
     /// <param name="extensionProcessStarter">Starts the programs extension handlers run and reads the environment they find them in (ADR-1184), given to them in <see cref="ProtocolHandlerServices.ProcessStarter" />; <see langword="null" /> leaves each extension its real process starter and the process environment.</param>
     /// <param name="tlsUsesCustomCertificateAuthority">Whether the origin's TLS options name a CA file, directory or blob (<c>--cacert</c>, <c>--capath</c>), which the LDAP handler needs to tell what WinLDAP's <c>ldaps</c> connection repeats (BL-6393).</param>
     /// <param name="extensionFtpListener">Gives the listener FTP's active mode uses over <paramref name="ftpListener" />, one that refuses beside a tunnel (ADR-1829); <see langword="null" /> keeps <paramref name="ftpListener" />.</param>
+    /// <param name="redirectedStandardError">Gives where the run's <c>--stderr</c> sends standard error, for the programs extension handlers start (<see cref="ProtocolHandlerServices.RedirectedStandardError" />); <see langword="null" /> when the host never redirects it.</param>
     internal static IReadOnlyList<IProtocolHandler> CreateProtocolHandlers(
         IConnector connector,
         IDatagramConnector datagramConnector,
@@ -171,7 +172,8 @@ internal static partial class EngineComposition
         Func<ITlsProvider, ITlsProvider>? extensionTlsProvider = null,
         IExtensionProcessStarter? extensionProcessStarter = null,
         bool tlsUsesCustomCertificateAuthority = false,
-        Func<IConnectionListener, IConnectionListener>? extensionFtpListener = null)
+        Func<IConnectionListener, IConnectionListener>? extensionFtpListener = null,
+        Func<Stream?>? redirectedStandardError = null)
     {
         dnsResolver = ThroughExtension(dnsResolver, extensionResolver);
         IConnector hookConnector = ThroughExtension(connector, extensionConnector);
@@ -212,7 +214,7 @@ internal static partial class EngineComposition
             new LazyProtocolHandler(["ftp", "ftps"], () => new RoutingFtpProtocolHandler(
                 http,
                 CreateFtpProtocolHandler(recordingConnector, new EndPointRecordingConnector(curlFtpDataConnector ?? connector, recorder), tlsProvider, dnsResolver, tracesFtp, ThroughExtension(ftpListener ?? new TcpConnectionListener(), extensionFtpListener), ftpWildcardHooks, ftpStopsBeforeEntryPath))),
-            .. ExtensionHandlersOver(new ProtocolHandlerServices(recordingConnector, recordingDatagramConnector, tlsProvider, dnsResolver, extensionProcessStarter), extensionHandlers),
+            .. ExtensionHandlersOver(new ProtocolHandlerServices(recordingConnector, recordingDatagramConnector, tlsProvider, dnsResolver, extensionProcessStarter, RedirectedStandardError: redirectedStandardError), extensionHandlers),
         ];
 
         return [.. handlers.Select(handler => new EndPointReportingProtocolHandler(ThroughTransferHooks(handler, extensionTransferHooks), recorder))];
