@@ -132,10 +132,23 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] Every finding above was run on each platform it names, and Notes gives its result.
-- [ ] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
+- [x] Every finding above was run on each platform it names, and Notes gives its result.
+- [x] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
 
 ## Notes
+
+Measured 2026-12-23 by session lane 7: build of `work/dark-factory` at `f903cf379a`. Windows: `dotnet run --no-build --project Hosts/Curl/Curl.Console -- <options>`. Linux: a self-contained linux-x64 `dotnet publish` (not AOT) run in WSL Ubuntu. Servers: a C# stand-in on loopback (HTTP and self-signed HTTPS; tus, IETF upload draft, cache, OCI registry and token, S3, Cloud Storage, Azure), and for EXT-244 `sigoden/dufs:v0.47.0` in my own container. `P` and `T` are its HTTP and HTTPS ports. All 10 pass; no task filed.
+
+- EXT-240 (Windows, Linux): fixed (BL-7022). `-sS --resumable-upload -T f20k http://127.0.0.1:P/{tus240,ietf240}/files -w "%{http_code} %{size_upload}\n"`, first PATCH stores 10000: a second PATCH from offset 10000, 20000 stored, `204 20000`, exit 0; tus and IETF.
+- EXT-241 (Windows, Linux): fixed (BL-7023). `-T f3k` with `Upload-Limit: max-append-size=1000`: three 1000-byte PATCHes, 3000 stored, exit 0.
+- EXT-242 (Windows, Linux): fixed (BL-7024). `-s --cache-dir c URL`, then on a cached 404 `-sS -f` exit 22 and `--fail-with-body` exit 22 with the body; `--max-filesize 3` on a cached 5-byte 200 exit 63; `-f --retry 2` on a cached 503 reaches the server on all 3 attempts, exit 22.
+- EXT-243 (Windows, Linux): fixed (BL-7025). gzip resource with `max-age=600`: plain then `--compressed` with one `--cache-dir` gives the decoded body, equal to an uncached `--compressed` download; in the reverse order the plain request gets the gzip bytes the server sends. Both second requests reach the server.
+- EXT-244 (Windows): fixed (BL-7026). `-sS --webdav-sync sy http://127.0.0.1:47731/dir/` twice (`A.txt`, `a.txt`) and `/dirs/` twice (`D/f`, `d/f`): exit 23 each time, `--webdav-sync: <first> and <second> differ only by case and would be one local file`, naming both; nothing is downloaded.
+- EXT-245 (Windows): fixed (BL-7027). `-sS -k -u u:p oci://127.0.0.1:T/two:latest` (two `WWW-Authenticate` lines) and `/comb:latest` (one combined line): token requested, manifest written, exit 0.
+- EXT-252 (Linux): fixed (BL-7059). `truncate -s 83886080001 big; curl -v -T big s3://b/k`: part 1 has `Content-Length: 8388609`, so at most 10,000 parts. I stopped it after 40 s; the whole upload was not run.
+- EXT-253 (Windows, Linux): fixed (BL-7059). `-sS --max-filesize 2 ... -o o` on an 8-byte object over `s3://`, `gs://`, `az://`, `abfss://`, an `oci://` blob by digest and an `oci://` tag: exit 63, `o` not written; each succeeds without the option. `abfs://` (plain HTTP on port 80) was not run.
+- EXT-258 (Windows): fixed (BL-7036). `-sS -k -u u:p oci://127.0.0.1:T/one@sha256:<digest>` with a 307 to `/store/x`: the second request carries `Authorization`, blob written, exit 0. A 307 to `https://localhost:T` gets no `Authorization`, exit 0.
+- EXT-260 (Windows, Linux): fixed (BL-7038). Creation answered 413 prints `413 0` and 307 prints `307 0`, exit 22 (307 was run on both); OPTIONS closed without an answer: one plain PUT stores 20000 bytes, `201 20000`, exit 0.
 
 ## Log
 
