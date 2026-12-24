@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitTests/AltSvc/AltSvcCurl8240Tests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7265 — Add the missing final newline to AltSvcCurl8240Tests.cs
 
@@ -37,3 +37,6 @@ Measured on 2026-12-23: the command reported `FINALNEWLINE` at line 115 of that 
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 26075d80 fbecace0.
+- 2026-12-24: Doing -> Backlog. an unfilled template line was removed from its criteria; claiming it again with the criteria as they stand
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 26075d80.
+- 2026-12-24: Doing -> Done. CI run 51658024460 passed
