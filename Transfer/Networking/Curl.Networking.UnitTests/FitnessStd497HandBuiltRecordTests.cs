@@ -36,6 +36,18 @@ public sealed class FitnessStd497HandBuiltRecordTests
     }
 
     [TestMethod]
+    [DataRow(TlsAlertDescription.IllegalParameter, "error:0A000098:SSL routines::excessive message size")]
+    [DataRow(TlsAlertDescription.UnexpectedMessage, "error:0A0000F4:SSL routines::unexpected message")]
+    public async Task ReadAsync_HandshakeMessageTheClientRefusesByItsHeader_FailsWithSslReadText(TlsAlertDescription alert, string errorString)
+    {
+        var connection = new HandBuiltTlsConnection(new RefusedRecordStream(alert, isMessageRefusedByHeader: true), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: true);
+
+        var failure = await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+
+        Assert.AreEqual($"OpenSSL SSL_read: OpenSSL/3.5.5: {errorString}, errno 0", failure.Message);
+    }
+
+    [TestMethod]
     public async Task ReadAsync_RefusedRecordWithoutTraceEvents_FailsWithSslReadText()
     {
         var connection = new HandBuiltTlsConnection(new RefusedRecordStream(TlsAlertDescription.BadRecordMac), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: true);
@@ -61,9 +73,9 @@ public sealed class FitnessStd497HandBuiltRecordTests
             $"TLS connect error: {errorString}",
             TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(new TlsHandshakeFailure(alert, null) { Origin = origin }));
 
-    private sealed class RefusedRecordStream(TlsAlertDescription alert) : MemoryStream
+    private sealed class RefusedRecordStream(TlsAlertDescription alert, bool isMessageRefusedByHeader = false) : MemoryStream
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            throw new TlsAlertException(alert, isFromServer: false);
+            throw new TlsAlertException(alert, isFromServer: false) { IsMessageRefusedByHeader = isMessageRefusedByHeader };
     }
 }

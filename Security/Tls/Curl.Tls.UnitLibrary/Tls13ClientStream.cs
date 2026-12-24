@@ -195,7 +195,7 @@ public sealed class Tls13ClientStream : Stream
         ObjectDisposedException.ThrowIf(disposed, this);
         if (failure is not null)
         {
-            throw new TlsAlertException(failure.Alert, failure.IsFromServer);
+            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader };
         }
     }
 
@@ -280,10 +280,10 @@ public sealed class Tls13ClientStream : Stream
         postHandshakeBytes.AddRange(content);
         while (true)
         {
-            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(postHandshakeBytes));
+            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(postHandshakeBytes), RefusalOf);
             if (read.Alert is { } alert)
             {
-                throw new TlsAlertException(alert, false);
+                throw new TlsAlertException(alert, false) { IsMessageRefusedByHeader = true };
             }
 
             if (read.Message is null)
@@ -296,6 +296,10 @@ public sealed class Tls13ClientStream : Stream
             await ReceivePostHandshakeMessageAsync(read.Message, encoded, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    // The record layer takes a KeyUpdate; whether any other message may come is the handshake's to say.
+    private TlsAlertDescription? RefusalOf(HandshakeType type, int length) =>
+        type == HandshakeType.KeyUpdate ? HandshakeMessageLimits.RefusalOf(type, length) : Handshake.RefusalOf(type, length);
 
     private async Task ReceivePostHandshakeMessageAsync(HandshakeMessage message, byte[] encoded, CancellationToken cancellationToken)
     {

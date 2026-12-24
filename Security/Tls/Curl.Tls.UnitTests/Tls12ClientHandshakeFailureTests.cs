@@ -129,13 +129,13 @@ public sealed class Tls12ClientHandshakeFailureTests
     }
 
     [TestMethod]
-    public void AHelloRequestWithABodyIsADecodeError()
+    public void AHelloRequestWithABodyIsUnexpected()
     {
         Tls12ClientHandshake client = Client();
         client.Start();
         Diagnostics.Arrange("server's first flight", "a HelloRequest with a one-byte body");
 
-        AssertFails(TlsAlertDescription.DecodeError, client.ReceiveHandshake(new HandshakeMessage(HandshakeType.HelloRequest, [0]).Encode()));
+        AssertFails(TlsAlertDescription.UnexpectedMessage, client.ReceiveHandshake(new HandshakeMessage(HandshakeType.HelloRequest, [0]).Encode()));
     }
 
     [TestMethod]
@@ -779,12 +779,12 @@ public sealed class Tls12ClientHandshakeFailureTests
     }
 
     [TestMethod]
-    public void AServerHelloDoneWithABodyIsADecodeError()
+    public void AServerHelloDoneWithABodyIsAnIllegalParameter()
     {
         Tls12ClientHandshake client = Client();
         Diagnostics.Arrange("server's first flight", "a ServerHelloDone whose body is 00");
 
-        AssertFails(TlsAlertDescription.DecodeError, Run(client, new Tls12TestServer(Ecdsa()), flight => Replace(flight, HandshakeType.ServerHelloDone, new HandshakeMessage(HandshakeType.ServerHelloDone, [0]).Encode())));
+        AssertFails(TlsAlertDescription.IllegalParameter, Run(client, new Tls12TestServer(Ecdsa()), flight => Replace(flight, HandshakeType.ServerHelloDone, new HandshakeMessage(HandshakeType.ServerHelloDone, [0]).Encode())));
     }
 
     [TestMethod]
