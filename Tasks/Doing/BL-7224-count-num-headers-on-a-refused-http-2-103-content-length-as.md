@@ -22,10 +22,18 @@ Found during BL-7048 (ADR-1779). Measured with `Record-CurlExchange.ps1 -Http2Or
 
 ## Acceptance criteria
 
-- [ ] The two cases above give the same `%{num_headers}` through `curl.exe` as curl 8.24.0.
-- [ ] A focused unit test in `Curl.Original.Protocol.Http.UnitTests`, seen to fail first.
+- [x] The two cases above give the same `%{num_headers}` through `curl.exe` as curl 8.24.0.
+- [x] A focused unit test in `Curl.Original.Protocol.Http.UnitTests`, seen to fail first.
 
 ## Notes
+
+Measured 2026-12-24 with curl 8.24.0 (`Record-CurlExchange.ps1`, `-w %{num_headers}`), over HTTP/2 prior knowledge and HTTP/1.1:
+both cases of the task gave 0 in curl and 1 in Curl. The same cause showed in every failure after a bare 1xx head: curl counts
+only the last head's lines, Curl fell back to an earlier head's (and counted the status line of a head cut before its empty line).
+After the fix, 19 exchanges (the two cases, a 103 with a field, several 1xx heads, and fitness finding STD-148's) give the same
+code, num_headers, size_header and exit code in both. STD-148's exchange now gives 0, where curl 8.22.0 gave 1 (ADR-1920).
+
+The new tests were seen to fail against the unfixed `HttpProtocolHandler.TransferFailures.cs`.
 
 ## Log
 
