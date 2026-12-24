@@ -23,6 +23,7 @@ transfer through:
 - `--max-filesize` is exit 63, `Maximum file size exceeded`. The write that would take the output past the limit
   is not made, so a result of one write leaves nothing behind. A handler that acknowledges messages sees a failed
   write and does not acknowledge that one. Earlier messages of a subscription stay written.
+- `mqtt5`, `socketio`, `webtransport` and `xmpp`, left out above, run through it too since BL-7248.
 - `smb` keeps its own handling, which honours all three.
 
 ## Consequences

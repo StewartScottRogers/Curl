@@ -174,6 +174,19 @@ public sealed class Mqtt5ProtocolHandlerTests
 
     internal static byte[] Publish(string payload) => new Mqtt5Publish { TopicName = "t", Payload = System.Text.Encoding.UTF8.GetBytes(payload) }.ToBytes();
 
+    [TestMethod]
+    public async Task ExecuteAsync_APayloadPastMaxFileSize_IsExit63AndIsNotWritten()
+    {
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. Publish("one"), .. new Mqtt5Disconnect().ToBytes()]);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("mqtt5://broker/t"), Output = output, MaxFileSize = 2 };
+
+        TransferResult result = await new Mqtt5ProtocolHandler(new ScriptedMqtt5Connector(ConnectResult.Connected(connection)), () => "ABCDEFGH").ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
+
     private static ValueTask<TransferResult> ExecuteAsync(ScriptedMqtt5Connection connection, string url, Stream output, string? body = null) =>
         new Mqtt5ProtocolHandler(new ScriptedMqtt5Connector(ConnectResult.Connected(connection)), () => "ABCDEFGH").ExecuteAsync(Context(url, output, body));
 

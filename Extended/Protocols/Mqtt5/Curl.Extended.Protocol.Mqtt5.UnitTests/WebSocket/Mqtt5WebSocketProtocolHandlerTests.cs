@@ -135,6 +135,23 @@ public sealed class Mqtt5WebSocketProtocolHandlerTests
             () => new Mqtt5WebSocketProtocolHandler(new ScriptedMqtt5Connector(ConnectResult.Refused("x"))).ExecuteAsync(null!).AsTask());
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_APayloadPastMaxFileSize_IsExit63AndIsNotWritten()
+    {
+        byte[] packets = [.. ConnAck(), .. SubAck(), .. new Mqtt5Publish { TopicName = "t", Payload = "one"u8.ToArray() }.ToBytes(), .. new Mqtt5Disconnect().ToBytes()];
+        ScriptedMqtt5Connection connection = new(Accepted, Binary(packets));
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("mqtt5+ws://broker/t"), Output = output, MaxFileSize = 2 };
+
+        TransferResult result = await new Mqtt5WebSocketProtocolHandler(
+            new ScriptedMqtt5Connector(ConnectResult.Connected(connection)),
+            new ScriptedWebSocketRandomSource(ScriptedWebSocketRandomSource.SampleNonce),
+            () => "ABCDEFGH").ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
+
     private static byte[] ConnAck() => new Mqtt5ConnAck().ToBytes();
 
     private static byte[] SubAck() =>
