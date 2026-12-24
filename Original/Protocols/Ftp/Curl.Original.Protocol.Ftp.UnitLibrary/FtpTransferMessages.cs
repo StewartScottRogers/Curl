@@ -173,15 +173,19 @@ internal static class FtpTransferMessages
     /// <summary>
     /// The exit 56 message for a data read that threw <paramref name="exception" />: curl
     /// 8.21.0's <c>Recv failure: &lt;words&gt;</c> from <see cref="CurlSocketErrorText" /> when
-    /// the exception directly wraps a <see cref="SocketException" />, otherwise
-    /// <see cref="ReceiveFailedFromPeer" />.
+    /// the exception directly wraps a <see cref="SocketException" />, the text a
+    /// <see cref="MissingCloseNotifyException" /> carries, which is the platform's curl's
+    /// (measured, BL-7271), otherwise <see cref="ReceiveFailedFromPeer" />.
     /// </summary>
     /// <param name="exception">What the connection threw.</param>
     /// <returns>The message.</returns>
     internal static string ReceiveFailed(IOException exception) =>
-        exception.InnerException is SocketException
-            ? CurlSocketErrorText.ReceiveFailure(exception)!
-            : ReceiveFailedFromPeer;
+        exception switch
+        {
+            MissingCloseNotifyException => exception.Message,
+            { InnerException: SocketException } => CurlSocketErrorText.ReceiveFailure(exception)!,
+            _ => ReceiveFailedFromPeer,
+        };
 
     /// <summary>The exit 3 message for a path that decodes to a control character.</summary>
     internal const string PathHasControlCharacters = "path contains control characters";
