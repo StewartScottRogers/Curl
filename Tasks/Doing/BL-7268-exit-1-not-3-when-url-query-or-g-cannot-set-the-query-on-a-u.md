@@ -37,3 +37,4 @@ The `foo://x y/` clause of fitness finding STD-532 (review of 2026-12-23T0615), 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 5719b5f0 413b340f b6263db0 c271975f.
