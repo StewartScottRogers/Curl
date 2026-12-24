@@ -46,6 +46,8 @@ The finding, verbatim:
 
 Fixed in commit 67466216de. Cause: neither handler looked at -r or -C. Both now exit 4 before the helper or server is used; -C 0 is still allowed. Reproduced end to end on Windows only (helper and mcp://, part still holds BO; no MCP "everything" server was run, only the refusal was shown). Linux was not reproduced, so the first criterion stays unticked; the unit tests are platform-neutral.
 
+Linux checks still not run (2026-12-23): handoff/wsl-checks.sh (branch lane-work/lane-1) runs a published curl binary, and lanes may not use built binaries until Stewart decides. It covers BL-7187 too.
+
 ## Log
 
 - 2026-12-23: Created.
