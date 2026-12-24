@@ -162,6 +162,43 @@ public sealed class CoapBlockwiseTransferTests
     }
 
     [TestMethod]
+    [DataRow(false, HttpFailMode.None, CurlExitCode.RecvError)]
+    [DataRow(true, HttpFailMode.None, CurlExitCode.RecvError)]
+    [DataRow(false, HttpFailMode.Fail, CurlExitCode.HttpReturnedError)]
+    public async Task ExecuteAsync_AnErrorWithBlock2InPlaceOfTheNextBlock_IsNotJoinedAndFails(bool firstHasETag, HttpFailMode fail, CurlExitCode expected)
+    {
+        byte[] gone = [1, 2, 3];
+        CoapOption[] etag = firstHasETag ? [new CoapOption(CoapOptionNumber.ETag, [1, 2, 3, 4])] : [];
+        var channel = new ScriptedDatagramChannel((count, sent) => [count == 1
+            ? Response(sent, CoapCode.Content, [Block(CoapOptionNumber.Block2, 0, true, 3), .. etag], Representation[..128])
+            : Response(sent, CoapCode.NotFound, [Block(CoapOptionNumber.Block2, 1, false, 3)], gone)]);
+        var output = new MemoryStream();
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/status", output, fail: fail));
+
+        Assert.AreEqual(expected, result.ExitCode);
+        Assert.AreEqual(404, result.Report!.ResponseCode);
+        CollectionAssert.AreEqual(fail == HttpFailMode.Fail ? [] : gone, output.ToArray());
+        if (fail == HttpFailMode.None)
+        {
+            Assert.AreEqual("CoAP server answered 4.04 in place of a block after 128 bytes: the download is incomplete", result.ErrorMessage);
+        }
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnErrorWhoseOwnMessageComesInBlocks_IsJoined()
+    {
+        var channel = new ScriptedDatagramChannel((count, sent) => [Response(sent, CoapCode.NotFound, [Block(CoapOptionNumber.Block2, count == 1 ? 0u : 1u, count == 1, 3)], count == 1 ? Representation[..128] : Representation[128..200])]);
+        var output = new MemoryStream();
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/status", output));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(404, result.Report!.ResponseCode);
+        CollectionAssert.AreEqual(Representation[..200], output.ToArray());
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Figure7SimpleAtomicBlockwisePut_SendsTheUploadInBlocksAfterEach231Continue()
     {
         byte[] upload = Bytes(2500);

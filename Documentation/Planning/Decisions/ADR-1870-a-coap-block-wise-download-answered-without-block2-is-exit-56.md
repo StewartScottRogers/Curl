@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-23
+- **Amended by:** [ADR-1864](ADR-1864-a-coap-error-that-carries-block2-is-not-a-block-of-the-download.md) (2026-12-24, BL-7261): an error in place of a block ends the download the same way when it carries Block2.
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-7233.
 
