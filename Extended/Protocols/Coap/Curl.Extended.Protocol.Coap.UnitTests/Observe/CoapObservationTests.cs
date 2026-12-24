@@ -245,6 +245,24 @@ public sealed class CoapObservationTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ANotificationWhoseLaterBlockComesWithoutBlock2_FailsWithExit56AndWritesNothing()
+    {
+        var channel = new ScriptedDatagramChannel((count, sent) => count switch
+        {
+            1 => [Encode(new CoapMessage(CoapMessageType.Acknowledgement, CoapCode.Content, sent.MessageId, sent.Token, [Observe(5), Block2(0, true)], Encoding.ASCII.GetBytes("0123456789abcdef")))],
+            2 => [Encode(new CoapMessage(CoapMessageType.Acknowledgement, CoapCode.Content, sent.MessageId, sent.Token, [], Encoding.ASCII.GetBytes("tail")))],
+            _ => [],
+        });
+        var output = new MemoryStream();
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Observed(output));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("CoAP server answered 2.05 without Block2 after 16 bytes: the download is incomplete", result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
+
+    [TestMethod]
     [DataRow(new byte[] { 0, 0, 0, 0 }, new byte[] { 0, 0, 0, 1 }, DisplayName = "the last bit of the registration's token flipped")]
     [DataRow(new byte[] { 7 }, new byte[] { 6 }, DisplayName = "a one-byte token flipped")]
     [DataRow(new byte[0], new byte[] { 1 }, DisplayName = "an empty token gives 0x01")]

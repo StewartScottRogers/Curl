@@ -29,6 +29,8 @@ An error answer (4.xx) there is pinned as the response today (`ExecuteAsync_AnEr
 
 ## Notes
 
+Stopped for a reboot, 2026-12-23. Done: failing tests written (Blockwise/CoapBlockwiseTransferTests.cs and Observe/CoapObservationTests.cs); no product code changed. Untested: the tests have never run (the run never got a build slot). Next step: run the Coap unit tests and see them fail, then in CoapBlockwiseTransfer.ReceivePayloadAsync, when a later answer has no Block2 after blocks were joined, set a DownloadStoppedEarly message "CoAP server answered C.DD without Block2 after N bytes: the download is incomplete" and return that response; CoapProtocolHandler fails it with exit 56 (-f keeps 22), and CoapObservation.WholeOf throws CoapException(RecvError). Record the decision (success and error answers alike) in ADR-1818, update Internals.md.
+
 ## Log
 
 - 2026-12-23: Created.
