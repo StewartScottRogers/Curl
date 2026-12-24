@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7224 — Count num_headers on a refused HTTP/2 103 content-length as curl does
 
@@ -39,3 +39,4 @@ The new tests were seen to fail against the unfixed `HttpProtocolHandler.Transfe
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: b212f308 67101248.
+- 2026-12-24: Doing -> Done. CI run 51641951798 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferMessages.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/ReceivedFrame.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7236 — Word a failed HTTP/2 connection as curl does for each -Z transfer on it
 
@@ -29,7 +29,7 @@ already failed get the second. Both texts are in `HttpTransferMessages.cs`.
 - [x] Notes hold curl 8.24.0's messages for five `-Z` transfers on a connection failed this way, over TLS and h2c, and Curl gives the same texts to the same roles.
 - [x] A focused unit test in the library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -50,3 +50,4 @@ already failed get the second. Both texts are in `HttpTransferMessages.cs`.
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 18c47f0b 76295156 c271975f efc6e1b7.
+- 2026-12-24: Doing -> Done. CI run 51641951798 passed
