@@ -22,12 +22,18 @@ Measured by session lane 3 on 2026-12-23 beside BL-7146 (ADR-1867) on Windows wi
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured on Windows for `CURL_CA_BUNDLE`, `SSL_CERT_FILE` and `SSL_CERT_DIR` with `--http3-only` and `--http3`, and an ADR names the cases.
-- [ ] Curl gives the same exit codes over HTTP/3, and over TCP still reads none of them, pinned by unit tests.
-- [ ] `--ai-help` says what is read on Windows.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl 8.24.0 is measured on Windows for `CURL_CA_BUNDLE`, `SSL_CERT_FILE` and `SSL_CERT_DIR` with `--http3-only` and `--http3`, and an ADR names the cases.
+- [x] Curl gives the same exit codes over HTTP/3, and over TCP still reads none of them, pinned by unit tests.
+- [x] `--ai-help` says what is read on Windows.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Fixed by commit b5d29354ec; decision and every measured case in ADR-1896. Cause: `CaCertificateEnvironment` read the variables off Windows
+  only. It now reads them there too, for HTTP/3 connections alone, by the same rules.
+- Compared with curl 8.24.0 on 40 command lines against servers on this computer: the exit codes are equal for both private roots over
+  HTTP/3. Over TCP Curl still reads none, the fallback of `--http3` included, where curl's LibreSSL build does.
+- Not measured: a server the Windows stores trust other than the self-signed one of the follow-up task.
 
 ## Log
 

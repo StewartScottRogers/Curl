@@ -18,7 +18,7 @@ completed:
 
 ## Context
 
-Seen by session lane 3 on 2026-12-24 during BL-7282: `HttpProtocolHandlerTests.ExecuteAsync_Http3BothFailAfterTheTimeoutTcpFirst_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage` failed in 2 of 3 full runs and in 1 of 2 runs with only the `Http3BothFail` tests: the message was `QUIC: recvfrom() unexpectedly returned -1` instead of the TCP one. Read, not proved: the test sets the QUIC result as soon as TCP has started, so the handler can see both finished and take QUIC first.
+Seen by session lane 3 on 2026-12-24 during BL-7282: `HttpProtocolHandlerTests.ExecuteAsync_Http3BothFailAfterTheTimeoutTcpFirst_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage` failed in 2 of 4 full runs and in 1 of 2 runs with only the `Http3BothFail` tests: the message was `QUIC: recvfrom() unexpectedly returned -1` instead of the TCP one. Read, not proved: the test sets the QUIC result as soon as TCP has started, so the handler can see both finished and take QUIC first.
 
 ## Acceptance criteria
 
