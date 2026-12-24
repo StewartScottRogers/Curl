@@ -29,7 +29,7 @@ public static class ObliviousHttpExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "ohttp-relay",
-        "Sends HTTP requests as Oblivious HTTP through a relay, encapsulated to a gateway's key configuration (RFC 9458, RFC 9540).",
+        "Sends HTTP requests as Oblivious HTTP through a relay, encapsulated to a gateway's key configuration (RFC 9458, RFC 9540). --ohttp-relay needs --ohttp-keys, the file or URL of that configuration, and --ohttp-keys needs --ohttp-relay.",
         [],
         [RelayOption, KeysOption],
         new Uri("https://www.rfc-editor.org/rfc/rfc9458"));
