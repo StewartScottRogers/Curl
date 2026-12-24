@@ -695,8 +695,11 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
 
         if (connect.Connection is null)
         {
+            // The number is taken before a waiting transfer is woken, or that one could take it first and the
+            // connection it opens would come before the failed one in curl's numbering (BL-7329).
+            var failure = isQuic ? connect : NumberedConnectFailure.Of(connect, _cache.NumberOpened(numbering));
             Decide(negotiation);
-            return isQuic ? connect : NumberedConnectFailure.Of(connect, _cache.NumberOpened(numbering));
+            return failure;
         }
 
         var entry = Lease(new PoolEntry(

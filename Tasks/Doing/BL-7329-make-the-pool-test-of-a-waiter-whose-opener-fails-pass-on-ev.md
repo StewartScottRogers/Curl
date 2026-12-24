@@ -23,9 +23,24 @@ The message was not kept, and the cause is not known: the test or the pool. The 
 
 ## Acceptance criteria
 
-- [ ] The cause is shown, and is in the test or, if a real transfer can meet it, fixed in the pool.
-- [ ] The test passes 200 times in a row while other tests load the computer.
+- [x] The cause is shown, and is in the test or, if a real transfer can meet it, fixed in the pool.
+- [x] The test passes 200 times in a row while other tests load the computer.
 ## Notes
+
+Cause (2026-12-24, session lane 6): the pool, not the test. When a connect failed, `PoolingConnector.OpenAsync` woke the waiting transfer
+before it took the failed connection's number, so the woken transfer could take that number first. With that gap widened to 50 ms the test failed
+with `expected: 1, actual: 0` at `Assert.AreEqual(1L, second.ConnectionNumber)`. The first failure's message was not kept, so that it was the
+same failure is inferred, not known.
+
+A real `-Z` transfer can meet it, but only the number is wrong: the two connections swap theirs, in `-v` and `%{conn_id}`. The waiter still opens
+its own connection, so the pool hands out no wrong or dead one here. The number is now taken first, pinned by
+`ConnectAsync_AConnectThatFails_TakesItsNumberBeforeItWakesTheWaitingTransfer`, which holds the cache's lock and so does not depend on timing.
+
+Not changed: a cancelled connect gives its number only when its caller asks for it (BL-6074), so a waiting transfer can still be numbered
+before one. This was read in the code, not reproduced.
+
+Tested: Networking 7,220 passed on Windows and 7,181 on Linux, Engine 3,717 and 3,707, Tls 1,582 and 1,582. On Linux only the two rows of BL-7294 fail.
+The test passed 200 times in a row on each, beside the full Networking suite. `Measure-CodeQuality.ps1`: 0 failing members in `Curl.Networking.UnitLibrary`.
 
 ## Log
 
