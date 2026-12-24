@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Curl.Extended.Protocol.GoogleCloudStorage.Http;
 using Curl.Extended.Protocol.GoogleCloudStorage.Xml;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
@@ -53,7 +54,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
         do
         {
             GcsObjectListing listing = await client.ExchangeAsync("GET", GcsEndpoint.PathOf(bucket, string.Empty), ListQuery(prefix, urlQuery, continuationToken), null, ReadListingAsync);
-            byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => name + "\n")));
+            byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => ServerTextEscaping.EscapeListedName(name) + "\n")));
             await output.WriteAsync(lines, cancellationToken);
             written += lines.Length;
             progress.ReportDownloaded(written, null);

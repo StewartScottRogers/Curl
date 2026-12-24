@@ -222,6 +222,17 @@ public sealed class S3ProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ListedKeyHoldingALineBreak_WritesItOnOneLine()
+    {
+        QueuedS3Connector connector = new(QueuedS3Connector.Ok(Listing("<Contents><Key>a&#13;&#10;b</Key><Size>1</Size><LastModified>2009-10-12T17:50:30.000Z</LastModified><ETag>\"e\"</ETag></Contents>", "false", string.Empty)));
+        MemoryStream output = new();
+
+        await Handler(connector, Minio).ExecuteAsync(Context("s3://bucket/", output));
+
+        Assert.AreEqual("a\\x0D\\x0Ab\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ConnectionResetMidBody_FailsWithExit56AndCurlsRecvFailureText()
     {
         QueuedS3Connector connector = new(QueuedS3Connector.ResetAfter + "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhello");

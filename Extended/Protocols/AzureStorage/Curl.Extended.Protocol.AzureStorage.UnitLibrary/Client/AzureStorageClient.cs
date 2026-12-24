@@ -136,7 +136,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <returns>The number of bytes written.</returns>
     internal async Task<long> WriteLinesAsync(IEnumerable<string> names, Stream output)
     {
-        byte[] lines = Encoding.UTF8.GetBytes(string.Concat(names.Select(name => name + "\n")));
+        byte[] lines = Encoding.UTF8.GetBytes(string.Concat(names.Select(name => ServerTextEscaping.EscapeListedName(name) + "\n")));
         await output.WriteAsync(lines, context.CancellationToken);
         return lines.Length;
     }

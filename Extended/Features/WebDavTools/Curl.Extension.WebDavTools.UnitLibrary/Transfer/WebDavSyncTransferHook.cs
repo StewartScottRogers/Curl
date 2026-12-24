@@ -62,7 +62,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         Directory.CreateDirectory(folder);
         foreach (var refusal in plan.Refusals)
         {
-            await WriteLineAsync(context, "refused", refusal.Href);
+            await WriteLineAsync(context, "refused", ServerTextEscaping.EscapeListedName(refusal.Href));
         }
 
         if (CaseCollisionOf(plan) is { } collision)
