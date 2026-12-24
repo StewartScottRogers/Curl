@@ -33,3 +33,4 @@ Before BL-7247 only an `--ssl-sessions` run showed this; now any second connecti
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 71d502ee 47f88e4b c271975f.
