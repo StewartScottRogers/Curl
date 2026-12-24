@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/SocketCallbackConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/CurlSocketCloser.cs, Transfer/Engine/Curl.Engine.UnitTests/CurlSocketCloserTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7243 — Leave alone a socket that the program closed in its close-socket callback
 
@@ -32,7 +32,7 @@ over the socket also has to end without touching the number, and a callback that
 - [x] A close-socket callback that closes the socket is not followed by a shutdown or close of the same number.
 - [x] The behaviour for a callback that does not close the socket is decided and recorded in an ADR that amends ADR-0842.
 - [x] A focused unit test in `Curl.Engine.UnitTests` that failed before the fix pins it; changed libraries stay inside the four quality gates.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -50,3 +50,4 @@ over the socket also has to end without touching the number, and a callback that
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: e1ad5116 be8902e7 e8539de5 efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

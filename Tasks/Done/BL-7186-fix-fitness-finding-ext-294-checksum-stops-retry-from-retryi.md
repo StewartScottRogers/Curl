@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Checksum/Curl.Extension.Checksum.UnitLibrary, Extended/Features/Checksum/Curl.Extension.Checksum.UnitTests/FitnessExt294Tests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessExt294CommandLineTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7186 — Fix fitness finding EXT-294: `--checksum` stops `--retry` from retrying a 503
 
@@ -40,7 +40,7 @@ The finding, verbatim:
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 - 2026-12-23, lane 6: fixed. Cause: without `-f` a 503 is a successful transfer, `ChecksumTransferHook` hashed its error page and failed it with exit 61, which `--retry` does not retry. It now fails an `http`/`https` status of 400 or above with another digest with exit 22 (ADR-1833). An FTP 4xx reply stays exit 61, so `--retry` still treats it as before.
@@ -51,3 +51,4 @@ The finding, verbatim:
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: c2a7781d be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

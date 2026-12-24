@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7234 — Check whether one cancelled upload can cut a frame other -Z transfers then write behind
 
@@ -29,7 +29,7 @@ RST_STREAM. The writes of the other open streams do not appear to look at it, so
 - [x] If they do, the other transfers fail or go on as curl's do, and nothing is written behind the cut frame.
 - [x] A focused unit test in the library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -48,3 +48,4 @@ Done by session lane 3 on 2026-12-23 in 9b56d1dd24 (ADR-1824, amends ADR-1807).
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 3d21b97f d1d849df 76295156 c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

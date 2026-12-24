@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Blockwise/CoapBlockwiseTransfer.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Blockwise]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7233 — Fail a CoAP block-wise download whose later answer is a success without Block2 instead of writing that block alone
 
@@ -35,3 +35,4 @@ Done in session lane 2. Cause: `CoapBlockwiseTransfer.ReceivePayloadAsync` gave 
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 00a61d4d 6e7315c4 67b50437.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

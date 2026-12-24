@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/NamedPipe/Curl.Extension.NamedPipe.UnitLibrary/NamedPipeConnector.cs, Extended/Features/VirtualMachineSocket/Curl.Extension.VirtualMachineSocket.UnitLibrary/VirtualMachineSocketConnector.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ForwardProxyAwareTlsProvider.cs, Transfer/Engine/Curl.Engine.UnitLibrary/CurlTransports.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Hosts/Curl/Curl.Console/CurlComposition.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7239 — Verify an https:// proxy reached through --ssh-jump or --wireguard with the --proxy-* TLS options
 
@@ -46,3 +46,4 @@ So `-k`, meant for the origin, turns off the proxy's certificate check. The conn
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a0ffcc8b.
 - 2026-12-23: Doing -> Backlog. Put each acceptance criterion on its own line; text unchanged, then reclaimed.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 8b523dcd 444116a5 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

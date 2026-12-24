@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary, Extended/Features/Dane/Curl.Extension.Dane.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7242 — Make --dane check that the certificate names the server for a trust anchor record under -k
 
@@ -31,7 +31,7 @@ under our control. A unit test on `DaneCheckHook` can show it. Usage 3 must stay
 - [x] A usage 2 record that matches the anchor of a certificate which does not name the server is refused under `-k`; one that names it still matches.
 - [x] Usage 3 still matches whatever the certificate names.
 - [x] Focused unit tests in `Curl.Extension.Dane.UnitTests` pin both; an ADR amends ADR-1803; changed libraries stay inside the four quality gates.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -46,3 +46,4 @@ under our control. A unit test on `DaneCheckHook` can show it. Usage 3 must stay
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 2b736104 606373a6 dd8a357a efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

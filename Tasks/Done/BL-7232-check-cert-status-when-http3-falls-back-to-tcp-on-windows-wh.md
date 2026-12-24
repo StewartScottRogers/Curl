@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/TlsClientOptionsMapping.cs, Transfer/Engine/Curl.Engine.UnitTests, Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7232 — Check --cert-status when --http3 falls back to TCP on Windows, where the matching curl refuses a revoked or missing staple
 
@@ -54,3 +54,4 @@ Done by session lane 3 on 2026-12-23 in 88d911bd38 (ADR-1822, amends ADR-0795 an
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: d04a952f edac58bc 282e402a c271975f.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

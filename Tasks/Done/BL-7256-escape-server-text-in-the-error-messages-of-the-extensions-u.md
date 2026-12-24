@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/GrpcWeb, Extended/Features/Masque, Extended/Features/ObliviousHttp, Extended/Features/WebDavTools, Extended/Features/WebSocketExtendedConnect, Extended/Features/WebSocketRepl, Extended/Features/CompressionDictionary]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7256 — Escape server text in the error messages of the extensions under Extended/Features
 
@@ -25,7 +25,7 @@ What BL-7228 did not cover. Read in the code on 2026-12-23, not measured: server
 - [x] Each site named above either escapes the server's text or a test shows no control character can reach it.
 - [x] A focused unit test in each changed library's own `.UnitTests` project pins the behaviour.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -63,3 +63,4 @@ The extensions under `Extended/Protocols` and the other ones under `Extended/Fea
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a7f1a1ac 892cfaac c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Lane 1 stopped after a denied tool command, before any code change; analysis is in Notes.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: a7f1a1ac 892cfaac c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

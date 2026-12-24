@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineExtensionHooks.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnectionListener.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/, Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpExtension.cs, Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/WireGuardExtension.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Hosts/Curl/Curl.Console/CurlComposition.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7240 — Refuse FTP active mode under --ssh-jump and --wireguard before sending EPRT
 
@@ -39,3 +39,4 @@ Found in BL-7160, which sends passive FTP data through the tunnel. Measured on 2
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 53b2d41e.
 - 2026-12-23: Doing -> Backlog. Put each acceptance criterion on its own line; text unchanged, then reclaimed.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 81131fc2 444116a5 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

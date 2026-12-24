@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary/, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/, Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary/EncryptedDnsExtension.cs, Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/ObliviousDohExtension.cs, Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpExtension.cs, Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/WireGuardExtension.cs, Extended/Features/QuicMigration/Curl.Extension.QuicMigration.UnitLibrary/QuicMigrationConnectionHook.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineExtensionHooks.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Hosts/Curl/Curl.Console/CurlComposition.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7238 — Send --dane lookups through --ssh-jump and --wireguard, and say that DNS options are not used under them
 
@@ -46,3 +46,4 @@ Only read, not measured: `--dane` with `--wireguard` takes the same path; `--dns
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: c9901cbb ae49db23 444116a5 c271975f.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed

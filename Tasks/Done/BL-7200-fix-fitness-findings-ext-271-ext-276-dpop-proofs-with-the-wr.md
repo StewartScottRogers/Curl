@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Dpop/Curl.Extension.Dpop.UnitLibrary, Extended/Features/Dpop/Curl.Extension.Dpop.UnitTests, Extended/Composition/Curl.Extension.Composition.UnitTests/DpopWithOAuth2OrderTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7200 — Fix fitness findings EXT-271, EXT-276: --dpop proofs with the wrong method or URI, and a rejected POST sent twice
 
@@ -63,7 +63,7 @@ The findings, verbatim:
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -76,3 +76,4 @@ The findings, verbatim:
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: ad30d5c3 9c298bb7 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Done. CI run 51497353494 passed
