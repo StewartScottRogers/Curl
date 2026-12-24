@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/ConnectRpc/Curl.Extension.ConnectRpc.UnitLibrary/ConnectStreamReply.cs]
+touches: [Extended/Features/ConnectRpc]
 requirement: none
 created: 2026-12-23
 completed:
@@ -35,13 +35,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-300's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-300's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed by the commit `fix(connectrpc): BL-7198` (ADR-1863). Cause: `ConnectTransferHook` read every answer as enveloped
+messages, whatever its status. An answer whose status is not 200 is now written unchanged, as a unary call's is.
+
+Measured on 2026-12-24 on Windows with the built curl and the finding's 404: before, exit 8 and no output; after,
+`{"code":"not_found"}` and exit 0, exit 22 with `-f`, and `%{http_code}` 404.
 
 ## Log
 

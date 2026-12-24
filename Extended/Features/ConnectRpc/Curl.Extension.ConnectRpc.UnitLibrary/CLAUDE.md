@@ -8,7 +8,8 @@ JSON codec. Namespace `Curl.Extension.ConnectRpc`. Tested against the Connect pr
   `HookFor`, the transfer hook activator; `Curl.Extension.Composition`'s catalogues register each with one line.
 - `ConnectTransferHook` sends the `-d` message (`{}` when none) as the request: a unary call as `application/json`,
   writing the response unchanged; a streaming call as `application/connect+json` envelopes, writing the reply
-  messages one per line and failing with exit 22 when the end-of-stream message carries an error. Both send
+  messages one per line and failing with exit 22 when the end-of-stream message carries an error; an answer whose status is
+  not 200 is written unchanged (ADR-1863). Both send
   `Connect-Protocol-Version: 1`, and `Connect-Timeout-Ms` with `--max-time`. `ConnectRequestContext` gives curl's
   handler that request. A transfer that is not HTTP runs unchanged.
 - `ConnectRequestMessages` splits a streaming call's body into JSON values; `ConnectEnvelope` frames and reads
