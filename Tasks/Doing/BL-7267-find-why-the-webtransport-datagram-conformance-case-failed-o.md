@@ -25,10 +25,26 @@ Only read, not proven: the case runs `curl -m 10` on the real clock (`WebTranspo
 ## Acceptance criteria
 
 - [ ] The cause is shown by a run that fails the same way on demand, or Notes records the message of a second failure and what it rules out.
-- [ ] The case no longer depends on how fast the computer is, and still asserts exit 0, the echoed output, one datagram with quarter stream ID 0 and no streams.
-- [ ] `dotnet test Conformance/Extended/Curl.Conformance.Extended.UnitTests --filter "TestCategory!=Integration"` passes.
+- [x] The case no longer depends on how fast the computer is, and still asserts exit 0, the echoed output, one datagram with quarter stream ID 0 and no streams.
+- [x] `dotnet test Conformance/Extended/Curl.Conformance.Extended.UnitTests --filter "TestCategory!=Integration"` passes.
 
 ## Notes
+
+Fixed by the commit `test(webtransport): BL-7267`. Cause shown: the case ran `curl -m 10` on the real clock. A temporary
+test (not committed) stopped the server for 11 s while the datagram was on its way, as a starved computer would. Measured
+on 2026-12-24 on Windows:
+
+- Before: `curl: (28) Operation timed out after 10013 milliseconds with 0 bytes received`.
+- After: the same stalled run passes.
+
+The message of the failure on 2026-12-23 was not kept, so it is not proven that it was this one. It is the only cause
+found: reading the receive loop again showed no path that loses a datagram.
+
+`WebTransportRun` now runs every WebTransport case on a clock that does not move (`TimerJumpingClock`), without `-m`, as
+the DTLS cases do. What the case asserts is unchanged. A run that would never end stops after 5 minutes of real time
+with a `TimeoutException`.
+
+Not changed: other extended conformance cases, DNS over QUIC and AMQP among them, still run `-m 10` on the real clock.
 
 
 ## Log
