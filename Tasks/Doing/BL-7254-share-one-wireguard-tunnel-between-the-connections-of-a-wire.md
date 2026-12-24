@@ -34,3 +34,4 @@ Only read, not measured: a real peer keeps one endpoint and one current session 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: be558391 716fde98 444116a5 c271975f.
