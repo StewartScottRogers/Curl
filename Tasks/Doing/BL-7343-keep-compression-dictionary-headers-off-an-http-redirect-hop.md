@@ -22,9 +22,18 @@ ADR-1935 (BL-7339). The hook adds its headers to the whole transfer and curl's h
 
 ## Acceptance criteria
 
-- [ ] A unit test shows the hop to http carries no dictionary header and an https hop still does.
+- [x] A unit test shows the hop to http carries no dictionary header and an https hop still does.
 
 ## Notes
+
+- The fault does not happen, measured 2026-12-24 with the built Curl against a local http and https server (self-signed,
+  `--cacert`), on Windows and on Linux (WSL, self-contained publish): a dictionary is stored from `/dict` over https,
+  offered on the next https request and its `dcz` answer decoded; `-L` from https to http sends no `Available-Dictionary`
+  or `dcb, dcz` to the http hop; https to https and http to https offer it on the https hop. `-L` runs the hook around
+  each hop's handler and builds each hop from the command line's transfer, so nothing a hook added is carried over.
+- No product code changed, so the new `CompressionDictionaryRedirectTests` pass without any fix: they were not seen to
+  fail. The https to https test shows the same harness does offer the dictionary on a second hop.
+- ADR-1935's "Not covered" section, which recorded the reading of the code as fact, is corrected. No new ADR.
 
 ## Log
 
