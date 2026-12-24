@@ -204,6 +204,12 @@
     sending FtpData, before it closes it and sends the 226. Default 0. With a SIZE override
     larger than FtpData it stalls a download midway, to measure -m mid-RETR (BL-512).
 
+.PARAMETER FtpDataKeepOpen
+    In -Ftp mode, never shut down or close a RETR, LIST, NLST, STOR or APPE data connection:
+    after the data (for STOR and APPE, once curl has ended its side) the server sends the 226
+    and leaves the data connection open until the session ends, so under PROT P it never
+    answers curl's TLS shutdown (BL-7253).
+
 .PARAMETER FtpDataReset
     In -Ftp mode, end a RETR, LIST or NLST data connection with a TCP reset instead of a
     close, after FtpData and FtpDataHoldMilliseconds, to measure a reset after the last byte
@@ -798,6 +804,7 @@ param(
     [ValidateRange(1, 600000)] [int] $FtpIdleMilliseconds = 5000,
     [ValidateRange(0, 600000)] [int] $FtpDataHoldMilliseconds = 0,
     [switch] $FtpDataReset,
+    [switch] $FtpDataKeepOpen,
     [switch] $FtpDialBeforeOpening,
     [switch] $Smtp,
     [string[]] $SmtpReply = @(),
@@ -1114,7 +1121,7 @@ $sessionHelpers = {
 # one array, writes the two-way transcript into $Transcript, and the bytes uploaded on
 # STOR and APPE data connections into $UploadedData.
 $serveFtpSession = {
-    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify, [bool] $DataReset, [bool] $DialBeforeOpening)
+    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify, [bool] $DataReset, [bool] $DialBeforeOpening, [bool] $DataKeepOpen)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1123,6 +1130,8 @@ $serveFtpSession = {
     $received = New-Object System.IO.MemoryStream
     $dataListener = New-Object System.Net.Sockets.TcpListener($ListenAddress, 0)
     $dataListener.Start()
+    # -FtpDataKeepOpen data connections, held until the session ends.
+    $keptOpen = [System.Collections.Generic.List[System.IDisposable]]::new()
     $dataPort = ([System.Net.IPEndPoint] $dataListener.LocalEndpoint).Port
     $restOffset = [long] 0
     # Set by EPRT or PORT: the address curl listens on, which the data connection then
@@ -1302,12 +1311,12 @@ $serveFtpSession = {
                             # Stall the download midway, as a server that stops sending does (BL-512).
                             if ($DataHoldMilliseconds -gt 0) { [System.Threading.Thread]::Sleep($DataHoldMilliseconds) }
                             # A TLS data connection ends with close_notify, so curl reads a clean end.
-                            if ($dataStream -is [System.Net.Security.SslStream]) { $dataStream.ShutdownAsync().Wait() }
+                            if (-not $DataKeepOpen -and $dataStream -is [System.Net.Security.SslStream]) { $dataStream.ShutdownAsync().Wait() }
                         } catch [System.IO.IOException] {
                             # curl closed the data connection early, as it does once a range is read.
                         } finally {
                             if ($DataReset) { $dataClient.Client.LingerState = New-Object System.Net.Sockets.LingerOption($true, 0); $dataClient.Client.Close() }
-                            $dataClient.Close()
+                            if ($DataKeepOpen) { $keptOpen.Add($dataStream); $keptOpen.Add($dataClient) } else { $dataClient.Close() }
                         }
                         $done = if ($Overrides.ContainsKey('RETRDONE')) { Get-Override -Verb 'RETRDONE' } else { '226 Transfer complete' }
                         Send-Reply -Stream $stream -Reply $done
@@ -1322,7 +1331,7 @@ $serveFtpSession = {
                         } catch [System.IO.IOException] {
                             # Five seconds without a byte, or a reset: keep what arrived.
                         } finally {
-                            $dataClient.Close()
+                            if ($DataKeepOpen) { $keptOpen.Add($dataStream); $keptOpen.Add($dataClient) } else { $dataClient.Close() }
                         }
                         [byte[]] $uploadedBytes = $uploaded.ToArray()
                         $UploadedData.Write($uploadedBytes, 0, $uploadedBytes.Length)
@@ -1341,6 +1350,7 @@ $serveFtpSession = {
             $client.Close()
         }
     } finally {
+        foreach ($kept in $keptOpen) { $kept.Dispose() }
         $dataListener.Stop()
     }
     return , @(, $received.ToArray())
@@ -3849,7 +3859,7 @@ try {
         $serverRun = $null
         $http2Proxy.Start()
     } elseif ($Ftp) {
-        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify).AddArgument([bool] $FtpDataReset).AddArgument([bool] $FtpDialBeforeOpening)
+        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify).AddArgument([bool] $FtpDataReset).AddArgument([bool] $FtpDialBeforeOpening).AddArgument([bool] $FtpDataKeepOpen)
     } elseif ($Smtp) {
         [void] $server.AddScript($serveSmtpSession).AddArgument($listener).AddArgument($smtpOverrides).AddArgument($transcript).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($SmtpIdleMilliseconds).AddArgument($sessionHelpers.ToString())
     } elseif ($Imap) {

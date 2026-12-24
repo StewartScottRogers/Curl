@@ -45,7 +45,8 @@ the OpenSSL build, exit 81 with no `QUIT` on the Schannel build, ADR-0280, BL-63
 in the control TLS handshake. The control connection's `Established connection` line is written when the
 connect phase ends, and a `PROT P` data connection's after its handshake (ADR-1766, BL-7052). A download with
 nothing left to fetch under `-r` sends `ABOR` and reads no reply; one of unknown size that ends short of its range
-sends no `ABOR`. A data handshake a transfer never used is cancelled before its connection closes. `-v` and
+sends no `ABOR`. A `PROT P` data connection is ended by `close_notify` and then read until the server closes it,
+for at most 2 s (ADR-0891, BL-7253); after `ABOR` it is closed without that wait. A data handshake a transfer never used is cancelled before its connection closes. `-v` and
 `--trace` (BL-930, BL-931): every control command and reply line is reported
 as a header, curl's `* ` lines about the data connection and the transfer as info lines, and
 every data-connection byte as data. `-D` (BL-1131, ADR-0329): the same reply lines

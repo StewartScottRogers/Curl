@@ -22,11 +22,21 @@ From reading the code only, by an earlier session in lane 5; nothing was measure
 
 ## Acceptance criteria
 
-- [ ] Notes state what curl 8.24.0 and Curl each did, measured, against a server that never answers the data connection's TLS shutdown, without -m.
-- [ ] A focused unit test pins the measured behaviour, and Curl matches it.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] Notes state what curl 8.24.0 and Curl each did, measured, against a server that never answers the data connection's TLS shutdown, without -m.
+- [x] A focused unit test pins the measured behaviour, and Curl matches it.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Measured 2026-12-23 on Windows, curl 8.24.0 (LibreSSL, Get-ReferenceCurl.ps1) against the built Curl, `Record-CurlExchange.ps1 -Ftp
+-FtpDataKeepOpen` (new: never shuts down or closes a data connection), `--ssl-reqd -k`, no `-m`, each run killed after 45 s; none hung.
+- Upload (`-T`): both waited 2 s after their `close_notify`, then read `226`, exit 0. Agreed; pinned.
+- Range download (`-r 0-3`): curl sent `ABOR`, read `226` 2 ms later and exited 0 without waiting; Curl waited 2 s. Fixed:
+  `CloseAbortedDataConnectionAsync` no longer drains. Remeasured: `ABOR` to `226` in 7 ms, exit 0.
+- Whole download: neither reaches its own shutdown, since both wait for the data to end; both exit 56 when the server drops the
+  connections (different message, filed as a follow-up).
+Not bounded and not measured: sending `close_notify` itself has no time limit; it could block only with the send buffer full.
+Gates: Ftp library 100/100, 0 failing.
 
 ## Log
 

@@ -3114,7 +3114,7 @@ internal sealed class FtpSession(
         return TransferResult.Failure(CurlExitCode.OperationTimedOut, FtpTransferMessages.FtpResponseTimeout, bytesTransferred);
     }
 
-    /// <summary>Ends a plain data connection: its send side shut down, then disposed.</summary>
+    /// <summary>Ends a data connection without waiting for the server: its send side shut down, then disposed.</summary>
     private async ValueTask CloseDataConnectionAtOnceAsync(IConnection data)
     {
         await ShutDownSendingQuietlyAsync(data).ConfigureAwait(false);
@@ -3333,15 +3333,18 @@ internal sealed class FtpSession(
     /// <summary>
     /// Writes the <c>--trace-config ftp</c> line for the closing data connection once <c>ABOR</c>
     /// is sent, and closes the connection of an opened download, as curl's <c>ftp_done</c> does:
-    /// vsftpd answers a TLS download's <c>ABOR</c> only after that close (BL-6110). Before
-    /// <c>RETR</c> the connection carries no TLS yet and is closed when the session is disposed.
+    /// vsftpd answers a TLS download's <c>ABOR</c> only after that close (BL-6110). The close does
+    /// not wait for the server, even under TLS: curl 8.24.0 exits at once when the server never
+    /// answers the shutdown (measured, BL-7253). Before <c>RETR</c> the connection carries no TLS
+    /// yet and is closed when the session is disposed.
     /// </summary>
     private async ValueTask CloseAbortedDataConnectionAsync(bool downloadOpened)
     {
         trace.ClosingDataConnection();
-        if (downloadOpened)
+        if (downloadOpened && dataConnection is { } data)
         {
-            await CloseDataConnectionAsync().ConfigureAwait(false);
+            dataConnection = null;
+            await CloseDataConnectionAtOnceAsync(data).ConfigureAwait(false);
         }
     }
 
