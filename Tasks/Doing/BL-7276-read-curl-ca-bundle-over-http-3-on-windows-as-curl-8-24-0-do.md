@@ -32,3 +32,4 @@ Measured by session lane 3 on 2026-12-23 beside BL-7146 (ADR-1867) on Windows wi
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 1a70a30c bad61d14 1d7d2e03 c271975f.
