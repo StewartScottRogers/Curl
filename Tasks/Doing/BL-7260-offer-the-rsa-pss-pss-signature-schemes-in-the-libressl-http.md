@@ -34,7 +34,7 @@ Noted by session lane 3 beside BL-7170: curl 8.24.0's official Windows build (Li
 - Curl on Windows now sends the same bytes (read by the same server). It opens nginx over HTTP/3 with an RSASSA-PSS server key, as curl does.
 - `ClientHelloProfileTests`, `QuicClientSettingsTests` and the HTTP/3 dial test pin the list; the three failed before the fix. The pinned first Initial of Curl.Quic changed with the hello, so its hash is new.
 - Gates: no changed member fails.
-- Seen in the same hellos and left for BL-7318: curl also offers X25519MLKEM768 with a key share.
+- Seen in the same hellos and left for BL-7322: curl also offers X25519MLKEM768 with a key share.
 
 ## Log
 
