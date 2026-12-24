@@ -1286,6 +1286,13 @@ internal static class TlsFailureMessages
     public const string OpenSslPkcs12PassphraseBad =
         "could not parse PKCS12 file, check password, OpenSSL error error:11800071:PKCS12 routines::mac verify failure";
 
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when the passphrase opens the <c>--cert-type P12</c> file but its contents are
+    /// encrypted by RC2 or another scheme of OpenSSL's legacy provider (BL-7305, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12EncryptionUnsupported =
+        "could not parse PKCS12 file, check password, OpenSSL error error:0308010C:digital envelope routines::unsupported";
+
     /// <summary>OpenSSL's error string for a PEM block with no END line, or one that names another label.</summary>
     public const string OpenSslBadEndLine = "error:04800066:PEM routines::bad end line";
 
@@ -1328,7 +1335,10 @@ internal static class TlsFailureMessages
     /// </summary>
     public const string OpenSslPkcs12ClientKeyTooSmall = $"could not load PKCS12 client certificate, OpenSSL error {OpenSslClientKeyTooSmall}";
 
-    /// <summary>The OpenSSL build's message for a <c>--cert-type P12</c> file that holds no certificate of its private key (BL-7257, measured with curl 8.24.0).</summary>
+    /// <summary>
+    /// The OpenSSL build's message for a <c>--cert-type P12</c> file that holds no private key, or no certificate of it (BL-7257 and
+    /// BL-7305, measured with curl 8.24.0).
+    /// </summary>
     public const string OpenSslPkcs12ClientCertificateMissing =
         "could not load PKCS12 client certificate, OpenSSL error error:0A0C0102:SSL routines::passed a null parameter";
 

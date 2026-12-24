@@ -10,16 +10,6 @@ namespace Curl.Networking;
 /// </summary>
 internal static class Pkcs12FirstPrivateKey
 {
-    private const string DataOid = "1.2.840.113549.1.7.1";
-
-    private const string EncryptedDataOid = "1.2.840.113549.1.7.6";
-
-    private const string KeyBagOid = "1.2.840.113549.1.12.10.1.1";
-
-    private const string ShroudedKeyBagOid = "1.2.840.113549.1.12.10.1.2";
-
-    private static readonly Asn1Tag ExplicitContent = new(TagClass.ContextSpecific, 0, isConstructed: true);
-
     private static readonly Asn1Tag EncryptedContent = new(TagClass.ContextSpecific, 0);
 
     /// <summary>Reads the first private key.</summary>
@@ -31,15 +21,12 @@ internal static class Pkcs12FirstPrivateKey
     {
         try
         {
-            // PFX ::= SEQUENCE { version INTEGER, authSafe ContentInfo, macData MacData OPTIONAL }
-            var pfx = new AsnReader(contents, AsnEncodingRules.BER).ReadSequence();
-            pfx.ReadInteger();
-            var safes = new AsnReader(ReadContentInfo(pfx.ReadSequence(), passphrase), AsnEncodingRules.BER).ReadSequence();
+            var safes = Pkcs12Structure.ReadSafes(contents);
             while (safes.HasData)
             {
-                if (FirstKeyOf(ReadContentInfo(safes.ReadSequence(), passphrase), passphrase) is { } key)
+                if (Pkcs12Structure.FirstKeyBag(ReadSafeContents(safes.ReadSequence(), passphrase)) is { } key)
                 {
-                    return key;
+                    return key.BagType == Pkcs12Structure.KeyBagOid ? key.Value : EncryptedPrivateKeyInfoDecryption.Decrypt(key.Value, passphrase);
                 }
             }
 
@@ -51,16 +38,14 @@ internal static class Pkcs12FirstPrivateKey
         }
     }
 
-    // ContentInfo ::= SEQUENCE { contentType OBJECT IDENTIFIER, content [0] EXPLICIT ANY }: the octets of plain data, or of
-    // encrypted data once decrypted.
-    private static byte[] ReadContentInfo(AsnReader contentInfo, string passphrase)
+    // The octets of plain data, or of encrypted data once decrypted.
+    private static byte[] ReadSafeContents(AsnReader contentInfo, string passphrase)
     {
-        var contentType = contentInfo.ReadObjectIdentifier();
-        var content = contentInfo.ReadSequence(ExplicitContent);
+        var (contentType, content) = Pkcs12Structure.ReadTypedValue(contentInfo);
         return contentType switch
         {
-            DataOid => content.ReadOctetString(),
-            EncryptedDataOid => DecryptData(content.ReadSequence(), passphrase),
+            Pkcs12Structure.DataOid => content.ReadOctetString(),
+            Pkcs12Structure.EncryptedDataOid => DecryptData(content.ReadSequence(), passphrase),
             _ => throw new CryptographicException("The PKCS#12 file holds content that is neither data nor encrypted data."),
         };
     }
@@ -80,28 +65,5 @@ internal static class Pkcs12FirstPrivateKey
         }
 
         return EncryptedPrivateKeyInfoDecryption.Decrypt(writer.Encode(), passphrase);
-    }
-
-    // SafeContents ::= SEQUENCE OF SEQUENCE { bagId OBJECT IDENTIFIER, bagValue [0] EXPLICIT ANY, bagAttributes SET OPTIONAL }.
-    private static byte[]? FirstKeyOf(byte[] safeContents, string passphrase)
-    {
-        var bags = new AsnReader(safeContents, AsnEncodingRules.BER).ReadSequence();
-        while (bags.HasData)
-        {
-            var bag = bags.ReadSequence();
-            var bagId = bag.ReadObjectIdentifier();
-            var bagValue = bag.ReadSequence(ExplicitContent).ReadEncodedValue().ToArray();
-            if (bagId == KeyBagOid)
-            {
-                return bagValue;
-            }
-
-            if (bagId == ShroudedKeyBagOid)
-            {
-                return EncryptedPrivateKeyInfoDecryption.Decrypt(bagValue, passphrase);
-            }
-        }
-
-        return null;
     }
 }

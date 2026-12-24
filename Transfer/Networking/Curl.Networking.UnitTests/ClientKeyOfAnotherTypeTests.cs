@@ -172,7 +172,7 @@ public sealed class ClientKeyOfAnotherTypeTests
                     PrivateKeyType: keyType,
                     Passphrase: passphrase),
                 securityLevel: 0,
-                matchesLibreSsl);
+                matchesLibreSsl ? ClientCertificateLibrary.LibreSsl : ClientCertificateLibrary.OpenSsl);
         }
     }
 
