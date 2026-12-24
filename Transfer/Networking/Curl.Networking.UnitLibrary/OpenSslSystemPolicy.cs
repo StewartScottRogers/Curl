@@ -54,16 +54,22 @@ internal sealed record OpenSslSystemPolicy
     /// <summary>Gets a value indicating whether OpenSSL's own groups and signature algorithms stand.</summary>
     internal bool KeepsDefaultGroupsAndSignatureAlgorithms => this is { Groups: null, SignatureAlgorithms: null };
 
-    /// <summary>Gets every setting as one text,which tells two policies apart; <see langword="null" /> when nothing is set.</summary>
+    /// <summary>Gets every setting as one text, which tells two policies apart; <see langword="null" /> when nothing is set.</summary>
     internal string? Text => this == None ? null
         : string.Join('|', SecurityLevel, ListText(Tls12Suites), ListText(Tls13Suites), Groups, SignatureAlgorithms);
 
     /// <summary>Adds this computer's policy to the settings of the OpenSSL build.</summary>
     /// <param name="options">The settings the command line gives.</param>
     /// <param name="matchesSchannelBuild">Whether curl's Schannel build is matched, which reads no such file.</param>
-    /// <returns>The settings.</returns>
+    /// <returns>The settings, <paramref name="options" /> itself when this computer sets no policy.</returns>
     internal static TlsClientOptions AppliedTo(TlsClientOptions options, bool matchesSchannelBuild) =>
-        matchesSchannelBuild || options is null ? options! : options with { SystemPolicy = OfThisComputer.Value };
+        matchesSchannelBuild ? options : OfThisComputer.Value.AddedTo(options);
+
+    /// <summary>Adds this policy to the settings.</summary>
+    /// <param name="options">The settings the command line gives.</param>
+    /// <returns>The settings, <paramref name="options" /> itself when the policy sets nothing.</returns>
+    internal TlsClientOptions AddedTo(TlsClientOptions options) =>
+        this == None || options is null ? options! : options with { SystemPolicy = this };
 
     /// <summary>Reads the policy of the file <c>OPENSSL_CONF</c> names, else of the first usual file there is.</summary>
     /// <param name="environment">Reads an environment variable.</param>

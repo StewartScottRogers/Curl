@@ -144,11 +144,22 @@ public sealed class OpenSslSystemPolicyTests
         var options = new TlsClientOptions();
 
         Assert.AreSame(options, OpenSslSystemPolicy.AppliedTo(options, matchesSchannelBuild: true));
-        Assert.IsNull(OpenSslSystemPolicy.AppliedTo(null!, matchesSchannelBuild: false));
         Assert.AreSame(
             OpenSslSystemPolicy.AppliedTo(options, matchesSchannelBuild: false).SystemPolicy,
             OpenSslSystemPolicy.AppliedTo(options, matchesSchannelBuild: false).SystemPolicy,
             "read once");
+    }
+
+    [TestMethod]
+    public void AddedTo_ChangesTheSettingsOnlyWhenItSetsSomething()
+    {
+        var options = new TlsClientOptions();
+        var policy = PolicyOf("CipherString = DEFAULT:@SECLEVEL=3");
+
+        Assert.AreSame(options, OpenSslSystemPolicy.None.AddedTo(options));
+        Assert.AreSame(options, PolicyOf("CipherString = DEFAULT:@SECLEVEL=2").AddedTo(options));
+        Assert.AreSame(policy, policy.AddedTo(options).SystemPolicy);
+        Assert.IsNull(policy.AddedTo(null!));
     }
 
     internal static OpenSslSystemPolicy PolicyIn(string directory, string commands)
