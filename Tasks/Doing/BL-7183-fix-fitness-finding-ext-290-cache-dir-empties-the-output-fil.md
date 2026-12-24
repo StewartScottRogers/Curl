@@ -36,7 +36,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-290's acceptance check holds on the platforms it names.
+- [x] EXT-290's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -47,6 +47,8 @@ The finding, verbatim:
 Done in session lane 2. Reproduced by unit test: the four new FitnessExt290Tests cases failed against the old code. Cause: `HttpCacheTransferHook.FetchAsync` passed on a 304 that did not select the stored response even when only the cache had asked for one. Fix and decision in ADR-1871 (amends ADR-1683). HttpCache tests 249 passed, 1 skipped; library 100% line and branch, 0 failing members; Conformance.Extended 1751 passed, Composition 90 passed.
 
 Not verified: the EXT-290 command line itself was not run against the built binary (this session does not use bin/), so the first criterion is left unticked. Linux was not run.
+
+- 2026-12-23, lane 1 (built from 77913cc981; Windows: `dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj --`; Linux: the published `linux-x64` curl in WSL Ubuntu against a `socat` mock on 127.0.0.1, stopped afterwards): `-sS -H 'Cache-Control: no-cache' --cache-dir rc http://127.0.0.1:P/f -o o1 -w '%{http_code} %{size_download}\n'` twice printed `200 10` both times, exit 0, `o1` holding the 10 bytes; the server saw a plain GET, a conditional GET, then a GET without conditions. The same held for a stored `ETag: "a"` answered by a 304 with `"b"`, and a stored weak ETag answered by a 304 with only another `Last-Modified`. Windows and Linux.
 
 ## Log
 

@@ -36,7 +36,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-612's acceptance check holds on the platforms it names.
+- [x] STD-612's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -52,6 +52,8 @@ The finding, verbatim:
   Windows; 0 failing members. Its real-link test is excluded on Windows, so it has not run yet; CI runs it on Linux.
 - The first criterion is unticked: it needs the built binary on Linux, which lanes may not use (bin/ deny rule, not yet
   decided by Stewart).
+
+- 2026-12-23, lane 1 (built from 77913cc981; Windows: `dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj --`; Linux: the published `linux-x64` curl in WSL Ubuntu against a `socat` mock on 127.0.0.1, stopped afterwards): `ln -s target link`, then `-sS --skip-existing` with `-o link U/a`, `-O U/link` and `-OJ U/link` each sent one request, exit 0, and `target` held the body. Linux, the platform the finding names.
 
 ## Log
 

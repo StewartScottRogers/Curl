@@ -38,7 +38,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-606's acceptance check holds on the platforms it names.
+- [x] STD-606's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -52,6 +52,8 @@ The finding, verbatim:
   `b`; an empty `Location:` is not followed and leaves an empty `s`. Curl does the same through the runner.
 - The first criterion is unticked: it needs the built binary, which lanes may not use (bin/ deny rule, not yet
   decided by Stewart). Linux was not measured.
+
+- 2026-12-23, lane 1 (built from 77913cc981; Windows: `dotnet run --no-build --project Hosts/Curl/Curl.Console/Curl.Console.csproj --`; Linux: the published `linux-x64` curl in WSL Ubuntu against a `socat` mock on 127.0.0.1, stopped afterwards): `-sS -LOJ http://127.0.0.1:P/s` (`Location: /x/`) exit 0 with `s` holding `new`; `Location: /` the same; `Location: /a\b` saved `b`; an empty `Location:` left an empty file, as curl 8.24.0 does (measured above). Windows and Linux.
 
 ## Log
 
