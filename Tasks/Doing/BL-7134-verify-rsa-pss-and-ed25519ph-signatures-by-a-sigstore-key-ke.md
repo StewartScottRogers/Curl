@@ -29,6 +29,12 @@ Found in BL-7122 (ADR-1772, "Still left out"). `ManagedKey` checks RSA keys with
 
 ## Notes
 
+- The scheme is not chosen from the bundle: an RSA key is tried with PKCS #1 v1.5 and then PSS, an Ed25519 key with Ed25519 and then Ed25519ph, always over SHA-256 or SHA-512 as the scheme fixes. Why that is safe: ADR-1924.
+- `Curl.Cryptography` gains `Ed25519.VerifyPrehashed` and, for PSS, a salt of any length (Sigstore's signer uses the longest one).
+- Published vectors: RFC 8032 section 7.3 for Ed25519ph, and 97 Wycheproof RSA-PSS vectors (2048 bits, SHA-256, MGF1 with SHA-256), refused ones included.
+  Altered signatures, other bytes, other keys and a signature of the other scheme are refused, also through a whole bundle (`ManagedKeyBundleTests`).
+- `curl --extended-help sigstore` and `curl --ai-help extensions` name the supported signatures, checked in the built Curl.
+
 ## Log
 
 - 2026-12-22: Created.
