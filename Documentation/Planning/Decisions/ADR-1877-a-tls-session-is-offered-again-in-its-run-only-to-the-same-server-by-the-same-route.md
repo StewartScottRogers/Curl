@@ -54,7 +54,7 @@ settings and the client certificate; the host and port really dialled count only
 - Since BL-7291 the cache also holds one session of TLS 1.2 or below per peer, under the same key and conditions, and offers it as often as curl does. It is
   offered for two hours from its full handshake at most, as OpenSSL keeps one, or for its ticket's shorter lifetime; resuming it makes it no younger.
   It is never written to a `--ssl-sessions` file: what curl writes for one is not measured.
-- A handshake with an HTTPS proxy still neither keeps nor offers a session; curl's does.
+- A handshake with an HTTPS proxy keeps and offers sessions too since [ADR-1916](ADR-1916-an-https-proxys-tls-session-is-offered-again-in-its-run.md) (BL-7289).
 - A Linux transfer on `SslStream` made a full handshake each time. Since [ADR-1878](ADR-1878-every-openssl-build-connection-runs-on-the-hand-built-tls-client.md) none runs on it, so each resumes as above.
 
 ## Alternatives considered
