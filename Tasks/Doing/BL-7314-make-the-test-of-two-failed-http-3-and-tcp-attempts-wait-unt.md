@@ -30,3 +30,4 @@ Seen by session lane 3 on 2026-12-24 during BL-7282: `HttpProtocolHandlerTests.E
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: fada783e 28cc1cf3.

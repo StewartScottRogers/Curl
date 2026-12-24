@@ -25,7 +25,7 @@ Read in BL-7247, not measured: curl 8.24.0's session cache also holds sessions o
 - [x] Whether curl 8.24.0 resumes with an HTTPS proxy is measured, and Curl does the same.
 - [x] `--proxy-insecure`, `--proxy-cacert`, `--proxy-cert` or `--proxy-pinnedpubkey` added, removed or changed makes a full handshake.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -35,6 +35,7 @@ Read in BL-7247, not measured: curl 8.24.0's session cache also holds sessions o
   nothing about the proxy, so Curl leaves them out (ADR-1916).
 - A `--ssl-sessions` file now holds the proxy's TLS 1.3 sessions. The reference curl has no such option, so what curl writes for a proxy is not known.
 - The `-v` lines of any resumed handshake still differ from curl's; added to BL-7319.
+- Done in 7aaaf21252, waiting on CI. `Measure-CodeQuality.ps1` on `Curl.Engine.UnitLibrary`: 0 failing members. Engine tests: 3717 passed on Windows, 3707 on Linux.
 
 ## Log
 
