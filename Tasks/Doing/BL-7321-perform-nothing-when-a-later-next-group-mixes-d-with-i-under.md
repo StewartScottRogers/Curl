@@ -22,10 +22,16 @@ Seen while fixing BL-7204 (ADR-1901, "Not modelled"). That conflict is found whi
 
 ## Acceptance criteria
 
-- [ ] `curl -sS -Z URL --next -I -d c URL2` makes the requests and prints the lines curl 8.24.0 does.
-- [ ] A focused unit test in `Curl.Console.UnitTests` pins it.
+- [x] `curl -sS -Z URL --next -I -d c URL2` makes the requests and prints the lines curl 8.24.0 does.
+- [x] A focused unit test in `Curl.Console.UnitTests` pins it.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): fixed in the `fix(console): BL-7321` commit, ADR-1911. curl 8.24.0 makes no request and
+  fails each earlier transfer after the warning; the built curl (native AOT, Windows) matches it in the twelve
+  `-d` with `-I` or `--no-head` cases compared. Past `--parallel-max` it still differs: follow-up task filed.
+  `RunAsync_RequestMethodsConflictInALaterGroup...` (BL-519) pinned the old behaviour and hung the test host, so it now
+  covers the past-`--parallel-max` case. Console 4004 tests passed. Linux was not compared with a Linux curl.
 
 ## Log
 

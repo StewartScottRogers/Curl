@@ -66,6 +66,11 @@ The findings, verbatim:
 - The change is wider than `touches`: new `CurlCommandRunner.RefusedNextGroup.cs`, `.Form.cs`, `.OptionGroups.cs`,
   `RunningTransferState.cs` and `MultipartBodySegments.cs`, `MultipartFormBuildResult.cs`.
 - Not done: a `-d` with `-I` conflict in a later group under `-Z` still starts the earlier transfers (ADR-1901).
+- 2026-12-24 (session lane 7, BL-7321): the comparison with curl 8.24.0 was repeated with the final build (native AOT,
+  Windows, after the last `%{conn_id}` change). The no-URL, `-F` with `-d`, `--fail-early` and two `-F f=@-` cases match
+  in exit code, requests, stdout (`%{exitcode} %{urlnum} %{xfer_id} %{conn_id}`) and stderr, ignoring only the elapsed
+  milliseconds and the multipart boundary. The repeat first found one difference: a refused group wrote the `-w` line
+  feed as CR LF where curl wrote LF. BL-7321 fixed that; the `-d` with `-I` case is fixed there too.
 
 ## Log
 
