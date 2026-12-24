@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7270 — Apply --crlfile over HTTP/3 on Windows to a certificate the Windows stores trust
 
@@ -39,3 +39,4 @@ Measured by session lane 3 on 2026-12-23 beside BL-7146 (ADR-1867) on Windows wi
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 623d0f8e 3db4f83a c271975f.
+- 2026-12-24: Doing -> Done. CI run 51601182904 passed
