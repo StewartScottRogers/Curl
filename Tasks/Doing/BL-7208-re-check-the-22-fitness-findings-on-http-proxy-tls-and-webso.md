@@ -319,8 +319,8 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] Every finding above was run on each platform it names, and Notes gives its result.
-- [ ] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
+- [x] Every finding above was run on each platform it names, and Notes gives its result.
+- [x] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
 
 ## Notes
 
@@ -358,6 +358,24 @@ Built curl: `dotnet publish Hosts/Curl/Curl.Console -p:PublishAot=false -o <temp
 - STD-518 PASS (Linux). `openssl s_server -Verify 5 -verify_return_error -CAfile root.pem -cert leaf.pem -cert_chain int.pem -key leaf.key -www`; `--cacert root.pem --capath capathint --cert cli.crt --key cli.key`, with and without `-v`: `[200 0]`, ref = built.
 - STD-530 PASS. TLS 1.2 and 1.3 server that sends a response head, then 5 or 50,000 body bytes, then a fatal `bad record mac` alert (s_server behind a relay that injects a bad record): `-q -sS -k -w "[%{size_download}]"` gives `12345[5]` and `[50000]` (50,000 bytes written), exit 56, on Windows (built, Schannel text) and Linux without `-v` (and with `--trace-ascii`).
 - STD-593 acceptance check PASS for the client-certificate rows; a NEW difference beside them. Stand-in: `openssl s_server -www -tls1_2` and `GET /renegcert` / `/reneg` in place of Apache 2.4.71 (not on this computer). With `--cert cli.pem --key cli.key`, with `--cacert` and with `-k`: both `[200 0]`. With `-v` and no certificate: both `[200 0]`. Without `-v` and without `--cert` (the `SslStream` path), with `--cacert` or `-k`: curl 8.24.0 `[200 0]`, built `[000 56]` `OpenSSL SSL_read: ... unexpected record` at once. NOT CHECKED: a server that requires the certificate (Apache's `SSLVerifyClient require`) with none given.
+
+### Linux results, mock findings
+
+Every Windows command above was run again on Linux (same mocks, in the container). Exit code, output and `head.txt` matched curl 8.24.0 for every case except the differences listed below, so: STD-475, 531, 534, 537, 538, 539, 554, 555, 559, 562, 563 (part 2; part 1's text is Windows only, and on Linux both end `[7]` `CONNECT tunnel failed, response 407`), 565, 569 PASS on Linux too; STD-536 codes, STD-540 ws/http/h2 rows, STD-570 h2 rows and STD-571's own check likewise. STD-558 texts PASS on Linux (same `socks5://` + `x.test` difference as Windows).
+
+### HTTP/3 rows (STD-540, 541, 570)
+
+HTTP/3 stand-in: a file-based app over `Curl.Conformance.Http3Server.UnitLibrary` (not committed). `-sS -k -m 4 --http3-only -D head.txt -o body -w "[%{http_code} %{exitcode} %{size_header}]"`. Reference: the Windows curl 8.24.0 (LibreSSL); on Linux `i81b4u/byo-curl:8.24.0-2026121601` (`curlimages/curl:8.24.0` has no HTTP/3). Windows and Linux gave the same results.
+
+- STD-540 h3 PASS. 103 then hang: `[103 28 27]`, 103 in `head.txt`, ref = built. 103 then FIN (at once, and 500 ms later): 103 in `head.txt` both; curl 8.24.0 exits 56 `ERR_CALLBACK_FAILURE`, built 95. That is the recorded curl defect in `Documentation/Known-Upstream-Curl-Defects.md` (BL-7013), so no task.
+- STD-541 PASS. DATA after trailers and a second trailer block: `[200 56 23]`; a 204 with `content-length: 3`: `[204 56 13]`. ref = built.
+- STD-570 h3 PASS. 0x01, 0x7F and outer spaces dropped (`[200 0 24]`), `content-length: 0` on a 204 (`[204 0 24]`), in a 103 (`[200 0 42]`) and in trailers (`[200 0 41]`): same `head.txt` and `%{size_header}` as ref.
+
+### Summary
+
+- Fixed (passes the finding's own check), with the task that fixed it: STD-475 (BL-6883, BL-7003), 518 (BL-6974), 530 (BL-7001), 531 (BL-7002), 534 (BL-7007), 537 (BL-7010), 538 (BL-7011), 539 (BL-7012), 540 (BL-7013), 541 (BL-7014), 554, 555, 558, 562, 563 (BL-7044), 559 (BL-7046), 565, 569 (BL-7048), 570 (BL-7048, BL-7110).
+- Passes its acceptance check, with a difference left that has its own new task: STD-536 (BL-7009; `HTTP_1_1_REQUIRED` GOAWAY, BL-7271), 558 (`socks5://` unresolvable name, BL-7272), 571 (BL-7048; download counter, BL-7273), 593 (no task names it; Linux renegotiation without `-v` or `--cert`, BL-7274).
+- Not checked: STD-593 against Apache, and against a server that requires a certificate when none is given; the `curlimages` comparison for HTTP/3 (no HTTP/3 in it); `i81b4u/byo-curl` for the non-HTTP/3 findings (`curlimages/curl:8.24.0` was used). The mocks are this lane's rebuild from each finding's set-up, not the reviewer's own.
 
 ## Log
 
