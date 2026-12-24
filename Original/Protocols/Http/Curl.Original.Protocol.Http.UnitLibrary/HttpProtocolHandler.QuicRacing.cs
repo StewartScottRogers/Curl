@@ -69,8 +69,8 @@ public sealed partial class HttpProtocolHandler
     /// Races TCP against QUIC for <c>--http3</c> with TCP as the preferred first attempt, as curl
     /// 8.21.0 does for an <c>--alt-svc</c> entry naming the origin itself with <c>h2</c> or
     /// <c>h1</c> (<c>cf_hc_get_pref_alpn</c>, BL-948): <see cref="RaceQuicAgainstTcpAsync" /> with the
-    /// two attempts swapped, so the QUIC connect starts when the TCP connect fails or once the
-    /// happy-eyeballs timeout has passed, and when both fail the transfer fails with the TCP
+    /// two attempts swapped, so the QUIC connect starts when the TCP connect fails or
+    /// <see cref="UntilQuicMayStartAsync" /> says so, and when both fail the transfer fails with the TCP
     /// attempt's result, the first attempt's, as curl's <c>cf_hc_connect</c> reports it, unless the connector refused it
     /// before opening anything (ADR-1813).
     /// Both attempts get one target naming the TCP attempt's version (<see cref="ConnectTarget.TcpFirstAttemptVersion" />),
@@ -78,12 +78,13 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private async ValueTask<ConnectResult> RaceTcpAgainstQuicAsync(HttpRequestPlan plan, ConnectTarget target)
     {
-        target = target with { TcpFirstAttemptVersion = plan.Options.TcpFirstAttemptVersion };
+        TcpConnectProgress progress = new();
+        target = target with { TcpFirstAttemptVersion = plan.Options.TcpFirstAttemptVersion, TcpConnectProgress = progress };
         using CancellationTokenSource quicAbandoned = new();
         using CancellationTokenSource tcpAbandoned = new();
         long started = plan.Deadline.Timestamp;
         Task<ConnectResult> tcp = plan.Deadline.ConnectAsync(connector, target, tcpAbandoned.Token).AsTask();
-        await FirstAttemptOrHappyEyeballsTimeoutAsync(plan, tcp).ConfigureAwait(false);
+        await UntilQuicMayStartAsync(plan, tcp, progress).ConfigureAwait(false);
         if (tcp.IsCompleted && EndsTheRaceAlone(plan, target, await tcp.ConfigureAwait(false)))
         {
             return tcp.Result;
@@ -196,15 +197,22 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Waits until the first attempt of a race, <paramref name="first" />, completes or the
-    /// happy-eyeballs timeout passes on the transfer's clock, whichever comes first.
+    /// Waits until the TCP attempt that goes first completes or QUIC may start beside it: half the happy-eyeballs timeout
+    /// after the start when the server has sent nothing (curl's soft timeout, measured with 8.24.0, BL-7297), and the
+    /// whole timeout otherwise.
     /// </summary>
-    private static async Task FirstAttemptOrHappyEyeballsTimeoutAsync(HttpRequestPlan plan, Task first)
+    private static async Task UntilQuicMayStartAsync(HttpRequestPlan plan, Task tcp, TcpConnectProgress progress)
     {
-        using CancellationTokenSource firstCompleted = new();
-        Task timeout = Task.Delay(plan.Options.HappyEyeballsTimeout, plan.Context.TimeProvider, firstCompleted.Token);
-        await Task.WhenAny(first, timeout).ConfigureAwait(false);
-        await firstCompleted.CancelAsync().ConfigureAwait(false);
+        using CancellationTokenSource waited = new();
+        TimeSpan timeout = plan.Options.HappyEyeballsTimeout;
+        Task whole = Task.Delay(timeout, plan.Context.TimeProvider, waited.Token);
+        await Task.WhenAny(tcp, Task.Delay(timeout / 2, plan.Context.TimeProvider, waited.Token)).ConfigureAwait(false);
+        if (!progress.IsAwaitingFirstData)
+        {
+            await Task.WhenAny(tcp, whole).ConfigureAwait(false);
+        }
+
+        await waited.CancelAsync().ConfigureAwait(false);
     }
 
     /// <summary>Disposes the connection a connect that lost the race opens anyway.</summary>

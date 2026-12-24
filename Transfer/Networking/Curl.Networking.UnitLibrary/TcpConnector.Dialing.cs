@@ -21,6 +21,11 @@ public sealed partial class TcpConnector
         ? new SocketOpenerTcpDialer(BindingDialer(target), opener)
         : BindingDialer(target);
 
+    // A race waiting on the server's first byte hears of it from the dialled connection (BL-7297).
+    private static IConnection WatchedForData(IConnection connection, ConnectTarget target) => target.TcpConnectProgress is { } progress
+        ? new FirstByteReportingConnection(connection, progress)
+        : connection;
+
     // Chooses the local address TCP dials and QUIC's UDP sockets bind; null when localBinding is.
     private LocalBindingAddressChooser? LocalAddressChooser() => localBinding is null
         ? null
@@ -48,10 +53,11 @@ public sealed partial class TcpConnector
         }
 
         var race = new AddressFamilyRace(AttemptDialer(target), timeProvider, HappyEyeballsTimeout, target.Events, new NetworkDiagnosticLog(target.DiagnosticLog), trace, AsksForUdpTunnel(target), target.SocketOpener);
+        target.TcpConnectProgress?.ReportConnecting();
         var (dialed, remoteEndPoint, lastError, lastBindFailure) = await race.DialAsync(addresses, port, cancellationToken).ConfigureAwait(false);
         return dialed is null
             ? (null, lastError, lastBindFailure)
-            : (new DialedSocket(dialed.Connection, dialed.LocalEndPoint, hostName, remoteEndPoint) { TracesHappyEyeballsFilter = trace?.TracesHappyEyeballs == true, TracesTcpFilter = trace?.TracesTcp == true, EarlierSocketError = lastError }, SocketError.Success, null);
+            : (new DialedSocket(WatchedForData(dialed.Connection, target), dialed.LocalEndPoint, hostName, remoteEndPoint) { TracesHappyEyeballsFilter = trace?.TracesHappyEyeballs == true, TracesTcpFilter = trace?.TracesTcp == true, EarlierSocketError = lastError }, SocketError.Success, null);
     }
 
     /// <summary>

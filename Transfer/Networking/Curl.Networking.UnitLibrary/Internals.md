@@ -601,6 +601,9 @@ removal, and `all attempts failed` with the exit code); for such an origin the s
 `[SETUP] added` but `SslFilterAddedLine` before the handshake.
 The TCP attempt an `--http3` race starts beside a pending QUIC one writes `h3 has not seen any data after 100ms, starting h2` when
 `ConnectTarget.QuicConnectProgress`, which `QuicClientConnector` reports to, says the server is silent, else `h3 inconclusive after 200, starting h2` (ADR-1852).
+An `--alt-svc` race that starts with TCP writes `h2 has not seen any data after 100ms, starting h3` the same way (BL-7297): the dialled
+connection is wrapped in `FirstByteReportingConnection`, which tells `ConnectTarget.TcpConnectProgress` of the first byte read, and
+the HTTP handler starts QUIC at half the timeout while that says nothing has come.
 Per ADR-0357's BL-1193 amendment a CONNECT tunnel through an `Http` or `Http10` proxy writes curl's
 `[HTTP-PROXY]` and `[H1-PROXY]` lines under `TcpConnector.TracesHttpProxyFilter` and
 `TracesH1ProxyFilter` through `HttpProxyTunnelTrace` (carried on the `DialedSocket` as `TunnelTrace`),

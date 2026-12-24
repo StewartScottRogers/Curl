@@ -74,7 +74,7 @@ public sealed partial class TcpConnector
 
     private FirstHttpsConnectAttempt KeepFirstHttpsConnectAttempt(ConnectTarget target, string version, string nextVersion)
     {
-        var attempt = new FirstHttpsConnectAttempt(version, nextVersion, target.QuicConnectProgress);
+        var attempt = new FirstHttpsConnectAttempt(version, nextVersion, target.QuicConnectProgress, target.TcpConnectProgress);
         _firstHttpsConnectAttempts.AddOrUpdate(target, attempt);
         return attempt;
     }
@@ -119,7 +119,7 @@ public sealed partial class TcpConnector
 
     // What the second attempt of a race needs of the first: both versions, and the first's exit code
     // once it failed, written by the first connect and read by the second, which may run beside it.
-    private sealed class FirstHttpsConnectAttempt(string version, string nextVersion, QuicConnectProgress? quicConnectProgress)
+    private sealed class FirstHttpsConnectAttempt(string version, string nextVersion, QuicConnectProgress? quicConnectProgress, TcpConnectProgress? tcpConnectProgress)
     {
         private readonly Lock _gate = new();
         private CurlExitCode? _failure;
@@ -128,7 +128,7 @@ public sealed partial class TcpConnector
 
         public string NextVersion => nextVersion;
 
-        public bool IsAwaitingFirstAnswer => quicConnectProgress?.IsAwaitingFirstAnswer == true;
+        public bool IsAwaitingFirstAnswer => quicConnectProgress?.IsAwaitingFirstAnswer == true || tcpConnectProgress?.IsAwaitingFirstData == true;
 
         public CurlExitCode? Failure
         {
