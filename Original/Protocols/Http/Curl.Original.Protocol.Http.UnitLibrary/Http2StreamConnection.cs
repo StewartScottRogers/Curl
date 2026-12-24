@@ -62,6 +62,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>The frames and resets the session has handed this stream and it has not yet taken.</summary>
     private readonly ConcurrentQueue<ReceivedFrame> inbox = new();
 
+    // What TakeConnectionFailure handed this stream, so that a write refused on the failed connection gives it too.
+    private HttpTransferException? handedConnectionFailure;
+
     private ReadOnlyMemory<byte> unread;
 
     private int streamId;
@@ -470,6 +473,17 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     internal void TakeGoAway(Http2GoAwayException goAway) => inbox.Enqueue(new ReceivedFrame(null, null, null, goAway));
 
     /// <summary>
+    /// Hands the stream what its transfer fails with for a connection that failed while another stream was reading
+    /// (<see cref="Http2Session" /> picks which streams curl gives more than the framing layer's message, BL-7236).
+    /// </summary>
+    /// <param name="failure">The transfer's failure.</param>
+    internal void TakeConnectionFailure(HttpTransferException failure)
+    {
+        handedConnectionFailure = failure;
+        inbox.Enqueue(new ReceivedFrame(null, null, null, null, failure));
+    }
+
+    /// <summary>
     /// Hands the stream the fields of a response head the connection failed in the middle of: curl has
     /// written the status line and the fields before the failure, not the empty line, and then reports
     /// <paramref name="error" /> (BL-6517, nghttp2's <c>-905</c>).
@@ -649,7 +663,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// fails the transfer as reading that GOAWAY does (STD-522). When another stream has read this one's RST_STREAM,
     /// nothing is written and nothing more will be: the stream's next read takes the reset in the order it arrived, after
     /// any response before it (BL-7065). When another stream has read a frame that failed the whole connection, the write
-    /// fails this transfer with that error, not the run (BL-7155).
+    /// fails this transfer, not the run (BL-7155): with the failure the session handed this stream, else with the
+    /// framing layer's (BL-7236).
     /// </summary>
     /// <returns><see langword="false" /> when the stream had been reset and nothing went out.</returns>
     private async ValueTask<bool> IsWrittenBeforeResetAsync(Task write)
@@ -668,11 +683,17 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         {
             throw FailureOf(goAway)!;
         }
-        catch (InvalidOperationException refused) when (refused.InnerException is Http2ProtocolException error)
+        catch (InvalidOperationException refused) when (refused.InnerException is Http2ProtocolException)
         {
-            throw FailureOf(error)!;
+            throw handedConnectionFailure ?? FailureOfAnotherStreamsConnectionError();
         }
     }
+
+    /// <summary>
+    /// Gives the failure curl reports for each transfer, but the first unfinished one and the one a frame names, on a
+    /// connection a frame failed: exit 16, <c>Error in the HTTP2 framing layer</c> (measured with curl 8.24.0, BL-7236).
+    /// </summary>
+    internal static HttpTransferException FailureOfAnotherStreamsConnectionError() => new(CurlExitCode.Http2, HttpTransferMessages.Http2FramingError);
 
     // BL-5312: a request with a -H Content-Length and no body never reaches the body writer, so
     // nothing else ends its stream; reading the response ends it.
@@ -801,7 +822,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private async ValueTask TakeAsync(ReceivedFrame next, CancellationToken cancellationToken)
     {
-        if (next.Reset is { } reset)
+        if (next.ConnectionFailure is not null)
+        {
+            throw next.ConnectionFailure;
+        }
+        else if (next.Reset is { } reset)
         {
             EndOnCleanReset(reset);
         }
@@ -884,7 +909,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// invalid (a WINDOW_UPDATE of 0 on a stream, which nghttp2 1.71.0 answers with GOAWAY but curl reports against the stream, BL-6573; a WINDOW_UPDATE that overflows a stream's window, error -524, or a PING or SETTINGS on a stream, error -505, STD-423; a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
     /// Notes), else exit 16 saying nghttp2 shut the connection down, as curl 8.23.0 does for every connection error (BL-6514; 8.18.0 worded a flow control or SETTINGS error as a failed receive callback, CGR-272).
     /// </summary>
-    private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
+    internal static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
     {
         { InvalidFrame: { Type: Http2FrameType.PushPromise } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
         { InvalidFrame: { } frame, ErrorCode: Http2ErrorCode.FlowControlError } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2FlowControlErrorFrameReceived(frame.StreamId, Http2FrameTrace.Describe(frame))),
@@ -1090,7 +1115,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     {
         if (!isAnyHeadReceived)
         {
-            throw await session.ShutDownForDataOnUnopenedStreamAsync(cancellationToken).ConfigureAwait(false);
+            throw await session.ShutDownForDataOnUnopenedStreamAsync(this, cancellationToken).ConfigureAwait(false);
         }
 
         if (!isFinalHeadReceived)
