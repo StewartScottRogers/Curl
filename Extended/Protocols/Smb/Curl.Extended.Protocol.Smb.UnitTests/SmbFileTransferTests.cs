@@ -313,7 +313,7 @@ public sealed partial class SmbFileTransferTests
     }
 
     [TestMethod]
-    public async Task TransferAsync_ServerWritesFewerBytesThanSent_WritesTheRestFromItsCount()
+    public async Task TransferAsync_ServerWritesFewerBytesThanSent_ResendsTheRestFromItsCount()
     {
         var connection = new ScriptedConnection(UploadReplies(
             SmbRecordedExchange.WriteAccepted(5), SmbRecordedExchange.WriteAccepted(6)));
@@ -321,13 +321,14 @@ public sealed partial class SmbFileTransferTests
         TransferResult result = await RunAsync(
             Upload(connection, Encoding.ASCII.GetBytes(SmbRecordedExchange.FileContent)), connection, SmbRecordedExchange.Host, DownloadPath());
 
+        byte[] rest = SmbWriteRequest.Encode(UserId, 0x0007, 0x4001, 5, " world"u8);
         Diagnostics.AssertResult(CurlExitCode.Ok, null, result);
         Diagnostics.DiffSentEnding(
-            [.. SmbRecordedExchange.WriteRequest, .. SmbRecordedExchange.ShortWriteRequest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest],
+            [.. SmbRecordedExchange.WriteRequest, .. rest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest],
             connection.Sent);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsTrue(connection.Sent.AsSpan().EndsWith(
-            [.. SmbRecordedExchange.WriteRequest, .. SmbRecordedExchange.ShortWriteRequest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest]));
+            [.. SmbRecordedExchange.WriteRequest, .. rest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest]));
     }
 
     [TestMethod]

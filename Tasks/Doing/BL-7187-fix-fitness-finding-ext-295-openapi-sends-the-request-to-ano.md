@@ -46,6 +46,8 @@ The finding, verbatim:
 
 Fixed in commit a91c92f987 (ADR-1083 updated). Cause: percent-encoding leaves dots and an empty value as they are, so the URL lost or merged a segment. Empty path values and segments that become empty, "." or ".." now exit 2 with no request. Reproduced end to end on Windows (GET and DELETE forms via a loopback server). Linux was not reproduced, so the first criterion stays unticked.
 
+Stopped 2026-12-23 for a reboot: Linux checks not run yet; see the next step in BL-7185's Notes (handoff/wsl-checks.sh on lane-work/lane-1).
+
 ## Log
 
 - 2026-12-23: Created.

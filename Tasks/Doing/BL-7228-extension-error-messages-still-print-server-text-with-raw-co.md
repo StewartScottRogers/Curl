@@ -31,6 +31,8 @@ What remains of EXT-301 after BL-7167, which fixed `--graphql`, `--connect-rpc s
 
 Fixed in commits a48f8913b8 and, for the Plugin helper, 67466216de, using ServerTextEscaping.EscapeControlCharacters. Changed: AzureStorage, S3, GoogleCloudStorage, Grpc, SignalR, Nats, Amqp1, Plugin, WebTransport, OciRegistry, SocketIo, Redis, STOMP, MQTT5 and OAuth2 (more than the touches list). Not changed, by reading only: XMPP (conditions are element names), Amqp0 and Kafka (already escape), CoAP, DNS and SMB (no free server text). One test per changed library. Only Redis was reproduced end to end (no raw ESC). The first criterion stays unticked: it was not proved for every extension message. Listings are BL-7250.
 
+Stopped 2026-12-23 for a reboot; saved on lane-work/lane-1, NOT built or tested. Reading-only judgement was wrong for XMPP (SCRAM e=), AMQP 0 (mechanisms), Kafka (mechanisms, error message) and DNS (DoH response text): their exception constructors now call ServerTextEscaping; one test each added, plus tests for CoAP and SMB, which carry no server text. Next: build and test those six projects and both extension consumers, gates, format, commit, push, then tick criterion 1.
+
 ## Log
 
 - 2026-12-23: Created.

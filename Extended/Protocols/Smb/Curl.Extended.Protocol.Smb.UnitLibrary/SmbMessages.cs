@@ -57,6 +57,19 @@ internal static class SmbMessages
     /// <summary>Exit 33, a <c>-r</c> range whose first byte is past the end of the file (BL-6381).</summary>
     public const string RangeNotDelivered = "Requested range was not delivered by the server";
 
+    /// <summary>Exit 18, a download whose reads ended before the size the open response gave, as when the remote file shrinks.</summary>
+    /// <param name="remaining">The bytes expected that never came.</param>
+    /// <returns>curl's message for a body that ends early.</returns>
+    public static string DownloadEndedEarly(long remaining) =>
+        string.Create(CultureInfo.InvariantCulture, $"transfer closed with {remaining} bytes remaining to read");
+
+    /// <summary>Exit 26, an upload source that ended before the size it had, as when the local file shrinks.</summary>
+    /// <param name="read">The bytes the source gave.</param>
+    /// <param name="needed">The bytes it was to give.</param>
+    /// <returns>curl's message for a source that ends early.</returns>
+    public static string UploadSourceEndedEarly(long read, long needed) =>
+        string.Create(CultureInfo.InvariantCulture, $"client read function EOF fail, only {read}/{needed} of needed bytes read");
+
     /// <summary>Exit 23, the output refusing the bytes of a read response.</summary>
     /// <param name="passed">The bytes handed to the output.</param>
     /// <param name="returned">The bytes of them the output accepted.</param>

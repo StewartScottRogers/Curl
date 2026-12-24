@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbFileTransfer.cs]
+touches: [Extended/Protocols/Smb]
 requirement: none
 created: 2026-12-23
 completed:
@@ -55,6 +55,8 @@ The findings, verbatim:
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Stopped 2026-12-23 for a reboot; work saved on lane-work/lane-1, NOT built or tested. Written: exit 18 for a short download, exit 26 for a shrunk upload source, partial write re-read from the server's count, ADR-1825, tests in SmbFileTransferTests.ShrunkFiles.cs and the updated SmbWriteRequest/partial-write tests. Next: run Curl.Extended.Protocol.Smb.UnitTests, Curl.Conformance.Extended.UnitTests and Curl.Extension.Composition.UnitTests, measure the gates, dotnet format, then end to end (docker image servercontainers/samba or curlreview/impacket-smb:1), commit and push.
 
 ## Log
 

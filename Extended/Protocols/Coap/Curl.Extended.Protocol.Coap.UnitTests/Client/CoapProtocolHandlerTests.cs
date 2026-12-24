@@ -20,6 +20,18 @@ public sealed class CoapProtocolHandlerTests
     private static readonly byte[] Hello = Encoding.ASCII.GetBytes("hello");
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorPayloadWithAControlCharacter_DoesNotReachTheMessage()
+    {
+        var channel = new ScriptedDatagramChannel((_, sent) => [Piggybacked(sent, CoapCode.NotFound, "a\u001b[2J\nb"u8.ToArray())]);
+        var context = new TransferContext { Url = CurlUrl.Parse("coap://h/"), Output = new MemoryStream(), TimeProvider = new ImmediateTimeProvider(), Http = new HttpRequestOptions { FailMode = HttpFailMode.Fail } };
+
+        TransferResult result = await Handler(channel).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("The requested URL returned error: 4.04", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AGet_SendsAConfirmableGetWithTheUriOptionsAndWritesThePiggybackedPayload()
     {
         var channel = new ScriptedDatagramChannel((_, sent) => [Piggybacked(sent, CoapCode.Content, Hello)]);
