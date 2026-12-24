@@ -637,7 +637,9 @@ read `--ciphers`/`--tls13-ciphers` through `OpenSslCipherSuites`, cut to the sui
 `ClientCertificateLoader.LoadAsOpenSslBuild`, the Windows build keeping a drive letter's colon; failures print curl's `QUIC connect
 to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 56 `QUIC:
 recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). An attempt that fails
-once the connect's limit has passed ends the connect with exit 28 (ADR-1761). With `--cacert` or `-k` the certificate is judged as the OpenSSL
+once the connect's limit has passed ends the connect with exit 28 (ADR-1761). A handshake that
+`--connect-timeout` ends writes ngtcp2's handshake expiry, the timeout line and `Failed to connect to`, and the expiry is the error; `-m` writes its
+timeout line alone (ADR-1851). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
 under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
 `StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795).

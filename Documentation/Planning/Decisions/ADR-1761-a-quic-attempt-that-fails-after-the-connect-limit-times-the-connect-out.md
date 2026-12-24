@@ -43,5 +43,6 @@ address is tried.
 - Curl notices the reset in a fraction of a second, so `--connect-timeout 1` to a closed port on Windows still ends with exit 56, as curl
   itself does with `-k` or `--cacert`. A script that relies on 28 there relies on how slowly curl starts.
 - An attempt whose failure Curl notices after the limit gives curl's exit code and text. That window is narrow, because Curl also runs a timer
-  for the limit during the handshake, and the timer usually ends the connect first, with exit 28 and `Connection timeout after N ms` alone. On
-  Windows 3 of 48 runs with limits of 0.02 to 0.3 s gave curl's text, 33 gave the timer's and 12, at 0.2 and 0.3 s, exit 56. BL-7130 holds the timer's text.
+  for the limit during the handshake, and the timer usually ends the connect first, with the lines of ADR-1851. Before ADR-1851 it wrote
+  `Connection timeout after N ms` alone, and on
+  Windows 3 of 48 runs with limits of 0.02 to 0.3 s gave curl's text, 33 gave the timer's and 12, at 0.2 and 0.3 s, exit 56.

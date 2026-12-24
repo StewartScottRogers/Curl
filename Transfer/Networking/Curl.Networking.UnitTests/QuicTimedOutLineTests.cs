@@ -8,12 +8,11 @@ using Curl.Tls;
 namespace Curl.Networking;
 
 /// <summary>
-/// Pins that a QUIC dial, and a CONNECT-UDP proxy tunnel, that <c>-m</c> ends reports
-/// <c>Connection timeout after &lt;n&gt; ms</c> even when the cancellation arrives with
-/// some of the connect's limit still to run, as it does on Linux (BL-6072, ADR-1457). curl 8.18.0
-/// <c>--http3-only -sv -m 3</c> against a silent peer prints that line before
-/// <c>closing connection #0</c> and exits 28 (measured, BL-6072 Notes). The caller's token stands
-/// for <c>-m</c>, whose clock starts before the connect's.
+/// Pins the lines a QUIC dial, and a CONNECT-UDP proxy tunnel, that a time limit ends reports, even when the
+/// cancellation arrives with some of the limit still to run, as it does on Linux (BL-6072, ADR-1457). curl 8.24.0
+/// <c>--http3-only -sv</c> against a silent peer prints, at <c>-m</c>, <c>Connection timed out after &lt;n&gt;
+/// milliseconds</c> alone and, at <c>--connect-timeout</c>, ngtcp2's handshake timeout, <c>Connection timeout after
+/// &lt;n&gt; ms</c> and <c>Failed to connect to</c>, the first of them its error (BL-7130).
 /// </summary>
 [TestClass]
 public sealed class QuicTimedOutLineTests
@@ -34,7 +33,7 @@ public sealed class QuicTimedOutLineTests
         var time = new ManualTimeProvider();
         var opener = new QuicServerChannelOpener();
         var events = new RecordingTransferEvents();
-        var connector = Connector(new FakeTcpDialer(), opener, time);
+        var connector = Connector(new FakeTcpDialer(), opener, time, isConnectLimitMaxTime: true);
         Diagnostics.Arrange("elapsed of a 3000 ms limit", elapsed);
 
         var connecting = connector.ConnectMultiplexedAsync(Target(events), maxTime.Token).AsTask();
@@ -43,7 +42,29 @@ public sealed class QuicTimedOutLineTests
         await maxTime.CancelAsync();
         var result = await connecting;
 
-        AssertTimedOutLine(result, events, $"Connection timeout after {reported} ms");
+        AssertTimedOutLine(result, events, $"Connection timed out after {reported} milliseconds");
+        Assert.IsTrue(opener.Opened.Single().IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow(2997, 3000, DisplayName = "--connect-timeout 3, cancelled 3 ms early")]
+    [DataRow(3004, 3004, DisplayName = "--connect-timeout 3, cancelled after the limit")]
+    public async Task ConnectMultiplexedAsync_WhenTheConnectTimeoutEndsTheSilentHandshake_ReportsNgtcp2sTimeoutAndFailedToConnect(int elapsed, int reported)
+    {
+        using var deadline = new CancellationTokenSource();
+        var time = new ManualTimeProvider();
+        var opener = new QuicServerChannelOpener();
+        var events = new RecordingTransferEvents();
+        var connector = Connector(new FakeTcpDialer(), opener, time);
+        Diagnostics.Arrange("elapsed of a 3000 ms limit", elapsed);
+
+        var connecting = connector.ConnectMultiplexedAsync(Target(events), deadline.Token).AsTask();
+        await opener.WaitingToReceive.WaitAsync();
+        time.Advance(elapsed);
+        await deadline.CancelAsync();
+        var result = await connecting;
+
+        AssertHandshakeTimedOut(result, events, reported);
         Assert.IsTrue(opener.Opened.Single().IsDisposed);
     }
 
@@ -77,7 +98,7 @@ public sealed class QuicTimedOutLineTests
         time.FireTimerAt(2998);
         var result = await connecting;
 
-        AssertTimedOutLine(result, events, "Connection timeout after 3000 ms");
+        AssertHandshakeTimedOut(result, events, 3000);
     }
 
     [TestMethod]
@@ -119,13 +140,13 @@ public sealed class QuicTimedOutLineTests
             },
         };
         var events = new RecordingTransferEvents();
-        var connector = Connector(dialer, new QuicServerChannelOpener(), time);
+        var connector = Connector(dialer, new QuicServerChannelOpener(), time, isConnectLimitMaxTime: true);
         var proxied = Target(events) with { Proxy = new ProxyEndpoint(ProxyKind.Http, "proxy.example", 3128, null) };
         Diagnostics.Arrange("elapsed of a 3000 ms limit", elapsed);
 
         var result = await connector.ConnectMultiplexedAsync(proxied, maxTime.Token);
 
-        AssertTimedOutLine(result, events, $"Connection timeout after {reported} ms");
+        AssertTimedOutLine(result, events, $"Connection timed out after {reported} milliseconds");
     }
 
     private static bool IsTimedOutLine(string line) => line.StartsWith("Connection timed out", StringComparison.Ordinal);
@@ -152,6 +173,23 @@ public sealed class QuicTimedOutLineTests
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(line, result.ErrorMessage);
         Assert.AreEqual(line, events.Info[^1]);
+    }
+
+    private void AssertHandshakeTimedOut(MultiplexedConnectResult result, RecordingTransferEvents events, int milliseconds)
+    {
+        const string expired = "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT";
+        Diagnostics.Act("error message", result.ErrorMessage);
+        Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(expired, result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                expired,
+                $"Connection timeout after {milliseconds} ms",
+                $"Failed to connect to quic.test:443 after {milliseconds} ms: Timeout was reached",
+            },
+            events.Info.TakeLast(3).ToArray());
     }
 
     /// <summary>

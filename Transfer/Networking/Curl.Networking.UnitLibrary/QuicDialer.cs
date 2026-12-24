@@ -33,6 +33,7 @@ public sealed class QuicDialer
         [CurlExitCode.SslConnectError] = "SSL connect error",
         [CurlExitCode.SendError] = "Failed sending data to the peer",
         [CurlExitCode.RecvError] = "Failure when receiving data from the peer",
+        [CurlExitCode.OperationTimedOut] = "Timeout was reached",
         [CurlExitCode.PeerFailedVerification] = "SSL peer certificate or SSH remote key was not OK",
         [CurlExitCode.InterfaceFailed] = "Failed binding local connection end",
         [CurlExitCode.BadFunctionArgument] = "A libcurl function was given a bad argument",
@@ -44,6 +45,8 @@ public sealed class QuicDialer
         [CurlExitCode.SslPinnedPubKeyNotMatch] = "SSL public key does not match pinned public key",
         [CurlExitCode.SslInvalidCertStatus] = "SSL server certificate status verification FAILED",
     };
+
+    private const string HandshakeExpiredReason = "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT";
 
     // The words for an exit a QUIC connect failed with; an exit the table lacks reads as
     // curl's own fallback rather than throwing (BL-4914).
@@ -241,7 +244,7 @@ public sealed class QuicDialer
     {
         var remaining = request.ConnectTimeout - _timeProvider.GetElapsedTime(request.Started);
         return remaining <= TimeSpan.Zero
-            ? (TimedOut(request), false)
+            ? (TimedOut(request, handshakeExpiry: null), false)
             : await AttemptAsync(request, endPoint, remaining, tunnel, cancellationToken).ConfigureAwait(false);
     }
 
@@ -823,7 +826,7 @@ public sealed class QuicDialer
     {
         if (failure.ExitCode == CurlExitCode.OperationTimedOut)
         {
-            return TimedOut(request);
+            return TimedOut(request, HandshakeExpiredReason);
         }
 
         var words = failure.ClosingWords ?? WordsOf(failure.ExitCode);
@@ -862,17 +865,34 @@ public sealed class QuicDialer
         var milliseconds = (long)_timeProvider.GetElapsedTime(request.Started).TotalMilliseconds;
         var timedOut = TcpConnector.ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime: false);
         request.Target.Events.ReportInfo(timedOut);
-        request.Target.Events.ReportInfo($"Failed to connect to {request.Target.Host}:{request.Target.Port} after {milliseconds} ms: Timeout was reached");
+        ReportFailedToConnectAfterTheTimeout(request, milliseconds);
         return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, failure.IsReceiveFailure ? failure.Message : timedOut);
     }
 
+    private static void ReportFailedToConnectAfterTheTimeout(QuicDialRequest request, long milliseconds) =>
+        request.Target.Events.ReportInfo($"Failed to connect to {request.Target.Host}:{request.Target.Port} after {milliseconds} ms: {WordsOf(CurlExitCode.OperationTimedOut)}");
+
     // --connect-timeout counts from the connect's start, across every address (ADR-0117), and the
-    // message never names less than it (ADR-1457). Only a connect with a limit times out.
-    private MultiplexedConnectResult TimedOut(QuicDialRequest request)
+    // message never names less than it (ADR-1457). Only a connect with a limit times out. -m ending it gives the timeout
+    // line alone; --connect-timeout follows it with "Failed to connect to", and, when it ends a handshake, puts ngtcp2's
+    // handshake expiry before it and makes that the error (curl 8.24.0, BL-7130).
+    private MultiplexedConnectResult TimedOut(QuicDialRequest request, string? handshakeExpiry)
     {
         var milliseconds = TcpConnector.TimedOutMilliseconds(_timeProvider.GetElapsedTime(request.Started), request.ConnectTimeout.GetValueOrDefault());
         var message = TcpConnector.ConnectionTimeoutMessage(milliseconds, request.IsConnectLimitMaxTime);
+        if (request.IsConnectLimitMaxTime)
+        {
+            request.Target.Events.ReportInfo(message);
+            return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+        }
+
+        if (handshakeExpiry is not null)
+        {
+            request.Target.Events.ReportInfo(handshakeExpiry);
+        }
+
         request.Target.Events.ReportInfo(message);
-        return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+        ReportFailedToConnectAfterTheTimeout(request, milliseconds);
+        return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, handshakeExpiry ?? message);
     }
 }

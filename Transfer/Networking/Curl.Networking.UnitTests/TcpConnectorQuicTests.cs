@@ -251,8 +251,8 @@ public sealed partial class TcpConnectorQuicTests
     [TestMethod]
     public async Task ConnectMultiplexedAsync_WhenTheConnectTimeoutPasses_FailsWithExit28()
     {
-        // curl.se's build, --http3-only --connect-timeout 1 against a silent UDP peer:
-        // curl: (28) Connection timeout after 1008 ms (ADR-0144).
+        // curl 8.24.0, --http3-only --connect-timeout 1 against a silent UDP peer:
+        // curl: (28) ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT (BL-7130).
         var clock = new ManualTimeProvider();
         var opener = new QuicServerChannelOpener();
         var events = new RecordingTransferEvents();
@@ -268,8 +268,15 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
-        Assert.AreEqual("Connection timeout after 1000 ms", events.Info[^1]);
+        Assert.AreEqual("ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT", result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT",
+                "Connection timeout after 1000 ms",
+                "Failed to connect to quic.test:443 after 1000 ms: Timeout was reached",
+            },
+            events.Info.TakeLast(3).ToArray());
         Assert.IsTrue(opener.Opened.Single().IsDisposed);
     }
 
