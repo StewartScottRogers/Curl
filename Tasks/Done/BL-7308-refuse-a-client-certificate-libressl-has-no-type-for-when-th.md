@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7308 — Refuse a client certificate LibreSSL has no type for when the Windows build dials HTTP/3
 
@@ -36,3 +36,4 @@ Measured by session lane 4 on 2026-12-24 with the official Windows curl 8.24.0 (
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: c9753257 82aa80d7 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51641410961 passed

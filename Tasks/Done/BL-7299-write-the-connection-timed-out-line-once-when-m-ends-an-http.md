@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7299 — Write the Connection timed out line once when -m ends an --http3 race
 
@@ -35,3 +35,4 @@ Seen on Windows, 2026-12-24, `--http3 -sSv -k -m 1` with UDP and TCP silent: cur
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: fcb017d3 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51641410961 passed
