@@ -47,6 +47,28 @@ internal sealed partial class ServerCertificateVerification
         return trusted.Certificates;
     }
 
+    // The roots given beside the Windows stores. curl loads the file and the directory in one call that stops at a file it cannot
+    // use, says "error setting certificate verify locations, continuing anyway" and trusts the stores alone (measured with
+    // curl 8.24.0, ADR-1867).
+    private OpenSslCaFile ReadCaFileAndDirectoryOrNeither()
+    {
+        var directory = ReadCaCertificateDirectory();
+        if (options.CaCertificateFile is not { } file)
+        {
+            return directory;
+        }
+
+        try
+        {
+            return OpenSslCaFile.Read(ReadCaCertificateFile(file)).FollowedBy(directory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            IgnoredUnusableCaCertificates = true;
+            return OpenSslCaFile.Of([]);
+        }
+    }
+
     // OpenSSL, with partial chains allowed as curl sets it, stops at the lowest certificate above
     // the server's own that the trust store lists, else at the server's own, and fails the chain
     // when that one's settings refuse server authentication (BL-5879). With --capath roots beside

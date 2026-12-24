@@ -116,6 +116,7 @@ public sealed class QuicDialer
         _verification = new ServerCertificateVerification(options, _judgesAsSchannelBuild, timeProvider)
         {
             TrustsCaCertificateDirectoryAlone = TrustsCaCertificateDirectoryAlone,
+            TrustsOwnRootsBesideTheWindowsStores = TrustsOwnRootsBesideTheWindowsStores,
             IsOverQuic = true,
             DefaultCaCertificateDirectory = DefaultCaCertificateDirectoryOf(matchesSchannelBuild),
             SecurityLevel = matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default,
@@ -129,11 +130,21 @@ public sealed class QuicDialer
         matchesSchannelBuild ? null : SslStreamTlsProvider.OpenSslDefaultCaCertificateDirectory;
 
     private bool JudgesByTheWindowsStores =>
-        _matchesSchannelBuild && !_options.HasCaCertificates && !_options.Insecure && !TrustsCaCertificateDirectoryAlone;
+        _matchesSchannelBuild && !NamesItsOwnRoots && !_options.Insecure;
+
+    private bool NamesItsOwnRoots => _options.HasCaCertificates || TrustsCaCertificateDirectoryAlone || TrustsOwnRootsBesideTheWindowsStores;
 
     // --capath without --cacert or --ca-native is all curl.se's Windows build trusts over QUIC (measured with curl 8.24.0, ADR-1796).
     private bool TrustsCaCertificateDirectoryAlone =>
         _matchesSchannelBuild && _options is { CaCertificateDirectory: not null, HasCaCertificates: false, UsesNativeCaStore: false };
+
+    // --ca-native beside --cacert or --capath adds the roots given to the Windows stores (measured with curl 8.24.0, ADR-1867).
+    private bool TrustsOwnRootsBesideTheWindowsStores =>
+        _matchesSchannelBuild
+        && GivesACaFileOrDirectory
+        && _options is { UsesNativeCaStore: true, Insecure: false, CaCertificateBlob: null };
+
+    private bool GivesACaFileOrDirectory => _options.CaCertificateFile is not null || _options.CaCertificateDirectory is not null;
 
     /// <summary>
     /// Gets a value indicating whether a completed handshake writes the <c>[HTTP/3]</c> lines
@@ -712,7 +723,7 @@ public sealed class QuicDialer
     // On Windows, without --cacert, Curl verifies against the Windows stores, which curl.se's
     // LibreSSL build names as --ca-native makes it (measured, BL-1050); its embedded bundle's
     // "CA Blob from configuration" is not printed, as Curl embeds none (ADR-0144). That build has no default CApath, and
-    // --capath without --ca-native names the directory alone (ADR-1796).
+    // --capath without --ca-native names the directory alone (ADR-1796); with it both are named (ADR-1867).
     // An unusable --cacert names no anchor; an unusable --crlfile follows the anchors, which are named.
     private TlsTrustEvent DescribeTrust(string targetHost, Exception? unusable)
     {
@@ -727,7 +738,8 @@ public sealed class QuicDialer
             {
                 CaCertificateDirectory = _options.CaCertificateDirectory,
                 CaCertificateFile = _options.CaCertificateFile,
-                UsesWindowsSystemStores = !_options.HasCaCertificates && !TrustsCaCertificateDirectoryAlone,
+                UsesWindowsSystemStores = TrustsOwnRootsBesideTheWindowsStores || !NamesItsOwnRoots,
+                UnusableCaCertificatesIgnored = _verification.IgnoredUnusableCaCertificates,
             }
             : trust;
     }

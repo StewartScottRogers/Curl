@@ -36,7 +36,7 @@ internal sealed partial class ServerCertificateVerification
 
     // --cacert, CURL_CA_BUNDLE and SSL_CERT_FILE replace the built-in bundle, and --capath does not.
     private IEnumerable<X509Certificate2> BuiltInBundleCertificates() =>
-        HasCaCertificates || FirstExistingBuiltInBundle() is not { } bundle
+        HasCaCertificates || ReadsNoCaBundle || FirstExistingBuiltInBundle() is not { } bundle
             ? []
             : OpenSslCaFile.ReadUpToAnUndecodableBlock(ReadTextOrNothing(bundle)).Select(block => block.Certificate);
 

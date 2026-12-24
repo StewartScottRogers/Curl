@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-23
-- **Amended by:** ADR-1866 (the OpenSSL build also trusts `/etc/ssl/certs` beside `--cacert`)
+- **Amended by:** ADR-1866 (the OpenSSL build also trusts `/etc/ssl/certs` beside `--cacert`), ADR-1867 (`--ca-native` with `--cacert` or `--capath`)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-7138.
 
