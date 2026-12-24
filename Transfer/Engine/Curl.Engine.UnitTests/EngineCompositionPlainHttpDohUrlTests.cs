@@ -2,6 +2,7 @@ using Curl.Cli;
 using Curl.Console;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -17,7 +18,7 @@ public sealed class EngineCompositionPlainHttpDohUrlTests
     {
         CommandLineOptions options = Parse("http://127.0.0.1:21800/dns-query");
 
-        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), TimeProvider.System, new TcpDialer());
+        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), HttpVersion.None, TimeProvider.System, new TcpDialer());
 
         Assert.IsInstanceOfType<UnusableDohUrlResolver>(resolver);
     }
