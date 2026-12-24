@@ -55,4 +55,5 @@ public sealed class FitnessStd387Tests
             readEnvironmentVariable: _ => null).RunAsync(["-s", "-w", "%{method}/%{exitcode}", .. arguments]);
 
         Assert.AreEqual(expected, Encoding.ASCII.GetString(standardOutput.ToArray()));
-    }}
+    }
+}
