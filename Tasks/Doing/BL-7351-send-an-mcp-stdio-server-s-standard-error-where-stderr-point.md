@@ -29,3 +29,4 @@ Found checking BL-7340. `McpServerProcessStarter` starts the server with `Redire
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: e04b1514.
