@@ -31,3 +31,4 @@ Measured by BL-7280 on 2026-12-23 with curl 8.24.0 on Windows: with an h1 or h2 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 98e33dcf 4b4857c7 c271975f.
