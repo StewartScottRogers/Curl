@@ -238,7 +238,7 @@ public sealed partial class TcpConnector
 
         ReportSetupFilterAdded(target.Events, HttpsProxySslFilterAddedLine);
         ReportSetupFilterAdded(target.Events, HttpProxyTunnelFilterAddedLine);
-        var secured = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, proxy.Host, target, isProxy: true, applicationProtocols: HttpApplicationProtocols.Http11Only, cancellationToken).ConfigureAwait(false);
+        var secured = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, proxy.Host, target, TlsSessionPeerOfProxy(proxy, dialed), isProxy: true, applicationProtocols: HttpApplicationProtocols.Http11Only, cancellationToken).ConfigureAwait(false);
         if (secured.Connection is null)
         {
             return (null, MultiplexedConnectResult.Failed(secured.ExitCode, secured.ErrorMessage!));

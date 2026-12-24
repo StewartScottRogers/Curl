@@ -40,6 +40,12 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     public nint? SocketHandle => _stream is NetworkStream network ? network.Socket.Handle : null;
 
     /// <summary>
+    /// Gets the server the connection was opened for: <see langword="null" /> from a dialer, which knows only the address,
+    /// and set by a test that hands the connection to a TLS provider without a connector.
+    /// </summary>
+    public TlsSessionPeer? TlsSessionPeer { get; init; }
+
+    /// <summary>
     /// Gets whether a read failing with <see cref="SocketError.ConnectionAborted" /> is reported as
     /// <see cref="SocketError.ConnectionReset" />: <see langword="true" /> on Windows, set by tests on any
     /// platform (ADR-0419, BL-1450).

@@ -22,6 +22,7 @@ public sealed class KeptOpenConnectionTests
         Assert.AreSame(plaintext.RemoteEndPoint, kept.RemoteEndPoint);
         Assert.AreSame(plaintext.LocalEndPoint, kept.LocalEndPoint);
         Assert.AreEqual((nint)5, kept.SocketHandle);
+        Assert.AreSame(plaintext.TlsSessionPeer, kept.TlsSessionPeer);
         Assert.AreEqual(1, read);
         Assert.AreEqual(1, plaintext.Written);
         Assert.IsTrue(plaintext.IsFlushed);
@@ -46,6 +47,8 @@ public sealed class KeptOpenConnectionTests
         public EndPoint? LocalEndPoint { get; } = new IPEndPoint(IPAddress.Loopback, 50000);
 
         public nint? SocketHandle => 5;
+
+        public TlsSessionPeer? TlsSessionPeer { get; } = new("ldap", "ldap.example", 389);
 
         public int Written { get; private set; }
 

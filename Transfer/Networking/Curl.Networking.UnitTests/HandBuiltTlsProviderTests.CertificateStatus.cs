@@ -329,7 +329,7 @@ public sealed partial class HandBuiltTlsProviderTests
         var (client, server) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(() => new Tls13RecordTestServer(server, testServer).HandshakeAsync());
 
-        var plaintext = new StreamConnection(client, ServerEndPoint);
+        var plaintext = new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer };
         var result = events is null
             ? await provider.AuthenticateAsClientAsync(plaintext, CertificateHost, CancellationToken.None)
             : await provider.AuthenticateAsClientAsync(plaintext, CertificateHost, events, CancellationToken.None);

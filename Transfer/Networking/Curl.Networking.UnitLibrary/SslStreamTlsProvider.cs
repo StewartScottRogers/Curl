@@ -185,8 +185,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         CancellationToken cancellationToken) =>
         _matchesSchannelBuild
-            ? AuthenticateAsClientAsync(plaintext, targetHost, events, cancellationToken)
+            ? AuthenticateWithAsync(_verification, plaintext, targetHost, events, isProxy: false, [], SessionPeerOf(sessionSource), cancellationToken)
             : _sessionResumingProvider.Value.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken);
+
+    // An FTP control connection opened without a known peer still lends its data connection its session: that peer is the one
+    // connection, by both ends' addresses.
+    internal static TlsSessionPeer? SessionPeerOf(IConnection sessionSource) =>
+        sessionSource.TlsSessionPeer
+        ?? (sessionSource.LocalEndPoint is { } local ? new TlsSessionPeer("connection", $"{sessionSource.RemoteEndPoint} {local}", 0) : null);
 
     /// <summary>
     /// Returns the lines the build writes to standard error for options it ignores, as
@@ -461,7 +467,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
         CancellationToken cancellationToken) =>
-        AuthenticateWithAsync(isProxy ? _verification.ForProxy() : _verification, plaintext, targetHost, events, isProxy, applicationProtocols, cancellationToken);
+        AuthenticateWithAsync(isProxy ? _verification.ForProxy() : _verification, plaintext, targetHost, events, isProxy, applicationProtocols, plaintext?.TlsSessionPeer, cancellationToken);
 
     /// <summary>
     /// Performs the handshake as the overload without a log does, its below-anchor revocation
@@ -474,6 +480,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="isProxy"><see langword="true" /> when the handshake is with an HTTPS proxy.</param>
     /// <param name="applicationProtocols">The protocols to offer through ALPN, in preference order.</param>
     /// <param name="diagnosticLog">The connect target's diagnostic log.</param>
+    /// <param name="sessionPeer">The server and route a TLS session of this handshake belongs to, or <see langword="null" /> to offer and keep none.</param>
     /// <param name="cancellationToken">Cancels the handshake at the connect's limit.</param>
     /// <returns>The same result the overload without a log returns.</returns>
     public ValueTask<ConnectResult> AuthenticateAsClientAsync(
@@ -483,8 +490,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
         IDiagnosticLog diagnosticLog,
+        TlsSessionPeer? sessionPeer,
         CancellationToken cancellationToken) =>
-        AuthenticateWithAsync(_verification.ForHandshake(diagnosticLog, cancellationToken, isProxy), plaintext, targetHost, events, isProxy, applicationProtocols, cancellationToken);
+        AuthenticateWithAsync(_verification.ForHandshake(diagnosticLog, cancellationToken, isProxy), plaintext, targetHost, events, isProxy, applicationProtocols, sessionPeer, cancellationToken);
 
     private async ValueTask<ConnectResult> AuthenticateWithAsync(
         ServerCertificateVerification verification,
@@ -493,6 +501,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
+        TlsSessionPeer? sessionPeer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(events);
@@ -544,7 +553,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             TargetHost = ServerNameIndication(targetHost),
             EnabledSslProtocols = _offeredProtocols,
-            AllowTlsResume = SessionPartitions.MayResume(targetHost, _options with { CaCertificateFile = verification.CaCertificateFile }),
+            AllowTlsResume = SessionPartitions.MayResume(targetHost, sessionPeer, _options with { CaCertificateFile = verification.CaCertificateFile }),
             CertificateChainPolicy = chainPolicy,
             LocalCertificateSelectionCallback = (sender, host, local, remote, issuers) =>
             {
