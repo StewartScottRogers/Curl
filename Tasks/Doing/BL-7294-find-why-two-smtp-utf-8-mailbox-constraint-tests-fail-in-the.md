@@ -30,3 +30,4 @@ Measured by session lane 3 on 2026-12-23 in `mcr.microsoft.com/dotnet/sdk:10.0` 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 78c8fe67 f0bab5a6.
