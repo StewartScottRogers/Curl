@@ -37,14 +37,16 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] EXT-290's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
-Draft from session lane 2, stopped for a reboot, 2026-12-23 (not claimed; on lane-work/lane-2): tests written and never run (new FitnessExt290Tests.cs, FitnessExt232Tests.cs and HttpCacheTransferHookTests.cs adjusted); no product code changed. Next step: in HttpCacheTransferHook.FetchAsync, when a 304 does not select the stored response, the request had no condition of its own and BuildConditionalHeaders(stored) is not empty, send it again unconditionally with fresh buffers; record in ADR-1830 (amends ADR-1683).
+Done in session lane 2. Reproduced by unit test: the four new FitnessExt290Tests cases failed against the old code. Cause: `HttpCacheTransferHook.FetchAsync` passed on a 304 that did not select the stored response even when only the cache had asked for one. Fix and decision in ADR-1871 (amends ADR-1683). HttpCache tests 249 passed, 1 skipped; library 100% line and branch, 0 failing members; Conformance.Extended 1751 passed, Composition 90 passed.
+
+Not verified: the EXT-290 command line itself was not run against the built binary (this session does not use bin/), so the first criterion is left unticked. Linux was not run.
 
 ## Log
 

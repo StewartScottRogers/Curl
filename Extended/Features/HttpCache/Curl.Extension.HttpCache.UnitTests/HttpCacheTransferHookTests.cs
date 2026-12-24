@@ -124,10 +124,10 @@ public sealed class HttpCacheTransferHookTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_A304ThatDoesNotSelectTheStoredResponse_IsWrittenAsReceived_Rfc9111Section4_3_3()
+    public async Task ExecuteAsync_A304ThatDoesNotSelectTheStoredResponseToARequestWithItsOwnCondition_IsWrittenAsReceived_Rfc9111Section4_3_3()
     {
         await RunAsync(Noon, Origin(200, "OK", "stored", "ETag: \"v1\"", "Cache-Control: max-age=0").Invoke);
-        var later = Context(Noon.AddMinutes(1));
+        var later = Context(Noon.AddMinutes(1), new HttpRequestOptions { Headers = ["If-None-Match: \"v2\""] });
 
         var result = await Hook().ExecuteAsync(later, Origin(304, "Not Modified", string.Empty, "ETag: \"v2\"").Invoke);
 

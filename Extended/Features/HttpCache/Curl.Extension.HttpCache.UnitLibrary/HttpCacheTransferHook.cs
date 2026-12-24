@@ -7,7 +7,8 @@ namespace Curl.Extension.HttpCache;
 /// stored response the request's cache directives allow to be reused (<see cref="RequestedReuse"/>) is answered from the
 /// directory without contacting the origin, with an <c>Age</c> field saying its current age (§4); under <c>only-if-cached</c> one with none is answered with a 504. Otherwise
 /// the request goes out, conditional on the stored response's validators when there is one (§4.3.1); a 304
-/// that selects it (§4.3.3) updates it (§4.3.4) and the stored response is written in the 304's place; any
+/// that selects it (§4.3.3) updates it (§4.3.4) and the stored response is written in the 304's place; after a 304
+/// that does not, to a request with no condition of its own, the request goes again without one (ADR-1871); any
 /// other response is written as received and stored when §3 allows, it has no <c>Vary</c> (§4.1) and its status is
 /// not one <c>--retry</c> retries. A stored response written from the directory is held to <c>-f</c>,
 /// <c>--fail-with-body</c> and <c>--max-filesize</c> (ADR-1740).
@@ -151,27 +152,50 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
 
     private async Task<TransferResult> FetchAsync(CacheLookup lookup, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
-        using MemoryStream body = new();
-        using MemoryStream headers = new();
-        using MemoryStream dumpedHeaders = new();
-        var requestTime = context.TimeProvider.GetUtcNow();
-        var result = await next(ConditionalOn(lookup.Stored, context).WithOutputs(body, headers, context.DumpHeaderOutput is null ? null : dumpedHeaders));
-        var received = new ReceivedResponse(result, headers.ToArray(), body.ToArray(), requestTime, context.TimeProvider.GetUtcNow());
-        if (lookup.Stored is not null && SelectsStored(lookup, result))
+        var received = await ReceiveAsync(ConditionalOn(lookup.Stored, context), context, next);
+        if (lookup.Stored is not null && SelectsStored(lookup, received.Result))
         {
             return await AnswerWithUpdatedAsync(lookup, received, context);
         }
 
+        if (AnswersOnlyTheCachesCondition(lookup, received.Result))
+        {
+            received = await ReceiveAsync(context, context, next);
+        }
+
         await StoredResponseOutput.WriteIfGivenAsync(context.HeaderOutput, received.Headers, context.CancellationToken);
-        await StoredResponseOutput.WriteIfGivenAsync(context.DumpHeaderOutput, dumpedHeaders.ToArray(), context.CancellationToken);
+        await StoredResponseOutput.WriteIfGivenAsync(context.DumpHeaderOutput, received.DumpedHeaders, context.CancellationToken);
         await context.Output.WriteAsync(received.Body, context.CancellationToken);
-        if (IsStorable(lookup.RequestHeaders, result))
+        if (IsStorable(lookup.RequestHeaders, received.Result))
         {
             await TryStoreAsync(lookup.Key, received.ToStoredResponse(), context.CancellationToken);
         }
 
-        return result;
+        return received.Result;
     }
+
+    /// <summary>Sends <paramref name="request"/>, capturing what it would write to <paramref name="context"/>'s outputs.</summary>
+    private static async Task<ReceivedResponse> ReceiveAsync(ITransferContext request, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+    {
+        using MemoryStream body = new();
+        using MemoryStream headers = new();
+        using MemoryStream dumpedHeaders = new();
+        var requestTime = context.TimeProvider.GetUtcNow();
+        var result = await next(request.WithOutputs(body, headers, context.DumpHeaderOutput is null ? null : dumpedHeaders));
+        return new ReceivedResponse(result, headers.ToArray(), dumpedHeaders.ToArray(), body.ToArray(), requestTime, context.TimeProvider.GetUtcNow());
+    }
+
+    /// <summary>
+    /// Whether a 304 that does not select the stored response answers a condition the cache added and the request did
+    /// not have. It may not be used (RFC 9111 §4.3.3), so the request goes again without the condition (ADR-1871).
+    /// </summary>
+    private static bool AnswersOnlyTheCachesCondition(CacheLookup lookup, TransferResult result) =>
+        lookup.Stored is { } stored
+        && IsNotModified(result)
+        && !HasOwnCondition(lookup.RequestHeaders)
+        && CacheValidation.BuildConditionalHeaders(stored).Any();
+
+    private static bool IsNotModified(TransferResult result) => result is { IsSuccess: true, Report.ResponseCode: NotModified };
 
     private static ITransferContext ConditionalOn(StoredResponse? stored, ITransferContext context) =>
         stored is null
@@ -204,7 +228,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
     private sealed record CacheLookup(string Key, IReadOnlyList<KeyValuePair<string, string>> RequestHeaders, StoredResponse? Stored);
 
     /// <summary>The response curl's handler received, captured to be written on and perhaps stored.</summary>
-    private sealed record ReceivedResponse(TransferResult Result, byte[] Headers, byte[] Body, DateTimeOffset RequestTime, DateTimeOffset ResponseTime)
+    private sealed record ReceivedResponse(TransferResult Result, byte[] Headers, byte[] DumpedHeaders, byte[] Body, DateTimeOffset RequestTime, DateTimeOffset ResponseTime)
     {
         public StoredResponse ToStoredResponse() => new(
             StoredResponseOutput.StatusLineIn(Headers, Result.Report!.ResponseCode),

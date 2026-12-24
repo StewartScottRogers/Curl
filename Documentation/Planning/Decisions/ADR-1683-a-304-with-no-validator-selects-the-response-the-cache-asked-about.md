@@ -18,7 +18,7 @@ A 304 with no `ETag` and no `Last-Modified` selects the stored response. The cac
 the condition from it, so the 304 says that response is current (RFC 9110 §15.4.5). It is updated and written as any
 selected response is (§4.3.4, §3.2).
 
-Two cases still pass the 304 on as received:
+Two cases still do not select it (ADR-1871 says when such a 304 is asked again rather than passed on):
 
 - its `ETag` or `Last-Modified` contradicts the stored one;
 - it has no validator, the stored response has one, and the request carries its own `If-None-Match` or
