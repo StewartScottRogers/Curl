@@ -22,11 +22,15 @@ Measured by session lane 4 on 2026-12-24 with the official Windows curl 8.24.0 (
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin exit 58 and the measured text for an Ed25519, Ed448, ML-DSA and DSA certificate.
-- [ ] The OpenSSL build still loads them.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin exit 58 and the measured text for an Ed25519, Ed448, ML-DSA and DSA certificate.
+- [x] The OpenSSL build still loads them.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: `ClientCertificateLoader` judged a certificate as OpenSSL does whichever library dials. Fixed in the commit `fix(tls): BL-7308`, ADR-1914.
+- Measured with the official Windows curl 8.24.0 over HTTP/3 with 38 files (PEM, DER, PKCS#12, and chains). The built Curl gives the same exit code and text for 33. The other five are PKCS#12 files under RC2, which BL-7316 covers.
+- The new tests failed before the fix. Networking 7238 passed on Windows, Engine 3717, Console Tls and certificate tests 230. On Linux Engine 3707 passed, and Networking 7194 with 7 failures that were there before this change (Punycode names and `FindViolation_OpenSslBuildSmtpUtf8Mailbox...`, in the .NET SDK container). Every member changed is inside the gates.
 
 ## Log
 
