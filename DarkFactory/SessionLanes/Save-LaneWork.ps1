@@ -1,5 +1,5 @@
 # Copies a lane's unfinished work to GitHub, so that it survives this computer: everything in its worktree git does not ignore,
-# as one commit on lane-work/lane-<n>. The worktree, its index and its branch stay as they are. Each copy is added on top of
+# except test results and files named after this computer, as one commit on lane-work/lane-<n>. The worktree, its index and its branch stay as they are. Each copy is added on top of
 # the last, so nothing is ever force-pushed. The repository is public: a new file whose name suggests a secret stops the copy.
 # Usage: pwsh -NoProfile -File Save-LaneWork.ps1 -Lane <n>
 # To carry on elsewhere, in the new lane worktree:
@@ -21,7 +21,9 @@ $ErrorActionPreference = 'Continue'   # git warns on stderr, which Windows Power
 try {
     Copy-Item -LiteralPath "$(git -C $tree rev-parse --path-format=absolute --git-path index)" -Destination $index
     $env:GIT_INDEX_FILE = $index
-    git -C $tree -c core.safecrlf=false add -A
+    # Test results stay here: they are large, can be made again, and carry the user's and the computer's name.
+    $local = @('*.cobertura.xml', '*.coverage', '*.trx', "*$([Environment]::MachineName)*") | ForEach-Object { ":(exclude,icase)$_" }
+    git -C $tree -c core.safecrlf=false add -A -- . @local
     if ($LASTEXITCODE) { throw 'Reading the worktree failed.' }
     $saved = "$(git -C $tree write-tree)".Trim()
 }
