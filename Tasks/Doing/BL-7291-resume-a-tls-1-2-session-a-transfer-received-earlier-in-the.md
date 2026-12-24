@@ -30,6 +30,7 @@ Two URLs of a TLS 1.2 only server, and two URLs under `--tls-max 1.2`: curl resu
 
 ## Notes
 
+- Done in commit 7f86bdd64f. Cause: the run's session cache held TLS 1.3 sessions only, and the hello that offers both versions could carry no TLS 1.2 session.
 - `TlsSessionCache` holds one `HeldTls12Session` per peer for the run, under ADR-1877's key and conditions, and offers it again and again. The hello that offers it
   offers TLS 1.3 too, as OpenSSL's does, so an FTP data connection's hello changes in the same way (ADR-1468).
 - It is offered for two hours from its full handshake at most, and is never written to a `--ssl-sessions` file: the reference curl has no `--ssl-sessions`, so what
