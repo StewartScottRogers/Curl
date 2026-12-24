@@ -17,6 +17,7 @@ namespace Curl.Tls;
 internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firstWriteVersion) : IDisposable
 {
     private readonly SemaphoreSlim writeLock = new(1, 1);
+    private readonly TlsRecordReader records = new(transport);
     private Tls12RecordReadState reader = Tls12RecordReadState.CreatePlaintext(TlsProtocolVersion.Tls10);
     private Tls12RecordWriteState writer = Tls12RecordWriteState.CreatePlaintext(firstWriteVersion);
     private TlsProtocolVersion? version;
@@ -50,7 +51,7 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
 
     /// <summary>
     /// Reads one whole record and removes its protection. Returns <see langword="null" />
-    /// when the transport ends, at a record boundary or inside a record.
+    /// when the transport ends, at a record boundary or inside a record. A cancelled read loses nothing.
     /// </summary>
     /// <exception cref="TlsAlertException">
     /// The record carries the wrong version (<c>protocol_version</c>), or fails its checks
@@ -58,32 +59,27 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     /// </exception>
     public async Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
     {
-        byte[] header = new byte[Tls12RecordWriteState.RecordHeaderLength];
-        int headerRead = await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false);
-        if (headerRead < header.Length)
+        byte[]? record = await records.ReadAsync(ThrowIfHeaderRefused, cancellationToken).ConfigureAwait(false);
+        if (record is null)
         {
-            EndedInsideRecord = headerRead > 0;
             return null;
         }
 
+        TlsContentType type = (TlsContentType)record[0];
+        TlsDecodeResult<byte[]> content = reader.Unprotect(type, record[TlsRecordReader.HeaderLength..]);
+        return content.Succeeded ? new Tls12RecordContent(type, content.Value, RecordVersion(record)) : throw new TlsAlertException(content.Alert!.Value, false);
+    }
+
+    private static ushort RecordVersion(byte[] record) => BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(1));
+
+    private void ThrowIfHeaderRefused(byte[] header)
+    {
         TlsRecordHeader.ThrowIfMalformed(header);
-        ushort recordVersion = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(1));
-        CheckVersion(recordVersion);
-        int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
-        byte[] fragment = new byte[length];
-        if (await transport.ReadAtLeastAsync(fragment, length, false, cancellationToken).ConfigureAwait(false) < length)
-        {
-            EndedInsideRecord = true;
-            return null;
-        }
-
-        TlsContentType type = (TlsContentType)header[0];
-        TlsDecodeResult<byte[]> content = reader.Unprotect(type, fragment);
-        return content.Succeeded ? new Tls12RecordContent(type, content.Value, recordVersion) : throw new TlsAlertException(content.Alert!.Value, false);
+        CheckVersion(RecordVersion(header));
     }
 
     /// <summary>Gets a value indicating whether the last <see cref="ReceiveAsync" /> ended with the transport closed inside a record.</summary>
-    public bool EndedInsideRecord { get; private set; }
+    public bool EndedInsideRecord => records.EndedInsideRecord;
 
     /// <summary>Protects and sends <paramref name="content" /> as records of <paramref name="contentType" />, and flushes the transport.</summary>
     public Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>

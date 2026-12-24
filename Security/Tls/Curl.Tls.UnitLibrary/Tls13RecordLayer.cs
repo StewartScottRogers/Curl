@@ -14,6 +14,7 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
 {
     private readonly Dictionary<TlsEncryptionLevel, Tls13RecordProtection> writers = [];
     private readonly SemaphoreSlim writeLock = new(1, 1);
+    private readonly TlsRecordReader records = new(transport);
     private Tls13RecordProtection? reader;
     private byte[] readSecret = [];
     private volatile bool owesKeyUpdate;
@@ -48,35 +49,22 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     /// <summary>
     /// Reads one whole record, header included. Returns <see langword="null" /> when the
     /// transport ends, at a record boundary or inside a record; a header announcing more
-    /// than a protected record may hold is <c>record_overflow</c>.
+    /// than a protected record may hold is <c>record_overflow</c>. A cancelled read loses nothing.
     /// </summary>
     /// <exception cref="TlsAlertException">The record is too long.</exception>
-    public async Task<byte[]?> ReceiveAsync(CancellationToken cancellationToken)
-    {
-        byte[] header = new byte[Tls13RecordProtection.RecordHeaderLength];
-        int headerRead = await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false);
-        if (headerRead < header.Length)
-        {
-            EndedInsideRecord = headerRead > 0;
-            return null;
-        }
+    public Task<byte[]?> ReceiveAsync(CancellationToken cancellationToken) => records.ReadAsync(ThrowIfHeaderRefused, cancellationToken);
 
+    private static void ThrowIfHeaderRefused(byte[] header)
+    {
         TlsRecordHeader.ThrowIfMalformed(header);
-        int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
-        if (length > Tls13RecordProtection.MaximumCiphertextLength)
+        if (BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3)) > Tls13RecordProtection.MaximumCiphertextLength)
         {
             throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false) { IsUnacceptableRecord = true };
         }
-
-        byte[] record = new byte[header.Length + length];
-        header.CopyTo(record, 0);
-        int read = await transport.ReadAtLeastAsync(record.AsMemory(header.Length), length, false, cancellationToken).ConfigureAwait(false);
-        EndedInsideRecord = read < length;
-        return read < length ? null : record;
     }
 
     /// <summary>Gets a value indicating whether the last <see cref="ReceiveAsync" /> ended with the transport closed inside a record.</summary>
-    public bool EndedInsideRecord { get; private set; }
+    public bool EndedInsideRecord => records.EndedInsideRecord;
 
     /// <summary>Removes the read protection from a protected record.</summary>
     /// <exception cref="TlsAlertException">The record fails its checks; the exception carries the alert to send.</exception>
