@@ -1,0 +1,39 @@
+---
+id: BL-7251
+title: Check --doh-cert-status under --http3 on Windows, where the matching curl refuses a revoked or missing staple
+priority: High
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary/TlsClientOptionsMapping.cs, Transfer/Engine/Curl.Engine.UnitLibrary/KeptDohResolver.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Dns.cs]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7251 — Check --doh-cert-status under --http3 on Windows, where the matching curl refuses a revoked or missing staple
+
+## Goal
+
+On Windows, `--http3 --doh-cert-status` refuses a DoH server whose OCSP staple is revoked or missing, as curl 8.24.0 does.
+
+## Context
+
+Found by session lane 3 beside BL-7232 (ADR-1822), which left `--doh-cert-status` out. `TlsClientOptionsMapping.DohOf` drops the option on Windows whatever the HTTP version.
+
+Measured on 2026-12-23 with the official curl 8.24.0 (LibreSSL) against a DoH server on nginx whose staple is good, revoked or missing: under `--http3` curl gives
+exit 0, 6 and 6, Curl 0, 0 and 0. With `--doh-insecure` curl gives 6 in all three, Curl 0. Without `--http3` the curl to match is the Schannel build, which ignores the option (ADR-0849).
+
+## Acceptance criteria
+
+- [ ] On the Schannel build, `--http3 --doh-cert-status` gives curl 8.24.0's exit codes for a good, a revoked and a missing staple, with and without `--doh-insecure`.
+- [ ] `--doh-cert-status` without `--http3` on the Schannel build stays ignored (ADR-0849).
+- [ ] A kept DoH connection whose status was not checked does not serve a transfer that has it checked.
+- [ ] Unit tests pin all three, and an ADR amends ADR-0849 and ADR-1822.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 96615913 e30fcee4 ef0f764a e4ace8d5 c271975f.
