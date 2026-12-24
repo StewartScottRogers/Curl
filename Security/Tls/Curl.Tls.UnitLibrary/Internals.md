@@ -101,7 +101,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   every TLS 1.3 suite: GCM, ChaCha20-Poly1305, CCM, and CCM8 with its 8-byte tag,
   BL-811). The internal
   `Tls13RecordLayer` reads whole records off the caller's `Stream` and holds a protection
-  per level. `Tls13ClientConnection.ConnectAsync` runs `Tls13ClientHandshake` over it
+  per level. Both record layers read through `TlsRecordReader`, which keeps the part of a record that has arrived when a read is
+  cancelled, so the next read goes on from there (BL-7336). `Tls13ClientConnection.ConnectAsync` runs `Tls13ClientHandshake` over it
   (middlebox compatibility `change_cipher_spec` included) and returns a
   `Tls13ConnectResult`: a `Tls13ClientStream` or a `TlsHandshakeFailure` whose `Origin`
   (`TlsHandshakeFailureOrigin`) says who ended it. `Tls13ClientStream` reads and writes

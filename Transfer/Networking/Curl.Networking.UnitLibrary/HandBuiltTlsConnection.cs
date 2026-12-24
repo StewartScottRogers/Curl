@@ -237,8 +237,16 @@ internal sealed class HandBuiltTlsConnection(
             return false;
         }
 
-        await (tlsStream is Tls13ClientStream tls13 ? tls13.ReadAheadAsync(cancellationToken) : ((Tls12ClientStream)tlsStream).ReadAheadAsync(cancellationToken)).ConfigureAwait(false);
-        return true;
+        try
+        {
+            await (tlsStream is Tls13ClientStream tls13 ? tls13.ReadAheadAsync(cancellationToken) : ((Tls12ClientStream)tlsStream).ReadAheadAsync(cancellationToken)).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            // The caller still gets the data this read has; the next read goes on with the record (BL-7336).
+            return false;
+        }
     }
 
     // Written after the tickets the same read took in, so the close line follows the renegotiation blocks and
