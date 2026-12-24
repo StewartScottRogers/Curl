@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/OciRegistry]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7313 — Give -R its file time on oci:// downloads, or refuse it
 
@@ -36,3 +36,4 @@ BL-7206 (ADR-1900) made `s3://`, `gs://` and Azure downloads honour `-R`; `oci:/
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 627c4895 f95de570.
+- 2026-12-24: Doing -> Done. CI run 51589185570 passed

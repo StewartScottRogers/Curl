@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsSessionCache.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7291 — Resume a TLS 1.2 session a transfer received earlier in the same run
 
@@ -51,3 +51,4 @@ Two URLs of a TLS 1.2 only server, and two URLs under `--tls-max 1.2`: curl resu
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 213a8e8d 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51589185570 passed

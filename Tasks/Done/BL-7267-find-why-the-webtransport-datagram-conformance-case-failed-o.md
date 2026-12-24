@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Extended/Curl.Conformance.Extended.UnitTests/WebTransport]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7267 — Find why the WebTransport datagram conformance case failed once on a busy computer
 
@@ -54,3 +54,4 @@ cannot be proven, because that message was not kept.
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 846b4492 ff146cb4 d936566d.
+- 2026-12-24: Doing -> Done. CI run 51589185570 passed
