@@ -109,7 +109,7 @@ public sealed class SignalRHubProtocolCases
 
         await SignalRRun.KnownFailures.RunCaseAsync(["SignalR:HUB-Invocation-3"], async () =>
         {
-            CurlRunResult result = await RunAsync(hub, "-m", "3", Url);
+            CurlRunResult result = await RunAsync(hub, Url);
 
             Assert.AreEqual(0, result.ExitCode, Text(result.StandardError));
             Assert.IsGreaterThanOrEqualTo(2, hub.ClientTexts.Count);

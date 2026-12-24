@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 using Curl.Http2;
 
@@ -123,10 +124,10 @@ public sealed class GrpcResponseCases
             await File.WriteAllTextAsync(proto, StreamingProto);
             GrpcReferenceServer server = new(new GrpcScriptedService(methodPath, reply));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 CurlRunner,
                 [ReferenceRoute.Tcp(port, server)],
-                ["-sS", "-m", "10", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{port}{methodPath}"]);
+                ["-sS", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{port}{methodPath}"]);
             return (result, server.Calls.Single());
         }
         finally

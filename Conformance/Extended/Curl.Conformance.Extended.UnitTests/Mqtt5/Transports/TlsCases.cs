@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
 using Curl.Conformance.Extended.Mqtt5.Transports;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5.Transports;
@@ -25,7 +26,7 @@ public sealed class TlsCases
         using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
         Mqtt5TlsRefusalServer server = new(certificate);
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-m", "10", "mqtt5s://localhost/t", "-d", "hi"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, server)], ["-sS", "mqtt5s://localhost/t", "-d", "hi"]);
 
         Assert.AreEqual(60, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
         StringAssert.StartsWith(Encoding.UTF8.GetString(result.StandardError), "curl: (60) ");
@@ -41,7 +42,7 @@ public sealed class TlsCases
         using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
         Mqtt5ReferenceBroker broker = new();
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tls(Port, broker, certificate)], ["-sS", "-k", "-m", "10", "mqtt5s://localhost/t", "-d", "hi"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tls(Port, broker, certificate)], ["-sS", "-k", "mqtt5s://localhost/t", "-d", "hi"]);
 
         Assert.AreEqual(0, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
         Assert.IsEmpty(result.StandardOutput);
@@ -59,7 +60,7 @@ public sealed class TlsCases
         Mqtt5TlsRefusalServer server = new(certificate);
 
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(
-            async () => await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-k", "-m", "10", "mqtt5s://localhost/t", "-d", "hi"]));
+            async () => await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-k", "mqtt5s://localhost/t", "-d", "hi"]));
 
         Assert.IsFalse(server.CurlRefusedTheCertificate);
     }

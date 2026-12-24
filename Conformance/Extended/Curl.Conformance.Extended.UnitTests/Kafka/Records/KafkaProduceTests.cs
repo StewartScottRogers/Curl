@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Kafka;
 using Curl.Conformance.Extended.Kafka.Records;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Kafka.KafkaCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Kafka.Records;
@@ -10,7 +11,7 @@ namespace Curl.Conformance.Extended.UnitTests.Kafka.Records;
 [TestClass]
 public sealed class KafkaProduceTests
 {
-    private static readonly string[] Arguments = ["-sS", "-m", "10", "-d", "hello", $"kafka://localhost/{Topic}/0"];
+    private static readonly string[] Arguments = ["-sS", "-d", "hello", $"kafka://localhost/{Topic}/0"];
 
     [TestMethod]
     [SpecRequirement("Kafka:Guide-Produce-1")]
@@ -27,7 +28,7 @@ public sealed class KafkaProduceTests
             KafkaProduceApi produce = new(log);
             KafkaReferenceBroker broker = new(Metadata(1), produce);
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
 
             Assert.AreEqual((0, string.Empty), (result.ExitCode, Text(result.StandardError)));
             Assert.AreEqual(((short)0, (short)3, 2), (broker.Requests[1].ApiKey, broker.Requests[1].ApiVersion, broker.Requests[1].CorrelationId));
@@ -53,7 +54,7 @@ public sealed class KafkaProduceTests
             KafkaReferenceLog log = new();
             KafkaReferenceBroker broker = new(Metadata(1), new KafkaProduceApi(log, 2));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
 
             Assert.AreEqual(8, result.ExitCode);
             Assert.AreEqual($"curl: (8) Kafka broker answered error 2 (CORRUPT_MESSAGE) for topic {Topic} partition 0" + Environment.NewLine, Text(result.StandardError));

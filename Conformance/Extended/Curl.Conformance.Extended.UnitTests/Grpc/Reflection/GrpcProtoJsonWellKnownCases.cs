@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Grpc.Reflection;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 using static Curl.Conformance.Extended.UnitTests.Grpc.Reflection.ReflectionDescriptors;
 
@@ -243,10 +244,10 @@ public sealed class GrpcProtoJsonWellKnownCases
     private static async Task<(CurlRunResult Result, GrpcReferenceServer Server)> EchoAsync(string json)
     {
         GrpcReferenceServer server = new(new GrpcReflectionService(Files), new GrpcEchoService(MethodPath));
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+        CurlRunResult result = await UnmovingClockRun.RunAsync(
             CurlRunner,
             [ReferenceRoute.Tcp(Port, server)],
-            ["-sS", "-m", "10", "-d", json, $"grpc://localhost:{Port}{MethodPath}"]);
+            ["-sS", "-d", json, $"grpc://localhost:{Port}{MethodPath}"]);
         return (result, server);
     }
 

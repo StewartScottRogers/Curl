@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Conformance.Extended.DnsQuery.Encrypted;
 using Curl.Conformance.Extended.DnsQuery.Reference;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.DnsQuery.Encrypted;
@@ -32,7 +33,7 @@ public sealed class DnsOverTlsCases
             using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
             DnsReferenceServer server = new((_, _) => [new DnsReferenceReply { Answers = [DnsReferenceRecord.A(Name, 300, "192.0.2.1")] }]);
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 InProcessCurl.RunAsync,
                 [ReferenceRoute.Tls(853, server, certificate)],
                 ["-sS", "-k", "--dns-transport", "tls", Url]);
@@ -55,7 +56,7 @@ public sealed class DnsOverTlsCases
             DnsTlsRefusalServer server = new(certificate);
             DnsReferenceServer cleartext = new((_, _) => [new DnsReferenceReply { Answers = [DnsReferenceRecord.A(Name, 300, "192.0.2.1")] }]);
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 InProcessCurl.RunAsync,
                 [ReferenceRoute.Tcp(853, server), ReferenceRoute.Udp(53, cleartext), ReferenceRoute.Tcp(53, cleartext)],
                 ["-sS", "--dns-transport", "tls", Url]);
@@ -75,7 +76,7 @@ public sealed class DnsOverTlsCases
             using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
             DnsReferenceServer server = new((_, _) => [new DnsReferenceReply { Answers = [DnsReferenceRecord.A(Name, 300, "192.0.2.1")] }]);
 
-            await ExtendedConformanceHarness.RunAsync(
+            await UnmovingClockRun.RunAsync(
                 InProcessCurl.RunAsync,
                 [ReferenceRoute.Tls(853, server, certificate)],
                 ["-sS", "-k", "--dns-transport", "tls", Url]);

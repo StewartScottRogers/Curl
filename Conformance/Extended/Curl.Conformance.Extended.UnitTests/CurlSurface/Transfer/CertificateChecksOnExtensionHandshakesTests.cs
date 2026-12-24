@@ -8,6 +8,7 @@ using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.UnitTests.Coap.Dtls;
 using Curl.Conformance.Extended.UnitTests.Coap.Messaging;
 using Curl.Conformance.Extended.UnitTests.DnsQuery.Encrypted;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Conformance.Extended.UnitTests.WebTransport.Cases;
 using Curl.Conformance.Extended.WebTransport.Server;
 using Curl.Console;
@@ -127,7 +128,7 @@ public sealed class CertificateChecksOnExtensionHandshakesTests
     }
 
     private static Task<CurlRunResult> RunDnsAsync(DoqReferenceServer server, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(DoqReferenceServer.Port, server)], ["-sS", "-k", "-m", "10", "--dns-transport", "quic", .. arguments]);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(DoqReferenceServer.Port, server)], ["-sS", "-k", "--dns-transport", "quic", .. arguments]);
 
     private static IReadOnlyList<DnsReferenceReply> Answer(DnsReferenceQuery query, int index) =>
         [new DnsReferenceReply { Answers = [DnsReferenceRecord.A("example.com.", 300, "192.0.2.1")] }];

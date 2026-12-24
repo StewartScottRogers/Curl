@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using Curl.Conformance.Extended.Amqp1;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Amqp1.Amqp1ProtocolHeaderCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Amqp1;
@@ -12,7 +13,7 @@ public sealed class Amqp1SessionLinkCases
     private const ulong Accepted = 0x24;
 
     internal static Task<CurlRunResult> RunAsync(Amqp1ReferenceContainer container, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "-m", "10", "amqp1://localhost/queue", .. arguments]);
+        UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "amqp1://localhost/queue", .. arguments]);
 
     /// <summary>The AMQP frames (type 0) among the bytes curl sent, each whole, with its eight-byte header.</summary>
     internal static List<byte[]> ClientAmqpFrames(byte[] clientBytes)
@@ -107,9 +108,9 @@ public sealed class Amqp1SessionLinkCases
 
     /// <summary>
     /// A link that grants the sender credit once attached, after first sending <paramref name="emptyFrames"/> empty
-    /// frames, and accepts each complete delivery after <paramref name="dispositionDelay"/>.
+    /// frames, and accepts each complete delivery once <paramref name="dispositionAfter"/> has ended.
     /// </summary>
-    internal sealed class AcceptingLink(int emptyFrames = 0, TimeSpan dispositionDelay = default) : IAmqp1ReferenceLinkBehaviour
+    internal sealed class AcceptingLink(int emptyFrames = 0, Task? dispositionAfter = null) : IAmqp1ReferenceLinkBehaviour
     {
         public async ValueTask AttachedAsync(Amqp1ReferenceSession session, Amqp1ReferenceFrame attach)
         {
@@ -125,7 +126,7 @@ public sealed class Amqp1SessionLinkCases
         {
             if (frame.Body is { Descriptor: Amqp1ReferenceDescriptors.Transfer } transfer && !true.Equals(transfer.Field(5)))
             {
-                await Task.Delay(dispositionDelay);
+                await (dispositionAfter ?? Task.CompletedTask);
                 await session.SendAsync(frame.Channel, new Amqp1ReferenceDescribed(Amqp1ReferenceDescriptors.Disposition,
                     new object?[] { true, transfer.Field(1), null, true, new Amqp1ReferenceDescribed(Accepted, Array.Empty<object?>()) }));
             }

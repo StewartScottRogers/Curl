@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.SignalR;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 using static Curl.Conformance.Extended.UnitTests.SignalR.SignalRRun;
 
@@ -102,8 +103,8 @@ public sealed class SignalRTransportCases
         SignalRReferenceHub hub = new([Version1()], HandshakeOnly);
         using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
-            InProcessCurl.RunAsync, [ReferenceRoute.Tls(Port, hub, certificate)], ["-sS", "-k", "-m", "30", "signalrs://localhost:5000/hub"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(
+            InProcessCurl.RunAsync, [ReferenceRoute.Tls(Port, hub, certificate)], ["-sS", "-k", "signalrs://localhost:5000/hub"]);
 
         Assert.AreEqual(0, result.ExitCode, Text(result.StandardError));
         Assert.HasCount(2, result.Exchanges);

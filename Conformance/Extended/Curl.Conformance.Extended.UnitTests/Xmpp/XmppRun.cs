@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Conformance.Extended.Xmpp;
 using Curl.Console;
 
@@ -30,17 +31,17 @@ internal static class XmppRun
 
     /// <summary>Runs curl with <paramref name="arguments" /> against <paramref name="server" /> over plain TCP on port 5222.</summary>
     /// <param name="server">The reference server.</param>
-    /// <param name="arguments">curl's arguments after <c>-sS -k -m 10</c>.</param>
+    /// <param name="arguments">curl's arguments after <c>-sS -k</c>.</param>
     /// <returns>The run's result.</returns>
     public static Task<CurlRunResult> RunAsync(XmppReferenceServer server, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(5222, server)], ["-sS", "-k", "-m", "10", .. arguments]);
+        UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(5222, server)], ["-sS", "-k", .. arguments]);
 
     /// <summary>Runs curl with <paramref name="arguments" /> against <paramref name="server" /> over TLS from the first byte on port 5223.</summary>
     /// <param name="server">The reference server.</param>
-    /// <param name="arguments">curl's arguments after <c>-sS -k -m 10</c>.</param>
+    /// <param name="arguments">curl's arguments after <c>-sS -k</c>.</param>
     /// <returns>The run's result.</returns>
     public static Task<CurlRunResult> RunTlsAsync(XmppReferenceServer server, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tls(5223, server, Certificate.Value)], ["-sS", "-k", "-m", "10", .. arguments]);
+        UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tls(5223, server, Certificate.Value)], ["-sS", "-k", .. arguments]);
 
     /// <summary>Gets everything curl sent on its only connection, as UTF-8 text (ciphertext after STARTTLS).</summary>
     /// <param name="result">The run's result.</param>

@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Amqp0;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Amqp0;
@@ -17,7 +18,7 @@ public sealed class Amqp0ConnectionTests
     private static readonly KnownFailures Known = KnownFailures.Load(Path.Combine(AppContext.BaseDirectory, "KnownFailures.txt"));
 
     private static async Task<CurlRunResult> RunAsync(Amqp0ReferenceBroker broker, params string[] arguments) =>
-        await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(AmqpPort, broker)], ["-sS", "-m", "10", .. arguments]);
+        await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(AmqpPort, broker)], ["-sS", .. arguments]);
 
     private static Amqp0ReferenceBroker Broker(Amqp0MethodTable table) => new(new Amqp0BrokerSettings(), table);
 
@@ -237,7 +238,7 @@ public sealed class Amqp0ConnectionTests
         using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
         Amqp0ReferenceBroker broker = new();
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tls(5671, broker, certificate)], ["-sS", "-k", "-m", "10", "amqps://localhost/vh/q", "-d", "hi"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tls(5671, broker, certificate)], ["-sS", "-k", "amqps://localhost/vh/q", "-d", "hi"]);
 
         AssertExit(result, 0, string.Empty);
         Assert.AreEqual(ReferenceTransport.Tls, result.Exchanges.Single().Transport);

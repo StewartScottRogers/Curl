@@ -28,7 +28,7 @@ public sealed class ExtendedConformanceHarnessTests
     [TestMethod]
     public async Task RunAsync_RedisPingOverTcp_ReportsExitCodeOutputAndWireBytes()
     {
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [RedisPong(RedisPort)], ["-s", "-m", "10", "redis://localhost/PING"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [RedisPong(RedisPort)], ["-s", "redis://localhost/PING"]);
 
         Assert.AreEqual(0, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
         Assert.AreEqual("PONG\n", Encoding.Latin1.GetString(result.StandardOutput));
@@ -46,7 +46,7 @@ public sealed class ExtendedConformanceHarnessTests
         byte[] data = [0, 3, 0, 1, .. "hello"u8];
         ReferenceRoute route = ReferenceRoute.Udp(6969, new ScriptedDatagramServer(data));
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [route], ["-s", "tftp://localhost:6969/file"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [route], ["-s", "tftp://localhost:6969/file"]);
 
         Assert.AreEqual(0, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
         Assert.AreEqual("hello", Encoding.Latin1.GetString(result.StandardOutput));
@@ -72,7 +72,7 @@ public sealed class ExtendedConformanceHarnessTests
     [TestMethod]
     public async Task RunAsync_PortNoRouteAnswers_FailsToConnect()
     {
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [RedisPong(RedisPort)], ["-s", "redis://localhost:6380/PING"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [RedisPong(RedisPort)], ["-s", "redis://localhost:6380/PING"]);
 
         Assert.AreEqual(7, result.ExitCode);
         Assert.AreEqual(0, result.Exchanges.Count);
@@ -81,7 +81,7 @@ public sealed class ExtendedConformanceHarnessTests
     [TestMethod]
     public async Task RunAsync_HostUnderInvalid_FailsToResolve()
     {
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [RedisPong(RedisPort)], ["-sS", "redis://cache.invalid/PING"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [RedisPong(RedisPort)], ["-sS", "redis://cache.invalid/PING"]);
 
         Assert.AreEqual(6, result.ExitCode);
         Assert.AreEqual("curl: (6) Could not resolve host: cache.invalid" + Environment.NewLine, Encoding.UTF8.GetString(result.StandardError));
@@ -91,7 +91,7 @@ public sealed class ExtendedConformanceHarnessTests
     [TestMethod]
     public async Task RunAsync_HostWithInvalidOnlyAsAnInnerLabel_ResolvesToTheReferenceServers()
     {
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [RedisPong(RedisPort)], ["-s", "redis://invalid.example/PING"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [RedisPong(RedisPort)], ["-s", "redis://invalid.example/PING"]);
 
         Assert.AreEqual(0, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
         Assert.AreEqual("PONG\n", Encoding.Latin1.GetString(result.StandardOutput));
@@ -103,7 +103,7 @@ public sealed class ExtendedConformanceHarnessTests
         using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
         ReferenceRoute route = ReferenceRoute.Tls(RedisPort, RedisScript(), certificate);
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [route], ["-s", "-k", "-m", "10", "rediss://localhost/PING"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [route], ["-s", "-k", "rediss://localhost/PING"]);
 
         Assert.AreEqual(0, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
         Assert.AreEqual("PONG\n", Encoding.Latin1.GetString(result.StandardOutput));
@@ -122,7 +122,7 @@ public sealed class ExtendedConformanceHarnessTests
         ReferenceRoute route = ReferenceRoute.Tls(RedisPort, RedisScript(), certificate);
 
         AuthenticationException failure = await Assert.ThrowsExactlyAsync<AuthenticationException>(
-            async () => await ExtendedConformanceHarness.RunAsync(Curl, [route], ["-s", "-m", "10", "redis://localhost/PING"]));
+            async () => await UnmovingClockRun.RunAsync(Curl, [route], ["-s", "redis://localhost/PING"]));
 
         StringAssert.Contains(failure.StackTrace, nameof(TlsServerStream.AcceptAsync));
     }
@@ -149,9 +149,10 @@ public sealed class ExtendedConformanceHarnessTests
     [TestMethod]
     public async Task RunAsync_CurlClosesBeforeTheTerminator_EndsTheScript()
     {
-        ReferenceRoute route = ReferenceRoute.Tcp(RedisPort, new ScriptedReferenceServer(ScriptStep.ReceiveUntil("never"), ScriptStep.Send("unsent")));
+        FirstByteReportingServer server = new(new ScriptedReferenceServer(ScriptStep.ReceiveUntil("never"), ScriptStep.Send("unsent")));
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [route], ["-s", "-m", "1", "redis://localhost/PING"]);
+        CurlRunResult result = await TimerJumpingRun.RunAsync(
+            Curl, ReferenceRoute.Tcp(RedisPort, server), ["-s", "-m", "1", "redis://localhost/PING"], () => server.HasFirstByte);
 
         Assert.AreNotEqual(0, result.ExitCode);
         Assert.AreEqual(0, result.Exchanges.Single().ServerBytes.Length);

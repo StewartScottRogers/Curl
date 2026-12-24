@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.GoogleCloudStorage;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.GoogleCloudStorage;
@@ -19,7 +20,7 @@ public sealed class GcsXmlApiObjectCases
     private static readonly KnownFailures Known = KnownFailures.Load(Path.Combine(AppContext.BaseDirectory, "KnownFailures.txt"));
 
     internal static Task<CurlRunResult> RunAgainstCloudStorageAsync(GcsReferenceServer server, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tls(443, server, Certificate)], ["-sS", "-k", .. arguments]);
+        UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tls(443, server, Certificate)], ["-sS", "-k", .. arguments]);
 
     internal static string Text(byte[] bytes) => Encoding.Latin1.GetString(bytes);
 
@@ -138,7 +139,7 @@ public sealed class GcsXmlApiObjectCases
             GcsReferenceServer server = new(new GcsAnonymousReferenceAuthorizer());
             server.PutObject("local", "a.txt", "emulated"u8.ToArray());
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 Curl, [ReferenceRoute.Tcp(9023, server)], ["-sS", "gs://local/a.txt"], new Dictionary<string, string> { ["STORAGE_EMULATOR_HOST"] = "http://localhost:9023" });
 
             Assert.AreEqual(0, result.ExitCode, Text(result.StandardError));
