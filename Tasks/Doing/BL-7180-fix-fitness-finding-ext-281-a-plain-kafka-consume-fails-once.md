@@ -45,6 +45,14 @@ The finding, verbatim:
 
 ## Notes
 
+Commit "fix(kafka): BL-7180 ..." (a9433588ad), ADR-1885. Cause: ADR-1076 started a consume with no `?offset=` at 0, which
+no longer exists once records are deleted. It now asks ListOffsets v1 for the earliest offset when that first Fetch is
+out of range.
+
+Checked 2026-12-23 against a local `apache/kafka:4.4.0` container, records deleted to offset 2: the built curl prints
+`r3` and exits 0 on Windows (`dotnet run`) and on Linux (self-contained non-AOT linux-x64 publish in a container);
+`?offset=0` still exits 8 (Windows). The solution-wide build and test box is left for CI.
+
 ## Log
 
 - 2026-12-23: Created.
