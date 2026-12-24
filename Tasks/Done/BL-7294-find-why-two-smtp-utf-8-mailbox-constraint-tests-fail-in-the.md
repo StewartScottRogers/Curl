@@ -43,6 +43,9 @@ answer from the platform's chain, and it pins error 47 on Curl's own comparison,
 
 Networking unit tests: 7,202 passed and none failed in that container, 7,239 passed and none failed on Windows.
 
+The seven tests another lane saw fail on Linux: on commit a9b7f1a70a, with `LANG=C.UTF-8`, all Networking unit tests pass in the container (7,378
+passed, none failed), these seven among them. Without a locale the two rows of this task pass, and the five Unicode host name tests fail (BL-7350).
+
 ## Log
 
 - 2026-12-23: Created.
