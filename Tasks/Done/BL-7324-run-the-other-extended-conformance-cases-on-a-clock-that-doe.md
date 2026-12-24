@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Extended/Curl.Conformance.Extended.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7324 — Run the other extended conformance cases on a clock that does not move
 
@@ -53,3 +53,4 @@ Only read: other cases still pass `-m 10` or the like on the real clock, among t
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 61599ecc a7cbe69d 243a5607 32da7c5a 08b61737.
+- 2026-12-24: Doing -> Done. CI run 51624847083 passed

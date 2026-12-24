@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/ClientHelloProfile.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicClientSettings.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7322 — Offer X25519MLKEM768 in the LibreSSL HTTP/3 ClientHello as curl 8.24.0 does
 
@@ -62,3 +62,4 @@ Initials; the built Curl was run against the same reader afterwards and sent the
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: ba4650f5 fa591c59 2c4cd4b5 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51624847083 passed
