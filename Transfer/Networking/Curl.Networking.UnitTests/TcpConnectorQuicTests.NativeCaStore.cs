@@ -22,7 +22,8 @@ public sealed partial class TcpConnectorQuicTests
     public async Task ConnectMultiplexedAsync_WithCaNativeOnTheWindowsBuild_TrustsTheRootsGivenAndNamesTheWindowsStores(string trust, bool accepted)
     {
         using var pki = new OcspTestPki();
-        using var otherPki = new OcspTestPki();
+        // Two roots of one name in the two places are another case, which curl refuses (SameNamedRootsTests).
+        using var otherPki = new OcspTestPki("CN=Other Test CA");
         var file = trust.StartsWith("--cacert", StringComparison.Ordinal)
             ? WriteFile($"native-ca-{Guid.NewGuid():N}.pem", (trust == "--cacert" ? pki : otherPki).Ca.ExportCertificatePem())
             : null;
