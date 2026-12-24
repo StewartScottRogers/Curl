@@ -31,3 +31,4 @@ Measured by session lane 3 on 2026-12-23 beside BL-7144 (ADR-1868) with curl 8.2
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5b37f76c b7576e6a c271975f.
