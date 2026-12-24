@@ -37,3 +37,4 @@ Read in the code: `QuicConnection.ReceiveOrTimeOutAsync` cancels the pending `ch
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: cd83b398 817ffd2a 8a709575 342a5f31 24bacccb c271975f.
