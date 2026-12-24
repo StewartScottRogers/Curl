@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-01
+- **Amended by:** ADR-1865 (`id-RSASSA-PSS` keys, whose parameters are read)
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-1066.
 

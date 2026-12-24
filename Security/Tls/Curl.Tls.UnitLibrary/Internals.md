@@ -136,7 +136,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   sending the ChangeCipherSpec and its read state after the server's is accepted. Key
   exchanges: ECDHE (X25519, P-256/384/521, and x448 and brainpoolP256r1/384r1/512r1 when
   offered, ADR-0219), DHE with the server's group (1024 bits at
-  least, authenticated by RSA or DSA), RSA and anonymous; `Tls12CipherSuite` holds the 104
+  least, authenticated by RSA or DSA), RSA and anonymous; the ECDHE and DHE suites RSA authenticates
+  also take an `id-RSASSA-PSS` server certificate, which the RSA key exchange refuses (ADR-1865); `Tls12CipherSuite` holds the 104
   suites the record layer can protect (`Tls12KeyExchange`, `Tls12Authentication`, bulk
   cipher, MAC, PRF). Covers the ServerKeyExchange signature (TLS 1.2 schemes, and TLS
   1.0/1.1's MD5+SHA-1 RSA and SHA-1 ECDSA and DSA; DSA is checked with
@@ -236,7 +237,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   DigestInfo block checked with the public operation as TLS 1.0's MD5+SHA-1 block is -
   and the RSA pre-master secret encryption), `TlsSigningKey` with `RsaTlsSigningKey`, `EcdsaTlsSigningKey`,
   `Ed25519TlsSigningKey`, `Ed448TlsSigningKey` and `MlDsaTlsSigningKey` (the last two over
-  `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064).
+  `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064). `RsaTlsSigningKey`'s `onlyHash` holds an
+  `id-RSASSA-PSS` key to the one hash its parameters name (ADR-1865).
 - Tests: `Tls13TestServer` and `Tls12TestServer` in `Curl.Tls.UnitTests` are in-memory
   servers built from these codecs; `Tls12TestServer` resumes from a shared
   `Tls12TestSessionCache` and signs TLS 1.0/1.1 RSA with `BigInteger` (test code only).
