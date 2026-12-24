@@ -41,3 +41,4 @@ thread pool, so the likely cause is that no pool thread came free. Between the f
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 0b722b8f 10ab5924.
