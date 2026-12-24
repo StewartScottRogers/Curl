@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.RefusedNextGroup.cs, Hosts/Curl/Curl.Console.UnitTests/NextGroupMethodConflictTests.cs]
+touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.RefusedNextGroup.cs, Hosts/Curl/Curl.Console.UnitTests/NextGroupMethodConflictTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.UrlGlobbing.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerParallelTests.cs]
 requirement: none
 created: 2026-12-24
 completed:
@@ -24,10 +24,14 @@ Only the two-URL, `--parallel-max 1` case was measured. Code: `CurlCommandRunner
 
 ## Acceptance criteria
 
-- [ ] With the arguments in the Goal, Curl makes the requests and writes the stdout, stderr and exit code curl 8.24.0 does.
-- [ ] A focused unit test in `Curl.Console.UnitTests` pins it.
+- [x] With the arguments in the Goal, Curl makes the requests and writes the stdout, stderr and exit code curl 8.24.0 does.
+- [x] A focused unit test in `Curl.Console.UnitTests` pins it.
 
 ## Notes
+
+- Cause: past --parallel-max every earlier transfer was performed. Curl now performs all but the last --parallel-max and aborts those with exit 42, the run exiting 2 (ADR-1930). A group refused for having no URL takes the same path, measured the same.
+- Measured: %{num_connects} of an aborted transfer is 1 in most curl runs and 0 in some, and curl sometimes sends an aborted transfer's request; Curl prints 1 and sends none.
+- Updated CurlCommandRunnerParallelTests, whose test pinned the old behaviour. Commit: the fix(console) BL-7328 commit. Console 4012 and Conformance 4713 passed; Curl.Console 100/100, 0 failing members; built curl compared with curl 8.24.0.
 
 ## Log
 

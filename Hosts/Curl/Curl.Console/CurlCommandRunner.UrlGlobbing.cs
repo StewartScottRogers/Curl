@@ -227,7 +227,8 @@ internal sealed partial class CurlCommandRunner
     {
         foreach (UrlGlobMatch? uploadMatch in uploadFiles)
         {
-            foreach (UrlGlobMatch match in glob.Expand())
+            // Ahead of a refused later group only so many transfers start (BL-7328).
+            foreach (UrlGlobMatch match in glob.Expand().TakeWhile(_ => transfersLeftBeforeRefusal-- > 0))
             {
                 if (!UrlTransfer.TryCreate(options, index, firstUrlNumberTransferred + index, transferPerformer.TakeTransferId(), match, uploadMatch, runsOnWindows, out UrlTransfer? transfer, out TransferResult? nameFailure))
                 {
