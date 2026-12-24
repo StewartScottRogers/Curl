@@ -30,3 +30,4 @@ Fitness finding EXT-259 (review of 2026-12-23T0615) asked for a help warning tha
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 345a8f2a aa16e487.
