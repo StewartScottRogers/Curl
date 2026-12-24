@@ -44,3 +44,4 @@ The proxy was measured over TLS 1.2 and TLS 1.3, the origin over TLS 1.2 only. O
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 072d764e 77af1190 9a7c6588 c271975f.
