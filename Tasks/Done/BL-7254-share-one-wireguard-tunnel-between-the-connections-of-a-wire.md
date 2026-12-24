@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WireGuard]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7254 — Share one WireGuard tunnel between the connections of a --wireguard run
 
@@ -63,3 +63,4 @@ The `--dane` run used a scratch build with one change, never committed: the loca
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: be558391 716fde98 444116a5 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51576185428 passed
