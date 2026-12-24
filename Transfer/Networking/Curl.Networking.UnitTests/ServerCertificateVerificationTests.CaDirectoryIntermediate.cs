@@ -55,10 +55,8 @@ public sealed class ServerCertificateVerificationCaDirectoryIntermediateTests
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, $"{OpenSslSubjectNameHash.Of(anchor.SubjectName)}.0"), anchor.ExportCertificatePem());
         var verification = new ServerCertificateVerification(new TlsClientOptions(CaCertificateDirectory: directory), false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = new X509Chain();
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        chain.ChainPolicy.ExtraStore.Add(anchor);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = new X509Chain { ChainPolicy = chainPolicy! };
         chain.Build(leaf);
         return verification.VerifyPeer(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors);
     }
