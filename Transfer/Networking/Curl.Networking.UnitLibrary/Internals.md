@@ -644,7 +644,9 @@ to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 5
 recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). An attempt that fails
 once the connect's limit has passed ends the connect with exit 28 (ADR-1761). A handshake that
 `--connect-timeout` ends writes ngtcp2's handshake expiry, the timeout line and `Failed to connect to`, and the expiry is the error; `-m` writes its
-timeout line alone (ADR-1851). With `--cacert` or `-k` the certificate is judged as the OpenSSL
+timeout line alone (ADR-1851). A limit spent before the first address is dialled gives its `Trying` line, the timeout line and
+`Failed to connect to` (BL-7279). Every failure but a timeout moves on to the next address, and `Failed to connect to` is written
+once, after the last (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
 under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
 `StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795).
