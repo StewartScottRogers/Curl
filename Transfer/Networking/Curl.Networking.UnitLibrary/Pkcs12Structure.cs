@@ -18,7 +18,7 @@ internal static class Pkcs12Structure
     /// <summary>The bag of an encrypted private key, an <c>EncryptedPrivateKeyInfo</c>.</summary>
     public const string ShroudedKeyBagOid = "1.2.840.113549.1.12.10.1.2";
 
-    private static readonly Asn1Tag ExplicitValue = new(TagClass.ContextSpecific, 0, isConstructed: true);
+    internal static readonly Asn1Tag ExplicitValue = new(TagClass.ContextSpecific, 0, isConstructed: true);
 
     /// <summary>Reads the file as far as its safes.</summary>
     /// <param name="contents">The PKCS#12 file.</param>

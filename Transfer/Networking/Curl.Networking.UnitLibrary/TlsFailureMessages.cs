@@ -1323,6 +1323,12 @@ internal static class TlsFailureMessages
         "could not parse PKCS12 file, check password, OpenSSL error error:1C800064:Provider routines::bad decrypt";
 
     /// <summary>
+    /// The OpenSSL build's message for exit 58 when a <c>--cert-type P12</c> file without a MAC is under a cipher without padding, which
+    /// the wrong passphrase decrypts to no ASN.1 (BL-7315, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12ContentsMalformed = $"could not parse PKCS12 file, check password, OpenSSL error {OpenSslWrongTag}";
+
+    /// <summary>
     /// The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 names no key length, one outside 20 to 64 bytes or a
     /// salt that is not given (BL-7306, measured with curl 8.24.0).
     /// </summary>

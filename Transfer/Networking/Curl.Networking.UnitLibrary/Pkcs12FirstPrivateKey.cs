@@ -38,8 +38,13 @@ internal static class Pkcs12FirstPrivateKey
         }
     }
 
-    // The octets of plain data, or of encrypted data once decrypted.
-    private static byte[] ReadSafeContents(AsnReader contentInfo, string passphrase)
+    /// <summary>Reads the octets of a safe of plain data, or of encrypted data once decrypted.</summary>
+    /// <param name="contentInfo">A reader of what the safe's <c>ContentInfo</c> holds.</param>
+    /// <param name="passphrase">The passphrase, empty for none.</param>
+    /// <returns>The safe's <c>SafeContents</c>.</returns>
+    /// <exception cref="AsnContentException">The safe is malformed.</exception>
+    /// <exception cref="CryptographicException">The safe is of another type, encrypted by an unsupported scheme, or not opened by the passphrase.</exception>
+    public static byte[] ReadSafeContents(AsnReader contentInfo, string passphrase)
     {
         var (contentType, content) = Pkcs12Structure.ReadTypedValue(contentInfo);
         return contentType switch
