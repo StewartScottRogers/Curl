@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseExchange.cs]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseExchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ExchangeSetup.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.HeaderWriting.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadReader.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferMessages.cs, Hosts/Curl/Curl.Console/OutputFileOpenFailureTransferEvents.cs, Hosts/Curl/Curl.Console/DumpHeaderOutputStream.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -27,11 +27,23 @@ Exit code and the `curl: (23)` line are the same. Read only, not measured: the h
 
 ## Acceptance criteria
 
-- [ ] The command above gives curl 8.24.0's `-v` lines, in its order.
-- [ ] A focused unit test pins it; the `-D` and `Content-Disposition` cases are measured and pinned too.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The command above gives curl 8.24.0's `-v` lines, in its order.
+- [x] A focused unit test pins it; the `-D` and `Content-Disposition` cases are measured and pinned too.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Committed as `fix(http): BL-7229`. The handler wrote the whole head after the reader had reported it all. With a
+  header output, the reader now holds the final head's headers and releases each just before writing it
+  (`WriteHeadReportingEachHeaderFirstAsync`), so a failed write ends the `-v` head at that line.
+- A header write failure is `client returned ERROR on write of N bytes` (`-v` and `curl: (23)`); an output that says
+  how many bytes it took keeps libcurl's `Failure writing output to destination`. `-D` output rethrows a plain
+  `IOException` so it takes the first wording.
+- Checked 2026-12-23 with this build against curl 8.24.0 and a loopback server: the task's `-L -O -J -C 2` command
+  gives curl's lines; `-J` with a taken `Content-Disposition` name gives them too, except curl wraps the warning line
+  (filed separately); `-v -D -` to a closed pipe gives them. A `-D` file on a full disk was not measured on Windows.
+- Not changed: a failure on an interim (1xx) head line still shows the lines reported while it was read.
+- Curl.Console.UnitTests 3965 passed, Http 3437 passed, Curl.Conformance.UnitTests 4712 passed; gates 0 failing members.
 
 ## Log
 

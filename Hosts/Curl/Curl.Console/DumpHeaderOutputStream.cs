@@ -8,7 +8,7 @@ namespace Curl.Console;
 /// to <paramref name="destination" /> and flushed at once, as curl 8.21.0's header callback
 /// flushes after each header, and a failed write or flush prints
 /// <c>curl: Failed writing headers to &lt;file&gt;</c> to <paramref name="failureReportOutput" />
-/// before its <see cref="IOException" /> is rethrown to the handler.
+/// before the failure is rethrown to the handler as a plain <see cref="IOException" />.
 /// </summary>
 /// <param name="destination">The <c>-D</c> destination: standard output or the named file.</param>
 /// <param name="headerFile">The <c>-D</c> value as given, which the failure line names.</param>
@@ -97,7 +97,9 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
         }
         catch (IOException exception)
         {
-            failure = ExceptionDispatchInfo.Capture(exception);
+            // A plain IOException, whatever the destination threw: to the handler curl's header callback failed,
+            // not a callback that took too few bytes (<c>client returned ERROR on write of N bytes</c>, BL-7229).
+            failure = ExceptionDispatchInfo.Capture(new IOException(exception.Message, exception));
         }
 
         if (failureReportOutput is not null)
