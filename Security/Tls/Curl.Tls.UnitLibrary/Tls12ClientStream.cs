@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Curl.Tls;
 
 /// <summary>
@@ -280,7 +282,7 @@ public sealed class Tls12ClientStream : Stream
         HandshakeMessage? helloRequest = null;
         while (true)
         {
-            HandshakeMessageReadResult read = HandshakeMessageReader.Read(postHandshakeBytes.ToArray());
+            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(postHandshakeBytes));
             if (read.Message is null)
             {
                 ThrowIfFailed(read);

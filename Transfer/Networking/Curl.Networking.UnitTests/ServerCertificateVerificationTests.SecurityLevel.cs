@@ -237,6 +237,33 @@ public sealed class ServerCertificateVerificationSecurityLevelTests
     public void Of_CipherStringUnderATls13Minimum_IsTheDefault() =>
         Assert.AreEqual(2, OpenSslSecurityLevel.Of(new TlsClientOptions(Ciphers: "DEFAULT@SECLEVEL=0", MinimumVersion: TlsVersion.Tls13)));
 
+    // The system's openssl.cnf at CipherString = DEFAULT:@SECLEVEL=3 (BL-7301, ADR-1879).
+    [TestMethod]
+    [DataRow(null, TlsVersion.SystemDefault, 3)]
+    [DataRow("DEFAULT", TlsVersion.SystemDefault, 3)]
+    [DataRow("DEFAULT:@SECLEVEL=2", TlsVersion.SystemDefault, 2)]
+    [DataRow("DEFAULT:@SECLEVEL=1", TlsVersion.Tls13, 3)]
+    public void Judge_UnderASystemPolicy_HoldsAChainToItsLevelUntilCiphersNamesAnother(string? ciphers, TlsVersion minimum, int level)
+    {
+        string directory = Directory.CreateTempSubdirectory("curl-system-level-").FullName;
+        var policy = OpenSslSystemPolicyTests.PolicyIn(directory, "CipherString = DEFAULT:@SECLEVEL=3");
+        Directory.Delete(directory, recursive: true);
+        var options = new TlsClientOptions(Ciphers: ciphers, MinimumVersion: minimum) { SystemPolicy = policy };
+        using var pki = new Pki();
+
+        var judged = Judge(pki, options);
+
+        Assert.AreEqual(level, OpenSslSecurityLevel.Of(options));
+        if (level == 3)
+        {
+            AssertRefused(judged, ServerKeyRefusal, 66);
+        }
+        else
+        {
+            AssertAccepted(judged);
+        }
+    }
+
     private static void AssertRefused((PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) judged, string message, long verifyResult)
     {
         Assert.AreEqual((CurlExitCode.PeerFailedVerification, message), judged.Failure);

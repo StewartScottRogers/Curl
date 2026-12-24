@@ -74,7 +74,7 @@ public sealed class QuicDialer
     /// <param name="localAddress">The local address <c>--interface</c> gives, or <see langword="null" /> for any.</param>
     /// <param name="localPort">The local port <c>--local-port</c> gives, or <c>0</c> for an ephemeral one.</param>
     public QuicDialer(TlsClientOptions options, TimeProvider timeProvider, IPAddress? localAddress = null, int localPort = 0)
-        : this(new UdpChannelOpener(localAddress, localPort), options, OperatingSystem.IsWindows(), timeProvider, SystemTlsRandomSource.Instance)
+        : this(new UdpChannelOpener(localAddress, localPort), options, timeProvider)
     {
     }
 
@@ -87,7 +87,7 @@ public sealed class QuicDialer
     /// <param name="options">The TLS settings: the ones that judge the server's certificate, <c>--cert</c> and the cipher options.</param>
     /// <param name="timeProvider">The clock the handshake, its timeouts and the timings run on.</param>
     public QuicDialer(IUdpChannelOpener channelOpener, TlsClientOptions options, TimeProvider timeProvider)
-        : this(channelOpener, options, OperatingSystem.IsWindows(), timeProvider, SystemTlsRandomSource.Instance)
+        : this(channelOpener, OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, SystemTlsRandomSource.Instance)
     {
     }
 
@@ -122,9 +122,12 @@ public sealed class QuicDialer
             TrustsOwnRootsBesideTheWindowsStores = TrustsOwnRootsBesideTheWindowsStores,
             IsOverQuic = true,
             DefaultCaCertificateDirectory = DefaultCaCertificateDirectoryOf(matchesSchannelBuild),
-            SecurityLevel = matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default,
+            SecurityLevel = SecurityLevel,
         };
     }
+
+    // The system's openssl.cnf sets one for every context, a QUIC one too (ADR-1879).
+    private int SecurityLevel => _matchesSchannelBuild ? 0 : OpenSslSecurityLevel.OfSystem(_options);
 
     /// <summary>Gets the hashed directory trusted beside <c>--cacert</c>, or <see langword="null" /> on the Windows build, which has none (ADR-1866).</summary>
     internal string? DefaultCaCertificateDirectory => _verification.DefaultCaCertificateDirectory;
@@ -491,17 +494,15 @@ public sealed class QuicDialer
             return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
-        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options, _matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default);
+        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options, SecurityLevel);
         if (certificateFailure is not null)
         {
             return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));
         }
 
-        var tls = profile with
+        var tls = groups! with
         {
             CipherSuites = suites ?? profile.CipherSuites,
-            SupportedGroups = groups!.SupportedGroups,
-            KeyShareGroups = groups.KeyShareGroups,
             ClientCertificate = HandBuiltTlsProvider.ToTlsClientCertificate(certificate),
         };
         return (AskingForTheStatus(tls), certificate, null);
@@ -528,9 +529,10 @@ public sealed class QuicDialer
     // --curves as the OpenSSL API both QUIC builds run on reads it (BL-6572, STD-385): the same
     // reading the TCP path gives it, over the groups and key shares the QUIC hello offers; without
     // --curves the hello's own stay. QUIC always offers TLS 1.3, so the TLS 1.3 failures apply.
+    // The lists of the system's openssl.cnf stand where no option does; --sigalgs reaches no QUIC handshake (ADR-1879).
     private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurves(Tls13ClientSettings profile)
     {
-        if (_options.Curves is null)
+        if (_options is { Curves: null, SystemPolicy: { Groups: null, SignatureAlgorithms: null } })
         {
             return (profile, null);
         }
@@ -544,7 +546,12 @@ public sealed class QuicDialer
         var (applied, failure) = CurvesAndSignatureAlgorithms.Apply(offered, _options with { SignatureAlgorithms = null, MaximumVersion = TlsVersion.Tls13 }, matchesSchannelBuild: false, securityLevel: 0);
         return applied is null
             ? (null, failure)
-            : (profile with { SupportedGroups = applied.SupportedGroups, KeyShareGroups = applied.KeyShareGroups }, null);
+            : (profile with
+            {
+                SupportedGroups = applied.SupportedGroups,
+                KeyShareGroups = applied.KeyShareGroups,
+                SignatureAlgorithms = _options.SystemPolicy.SignatureAlgorithms is null ? profile.SignatureAlgorithms : applied.SignatureAlgorithms,
+            }, null);
     }
 
     // QUIC carries TLS 1.3 only, so a --tls-max (or --tlsv1.0/1.1/1.2 ceiling) below it leaves no
@@ -556,7 +563,7 @@ public sealed class QuicDialer
     // HandBuiltTlsProvider's message.
     private (IReadOnlyList<ushort>? Suites, string? FailureMessage) SelectCipherSuites()
     {
-        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers);
+        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers, _options.SystemPolicy);
         if (suites is null)
         {
             return (null, failureMessage);
@@ -577,7 +584,7 @@ public sealed class QuicDialer
             var (chainPolicy, anchorsBesideSystemStore, revocationLists) = _verification.ReadTrustAnchors();
             return (
                 new HandBuiltCertificateVerifier(_verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost),
-                _matchesSchannelBuild ? clientCertificate : _verification.WithIssuer(clientCertificate, chainPolicy, anchorsBesideSystemStore, OpenSslSecurityLevel.Default),
+                _matchesSchannelBuild ? clientCertificate : _verification.WithIssuer(clientCertificate, chainPolicy, anchorsBesideSystemStore, SecurityLevel),
                 null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)

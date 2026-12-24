@@ -20,6 +20,12 @@ namespace Curl.Tls;
 /// </summary>
 public sealed class Tls13ClientHandshake : IDisposable
 {
+    /// <summary>
+    /// The most tickets <see cref="ReceivedTickets" /> and <see cref="ReceivedSessions" /> hold; a newer one takes the
+    /// oldest one's place, so a server that sends them without end does not fill memory (BL-7302).
+    /// </summary>
+    public const int MaximumTicketsKept = 16;
+
     private static readonly TlsExtensionType[] RetryRequestExtensions =
         [TlsExtensionType.KeyShare, TlsExtensionType.SupportedVersions, TlsExtensionType.Cookie];
 
@@ -153,11 +159,14 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// <summary>Gets <c>resumption_master_secret</c>, once the client's Finished has been sent.</summary>
     public byte[]? ResumptionMasterSecret { get; private set; }
 
-    /// <summary>Gets the NewSessionTicket messages received after the handshake, in order.</summary>
+    /// <summary>Gets the newest NewSessionTicket messages received after the handshake, at most <see cref="MaximumTicketsKept" />, in order.</summary>
     public IReadOnlyList<NewSessionTicket> ReceivedTickets => tickets;
 
+    /// <summary>Gets how many NewSessionTicket messages were received, those no longer kept included.</summary>
+    public long ReceivedTicketCount { get; private set; }
+
     /// <summary>
-    /// Gets a session record for each NewSessionTicket received, in order: the ticket, its
+    /// Gets a session record for each ticket in <see cref="ReceivedTickets" />, in order: the ticket, its
     /// resumption PSK (RFC 8446 section 4.6.1), its lifetime, age add and early data limit,
     /// the suite, group, host name, ALPN protocol and server certificate, and when it arrived
     /// by <see cref="Tls13ClientSettings.TimeProvider" />. Any of them resumes through
@@ -1122,11 +1131,22 @@ public sealed class Tls13ClientHandshake : IDisposable
             return maxEarlyDataSize.Alert;
         }
 
-        tickets.Add(decoded.Value);
-        TlsSessionRecord session = RecordSession(decoded.Value, maxEarlyDataSize.Value);
-        sessions.Add(session);
-        SessionReceived?.Invoke(session);
+        KeepTicket(decoded.Value, RecordSession(decoded.Value, maxEarlyDataSize.Value));
         return null;
+    }
+
+    private void KeepTicket(NewSessionTicket ticket, TlsSessionRecord session)
+    {
+        if (tickets.Count == MaximumTicketsKept)
+        {
+            tickets.RemoveAt(0);
+            sessions.RemoveAt(0);
+        }
+
+        tickets.Add(ticket);
+        sessions.Add(session);
+        ReceivedTicketCount++;
+        SessionReceived?.Invoke(session);
     }
 
     /// <summary>The session a NewSessionTicket stands for: its PSK is HKDF-Expand-Label(resumption_master_secret, "resumption", ticket_nonce) (RFC 8446 section 4.6.1).</summary>

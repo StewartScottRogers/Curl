@@ -6,8 +6,9 @@ namespace Curl.Tls;
 /// The TLS 1.3 record layer over a caller's byte stream (RFC 8446 section 5): it reads
 /// whole records off the transport, holds the read protection and one write protection
 /// per encryption level as the handshake installs them, writes plaintext and protected
-/// records, and rolls the application keys on KeyUpdate. Writes are serialised, so a
-/// KeyUpdate answered from a read cannot interleave with an application write.
+/// records, and rolls the application keys on KeyUpdate. Writes are serialised. A KeyUpdate the
+/// server asked for goes out with the next application data, as OpenSSL sends it, so a read never
+/// waits for a write the server is holding up (BL-7302).
 /// </summary>
 internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake handshake, Action<byte[]> postHandshakeFlightSent) : IDisposable
 {
@@ -15,6 +16,7 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     private readonly SemaphoreSlim writeLock = new(1, 1);
     private Tls13RecordProtection? reader;
     private byte[] readSecret = [];
+    private volatile bool owesKeyUpdate;
 
     /// <summary>Gets the level of the read protection in force: <see cref="TlsEncryptionLevel.Initial" /> while records arrive in plaintext.</summary>
     public TlsEncryptionLevel ReadLevel { get; private set; } = TlsEncryptionLevel.Initial;
@@ -100,6 +102,12 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (owesKeyUpdate && contentType == TlsContentType.ApplicationData)
+            {
+                owesKeyUpdate = false;
+                await SendKeyUpdateUnderLockAsync(false, cancellationToken).ConfigureAwait(false);
+            }
+
             byte[] records = level == TlsEncryptionLevel.Initial
                 ? PlaintextRecords(contentType, content.Span, plaintextRecordVersion)
                 : writers[level].Protect(contentType, content.Span);
@@ -134,6 +142,12 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         Install(new Tls13TrafficSecret(TlsEncryptionLevel.Application, TlsTrafficDirection.Read, handshake.CipherSuite!.KeySchedule.DeriveNextApplicationTrafficSecret(readSecret)));
 
     /// <summary>
+    /// Notes that the server asked for a KeyUpdate back. One goes out before the next application data
+    /// (RFC 8446 section 4.6.3), however often it was asked for until then.
+    /// </summary>
+    public void OweKeyUpdate() => owesKeyUpdate = true;
+
+    /// <summary>
     /// Sends a KeyUpdate under the current application write keys, then moves them to the
     /// next application traffic secret, with no other write in between.
     /// </summary>
@@ -141,14 +155,10 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     /// <param name="cancellationToken">Cancels the write.</param>
     public async Task SendKeyUpdateAsync(bool requestUpdate, CancellationToken cancellationToken)
     {
-        byte[] keyUpdate = new HandshakeMessage(HandshakeType.KeyUpdate, [requestUpdate ? (byte)1 : (byte)0]).Encode();
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await WriteAsync(writers[TlsEncryptionLevel.Application].Protect(TlsContentType.Handshake, keyUpdate), cancellationToken).ConfigureAwait(false);
-            byte[] next = handshake.AdvanceClientApplicationTrafficSecret();
-            writers[TlsEncryptionLevel.Application].Dispose();
-            Install(new Tls13TrafficSecret(TlsEncryptionLevel.Application, TlsTrafficDirection.Write, next));
+            await SendKeyUpdateUnderLockAsync(requestUpdate, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -220,6 +230,15 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         while (offset < content.Length);
 
         return [.. records];
+    }
+
+    private async Task SendKeyUpdateUnderLockAsync(bool requestUpdate, CancellationToken cancellationToken)
+    {
+        byte[] keyUpdate = new HandshakeMessage(HandshakeType.KeyUpdate, [requestUpdate ? (byte)1 : (byte)0]).Encode();
+        await WriteAsync(writers[TlsEncryptionLevel.Application].Protect(TlsContentType.Handshake, keyUpdate), cancellationToken).ConfigureAwait(false);
+        byte[] next = handshake.AdvanceClientApplicationTrafficSecret();
+        writers[TlsEncryptionLevel.Application].Dispose();
+        Install(new Tls13TrafficSecret(TlsEncryptionLevel.Application, TlsTrafficDirection.Write, next));
     }
 
     private async Task WriteAsync(byte[] records, CancellationToken cancellationToken)

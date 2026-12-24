@@ -260,6 +260,9 @@ public sealed record TlsClientOptions(
     /// </summary>
     public bool UsesNativeCaStore { get; init; }
 
+    /// <summary>Gets what the system's <c>openssl.cnf</c> holds the OpenSSL build to where no option says otherwise (ADR-1879).</summary>
+    internal OpenSslSystemPolicy SystemPolicy { get; init; } = OpenSslSystemPolicy.None;
+
     /// <summary>
     /// Whether the chain must lead to roots of the handshake's own, a <see cref="CaCertificateFile" />
     /// or a <see cref="CaCertificateBlob" />, in place of the system store.

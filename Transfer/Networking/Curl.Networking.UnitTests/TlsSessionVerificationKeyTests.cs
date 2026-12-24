@@ -150,6 +150,18 @@ public sealed class TlsSessionVerificationKeyTests
         Assert.AreEqual(unreadable, TlsSessionVerificationKey.Of(options), "which adds nothing");
     }
 
+    // A session received before the administrator raised the level is not offered after it (BL-7301, ADR-1879).
+    [TestMethod]
+    public void Of_ASystemPolicy_DiffersFromNoneAndFromAnother()
+    {
+        string none = TlsSessionVerificationKey.Of(new TlsClientOptions());
+        string three = TlsSessionVerificationKey.Of(new TlsClientOptions { SystemPolicy = OpenSslSystemPolicyTests.PolicyIn(_directory, "CipherString = DEFAULT:@SECLEVEL=3") });
+        string four = TlsSessionVerificationKey.Of(new TlsClientOptions { SystemPolicy = OpenSslSystemPolicyTests.PolicyIn(_directory, "CipherString = DEFAULT:@SECLEVEL=4") });
+
+        Assert.AreNotEqual(none, three);
+        Assert.AreNotEqual(three, four);
+    }
+
     [TestMethod]
     public void Of_AnOptionsText_CannotReadAsAnotherOptionsPart()
     {

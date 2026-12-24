@@ -67,6 +67,7 @@ internal static class TlsSessionVerificationKey
             Text("CIPHER13", options.Tls13Ciphers),
             Text("CURVES", options.Curves),
             Text("SIGALGS", options.SignatureAlgorithms),
+            Text("OPENSSL-CONF", options.SystemPolicy.Text),
             TrustFile("CA", options.CaCertificateFile),
             Blob("CABLOB", options.CaCertificateBlob),
             Directories("CAPATH", options.CaCertificateDirectory),
