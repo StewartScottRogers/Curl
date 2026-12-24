@@ -45,3 +45,4 @@ handshake with every server, for an FTP data connection to resume, and has no li
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: e5897ac3 9130fe72 47f88e4b c271975f.
