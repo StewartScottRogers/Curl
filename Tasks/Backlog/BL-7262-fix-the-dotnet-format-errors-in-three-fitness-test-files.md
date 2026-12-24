@@ -1,0 +1,31 @@
+---
+id: BL-7262
+title: Fix the dotnet format errors in three fitness test files
+priority: Low
+assignee: Claude
+pipeline: direct
+depends-on: []
+touches: [Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitTests/FitnessExt164Tests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd387Tests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd417Tests.cs]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7262 — Fix the dotnet format errors in three fitness test files
+
+## Goal
+
+`dotnet format --verify-no-changes` is clean for the three test files.
+
+## Context
+
+Measured by lane 6 on 2026-12-23: `dotnet format --verify-no-changes` reports `IMPORTS` in `FitnessExt164Tests.cs(1,1)`, and `WHITESPACE` in `FitnessStd387Tests.cs(58,6)` and `FitnessStd417Tests.cs(43,21)`. Other files of those projects were not looked at beyond that run.
+
+## Acceptance criteria
+
+- [ ] `dotnet format <project> --verify-no-changes` reports none of the three files for the OciRegistry and Console unit test projects, and their tests still pass.
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.
