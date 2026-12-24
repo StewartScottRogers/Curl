@@ -184,12 +184,15 @@ public sealed partial class TcpConnectorQuicTests
         var options = new TlsClientOptions(Insecure: true, Tls13Ciphers: tls13Ciphers);
         Diagnostics.Arrange("tls13 ciphers", tls13Ciphers);
 
-        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: false), Target(events));
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: false, new FakeDnsResolver(IPAddress.Loopback, SecondAddress)), Target(events));
 
         Diagnostics.Assert("exit code", CurlExitCode.SslCipher, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCipher, result.ExitCode);
         // curl 8.23.0 (STD-428): the QUIC connection filter reports it, so only the verbose lines carry the OpenSSL wording.
         Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not use specified SSL cipher", result.ErrorMessage);
+        // curl 8.24.0 tries every address, though each is refused the same way (measured, BL-7283).
+        Assert.Contains("QUIC connect to 127.0.0.2 port 443 failed: Could not use specified SSL cipher", events.Info);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine));
         Assert.IsEmpty(opener.Opened);
         Assert.IsEmpty(events.TlsEvents);
     }

@@ -160,7 +160,8 @@ public sealed class QuicDialer
 
     /// <summary>
     /// Tries each address in turn until a QUIC handshake completes. A failure moves on to the
-    /// next address unless it is a timeout (exit 28 or 55); when every address fails, the last failure is the result.
+    /// next address, a refused TLS setting too, unless it is a timeout (exit 28 or 55); when every address fails, the last failure is the result, and
+    /// only it writes curl's closing <c>Failed to connect to</c> line.
     /// </summary>
     /// <param name="request">What to dial.</param>
     /// <param name="cancellationToken">Cancels the handshake.</param>
@@ -170,10 +171,12 @@ public sealed class QuicDialer
     {
         request = WithoutDefaultConnectTimeout(request);
         var lastFailure = default(MultiplexedConnectResult);
-        foreach (var address in request.Addresses)
+        for (var index = 0; index < request.Addresses.Count; index++)
         {
-            var (result, tryNextAddress) = await AttemptWithinTheConnectLimitAsync(request, new IPEndPoint(address, request.Port), tunnel: null, cancellationToken).ConfigureAwait(false);
-            if (!tryNextAddress)
+            var endPoint = new IPEndPoint(request.Addresses[index], request.Port);
+            var attempt = request with { HasNextAddress = index + 1 < request.Addresses.Count };
+            var (result, tryNextAddress) = await AttemptWithinTheConnectLimitAsync(attempt, endPoint, tunnel: null, cancellationToken).ConfigureAwait(false);
+            if (!tryNextAddress || result.ExitCode == CurlExitCode.OperationTimedOut)
             {
                 return result;
             }
@@ -278,7 +281,7 @@ public sealed class QuicDialer
         var (tls, loadedCertificate, preparationFailure) = PrepareTls(request, endPoint);
         using var clientCertificate = loadedCertificate;
         return tls is null
-            ? (preparationFailure!, false)
+            ? (preparationFailure!, true)
             : await ConnectAsync(request, endPoint, tls, handshakeTimeout, tunnel, cancellationToken).ConfigureAwait(false);
     }
 
@@ -447,8 +450,8 @@ public sealed class QuicDialer
     // A failed attempt's result, and whether the next address is tried: not once the connect has timed out.
     private (MultiplexedConnectResult Result, bool TryNextAddress) FailedAttempt(QuicDialRequest request, IPEndPoint endPoint, QuicHandshakeFailure failure)
     {
-        var result = Failed(request, endPoint, failure);
-        return (result, result.ExitCode != CurlExitCode.OperationTimedOut && LeavesTimeForTheNextAddress(failure));
+        var leavesTime = LeavesTimeForTheNextAddress(failure);
+        return (Failed(request with { HasNextAddress = request.HasNextAddress && leavesTime }, endPoint, failure), leavesTime);
     }
 
     // The failure for trust anchors or revocation lists that cannot be read; the socket opened is closed,
@@ -681,7 +684,7 @@ public sealed class QuicDialer
         };
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
         var message = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {WordsOf(exitCode)}";
-        request.Target.Events.ReportInfo(message);
+        ReportFailedToConnectAfterTheLastAddress(request, message);
         return MultiplexedConnectResult.Failed(exitCode, message);
     }
 
@@ -855,8 +858,17 @@ public sealed class QuicDialer
 
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
         var failedToConnect = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {words}";
-        events.ReportInfo(failedToConnect);
+        ReportFailedToConnectAfterTheLastAddress(request, failedToConnect);
         return MultiplexedConnectResult.Failed(failure.ExitCode, failure.EndsWithFailedToConnect ? failedToConnect : failure.Message);
+    }
+
+    // curl closes a connect with this line once, when no address is left to try (measured with 8.24.0, BL-7283).
+    private static void ReportFailedToConnectAfterTheLastAddress(QuicDialRequest request, string failedToConnect)
+    {
+        if (!request.HasNextAddress)
+        {
+            request.Target.Events.ReportInfo(failedToConnect);
+        }
     }
 
     // The attempt's own lines: its reason, where curl gives one, then "QUIC connect to" unless it was the handshake timeout.
