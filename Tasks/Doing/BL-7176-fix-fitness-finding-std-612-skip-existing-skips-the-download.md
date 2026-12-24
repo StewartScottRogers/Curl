@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.cs]
+touches: [Hosts/Curl/Curl.Console/PhysicalOutputPaths.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console.UnitTests/FitnessStd612Tests.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -37,12 +37,21 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] STD-612's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Session lane 5, commit `fix(console): BL-7176 let --skip-existing download over a dangling link`.
+- Cause: .NET's `File.Exists` finds a dangling link on Linux and macOS; curl's `stat` follows it. `PhysicalOutputPaths.Exists`
+  now follows links off Windows. `--create-dirs` still counts a dangling link as there. Windows is unchanged.
+- Expected behaviour is taken from the finding's evidence; curl was not re-measured. No ADR.
+- Tests: `FitnessStd612Tests` failed (3 tests) before the fix; 3949 Curl.Console and 4712 conformance tests pass on
+  Windows; 0 failing members. Its real-link test is excluded on Windows, so it has not run yet; CI runs it on Linux.
+- The first criterion is unticked: it needs the built binary on Linux, which lanes may not use (bin/ deny rule, not yet
+  decided by Stewart).
 
 ## Log
 

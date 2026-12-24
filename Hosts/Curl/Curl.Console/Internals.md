@@ -671,7 +671,8 @@ curl 8.23.0 does (ADR-1529). `--clobber` overwrites even a `-J` name. A resumed 
 either way (BL-492 Notes).
 
 Under `--skip-existing` a transfer whose `-o` or `-O` file (after `--output-dir` and
-`--create-dirs`) is already there, as a file or a directory (`IOutputPaths.Exists`), is not
+`--create-dirs`) is already there, as a file or a directory (`IOutputPaths.Exists`; off Windows a symbolic link is
+followed, so a dangling or looping one is not there, BL-7176), is not
 performed: no connection, no file opened, no progress meter, exit 0, and `-w` still runs with
 `%{http_code}` `000` and `%{filename_effective}` naming the file. Under `-v` or a `--trace`
 option, unless `-s`, standard error gets `Note: skips transfer, "<file>" exists locally`,
