@@ -532,4 +532,16 @@ public sealed class CompressionDictionaryTransferHookTests
             };
         }
     }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnUnknownCodingHoldingAControlCharacter_IsNamedEscaped()
+    {
+        await StoreDictionaryAsync([1, 2, 3]);
+        var context = Context(ResourceUrl, new HttpRequestOptions { Compressed = true });
+
+        var result = await Hook().ExecuteAsync(context, Origin(200, "plain", "Content-Encoding: x\u001b[2J").Invoke);
+
+        Assert.AreEqual(CurlExitCode.BadContentEncoding, result.ExitCode);
+        Assert.AreEqual("Failed to decode the x\\x1B[2J body: unrecognized content encoding type x\\x1B[2J", result.ErrorMessage);
+    }
 }

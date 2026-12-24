@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.WebSocketExtendedConnect.Wire;
 using Curl.Http2;
 using Curl.Http3;
@@ -53,7 +54,7 @@ internal static class Http3ExtendedConnectClient
         IReadOnlyList<HeaderField> response = await ReadFinalResponseAsync(stream, cancellationToken).ConfigureAwait(false);
         if (!ExtendedConnectResponse.IsAccepted(response))
         {
-            throw new Http3ExtendedConnectException($"The server refused the WebSocket: the extended CONNECT got :status {ExtendedConnectResponse.StatusOf(response) ?? "(none)"}, not 2xx (RFC 9220 section 3).");
+            throw new Http3ExtendedConnectException($"The server refused the WebSocket: the extended CONNECT got :status {ServerTextEscaping.EscapeControlCharacters(ExtendedConnectResponse.StatusOf(response) ?? "(none)")}, not 2xx (RFC 9220 section 3).");
         }
 
         string? subprotocol = response.FirstOrDefault(field => field.Name == "sec-websocket-protocol").Value;

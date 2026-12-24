@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Transfer;
 
@@ -70,7 +71,7 @@ internal sealed record HookRequest(string Role, CurlUrl Url, string Method, byte
         string? type = result.Report!.ContentType;
         if (!IsAccepted(type))
         {
-            throw ObliviousTransferException.Failing(CurlExitCode.WeirdServerReply, $"The Oblivious HTTP {Role} answered with Content-Type {type ?? "(none)"}, not {AcceptedType}");
+            throw ObliviousTransferException.Failing(CurlExitCode.WeirdServerReply, $"The Oblivious HTTP {Role} answered with Content-Type {ServerTextEscaping.EscapeControlCharacters(type ?? "(none)")}, not {AcceptedType}");
         }
     }
 

@@ -39,4 +39,12 @@ public sealed class GrpcWebStatusTests
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         StringAssert.Contains(result.ErrorMessage, "no grpc-status");
     }
+
+    [TestMethod]
+    public void Check_ControlCharactersInTheStatusAndMessage_AreEscaped()
+    {
+        TransferResult result = GrpcWebStatus.Check([new("grpc-status", "5\u007f"), new("grpc-message", "a%1B%5B2Jb%0D%0Ac")], Received);
+
+        Assert.AreEqual("--grpc-web: the call failed with grpc-status 5\\x7F: a\\x1B[2Jb\\x0D\\x0Ac", result.ErrorMessage);
+    }
 }

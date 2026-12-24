@@ -182,4 +182,15 @@ public sealed class WebSocketReplTransferHookTests
         Output = new MemoryStream(),
         CancellationToken = TestContext.CancellationToken,
     };
+
+    [TestMethod]
+    public async Task ExecuteAsync_RefusingStatusLineHoldingControlCharacters_IsQuotedEscaped()
+    {
+        ScriptedConnection connection = new((1, "HTTP/1.1 400 \u001b[2J\nx\r\n\r\n"u8.ToArray()));
+
+        TransferResult result = await Hook(new ScriptedLineReader(true))
+            .ExecuteAsync(Context("ws://server.example.com/chat"), Services(new RecordingConnector(ConnectResult.Connected(connection))), NeverSent);
+
+        Assert.AreEqual("Refused WebSocket upgrade: the server answered \"HTTP/1.1 400 \\x1B[2J\\x0Ax\", not 101 Switching Protocols", result.ErrorMessage);
+    }
 }

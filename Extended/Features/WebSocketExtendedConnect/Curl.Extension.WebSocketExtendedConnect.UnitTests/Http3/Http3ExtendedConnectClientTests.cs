@@ -66,6 +66,7 @@ public sealed class Http3ExtendedConnectClientTests
     [TestMethod]
     [DataRow("403", "403")]
     [DataRow(null, "(none)")]
+    [DataRow("4\u001b\n", "4\\x1B\\x0A")]
     public async Task OpenAsync_ResponseIsNot2xx_FailsNamingTheStatus(string? status, string named)
     {
         InMemoryMultiplexedConnection connection = new();

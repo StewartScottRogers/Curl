@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
@@ -43,7 +44,7 @@ internal sealed class CompressionDictionaryTransferHook(string directory) : ITra
         }
         catch (InvalidDataException exception)
         {
-            return TransferResult.Failure(CurlExitCode.BadContentEncoding, exception.Message, result.BytesTransferred) with { Report = result.Report };
+            return TransferResult.Failure(CurlExitCode.BadContentEncoding, ServerTextEscaping.EscapeControlCharacters(exception.Message), result.BytesTransferred) with { Report = result.Report };
         }
 
         await context.Output.WriteAsync(body, context.CancellationToken);

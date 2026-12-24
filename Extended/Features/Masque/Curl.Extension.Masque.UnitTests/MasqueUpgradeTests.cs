@@ -72,4 +72,12 @@ public sealed class MasqueUpgradeTests
         Assert.IsNull(exception.StatusCode);
         StringAssert.Contains(exception.Message, "malformed status line");
     }
+
+    [TestMethod]
+    public void CheckReply_MalformedStatusLineHoldingControlCharacters_QuotesItEscaped()
+    {
+        var exception = Assert.ThrowsExactly<MasqueException>(() => MasqueUpgrade.CheckReply("HTTP/2 \u001b[2J\n101", MasqueTunnelKind.ConnectUdp));
+
+        Assert.AreEqual("MASQUE proxy sent a malformed status line: HTTP/2 \\x1B[2J\\x0A101", exception.Message);
+    }
 }

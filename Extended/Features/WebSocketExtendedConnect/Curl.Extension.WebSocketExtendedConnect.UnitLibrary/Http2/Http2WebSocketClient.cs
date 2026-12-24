@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.WebSocketExtendedConnect.Wire;
 using Curl.Http2;
 using Curl.WebSocket;
@@ -57,7 +58,7 @@ internal static class Http2WebSocketClient
         if (!ExtendedConnectResponse.IsAccepted(response))
         {
             throw new Http2WebSocketException(
-                $"The server refused the WebSocket: the extended CONNECT was answered with :status {ExtendedConnectResponse.StatusOf(response) ?? "(none)"}, not 2xx (RFC 8441 section 5).");
+                $"The server refused the WebSocket: the extended CONNECT was answered with :status {ServerTextEscaping.EscapeControlCharacters(ExtendedConnectResponse.StatusOf(response) ?? "(none)")}, not 2xx (RFC 8441 section 5).");
         }
 
         return new Http2WebSocket(connection, streamId, randomSource);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Curl.Extension.Abstractions;
 
 namespace Curl.Extension.Masque.Wire;
 
@@ -77,7 +78,7 @@ internal static class MasqueUpgrade
         if (parts.Length < 2 || !parts[0].StartsWith("HTTP/1.", StringComparison.Ordinal) || parts[1].Length != 3
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var status))
         {
-            throw new MasqueException($"MASQUE proxy sent a malformed status line: {statusLine}");
+            throw new MasqueException($"MASQUE proxy sent a malformed status line: {ServerTextEscaping.EscapeControlCharacters(statusLine)}");
         }
 
         return status;
