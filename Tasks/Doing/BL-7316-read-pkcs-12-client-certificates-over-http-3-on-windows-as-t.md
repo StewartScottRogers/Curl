@@ -27,11 +27,17 @@ Measured by session lane 4 on 2026-12-24 beside BL-7305 (ADR-1893) with the offi
 
 ## Acceptance criteria
 
-- [ ] Both rows are measured with curl 8.24.0 on Windows and with Curl, over HTTP/3, and recorded in this task.
-- [ ] Unit tests pin curl's exit code for each row in the Windows build's HTTP/3 dial.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Both rows are measured with curl 8.24.0 on Windows and with Curl, over HTTP/3, and recorded in this task.
+- [x] Unit tests pin curl's exit code for each row in the Windows build's HTTP/3 dial.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Measured over HTTP/3 with the official curl 8.24.0 for Windows and with the built Curl. RSASSA-PSS, RSA and EC keys under RC2, RC4, DES, Blowfish, CAST5 and IDEA: curl exit 0, Curl exit 58 before and 0 now. A file without a MAC: curl exit 58, `mac absent`; Curl accepted it before and gives the same now. ADR-1932 has the whole table.
+- The built Curl gives curl's exit code and `-v` messages for all 209 files, with the right and with a wrong passphrase. The five RC2 files BL-7308 left are among them. IDEA is hand-built (`Idea`), pinned with published vectors.
+- Windows' own PKCS#12 import, which the base class library calls, ends the process for an encrypted key of 16 or 32 bytes that does not decrypt. HTTP/3 no longer gives it such a file. TCP still does: see the follow-up filed with this commit.
+- Not matched: the reason `-v` prints for a file altered by hand so that its MAC is right and its key does not decrypt. Both exit 58 (ADR-1932).
+- Windows: Cryptography 1638 passed, Networking 7450, Engine 3717, Console Tls and certificate tests 230. Linux: Cryptography 1634, Engine 3707, Networking 7408 with 5 failures. Those 5 convert Unicode host names and pass once the container is given `LANG=C.UTF-8`, so they come from the container. Every member changed is inside the gates.
 
 ## Log
 
