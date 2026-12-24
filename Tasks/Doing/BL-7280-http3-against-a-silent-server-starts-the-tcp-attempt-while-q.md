@@ -30,3 +30,4 @@ Measured by BL-7130 on Windows, 2026-12-23, `--http3 -sSv -k --connect-timeout 1
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 114465d1 c271975f.
