@@ -1241,6 +1241,15 @@ internal static class TlsFailureMessages
     public static string SchannelClientCertificatePasswordBad(string clientCertificateFile) =>
         $"schannel: Failed to import cert file {clientCertificateFile}, password is bad";
 
+    /// <summary>
+    /// curl 8.23.0's Schannel text for a PKCS#12 file that the passphrase opens and that gives no certificate with its private key, such as
+    /// one whose encrypted key is broken (measured 2026-12-24, ADR-1933). The number is <c>CRYPT_E_NOT_FOUND</c>.
+    /// </summary>
+    /// <param name="clientCertificateFile">The <c>--cert</c> file.</param>
+    /// <returns>The error text.</returns>
+    public static string SchannelClientCertificateNotInFile(string clientCertificateFile) =>
+        $"schannel: Failed to get certificate from file {clientCertificateFile}, last error is 0x80092004";
+
     /// <summary>OpenSSL's error string for a file that does not exist.</summary>
     public const string OpenSslNoSuchFile = "error:80000002:system library::No such file or directory";
 
