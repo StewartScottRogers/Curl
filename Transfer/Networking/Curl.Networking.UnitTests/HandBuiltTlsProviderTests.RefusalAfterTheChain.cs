@@ -24,15 +24,27 @@ public sealed partial class HandBuiltTlsProviderTests
             CaCertificateFile: insecure ? null : WriteFile("server.pem", s_serverCertificate.ExportCertificatePem())));
         var events = new RecordingTransferEvents();
 
-        var result = await HandshakeRefusedAfterTheClientsSecondFlightAsync(options, OpenSslBuild, events);
+        var (result, secondFlight) = await HandshakeRefusedAfterTheClientsSecondFlightAsync(options, OpenSslBuild, events);
 
         Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode, result.ErrorMessage);
         StringAssert.Contains(result.ErrorMessage, "alert handshake failure");
         CollectionAssert.AreEqual(new[] { (1L, false) }, events.VerifyResults);
+        CollectionAssert.AreEqual(new byte[] { 22, 20, 22 }, RecordTypesIn(secondFlight), "one write carries ClientKeyExchange, ChangeCipherSpec and Finished");
+    }
+
+    private static byte[] RecordTypesIn(ReadOnlySpan<byte> records)
+    {
+        var types = new List<byte>();
+        for (; !records.IsEmpty; records = records[(5 + BinaryPrimitives.ReadUInt16BigEndian(records[3..]))..])
+        {
+            types.Add(records[0]);
+        }
+
+        return [.. types];
     }
 
     // A TLS 1.2 server that sends its whole first flight, then answers the client's second with handshake_failure.
-    private static async Task<ConnectResult> HandshakeRefusedAfterTheClientsSecondFlightAsync(TlsClientOptions options, bool matchesSchannelBuild, ITransferEvents events)
+    private static async Task<(ConnectResult Result, byte[] SecondFlight)> HandshakeRefusedAfterTheClientsSecondFlightAsync(TlsClientOptions options, bool matchesSchannelBuild, ITransferEvents events)
     {
         var (client, clientSide) = InMemoryDuplexStream.CreatePair();
         var (serverSide, server) = InMemoryDuplexStream.CreatePair();
@@ -46,26 +58,25 @@ public sealed partial class HandBuiltTlsProviderTests
         var result = await Provider(options, matchesSchannelBuild)
             .AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, events, false, Http11, CancellationToken.None);
 
-        await refusal;
+        var secondFlight = await refusal;
         await stop.CancelAsync();
         await Assert.ThrowsAsync<OperationCanceledException>(() => serverHandshake);
         await Assert.ThrowsAsync<OperationCanceledException>(() => firstFlight);
-        return result;
+        return (result, secondFlight);
     }
 
-    private static async Task RefuseTheSecondFlightAsync(Stream clientSide, Stream serverSide)
+    // Forwards the ClientHello, then takes what the client's next single write carried and refuses it.
+    private static async Task<byte[]> RefuseTheSecondFlightAsync(Stream clientSide, Stream serverSide)
     {
-        await serverSide.WriteAsync(await ReadRecordAsync(clientSide));
-        _ = await ReadRecordAsync(clientSide);
+        await serverSide.WriteAsync(await ReadOneWriteAsync(clientSide));
+        var secondFlight = await ReadOneWriteAsync(clientSide);
         await clientSide.WriteAsync(HandshakeFailureAlert);
+        return secondFlight;
     }
 
-    private static async Task<byte[]> ReadRecordAsync(Stream stream)
+    private static async Task<byte[]> ReadOneWriteAsync(Stream stream)
     {
-        var header = new byte[5];
-        await stream.ReadExactlyAsync(header);
-        var body = new byte[BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3))];
-        await stream.ReadExactlyAsync(body);
-        return [.. header, .. body];
+        var buffer = new byte[32 * 1024];
+        return buffer[..await stream.ReadAsync(buffer)];
     }
 }

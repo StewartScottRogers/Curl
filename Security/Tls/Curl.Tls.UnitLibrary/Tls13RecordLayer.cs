@@ -185,9 +185,6 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         }
     }
 
-    /// <summary>Flushes the transport.</summary>
-    public Task FlushAsync(CancellationToken cancellationToken) => transport.FlushAsync(cancellationToken);
-
     /// <summary>Zeroes the keys; the transport stays open for its owner.</summary>
     public void Dispose()
     {

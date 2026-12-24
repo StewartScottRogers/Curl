@@ -1256,7 +1256,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         try
         {
-            var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext);
+            var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext) { HoldsWritesUntilFlushed = true };
             var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
             return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }

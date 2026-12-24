@@ -48,7 +48,7 @@ Not measured: transfers `SslStream` carries, `--no-sessionid`, `-Z`, and what th
   handshake and none after early data.
 - `--ssl-sessions`: a second run still resumes, and the file keeps its format; that curl build has no `--ssl-sessions`, so it was compared with Curl before
   the change. Lines an older Curl wrote (`IMPL-Curl/2`) stay in the file and are no longer offered.
-- `SslStream` transfers on Linux made a full handshake each time before and still do (BL-7290), in the same 28 cases without `-v`; only `--cert` twice, which runs on the hand-built client, now resumes. On Windows nothing was measured against a server; the
+- `SslStream` transfers on Linux made a full handshake each time before and still do (BL-7290), in the same 28 cases without `-v`; only `--cert` twice, which runs on the hand-built client, now resumes. BL-7274 then moved them to that client, so they resume too. On Windows nothing was measured against a server; the
   partition's answers are unit tested.
 - `-v` of a resumed connection lacks curl's certificate lines (BL-7292). HTTPS proxy sessions: BL-7289.
 - The new tests were seen to fail with the key's new parts taken out (11 failures) and with tickets not kept (18).

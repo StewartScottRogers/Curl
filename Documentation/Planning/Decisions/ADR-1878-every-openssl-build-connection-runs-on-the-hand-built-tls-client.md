@@ -34,6 +34,9 @@ ADR-0985 left this routing open until it could be measured on Linux. Measured no
 - The Schannel build is unchanged: `SslStream` unless a row of ADR-0140's table holds.
 - Renegotiation is protected as in curl, which leaves OpenSSL's defaults: only a server that proves the same connection through
   `renegotiation_info` may renegotiate (ADR-0154, ADR-1760).
+- The TLS 1.2 client sends each handshake flight in one write, as OpenSSL does. Sent message by message, a server that refused the first one
+  could reset the connection before its alert was read: `Recv failure: Connection reset by peer` came in 1 of 25 runs against Apache, and in none
+  of 110 afterwards.
 - When the server ends a handshake, the OpenSSL build's `%{ssl_verify_result}` is 1 even if the certificate had been judged, as in curl.
 
 ## Consequences
