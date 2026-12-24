@@ -357,7 +357,10 @@ public sealed class Tls13ResumptionHandshakeTests
         byte[] ticket = server.IssueTicket([]);
         Diagnostics.Arrange("ticket extensions", "none");
 
+        List<TlsSessionRecord> handedOver = [];
+        client.SessionReceived = handedOver.Add;
         client.Receive(TlsEncryptionLevel.Application, ticket);
+        CollectionAssert.AreEqual(client.ReceivedSessions.ToArray(), handedOver, "each session is handed over as it is received");
         uint maxEarlyDataSize = client.ReceivedSessions.Single().MaxEarlyDataSize;
         Diagnostics.Act("max early data size", maxEarlyDataSize);
 

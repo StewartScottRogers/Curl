@@ -163,6 +163,12 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// </summary>
     public IReadOnlyList<TlsSessionRecord> ReceivedSessions => sessions;
 
+    /// <summary>
+    /// Gets or sets what is handed the session record of each NewSessionTicket from now on, as it is received and once it is in
+    /// <see cref="ReceivedSessions" />. It runs on the thread that reads the connection.
+    /// </summary>
+    public Action<TlsSessionRecord>? SessionReceived { get; set; }
+
     /// <summary>Gets a value indicating whether the server accepted the offered ticket, once its ServerHello has arrived: no Certificate or CertificateVerify follows.</summary>
     public bool IsResumed { get; private set; }
 
@@ -1089,7 +1095,9 @@ public sealed class Tls13ClientHandshake : IDisposable
         }
 
         tickets.Add(decoded.Value);
-        sessions.Add(RecordSession(decoded.Value, maxEarlyDataSize.Value));
+        TlsSessionRecord session = RecordSession(decoded.Value, maxEarlyDataSize.Value);
+        sessions.Add(session);
+        SessionReceived?.Invoke(session);
         return null;
     }
 

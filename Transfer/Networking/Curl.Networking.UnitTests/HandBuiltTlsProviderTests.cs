@@ -37,6 +37,9 @@ public sealed partial class HandBuiltTlsProviderTests
 
     private static readonly IPEndPoint ServerEndPoint = new(IPAddress.Loopback, 443);
 
+    // The server the session tests' connections were opened for, as the connector tells the provider.
+    private static readonly TlsSessionPeer ServerPeer = new("https", CertificateHost, 443);
+
     private static readonly string[] Http11 = ["http/1.1"];
 
     private static X509Certificate2 s_serverCertificate = null!;
