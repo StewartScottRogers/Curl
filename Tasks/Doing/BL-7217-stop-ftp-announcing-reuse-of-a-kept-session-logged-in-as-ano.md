@@ -29,3 +29,4 @@ Found while fixing BL-7058 (mail). Read in the code, not measured: `FtpProtocolH
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 1f9ec9cc.
