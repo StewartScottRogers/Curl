@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7209 — Re-check the 11 fitness findings on command line, files and URLs fixed since preview.30
 
@@ -181,3 +181,4 @@ Measured 2026-12-23 by session lane 7: build of `work/dark-factory` at `a224a0fd
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: cb9eb4b3 70d3b3cb.
+- 2026-12-23: Doing -> Done. Re-check finished: 10 of 11 findings pass; the rest of STD-532 is BL-7268. No code changed, so no CI run is needed.

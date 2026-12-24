@@ -8,7 +8,7 @@ depends-on: [BL-7038]
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-23
 ---
 # BL-7212 — Re-check the 10 fitness findings on storage, cache and upload extensions fixed since preview.30
 
@@ -154,3 +154,4 @@ Measured 2026-12-23 by session lane 7: build of `work/dark-factory` at `f903cf37
 
 - 2026-12-23: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: cb9eb4b3 70d3b3cb.
+- 2026-12-23: Doing -> Done. Re-check finished: all 10 findings pass. No code changed, so no CI run is needed.
