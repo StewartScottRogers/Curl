@@ -32,3 +32,4 @@ Found in BL-7122 (ADR-1772, "Still left out"). `ManagedKey` checks RSA keys with
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 61f85d6a 197d7b3b c271975f efc6e1b7.
