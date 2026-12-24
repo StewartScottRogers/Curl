@@ -38,3 +38,4 @@ Not measured: either case over TCP.
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 8c2b1c04 e0d58a8b c271975f.
