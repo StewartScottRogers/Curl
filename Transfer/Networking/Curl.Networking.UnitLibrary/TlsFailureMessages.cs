@@ -430,6 +430,23 @@ internal static class TlsFailureMessages
         _ => null,
     };
 
+    /// <summary>
+    /// The OpenSSL build's exit 56 message for what the client itself refused after the handshake: a record, as
+    /// <see cref="OpenSslHandBuiltRecordReadFailure" /> words it, or a handshake message its header shows to be out of place
+    /// or too long (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7327).
+    /// </summary>
+    /// <param name="refusal">The alert the client sent, and why.</param>
+    /// <returns>The message curl prints, or <see langword="null" /> when it is unmeasured.</returns>
+    internal static string? OpenSslHandBuiltRefusalReadFailure(TlsAlertException refusal)
+    {
+        if (!refusal.IsMessageRefusedByHeader)
+        {
+            return OpenSslHandBuiltRecordReadFailure(refusal.Alert);
+        }
+
+        return OpenSslReadFailureOf(refusal.Alert == TlsAlertDescription.IllegalParameter ? OpenSslExcessiveMessageSize : OpenSslUnexpectedMessage);
+    }
+
     private static string OpenSslReadFailureOf(string reason) => $"OpenSSL SSL_read: OpenSSL/3.5.5: {reason}, errno 0";
 
     /// <summary>
@@ -552,7 +569,8 @@ internal static class TlsFailureMessages
     /// error string, a <c>protocol_version</c> alert the client sent is OpenSSL's
     /// <c>unsupported protocol</c>, a record naming a major version other than 3 (an HTTP reply on a TLS port) is
     /// <c>wrong version number</c>, an <c>unexpected_message</c> or <c>decode_error</c> alert the client sent is the local
-    /// reason OpenSSL gave for it (<c>unexpected message</c>, <c>length mismatch</c>), and any other alert is OpenSSL's
+    /// reason OpenSSL gave for it (<c>unexpected message</c>, <c>length mismatch</c>), as is one for a message or certificate of the wrong
+    /// length (<c>excessive message size</c>, <c>cert length mismatch</c>), and any other alert is OpenSSL's
     /// error string for it, reason code 1000 plus the alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL
     /// prints a reason it has no string for. A server's <c>certificate_expired</c> and <c>certificate_required</c> alerts
     /// have the lines <see cref="OpenSslSslConnectError" /> gives them.
@@ -633,8 +651,24 @@ internal static class TlsFailureMessages
             return OpenSslBadExtension;
         }
 
-        return OpenSslUnusableKeyError(failure) ?? OpenSslErrorOfAlert(failure);
+        return OpenSslUnusableKeyError(failure) ?? OpenSslRefusedMessageError(failure) ?? OpenSslErrorOfAlert(failure);
     }
+
+    // The error for a message refused by the length its header names, or for a certificate followed by other bytes
+    // (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7327).
+    private static string? OpenSslRefusedMessageError(TlsHandshakeFailure failure)
+    {
+        if (failure.CertificateLengthMismatched)
+        {
+            return OpenSslCertificateLengthMismatch;
+        }
+
+        return failure is { MessageRefusedByHeader: true, Alert: TlsAlertDescription.IllegalParameter } ? OpenSslExcessiveMessageSize : null;
+    }
+
+    private const string OpenSslExcessiveMessageSize = "error:0A000098:SSL routines::excessive message size";
+
+    private const string OpenSslCertificateLengthMismatch = "error:0A000087:SSL routines::cert length mismatch";
 
     // The error for a key the handshake could not go on with: the client certificate's issuer's, its own, or the server's DHE one.
     private static string? OpenSslUnusableKeyError(TlsHandshakeFailure failure)

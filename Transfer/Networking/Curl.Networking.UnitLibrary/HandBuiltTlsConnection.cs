@@ -148,7 +148,7 @@ internal sealed class HandBuiltTlsConnection(
 
             throw OpenSslAlertReadFailure(alert.Alert);
         }
-        catch (TlsAlertException alert) when (!alert.IsFromServer && AlertReadFailureMessage is null && TlsFailureMessages.OpenSslHandBuiltRecordReadFailure(alert.Alert) is { } recordFailure)
+        catch (TlsAlertException alert) when (!alert.IsFromServer && AlertReadFailureMessage is null && TlsFailureMessages.OpenSslHandBuiltRefusalReadFailure(alert) is { } recordFailure)
         {
             ReportAlertSentInOpenSslTrace(alert.Alert);
             TraceEvents?.ReportInfo(recordFailure);

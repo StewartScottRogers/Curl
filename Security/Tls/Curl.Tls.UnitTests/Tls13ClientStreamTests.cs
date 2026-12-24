@@ -431,8 +431,8 @@ public sealed class Tls13ClientStreamTests
         await AssertClientAnswersAsync(TlsAlertDescription.UnexpectedMessage, "KeyUpdate followed by more bytes [18 00 00 01 00 04 00]", server => server.SendAsync(TlsContentType.Handshake, [24, 0, 0, 1, 0, 4, 0]));
 
     [TestMethod]
-    public async Task KeyUpdateOfTwoBytesIsADecodeError() =>
-        await AssertClientAnswersAsync(TlsAlertDescription.DecodeError, "two-byte KeyUpdate [18 00 00 02 00 00]", server => server.SendAsync(TlsContentType.Handshake, [24, 0, 0, 2, 0, 0]));
+    public async Task KeyUpdateOfNoBytesIsADecodeError() =>
+        await AssertClientAnswersAsync(TlsAlertDescription.DecodeError, "empty KeyUpdate [18 00 00 00]", server => server.SendAsync(TlsContentType.Handshake, [24, 0, 0, 0]));
 
     [TestMethod]
     public async Task KeyUpdateWithAnUnknownRequestIsAnIllegalParameter() =>
