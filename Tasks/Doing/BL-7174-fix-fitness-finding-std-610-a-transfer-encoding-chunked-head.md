@@ -41,7 +41,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-610's acceptance check holds on the platforms it names.
+- [x] STD-610's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -56,16 +56,11 @@ The finding, verbatim:
   Debug curl.exe then sent the same request bytes, output and exit code in every case but `--ntlm`, which that curl build
   does not support. No ADR: measured behaviour.
 
-- Handoff 2026-12-23 (reboot): fix committed locally (`fix(http): BL-7174`) with BL-7253 filed; all 3425 HTTP tests,
-  gates (0 failing) and build passed before the last rebase. Not yet retested after rebasing (only dpop files changed
-  since the Http retest was queued, plus Http2/Http changes before it), so not pushed. Next: build and test
-  `Curl.Original.Protocol.Http.UnitTests`, rebase, dedupe, push. Then a Linux (WSL) end-to-end check of `-C` with
-  `-H "Transfer-Encoding: chunked"` before ticking the first criterion (`handoff/BL-7174-measure.ps1`; the linux-x64
-  publish must not be piped through `Select-Object -First`, which stops it early).
-- BL-7175 (next, not claimed): measured with curl 8.24.0 (`handoff/BL-7175-measure.ps1`): on a hidden file a failed
-  `-D` truncation is ignored and headers are appended; `--etag-save` succeeds, replacing the content. Fix in
-  `Curl.Console`: `-D` falls back to Append when Truncate fails; `SaveEtagToFileAsync` opens Append and SetLength(0).
-  `-o`, `--stderr`, `--trace`, `--libcurl`, `-w %output{}` already match. BL-7171 looks already fixed by BL-7153.
+- Linux (WSL, linux-x64 self-contained publish, 2026-12-23): `-C 3` with a 206 sends `Range: bytes=3-` and prints `
+  3456789`; a 200 exits 33; `--digest -X PUT` sends one PUT. Request bytes, output and exit code match the system
+  curl there (8.18.0; curl 8.24.0 was measured on Windows).
+- Committed as `fix(http): BL-7174`; retested after the rebase (3430 HTTP, 4712 conformance, 3935 console tests pass,
+  0 members outside the gates). BL-7253 was filed with it.
 
 ## Log
 
