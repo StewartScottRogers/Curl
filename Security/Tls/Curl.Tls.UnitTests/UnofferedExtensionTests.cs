@@ -43,6 +43,25 @@ public sealed class UnofferedExtensionTests
         AssertRefused(refused, Run(hasList, server));
     }
 
+    // Extensions the client offers, in messages RFC 8446 section 4.2 does not specify them for; the last is known but not offered.
+    [TestMethod]
+    [DataRow(TlsExtensionType.EcPointFormats, true, true, true)]
+    [DataRow(TlsExtensionType.EcPointFormats, true, false, true)]
+    [DataRow(TlsExtensionType.SupportedGroups, false, true, true)]
+    [DataRow(TlsExtensionType.SupportedGroups, false, false, true)]
+    [DataRow(TlsExtensionType.EarlyData, false, true, true)]
+    [DataRow(TlsExtensionType.EarlyData, false, false, false)]
+    public void WhereItIsNotSpecified_IsAnIllegalParameter(TlsExtensionType type, bool inEncryptedExtensions, bool hasList, bool misplaced)
+    {
+        TlsExtension[] sent = [new TlsExtension(type, [])];
+        Tls13TestServer server = new(TestServerCredential.Ed25519()) { AddedEncryptedExtensions = inEncryptedExtensions ? sent : [], LeafExtensions = inEncryptedExtensions ? [] : sent };
+
+        Tls13HandshakeOutput output = Run(hasList, server);
+
+        Assert.AreEqual(misplaced ? TlsAlertDescription.IllegalParameter : TlsAlertDescription.UnsupportedExtension, output.Failure!.Alert);
+        Assert.AreEqual(misplaced, output.Failure.ExtensionMisplaced);
+    }
+
     // An extension the client offered is read, whether the list names it or not.
     [TestMethod]
     public void AnOfferedExtensionNotRecognised_IsStillRead()

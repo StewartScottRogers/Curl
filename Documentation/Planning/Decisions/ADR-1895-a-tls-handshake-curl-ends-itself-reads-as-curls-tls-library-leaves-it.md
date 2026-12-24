@@ -33,6 +33,7 @@ The extensions each library knows were found by sending 67 types, in EncryptedEx
 | staples bytes that are no `OCSPResponse` | the same | 35, OpenSSL's ASN.1 error for them |
 | staples an empty response | the same | 35, `error:0A0000F0:SSL routines::bad packet` |
 | sends an extension OpenSSL does not know | accepted | accepted |
+| sends another it knows beside the certificate, asked for or not | 35, `error:0A00006E:SSL routines::bad extension` | the same |
 
 **TCP on Windows**: the Schannel build accepts every one of these, with and without `--cert-status`, and so did Curl.
 
@@ -44,14 +45,16 @@ Curl ended the HTTP/3 cases with exit 35 or 7 and words of its own.
   with none (`QuicHandshakeFailures`). The CONNECTION_CLOSE codes stay as they were.
 - `Tls13ClientSettings.RecognisedExtensions` names the extensions the matched library knows, and one outside it is passed over. That checks no
   less than curl does: the extension changes nothing. `RecognisedTlsExtensions` holds the two measured lists.
+- An extension the client knows, in EncryptedExtensions or beside a certificate where RFC 8446 section 4.2 does not specify it, is refused even
+  when it was offered: Curl took `extended_master_secret`, `ec_point_formats` and others there.
 - The hand-built client over TCP does the same in the OpenSSL build, and words an unasked or undecodable staple as OpenSSL does.
 - A server that chooses no ALPN protocol is still refused, now with exit 60: RFC 9001 section 8.1 requires it
   (`Documentation/Known-Upstream-Curl-Defects.md`).
 
 ## Consequences
 
-- **Not matched:** on Linux a plain TCP transfer uses `SslStream` (ADR-0140), which itself asks for a staple, so one curl did not ask for is
-  accepted there where curl gives 35. Only runs that use the hand-built client (`-v`, `--cert-status` and the others of ADR-0140) refuse it.
+- Every TCP connection off Windows refuses a staple it did not ask for, because each runs on the hand-built client (ADR-1878). `SslStream` on
+  Linux asks for one itself and could not have told.
 - An extension the client does not know in the ServerHello is refused, as OpenSSL 4.1.1 does; OpenSSL 3.6.5 and LibreSSL accept it.
 - Not measured: TLS 1.2 over TCP. The hand-built client in the Schannel build refuses an unknown extension as before.
 - A good response with bytes after it is still exit 91 (BL-7284).

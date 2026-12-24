@@ -55,6 +55,18 @@ public sealed partial class HandBuiltTlsProviderTests
         }
     }
 
+    [TestMethod]
+    [DataRow(TlsExtensionType.SupportedGroups)]
+    [DataRow(TlsExtensionType.ExtendedMasterSecret)]
+    [DataRow((TlsExtensionType)18)]
+    public async Task AuthenticateAsClientAsync_OnTheOpenSslBuildWithAKnownExtensionBesideTheCertificate_FailsWithExit35(TlsExtensionType type)
+    {
+        var result = await HandshakeWithLeafExtensionAsync(new TlsExtension(type, []), requiresStatus: false, insecure: false);
+
+        Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode);
+        Assert.AreEqual("TLS connect error: error:0A00006E:SSL routines::bad extension", result.ErrorMessage);
+    }
+
     // StatusRequestExtension.EncodeOcspResponse writes no empty response, which RFC 6066 section 8 forbids.
     private static TlsExtension EncodedStaple(byte[] response) => new(TlsExtensionType.StatusRequest, [1, 0, 0, (byte)response.Length, .. response]);
 
