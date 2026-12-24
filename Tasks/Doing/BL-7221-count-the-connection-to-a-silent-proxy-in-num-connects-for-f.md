@@ -30,3 +30,4 @@ Found by BL-7055, which did the same for mqtt. Measured 2026-12-23 on Windows, c
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 10f14a0d 9d90c317.
