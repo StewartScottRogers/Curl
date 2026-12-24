@@ -145,6 +145,37 @@ public sealed class ExtendedConnectTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_H3ServerStopsReadingWithNoErrorThenCloses_GivesTheMessageAndExit0()
+    {
+        TransferContext context = Context("wss://example.com/chat");
+
+        TransferResult result = await RunOverH3WithStopSendingAsync(context, (long)Http3ErrorCode.NoError, [.. TextHi, .. CloseNormal]);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("hi", System.Text.Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_H3ServerStopsReadingWithNoErrorInsideAMessage_FailsAsReceiveError()
+    {
+        TransferResult result = await RunOverH3WithStopSendingAsync(Context("wss://example.com/chat"), (long)Http3ErrorCode.NoError, [0x89, 0x00, 0x81, 0x02, (byte)'h']);
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+    }
+
+    private static async Task<TransferResult> RunOverH3WithStopSendingAsync(TransferContext context, long errorCode, byte[] frames)
+    {
+        InMemoryMultiplexedConnection connection = new();
+        connection.AddPeerStream(Http3ServerBytes.EnablingControlStream());
+        connection.RequestStream.Receive([.. Http3ServerBytes.Headers(new HeaderField(":status", "200")), .. Http3ServerBytes.Data(frames)]);
+        connection.RequestStream.EndReceiving();
+        connection.RequestStream.StopSendingWith = errorCode;
+        ScriptedConnector connector = new(multiplexed: MultiplexedConnectResult.Connected(connection, null));
+
+        return await Hook("h3").ExecuteAsync(context, Services(connector), Unreached);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_H3ServerWithoutEnableConnectProtocol_FailsWithHttp3Error()
     {
         InMemoryMultiplexedConnection connection = new();

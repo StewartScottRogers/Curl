@@ -42,9 +42,9 @@ internal sealed class Http3ExtendedConnectWebSocket : IAsyncDisposable
     /// <param name="isFinal">Whether the frame ends its message.</param>
     /// <param name="payload">The frame's payload, unmasked.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>A task that completes when the DATA frame is written.</returns>
+    /// <returns>A task that completes when the DATA frame is written, or the server has stopped reading with <c>H3_NO_ERROR</c>.</returns>
     internal ValueTask SendFrameAsync(WsOpcode opcode, bool isFinal, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
-        stream.SendDataAsync(WsFrameEncoder.Encode(opcode, isFinal, payload.Span, randomSource), endStream: false, cancellationToken);
+        UnlessTheServerStoppedReadingAsync(stream.SendDataAsync(WsFrameEncoder.Encode(opcode, isFinal, payload.Span, randomSource), endStream: false, cancellationToken));
 
     /// <summary>
     /// Reads the next DATA payload from the server and decodes the WebSocket frames in it, which may be parts of
@@ -75,8 +75,8 @@ internal sealed class Http3ExtendedConnectWebSocket : IAsyncDisposable
 
     /// <summary>Ends the stream with FIN, the orderly close of the underlying connection (RFC 9220 section 3).</summary>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>A task that completes when the FIN is written.</returns>
-    internal ValueTask CloseAsync(CancellationToken cancellationToken) => stream.EndRequestAsync(cancellationToken);
+    /// <returns>A task that completes when the FIN is written, or the server has stopped reading with <c>H3_NO_ERROR</c>.</returns>
+    internal ValueTask CloseAsync(CancellationToken cancellationToken) => UnlessTheServerStoppedReadingAsync(stream.EndRequestAsync(cancellationToken));
 
     /// <summary>Resets the stream with <c>H3_REQUEST_CANCELLED</c>, the abortive close (RFC 9220 section 3).</summary>
     internal void Abort() => stream.Stream.Abort((long)Http3ErrorCode.RequestCancelled);
@@ -84,6 +84,20 @@ internal sealed class Http3ExtendedConnectWebSocket : IAsyncDisposable
     /// <summary>Disposes the HTTP/3 session, its streams and the connection.</summary>
     /// <returns>A task that completes when the session is disposed.</returns>
     public ValueTask DisposeAsync() => session.DisposeAsync();
+
+    // STOP_SENDING with H3_NO_ERROR says the server needs no more of the request, which must not cost the response
+    // (RFC 9114 section 4.1): what was to be sent is dropped and the reading goes on, so only the response decides how
+    // the transfer ends. Any other error code fails the write.
+    private static async ValueTask UnlessTheServerStoppedReadingAsync(ValueTask write)
+    {
+        try
+        {
+            await write.ConfigureAwait(false);
+        }
+        catch (MultiplexedStreamResetException stop) when (stop.ApplicationErrorCode == (long)Http3ErrorCode.NoError)
+        {
+        }
+    }
 
     private async ValueTask<Http3FrameOrData> ReadAsync(CancellationToken cancellationToken)
     {
