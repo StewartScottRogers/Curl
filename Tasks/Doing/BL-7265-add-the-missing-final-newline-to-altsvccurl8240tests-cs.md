@@ -28,7 +28,6 @@ Measured on 2026-12-23: the command reported `FINALNEWLINE` at line 115 of that 
 
 - [x] The command above reports nothing for the file.
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
 
 ## Notes
 
