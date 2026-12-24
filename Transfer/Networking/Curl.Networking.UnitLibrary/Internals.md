@@ -75,7 +75,7 @@ EdDSA, the first check the decrypted block fails for RSA), alerted as `decrypt_e
 Per ADR-1804 (BL-7213) `ReadTrustAnchors` gives both builds a chain policy without downloads or revocation checks under `-k`:
 Windows would otherwise fetch the issuer a certificate names on the handshake's own thread, up to about 15 seconds past `-m`.
 Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's
-level 2 or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; HTTP/3 always runs at 2):
+level 2, what the system's `openssl.cnf` sets instead, or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; no option changes it over HTTP/3):
 `CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the
 server's key, ahead of every other fault, and reported under `-k` too), 67 (an issuer's key) or 68 (a signature below
 the trust anchor's), ahead of dates, names, name constraints and `--crlfile` lists but after an untrusted chain, a wrong purpose and a
@@ -177,7 +177,10 @@ it, and one of another type than the certificate's exit 58 (`ClientPrivateKeyAlg
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
 the hand-written OpenSSL-name table in OpenSSL's `ALL` order, `--ciphers` expanded as an OpenSSL
-cipher string by `OpenSslCipherString` (ADR-0817; the suites, groups and signature schemes below its `@SECLEVEL=` are not offered, `OfferedSecurityLevel`, ADR-1783; level 0 adds the SHA-1 schemes, ADR-1797), and a list left with no suite is exit 59. With neither option, Linux still sets a policy, of OpenSSL's
+cipher string by `OpenSslCipherString` (ADR-0817; the suites, groups and signature schemes below its `@SECLEVEL=` are not offered, `OfferedSecurityLevel`, ADR-1783; level 0 adds the SHA-1 schemes, ADR-1797), and a list left with no suite is exit 59.
+Per ADR-1879 (BL-7301) `OpenSslSystemPolicy` reads the `system_default` section of `OPENSSL_CONF` or the system's `openssl.cnf` through
+`OpenSslConfigurationFile`, once per process and in the OpenSSL build alone: its security level, suites, groups and signature algorithms
+(`TlsClientOptions.SystemPolicy`) hold wherever no option replaces them, and are part of the TLS session key. With neither option, Linux still sets a policy, of OpenSSL's
 default suites (`OffersOpenSslDefaultSuites`, ADR-1802), because .NET's own list there is shorter; macOS and Windows keep the platform's list. On
 Windows `CipherSuitesPolicy` cannot be constructed, so there the OpenSSL build (reached
 only from tests) reports exit 59 instead of throwing. The provider builds the policy through

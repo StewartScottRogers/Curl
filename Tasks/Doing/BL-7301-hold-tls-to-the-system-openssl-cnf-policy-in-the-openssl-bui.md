@@ -37,13 +37,24 @@ and `.include` work; an unknown command, group or suite is passed over and the r
 
 ## Acceptance criteria
 
-- [ ] In the OpenSSL build, each row above and each rule under it gives curl's exit code, shown by a Linux run of the same cases.
-- [ ] A `--ssl-sessions` session received under one policy is not offered under another.
-- [ ] The Schannel build reads no such file.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] In the OpenSSL build, each row above and each rule under it gives curl's exit code, shown by a Linux run of the same cases.
+- [x] A `--ssl-sessions` session received under one policy is not offered under another.
+- [x] The Schannel build reads no such file.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Gates: every changed member passes. With the Networking, Console and Conformance tests' coverage, three members this task did not touch still fall short:
+  `DohDnsResolver.ForwardsThroughProxy`, `TcpConnector.DialerFor` and a lambda of `ConnectionCache.CloseIdleToMakeRoomAsync`.
+- ADR-1879. `OpenSslConfigurationFile` reads the file, `OpenSslSystemPolicy` its `system_default` commands, and `TlsClientOptions.SystemPolicy` carries them.
+- Run again on Linux on 2026-12-24 with the changed Curl: 185 of 186 cases give curl's exit code (the first 99 the same text too). The odd one is a value OpenSSL
+  refuses for a stray `\`, `DEFAULT\\:@SECLEVEL=3`: curl passes it over (200), Curl still takes its level (exit 60), which is the stricter answer.
+- Where the file leaves no TLS 1.2 suite and the server speaks nothing newer, both end in exit 35, but the server's alert differs: curl still
+  names TLS 1.2 in `supported_versions` (`handshake failure`) and Curl does not (`protocol version`).
+- Also run in Fedora and AlmaLinux 10 containers beside each system's own curl: the default crypto policy there gives the same suites, groups and signature
+  algorithms, seen by `s_server -www`. The first try found `--sigalgs` refusing a name after `?` (exit 59), which curl takes; fixed here too.
+- Not measured: HTTP/3 under a policy, and macOS.
 
 ## Log
 

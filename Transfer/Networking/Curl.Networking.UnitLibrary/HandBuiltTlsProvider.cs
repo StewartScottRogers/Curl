@@ -88,7 +88,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="options">The settings applied to every handshake.</param>
     /// <param name="timeProvider">Takes the timestamps in a successful handshake's timings.</param>
     public HandBuiltTlsProvider(TlsClientOptions options, TimeProvider timeProvider)
-        : this(options, OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance)
+        : this(options, timeProvider, sessions: null, echConfigs: null)
     {
     }
 
@@ -105,7 +105,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="sessions">The run's session cache, or <see langword="null" /> to neither offer nor keep sessions.</param>
     /// <param name="echConfigs">Finds a host's ECHConfigList through DoH, or <see langword="null" /> when no DoH server is used.</param>
     public HandBuiltTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions, IEchConfigListLookup? echConfigs)
-        : this(options, OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs)
+        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs)
     {
     }
 
@@ -1381,17 +1381,20 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) SelectOpenSslCipherSuites()
     {
-        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers);
+        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers, _options.SystemPolicy);
         if (suites is null)
         {
             return (null, failureMessage is null ? null : ConnectResult.Failed(CurlExitCode.SslCipher, failureMessage));
         }
 
+        // Lists only the system's openssl.cnf sets can leave nothing too, which is OpenSSL's local refusal, not a refused option.
         ushort[] offered = [.. suites.Select(suite => (ushort)suite).Where(CanOffer)];
-        return offered.Length == 0
+        return offered.Length == 0 && NamesCiphers
             ? (null, ConnectResult.Failed(CurlExitCode.SslCipher, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers)))
             : WithoutSuitesOpenSslRefusesLocally(offered);
     }
+
+    private bool NamesCiphers => _options.Ciphers is not null || _options.Tls13Ciphers is not null;
 
     /// <summary>
     /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: never

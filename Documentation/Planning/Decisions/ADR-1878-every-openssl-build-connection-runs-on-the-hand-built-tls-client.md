@@ -43,7 +43,8 @@ ADR-0985 left this routing open until it could be measured on Linux. Measured no
 ## Consequences
 
 - A plain Linux transfer resumes TLS 1.3 sessions within a run (ADR-1877), which it did not on `SslStream` (BL-7290).
-- `SslStream` read some of the machine's `openssl.cnf`, such as its lowest TLS version. The hand-built client does not, where curl does.
+- `SslStream` read some of the machine's `openssl.cnf`. The hand-built client did not until
+  [ADR-1879](ADR-1879-the-openssl-build-obeys-the-systems-openssl-cnf.md).
 - macOS follows the same rule and was not measured, because no macOS computer was at hand.
 - An extension that builds its own `SslStreamTlsProvider`, such as DANE, still uses it on every platform.
 

@@ -15,7 +15,8 @@ namespace Curl.Networking;
 /// scheme TLS 1.2 can check, with OpenSSL's <c>no ciphers available</c>; no group left is no
 /// failure there, the ClientHello leaving the group extensions out (BL-1094). A group or scheme below the security level
 /// <c>--ciphers</c> sets is not offered, whether an option names it or not (measured, BL-7075, ADR-1783). At level 0
-/// the SHA-1 schemes join the profile's (measured, BL-7142, ADR-1797).
+/// the SHA-1 schemes join the profile's (measured, BL-7142, ADR-1797). Without an option, the lists of the system's
+/// <c>openssl.cnf</c> replace the profile's (<see cref="OpenSslSystemPolicy" />, ADR-1879).
 /// </summary>
 internal static class CurvesAndSignatureAlgorithms
 {
@@ -30,13 +31,13 @@ internal static class CurvesAndSignatureAlgorithms
 
     private static (ClientHelloProfile? Profile, ConnectResult? Failure) ApplyAsOpenSslBuild(ClientHelloProfile profile, TlsClientOptions options, int securityLevel)
     {
-        var groups = ReadCurves(profile, options.Curves, securityLevel);
+        var groups = ReadCurves(profile, options.Curves ?? options.SystemPolicy.Groups, securityLevel);
         if (groups is null)
         {
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.CurvesListRefused(options.Curves!)));
         }
 
-        var schemes = ReadSignatureAlgorithms(profile, options.SignatureAlgorithms, securityLevel);
+        var schemes = ReadSignatureAlgorithms(profile, options.SignatureAlgorithms ?? options.SystemPolicy.SignatureAlgorithms, securityLevel);
         if (schemes is null)
         {
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.SignatureAlgorithmsRefused(options.SignatureAlgorithms!)));

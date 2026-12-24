@@ -25,6 +25,8 @@ public sealed class OpenSslSignatureAlgorithmListTests
     [DataRow(
         "rsa_pss_pss_sha256:ecdsa_brainpoolP256r1tls13_sha256:mldsa65:rsa_pkcs1_sha512",
         new ushort[] { 0x0809, 0x081a, 0x0905, 0x0601 })]
+    [DataRow("?mldsa44:?nosuch:RSA+SHA256", new ushort[] { 0x0904, 0x0401 })]
+    [DataRow("?:?RSA+SHA256", new ushort[] { 0x0401 })]
     [DataRow("RSA+SHA1:dsa_sha1", new ushort[] { 0x0201, 0x0202 })]
     public void Parse_WithAnAcceptedValue_OffersTheMeasuredSchemes(string value, ushort[] expected)
     {
@@ -43,6 +45,9 @@ public sealed class OpenSslSignatureAlgorithmListTests
     [DataRow("bogus")]
     [DataRow("RSA+SHA256:")]
     [DataRow("RSA+SHA256:bogus")]
+    [DataRow("?bogus")]
+    [DataRow("??RSA+SHA256")]
+    [DataRow("?RSA+SHA256:")]
     [DataRow("RSA+SHA256,ECDSA+SHA256")]
     [DataRow("")]
     public void Parse_WithARefusedValue_ReturnsNull(string value)
