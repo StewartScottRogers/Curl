@@ -45,3 +45,4 @@ Plan: `CaCertificateDirectories()` gives `DefaultCaCertificateDirectory` when `H
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: f03add2f fe2da772 c271975f.
