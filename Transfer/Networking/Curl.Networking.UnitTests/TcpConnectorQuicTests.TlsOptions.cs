@@ -259,10 +259,18 @@ public sealed partial class TcpConnectorQuicTests
 
         // Measured with curl 8.24.0 on Windows (LibreSSL): the rsa_pss_pss schemes are offered too (BL-7260).
         Assert.AreEqual("00180806080b060106030805080a050105030804080904010403", Convert.ToHexStringLower(Data(hello, TlsExtensionType.SignatureAlgorithms)));
+
+        // And so is X25519MLKEM768, first and with a key share of its own (BL-7322).
+        Assert.AreEqual("000a11ec001d001700180019", Convert.ToHexStringLower(Data(hello, TlsExtensionType.SupportedGroups)));
+        Assert.AreEqual("11ec:1216 001d:32", KeyShares(hello));
     }
 
     private void ActCipherSuites(QuicServerChannelOpener opener) =>
         Diagnostics.Act("offered cipher suites", string.Join(", ", opener.Opened.Single().Server!.Tls!.ClientHello!.CipherSuites.ToArray().Select(suite => $"0x{suite:x4}")));
+
+    // Each key share's group and length.
+    private static string KeyShares(ClientHello hello) =>
+        string.Join(' ', KeyShareExtension.DecodeClientShares(Data(hello, TlsExtensionType.KeyShare)).Value!.Select(share => $"{share.Group:x4}:{share.KeyExchange.Length}"));
 
     private static byte[] Data(ClientHello hello, TlsExtensionType type) => hello.Extensions.Single(extension => extension.Type == type).Data;
 

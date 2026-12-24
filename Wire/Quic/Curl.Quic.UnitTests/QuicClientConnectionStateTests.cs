@@ -38,7 +38,7 @@ public sealed class QuicClientConnectionStateTests
     }
 
     [TestMethod]
-    public void Start_CurlSettings_SendsCurlsClientHelloInOneCryptoFrameThenPadding()
+    public void Start_CurlSettingsWithoutMlKem_SendsTheClientHelloInOneCryptoFrameThenPadding()
     {
         Diagnostics.Arrange("original destination connection ID", HexOf(OriginalDestinationConnectionId));
         Diagnostics.Arrange("source connection ID", HexOf(SourceConnectionId));
@@ -558,9 +558,9 @@ public sealed class QuicClientConnectionStateTests
     public void Start_ClientHelloLargerThanOnePacket_SendsTwoFullDatagrams()
     {
         Diagnostics.Arrange("extra ClientHello extension", "type 0x7a7a, 1100 bytes");
-        QuicClientSettings settings = QuicClientConnectionStateTest.CurlSettings with
+        QuicClientSettings settings = QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with
         {
-            Tls = QuicClientConnectionStateTest.CurlSettings.Tls with { FixedExtensions = [.. QuicClientConnectionStateTest.CurlSettings.Tls.FixedExtensions, new TlsExtension((TlsExtensionType)0x7a7a, new byte[1100])] },
+            Tls = QuicClientConnectionStateTest.CurlSettingsWithoutMlKem.Tls with { FixedExtensions = [.. QuicClientConnectionStateTest.CurlSettingsWithoutMlKem.Tls.FixedExtensions, new TlsExtension((TlsExtensionType)0x7a7a, new byte[1100])] },
         };
         using QuicTestServer server = new();
         using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(settings);
@@ -619,10 +619,10 @@ public sealed class QuicClientConnectionStateTests
         client.Start();
         Exception startTwice = Assert.ThrowsExactly<InvalidOperationException>(() => client.Start());
         Exception nullSettings = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(null!, random, verifier, TimeProvider.System));
-        Exception nullRandom = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings, null!, verifier, TimeProvider.System));
-        Exception idTooShort = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings with { ConnectionIdLength = 7 }, random, verifier, TimeProvider.System));
-        Exception idTooLong = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings with { ConnectionIdLength = 21 }, random, verifier, TimeProvider.System));
-        Exception nullTime = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings, random, verifier, null!));
+        Exception nullRandom = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem, null!, verifier, TimeProvider.System));
+        Exception idTooShort = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { ConnectionIdLength = 7 }, random, verifier, TimeProvider.System));
+        Exception idTooLong = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { ConnectionIdLength = 21 }, random, verifier, TimeProvider.System));
+        Exception nullTime = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem, random, verifier, null!));
 
         Exception[] caught = [receiveBeforeStart, timeoutBeforeStart, startTwice, nullSettings, nullRandom, idTooShort, idTooLong, nullTime];
         string actual = string.Join(", ", caught.Select(exception => exception.GetType().Name));
@@ -637,7 +637,7 @@ public sealed class QuicClientConnectionStateTests
     public void Start_TokenFromAnEarlierConnection_GoesInTheFirstInitial()
     {
         Diagnostics.Arrange("token from an earlier connection", "0707");
-        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { Token = new byte[] { 7, 7 } });
+        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { Token = new byte[] { 7, 7 } });
 
         byte[] datagram = client.Start().Single();
 
@@ -703,7 +703,7 @@ public sealed class QuicClientConnectionStateTests
     {
         Diagnostics.Arrange("congestion control", QuicCongestionControlAlgorithm.NewReno);
         using QuicTestServer server = new();
-        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { CongestionControl = QuicCongestionControlAlgorithm.NewReno });
+        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { CongestionControl = QuicCongestionControlAlgorithm.NewReno });
 
         using (Diagnostics.Phase("handshake"))
         {

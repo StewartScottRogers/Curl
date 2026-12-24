@@ -44,8 +44,8 @@ The handshake (BL-724, RFC 9000 sections 5 to 8, 17 and 18, RFC 9001 section 4, 
 - `QuicClientConnectionState`: the whole I/O-free client connection - its handshake, its
   streams and flow control, its loss recovery and congestion control, and its idle timer
   (renamed from `QuicClientHandshake` by BL-841, because since BL-726 it carries all of
-  them). `Start()` returns the first Initial (curl's ClientHello
-  in one CRYPTO frame, padded to 1200 bytes), `Receive(datagram)` returns what to send,
+  them). `Start()` returns the Initials that carry the ClientHello, each padded to 1200 bytes: two for curl's own, whose
+  X25519MLKEM768 key share does not fit in one (BL-7322). `Receive(datagram)` returns what to send,
   `Abandon` returns the CONNECTION_CLOSE datagrams, and `PingPath` a PING that shows the server the address the client
   now sends from: `QuicConnection` sends one, after asking an `IPathCheckingDatagramChannel` to check its path, each
   time nothing has arrived for the channel's quiet time (ADR-1886). It drives `Tls13ClientHandshake` at the

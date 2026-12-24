@@ -170,6 +170,10 @@ public sealed class QuicClientSettingsTests
         Assert.IsTrue(settings.OfferEmptyRenegotiationInfoScsv);
         Diagnostics.Assert("signature algorithms", "0806 080b 0601 0603 0805 080a 0501 0503 0804 0809 0401 0403", Hex(settings.SignatureAlgorithms));
         Assert.AreEqual("0806 080b 0601 0603 0805 080a 0501 0503 0804 0809 0401 0403", Hex(settings.SignatureAlgorithms));
+        Diagnostics.Assert("supported groups", "11ec 001d 0017 0018 0019", Hex(settings.SupportedGroups));
+        Assert.AreEqual("11ec 001d 0017 0018 0019", Hex(settings.SupportedGroups));
+        Diagnostics.Assert("key share groups", "11ec 001d", Hex(settings.KeyShareGroups));
+        Assert.AreEqual("11ec 001d", Hex(settings.KeyShareGroups));
     }
 
     private static string Hex(IEnumerable<ushort> values) =>

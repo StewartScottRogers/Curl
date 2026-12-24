@@ -645,7 +645,8 @@ through `IUdpChannelOpener` (`UdpChannelOpener` in production, binding `UdpDatag
 local address and port, or to the first free port of a range through `OpenFrom`), runs `Curl.Quic`'s `QuicClientConnector` with curl's ClientHello and a
 `HandBuiltCertificateVerifier`, and returns a `QuicConnection`. Per BL-847 the ClientHello is
 curl.se's LibreSSL build's (`QuicClientSettings.CreateLibreSslTlsSettings`) for the Windows build and
-the OpenSSL profile's TLS 1.3 parts (`CreateOpenSslTlsSettings`) for the OpenSSL build; both builds
+the OpenSSL profile's TLS 1.3 parts (`CreateOpenSslTlsSettings`) for the OpenSSL build; `--curves` replaces its groups and key shares,
+read by `LibreSslGroupList` in the Windows build (ADR-1923) and by `OpenSslGroupList` in the OpenSSL build; both builds
 read `--ciphers`/`--tls13-ciphers` through `OpenSslCipherSuites`, cut to the suites QUIC can protect
 (none left is exit 59 with `HandBuiltTlsProvider`'s text), and load `--cert` through
 `ClientCertificateLoader.LoadAsOpenSslBuild`, the Windows build keeping a drive letter's colon; failures print curl's `QUIC connect
