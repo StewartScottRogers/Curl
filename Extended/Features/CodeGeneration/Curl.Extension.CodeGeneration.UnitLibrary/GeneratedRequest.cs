@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 
 namespace Curl.Extension.CodeGeneration;
@@ -5,7 +6,9 @@ namespace Curl.Extension.CodeGeneration;
 /// <summary>
 /// One HTTP request as the generated code sends it (ADR-1138): the method and URL curl sends, the request fields the
 /// command line gave (with <c>-A</c>, <c>-e</c>, <c>-b</c> strings, the body's <c>Content-Type</c> and the credentials' <c>Authorization</c>
-/// among them), the body, and whether redirects are followed and the body decompressed.
+/// among them), the body, and whether redirects are followed and the body decompressed. <c>-z</c> is carried as
+/// its request field; an <c>Authorization</c> field is written only where curl sends one before any challenge, and what
+/// is left out is named (ADR-1876).
 /// </summary>
 /// <param name="Method">The request method.</param>
 /// <param name="Url">The URL as sent: scheme, host, port when not the default, path and query, never the fragment.</param>
@@ -35,6 +38,18 @@ internal sealed record GeneratedRequest(
 
     /// <summary>What a command line with <c>-b</c> cookie files leaves out.</summary>
     internal const string CookieFilesOmission = "the cookies curl reads from -b files are not sent by this code.";
+
+    /// <summary>What a command line whose credentials curl sends only in answer to a challenge leaves out.</summary>
+    internal const string ChallengeAuthenticationOmission =
+        "curl authenticates by answering the server's challenge (--digest, --ntlm, --negotiate or --anyauth); "
+        + "this code does not, so it sends no Authorization field.";
+
+    /// <summary>What a command line that signs its requests leaves out.</summary>
+    internal const string SignatureOmission = "curl signs this request (--aws-sigv4 or --httpsig); this code sends it unsigned.";
+
+    /// <summary>What a command line with <c>-z</c> does not reproduce of curl's handling of the response.</summary>
+    internal const string TimeConditionCheckOmission =
+        "curl also drops a response body whose Last-Modified does not meet -z; this code writes every body.";
 
     /// <summary>Gets why the code must send nothing at all, or <see langword="null" /> when it can send this request.</summary>
     internal string? Refusal { get; init; }
@@ -66,8 +81,29 @@ internal sealed record GeneratedRequest(
             http.Compressed)
         {
             Refusal = RefusalOf(context, http, body),
-            Omissions = http.HasCookieFiles ? [CookieFilesOmission] : [],
+            Omissions = OmissionsOf(context, http),
         };
+    }
+
+    private static List<string> OmissionsOf(ITransferContext context, HttpRequestOptions http)
+    {
+        List<string> omissions = [];
+        if (http.HasCookieFiles)
+        {
+            omissions.Add(CookieFilesOmission);
+        }
+
+        if (AuthenticationOf(context, http).Omission is { } authentication && !IsGiven(http.Headers, "Authorization"))
+        {
+            omissions.Add(authentication);
+        }
+
+        if (context.TimeCondition is not null)
+        {
+            omissions.Add(TimeConditionCheckOmission);
+        }
+
+        return omissions;
     }
 
     private static string? RefusalOf(ITransferContext context, HttpRequestOptions http, byte[]? body)
@@ -156,7 +192,8 @@ internal sealed record GeneratedRequest(
         AddUnlessGiven(headers, http.Headers, "User-Agent", http.UserAgent);
         AddUnlessGiven(headers, http.Headers, "Referer", http.Referer);
         AddUnlessGiven(headers, http.Headers, "Cookie", http.CookieStrings);
-        AddUnlessGiven(headers, http.Headers, "Authorization", AuthorizationOf(context, http));
+        AddUnlessGiven(headers, http.Headers, "Authorization", AuthenticationOf(context, http).Authorization);
+        AddTimeCondition(headers, http.Headers, context.TimeCondition);
         AddUnlessGiven(headers, http.Headers, "Content-Type", http.Body?.ContentType ?? ContentTypeOfPostData(context));
         foreach (var line in http.Headers)
         {
@@ -169,24 +206,56 @@ internal sealed record GeneratedRequest(
     private static string? ContentTypeOfPostData(ITransferContext context) =>
         context.PostData is null ? null : "application/x-www-form-urlencoded";
 
-    private static string? AuthorizationOf(ITransferContext context, HttpRequestOptions http)
+    /// <summary>
+    /// The <c>Authorization</c> value curl sends before any challenge, or what is left out instead: Basic only when it is
+    /// the one scheme allowed, Bearer only when no challenge scheme is allowed beside it, and nothing when curl signs.
+    /// </summary>
+    private static (string? Authorization, string? Omission) AuthenticationOf(ITransferContext context, HttpRequestOptions http)
     {
-        if (http.BearerToken is not null)
+        if (http.AwsSigV4 is not null || http.HttpSignature is not null)
         {
-            return "Bearer " + http.BearerToken;
+            return (null, SignatureOmission);
         }
 
-        var credentials = context.Credentials;
-        return credentials is null ? null : "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials.UserName + ":" + credentials.Password));
+        return http.BearerToken is { } token ? BearerOf(token, http.AuthSchemes) : CredentialsOf(context.Credentials, http.AuthSchemes);
+    }
+
+    private static (string? Authorization, string? Omission) BearerOf(string token, HttpAuthSchemes schemes) =>
+        schemes is HttpAuthSchemes.Bearer or HttpAuthSchemes.Basic ? ("Bearer " + token, null) : (null, ChallengeAuthenticationOmission);
+
+    private static (string? Authorization, string? Omission) CredentialsOf(NetworkCredential? credentials, HttpAuthSchemes schemes) =>
+        credentials is null ? (null, ChallengeWithoutCredentials(schemes)) : BasicOf(credentials, schemes);
+
+    private static (string? Authorization, string? Omission) BasicOf(NetworkCredential credentials, HttpAuthSchemes schemes) =>
+        schemes == HttpAuthSchemes.Basic
+            ? ("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials.UserName + ":" + credentials.Password)), null)
+            : (null, ChallengeAuthenticationOmission);
+
+    private static string? ChallengeWithoutCredentials(HttpAuthSchemes schemes) =>
+        schemes is HttpAuthSchemes.Digest or HttpAuthSchemes.Ntlm or HttpAuthSchemes.Negotiate ? ChallengeAuthenticationOmission : null;
+
+    /// <summary>Adds <c>-z</c>'s field as curl sends it, the time in RFC 1123 form, unless <c>-H</c> names it.</summary>
+    private static void AddTimeCondition(List<KeyValuePair<string, string>> headers, IReadOnlyList<string> given, TimeCondition? condition)
+    {
+        if (condition is null)
+        {
+            return;
+        }
+
+        var name = condition.Kind == TimeConditionKind.IfUnmodifiedSince ? "If-Unmodified-Since" : "If-Modified-Since";
+        AddUnlessGiven(headers, given, name, condition.Value.UtcDateTime.ToString("r", System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private static void AddUnlessGiven(List<KeyValuePair<string, string>> headers, IReadOnlyList<string> given, string name, string? value)
     {
-        if (value is not null && !given.Any(line => NameOf(line).Equals(name, StringComparison.OrdinalIgnoreCase)))
+        if (value is not null && !IsGiven(given, name))
         {
             headers.Add(new(name, value));
         }
     }
+
+    private static bool IsGiven(IReadOnlyList<string> given, string name) =>
+        given.Any(line => NameOf(line).Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Adds one <c>-H</c> line as curl sends it: <c>Name: value</c> sends the field, <c>Name;</c> sends it empty, and

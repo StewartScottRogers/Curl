@@ -30,8 +30,8 @@ transfer hook (ADR-1007) sees each transfer's request before running it unchange
   `-ContentType`, `-Body` as a byte array, `-MaximumRedirection` (0 unless `-L`), and always `-SkipHeaderValidation`
   and `-SkipHttpErrorCheck`, since curl sends fields as given and does not fail on an error status.
 - **What is sent.** The method curl sends (`-X`, else POST for a body, PUT for `-T`, HEAD for `-I`, else GET); the
-  URL as sent (no fragment); `-A`, `-e`, `-b name=value` strings as `Cookie`, the body's `Content-Type`, `--oauth2-bearer` as `Bearer` and credentials as
-  `Basic` (RFC 7617), each unless `-H` gave that field; then every `-H` field (`Name;` sends it empty, `Name:` sends
+  URL as sent (no fragment); `-A`, `-e`, `-b name=value` strings as `Cookie`, the body's `Content-Type`, `-z` as its date field, and `--oauth2-bearer` and credentials as `Bearer` or
+  `Basic` (RFC 7617) only where curl sends one before any challenge (ADR-1876), each unless `-H` gave that field; then every `-H` field (`Name;` sends it empty, `Name:` sends
   nothing, since the generated code adds no field it could remove). A body is written as UTF-8 text when it is valid
   UTF-8, else as base64, so its bytes are exact. With `-G` the data is in the URL's query and the request has no body: the code is the GET (or, with `-I`, the HEAD) curl sends, never a POST (BL-5125, EXT-052).
 

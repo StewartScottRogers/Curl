@@ -22,11 +22,17 @@ Found while fixing BL-7188. Read in GeneratedRequest.cs only, not measured: -z c
 
 ## Acceptance criteria
 
-- [ ] For -z, --digest, --ntlm and --negotiate the generated program does what curl does, or refuses, or names what was left out; it never sends Basic where curl would not.
-- [ ] A focused unit test in each changed library's own `.UnitTests` project pins the behaviour.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] For -z, --digest, --ntlm and --negotiate the generated program does what curl does, or refuses, or names what was left out; it never sends Basic where curl would not.
+- [x] A focused unit test in each changed library's own `.UnitTests` project pins the behaviour.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Reproduced by the new tests (12 failed before the fix). Cause: `GeneratedRequest` wrote `Basic` for any credentials and never read
+`ITransferContext.TimeCondition`. Now ADR-1876: `Authorization` is written only where curl sends one before any challenge (also covers
+`--anyauth`, `--aws-sigv4`, `--httpsig`); otherwise a comment names what was left out. `-z` is written as its header, and a comment says
+the response is not checked. Not handled: on Windows curl refuses a `-z` date outside 1969-12-31 12:00 to 3001-01-01 (exit 43); the code
+sends it. Gates: 100/100, 0 failing; unit 72 passed 1 skipped; Composition 90; Conformance.Extended 1751 passed 1 skipped.
 
 ## Log
 
