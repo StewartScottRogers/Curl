@@ -44,6 +44,9 @@ The finding, verbatim:
 
 ## Notes
 
+Draft from session lane 2, stopped for a reboot, 2026-12-23 (not claimed; on lane-work/lane-2): tests written and never run (new FitnessExt290Tests.cs, FitnessExt232Tests.cs and HttpCacheTransferHookTests.cs adjusted); no product code changed. Next step: in HttpCacheTransferHook.FetchAsync, when a 304 does not select the stored response, the request had no condition of its own and BuildConditionalHeaders(stored) is not empty, send it again unconditionally with fresh buffers; record in ADR-1830 (amends ADR-1683).
+
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 7d96d842 be179a8f 06ae493a c271975f efc6e1b7.
