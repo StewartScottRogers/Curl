@@ -36,7 +36,7 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-294's acceptance check holds on the platforms it names.
+- [x] EXT-294's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -45,7 +45,7 @@ The finding, verbatim:
 ## Notes
 - 2026-12-23, lane 6: fixed. Cause: without `-f` a 503 is a successful transfer, `ChecksumTransferHook` hashed its error page and failed it with exit 61, which `--retry` does not retry. It now fails an `http`/`https` status of 400 or above with another digest with exit 22 (ADR-1833). An FTP 4xx reply stays exit 61, so `--retry` still treats it as before.
 - Tests: `FitnessExt294Tests` (Checksum) and `FitnessExt294CommandLineTests` (Console, the finding's command line in process: `200 r=1`, exit 0); four of the hook tests and the command line test failed without the fix. Checksum 51, Composition 90, Extended conformance 1751 (1 skipped), Console 3939 (42 skipped), all passed.
-- Not measured: the first criterion with the built Windows curl.exe (lanes are waiting for a decision on running the built binary), so it stays unticked.
+- Acceptance measured on Windows 2026-12-23 with the built curl (`dotnet run`), after Stewart's approval relayed by the coordinator: against a loopback server answering 503 `busy` then 200 `hello`, the finding's command prints `200 r=1`, exits 0 and writes `hello`; stderr holds one `curl: (22) ... 503 (--checksum verifies no error response)` line for the retried attempt.
 
 ## Log
 
