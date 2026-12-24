@@ -230,8 +230,8 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] Every finding above was run on each platform it names, and Notes gives its result.
-- [ ] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
+- [x] Every finding above was run on each platform it names, and Notes gives its result.
+- [x] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
 
 ## Notes
 
@@ -266,6 +266,21 @@ The findings, verbatim:
   with other content exit 0 with the first answer. Filed BL-7285.
 - EXT-257 PARTLY (BL-7060). `--http-file`: `<@ body.txt` sends the file, `QUERY url` and `get url` send QUERY and GET, exit 0.
   STILL REPRODUCES: `< ./body.txt` inside a multipart part is sent as text, exit 0. Filed BL-7286.
+- EXT-259 behaviour FIXED, help warning NOT added (BL-7037, ADR-1748). `--ohttp-relay R http://127.0.0.1:P/secretpath` is exit 2,
+  `--ohttp-relay needs --ohttp-keys`, and the server logs no request. `--extended-help all` and `--ai-help all` neither warn nor say
+  the keys are required. Filed BL-7288.
+- EXT-261 FIXED (BL-7039). amqp1 stand-in with an amqp-value map, then a list: exit 23 (`-w` shows `23 0`), the stand-in sees
+  `released`, no `accepted`.
+- EXT-262 FIXED (BL-7061). `curl -q -sS -u nu:SECRET demo://nu@h/p` and `--netrc-file nrc`: exit 4 and the helper does not start.
+- EXT-263 PARTLY (BL-7061). Kafka 4.4.0 SASL_PLAINTEXT OAUTHBEARER, `--oauth2-bearer garbage`: exit 67. A relay in front of it that
+  turns the advertised port into -1: exit 8, `Kafka broker port -1 is out of range`. Helper that answers without reading: Windows
+  `curl-proto-xq.cmd: denied`; STILL REPRODUCES on Linux, `Failure talking to curl-proto-xq: Broken pipe`. Filed BL-7287.
+- EXT-273 FIXED (BL-7094). CoreDNS DoT, a logging SOCKS5 stand-in and an HTTP stand-in in one network namespace:
+  `curl --cacert ca.pem --dns-over-tls localhost:P -x socks5://127.0.0.1:S http://a.test:H/` exit 0, the proxy logs a CONNECT to P
+  and then one to H. Windows with `--ssl-no-revoke`.
+- Summary: fixed EXT-217, 246, 247, 248, 249, 251, 254, 261, 262, 273. Partly: 250 (BL-7281), 256 (BL-7285), 257 (BL-7286),
+  259 (BL-7288), 263 (BL-7287). Not run, as said above: ActiveMQ Artemis for 217, a real Samba cut mid-transfer for 249, real
+  Socket.IO, SignalR and AMQP 1.0 servers for 250 and 261. macOS was not run; the review names Windows and Linux only.
 
 ## Log
 
