@@ -17,7 +17,7 @@ namespace Curl.Extension.Dpop;
 /// request's method or URL (ADR-1426, ADR-1439), so each request is signed on its own; a scheme carried by HTTP
 /// (<c>grpc</c>, <c>mcp</c>, <c>signalr</c>, <c>socketio</c>, <c>ws</c>, <c>mqtt5+ws</c>, <c>webtransport</c> and their TLS
 /// forms) has a proof naming the method and URI of the handler's first HTTP request (§4.2, ADR-1832). A handler that makes further requests of its own, as the gRPC
-/// one does for server reflection, signs each through the signer the hook puts on the transfer (ADR-1454): a proof naming
+/// (server reflection), MCP and SignalR ones do, signs each through the signer the hook puts on the transfer (ADR-1454): a proof naming
 /// that request replaces the transfer's. A transfer that is not HTTP runs as it would without the hook, except that the cloud-storage schemes (<c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c>, <c>abfss</c>, <c>oci</c>), which sign their own requests and send no custom header, fail with exit 2 naming <c>--dpop</c> (ADR-1556).
 /// </summary>
 /// <param name="keyFile">The PEM file of the private key.</param>
@@ -104,12 +104,7 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
     /// that request's path, without query or fragment (RFC 9449 §4.2, §4.3). A <c>signalr</c> URL's first request is its
     /// <c>negotiate</c>, a <c>socketio</c> one's is for <c>/socket.io/</c> and an <c>mqtt5+ws</c> one's for <c>/mqtt</c>.
     /// </summary>
-    internal static string TargetUriOf(CurlUrl url)
-    {
-        var scheme = HttpSchemeOf(url);
-        var isDefaultPort = url.IsDefaultPort || url.Port == (scheme == "https" ? 443 : 80);
-        return scheme + "://" + url.Host.ToLowerInvariant() + (isDefaultPort ? string.Empty : ":" + url.Port) + PathOf(url);
-    }
+    internal static string TargetUriOf(CurlUrl url) => OriginOf(url) + PathOf(url);
 
     /// <summary>
     /// Gives the method of the request, as <c>htm</c> names it: the fixed one of a scheme whose handler chooses it
@@ -221,7 +216,14 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
         return attempt;
     }
 
-    private static string OriginOf(CurlUrl url) => url.Scheme.ToLowerInvariant() + "://" + url.Host.ToLowerInvariant() + ":" + url.Port;
+    /// <summary>Gives the origin of the HTTP requests of a URL, under which the server's last nonce is kept, so a <c>signalr</c>
+    /// URL and the <c>ws</c> one its handler asks next share it.</summary>
+    private static string OriginOf(CurlUrl url)
+    {
+        var scheme = HttpSchemeOf(url);
+        var isDefaultPort = url.IsDefaultPort || url.Port == (scheme == "https" ? 443 : 80);
+        return scheme + "://" + url.Host.ToLowerInvariant() + (isDefaultPort ? string.Empty : ":" + url.Port);
+    }
 
     /// <summary>Gives the <c>DPoP</c> header of a new proof, with its own <c>jti</c>, for one of the transfer's requests.</summary>
     private static string ProofHeaderFor(DpopKey key, ITransferContext context, string method, CurlUrl url, string? nonce) =>

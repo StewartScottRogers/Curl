@@ -24,6 +24,8 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     private readonly string authority;
     private readonly string target;
     private readonly IReadOnlyList<string> headerFields;
+    private readonly Func<string, IReadOnlyList<string>>? headerFieldsOfFurtherRequest;
+    private bool sentFirstRequest;
     private IConnection? connection;
     private McpHttpConnectionReader? reader;
     private string? protocolVersion;
@@ -34,13 +36,17 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     /// <param name="target">The MCP endpoint's request target in origin form, such as <c>/mcp</c>, already percent-encoded.</param>
     /// <param name="headerFields">Fields every request carries after <c>Host</c>, each as <c>Name: value</c> without its line
     /// end, such as <c>Authorization</c> and <c>User-Agent</c> (ADR-1243); none when <see langword="null"/>.</param>
-    public McpStreamableHttpTransport(Func<CancellationToken, ValueTask<IConnection>> openConnection, string authority, string target, IReadOnlyList<string>? headerFields = null)
+    /// <param name="headerFieldsOfFurtherRequest">Given the method of each request after the first, gives the fields it carries in place
+    /// of <paramref name="headerFields"/>, so a signature that names one request is made anew (ADR-1888); <paramref name="headerFields"/>
+    /// on every request when <see langword="null"/>.</param>
+    public McpStreamableHttpTransport(Func<CancellationToken, ValueTask<IConnection>> openConnection, string authority, string target, IReadOnlyList<string>? headerFields = null, Func<string, IReadOnlyList<string>>? headerFieldsOfFurtherRequest = null)
     {
         ArgumentNullException.ThrowIfNull(openConnection);
         this.openConnection = openConnection;
         this.authority = RequireVisibleAscii(authority, nameof(authority));
         this.target = RequireVisibleAscii(target, nameof(target));
         this.headerFields = headerFields ?? [];
+        this.headerFieldsOfFurtherRequest = headerFieldsOfFurtherRequest;
     }
 
     /// <summary>Gets the session id the server assigned with <c>Mcp-Session-Id</c> ("Session Management"), or <see langword="null"/>.</summary>
@@ -196,7 +202,7 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     private string FormatHead(string method, int? bodyLength)
     {
         var head = new StringBuilder().Append(method).Append(' ').Append(target).Append(" HTTP/1.1\r\nHost: ").Append(authority).Append("\r\n");
-        foreach (string field in headerFields)
+        foreach (string field in FieldsOfNextRequest(method))
         {
             head.Append(field).Append("\r\n");
         }
@@ -209,6 +215,17 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
         AppendField(head, "Mcp-Session-Id", SessionId);
         AppendField(head, "MCP-Protocol-Version", protocolVersion);
         return head.Append("\r\n").ToString();
+    }
+
+    private IReadOnlyList<string> FieldsOfNextRequest(string method)
+    {
+        if (!sentFirstRequest)
+        {
+            sentFirstRequest = true;
+            return headerFields;
+        }
+
+        return headerFieldsOfFurtherRequest?.Invoke(method) ?? headerFields;
     }
 
     private static void AppendField(StringBuilder head, string name, string? value)

@@ -1,5 +1,6 @@
 using Curl.Extended.Protocol.McpClient.StreamableHttp;
 using Curl.Extended.Protocol.McpClient.Wire;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.McpClient.Client;
@@ -34,14 +35,16 @@ internal sealed class McpHttpSession : IMcpSession
             cancellationToken => OpenAsync(connector, target, cancellationToken),
             authority,
             requestTarget,
-            HeaderFieldsOf(context));
+            HeaderFieldsOf(context, context.Http?.Headers ?? []),
+            method => HeaderFieldsOf(context, context.SignedHeadersFor(method, url, context.Http?.Headers ?? [])));
     }
 
-    /// <summary>Gives the fields every request carries from <c>--oauth2-bearer</c>, <c>-u</c>, <c>-A</c> and <c>-H</c> (ADR-1243).</summary>
-    private static IReadOnlyList<string> HeaderFieldsOf(ITransferContext context)
+    /// <summary>Gives the fields a request carries from <c>--oauth2-bearer</c>, <c>-u</c>, <c>-A</c> and <c>-H</c> (ADR-1243), whose
+    /// values are <paramref name="headers"/>.</summary>
+    private static IReadOnlyList<string> HeaderFieldsOf(ITransferContext context, IReadOnlyList<string> headers)
     {
         Curl.Protocol.Abstractions.HttpRequestOptions http = context.Http ?? new Curl.Protocol.Abstractions.HttpRequestOptions();
-        return McpRequestHeaderFields.Build(http.BearerToken, context.Credentials, http.UserAgent, http.Headers);
+        return McpRequestHeaderFields.Build(http.BearerToken, context.Credentials, http.UserAgent, headers);
     }
 
     /// <summary>Gives where to connect: the URL's host, its port or the scheme's default, and TLS for <c>mcps</c>.</summary>
