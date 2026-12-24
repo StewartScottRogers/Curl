@@ -15,7 +15,7 @@ namespace Curl.Cryptography;
 public sealed class RsaCrtPrivateKeyTests
 {
     // pss-vect.txt Example 1: a 1024-bit key, and the signature of PSS Example 1.1.
-    private static readonly RSAParameters Example1 = new()
+    internal static readonly RSAParameters Example1 = new()
     {
         Modulus = Convert.FromHexString(
             "a56e4a0e701017589a5187dc7ea841d156f2ec0e36ad52a44dfeb1e61f7ad991d8c51056ffedb162b4c0f283a12a88a394dff526ab7291cbb307ceabfce0b1df"
@@ -31,12 +31,12 @@ public sealed class RsaCrtPrivateKeyTests
         InverseQ = Convert.FromHexString("27156aba4126d24a81f3a528cbfb27f56886f840a9f6e86e17a44b94fe9319584b8e22fdde1e5a2e3bd8aa5ba8d8584194eb2190acf832b847f13a3d24a79f4d"),
     };
 
-    private const string Example1Signature =
+    internal const string Example1Signature =
         "9074308fb598e9701b2294388e52f971faac2b60a5145af185df5287b5ed2887e57ce7fd44dc8634e407c8e0e4360bc226f3ec227f9d9e54638e8d31f5051215"
         + "df6ebb9c2f9579aa77598a38f914b5b9c1bd83c4e2f9f382a0d0aa3542ffee65984a601bc69eb28deb27dca12c82c2d4c3f66cd500f1ff2b994d8a4e30cbb33c";
 
     // pss-vect.txt Example 2: a 1025-bit key, 129 bytes, primes of 65 bytes, and the signature of PSS Example 2.1.
-    private static readonly RSAParameters Example2 = new()
+    internal static readonly RSAParameters Example2 = new()
     {
         Modulus = Convert.FromHexString(
             "01d40c1bcf97a68ae7cdbd8a7bf3e34fa19dcca4ef75a47454375f94514d88fed006fb829f8419ff87d6315da68a1ff3a0938e9abb3464011c303ad99199cf0c7c"
@@ -52,7 +52,7 @@ public sealed class RsaCrtPrivateKeyTests
         InverseQ = Convert.FromHexString("564b1e1fa003bda91e89090425aac05b91da9ee25061e7628d5f51304a84992fdc33762bd378a59f030a334d532bd0dae8f298ea9ed844636ad5fb8cbdc03cad"),
     };
 
-    private const string Example2Signature =
+    internal const string Example2Signature =
         "014c5ba5338328ccc6e7a90bf1c0ab3fd606ff4796d3c12e4b639ed9136a5fec6c16d8884bdd99cfdc521456b0742b736868cf90de099adb8d5ffd1deff39ba4"
         + "007ab746cefdb22d7df0e225f54627dc65466131721b90af445363a8358b9f607642f78fab0ab0f43b7168d64bae70d8827848d8ef1e421c5754ddf42c2589b5b3";
 
@@ -228,7 +228,7 @@ public sealed class RsaCrtPrivateKeyTests
         diagnostics.Assert("exception", nameof(ObjectDisposedException), exception.GetType().Name);
     }
 
-    private static byte[] ApplyPublicExponent(RSAParameters parameters, byte[] signature)
+    internal static byte[] ApplyPublicExponent(RSAParameters parameters, byte[] signature)
     {
         BigInteger value = BigInteger.ModPow(ToInteger(signature), ToInteger(parameters.Exponent!), ToInteger(parameters.Modulus!));
         byte[] bytes = new byte[parameters.Modulus!.Length];

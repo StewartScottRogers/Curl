@@ -22,11 +22,20 @@ Measured by session lane 3 on 2026-12-23 beside BL-7170 (ADR-1865), against `ope
 
 ## Acceptance criteria
 
-- [ ] A focused unit test signs with such a key and verifies the signature with MGF1 over SHA-1.
-- [ ] Curl on Linux gives exit 0 against `openssl s_server -Verify 3` for TLS 1.2 and 1.3.
+- [x] A focused unit test signs with such a key and verifies the signature with MGF1 over SHA-1.
+- [x] Curl on Linux gives exit 0 against `openssl s_server -Verify 3` for TLS 1.2 and 1.3.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: the BCL's RSA-PSS always uses the signature's hash for MGF1. `Curl.Cryptography` now has `RsaPssSigning`, which `RsaTlsSigningKey`
+  uses when the key names another hash. Fixed in the commit `fix(tls): BL-7264 ...`; ADR-1890.
+- Tests: `RsaPssSigningTests` (PKCS #1's published vectors, OpenSSL 3.5.5's signatures remade byte for byte, the BCL's verification),
+  `RsaPssKeyRestrictionTests`, `RsaPssClientKeyTests`, `RsaPssSignatureParametersTests`.
+- Measured on 2026-12-24 on Linux: 20 client keys (each hash with other MGF1 hashes, and BL-7258's salts), TLS 1.2 and 1.3. Curl's 40 results equal
+  curl 8.24.0's, exit code, text and signature scheme alike, but for the OpenSSL version number each prints. Curl was published without native AOT.
+- Gates, from each library's own tests: Curl.Cryptography and Curl.Tls have no member outside them. Curl.Networking has the 8 that BL-7258's notes
+  name, in files this task does not change, so the third box is left for CI's quality job.
 
 ## Log
 

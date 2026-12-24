@@ -111,8 +111,8 @@ internal static class HandBuiltPrivateKeyReader
     }
 
     private static RsaPssKeyRestriction RestrictionOf(ReadOnlyMemory<byte> pssParameters) =>
-        RsaPssSignatureParameters.Read(pssParameters) is { } read
-            ? new RsaPssKeyRestriction(read.Hash, read.SaltLength)
+        RsaPssSignatureParameters.ReadOfKey(pssParameters) is { } read
+            ? new RsaPssKeyRestriction(read.Hash, read.MaskHash, read.SaltLength)
             : throw new CryptographicException("The key's RSASSA-PSS parameters cannot be read.");
 
     // RFC 8410 section 7: the private key is a CurvePrivateKey, an OCTET STRING holding the seed.
