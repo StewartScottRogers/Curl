@@ -1207,8 +1207,14 @@ internal static class TlsFailureMessages
         $"could not load PEM client certificate from {clientCertificateFile}, OpenSSL error {openSslError}, (no key found, wrong passphrase, or wrong file format?)";
 
     /// <summary>
+    /// The OpenSSL API builds' message for exit 58: the private key is of another type than the
+    /// certificate's (measured with curl 8.24.0, ADR-1892).
+    /// </summary>
+    public const string OpenSslPrivateKeyOfAnotherType = "Private key does not match the certificate public key";
+
+    /// <summary>
     /// The OpenSSL build's message for exit 43: the private key file is missing, holds no
-    /// key, holds one that does not match the certificate, or is encrypted and the
+    /// key, holds another key of the certificate's type, or is encrypted and the
     /// passphrase does not open it.
     /// </summary>
     /// <param name="privateKeyFile">The <c>--key</c> file, or the certificate file without one.</param>

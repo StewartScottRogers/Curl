@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-01
-- **Amended by:** ADR-1865 (`id-RSASSA-PSS` keys, whose parameters are read)
+- **Amended by:** ADR-1865 (`id-RSASSA-PSS` keys, whose parameters are read), ADR-1892 (a key of another type than the certificate is exit 58)
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-1066.
 

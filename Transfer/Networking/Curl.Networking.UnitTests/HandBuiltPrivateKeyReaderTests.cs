@@ -16,7 +16,7 @@ namespace Curl.Networking;
 /// (ADR-0301): an Ed25519, Ed448, ML-DSA or id-RSASSA-PSS certificate with its PKCS #8 key, PEM or DER, loads
 /// as a <see cref="HandBuiltKeyCertificate" /> whose signing key the hand-built client signs
 /// with; an ML-DSA key loads in each of RFC 9881's three forms; and a malformed key, one of
-/// another algorithm or one that is not the certificate's is the exit 43 an unusable
+/// an algorithm TLS does not sign with or one that is not the certificate's is the exit 43 an unusable
 /// <c>--key</c> already gives.
 /// </summary>
 [TestClass]
@@ -163,7 +163,7 @@ public sealed class HandBuiltPrivateKeyReaderTests
     [DataRow("not DER")]
     [DataRow("a trailing field after the PrivateKeyInfo")]
     [DataRow("algorithm parameters")]
-    [DataRow("another algorithm")]
+    [DataRow("an algorithm TLS does not sign with")]
     [DataRow("a CurvePrivateKey of the wrong length")]
     [DataRow("a CurvePrivateKey with a trailing field")]
     [DataRow("another key pair")]
@@ -187,7 +187,7 @@ public sealed class HandBuiltPrivateKeyReaderTests
 
                 writer.WriteOctetString(OctetString(Seed32));
             }),
-            "another algorithm" => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed448Oid, OctetString(Seed57)),
+            "an algorithm TLS does not sign with" => PrivateKeyInfo("1.3.101.110", OctetString(Seed32)),
             "a CurvePrivateKey of the wrong length" => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed25519Oid, OctetString(Seed57)),
             "a CurvePrivateKey with a trailing field" => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed25519Oid, [.. OctetString(Seed32), .. Integer()]),
             _ => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed25519Oid, OctetString(otherSeed)),
