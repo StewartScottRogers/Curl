@@ -214,6 +214,14 @@ internal sealed class HttpRequestFraming
     private bool IsChunkedOnlyByHeader => ReferenceEquals(Body, HeaderOnlyChunkedBody);
 
     /// <summary>
+    /// Gets a value indicating whether the request has a body of its own: a <c>-d</c>, <c>-F</c> or <c>-T</c> one, or an
+    /// authentication probe's empty stand-in. The empty last chunk an <c>-H "Transfer-Encoding: chunked"</c> alone adds is
+    /// none: curl still treats the request as a GET for <c>-C</c>, <c>-r</c>, the probes and <c>--aws-sigv4</c>, whatever
+    /// <c>-X</c> says (curl 8.24.0, STD-610, measured, BL-7174).
+    /// </summary>
+    internal bool HasOwnBody => Body is not null && !IsChunkedOnlyByHeader;
+
+    /// <summary>
     /// Makes the same framing for an HTTP/1.1 request that asks to upgrade to h2c: with no
     /// <c>Expect: 100-continue</c> of curl's own and no wait for <c>100 Continue</c>, the body
     /// following the head at once, as curl 8.18.0 sends a 2 MiB <c>--data-binary</c> body and a

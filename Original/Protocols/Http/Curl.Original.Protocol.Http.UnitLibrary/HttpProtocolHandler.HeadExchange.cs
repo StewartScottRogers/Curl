@@ -79,7 +79,7 @@ public sealed partial class HttpProtocolHandler
             CookieHeaderFor(context, plan.Options),
             plan.ForwardProxy is not null,
             plan.ProxyAuthorization,
-            HttpRangeHeader.ValueFor(context, plan.Framing.Body is not null),
+            HttpRangeHeader.ValueFor(context, plan.Framing.HasOwnBody),
             context.TimeCondition,
             plan.Framing,
             upgradesToH2c,

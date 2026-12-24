@@ -17,7 +17,7 @@ public sealed partial class HttpProtocolHandler
     /// </exception>
     private static HttpBodyDelivery DeliveryOf(HttpRequestPlan plan, HttpResponseHead head, bool discardsBody)
     {
-        bool sendsBody = plan.Framing.Body is not null;
+        bool sendsBody = plan.Framing.HasOwnBody;
 
         // curl 8.24.0 ignores the body of a 416 to a finished resume, so --max-filesize does not limit it (measured, BL-7154).
         bool limitsBody = !discardsBody && !HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, sendsBody, head);
