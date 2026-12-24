@@ -24,10 +24,14 @@ the meter's one second passed and it drew again.
 
 ## Acceptance criteria
 
-- [ ] The test runs on a clock it controls, or in another way that a slow computer cannot change, and still pins the one zero row before curl's error line.
-- [ ] The other tests of `Cgr242Tests` that count rows are safe in the same way.
+- [x] The test runs on a clock it controls, or in another way that a slow computer cannot change, and still pins the one zero row before curl's error line.
+- [x] The other tests of `Cgr242Tests` that count rows are safe in the same way.
 
 ## Notes
+
+- Cause, proven: the meter draws a further row for every second the run's clock passes; with a clock that adds 1.1 s per reading the test wrote five rows. It now runs through the dialing runner on a `ManualTimerTimeProvider` that never advances.
+- The other test of the class (SMTP) pins only the start and the end of standard error, so further rows cannot fail it.
+- Commit: the test(console) BL-7311 commit. Console unit tests 4012 passed, 43 skipped; dotnet format clean.
 
 ## Log
 
