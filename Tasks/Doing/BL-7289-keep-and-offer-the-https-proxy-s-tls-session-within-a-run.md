@@ -32,3 +32,4 @@ Read in BL-7247, not measured: curl 8.24.0's session cache also holds sessions o
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: eea522a7 e204ad0c 47f88e4b c271975f.
