@@ -859,8 +859,12 @@ public sealed class QuicDialer
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
         var failedToConnect = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {words}";
         ReportFailedToConnectAfterTheLastAddress(request, failedToConnect);
-        return MultiplexedConnectResult.Failed(failure.ExitCode, failure.EndsWithFailedToConnect ? failedToConnect : failure.Message);
+        return MultiplexedConnectResult.Failed(failure.ExitCode, IsWordedByFailedToConnect(failure) ? failedToConnect : failure.Message);
     }
+
+    // ngtcp2's own handshake timeout, exit 55, is worded by the closing line too (measured with curl 8.24.0, BL-7278).
+    private static bool IsWordedByFailedToConnect(QuicHandshakeFailure failure) =>
+        failure.EndsWithFailedToConnect || failure.ExitCode == CurlExitCode.SendError;
 
     // curl closes a connect with this line once, when no address is left to try (measured with 8.24.0, BL-7283).
     private static void ReportFailedToConnectAfterTheLastAddress(QuicDialRequest request, string failedToConnect)

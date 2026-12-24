@@ -284,7 +284,7 @@ public sealed partial class TcpConnectorQuicTests
     public async Task ConnectMultiplexedAsync_WithoutAConnectTimeout_FailsWithExit55AfterTenSeconds()
     {
         // curl.se's build, --http3-only against a silent UDP peer (ADR-0144): the expiry line,
-        // no "QUIC connect to" line, then "Failed to connect to ... port".
+        // no "QUIC connect to" line, then "Failed to connect to ...", which curl 8.24.0 also gives as the error (BL-7278).
         var clock = new ManualTimeProvider();
         var opener = new QuicServerChannelOpener();
         var events = new RecordingTransferEvents();
@@ -300,7 +300,7 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.SendError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
-        Assert.AreEqual("ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 10000 ms: Failed sending data to the peer", result.ErrorMessage);
         CollectionAssert.AreEqual(
             new[]
             {
@@ -329,7 +329,7 @@ public sealed partial class TcpConnectorQuicTests
         ActResult(result.ExitCode, result.ErrorMessage);
         Diagnostics.Assert("exit code", CurlExitCode.SendError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
-        Assert.AreEqual("ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 10000 ms: Failed sending data to the peer", result.ErrorMessage);
     }
 
     [TestMethod]
