@@ -22,11 +22,18 @@ Measured by session lane 3 on 2026-12-23 beside BL-7146 (ADR-1867) on Windows wi
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured on Windows for `--crlfile` over HTTP/3 with and without `--ca-native`, and an ADR names the cases.
-- [ ] Curl gives the same exit codes, pinned by unit tests; over TCP the Schannel build still ignores the option.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl 8.24.0 is measured on Windows for `--crlfile` over HTTP/3 with and without `--ca-native`, and an ADR names the cases.
+- [x] Curl gives the same exit codes, pinned by unit tests; over TCP the Schannel build still ignores the option.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Fixed by commit 1cd95febcd; decision and cases in ADR-1897. Cause: without `--cacert` or `--capath` `QuicDialer` judged as Schannel does, which
+  ignores `--crlfile`. It now judges as beside `--ca-native --cacert` (ADR-1867), lists applied.
+- 36 command lines with and without a list compared over HTTP/3 with curl 8.24.0 against servers on this computer: equal, but for the
+  self-signed certificate the Windows stores trust when no list is given (BL-7323). Over TCP the option is still ignored.
+- Not measured: a server under a root the Windows stores trust, without `--ca-native` or with its own CA's list. None can be on this computer
+  without changing a store; `-v` names the same stores with and without `--ca-native`. The public server's 60 is from 2026-12-23.
 
 ## Log
 
