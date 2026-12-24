@@ -31,3 +31,4 @@ Found while fixing BL-7188. Read in GeneratedRequest.cs only, not measured: -z c
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 4136c534 892cfaac c271975f.
