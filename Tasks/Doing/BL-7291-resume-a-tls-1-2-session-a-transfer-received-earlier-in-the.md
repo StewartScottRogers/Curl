@@ -39,6 +39,13 @@ Two URLs of a TLS 1.2 only server, and two URLs under `--tls-max 1.2`: curl resu
   server in each (TLS 1.2 with and without tickets and ALPN, TLS 1.0, `--tls-max 1.2`, `--no-sessionid`, `-Z`, and a changed port, `-k`, cipher list, client certificate,
   pin and `--cert-status`). A changed proxy is pinned by the unit test alone. curl's OpenSSL build takes no TLS 1.2 ticket: it resumes by session ID.
 - Two `-v` lines differ, in a full handshake or a resumed one; filed as BL-7319.
+- Independent review on 2026-12-24 (session lane 6): safe to release. No way was found for a session to pass a check its server has not passed. It is held only once
+  the pin, the host name and the revocation or stapled status have passed, and offered only under the same key.
+- Measured again on Linux beside curl 8.24.0 against `openssl s_server`: 17 cases with the same exit code and `New` or `Reused`, the same two `SSLKEYLOGFILE` lines,
+  and no secret in `-v` or `--trace-ascii`. A changed proxy was read and unit-tested only.
+- One fault found and fixed in 723cc5084e: a server that promised a ticket and sent an empty one had its session offered with that empty ticket, so it was not resumed.
+  No check was skipped. Tests added for it, and for a refused server's session not being held.
+- Not faults of this change, filed: BL-7325 (a held-up write hides an alert), BL-7326 (no limit on servers held), BL-7327 (handshake message size).
 
 ## Log
 
