@@ -275,8 +275,35 @@ public sealed class SshProtocolHandler : IProtocolHandler
 
     private static readonly TimeSpan ShutDownTimeout = TimeSpan.FromSeconds(5);
 
+    // The failures curl 8.24.0 meets before any file byte moves, after which it reuses the
+    // connection for the next URL (measured, BL-7192). A broken connection is none of them.
+    private static readonly CurlExitCode[] ExitCodesCurlKeepsTheConnectionAfter =
+    [
+        CurlExitCode.RemoteFileNotFound,
+        CurlExitCode.RemoteAccessDenied,
+        CurlExitCode.QuoteError,
+        CurlExitCode.UploadFailed,
+        CurlExitCode.RangeError,
+        CurlExitCode.BadDownloadResume,
+        CurlExitCode.RemoteDiskFull,
+        CurlExitCode.RemoteFileExists,
+    ];
+
+    /// <summary>
+    /// Tells whether curl 8.24.0 keeps the connection for the next URL after this outcome: a
+    /// success, a failure it meets before any file byte moves, and exit 79 with a message of its
+    /// own, such as an upload to a directory. It closes it after a failure while the bytes move
+    /// (exits 18, 23, 63 and <c>Error in the SSH layer</c>).
+    /// </summary>
+    /// <param name="result">The transfer's outcome.</param>
+    /// <returns><see langword="true" /> when the connection is kept.</returns>
+    internal static bool KeepsConnection(TransferResult result) =>
+        result.IsSuccess
+        || ExitCodesCurlKeepsTheConnectionAfter.Contains(result.ExitCode)
+        || (result.ExitCode == CurlExitCode.Ssh && result.ErrorMessage != SshTransferException.SshLayerErrorMessage);
+
     // Runs the transfer, then leaves the session on the connection for the run's connection
-    // cache after a success, and otherwise closes the SFTP channel and ends the session with
+    // cache when curl keeps the connection (KeepsConnection), and otherwise closes the SFTP channel and ends the session with
     // DISCONNECT, as it ends when the connection cannot be kept (ADR-0865).
     // Not an await in a finally: the compiler's rethrow for one tests whether the captured
     // object is an Exception, a branch no C# code can take the other way (BL-1357).
@@ -293,7 +320,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
             failure = ExceptionDispatchInfo.Capture(exception);
         }
 
-        if (result is { IsSuccess: true } && connection.TryHoldSession(session))
+        if (result is not null && KeepsConnection(result) && connection.TryHoldSession(session))
         {
             connection.MarkReusable();
             return result;
@@ -530,10 +557,10 @@ public sealed class SshProtocolHandler : IProtocolHandler
     }
 
     // An upload is sent (ADR-0258); otherwise the file is downloaded (ADR-0225).
-    private static async ValueTask<TransferResult> TransferOverScpAsync(ITransferContext context, SshTransport transport, Stream output, SshStateTrace trace) =>
+    private static ValueTask<TransferResult> TransferOverScpAsync(ITransferContext context, SshTransport transport, Stream output, SshStateTrace trace) =>
         context.Upload is { } upload
-            ? await new ScpFileUpload(transport, context.Events) { Trace = trace, ConvertLineEndings = context.ConvertLineEndings || context.UseAscii }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken).ConfigureAwait(false)
-            : await new ScpFileDownload(transport) { Trace = trace, NoBody = context.NoBody }.DownloadAsync(context.Url.AbsolutePath, output, context.Progress, context.CancellationToken, context.MaxFileSize).ConfigureAwait(false);
+            ? new ScpFileUpload(transport, context.Events) { Trace = trace, ConvertLineEndings = context.ConvertLineEndings || context.UseAscii }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken)
+            : new ScpFileDownload(transport) { Trace = trace, NoBody = context.NoBody }.DownloadAsync(context.Url.AbsolutePath, output, context.Progress, context.CancellationToken, context.MaxFileSize);
 
     // An upload is sent (ADR-0244); otherwise a path ending with a slash is listed and any
     // other is downloaded (ADR-0241). Each runs the -Q commands around it (ADR-0247), with

@@ -63,17 +63,43 @@ public sealed class Cgr130Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_AFailedSftpTransfer_IsNotKeptForTheNextUrl()
+    [DataRow("sftp://files.example/data/missing.txt", null, null, CurlExitCode.RemoteFileNotFound, DisplayName = "SFTP, a missing file")]
+    [DataRow("sftp://files.example/none/missing.txt", null, null, CurlExitCode.RemoteFileNotFound, DisplayName = "SFTP, a missing folder")]
+    [DataRow("sftp://files.example/data/hello.txt", 20L, null, CurlExitCode.RangeError, DisplayName = "SFTP, -C past the end")]
+    [DataRow("scp://files.example/data/missing.txt", null, null, CurlExitCode.RemoteFileNotFound, DisplayName = "SCP, a missing file")]
+    public async Task ExecuteAsync_AFailureCurlKeepsTheConnectionAfter_ReusesItForTheNextUrl(string url, long? resumeFrom, long? maxFileSize, CurlExitCode expected)
     {
         InMemorySshServer server = NewServer();
         KeepingConnector cache = new(server);
+        string next = url[..url.IndexOf(':')] + "://files.example/data/digits.txt";
 
-        (TransferResult first, _) = await RunAsync(cache, "sftp://files.example/data/missing.txt", Password);
-        (TransferResult second, byte[] digits) = await RunAsync(cache, "sftp://files.example/data/digits.txt", Password);
+        (TransferResult first, _) = await RunAsync(cache, url, Password, resumeFrom, maxFileSize);
+        (TransferResult second, byte[] digits) = await RunAsync(cache, next, Password);
         await cache.CloseAsync();
         await server.WhenSessionsEndAsync();
 
-        Assert.IsFalse(first.IsSuccess);
+        Assert.AreEqual(expected, first.ExitCode);
+        Assert.AreEqual(1, first.Report?.ConnectionCount);
+        Assert.AreEqual("0123456789", Encoding.ASCII.GetString(digits));
+        Assert.AreEqual(0, second.Report?.ConnectionCount);
+        Assert.HasCount(1, server.Targets);
+    }
+
+    [TestMethod]
+    [DataRow("sftp://files.example/data/hello.txt", DisplayName = "SFTP")]
+    [DataRow("scp://files.example/data/hello.txt", DisplayName = "SCP")]
+    public async Task ExecuteAsync_AFailureWhileTheBytesMove_IsNotKeptForTheNextUrl(string url)
+    {
+        InMemorySshServer server = NewServer();
+        KeepingConnector cache = new(server);
+        string next = url[..url.IndexOf(':')] + "://files.example/data/digits.txt";
+
+        (TransferResult first, _) = await RunAsync(cache, url, Password, maxFileSize: 3);
+        (TransferResult second, byte[] digits) = await RunAsync(cache, next, Password);
+        await cache.CloseAsync();
+        await server.WhenSessionsEndAsync();
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, first.ExitCode);
         Assert.AreEqual("0123456789", Encoding.ASCII.GetString(digits));
         Assert.AreEqual(1, second.Report?.ConnectionCount);
         Assert.HasCount(2, server.Targets);
@@ -86,7 +112,7 @@ public sealed class Cgr130Tests
         KeepingConnector cache = new(server);
 
         await RunAsync(cache, "sftp://files.example/data/hello.txt", Password);
-        (TransferResult second, _) = await RunAsync(cache, "sftp://files.example/data/missing.txt", Password);
+        (TransferResult second, _) = await RunAsync(cache, "sftp://files.example/data/digits.txt", Password, maxFileSize: 3);
         await cache.CloseAsync();
         await server.WhenSessionsEndAsync();
 
@@ -134,7 +160,7 @@ public sealed class Cgr130Tests
         return server;
     }
 
-    private static async Task<(TransferResult Result, byte[] Output)> RunAsync(IConnector connector, string url, string password)
+    private static async Task<(TransferResult Result, byte[] Output)> RunAsync(IConnector connector, string url, string password, long? resumeFrom = null, long? maxFileSize = null)
     {
         SshProtocolHandler handler = new(
             connector,
@@ -151,6 +177,8 @@ public sealed class Cgr130Tests
             Url = CurlUrl.Parse(url),
             Output = output,
             Credentials = new NetworkCredential(User, password),
+            ResumeFrom = resumeFrom,
+            MaxFileSize = maxFileSize,
         });
         return (result, output.ToArray());
     }
