@@ -186,7 +186,7 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http3BothFailAfterTheTimeoutTcpFirst_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage()
+    public async Task ExecuteAsync_Http3BothFailAfterTheTimeout_FailsWithTheQuicAttemptsExitAndClosesTheTcpAttemptsConnection()
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         RacingConnector connector = new();
@@ -206,10 +206,10 @@ public sealed partial class HttpProtocolHandlerTests
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
-        Diagnostics.Assert("error message", tcpFailure.ErrorMessage, result.ErrorMessage);
         Diagnostics.Assert("info has closing connection #4", true, events.Info.Contains("closing connection #4"));
+
+        // Which attempt the handler sees fail first is not in the test's hands here: DecideTheRaceAsync_BothFail_SaysWhichFailedFirst has it.
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual("Failed to connect to 127.0.0.1 port 18731 after 200 ms: Could not connect to server", result.ErrorMessage);
         CollectionAssert.Contains(events.Info, "closing connection #4");
     }
 
