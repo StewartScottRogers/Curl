@@ -101,6 +101,12 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <summary>Completed once the server's first SETTINGS is read, or the session shuts down (<see cref="ConcurrentTransferLimitSettled" />).</summary>
     private readonly TaskCompletionSource limitSettled = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>
+    /// Completed once a stream has shut the connection down, so that the streams waiting for its next bytes,
+    /// which may never come, take their failure at once (BL-7334).
+    /// </summary>
+    private readonly TaskCompletionSource connectionShutDown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>Initializes a new instance of the <see cref="Http2Session" /> class.</summary>
     /// <param name="connection">The connection; the handler keeps ownership.</param>
     /// <param name="isPushEnabled">
@@ -513,11 +519,17 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
-    // Waits for the read, then routes the next frame unless another stream has read it or has
-    // handed the receiver a frame meanwhile.
+    // Waits for the read or the connection's shutting down, then routes the next frame unless another stream has read it
+    // or has handed the receiver a frame meanwhile. A read that failed after the shutting down, such as a TLS server
+    // closing on the GOAWAY without close_notify, is not the transfer's failure.
     private async ValueTask RouteNextFrameAsync(Task read, Http2StreamConnection? receiver, CancellationToken cancellationToken)
     {
-        await read.ConfigureAwait(false);
+        await Task.WhenAny(read, connectionShutDown.Task).ConfigureAwait(false);
+        if (connectionFailure is null)
+        {
+            await read.ConfigureAwait(false);
+        }
+
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -819,7 +831,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// Closes the connection for DATA on a stream that has had no response head, as nghttp2 does (STD-481,
     /// measured with curl 8.24.0): GOAWAY PROTOCOL_ERROR, last stream 0, with the debug data
     /// <c>DATA: stream not opened</c>, and the failure, exit 16; every later read of the connection throws the framing
-    /// layer's (BL-7236).
+    /// layer's (BL-7236), and every stream waiting for the connection's next bytes stops waiting (BL-7334).
     /// </summary>
     /// <returns>The failure to throw.</returns>
     internal async ValueTask<HttpTransferException> ShutDownForDataOnUnopenedStreamAsync(Http2StreamConnection receiver, CancellationToken cancellationToken)
@@ -835,6 +847,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             // The transport is already gone; the protocol error is still what the transfer reports.
         }
 
+        _ = connectionShutDown.TrySetResult();
         return failure;
     }
 
