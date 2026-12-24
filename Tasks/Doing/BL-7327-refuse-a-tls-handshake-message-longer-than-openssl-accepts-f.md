@@ -34,12 +34,27 @@ parallel transfers. OpenSSL's limit for a Certificate message is 100 KB by defau
 ## Acceptance criteria
 
 - [ ] The limit of each handshake message type a client reads is measured with curl 8.24.0 over TLS 1.2 and TLS 1.3, and Curl refuses a longer one with the same exit code and message.
-- [ ] A message over the limit is refused from its header, before its body is read.
-- [ ] A certificate with bytes after its DER is refused as curl refuses it.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A message over the limit is refused from its header, before its body is read.
+- [x] A certificate with bytes after its DER is refused as curl refuses it.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Fixed in 7d59a788f1, ADR-1898. Cause: `HandshakeMessageReader` waited for whatever length the 24-bit field named, and no certificate was checked for bytes after its DER. Each handshake and
+  connected stream now judges the header (`HandshakeMessageLimits`) before the body arrives. CI run 51663807290 passed on that commit.
+- Criterion 1, left open: the table in ADR-1898 holds the measured limits. The built Curl gave curl 8.24.0's exit code for all 74 messages compared over TLS 1.2 and TLS 1.3 on Linux, and its words for every one over
+  its limit but one. Two parts are not met as written. A CompressedCertificate over the limit is `excessive message size` here and `unexpected message` in the curl 8.24.0 measured, whose build offers no certificate
+  compression; Curl offers it and words it as Debian's and Fedora's curl do. The TLS 1.2 NewSessionTicket limit is from `openssl s_client`, because curl asks for no ticket and so has none to measure.
+- Criterion 2: `HandshakeMessageLimitTests`, the tests named `..._FailsBeforeTheBodyArrives` and `..._FailsThisReadAndTheNextBeforeTheBodyArrives`, which give the client the header only; the comparison did the same.
+- Criterion 3: `Tls12Handshake_BytesAfterAnyCertificate_AreALengthMismatch` and its Tls13 twin; compared with curl 8.24.0 for 1 and 10 bytes after the server's certificate and 1 after an issuer's: exit 35,
+  `cert length mismatch`, the same in both (ADR-1898, below the table).
+- Criterion 4: `HandshakeMessageLimitTests` in `Curl.Tls.UnitTests`; `TlsFailureMessagesTests` and `FitnessStd497HandBuiltRecordTests` in `Curl.Networking.UnitTests` pin the words. None depends on the platform; all pass on
+  Windows and Linux.
+- Criterion 5: the full check on 7d59a788f1 gave Curl.Tls and Curl.Networking 100% line and branch coverage and no failing member.
+- Follow-ups: BL-7346, the words for a message within its limit that is wrong inside; BL-7347, a very long certificate chain over HTTP/3.
+- An Engine test failed once on Windows in one of the full checks before the push: `SocketAction_TimeoutAgainstASilentServer_TellsTheTimeoutThenRemoveWithOperationTimedOut`, `Failed in 13566 ms (arrange 0, act 0,
+  assert 0)`. The output was filtered, so its assertion message was not kept. The same binaries then passed the Engine tests twice. The test uses no TLS. It is BL-7348.
 
 ## Log
 
