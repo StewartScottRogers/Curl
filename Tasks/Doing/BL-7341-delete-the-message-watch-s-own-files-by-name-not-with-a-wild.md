@@ -23,11 +23,13 @@ Asked for by Surl on 2026-12-24, which has made the same change (its BL-2985); t
 
 ## Acceptance criteria
 
-- [ ] No `rm` in `Messages/messages.sh` uses a wildcard.
-- [ ] In a throwaway repository a new watch clears its own three leftovers, leaves another watch's files alone, and still prints a waiting message.
-- [ ] The file is byte for byte the one on Surl's main branch, or Notes says how it differs.
+- [x] No `rm` in `Messages/messages.sh` uses a wildcard.
+- [x] In a throwaway repository a new watch clears its own three leftovers, leaves another watch's files alone, and still prints a waiting message.
+- [x] The file is byte for byte the one on Surl's main branch, or Notes says how it differs.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): the watch's first `rm` used `watch-$$.*`; it now names `.sh`, `.shown` and `.new`, the only three the script makes. `Messages/messages.sh` is byte for byte Surl's main (blob efc731e7a3). Tried in two throwaway repositories on this computer: the three leftovers carrying the new watch's id were cleared or replaced, a `.keep` file and another watch's three files stayed, the waiting message was printed, and the watch's own two files were gone when it ended. No ADR.
 
 ## Log
 
