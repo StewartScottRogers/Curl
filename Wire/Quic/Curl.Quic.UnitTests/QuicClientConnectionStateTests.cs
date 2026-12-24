@@ -882,5 +882,5 @@ public sealed class QuicClientConnectionStateTests
         return keys.Protect(new QuicLongHeaderPacket(type, QuicPacketCodec.Version1, destination, source, ReadOnlyMemory<byte>.Empty, 1, packetNumber, payload), packetNumber);
     }
 
-    private const string FirstInitialSha256 = "530afe73663df1785920663f9982fc1a0a655bdb7e5574ae2ac6eeb05ec0b8f9";
+    private const string FirstInitialSha256 = "caea7eeb73c5b39823fb9fc2e9feefd1c0022404228de80b047ed56613a96f3c";
 }

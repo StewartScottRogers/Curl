@@ -32,7 +32,23 @@ public sealed class ClientHelloProfileTests
     [TestMethod]
     public void LibreSslProfileRebuildsTheCapturedHello()
     {
-        AssertProfileRebuilds(ClientHelloProfile.LibreSsl, Convert.FromHexString(LibreSslCapture));
+        // The capture is a TLS 1.2 to 1.3 hello of curl 8.18.0, whose signature_algorithms the profile no longer carries (BL-7260).
+        ushort[] capturedSchemes = [0x0806, 0x0601, 0x0603, 0x0805, 0x0501, 0x0503, 0x0804, 0x0401, 0x0403, 0x0201, 0x0203];
+
+        AssertProfileRebuilds(ClientHelloProfile.LibreSsl with { SignatureAlgorithms = capturedSchemes }, Convert.FromHexString(LibreSslCapture));
+    }
+
+    [TestMethod]
+    public void LibreSslProfileOffersTheSignatureAlgorithmsOfCurls824Http3Hello()
+    {
+        // The extension's data in the HTTP/3 hello of curl 8.24.0's official Windows build (LibreSSL 4.4.1), the same in every hello measured.
+        const string Measured = "00180806080b060106030805080a050105030804080904010403";
+        Diagnostics.Arrange("measured signature_algorithms", Measured);
+
+        string offered = Convert.ToHexStringLower(SignatureAlgorithmsExtension.Encode(ClientHelloProfile.LibreSsl.SignatureAlgorithms).Data);
+
+        Diagnostics.Assert("offered signature_algorithms", Measured, offered);
+        Assert.AreEqual(Measured, offered);
     }
 
     [TestMethod]

@@ -168,6 +168,8 @@ public sealed class QuicClientSettingsTests
         CollectionAssert.AreEqual(new ushort[] { 0x1302, 0x1303, 0x1301 }, settings.CipherSuites.ToArray());
         Diagnostics.Assert("offers the empty renegotiation_info SCSV", true, settings.OfferEmptyRenegotiationInfoScsv);
         Assert.IsTrue(settings.OfferEmptyRenegotiationInfoScsv);
+        Diagnostics.Assert("signature algorithms", "0806 080b 0601 0603 0805 080a 0501 0503 0804 0809 0401 0403", Hex(settings.SignatureAlgorithms));
+        Assert.AreEqual("0806 080b 0601 0603 0805 080a 0501 0503 0804 0809 0401 0403", Hex(settings.SignatureAlgorithms));
     }
 
     private static string Hex(IEnumerable<ushort> values) =>

@@ -256,6 +256,9 @@ public sealed partial class TcpConnectorQuicTests
         CollectionAssert.AreEqual(
             QuicClientSettings.CreateLibreSslTlsSettings("quic.test").ExtensionOrder.ToArray(),
             hello.Extensions.Select(extension => extension.Type).ToArray());
+
+        // Measured with curl 8.24.0 on Windows (LibreSSL): the rsa_pss_pss schemes are offered too (BL-7260).
+        Assert.AreEqual("00180806080b060106030805080a050105030804080904010403", Convert.ToHexStringLower(Data(hello, TlsExtensionType.SignatureAlgorithms)));
     }
 
     private void ActCipherSuites(QuicServerChannelOpener opener) =>

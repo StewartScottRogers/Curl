@@ -130,7 +130,9 @@ public sealed record ClientHelloProfile(
 
     /// <summary>
     /// The hello of curl.se's official Windows build (curl 8.18.0, LibreSSL 4.2.1): used
-    /// for QUIC on Windows, where that build is the curl that does HTTP/3.
+    /// for QUIC on Windows, where that build is the curl that does HTTP/3. Its
+    /// <c>signature_algorithms</c> are those of the HTTP/3 hello of curl 8.24.0 (LibreSSL 4.4.1), measured for BL-7260:
+    /// <c>rsa_pss_pss_*</c> included, SHA-1 left out.
     /// </summary>
     public static ClientHelloProfile LibreSsl { get; } = new(
         Tls12Version,
@@ -149,7 +151,7 @@ public sealed record ClientHelloProfile(
         [0x0304, 0x0303],
         [0x001d, 0x0017, 0x0018, 0x0019],
         [0x001d],
-        [0x0806, 0x0601, 0x0603, 0x0805, 0x0501, 0x0503, 0x0804, 0x0401, 0x0403, 0x0201, 0x0203],
+        [0x0806, 0x080b, 0x0601, 0x0603, 0x0805, 0x080a, 0x0501, 0x0503, 0x0804, 0x0809, 0x0401, 0x0403],
         ["h2", "http/1.1"],
         [0],
         [],

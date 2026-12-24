@@ -6,6 +6,7 @@
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-718.
 - Amended by [ADR-1852](ADR-1852-http3-starts-tcp-half-the-head-start-after-the-clienthello-when-the-server-is-silent.md) (2026-12-23, BL-7280): TCP starts at half the happy-eyeballs timeout when the server has sent nothing, as curl 8.24.0 does, and both attempts share one `--connect-timeout`.
+- Amended 2026-12-24 (BL-7260): the Windows ClientHello offers the twelve signature algorithms of curl 8.24.0 (LibreSSL 4.4.1), `0806 080b 0601 0603 0805 080a 0501 0503 0804 0809 0401 0403`, not the nine of section 5.
 
 ## Context
 
