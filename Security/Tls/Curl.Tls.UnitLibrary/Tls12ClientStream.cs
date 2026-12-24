@@ -195,7 +195,7 @@ public sealed class Tls12ClientStream : Stream
         ObjectDisposedException.ThrowIf(disposed, this);
         if (failure is not null)
         {
-            throw new TlsAlertException(failure.Alert, failure.IsFromServer);
+            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader };
         }
     }
 
@@ -282,7 +282,7 @@ public sealed class Tls12ClientStream : Stream
         HandshakeMessage? helloRequest = null;
         while (true)
         {
-            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(postHandshakeBytes));
+            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(postHandshakeBytes), RefusalOf);
             if (read.Message is null)
             {
                 ThrowIfFailed(read);
@@ -290,7 +290,6 @@ public sealed class Tls12ClientStream : Stream
             }
 
             postHandshakeBytes.RemoveRange(0, read.BytesConsumed);
-            CheckHelloRequest(read.Message);
             helloRequest = read.Message;
         }
 
@@ -328,20 +327,11 @@ public sealed class Tls12ClientStream : Stream
     {
         if (read.Alert is { } alert)
         {
-            throw new TlsAlertException(alert, false);
+            throw new TlsAlertException(alert, false) { IsMessageRefusedByHeader = true };
         }
     }
 
-    private static void CheckHelloRequest(HandshakeMessage message)
-    {
-        if (message.Type != HandshakeType.HelloRequest)
-        {
-            throw Unexpected();
-        }
-
-        if (message.Body.Length != 0)
-        {
-            throw new TlsAlertException(TlsAlertDescription.DecodeError, false);
-        }
-    }
+    // Only a HelloRequest, which has no body, may come once connected.
+    private static TlsAlertDescription? RefusalOf(HandshakeType type, int length) =>
+        type == HandshakeType.HelloRequest ? HandshakeMessageLimits.RefusalInTls12Of(type, length) : TlsAlertDescription.UnexpectedMessage;
 }

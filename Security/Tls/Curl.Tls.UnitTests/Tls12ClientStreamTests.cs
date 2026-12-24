@@ -221,8 +221,8 @@ public sealed class Tls12ClientStreamTests
     }
 
     [TestMethod]
-    public async Task HelloRequestWithABodyIsADecodeError() =>
-        await AssertClientAnswersAsync(TlsAlertDescription.DecodeError, "HelloRequest with a 1-byte body", server => server.SendAsync(TlsContentType.Handshake, [0, 0, 0, 1, 0]));
+    public async Task HelloRequestWithABodyIsAnIllegalParameter() =>
+        await AssertClientAnswersAsync(TlsAlertDescription.IllegalParameter, "HelloRequest with a 1-byte body", server => server.SendAsync(TlsContentType.Handshake, [0, 0, 0, 1, 0]));
 
     [TestMethod]
     public async Task HandshakeMessageOtherThanHelloRequestIsUnexpected() =>

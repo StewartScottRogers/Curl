@@ -22,7 +22,10 @@ ClientHello (BL-821, ADR-0205), post-handshake client authentication (BL-880),
 and Encrypted Client Hello (BL-706, ADR-0233).
 
 - `HandshakeMessageReader` frames handshake bytes into `HandshakeMessage`s (type and
-  body); an unknown type is `unexpected_message`.
+  body); an unknown type is `unexpected_message`. The handshakes and streams also give it a judge of the
+  header, so a type that may not come now, or a body longer than `HandshakeMessageLimits` allows its type, is
+  refused before the body arrives (`MessageRefusedByHeader`). `CertificateDer` finds bytes after a certificate's
+  DER (`CertificateLengthMismatched`). Both as OpenSSL does (BL-7327, ADR-1898).
 - One record per message with `Encode()` (header included) and `Decode(body)`:
   `ClientHello`, `ServerHello` (`IsHelloRetryRequest`), `EncryptedExtensions`,
   `CertificateRequest`, `CertificateMessage`, `CertificateVerify`, `Finished`,

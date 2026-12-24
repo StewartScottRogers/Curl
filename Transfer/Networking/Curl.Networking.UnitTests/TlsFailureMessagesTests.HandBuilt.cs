@@ -104,6 +104,20 @@ public sealed partial class TlsFailureMessagesTests
 
     // BL-7075, ADR-1783: measured with curl 8.24.0 on OpenSSL 4.1.1.
     [TestMethod]
+    public void OpenSslHandBuiltHandshakeFailure_AMessageOrCertificateOfTheWrongLength_NamesIt()
+    {
+        Assert.AreEqual(
+            "TLS connect error: error:0A000098:SSL routines::excessive message size",
+            TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(new TlsHandshakeFailure(TlsAlertDescription.IllegalParameter, null) { MessageRefusedByHeader = true }));
+        Assert.AreEqual(
+            "TLS connect error: error:0A0000F4:SSL routines::unexpected message",
+            TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(new TlsHandshakeFailure(TlsAlertDescription.UnexpectedMessage, null) { MessageRefusedByHeader = true }));
+        Assert.AreEqual(
+            "TLS connect error: error:0A000087:SSL routines::cert length mismatch",
+            TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(new TlsHandshakeFailure(TlsAlertDescription.DecodeError, null) { CertificateLengthMismatched = true }));
+    }
+
+    [TestMethod]
     public void OpenSslHandBuiltHandshakeFailure_ADhePrimeBelowTheSecurityLevel_IsDhKeyTooSmall() =>
         Assert.AreEqual(
             "TLS connect error: error:0A00018A:SSL routines::dh key too small",

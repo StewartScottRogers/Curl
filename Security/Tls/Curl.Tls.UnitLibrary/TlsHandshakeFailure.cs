@@ -122,4 +122,15 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// <see cref="Tls12ClientSettings.MinimumDhPrimeBits" />.
     /// </summary>
     public bool DhePrimeTooSmall { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client refused a handshake message by its header: with <c>unexpected_message</c> a type
+    /// that may not come now, with <c>illegal_parameter</c> a body longer than OpenSSL accepts of its type.
+    /// </summary>
+    public bool MessageRefusedByHeader { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because a certificate the server sent has bytes after the end of its DER.
+    /// </summary>
+    public bool CertificateLengthMismatched { get; init; }
 }
