@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
@@ -65,7 +64,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The last completed handshake with each host and port, or under ResumesOnlyFtpControlSession on
     // each connection, whose session an FTP data connection resumes.
-    private readonly ConcurrentDictionary<string, SessionSource> _sessionSources = new(StringComparer.Ordinal);
+    private readonly TlsSessionSources _sessionSources = new();
 
     private readonly bool _matchesSchannelBuild;
 
@@ -705,7 +704,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         if (!_options.NoSessionId && run.SessionSourceKey is { } key)
         {
-            _sessionSources[key] = new SessionSource(stream, AuthenticatingChain(stream, run));
+            _sessionSources.Remember(key, new TlsSessionSource(stream, AuthenticatingChain(stream, run)));
         }
     }
 
@@ -738,14 +737,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return (peerKey, OfferedSession(peerKey), held?.Session, [], held);
     }
 
-    // A completed handshake a later one can resume: its stream, and the chain its server proved itself with.
-    private sealed record SessionSource(Stream Stream, IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates);
-
     // The remembered handshake of the session source; none for a connection that names itself under
     // ResumesOnlyFtpControlSession, whose addresses can only be those of an earlier, closed connection.
-    private SessionSource? SessionSourceOf(IConnection plaintext, string targetHost, IConnection? sessionSource) =>
+    private TlsSessionSource? SessionSourceOf(IConnection plaintext, string targetHost, IConnection? sessionSource) =>
         sessionSource is null || (_options.ResumesOnlyFtpControlSession && ReferenceEquals(plaintext, sessionSource)) ? null
-            : SessionSourceKey(targetHost, sessionSource.TlsSessionPeer, sessionSource) is { } key ? _sessionSources.GetValueOrDefault(key)
+            : SessionSourceKey(targetHost, sessionSource.TlsSessionPeer, sessionSource) is { } key ? _sessionSources.Find(key)
             : null;
 
     // A handshake that resumes another connection's session is remembered by its own peer, any other by the peer it was given.

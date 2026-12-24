@@ -8,8 +8,8 @@ namespace Curl.Networking;
 
 /// <summary>
 /// The run's TLS session cache behind <c>--ssl-sessions</c> (ADR-0319), kept as curl 8.21.0's
-/// <c>lib/vtls/vtls_scache.c</c> keeps it: sessions per peer, at most
-/// <see cref="MaximumSessionsPerPeer" /> each, a TLS 1.3 session taken out when offered, and
+/// <c>lib/vtls/vtls_scache.c</c> keeps it: the sessions of at most
+/// <see cref="MaximumPeers" /> peers (ADR-1927), at most <see cref="MaximumSessionsPerPeer" /> each, a TLS 1.3 session taken out when offered, and
 /// the file read before the transfers and written after them in curl's format. A session of TLS 1.2 or below is held for
 /// the run alone, one per peer in place of its others, and is never in the file (BL-7291).
 /// </summary>
@@ -33,6 +33,9 @@ public sealed class TlsSessionCache
     /// <summary>The most sessions kept for one peer, as curl's cache is created with.</summary>
     public const int MaximumSessionsPerPeer = 2;
 
+    /// <summary>The most peers sessions are kept for, as curl's cache is created with.</summary>
+    public const int MaximumPeers = 25;
+
     private const int SaltLength = 32;
 
     private const ushort Tls13ProtocolId = 0x0304;
@@ -41,7 +44,10 @@ public sealed class TlsSessionCache
 
     private readonly Func<byte[]> _newSalt;
 
+    // Each peer keeps its place, and a new one takes that of the peer it replaces, as in curl's fixed table.
     private readonly List<Peer> _peers = [];
+
+    private long _sessionsTaken;
 
     // -Z transfers and the threads of a libcurl share use one cache at once.
     private readonly Lock _gate = new();
@@ -129,8 +135,15 @@ public sealed class TlsSessionCache
     {
         lock (_gate)
         {
-            return FindPeer(peerKey) is { } peer ? TakeOldest(peer) : null;
+            return FindPeer(peerKey) is { } peer && TakeOldest(peer) is { } session ? TakenFrom(peer, session) : null;
         }
+    }
+
+    // Only a session found marks its peer as used; one stored does not (curl's Curl_ssl_scache_take, ADR-1927).
+    private T TakenFrom<T>(Peer peer, T session)
+    {
+        peer.LastTaken = ++_sessionsTaken;
+        return session;
     }
 
     private TlsSessionRecord? TakeOldest(Peer peer)
@@ -172,7 +185,7 @@ public sealed class TlsSessionCache
     {
         lock (_gate)
         {
-            FindPeer(peerKey)?.Clear();
+            FindPeer(peerKey)?.Forget();
         }
     }
 
@@ -207,7 +220,7 @@ public sealed class TlsSessionCache
     {
         lock (_gate)
         {
-            return FindPeer(peerKey)?.Tls12Session is { } held && !held.HasExpired(_timeProvider.GetUtcNow()) ? held : null;
+            return FindPeer(peerKey) is { Tls12Session: { } held } peer && !held.HasExpired(_timeProvider.GetUtcNow()) ? TakenFrom(peer, held) : null;
         }
     }
 
@@ -235,7 +248,7 @@ public sealed class TlsSessionCache
     /// <c>curl_easy_ssls_export</c> callback: each with its peer's salt and hmac (a new salt
     /// for a peer that had none), its packed bytes, valid-until, protocol id, ALPN and max early data.
     /// </summary>
-    /// <returns>The sessions, peer by peer in the order the peers were first met, oldest first within a peer.</returns>
+    /// <returns>The sessions, peer by peer, oldest first within a peer. A peer stands where it was first met, or in the place of the one it replaced.</returns>
     public IReadOnlyList<HeldTlsSession> ListSessions()
     {
         lock (_gate)
@@ -379,8 +392,21 @@ public sealed class TlsSessionCache
             return peer;
         }
 
-        Peer added = new() { Key = peerKey };
-        _peers.Add(added);
+        return Place(new Peer { Key = peerKey });
+    }
+
+    // curl's cf_ssl_get_free_peer: the place of the first peer without a session, a free one, or else that of the peer whose
+    // session was taken longest ago, one never taken from first and the first met among equals.
+    private Peer Place(Peer added)
+    {
+        int place = _peers.FindIndex(held => held.HoldsNoSession);
+        if (place < 0 && _peers.Count < MaximumPeers)
+        {
+            _peers.Add(added);
+            return added;
+        }
+
+        _peers[place < 0 ? _peers.IndexOf(_peers.MinBy(held => held.LastTaken)!) : place] = added;
         return added;
     }
 
@@ -398,8 +424,7 @@ public sealed class TlsSessionCache
         Peer? peer = _peers.Find(held => held.SaltAndHmacValue.AsSpan().SequenceEqual(saltAndHmac));
         if (peer is null)
         {
-            peer = new Peer { SaltAndHmacValue = saltAndHmac };
-            _peers.Add(peer);
+            return Place(new Peer { SaltAndHmacValue = saltAndHmac });
         }
 
         return peer;
@@ -414,6 +439,16 @@ public sealed class TlsSessionCache
         internal List<PackedTlsSession> Sessions { get; } = [];
 
         internal HeldTls12Session? Tls12Session { get; set; }
+
+        internal long LastTaken { get; set; }
+
+        internal bool HoldsNoSession => Sessions.Count == 0 && Tls12Session is null;
+
+        internal void Forget()
+        {
+            Clear();
+            LastTaken = 0;
+        }
 
         internal void Clear()
         {
