@@ -38,6 +38,16 @@ internal sealed class MultipartBodySegments(Encoding textEncoding) : IDisposable
     /// <summary>Records that a part's encoder refused its data.</summary>
     internal void AddRefusedData() => HoldsRefusedData = true;
 
+    /// <summary>Gets the offset in the body where the first standard-input part's data starts, if there is one.</summary>
+    internal long? StandardInputDataOffset { get; private set; }
+
+    /// <summary>Records that a standard-input part's data starts after what has been appended so far.</summary>
+    internal void MarkStandardInputData()
+    {
+        FlushText();
+        StandardInputDataOffset ??= knownLength;
+    }
+
     /// <summary>Appends <paramref name="text" />, sent in the text encoding.</summary>
     /// <param name="text">The text.</param>
     internal void AddText(string text) => pendingText.Append(text);

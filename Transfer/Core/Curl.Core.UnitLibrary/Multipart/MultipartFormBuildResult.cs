@@ -18,4 +18,10 @@ public sealed record MultipartFormBuildResult(StreamBody? Body, TransferResult? 
     [MemberNotNullWhen(true, nameof(Body))]
     [MemberNotNullWhen(false, nameof(Failure))]
     public bool IsBuilt => Body is not null;
+
+    /// <summary>
+    /// Gets the offset in <see cref="Body" /> where the first <c>@-</c> or <c>&lt;-</c> part's data starts, or
+    /// <see langword="null" /> when no part reads standard input.
+    /// </summary>
+    public long? StandardInputDataOffset { get; init; }
 }

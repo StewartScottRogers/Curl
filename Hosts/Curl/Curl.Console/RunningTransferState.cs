@@ -102,10 +102,17 @@ internal sealed class RunningTransferState(
     internal bool NeverAddedAfterEarlyFailure { get; set; }
 
     /// <summary>
-    /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
-    /// (<see cref="NeverPerformedForASetupFailure" />, <see cref="NeverAddedAfterEarlyFailure" />).
+    /// Gets or sets whether a refused later <c>--next</c> group left this <c>-Z</c> transfer unperformed (BL-7204).
     /// </summary>
-    internal bool HasNoConnectionSchemeOrReferer => NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure;
+    internal bool LeftUnperformedForARefusedGroup { get; set; }
+
+    /// <summary>
+    /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
+    /// (<see cref="NeverPerformedForASetupFailure" />, <see cref="NeverAddedAfterEarlyFailure" />,
+    /// <see cref="LeftUnperformedForARefusedGroup" />).
+    /// </summary>
+    internal bool HasNoConnectionSchemeOrReferer =>
+        NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure || LeftUnperformedForARefusedGroup;
 
     /// <summary>
     /// Gets or sets whether the transfer is reporting a line from the pool's search for a connection to share

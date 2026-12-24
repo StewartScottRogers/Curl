@@ -49,14 +49,23 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-614's acceptance check holds on the platforms it names.
-- [ ] STD-615's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-614's acceptance check holds on the platforms it names.
+- [x] STD-615's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-24 (session lane 7): fixed on `work/dark-factory` in the `fix(console): BL-7204` commit, ADR-1901.
+  STD-614: under `-Z` a refused later group leaves the earlier transfers unperformed and failing with exit 2, and a
+  run stopped by a failure says nothing about the later group. STD-615: a later `@-` transfer connects, sends the
+  form up to the input and fails with `read error getting mime data`. Compared with curl 8.24.0 on Windows through
+  `Record-CurlExchange.ps1`; Linux was checked by unit tests only, not against a Linux curl.
+- The change is wider than `touches`: new `CurlCommandRunner.RefusedNextGroup.cs`, `.Form.cs`, `.OptionGroups.cs`,
+  `RunningTransferState.cs` and `MultipartBodySegments.cs`, `MultipartFormBuildResult.cs`.
+- Not done: a `-d` with `-I` conflict in a later group under `-Z` still starts the earlier transfers (ADR-1901).
 
 ## Log
 

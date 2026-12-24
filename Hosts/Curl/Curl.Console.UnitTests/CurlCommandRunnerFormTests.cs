@@ -359,8 +359,8 @@ public sealed class CurlCommandRunnerFormTests
 
     /// <summary>
     /// curl 8.21.0 sends piped standard input to the first URL of <c>-F "a=&lt;-" URL1 URL2</c>
-    /// and nothing to the second, which it declares with the first body's length and fails
-    /// with exit 26 before sending (BL-311 Context; ADR-0958, which amends ADR-0062).
+    /// and none of it to the second, which it declares with the first body's length, sends up to
+    /// where the input would start and fails with exit 26, as curl 8.24.0 does (BL-7204, ADR-1901).
     /// </summary>
     [TestMethod]
     public async Task RunAsync_FormContentFromStandardInputOnTwoUrls_SendsTheInputOnceThenFailsTheSecond()
@@ -375,14 +375,12 @@ public sealed class CurlCommandRunnerFormTests
 
         string written = Encoding.Latin1.GetString(twoResponses.Written);
         Diagnostics.Assert("exit code", 26, exitCode);
-        Diagnostics.Diff(
-            "request tail",
-            "Content-Length: 159\r\n" + FormBody(SentBoundary(written), "hello\nworld"),
-            written[written.IndexOf("Content-Length", StringComparison.Ordinal)..]);
+        string[] requests = written.Split("POST ", StringSplitOptions.RemoveEmptyEntries);
         Assert.AreEqual(26, exitCode);
-        Assert.AreEqual(
-            "Content-Length: 159\r\n" + FormBody(SentBoundary(written), "hello\nworld"),
-            written[written.IndexOf("Content-Length", StringComparison.Ordinal)..]);
+        Assert.HasCount(2, requests);
+        Assert.EndsWith("Content-Length: 159\r\n" + FormBody(SentBoundary(requests[0]), "hello\nworld"), requests[0]);
+        Assert.Contains("Content-Length: 159\r\n", requests[1]);
+        Assert.EndsWith("Content-Disposition: form-data; name=\"a\"\r\n\r\n", requests[1]);
     }
 
     private static string FormBody(string boundary, string content) =>
