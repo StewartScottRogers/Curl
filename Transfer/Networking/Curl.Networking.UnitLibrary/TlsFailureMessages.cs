@@ -623,6 +623,10 @@ internal static class TlsFailureMessages
             return OpenSslWrongVersionNumber;
         }
 
+        if (failure.UndecodableOcspResponse is { } response)
+        {
+            return OpenSslUndecodableOcspResponse(response);
+        }
 
         if (failure.ClientCertificateChainRefused)
         {
@@ -657,7 +661,17 @@ internal static class TlsFailureMessages
         [TlsAlertDescription.UnexpectedMessage] = OpenSslUnexpectedMessage,
         [TlsAlertDescription.RecordOverflow] = OpenSslDataLengthTooLong,
         [TlsAlertDescription.DecodeError] = OpenSslLengthMismatch,
+        [TlsAlertDescription.UnsupportedExtension] = OpenSslUnsolicitedExtension,
     }.ToFrozenDictionary();
+
+    // An extension the server sent unasked, a staple included, measured with curl 8.24.0 (ADR-1895).
+    private const string OpenSslUnsolicitedExtension = "error:0A0000D9:SSL routines::unsolicited extension";
+
+    private const string OpenSslBadPacket = "error:0A0000F0:SSL routines::bad packet";
+
+    // A staple OpenSSL cannot decode: what is wrong with its lengths, else that it is no OCSPResponse (measured with curl 8.24.0, ADR-1895).
+    private static string OpenSslUndecodableOcspResponse(byte[] response) =>
+        response.Length == 0 ? OpenSslBadPacket : DerFramingError.Of(response, out _) ?? OpenSslWrongTag;
 
     private const string OpenSslLengthMismatch = "error:0A00009F:SSL routines::length mismatch";
 
@@ -1298,7 +1312,7 @@ internal static class TlsFailureMessages
     /// <summary>OpenSSL's error string for a DER element longer than what holds it.</summary>
     public const string OpenSslTooLong = "error:0680009B:asn1 encoding routines::too long";
 
-    /// <summary>OpenSSL's error string for an empty DER certificate.</summary>
+    /// <summary>OpenSSL's error string for an empty DER SEQUENCE.</summary>
     public const string OpenSslFieldMissing = "error:06800079:asn1 encoding routines::field missing";
 
     /// <summary>OpenSSL's error string for two zero octets where a DER element should start.</summary>

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Amends:** ADR-1795
+- **Amended by:** ADR-1895 (the staples over TCP, and every other TLS failure over QUIC)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-7144.
 
@@ -28,10 +29,10 @@ server on the same computer that staples each response. "Accepted" means the con
 - The Windows build passes over a staple it did not ask for (`Tls13ClientSettings.IgnoresUnrequestedOcspResponse`). It is no check left out:
   curl makes none without `--cert-status`.
 - The OpenSSL build refuses one, and with `--cert-status` refuses bytes that do not begin with an `OCSPResponse`
-  (`Tls13ClientSettings.RefusesUndecodableOcspResponse`). `TlsHandshakeFailure.StapledResponseRefused` makes either exit 60 over QUIC.
+  (`Tls13ClientSettings.RefusesUndecodableOcspResponse`). Either is exit 60 over QUIC.
 - Only `QuicDialer` sets both. TCP was not measured and stays as it was.
 
 ## Consequences
 
 - A good response with bytes after it is still exit 91 in Curl, which is stricter than curl (BL-7284).
-- Any other extension a server sends unasked is still exit 35 over QUIC; curl's answer to that was not measured (BL-7282).
+- Any other extension a server sends unasked was left at exit 35 over QUIC; ADR-1895 measures it.

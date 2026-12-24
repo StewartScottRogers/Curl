@@ -40,6 +40,9 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
 
     public IReadOnlyList<TlsExtension> LeafExtensions { get; init; } = [];
 
+    /// <summary>Gets the extensions EncryptedExtensions carries before the ones the other settings ask for, such as one no client offered.</summary>
+    public IReadOnlyList<TlsExtension> AddedEncryptedExtensions { get; init; } = [];
+
     /// <summary>Gets the DER certificates sent after the leaf, issuer first.</summary>
     public IReadOnlyList<byte[]> IssuerCertificates { get; init; } = [];
 
@@ -288,7 +291,7 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
 
     private List<TlsExtension> EncryptedExtensionsFor(ClientHello hello)
     {
-        List<TlsExtension> extensions = [];
+        List<TlsExtension> extensions = [.. AddedEncryptedExtensions];
         if (ApplicationProtocol is not null && Find(hello.Extensions, TlsExtensionType.ApplicationLayerProtocolNegotiation) is not null)
         {
             extensions.Add(ApplicationLayerProtocolNegotiationExtension.Encode([ApplicationProtocol]));

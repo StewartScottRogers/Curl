@@ -71,6 +71,9 @@ internal sealed class QuicTestServer : IDisposable
     /// <summary>Gets the DER OCSP response the server staples to its certificate, or <see langword="null" /> to staple none.</summary>
     public byte[]? StapledOcspResponse { get; init; }
 
+    /// <summary>Gets the server's <see cref="QuicTestTlsServer.ReplaceMessage" />.</summary>
+    public Func<HandshakeType, byte[], byte[]> ReplaceMessage { get; init; } = (_, message) => message;
+
     /// <summary>Gets a value indicating whether a NewSessionTicket follows the handshake in a 1-RTT CRYPTO frame.</summary>
     public bool SendSessionTicket { get; init; }
 
@@ -216,8 +219,8 @@ internal sealed class QuicTestServer : IDisposable
         }
 
         tls = PresentedCertificate is { } presented
-            ? new QuicTestTlsServer(CipherSuite, RequestClientCertificate) { Presented = presented, IssuerCertificates = IssuerCertificates, StapledOcspResponse = StapledOcspResponse }
-            : new QuicTestTlsServer(CipherSuite, RequestClientCertificate);
+            ? new QuicTestTlsServer(CipherSuite, RequestClientCertificate) { Presented = presented, IssuerCertificates = IssuerCertificates, StapledOcspResponse = StapledOcspResponse, ReplaceMessage = ReplaceMessage }
+            : new QuicTestTlsServer(CipherSuite, RequestClientCertificate) { ReplaceMessage = ReplaceMessage };
         QuicTransportParameters parameters = new()
         {
             OriginalDestinationConnectionId = OriginalDestinationConnectionId,

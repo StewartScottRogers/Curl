@@ -43,6 +43,9 @@ internal sealed class QuicTestTlsServer : IDisposable
     /// <summary>Gets the DER OCSP response stapled to <see cref="Presented" />, or <see langword="null" /> to staple none.</summary>
     public byte[]? StapledOcspResponse { get; init; }
 
+    /// <summary>Gets what turns each handshake message the server would send into the one it sends in its place, to make a fault; nothing by default.</summary>
+    public Func<HandshakeType, byte[], byte[]> ReplaceMessage { get; init; } = (_, message) => message;
+
     /// <summary>Gets a value indicating whether the flight asks for a client certificate.</summary>
     public bool RequestClientCertificate { get; }
 
@@ -76,6 +79,7 @@ internal sealed class QuicTestTlsServer : IDisposable
             suite.Code,
             0,
             [KeyShareExtension.EncodeServerShare(share.Entry), SupportedVersionsExtension.EncodeSelected(0x0304)]).Encode();
+        serverHello = ReplaceMessage(HandshakeType.ServerHello, serverHello);
         transcript.Add(serverHello);
         return (serverHello, EncryptedFlight(share.ComputeSharedSecret(clientShare.KeyExchange)!, applicationProtocol, transportParameters));
     }
@@ -163,6 +167,7 @@ internal sealed class QuicTestTlsServer : IDisposable
 
     private void Add(List<byte[]> flight, byte[] message)
     {
+        message = ReplaceMessage((HandshakeType)message[0], message);
         flight.Add(message);
         transcript.Add(message);
     }

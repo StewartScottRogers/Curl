@@ -3,8 +3,8 @@ using Curl.Testing;
 namespace Curl.Tls;
 
 /// <summary>
-/// A stapled OCSP response the client did not ask for, or cannot decode, as each TLS library behind curl 8.24.0 treats it over QUIC
-/// (BL-7144, ADR-1868).
+/// A stapled OCSP response the client did not ask for, or cannot decode, as each TLS library behind curl 8.24.0 treats it
+/// (BL-7144, ADR-1868; over TCP BL-7282, ADR-1895).
 /// </summary>
 [TestClass]
 public sealed class StapledResponseRefusalTests
@@ -26,25 +26,32 @@ public sealed class StapledResponseRefusalTests
         Assert.AreEqual(ignores, output.IsComplete);
         Assert.IsNull(status);
         Assert.AreEqual(ignores ? null : TlsAlertDescription.UnsupportedExtension, output.Failure?.Alert);
-        Assert.AreEqual(!ignores, output.Failure?.StapledResponseRefused ?? false);
+        Assert.IsNull(output.Failure?.UndecodableOcspResponse);
     }
 
     [TestMethod]
-    public void AnotherExtensionNotOffered_IsRefusedAsNoStaple()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnotherExtensionNotOffered_IsRefusedAsNoStaple(bool asksForTheStatus)
     {
-        (Tls13HandshakeOutput output, _) = Run(HandshakeDriver.DefaultSettings with { IgnoresUnrequestedOcspResponse = true }, new TlsExtension((TlsExtensionType)0xFE00, []));
+        Tls13ClientSettings settings = asksForTheStatus ? AskingForTheStatus(refuses: true) : HandshakeDriver.DefaultSettings with { IgnoresUnrequestedOcspResponse = true };
+
+        (Tls13HandshakeOutput output, _) = Run(settings, new TlsExtension((TlsExtensionType)0xFE00, []));
 
         Assert.AreEqual(TlsAlertDescription.UnsupportedExtension, output.Failure!.Alert);
-        Assert.IsFalse(output.Failure.StapledResponseRefused);
+        Assert.IsNull(output.Failure.UndecodableOcspResponse);
     }
 
+    // The extension holds no response at all, which no client reads.
     [TestMethod]
-    public void AnotherExtensionNotOffered_BesideAStapleAskedFor_IsRefusedAsNoStaple()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnEmptyResponseAskedFor_EndsTheHandshake(bool refuses)
     {
-        (Tls13HandshakeOutput output, _) = Run(AskingForTheStatus(refuses: true), new TlsExtension((TlsExtensionType)0xFE00, []));
+        (Tls13HandshakeOutput output, _) = Run(AskingForTheStatus(refuses), new TlsExtension(TlsExtensionType.StatusRequest, [1, 0, 0, 0]));
 
-        Assert.AreEqual(TlsAlertDescription.UnsupportedExtension, output.Failure!.Alert);
-        Assert.IsFalse(output.Failure.StapledResponseRefused);
+        Assert.AreEqual(TlsAlertDescription.DecodeError, output.Failure!.Alert);
+        Assert.AreEqual(refuses, output.Failure.UndecodableOcspResponse is { Length: 0 });
     }
 
     [TestMethod]
@@ -64,7 +71,7 @@ public sealed class StapledResponseRefusalTests
         (Tls13HandshakeOutput strict, _) = Run(AskingForTheStatus(refuses: true), staple);
         (Tls13HandshakeOutput lenient, OcspStapleOutcome? judged) = Run(AskingForTheStatus(refuses: false), staple);
 
-        Assert.AreEqual(refused, strict.Failure?.StapledResponseRefused ?? false);
+        CollectionAssert.AreEqual(refused ? Convert.FromHexString(response) : null, strict.Failure?.UndecodableOcspResponse);
         Assert.AreEqual(refused ? TlsAlertDescription.BadCertificateStatusResponse : null, strict.Failure?.Alert);
         Assert.AreEqual(!refused, strict.IsComplete);
         Assert.IsTrue(lenient.IsComplete);

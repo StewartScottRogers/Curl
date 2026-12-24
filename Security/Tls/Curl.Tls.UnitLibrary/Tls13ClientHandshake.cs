@@ -74,7 +74,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private IReadOnlyList<byte[]> requestedAuthorities = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
-    private bool stapledResponseRefused;
+    private byte[]? undecodableOcspResponse;
     private bool clientCertificateChainRefused;
     private bool clientKeyRequiresLongerSalt;
 
@@ -653,7 +653,7 @@ public sealed class Tls13ClientHandshake : IDisposable
             return decoded.Alert;
         }
 
-        IReadOnlyList<TlsExtension> extensions = decoded.Value.Extensions;
+        IReadOnlyList<TlsExtension> extensions = [.. decoded.Value.Extensions.Where(extension => !IsPassedOver(extension.Type))];
         TlsAlertDescription? alert = ReadEncryptedExtensions(extensions);
         if (alert is not null)
         {
@@ -733,6 +733,9 @@ public sealed class Tls13ClientHandshake : IDisposable
     }
 
     private bool WasOffered(TlsExtensionType type) => transcriptHello!.Extensions.Any(extension => extension.Type == type);
+
+    private bool IsPassedOver(TlsExtensionType type) =>
+        settings.RecognisedExtensions is { } recognised && !recognised.Contains(type) && !WasOffered(type);
 
     private TlsAlertDescription? ReadApplicationProtocol(byte[]? data)
     {
@@ -951,10 +954,8 @@ public sealed class Tls13ClientHandshake : IDisposable
     private TlsAlertDescription? ReadCertificateEntryExtensions(IReadOnlyList<CertificateEntry> entries, out byte[]? ocspResponse)
     {
         ocspResponse = null;
-        TlsExtensionType[] refused = [.. entries.SelectMany(entry => entry.Extensions).Select(extension => extension.Type).Where(type => !IsAllowedInCertificateEntry(type))];
-        if (refused.Length > 0)
+        if (!entries.SelectMany(entry => entry.Extensions).All(extension => IsAllowedInCertificateEntry(extension.Type)))
         {
-            stapledResponseRefused = refused.Contains(TlsExtensionType.StatusRequest);
             return TlsAlertDescription.UnsupportedExtension;
         }
 
@@ -963,19 +964,19 @@ public sealed class Tls13ClientHandshake : IDisposable
     }
 
     private bool IsAllowedInCertificateEntry(TlsExtensionType type) =>
-        WasOffered(type) || (type == TlsExtensionType.StatusRequest && settings.IgnoresUnrequestedOcspResponse);
+        WasOffered(type) || IsPassedOver(type) || (type == TlsExtensionType.StatusRequest && settings.IgnoresUnrequestedOcspResponse);
 
     private TlsAlertDescription? ReadStapledResponse(byte[] data, out byte[]? ocspResponse)
     {
         TlsDecodeResult<byte[]> decoded = StatusRequestExtension.DecodeOcspResponse(data);
         ocspResponse = decoded.Succeeded ? decoded.Value : null;
-        if (ocspResponse is null || !settings.RefusesUndecodableOcspResponse || OcspBasicResponse.IsOcspResponse(ocspResponse))
+        if (!settings.RefusesUndecodableOcspResponse || (ocspResponse is not null && OcspBasicResponse.IsOcspResponse(ocspResponse)))
         {
             return decoded.Alert;
         }
 
-        stapledResponseRefused = true;
-        return TlsAlertDescription.BadCertificateStatusResponse;
+        undecodableOcspResponse = ocspResponse ?? [];
+        return decoded.Alert ?? TlsAlertDescription.BadCertificateStatusResponse;
     }
 
     private TlsAlertDescription? ReceiveCertificateVerify(byte[] body, byte[] encoded)
@@ -1266,6 +1267,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, StapledResponseRefused = stapledResponseRefused };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse };
     }
 }
