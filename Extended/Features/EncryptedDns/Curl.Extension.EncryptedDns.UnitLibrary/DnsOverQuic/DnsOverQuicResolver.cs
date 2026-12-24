@@ -139,12 +139,14 @@ public sealed class DnsOverQuicResolver(IDatagramConnector connector, ITlsProvid
         }
     }
 
-    // False when the handshake fails or the channel reports the server's port unreachable (an ICMP refusal surfaces
-    // as a SocketException), so an unreachable resolver ends as a lookup that found nothing: curl's exit 6.
+    // Connects the channel first, so Linux and macOS report an ICMP port unreachable as Windows does and the channel can
+    // move to the server's next address (BL-7165). False when the handshake fails or every address refuses (a refusal
+    // surfaces as a SocketException), so an unreachable resolver ends as a lookup that found nothing: curl's exit 6.
     private async ValueTask<bool> HandshakeSucceedsAsync(QuicClientConnectionState state, IDatagramChannel channel, CancellationToken cancellationToken)
     {
         try
         {
+            channel.ConnectToServer();
             return await new QuicClientConnector(timeProvider).RunHandshakeAsync(state, channel, null, cancellationToken).ConfigureAwait(false) is null;
         }
         catch (SocketException)

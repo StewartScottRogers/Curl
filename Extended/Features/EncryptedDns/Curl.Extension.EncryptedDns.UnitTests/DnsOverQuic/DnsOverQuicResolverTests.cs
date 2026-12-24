@@ -287,7 +287,7 @@ public sealed class DnsOverQuicResolverTests
     };
 
     // Answers each query with one record of the type it asked for, length-prefixed, then FIN.
-    private static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
+    internal static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
 
     private static QuicFrame[] AnswerFrames(ulong streamId, byte[] bytes) => [new QuicStreamFrame(streamId, 0, bytes, IsFin: true)];
 

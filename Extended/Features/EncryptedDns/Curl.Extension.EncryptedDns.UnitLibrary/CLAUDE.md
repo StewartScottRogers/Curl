@@ -11,7 +11,7 @@ RFC 7858 and RFC 9250, not against curl.
   (ADR-1012). `DnsOverTlsResolverHook` verifies the server certificate with the transfer's `--cacert`, `--capath`, `-k` and `--ssl-no-revoke` (`ExtensionOptionValues.TlsTrust`, as `--doh-url` does; no override exists) and builds the DoT resolver over `Curl.Networking.UnitLibrary`'s `TcpConnector`
   and `SslStreamTlsProvider`, or under the group's certificate checks, which then judge the server, `HandBuiltTlsProvider` without session resumption (ADR-1703); `DnsOverQuicResolverHook` builds the DoQ resolver over `UdpDatagramConnector`, its
   certificate judged by `TlsProviderCertificateVerifier` with the same trust settings (ADR-1810; a refusal is `DnsLookupFailure.DnsOverQuicCertificateNotTrusted`, which names it) and then by the group's certificate checks (ADR-1695). Both
-  resolve the server's own name with curl's resolver.
+  resolve the server's own name with curl's resolver, and try its next address when one refuses.
 - `EncryptedDnsProxyAccess` (ADR-1716): both options reach their server through the proxy the host's `SelectProxy` chooses for
   `https://<host>:<port>/`: DoT in a CONNECT or SOCKS tunnel, DoQ through `ProxySelectingDatagramConnector` (CONNECT-UDP, or a
   SOCKS5 proxy's UDP ASSOCIATE). They fail closed: a proxy that is unusable, fails or (DoQ) cannot carry UDP leaves the name

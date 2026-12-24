@@ -1,3 +1,4 @@
+using System.Net;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Resolution;
@@ -34,6 +35,9 @@ internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server, TlsClien
     /// <summary>Gets what opens the TCP connections to a proxy: the network, unless a test gives another.</summary>
     internal ITcpDialer Dialer { get; init; } = new TcpDialer();
 
+    /// <summary>Gets what opens a UDP channel to one server address: a socket, unless a test gives another.</summary>
+    internal Func<IPEndPoint, IDatagramChannel>? OpenChannel { get; init; }
+
     /// <inheritdoc />
     public IDnsResolver ResolverOver(IDnsResolver curlResolver) =>
         ResolverOver(curlResolver, ResolverHookServices.None);
@@ -43,11 +47,21 @@ internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server, TlsClien
     {
         ArgumentNullException.ThrowIfNull(curlResolver);
         ProxySelectingDatagramConnector connector = new(
-            new UdpDatagramConnector(curlResolver, TimeProvider.System),
+            DirectConnectorOver(curlResolver),
             ProxyAccess.ConnectorOver(curlResolver, Dialer, new SslStreamTlsProvider(new TlsClientOptions(), TimeProvider.System)),
             services.SelectProxy);
         return new DnsOverQuicResolver(connector, ServerJudgeUnder(services.CertificateChecks), server, TimeProvider.System);
     }
+
+    /// <summary>
+    /// Gives what opens the UDP channel to the server when no proxy is selected. It moves to the server name's next
+    /// address when one refuses, on every platform, as the DNS-over-TLS connection does (BL-7165).
+    /// </summary>
+    /// <param name="curlResolver">Resolves the server's own name.</param>
+    /// <returns>The connector.</returns>
+    private UdpDatagramConnector DirectConnectorOver(IDnsResolver curlResolver) => OpenChannel is null
+        ? new(curlResolver, TimeProvider.System) { MovesToNextAddressAfterRefusal = true }
+        : new(curlResolver, TimeProvider.System, OpenChannel) { MovesToNextAddressAfterRefusal = true };
 
     /// <summary>Gives the TLS provider that judges the server's chain: with <see cref="TlsOptions" />, then <paramref name="certificateChecks" />.</summary>
     /// <param name="certificateChecks">The certificate checks the option group activated.</param>
