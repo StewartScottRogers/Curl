@@ -150,7 +150,7 @@ public sealed class DpopTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_AnAuthorizationServerDemandingANonce_IsRetriedAndTheNonceKeptForLaterRequests_Rfc9449Section8()
     {
-        var server = new FakeServer(Response(400, "n-1"), Response(200), Response(200, "n-2"), Response(200));
+        var server = new FakeServer(Response(401, "n-1"), Response(200), Response(200, "n-2"), Response(200));
         var hook = Hook();
 
         await hook.ExecuteAsync(Context(), server.Invoke);
@@ -165,7 +165,7 @@ public sealed class DpopTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_ARefusalWithTheNonceAlreadySentOrAnotherCode_IsNotRetried_Rfc9449Section8()
     {
-        var server = new FakeServer(Response(400, "n-1"), Response(401, "n-1"), Response(403, "n-2"), TransferResult.Failure(CurlExitCode.CouldntConnect, "refused"));
+        var server = new FakeServer(Response(401, "n-1"), Response(401, "n-1"), Response(403, "n-2"), TransferResult.Failure(CurlExitCode.CouldntConnect, "refused"));
         var hook = Hook();
 
         await hook.ExecuteAsync(Context(), server.Invoke);
@@ -345,7 +345,7 @@ public sealed class DpopTransferHookTests
     private static (TransferResult Result, string Body) Response(int code, string? nonce = null, string body = "") =>
         (TransferResult.Success(body.Length) with
         {
-            Report = new TransferReport { ResponseCode = code, ResponseHeaders = nonce is null ? [] : [new("DPoP-Nonce", nonce)] },
+            Report = new TransferReport { ResponseCode = code, ResponseHeaders = nonce is null ? [] : [new("DPoP-Nonce", nonce), new("WWW-Authenticate", "DPoP error=\"use_dpop_nonce\"")] },
         }, body);
 
     private DpopTransferHook Hook() => new(_keyFile);

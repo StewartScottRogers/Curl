@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Dpop/Curl.Extension.Dpop.UnitLibrary/DpopTransferHook.cs]
+touches: [Extended/Features/Dpop/Curl.Extension.Dpop.UnitLibrary, Extended/Features/Dpop/Curl.Extension.Dpop.UnitTests, Extended/Composition/Curl.Extension.Composition.UnitTests/DpopWithOAuth2OrderTests.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -58,14 +58,19 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] EXT-271's acceptance check holds on the platforms it names.
-- [ ] EXT-276's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-271's acceptance check holds on the platforms it names.
+- [x] EXT-276's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: htm and htu came from curl's options and the typed URL except for gRPC; any 400 or 401 with a new DPoP-Nonce was retried.
+- Fix and reasons: ADR-1832. mqtt5+ws and webtransport had the same defect and are fixed too.
+- Two older tests refused with a nonce and no use_dpop_nonce demand; they now send the demand.
+- Checked: 82 Dpop, 90 composition, 1751 extended conformance (1 skipped) tests; gates 100/100, 0 failing members; linux-x64 build in WSL against a socat server for mcp, signalr, socketio, ws, the plain 400 (one POST) and the 401 demand (two). mqtt5+ws and webtransport: unit tests only.
 
 ## Log
 
