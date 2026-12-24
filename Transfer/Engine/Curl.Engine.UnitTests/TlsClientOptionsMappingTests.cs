@@ -71,7 +71,7 @@ public sealed class TlsClientOptionsMappingTests
 
         var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null, HttpVersion.None);
         var proxy = TlsClientOptionsMapping.ProxyOf(tls, useAlpn: true);
-        var doh = TlsClientOptionsMapping.DohOf(tls);
+        var doh = TlsClientOptionsMapping.DohOf(tls, HttpVersion.None, matchesSchannelBuild: true);
 
         Diagnostics.Act("target, proxy, doh blob lengths", $"{target.CaCertificateBlob?.Length}, {proxy.CaCertificateBlob?.Length}, {doh.CaCertificateBlob?.Length}");
         CollectionAssert.AreEqual(originBlob, target.CaCertificateBlob!.Value.ToArray());
@@ -84,7 +84,7 @@ public sealed class TlsClientOptionsMappingTests
     [DataRow(false)]
     public void DohOf_ResumesOnlyFtpControlSession_IsCarried(bool resumesOnlyFtpControlSession)
     {
-        TlsClientOptions doh = TlsClientOptionsMapping.DohOf(new EasyTlsOptions { ResumesOnlyFtpControlSession = resumesOnlyFtpControlSession });
+        TlsClientOptions doh = TlsClientOptionsMapping.DohOf(new EasyTlsOptions { ResumesOnlyFtpControlSession = resumesOnlyFtpControlSession }, HttpVersion.None, matchesSchannelBuild: true);
 
         Assert.AreEqual(resumesOnlyFtpControlSession, doh.ResumesOnlyFtpControlSession);
     }
