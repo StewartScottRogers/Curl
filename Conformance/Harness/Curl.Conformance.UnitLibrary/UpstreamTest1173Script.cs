@@ -51,6 +51,8 @@ internal static class UpstreamTest1173Script
 
     // The patterns that start with .* are anchored with ^, which finds the same matches in a line (no line holds a
     // line feed): unanchored, a line with no match is tried again from every position, quadratic in its length (BL-3420).
+    // Each is still tried only on a line holding the literal it needs, since backtracking over the other lines was most
+    // of the check's processor time and ran the case past its limit on a busy computer (BL-7295).
     private static readonly Regex TrailingComma = new(@"^.*(, *)\z", Options, UpstreamRegex.MatchTimeout);
 
     private static readonly Regex RawNewline = new(@"[^\\]\\n", Options, UpstreamRegex.MatchTimeout);
@@ -74,8 +76,6 @@ internal static class UpstreamTest1173Script
     private static readonly Regex ExcludedSection = new("^(SYNOPSIS|EXAMPLE|NAME|SEE ALSO)", Insensitive, UpstreamRegex.MatchTimeout);
 
     private static readonly Regex OptionSymbol = new("^(.*)(CURL(OPT_|MOPT_|INFO_|SHOPT_)[A-Z0-9_]*)", Options, UpstreamRegex.MatchTimeout);
-
-    private static readonly Regex TrailingSpace = new("[ \t]+$", Options, UpstreamRegex.MatchTimeout);
 
     private static readonly string[] OptionOrder = ["NAME", "SYNOPSIS", "DESCRIPTION", "PROTOCOLS", "EXAMPLE", "AVAILABILITY", "RETURN VALUE", "SEE ALSO"];
 
@@ -198,12 +198,25 @@ internal static class UpstreamTest1173Script
                     SuspiciousFont(state, text, line),
                     UnreferencedCall(state, text, line),
                     UntaggedOption(state, text, line),
-                    TrailingSpace.IsMatch(text) ? $"{state.File}:{line} trailing whitespace\n" : null,
+                    text.EndsWith(' ') || text.EndsWith('\t') ? $"{state.File}:{line} trailing whitespace\n" : null,
                 ]);
         }
 
-        // The chain of heading and body checks.
+        // Every heading pattern starts with a period, so no other line is tried against them.
         private void Section(PageState state, string text, int line)
+        {
+            if (text.StartsWith('.'))
+            {
+                HeadingOrBody(state, text, line);
+            }
+            else
+            {
+                Body(state, text, line);
+            }
+        }
+
+        // The chain of heading and body checks.
+        private void HeadingOrBody(PageState state, string text, int line)
         {
             if (state.Required && SynopsisHeading.IsMatch(text))
             {
@@ -345,14 +358,24 @@ internal static class UpstreamTest1173Script
 
         private static string? SuspiciousFont(PageState state, string text, int line)
         {
+            if (!text.Contains("\\f", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
             Match other = OtherFont.Match(text);
             return !other.Success || other.Groups[1].Value.EndsWith('\\') ? null : $"{state.File}:{line} suspicious \\f format!\n";
         }
 
         private static string? UnreferencedCall(PageState state, string text, int line)
         {
+            if (!text.Contains("curl_", StringComparison.Ordinal) || !ProseSection.IsMatch(state.Heading))
+            {
+                return null;
+            }
+
             Match call = UnreferencedCallPattern.Match(text);
-            return state.Heading.Length == 0 || !ProseSection.IsMatch(state.Heading) || !call.Success || call.Groups[1].Value.EndsWith("\\fI", StringComparison.Ordinal)
+            return !call.Success || call.Groups[1].Value.EndsWith("\\fI", StringComparison.Ordinal)
                 ? null
                 : $"{state.File}:{line} unrefed curl call: {call.Groups[2].Value}\n";
         }
@@ -362,6 +385,11 @@ internal static class UpstreamTest1173Script
 
         private string? UntaggedSymbol(PageState state, string text, int line)
         {
+            if (!text.Contains("CURL", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
             Match option = OptionSymbol.Match(text);
             string symbol = option.Groups[2].Value;
             return !option.Success || deprecated.ContainsKey(symbol) || option.Groups[1].Value.EndsWith("\\fI", StringComparison.Ordinal)
