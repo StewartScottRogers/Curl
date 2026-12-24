@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.CaCertificates.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7293 — Refuse a --capath root whose name a --cacert root shares as curl's OpenSSL build does
 
@@ -43,3 +43,4 @@ directory and expected both; its second CA now has another name.
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 990a9329 f16d1068 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51684503991 passed
