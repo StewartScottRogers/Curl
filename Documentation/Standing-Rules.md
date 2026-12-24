@@ -22,6 +22,7 @@ A new rule goes here, not only into the notes of the computer it was given on.
   problems that resisted a first try.
 - Product code changes need a task on the board. Configuration, documents and git work do not.
 - Raise no permission prompt for `git merge`, and start scripts with `pwsh -NoProfile -File <literal path>`.
+- Lanes may run the curl they build, against test servers on the same computer only (2026-12-23). `LaneBrief.md` says how, without reading `bin/`.
 
 ## Git
 - Never `git stash`: all worktrees share the stashes. Commit work in progress, or use a second worktree.

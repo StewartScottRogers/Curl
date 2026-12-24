@@ -42,6 +42,9 @@ Stewart manages the lanes from the board page, so it must show what you are doin
   measure something finishes in about a minute unless a reliable answer needs longer.
 - Never kill processes by name (`dotnet`, `testhost`, `node`): others' work runs under them. Stop only process ids you started.
 - Run repros from your own temporary folder, never from `<clone>`: files such as `-o x` landed there on 2026-12-22.
+- Run the curl you built with `dotnet run --no-build --project <your worktree>/Hosts/Curl/Curl.Console/Curl.Console.csproj -- <curl options>`, after building it through
+  the limiter: output and exit code come through unchanged. Only against test servers on this computer (Stewart, 2026-12-23). `.claude/settings.json` denies
+  reading `bin/` and `obj/`: never list, read or search them. A Linux build for WSL is published to your own temporary folder with `dotnet publish -o`.
 - On Windows, `pwsh -NoProfile -File <your worktree>/DarkFactory/SessionLanes/Get-ReferenceCurl.ps1` prints the path of the official curl 8.24.0 (LibreSSL), fetched and checked on first use. Measure against it, not an older curl, and never change its folder.
 - Take a new task ID only right after `git fetch` and rebase, and run `dedupe` before every push: two duplicate IDs were pushed on 2026-12-22. Never `git reset` onto a remote ref to regroup commits: it nearly reverted other lanes' work that day.
 - Raise no permission prompts: never run `git merge` (fetch and rebase instead), and start scripts with `pwsh -NoProfile -File <literal path>`, never `& "$variable"`.
