@@ -130,8 +130,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>Whether the body's DATA so far is less than the length the head promises.</summary>
     private bool IsShortOfPromisedLength => bodyBytesReceived < promisedBodyLength;
 
-    /// <summary>The failure of a response this client shut the connection down for, thrown once the bytes before it are read.</summary>
-    private HttpTransferException? malformedResponseFailure;
+    /// <summary>The failure the next read reports once the bytes received before it are read: a malformed response's, or one an upload came across after a response head (BL-7235).</summary>
+    private HttpTransferException? failureAfterReceivedBytes;
 
     /// <summary>The failure of a RST_STREAM with an error that arrived after the response ended and before the request did, thrown once the response is read (STD-459).</summary>
     private HttpTransferException? resetAfterResponseEndFailure;
@@ -494,7 +494,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             received.Enqueue(HeadWithoutEmptyLine(statusCode, fieldsBeforeFailure));
         }
 
-        malformedResponseFailure = failure;
+        failureAfterReceivedBytes = failure;
     }
 
     private async ValueTask StartAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
@@ -574,7 +574,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                     return;
                 }
 
-                await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
+                await ReceiveWhileSendingAsync(framesSeen, cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -595,8 +595,28 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         bodyBytesNotSent += Math.Max(0, remaining - restOfChunk);
     }
 
-    /// <summary>Whether the response's end, or the peer's RST_STREAM a write came across, has stopped the request's DATA.</summary>
-    private bool StopsSendingData => isResetByPeer || (isResponseEnded && !sendsAfterResponseEnd);
+    /// <summary>
+    /// Takes a frame for an upload that waits for window. A failure it brings after a response head, informational or
+    /// final, is left for the read that follows that head, since curl writes the head and reports its status in
+    /// <c>%{http_code}</c> (measured with curl 8.24.0, BL-7235 Notes); one before any head fails the write.
+    /// </summary>
+    private async ValueTask ReceiveWhileSendingAsync(int framesSeen, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpTransferException failure) when (isAnyHeadReceived)
+        {
+            failureAfterReceivedBytes = failure;
+        }
+    }
+
+    /// <summary>Gets whether a failure waits for the next read (<see cref="HttpRequestBodyWriter.IsStoppedByStreamFailure" />).</summary>
+    internal bool IsFailureWaiting => failureAfterReceivedBytes is not null;
+
+    /// <summary>Whether the response's end, the peer's RST_STREAM a write came across, or a failure waiting to be read has stopped the request's DATA.</summary>
+    private bool StopsSendingData => isResetByPeer || failureAfterReceivedBytes is not null || (isResponseEnded && !sendsAfterResponseEnd);
 
     /// <summary>Resets the stream with STREAM_CLOSED, which ends it both ways.</summary>
     private async ValueTask ResetAsClosedAsync(CancellationToken cancellationToken)
@@ -724,7 +744,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask SendWithheldDataAsync(CancellationToken cancellationToken)
     {
-        if (!withheldData.IsEmpty && !isResponseEnded)
+        if (!withheldData.IsEmpty && !isResponseEnded && failureAfterReceivedBytes is null)
         {
             int sent = await WriteDataFrameAsync(withheldData, cancellationToken).ConfigureAwait(false);
             withheldData = withheldData[sent..];
@@ -759,9 +779,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask TakeNextFrameAsync(CancellationToken cancellationToken)
     {
-        if (malformedResponseFailure is not null)
+        if (failureAfterReceivedBytes is not null)
         {
-            throw malformedResponseFailure;
+            throw failureAfterReceivedBytes;
         }
 
         await EndBodylessRequestAsync(cancellationToken).ConfigureAwait(false);
@@ -1190,7 +1210,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask ResetMalformedStreamAsync(CurlExitCode exitCode, string[] infoLines, CancellationToken cancellationToken)
     {
-        malformedResponseFailure = new HttpTransferException(exitCode, infoLines[0]) { InfoLines = infoLines, LeavesConnectionIntact = true };
+        failureAfterReceivedBytes = new HttpTransferException(exitCode, infoLines[0]) { InfoLines = infoLines, LeavesConnectionIntact = true };
         await ResetProtocolErrorQuietlyAsync(cancellationToken).ConfigureAwait(false);
     }
 

@@ -128,9 +128,17 @@ public sealed partial class HttpProtocolHandler
         return (picked & HttpAuthSchemes.Ntlm) != 0 ? "NTLM send, " : string.Empty;
     }
 
-    /// <summary>Reports <c>HTTP error before end of send, stop sending</c> and the <c>abort upload</c> line.</summary>
+    /// <summary>
+    /// Reports <c>HTTP error before end of send, stop sending</c> and the <c>abort upload</c> line; nothing when the
+    /// stream's failure stopped the upload (<see cref="HttpRequestBodyWriter.IsStoppedByStreamFailure" />).
+    /// </summary>
     private static void ReportStopBeforeEndOfSend(ITransferEvents events, HttpRequestBodyWriter upload)
     {
+        if (upload.IsStoppedByStreamFailure)
+        {
+            return;
+        }
+
         events.ReportInfo(HttpConnectionInfoLines.StopSendingBeforeEndOfSend);
         events.ReportInfo(HttpConnectionInfoLines.AbortUpload(upload.BytesSent));
     }

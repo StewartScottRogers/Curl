@@ -96,6 +96,29 @@ public sealed class Http2ContinueWaitStatusTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_AResetAfterA200WhileTheBodyWaitsForWindow_ReportsTheStatusAndNoStoppedUpload()
+    {
+        // curl 8.24.0 writes the head, reports 200 and no stop lines, and exits 92 (BL-7235).
+        byte[] answer =
+        [
+            .. Response(Headers("200", endsStream: false))[SettingsFrameLength..],
+            .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateRstStream(1, Http2ErrorCode.InternalError)),
+        ];
+        StagedConnection connection = new([(_ => true, Response()), (written => written.Length > 65535, answer)]);
+        RecordingTransferEvents events = new();
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+
+        Task<TransferResult> transfer = StartAsync(connection, events, time, body: new byte[200000]);
+        time.Advance(HttpRequestOptions.DefaultContinueWait);
+        TransferResult result = await transfer;
+
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(200, result.Report!.ResponseCode);
+        CollectionAssert.DoesNotContain(events.Events, StopSending);
+        AssertInOrder(events.Events, "< HTTP/2 200 \r\n", "< \r\n", "* Connection #0 to host h:80 left intact");
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_A100DuringTheWait_PrintsItsHeadAndSendsTheBodyWithoutWaiting()
     {
         byte[] response = Response(Headers("100", endsStream: false), Headers("200", endsStream: true));

@@ -24,12 +24,32 @@ Measure curl 8.24.0 again first (`DarkFactory/SessionLanes/Get-ReferenceCurl.ps1
 
 ## Acceptance criteria
 
-- [ ] Notes hold curl 8.24.0's and Curl's `%{http_code}`, exit code and stderr for a 100 and a 103 followed by a reset, and they match.
-- [ ] A focused unit test in the library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Notes hold curl 8.24.0's and Curl's `%{http_code}`, exit code and stderr for a 100 and a 103 followed by a reset, and they match.
+- [x] A focused unit test in the library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-24 on Windows, curl 8.24.0 against the loopback `Record-CurlExchange.ps1 -Http2Origin prior-knowledge`, `-w %{http_code}`.
+A GET already matched: a 100 or 103 then RST_STREAM INTERNAL_ERROR gives `100`/`103`, exit 92, `curl: (92) HTTP/2 stream 1 reset by server (error 0x2 INTERNAL_ERROR)`;
+the 1xx ending the stream gives the same code, exit 92, the `error -532` invalid-frame message.
+
+The finding reproduced only with an upload larger than the 65535 window (`-T`, 200000 bytes), where the reset is read by the write:
+
+| frames | curl 8.24.0 | Curl before | Curl after |
+| --- | --- | --- | --- |
+| 100, RST | 100, 92, reset message | 000, 92 | as curl |
+| 200, RST | 200, 92, reset message | 000, 92 | as curl |
+| 100 ending the stream | 100, 92, error -532 | exit 2 `HTTP/2 stream 1 is not open.` | as curl |
+| 100, 200 with `X-Upper` | 200, 92, invalid header field | exit 2 | as curl |
+| 100, GOAWAY last stream 0 | 100, 92 | 000, 92 | as curl |
+| RST with no head | 000, 92 | 000, 92 | as curl |
+
+Cause: `Http2StreamConnection` threw the failure from the body write, before the head already received had been read.
+Fix: after a head, the failure is kept for the read that follows it and no more DATA is sent; no `stop sending` lines are written for it.
+
+Seen while measuring and not part of this task: `-v` lacks curl's `* HTTP/2 stream 1 reset by server` info line before `left intact` (GET too), and a server close during the upload gave exit 56 where curl gave 16.
 
 ## Log
 

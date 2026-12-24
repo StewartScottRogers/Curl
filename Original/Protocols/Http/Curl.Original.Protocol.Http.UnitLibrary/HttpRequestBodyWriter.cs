@@ -231,6 +231,12 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     internal bool CutShort { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether an HTTP/2 stream failed with the body unfinished and the failure still to be
+    /// read: curl then says nothing about the upload it did not finish (BL-7235).
+    /// </summary>
+    internal bool IsStoppedByStreamFailure => ServerStoppableStream is Http2StreamConnection { IsFailureWaiting: true };
+
     /// <summary>Gets a value indicating whether <see cref="StopBeforeSending" /> cut the body short.</summary>
     internal bool StoppedBeforeSending { get; private set; }
 
