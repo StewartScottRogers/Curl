@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api, Extended/Features/Dpop]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7338 — Return the response headers from Curl.Api when the dpop extension option is set
 
@@ -39,3 +39,4 @@ Surly's report of 2026-12-24 against v0.4.0-preview.31: `Documentation/Bug-Repor
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 2494c2bb e617b62a 342a5f31 24bacccb c271975f.
+- 2026-12-24: Doing -> Done. CI run 51654008242 passed
