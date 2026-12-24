@@ -22,6 +22,16 @@ public sealed class DnsHttpsTransportFailureTests
     private static readonly byte[] Query = new DnsWire().Header(0, 0x0100, 1, 0, 0, 0).Question(DnsWire.Name("example.com"), 1, 1).ToArray();
 
     [TestMethod]
+    public async Task ExchangeAsync_ServerContentTypeWithAControlCharacter_IsEscapedInTheMessage()
+    {
+        var connection = new FailingConnection { Reply = System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: a\u001bb\r\nContent-Length: 0\r\n\r\n") };
+
+        DnsQueryException failure = await FailureOfAsync(Http11, connection);
+
+        Assert.AreEqual("The DoH server answered with content type \"a\\x1Bb\", not application/dns-message", failure.Message);
+    }
+
+    [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(Http11)]
     [DataRow(Http2)]

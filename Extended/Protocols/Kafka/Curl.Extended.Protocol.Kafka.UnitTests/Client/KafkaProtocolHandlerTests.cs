@@ -15,6 +15,16 @@ public sealed class KafkaProtocolHandlerTests
     private static readonly byte[] Leader = KafkaTestBytes.MetadataLeader(1, "broker", 9092);
 
     [TestMethod]
+    public async Task ExecuteAsync_ServerTextWithAControlCharacter_IsEscapedInTheMessage()
+    {
+        ScriptedKafkaConnection connection = new(KafkaSaslTestBytes.HandshakeResponse(1, 33, "GSS\u001bAPI\n"));
+
+        TransferResult result = await new KafkaProtocolHandler(new ScriptedKafkaConnector(ConnectResult.Connected(connection))).ExecuteAsync(Context("kafka://broker/orders", new MemoryStream(), "hi", new NetworkCredential("alice", "s3cret")));
+
+        Assert.AreEqual("Kafka broker does not enable SASL PLAIN, it enables: GSS\\x1BAPI\\x0A", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Body_ProducesOneRecordToTheUrlsPartition()
     {
         ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.ProduceResponse(2, 0, 17));

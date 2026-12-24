@@ -29,6 +29,20 @@ public sealed class XmppProtocolHandlerTests
     private static readonly NetworkCredential Juliet = new("juliet", "secret");
 
     [TestMethod]
+    public async Task ExecuteAsync_ScramServerErrorWithAControlCharacter_IsEscapedInTheMessage()
+    {
+        ScriptedXmppConnection connection = Script(true, [
+            Features("SCRAM-SHA-256"),
+            Sasl("challenge", "r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096"),
+            Sasl("challenge", "e=bad\u001b[2J\nproof")]);
+
+        TransferResult result = await ExecuteScramAsync(connection, "rOprNGfwEbeRWgbNEkqO");
+
+        Assert.AreEqual(CurlExitCode.LoginDenied, result.ExitCode);
+        Assert.AreEqual("XMPP authentication failed: bad\\x1B[2J\\x0Aproof", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Body_LogsInWithPlainBindsSendsTheMessageAndClosesTheStream()
     {
         ScriptedXmppConnection connection = Script(true, [Features("PLAIN"), Success, BindFeatures, BindResult, Close]);

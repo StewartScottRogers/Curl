@@ -9,6 +9,16 @@ namespace Curl.Extended.Protocol.Amqp0.Client;
 public sealed class Amqp0ProtocolHandlerTests
 {
     [TestMethod]
+    public async Task ExecuteAsync_ServerTextWithAControlCharacter_IsEscapedInTheMessage()
+    {
+        ScriptedAmqp0Connection connection = new(Frame(Start("EX\u001bTERNAL\n")));
+
+        TransferResult result = await ExecuteAsync(connection, "amqp://broker/v/q", new MemoryStream());
+
+        Assert.AreEqual("AMQP server offers no mechanism this client can use (it offers \"EX\\x1BTERNAL\\x0A\")", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_NoBody_NegotiatesDeclaresGetsAndCloses()
     {
         byte[] body = [.. Enumerable.Range(0, 6000).Select(i => (byte)i)];
