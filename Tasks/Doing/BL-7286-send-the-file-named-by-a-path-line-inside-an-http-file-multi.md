@@ -32,3 +32,4 @@ Left from fitness finding EXT-257 (review of 2026-12-23T0615) when BL-7211 re-ch
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 1557afe7 9bcad47e 2f33de60 aa16e487.
