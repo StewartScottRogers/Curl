@@ -25,15 +25,55 @@ internal static class Pkcs12Structure
     /// <returns>A reader of the safes, one <c>ContentInfo</c> after another.</returns>
     /// <exception cref="AsnContentException">The file is malformed.</exception>
     /// <exception cref="CryptographicException">The safes are signed rather than plain data.</exception>
-    public static AsnReader ReadSafes(byte[] contents)
+    public static AsnReader ReadSafes(byte[] contents) =>
+        new AsnReader(ReadAuthenticatedSafe(contents).AuthenticatedSafe, AsnEncodingRules.BER).ReadSequence();
+
+    /// <summary>Reads the octets that hold the file's safes, which its MAC is over.</summary>
+    /// <param name="contents">The PKCS#12 file.</param>
+    /// <returns>The octets, and a reader of what follows them in the file: its MAC, or nothing.</returns>
+    /// <exception cref="AsnContentException">The file is malformed.</exception>
+    /// <exception cref="CryptographicException">The safes are signed rather than plain data.</exception>
+    public static (byte[] AuthenticatedSafe, AsnReader Following) ReadAuthenticatedSafe(byte[] contents)
     {
         // PFX ::= SEQUENCE { version INTEGER, authSafe ContentInfo, macData MacData OPTIONAL }
         var pfx = new AsnReader(contents, AsnEncodingRules.BER).ReadSequence();
         pfx.ReadInteger();
         var (contentType, content) = ReadTypedValue(pfx.ReadSequence());
         return contentType == DataOid
-            ? new AsnReader(content.ReadOctetString(), AsnEncodingRules.BER).ReadSequence()
+            ? (content.ReadOctetString(), pfx)
             : throw new CryptographicException("The PKCS#12 file's safes are not plain data.");
+    }
+
+    /// <summary>Tells whether a file has no MAC.</summary>
+    /// <param name="contents">The PKCS#12 file.</param>
+    /// <returns><see langword="false" /> too for a malformed file.</returns>
+    public static bool HasNoMac(byte[] contents)
+    {
+        try
+        {
+            return !ReadAuthenticatedSafe(contents).Following.HasData;
+        }
+        catch (Exception exception) when (exception is AsnContentException or CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Writes the file again without its MAC.</summary>
+    /// <param name="contents">The PKCS#12 file.</param>
+    /// <returns>The file's version and safes alone.</returns>
+    /// <exception cref="AsnContentException">The file is malformed.</exception>
+    public static byte[] WithoutMac(byte[] contents)
+    {
+        var pfx = new AsnReader(contents, AsnEncodingRules.BER).ReadSequence();
+        var writer = new AsnWriter(AsnEncodingRules.BER);
+        using (writer.PushSequence())
+        {
+            writer.WriteEncodedValue(pfx.ReadEncodedValue().Span);
+            writer.WriteEncodedValue(pfx.ReadEncodedValue().Span);
+        }
+
+        return writer.Encode();
     }
 
     /// <summary>Reads a <c>ContentInfo</c> or a <c>SafeBag</c>, each <c>SEQUENCE { type OBJECT IDENTIFIER, value [0] EXPLICIT ANY, ... }</c>.</summary>
