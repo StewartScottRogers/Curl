@@ -64,6 +64,9 @@ VirtualMachineSocket (OS text), WebSocketSubprotocols (the user's request), Wire
 
 Not covered: curl's own failure results that a hook passes through unchanged, and `-v` lines, warnings and listings
 (BL-7250).
+Committed as 6da38465a3 and pushed. The Composition gate was measured from its own tests (`-SkipTestRun`); CI measures
+the whole solution. `WebSocketReplExtension.cs` has an imports-order format finding that predates this task.
+
 ## Log
 
 - 2026-12-23: Created.
