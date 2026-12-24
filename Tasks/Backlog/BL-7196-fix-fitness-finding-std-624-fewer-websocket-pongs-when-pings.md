@@ -46,7 +46,7 @@ The finding, verbatim:
 
 ## Notes
 
-- 2026-12-24 (session lane 7): no product change. `FitnessStd624Tests` (in the `test(ws): BL-7196` commit) pins that ten
+- 2026-12-24 (session lane 7): no product change. `FitnessStd624Tests` (committed with `fix(console): BL-7321`, because it was already staged) pins that ten
   pings read one byte at a time get ten pongs, so the merging rule of ADR-0131 is not the cause; the measurements are in
   that ADR. Against a PowerShell mock on Windows, ten runs each: with 2 ms between bytes curl 8.24.0 and the native AOT
   Curl both sent ten pongs every time; with no gap curl sent 2 to 10 and Curl 1 to 10, fewer on average, because Curl
