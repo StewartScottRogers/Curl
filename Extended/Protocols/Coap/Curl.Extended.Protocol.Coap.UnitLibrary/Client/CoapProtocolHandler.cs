@@ -15,7 +15,8 @@ namespace Curl.Extended.Protocol.Coap.Client;
 /// Serves <c>coap://host[:port]/path[?query]</c> (ADR-1047): sends one confirmable request over UDP,
 /// GET, or POST, PUT or DELETE as <c>-X</c>, <c>-d</c> and <c>-T</c> choose, with the <c>-d</c> data or the <c>-T</c>
 /// file as its payload, block-wise when either needs more than one block (RFC 7959), and writes the whole response payload.
-/// A block-wise upload the server ends before its last block is exit 55, never a success (ADR-1816). A 4.xx or 5.xx response ends with exit 0 as an HTTP error status
+/// A block-wise upload the server ends before its last block is exit 55, never a success (ADR-1816), and a block-wise
+/// download whose later answer carries no Block2 is exit 56 (ADR-1870). A 4.xx or 5.xx response ends with exit 0 as an HTTP error status
 /// does, or with exit 22 under <c>-f</c> or <c>--fail-with-body</c>. <c>-i</c> writes the response code
 /// as a header line before the payload, and <c>-v</c> reports it. Under <c>--coap-observe</c> the request
 /// registers an observation and the handler writes each notification (RFC 7641, ADR-1064).
@@ -207,14 +208,27 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         var blockwise = new CoapBlockwiseTransfer((message, stop) => exchange.RunAsync(message, initialTimeout, stop));
         CoapMessage response = await blockwise.RunAsync(request, context.CancellationToken).ConfigureAwait(false);
         TransferResult result = await WriteResponseAsync(context, response, output).ConfigureAwait(false);
-        return FailIfUploadStoppedEarly(result, blockwise.UploadStoppedEarly);
+        return FailIfStoppedEarly(result, blockwise);
     }
 
-    // An upload the server cut short is never a success: exit 55, unless -f or --fail-with-body already failed it (ADR-1816).
-    private static TransferResult FailIfUploadStoppedEarly(TransferResult result, string? stoppedEarly) =>
-        stoppedEarly is not null && result.ExitCode == CurlExitCode.Ok
-            ? result with { ExitCode = CurlExitCode.SendError, ErrorMessage = stoppedEarly }
+    // An upload or download the server cut short is never a success: exit 55 (ADR-1816) or 56 (ADR-1870), unless -f or
+    // --fail-with-body already failed it.
+    private static TransferResult FailIfStoppedEarly(TransferResult result, CoapBlockwiseTransfer blockwise)
+    {
+        if (result.ExitCode != CurlExitCode.Ok)
+        {
+            return result;
+        }
+
+        if (blockwise.UploadStoppedEarly is { } upload)
+        {
+            return result with { ExitCode = CurlExitCode.SendError, ErrorMessage = upload };
+        }
+
+        return blockwise.DownloadStoppedEarly is { } download
+            ? result with { ExitCode = CurlExitCode.RecvError, ErrorMessage = download }
             : result;
+    }
 
     /// <summary>
     /// Registers an observation (RFC 7641 section 3.1, ADR-1064) and follows its notifications, or writes the

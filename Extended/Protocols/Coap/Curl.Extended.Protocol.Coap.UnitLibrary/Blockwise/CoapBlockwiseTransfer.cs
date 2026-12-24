@@ -13,7 +13,9 @@ namespace Curl.Extended.Protocol.Coap.Blockwise;
 /// Large whose Block1 asks for a smaller size starts the payload again at that size. A response with
 /// Block2 is then fetched block after block, at the size the server chooses, by repeating the request
 /// without payload with Block2 naming the next block, and given as one response whose payload is every
-/// block once, in order; a block whose ETag differs from the first block's fails the transfer rather than mix two representations. Each message takes the next Message ID; all keep the request's token.
+/// block once, in order; a block whose ETag differs from the first block's fails the transfer rather than mix two representations.
+/// An answer to a later block request that carries no Block2, success or error, ends the download and is told in
+/// <see cref="DownloadStoppedEarly" /> (ADR-1870). Each message takes the next Message ID; all keep the request's token.
 /// </summary>
 /// <param name="exchange">Sends one confirmable message and gives its response.</param>
 internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken, ValueTask<CoapMessage>> exchange)
@@ -29,10 +31,16 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
     /// </summary>
     public string? UploadStoppedEarly { get; private set; }
 
+    /// <summary>
+    /// Gets what to report when the answer to a later block request carried no Block2, so the blocks already joined are
+    /// not in the response; <see langword="null" /> otherwise.
+    /// </summary>
+    public string? DownloadStoppedEarly { get; private set; }
+
     /// <summary>Sends <paramref name="request" /> block-wise as its payload needs and gives its whole response.</summary>
     /// <param name="request">The request, with its whole payload.</param>
     /// <param name="cancellationToken">Cancels the transfer.</param>
-    /// <returns>The final response, its payload every Block2 block joined.</returns>
+    /// <returns>The final response, its payload every Block2 block joined; or, under <see cref="DownloadStoppedEarly" />, the answer without Block2 as it came.</returns>
     /// <exception cref="CoapException">The server sent a block out of order, a short block, a block whose ETag differs from the first block's or an invalid block option (exit 56), or an exchange failed.</exception>
     public async ValueTask<CoapMessage> RunAsync(CoapMessage request, CancellationToken cancellationToken)
     {
@@ -104,6 +112,11 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
 
             CoapOption block2 = BlockOption(CoapOptionNumber.Block2, (int)(body.Length / block.Size), false, block.SizeExponent);
             response = await ExchangeAsync(request, [block2], [], stop).ConfigureAwait(false);
+        }
+
+        if (body.Length > 0)
+        {
+            DownloadStoppedEarly = $"CoAP server answered {response.Code} without Block2 after {body.Length} bytes: the download is incomplete";
         }
 
         return response;
