@@ -34,3 +34,4 @@ removes their timers before the line reads the next one. The clock is a test one
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5491a3fe df1f9eac.
