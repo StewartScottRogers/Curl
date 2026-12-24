@@ -21,7 +21,7 @@ namespace Curl.Console;
 /// file keeps the name the URL gave it (BL-6893).
 /// </param>
 /// <param name="fileNameEncoding">
-/// The encoding the <c>Content-Disposition</c> name's bytes are read in; <see langword="null" />
+/// The encoding the <c>Content-Disposition</c> and <c>Location</c> names' bytes are read in; <see langword="null" />
 /// for the platform's, as <see cref="ContentDispositionFileName.FileNameEncoding" /> gives it (UTF-8
 /// that keeps each byte outside a valid sequence as that raw byte, on every platform; ADR-0977, ADR-1542).
 /// </param>
@@ -48,6 +48,9 @@ internal sealed class RemoteHeaderNameStream(
 {
     /// <summary>The start of a status line.</summary>
     private static ReadOnlySpan<byte> StatusLinePrefix => "HTTP/"u8;
+
+    /// <summary>The encoding a header's name bytes are read in.</summary>
+    private System.Text.Encoding NameEncoding => fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding;
 
     /// <summary>The first digit of the latest status line's code (2 for 200); 0 before any status line.</summary>
     private int statusClass;
@@ -239,7 +242,7 @@ internal sealed class RemoteHeaderNameStream(
     private string? ContentDispositionNameOf(byte[] line) =>
         output.NamedByContentDisposition || statusClass is not (2 or 3)
             ? null
-            : ContentDispositionFileName.Find(line, fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding);
+            : ContentDispositionFileName.Find(line, NameEncoding);
 
     /// <summary>
     /// Names the output file, with or without <c>-L</c> (curl 8.23.0, STD-307), after a 3xx response's <c>Location</c>
@@ -252,7 +255,7 @@ internal sealed class RemoteHeaderNameStream(
     /// <exception cref="IOException">The output file is already open.</exception>
     private bool RenamesAfterLocation(byte[] line)
     {
-        if (output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line) is not { } redirected)
+        if (output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line, NameEncoding) is not { } redirected)
         {
             return false;
         }

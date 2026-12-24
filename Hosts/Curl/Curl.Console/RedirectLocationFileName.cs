@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Curl.Console;
 
 /// <summary>
@@ -11,10 +13,14 @@ internal static class RedirectLocationFileName
     /// <summary>The header's name and colon, matched without regard to case.</summary>
     private const string LocationPrefix = "Location:";
 
+    /// <summary>The blanks and line ending trimmed from a line and from its value.</summary>
+    private static ReadOnlySpan<byte> Blanks => " \t\r\n"u8;
+
     /// <summary>
     /// Finds the file name in one header line.
     /// </summary>
     /// <param name="line">One header line, its line ending included or not.</param>
+    /// <param name="fileNameEncoding">The encoding the name's bytes are read in, as a <c>Content-Disposition</c> name's are.</param>
     /// <returns>
     /// The text after the last <c>/</c> or <c>\</c> of the <c>Location</c> value, its query and fragment dropped
     /// (for an absolute URL with no path, its host and port); empty when the value ends in one of
@@ -24,22 +30,26 @@ internal static class RedirectLocationFileName
     /// <remarks>
     /// Measured with System32 curl 8.23.0 on 2026-12-05: <c>Location: http://h.example</c> names <c>h.example</c>. The
     /// backslash and the kept name: curl 8.24.0 on Windows and on Linux, 2026-12-23 (BL-7153).
+    /// The name's bytes are read as UTF-8 on every platform, as System32 curl 8.23.0 names <c>Location: /été.txt</c>
+    /// sent as UTF-8 <c>été.txt</c> (measured 2026-12-23, BL-7173, ADR-1850).
     /// </remarks>
-    internal static string? Find(ReadOnlySpan<byte> line)
+    internal static string? Find(ReadOnlySpan<byte> line, Encoding fileNameEncoding)
     {
-        string text = System.Text.Encoding.Latin1.GetString(line).Trim();
-        if (!text.StartsWith(LocationPrefix, StringComparison.OrdinalIgnoreCase))
+        ReadOnlySpan<byte> text = line.Trim(Blanks);
+        if (text.Length < LocationPrefix.Length || !Ascii.EqualsIgnoreCase(text[..LocationPrefix.Length], LocationPrefix))
         {
             return null;
         }
 
-        string url = text[LocationPrefix.Length..].Trim();
-        int end = url.IndexOfAny(['?', '#']);
-        string beforeQuery = end < 0 ? url : url[..end];
+        ReadOnlySpan<byte> url = text[LocationPrefix.Length..].Trim(Blanks);
+        int end = url.IndexOfAny((byte)'?', (byte)'#');
+        ReadOnlySpan<byte> beforeQuery = end < 0 ? url : url[..end];
 
-        string lastSegment = beforeQuery[(beforeQuery.LastIndexOfAny(['/', '\\']) + 1)..];
+        ReadOnlySpan<byte> lastSegment = beforeQuery[(beforeQuery.LastIndexOfAny((byte)'/', (byte)'\\') + 1)..];
 
         // curl resolves these dot segments, so the path ends in a slash; percent-encoded ones stay as they are.
-        return lastSegment is "." or ".." ? string.Empty : lastSegment;
+        return lastSegment.SequenceEqual("."u8) || lastSegment.SequenceEqual(".."u8)
+            ? string.Empty
+            : fileNameEncoding.GetString(lastSegment);
     }
 }

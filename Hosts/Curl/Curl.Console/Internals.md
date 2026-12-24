@@ -175,7 +175,7 @@ curl's `create_dir_hierarchy` does (BL-1433). Under `-J` a remote-named file's h
 name already taken is refused with `File exists` and exit 23. Measured on curl 8.21.0
 (BL-239 Notes). With or without `-L`, until a `Content-Disposition` names it, each 3xx response's
 `Location` renames the not yet opened file after the last path segment of the URL it points
-at (`RedirectLocationFileName`), so `-J -L -O` with no `Content-Disposition` names the file
+at (`RedirectLocationFileName`, its bytes read as UTF-8 as a `Content-Disposition` name's are, ADR-1850), so `-J -L -O` with no `Content-Disposition` names the file
 after the last URL followed, as upstream tests 1642 and 1643 expect (BL-1809). As curl 8.24.0 does (STD-605, BL-7153), such a
 name already taken is refused like a `Content-Disposition`'s, a `Location` that names nothing keeps the name, and one
 that arrives once the file is open fails with exit 23. The `-i` head lines wait in `DeferredOutputFileStream` until the
