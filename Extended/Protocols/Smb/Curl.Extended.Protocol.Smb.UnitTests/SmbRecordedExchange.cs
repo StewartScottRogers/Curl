@@ -187,14 +187,6 @@ internal static class SmbRecordedExchange
             + "0e ff 00 00 00 01 40 ff 7f 00 00 00 00 00 00 00 00 00 00 00 00 41 1c 40 00 00 00 00 00 42 1c 00"),
     ];
 
-    /// <summary>
-    /// curl's second write when the server said it wrote only 5 of the 11 bytes: 6 bytes
-    /// declared at offset 5, none sent, the source being at its end.
-    /// </summary>
-    public static byte[] ShortWriteRequest => Hex(
-        "00 00 00 46 ff 53 4d 42 2f 00 00 00 00 18 41 00 ba 00 00 00 00 00 00 00 00 00 00 00 07 00 1d d7 64 00 00 00 "
-        + "0e ff 00 00 00 01 40 05 00 00 00 00 00 00 00 00 00 00 00 00 00 06 00 40 00 00 00 00 00 07 00 00");
-
     /// <summary>The server's write response saying it wrote <paramref name="count" /> bytes.</summary>
     /// <param name="count">The bytes written, as the response's count word.</param>
     /// <returns>The response.</returns>

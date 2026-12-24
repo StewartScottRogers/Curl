@@ -21,6 +21,7 @@ outside ASCII goes to a server offering `CAP_UNICODE` as UTF-16LE (`SmbUnicodeNa
 the session setup's strings for such a user or domain (ADR-1768); every other string is sent as bytes. An upload source
 that cannot seek (`-T -`) is refused with exit 55, as curl refuses an upload of unknown
 size.
+A file that shrinks during a transfer fails it: exit 18 downloading, exit 26 uploading (ADR-1825).
 An upload with `-a` or `-C` must never truncate or overwrite the remote file: it is opened with
 `FILE_OPEN_IF` and written at its end only (ADR-1694).
 An open refused with a sharing violation ends with exit 9, saying the file is in use (ADR-1790).

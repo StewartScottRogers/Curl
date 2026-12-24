@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbFileTransfer.cs]
+touches: [Extended/Protocols/Smb]
 requirement: none
 created: 2026-12-23
 completed:
@@ -49,12 +49,14 @@ The findings, verbatim:
 
 - [ ] EXT-283's acceptance check holds on the platforms it names.
 - [ ] EXT-288's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Committed as "fix(smb): BL-7201" (ADR-1825). Cause: a short read ended a download as success without comparing with the opened size, and a write declared bytes a shrunk source no longer had. Smb tests: 263 passed, 10 skipped; the three tests of the new behaviour fail without the fix. Smb library inside the gates; format clean. Two existing "empty file" tests used an open response of 11 bytes and now give size 0. The two acceptance checks were not run against a Samba server: that needs a built curl binary, which lanes may not use until Stewart decides, so those criteria are unticked.
 
 ## Log
 
