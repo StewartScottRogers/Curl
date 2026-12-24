@@ -30,6 +30,11 @@ Not tested, likely cause: .NET on Linux caches a client session only when the op
 
 ## Notes
 
+- Resolved by BL-7274 (ADR-1878): no Linux connection runs on `SslStream` any more. Measured 2026-12-24 with the built Curl, no `-v`, 28 cases against curl
+  8.24.0: a plain second GET resumes (`reused=r`, `%{num_certs}` 0) and no case resumes that curl refuses. The rest is known: TLS 1.2 (BL-7291) and
+  a changed proxy (deliberate, ADR-1877). The unit test that pins it is `ChooseInBuild_WithAPlainOptionSetInTheOpenSslBuild_IsTheHandBuiltClient`.
+  Close it with BL-7274.
+
 ## Log
 
 - 2026-12-23: Created.

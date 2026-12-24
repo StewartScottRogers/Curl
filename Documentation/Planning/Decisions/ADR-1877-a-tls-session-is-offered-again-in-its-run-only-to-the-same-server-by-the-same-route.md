@@ -53,7 +53,7 @@ settings and the client certificate; the host and port really dialled count only
 - `%{num_certs}` is 0 and `%{certs}` empty for a resumed transfer, as in curl.
 - The cache holds TLS 1.3 sessions only. curl also resumes TLS 1.2 ones between transfers; Curl does that only for FTP data connections.
 - A handshake with an HTTPS proxy still neither keeps nor offers a session; curl's does.
-- A Linux transfer that runs on `SslStream` still makes a full handshake each time; this decision only stops it from resuming across peers.
+- A Linux transfer on `SslStream` made a full handshake each time. Since [ADR-1878](ADR-1878-every-openssl-build-connection-runs-on-the-hand-built-tls-client.md) none runs on it, so each resumes as above.
 
 ## Alternatives considered
 

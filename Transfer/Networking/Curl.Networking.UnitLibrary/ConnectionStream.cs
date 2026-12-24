@@ -102,6 +102,15 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         await connection.WriteAsync(held.ToArray(), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Gets whether writes are held until <see cref="FlushAsync" /> and then sent as one. The hand-built client flushes once per
+    /// handshake flight: a server that refuses the first message of a flight and closes would answer the rest, sent on its own, with
+    /// a reset, which can discard the alert before it is read. OpenSSL sends each flight in one write too (BL-7274).
+    /// </summary>
+    public bool HoldsWritesUntilFlushed { get; init; }
+
+    private readonly MemoryStream _unflushedWrites = new();
+
     // The next read-ahead chunk no read has taken, and what the last one taken read that no read has taken yet.
     private Task<ReadAheadChunk>? _readAhead;
 
@@ -380,6 +389,12 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         SentRecordHeaders?.Observe(buffer.Span);
+        if (HoldsWritesUntilFlushed)
+        {
+            _unflushedWrites.Write(buffer.Span);
+            return;
+        }
+
         if (HoldsWritesAfterFirstRead && _hasRead)
         {
             (_heldWrites ??= new MemoryStream()).Write(buffer.Span);
@@ -395,8 +410,17 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
     /// <inheritdoc />
-    public override Task FlushAsync(CancellationToken cancellationToken) =>
-        connection.FlushAsync(cancellationToken).AsTask();
+    public override async Task FlushAsync(CancellationToken cancellationToken)
+    {
+        if (_unflushedWrites.Length > 0)
+        {
+            ReadOnlyMemory<byte> unflushed = _unflushedWrites.ToArray();
+            _unflushedWrites.SetLength(0);
+            await connection.WriteAsync(unflushed, cancellationToken).ConfigureAwait(false);
+        }
+
+        await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Not supported: the connection has no synchronous read.</summary>
     /// <exception cref="NotSupportedException">Always.</exception>

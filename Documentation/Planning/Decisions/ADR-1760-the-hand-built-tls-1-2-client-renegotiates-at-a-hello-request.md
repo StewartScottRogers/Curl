@@ -30,4 +30,4 @@ Measured on 2026-12-22 with curl 8.24.0 on OpenSSL 4.1.1 (Linux) against `openss
 
 - A renegotiation that fails ends the read, and so the transfer, with the alert that failed it.
 - The Schannel build's own `schannel:` lines for a renegotiation are not written for a connection the hand-built client carries.
-- A connection without `--cert` in the OpenSSL build runs on `SslStream`, which already renegotiated.
+- A connection without `--cert` in the OpenSSL build runs on the hand-built client too since [ADR-1878](ADR-1878-every-openssl-build-connection-runs-on-the-hand-built-tls-client.md), because `SslStream` renegotiates only with a server that sends nothing before the new ClientHello.

@@ -120,6 +120,7 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         ReceivedRecordHeaders = new TlsRecordHeaderTap(header => ObserveRecordHeader(sent: false, header)),
         SentRecordHeaders = new TlsRecordHeaderTap(header => ObserveRecordHeader(sent: true, header)),
         RefusesReads = refusesReads,
+        HoldsWritesUntilFlushed = true,
     };
 
     /// <summary>

@@ -126,8 +126,11 @@ public sealed partial class EngineCompositionTests
             EasyOptionsFromCommandLine.ToolOptionsOf(Parse(["-x", HttpsProxyUrl, "--proxy-insecure", .. proxyTlsArguments(key.ExportSubjectPublicKeyInfo()), ProxiedUrl])), EasyOptionsFromCommandLine.NetworkOf(Parse(["-x", HttpsProxyUrl, "--proxy-insecure", .. proxyTlsArguments(key.ExportSubjectPublicKeyInfo()), ProxiedUrl])), EasyOptionsFromCommandLine.TlsOf(Parse(["-x", HttpsProxyUrl, "--proxy-insecure", .. proxyTlsArguments(key.ExportSubjectPublicKeyInfo()), ProxiedUrl])), EasyOptionsFromCommandLine.HttpOf(Parse(["-x", HttpsProxyUrl, "--proxy-insecure", .. proxyTlsArguments(key.ExportSubjectPublicKeyInfo()), ProxiedUrl])), EasyOptionsFromCommandLine.ProxyOf(Parse(["-x", HttpsProxyUrl, "--proxy-insecure", .. proxyTlsArguments(key.ExportSubjectPublicKeyInfo()), ProxiedUrl])), EasyOptionsFromCommandLine.AuthenticationOf(Parse(["-x", HttpsProxyUrl, "--proxy-insecure", .. proxyTlsArguments(key.ExportSubjectPublicKeyInfo()), ProxiedUrl])));
         TcpClient client = new();
         await client.ConnectAsync((IPEndPoint)listener.LocalEndpoint);
-        ConnectResult result = await ((SslStreamTlsProvider)transports.ProxyTlsProvider).AuthenticateAsClientAsync(
-            new StreamConnection(client.GetStream(), listener.LocalEndpoint), "127.0.0.1", events ?? NoTransferEvents.Instance, isProxy: true, CancellationToken.None);
+        StreamConnection plaintext = new(client.GetStream(), listener.LocalEndpoint);
+        // The Schannel build runs the proxy's handshake on SslStream, the OpenSSL build on the hand-built client (ADR-1878).
+        ConnectResult result = transports.ProxyTlsProvider is SslStreamTlsProvider sslStream
+            ? await sslStream.AuthenticateAsClientAsync(plaintext, "127.0.0.1", events ?? NoTransferEvents.Instance, isProxy: true, CancellationToken.None)
+            : await ((HandBuiltTlsProvider)transports.ProxyTlsProvider).AuthenticateAsClientAsync(plaintext, "127.0.0.1", events ?? NoTransferEvents.Instance, isProxy: true, [], CancellationToken.None);
 
         if (result.Connection is null)
         {
