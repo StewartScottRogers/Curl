@@ -15,8 +15,8 @@ namespace Curl.Original.Protocol.Gopher;
 /// constructed here.
 /// </para>
 /// <para>
-/// The selector is built by <see cref="GopherSelector" /> and sent followed by CRLF; each
-/// of the two pieces, once sent, is also written to
+/// The selector is built by <see cref="GopherSelector" /> and sent with its CRLF in one write; each
+/// of the two pieces, once sent, is then written to
 /// <see cref="ITransferContext.DumpHeaderOutput" /> when there is one (<c>-D</c>), as curl
 /// passes them to its client as headers, and a refusal there is exit 23. The
 /// reply is copied to <see cref="ITransferContext.Output" /> until the server closes the
@@ -44,7 +44,7 @@ namespace Curl.Original.Protocol.Gopher;
 /// it. The connection then ends with <c>shutting down connection #N</c> for a finished
 /// transfer or a malformed selector, and <c>closing connection #N</c> for any other
 /// failure, after the failure's message unless it is curl's fallback text for a failed
-/// send or receive. A failed send of the selector or its CRLF also reports
+/// send or receive. A failed send of the request also reports
 /// <c>Failed sending Gopher request</c> just before the closing line, as
 /// <c>lib/gopher.c</c> does; its exit 55 message is <c>Send failure: Connection was reset</c>
 /// for a reset and <c>Failed sending data to the peer</c> otherwise.
@@ -208,13 +208,15 @@ public sealed class GopherProtocolHandler : IProtocolHandler
             return TransferResult.Failure(CurlExitCode.UrlMalformat, GopherTransferMessages.SelectorHasLineBreak);
         }
 
+        // One write, so a server that reads once gets the whole request and does not reset the
+        // connection with the CRLF unread (BL-7191).
+        if (await TrySendAsync(connection, [.. selector, .. LineEnd], context.CancellationToken).ConfigureAwait(false) is { } sendFailure)
+        {
+            return TransferResult.Failure(CurlExitCode.SendError, SendFailure(sendFailure));
+        }
+
         foreach (byte[] piece in (byte[][])[selector, LineEnd])
         {
-            if (await TrySendAsync(connection, piece, context.CancellationToken).ConfigureAwait(false) is { } sendFailure)
-            {
-                return TransferResult.Failure(CurlExitCode.SendError, SendFailure(sendFailure));
-            }
-
             if (await TryDumpSentAsync(context.DumpHeaderOutput, piece, context.CancellationToken).ConfigureAwait(false) is { } refused)
             {
                 return refused;
@@ -315,10 +317,10 @@ public sealed class GopherProtocolHandler : IProtocolHandler
     }
 
     /// <summary>
-    /// Sends one piece of the request: the selector, or its CRLF.
+    /// Sends the request: the selector and its CRLF.
     /// </summary>
     /// <returns>
-    /// <see langword="null" /> when the piece was sent, and what the connection threw when
+    /// <see langword="null" /> when the request was sent, and what the connection threw when
     /// it was not.
     /// </returns>
     private static async ValueTask<IOException?> TrySendAsync(

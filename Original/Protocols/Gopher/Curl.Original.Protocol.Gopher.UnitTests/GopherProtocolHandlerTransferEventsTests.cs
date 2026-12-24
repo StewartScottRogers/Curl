@@ -161,19 +161,17 @@ public sealed class GopherProtocolHandlerTransferEventsTests
 
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
-    [DataRow(0, DisplayName = "selector")]
-    [DataRow(1, DisplayName = "CRLF")]
-    public async Task ExecuteAsync_SendResetByPeerOnWindows_ReturnsWinsockSendFailureAndReportsItThenTheGopherRequestLine(int failingWrite)
+    public async Task ExecuteAsync_SendResetByPeerOnWindows_ReturnsWinsockSendFailureAndReportsItThenTheGopherRequestLine()
     {
         // lib/gopher.c gopher_do: the socket filter's failf("Send failure: ...") is the
         // message, then failf("Failed sending Gopher request"), then the closing line.
         ScriptedConnection connection = new()
         {
-            FailingWriteNumber = failingWrite,
+            FailingWriteNumber = 0,
             WriteFailure = new IOException("reset", new SocketException((int)SocketError.ConnectionReset)),
         };
         TranscriptTransferEvents events = new();
-        Diagnostics.Arrange("failing write", $"write {failingWrite} throws a connection reset");
+        Diagnostics.Arrange("failing write", "the request write throws a connection reset");
 
         TransferResult result = await new GopherProtocolHandler(Connector(connection, 3)).ExecuteAsync(Context("gopher://h/1sel", events));
         Report(result, events);
@@ -188,18 +186,16 @@ public sealed class GopherProtocolHandlerTransferEventsTests
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    [DataRow(0, DisplayName = "selector")]
-    [DataRow(1, DisplayName = "CRLF")]
-    public async Task ExecuteAsync_SendResetByPeerOffWindows_ReturnsStrerrorSendFailureAndReportsItThenTheGopherRequestLine(int failingWrite)
+    public async Task ExecuteAsync_SendResetByPeerOffWindows_ReturnsStrerrorSendFailureAndReportsItThenTheGopherRequestLine()
     {
         SocketException reset = new((int)SocketError.ConnectionReset);
         ScriptedConnection connection = new()
         {
-            FailingWriteNumber = failingWrite,
+            FailingWriteNumber = 0,
             WriteFailure = new IOException("reset", reset),
         };
         TranscriptTransferEvents events = new();
-        Diagnostics.Arrange("failing write", $"write {failingWrite} throws a connection reset: {reset.Message}");
+        Diagnostics.Arrange("failing write", $"the request write throws a connection reset: {reset.Message}");
 
         TransferResult result = await new GopherProtocolHandler(Connector(connection, 3)).ExecuteAsync(Context("gopher://h/1sel", events));
         Report(result, events);
@@ -213,13 +209,11 @@ public sealed class GopherProtocolHandlerTransferEventsTests
     }
 
     [TestMethod]
-    [DataRow(0, DisplayName = "selector")]
-    [DataRow(1, DisplayName = "CRLF")]
-    public async Task ExecuteAsync_SendFailsOtherwise_ReturnsCurlsFallbackTextAndReportsOnlyTheGopherRequestLine(int failingWrite)
+    public async Task ExecuteAsync_SendFailsOtherwise_ReturnsCurlsFallbackTextAndReportsOnlyTheGopherRequestLine()
     {
-        ScriptedConnection connection = new() { FailingWriteNumber = failingWrite };
+        ScriptedConnection connection = new() { FailingWriteNumber = 0 };
         TranscriptTransferEvents events = new();
-        Diagnostics.Arrange("failing write", $"write {failingWrite} throws a plain IOException");
+        Diagnostics.Arrange("failing write", "the request write throws a plain IOException");
 
         TransferResult result = await new GopherProtocolHandler(Connector(connection, 0)).ExecuteAsync(Context("gopher://h/1sel", events));
         Report(result, events);

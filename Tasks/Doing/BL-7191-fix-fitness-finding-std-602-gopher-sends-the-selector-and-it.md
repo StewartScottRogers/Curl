@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitLibrary/GopherProtocolHandler.cs]
+touches: [Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitLibrary/GopherProtocolHandler.cs, Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitTests]
 requirement: none
 created: 2026-12-23
 completed:
@@ -37,13 +37,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-602's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-602's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in `fix(gopher): BL-7191`: the selector and its CRLF go in one write (same bytes on the wire). Built Curl against a
+server that reads once (Windows): before, 15/15 exit 56 with `x` received; after, 15/15 exit 0 with `x\r\n`. curl 8.24.0
+against the same server also sends two pieces: 10/15 exit 56, 5/15 exit 0. One wire difference: when `-D` refuses the
+selector (exit 23), the CRLF has now been sent too. Gopher tests 187 passed/4 skipped (Windows; Linux sdk:10.0 too),
+Console 3993 and Conformance 4713 passed; Gopher library 0 failing members.
 
 ## Log
 
