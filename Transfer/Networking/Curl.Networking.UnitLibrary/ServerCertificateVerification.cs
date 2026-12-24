@@ -122,9 +122,12 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     // A host that sets no CA option (Curl.Api) gets what the console's CaCertificateEnvironment gives
     // its options: CURL_CA_BUNDLE names the CA file (BL-5642).
     private string? FindDefaultCaBundleFile() =>
-        matchesSchannelBuild || NamesItsOwnRoots || options.Insecure
+        ReadsNoCaBundle || NamesItsOwnRoots || options.Insecure
             ? null
             : IsProxy ? BuiltInBundleForAProxy() : NonEmptyCurlCaBundle() ?? BuiltInBundleForAnEmptiedSystemStore();
+
+    // The Windows builds have no bundle file of their own.
+    private bool ReadsNoCaBundle => matchesSchannelBuild || TrustsOwnRootsBesideTheWindowsStores;
 
     /// <summary>
     /// Whether the handshake is with an HTTPS proxy. The OpenSSL build then verifies the proxy
@@ -153,8 +156,21 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// </summary>
     internal bool TrustsCaCertificateDirectoryAlone { get; init; }
 
+    /// <summary>
+    /// Gets whether the <c>--cacert</c> and <c>--capath</c> roots are trusted beside the Windows stores: a QUIC connect of curl's
+    /// Windows build with <c>--ca-native</c>, judged as the OpenSSL build judges but for the revocation check the Windows stores
+    /// have elsewhere (measured with curl 8.24.0, ADR-1867).
+    /// </summary>
+    internal bool TrustsOwnRootsBesideTheWindowsStores { get; init; }
+
+    /// <summary>
+    /// Gets whether <see cref="ReadTrustAnchors" /> passed over a <c>--cacert</c> file it could not use, and the <c>--capath</c>
+    /// with it, as curl does beside the Windows stores.
+    /// </summary>
+    internal bool IgnoredUnusableCaCertificates { get; private set; }
+
     // --cacert, or --capath alone where it replaces the system store.
-    private bool NamesItsOwnRoots => options.HasCaCertificates || TrustsCaCertificateDirectoryAlone;
+    private bool NamesItsOwnRoots => (options.HasCaCertificates && !TrustsOwnRootsBesideTheWindowsStores) || TrustsCaCertificateDirectoryAlone;
 
     // The options' own roots, or else the built-in bundle that stands in for an emptied system store.
     private bool HasCaCertificates => NamesItsOwnRoots || DefaultCaBundleFile is not null;
@@ -256,11 +272,11 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
 
     private (X509ChainPolicy? ChainPolicy, X509Certificate2Collection AnchorsBesideSystemStore) ReadChainAnchors()
     {
-        var directory = ReadCaCertificateDirectory();
         if (!HasCaCertificates)
         {
-            rejectedCaCertificates = directory.RejectedForServerAuthentication;
-            return (SystemStoreChainPolicy(), directory.Certificates);
+            var besideSystemStore = TrustsOwnRootsBesideTheWindowsStores ? ReadCaFileAndDirectoryOrNeither() : ReadCaCertificateDirectory();
+            rejectedCaCertificates = besideSystemStore.RejectedForServerAuthentication;
+            return (SystemStoreChainPolicy(), besideSystemStore.Certificates);
         }
 
         var chainPolicy = new X509ChainPolicy
@@ -272,7 +288,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             DisableCertificateDownloads = !matchesSchannelBuild,
         };
         chainPolicy.ApplicationPolicy.Add(ServerAuthentication);
-        chainPolicy.CustomTrustStore.AddRange(ReadCaCertificates(directory));
+        chainPolicy.CustomTrustStore.AddRange(ReadCaCertificates(ReadCaCertificateDirectory()));
         return (chainPolicy, []);
     }
 
@@ -280,10 +296,11 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     // flags do: online, CRL distribution points and OCSP, every certificate but the root,
     // unless --ssl-no-revoke (ADR-0930). The OpenSSL build checks none: SslStream's default.
     // The OpenSSL build follows no AIA link, so a server that omits its intermediate is
-    // refused with exit 60 as OpenSSL curl does (ADR-1296).
+    // refused with exit 60 as OpenSSL curl does (ADR-1296). Beside the roots given to a QUIC connect the
+    // Windows stores keep the Schannel build's check: whether curl checks there was not measured (ADR-1867).
     private X509ChainPolicy? SystemStoreChainPolicy()
     {
-        if (!matchesSchannelBuild)
+        if (!matchesSchannelBuild && (!TrustsOwnRootsBesideTheWindowsStores || options.SkipRevocationCheck))
         {
             return ChainPolicyWithoutDownloads();
         }
@@ -297,6 +314,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         {
             RevocationMode = X509RevocationMode.Online,
             RevocationFlag = X509RevocationFlag.ExcludeRoot,
+            DisableCertificateDownloads = !matchesSchannelBuild,
         };
         chainPolicy.ApplicationPolicy.Add(ServerAuthentication);
         return chainPolicy;
@@ -501,9 +519,11 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             && chain.ChainElements.Skip(1).Take(Math.Max(0, AnchorIndexOf(chain) - 1)).Any(element => !WasSent(element.Certificate, peerCertificates, anchors));
     }
 
+    // Beside the Windows stores curl reads their CA store, so an intermediate from it needs no sending (ADR-1867).
     private bool RelyingOnAnUnsentIntermediate(X509Chain? chain, X509Certificate2Collection anchors, ReadOnlyMemory<byte>[] peerCertificates) =>
-        RelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates)
-        || AnchoredChainRelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates);
+        !TrustsOwnRootsBesideTheWindowsStores
+        && (RelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates)
+            || AnchoredChainRelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates));
 
     // The same test for the chain rebuilt against the --capath roots, which the system store's
     // intermediates reach too when the SslStream chain does not end at an anchor (BL-5827).

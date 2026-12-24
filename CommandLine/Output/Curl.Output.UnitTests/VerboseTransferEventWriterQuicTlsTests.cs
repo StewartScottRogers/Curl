@@ -139,6 +139,25 @@ public sealed class VerboseTransferEventWriterQuicTlsTests
         Assert.AreEqual(expected, written);
     }
 
+    // Measured with curl 8.24.0 --http3-only --ca-native --cacert <no certificate> --capath capathC (BL-7146, ADR-1867).
+    [TestMethod]
+    public void TlsTrust_QuicOnWindowsPassingOverAnUnusableCaFile_SaysSoBeforeNamingIt()
+    {
+        Writer(TlsBackend.Schannel).ReportTlsTrust(new TlsTrustEvent
+        {
+            VerifiesPeer = true,
+            CaCertificateFile = "bad.pem",
+            CaCertificateDirectory = "capathC",
+            UsesWindowsSystemStores = true,
+            UnusableCaCertificatesIgnored = true,
+            IsQuic = true,
+        });
+
+        Assert.AreEqual(
+            "* SSL Trust Anchors:\n*   Native: Windows System Stores ROOT+CA\n* error setting certificate verify locations, continuing anyway\n*   CAfile: bad.pem\n*   CApath: capathC\n",
+            Written());
+    }
+
     [TestMethod]
     public void TlsTrust_QuicOnWindowsWithoutVerification_SaysVerificationIsDisabled()
     {
