@@ -99,7 +99,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
 
     /// <summary>
     /// The built-in CA bundle the OpenSSL build trusts in place of the system store, or
-    /// <see langword="null" /> to trust the system store (ADR-1168). .NET's OpenSSL store reads
+    /// <see langword="null" /> for none (ADR-1168). It is trusted beside <c>--capath</c>, which replaces the default hashed
+    /// directory and not the bundle, whatever the environment names (ADR-1869). Without <c>--capath</c>, .NET's OpenSSL store reads
     /// <c>SSL_CERT_FILE</c> and <c>SSL_CERT_DIR</c> itself, and either set to the empty string
     /// leaves it with nothing, where curl's built-in bundle does not depend on them: then, and
     /// only in the OpenSSL build without <c>--cacert</c>, the first of
@@ -120,11 +121,14 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     }
 
     // A host that sets no CA option (Curl.Api) gets what the console's CaCertificateEnvironment gives
-    // its options: CURL_CA_BUNDLE names the CA file (BL-5642).
+    // its options: CURL_CA_BUNDLE names the CA file (BL-5642), and does not beside --capath (ADR-1869).
     private string? FindDefaultCaBundleFile() =>
         ReadsNoCaBundle || NamesItsOwnRoots || options.Insecure
             ? null
-            : IsProxy ? BuiltInBundleForAProxy() : NonEmptyCurlCaBundle() ?? BuiltInBundleForAnEmptiedSystemStore();
+            : options.CaCertificateDirectory is null ? DefaultCaBundleFileWithoutADirectory() : FirstExistingBuiltInBundle();
+
+    private string? DefaultCaBundleFileWithoutADirectory() =>
+        IsProxy ? BuiltInBundleForAProxy() : NonEmptyCurlCaBundle() ?? BuiltInBundleForAnEmptiedSystemStore();
 
     // The Windows builds have no bundle file of their own.
     private bool ReadsNoCaBundle => matchesSchannelBuild || TrustsOwnRootsBesideTheWindowsStores;
@@ -172,8 +176,9 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     // --cacert, or --capath alone where it replaces the system store.
     private bool NamesItsOwnRoots => (options.HasCaCertificates && !TrustsOwnRootsBesideTheWindowsStores) || TrustsCaCertificateDirectoryAlone;
 
-    // The options' own roots, or else the built-in bundle that stands in for an emptied system store.
-    private bool HasCaCertificates => NamesItsOwnRoots || DefaultCaBundleFile is not null;
+    // The options' own roots, or else the built-in bundle. The OpenSSL build never trusts the system store beside --capath:
+    // without a bundle the directory is all there is (ADR-1869).
+    private bool HasCaCertificates => NamesItsOwnRoots || DefaultCaBundleFile is not null || (!ReadsNoCaBundle && options.CaCertificateDirectory is not null);
 
     /// <summary>
     /// The CA file the chain is verified against, <c>--cacert</c>'s or else <see cref="DefaultCaBundleFile" />, or
@@ -183,9 +188,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
 
     /// <summary>
     /// Reads the roots the chain may lead to. The chain policy replaces the system store,
-    /// from <c>--cacert</c> or the OpenSSL build's <see cref="DefaultCaBundleFile" />; without
-    /// either the chain is verified against the system
-    /// store, with the <c>--capath</c> roots trusted beside it, and the chain policy is the
+    /// from <c>--cacert</c> or the OpenSSL build's <see cref="DefaultCaBundleFile" />, with the <c>--capath</c> roots; without
+    /// any of them the chain is verified against the system store, and the chain policy is the
     /// Schannel build's revocation check (online, every certificate but the root, ADR-0930),
     /// or <see langword="null" /> under <c>--ssl-no-revoke</c> and in the OpenSSL build. With
     /// <c>--cacert</c> the Schannel build checks revocation below the root unless

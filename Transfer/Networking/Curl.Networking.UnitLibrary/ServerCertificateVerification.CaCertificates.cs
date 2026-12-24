@@ -28,7 +28,7 @@ internal sealed partial class ServerCertificateVerification
     // The --cacert certificates, then the --capath ones.
     private X509Certificate2Collection ReadCaCertificates(OpenSslCaFile directory)
     {
-        if (TrustsCaCertificateDirectoryAlone)
+        if (options.CaCertificateBlob is null && CaCertificateFile is null)
         {
             rejectedCaCertificates = directory.RejectedForServerAuthentication;
             return directory.Certificates;
@@ -97,8 +97,8 @@ internal sealed partial class ServerCertificateVerification
     private bool IsRejectedBesideTheSystemStore(X509Certificate2 certificate, X509Chain systemChain) =>
         IsRejected(certificate) && !IsRootOfASoundChain(systemChain, certificate);
 
-    // A root the system store's chain ends at without fault is in OpenSSL's default CA file, which
-    // it loads before it looks in the --capath, so the file's copy and not the directory's counts.
+    // Over QUIC beside the Windows stores: a root the system store's chain ends at without fault is trusted there, so that
+    // copy and not the directory's counts.
     private static bool IsRootOfASoundChain(X509Chain chain, X509Certificate2 certificate) =>
         chain.ChainStatus.Length == 0 && chain.ChainElements[^1].Certificate.Thumbprint == certificate.Thumbprint;
 
