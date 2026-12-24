@@ -34,3 +34,4 @@ Surly's report of 2026-12-24 against v0.4.0-preview.31: `Documentation/Bug-Repor
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 285fba8d 6d5baf5c 342a5f31 24bacccb c271975f.
