@@ -140,7 +140,7 @@ public sealed partial class HttpProtocolHandler
             },
             FindRefusal = head => HttpHeadRefusal.Earlier(
                 body.FindHeadRefusal(head, context.NoBody, DecodesContent(options)),
-                HttpDownloadConditions.FindSizeMismatch(context, plan.Framing.Body is not null, head)),
+                HttpDownloadConditions.FindSizeMismatch(context, plan.Framing.HasOwnBody, head)),
             IsHttp2OrHttp3 = requestStream is not null,
             AcceptsHttp09 = options.AllowHttp09Reply,
             Http200Aliases = options.Http200Aliases,
@@ -175,7 +175,7 @@ public sealed partial class HttpProtocolHandler
     {
         HttpFailMode asked = plan.Options.Fail;
         bool passes = retry is not null
-            || (asked == HttpFailMode.Fail && HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, plan.Framing.Body is not null, head));
+            || (asked == HttpFailMode.Fail && HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, plan.Framing.HasOwnBody, head));
         return passes ? HttpFailMode.None : asked;
     }
 

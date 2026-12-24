@@ -87,7 +87,7 @@ public sealed partial class HttpProtocolHandler
     /// test1001; ADR-0441).
     /// </summary>
     private static bool SendsDigestProbe(HttpRequestFraming framing, HttpAuthRequest request, string? authorization) =>
-        framing.Body is not null
+        framing.HasOwnBody
             && request.AllowedSchemes == HttpAuthSchemes.Digest
             && request.Credential is not null
             && authorization is null;
@@ -100,7 +100,7 @@ public sealed partial class HttpProtocolHandler
     /// goes (upstream test170, test176, test239, test243, test267; BL-2029).
     /// </summary>
     private static bool SendsNtlmProbe(HttpRequestFraming framing, string? authorization, string? proxyAuthorization) =>
-        framing.Body is not null && (IsNtlmType1(authorization) || IsNtlmType1(proxyAuthorization));
+        framing.HasOwnBody && (IsNtlmType1(authorization) || IsNtlmType1(proxyAuthorization));
 
     /// <summary>
     /// Decides whether an <c>Authorization</c> or <c>Proxy-Authorization</c> value is an NTLM
@@ -289,7 +289,7 @@ public sealed partial class HttpProtocolHandler
             {
                 PostFields = options.Body is BytesBody postFields ? (ReadOnlyMemory<byte>?)postFields.Content : null,
                 UploadSize = framing.IsUpload ? framing.KnownLength ?? -1 : -1,
-                IsGetOrHead = framing.Body is null && !framing.IsUpload,
+                IsGetOrHead = !framing.HasOwnBody && !framing.IsUpload,
                 PathAsIs = context.PathAsIs,
             }
             : null;

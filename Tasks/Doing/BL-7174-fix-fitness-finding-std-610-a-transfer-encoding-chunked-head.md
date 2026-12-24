@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpDownloadConditions.cs]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.FitnessStd610.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -42,12 +42,19 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] STD-610's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reproduced by 10 tests that failed on the unfixed library. Cause: the empty chunked body `-H "Transfer-Encoding: chunked"`
+  adds counted as a request body. New `HttpRequestFraming.HasOwnBody` is used for `-C`/`-r`, the 416 rules, the Digest and
+  NTLM probes and `--aws-sigv4`.
+- Measured curl 8.24.0 (Windows, official build) with and without `-X PUT`: it treats all of these as a GET. The built
+  Debug curl.exe then sent the same request bytes, output and exit code in every case but `--ntlm`, which that curl build
+  does not support. No ADR: measured behaviour.
 
 ## Log
 
