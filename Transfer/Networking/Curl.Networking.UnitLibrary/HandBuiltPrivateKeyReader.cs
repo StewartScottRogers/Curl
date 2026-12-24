@@ -85,7 +85,8 @@ internal static class HandBuiltPrivateKeyReader
         sequence.ReadInteger();
         var algorithmIdentifier = sequence.ReadSequence();
         var algorithm = algorithmIdentifier.ReadObjectIdentifier();
-        ReadOnlyMemory<byte>? parameters = algorithm == RsaSsaPssOid && algorithmIdentifier.HasData ? algorithmIdentifier.ReadEncodedValue() : null;
+        // The null is cast because a bare one would become empty memory, through byte[]'s conversion, and read as malformed parameters.
+        var parameters = algorithm == RsaSsaPssOid && algorithmIdentifier.HasData ? algorithmIdentifier.ReadEncodedValue() : (ReadOnlyMemory<byte>?)null;
         algorithmIdentifier.ThrowIfNotEmpty();
         return (algorithm, parameters, sequence.ReadOctetString());
     }

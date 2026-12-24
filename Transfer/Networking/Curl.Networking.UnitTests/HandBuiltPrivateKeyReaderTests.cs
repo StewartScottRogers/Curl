@@ -197,6 +197,20 @@ public sealed class HandBuiltPrivateKeyReaderTests
         AssertUnusable(certificate, malformed);
     }
 
+    // The key genpkey -algorithm RSA-PSS writes without a rsa_pss_keygen_* option: nothing restricts it, so it signs with each hash (STD-597).
+    [TestMethod]
+    [DataRow(TlsSignatureScheme.RsaPssPssSha256)]
+    [DataRow(TlsSignatureScheme.RsaPssPssSha384)]
+    [DataRow(TlsSignatureScheme.RsaPssPssSha512)]
+    public void Read_AnRsaPssKeyWithoutParameters_SignsWithEveryHash(int scheme)
+    {
+        using var key = RSA.Create(2048);
+
+        var signingKey = HandBuiltPrivateKeyReader.Read(RsaPssPrivateKeyInfo(key, null), HandBuiltPrivateKeyReader.RsaSsaPssOid, key.ExportRSAPublicKey());
+
+        Assert.IsTrue(signingKey.CanSign((ushort)scheme));
+    }
+
     // The parameters genpkey -algorithm RSA-PSS -pkeyopt rsa_pss_keygen_md:... writes: the key signs with that hash alone (STD-597).
     [TestMethod]
     [DataRow("2.16.840.1.101.3.4.2.1", TlsSignatureScheme.RsaPssPssSha256, TlsSignatureScheme.RsaPssPssSha512)]
