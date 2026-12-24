@@ -6,6 +6,7 @@ ADR-1154). Namespace `Curl.Extension.CompressionDictionary`. It references only
 `dcz` (ADR-1107).
 
 - `CompressionDictionaryExtension` gives the option, the description and the hook to `Curl.Extension.Composition`.
+- A dictionary is stored and offered only over `https`, loopback `http` included in the refusal (RFC 9842 §8, ADR-1935).
 - `CompressionDictionaryTransferHook` stores `Use-As-Dictionary` responses, advertises the best matching dictionary
   (`Available-Dictionary`, `Dictionary-ID`, `Accept-Encoding: dcb, dcz`, after curl's `--compressed` codings when that is
   given, running curl's handler with content decoding off and decoding them through `CompressedResponseBody`) unless `--raw` or `-H` sets the
