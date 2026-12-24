@@ -461,12 +461,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     // The verify result of a handshake that ran: what the verifier observed, or, in the OpenSSL build, 1 for a
-    // handshake that failed before the server's certificate was judged, as curl's result starts at 1 and only
-    // a finished verification changes it (STD-400; a server's handshake_failure alert, STD-434, BL-6691).
-    private void ReportVerifyResult(HandshakeRun run, bool completed)
+    // handshake that failed before the server's certificate was judged or that the server ended, as curl's result
+    // starts at 1 and only a completed handshake or a refused chain changes it (STD-400; a server's handshake_failure
+    // alert, STD-434, BL-6691; one that follows a judged certificate, as when TLS 1.2 misses the client's, BL-7274).
+    private void ReportVerifyResult(HandshakeRun run, HandBuiltHandshake? handshake, Exception? thrown)
     {
         var observed = run.Prepared.Verifier.Observed;
-        if (!completed && !_matchesSchannelBuild && ReferenceEquals(observed, PeerVerification.Unobserved))
+        if (!_matchesSchannelBuild
+            && !Completed(handshake)
+            && (ReferenceEquals(observed, PeerVerification.Unobserved) || PeerEnded(handshake, thrown)))
         {
             run.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, run.IsProxy);
             return;
@@ -503,7 +506,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         TraceAlertOfChainRefusedInHandshake(run);
         HoldAlertTheClientSentOfItsOwn(run, handshake?.Failure);
         run.MessageTrace?.ReportHeld(Completed(handshake) ? handshake.ProtocolVersion : HandBuiltHandshake.NegotiatedBy(run.Prepared.Verifier.Presented).ProtocolVersion);
-        ReportVerifyResult(run, Completed(handshake));
+        ReportVerifyResult(run, handshake, thrown);
         if (!Completed(handshake))
         {
             return (null, await RefuseHandshakeAsync(run, handshake, thrown).ConfigureAwait(false));
@@ -955,7 +958,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // A server that a full handshake refused loses the sessions an earlier one left, as curl removes them.
     private void DropSessionsOfRefusedServer(string? peerKey, HandBuiltHandshake? handshake)
     {
-        if (peerKey is not null && handshake is { Failure: { CertificateRejection: not null } or { CertificateStatusRejection: not null } })
+        if (peerKey is not null && handshake is not null && (handshake.Failure!.CertificateRejection is not null || handshake.Failure.CertificateStatusRejection is not null))
         {
             _sessions!.RemoveAll(peerKey);
         }
@@ -1253,7 +1256,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         try
         {
-            var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext);
+            var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext) { HoldsWritesUntilFlushed = true };
             var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
             return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }

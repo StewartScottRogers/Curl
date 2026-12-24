@@ -150,8 +150,10 @@ public sealed class Tls12ClientStream : Stream
         }
     }
 
-    /// <inheritdoc />
-    public override Task FlushAsync(CancellationToken cancellationToken) => layer.FlushAsync(cancellationToken);
+    /// <summary>Does nothing: every write has flushed the transport before it returns.</summary>
+    /// <param name="cancellationToken">Not used.</param>
+    /// <returns>A completed task.</returns>
+    public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <inheritdoc />
     public override void Flush() => transport.Flush();

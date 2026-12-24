@@ -227,10 +227,11 @@ public sealed class Tls12ClientConnection
 
     private async Task SendAsync(Tls12HandshakeOutput output, CancellationToken cancellationToken)
     {
-        foreach (Tls12OutgoingMessage message in output.MessagesToSend)
+        for (int index = 0; index < output.MessagesToSend.Count; index++)
         {
+            Tls12OutgoingMessage message = output.MessagesToSend[index];
             Observe(TlsTrafficDirection.Write, message.ContentType, (ushort)(handshake.Version ?? settings.ClientHelloRecordVersion), message.Bytes);
-            await layer.SendAsync(message.ContentType, message.Bytes, cancellationToken).ConfigureAwait(false);
+            await layer.SendAsync(message.ContentType, message.Bytes, endsFlight: index == output.MessagesToSend.Count - 1, cancellationToken).ConfigureAwait(false);
             if (message.ContentType == TlsContentType.ChangeCipherSpec)
             {
                 layer.SwitchWriteState(Tls12RecordWriteState.Create(handshake.RecordProtection!, handshake.KeyBlock!.ClientWrite, random, settings.InsertEmptyFragment));

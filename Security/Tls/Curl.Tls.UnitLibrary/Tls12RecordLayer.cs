@@ -85,14 +85,25 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     /// <summary>Gets a value indicating whether the last <see cref="ReceiveAsync" /> ended with the transport closed inside a record.</summary>
     public bool EndedInsideRecord { get; private set; }
 
-    /// <summary>Protects and sends <paramref name="content" /> as records of <paramref name="contentType" />.</summary>
-    public async Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    /// <summary>Protects and sends <paramref name="content" /> as records of <paramref name="contentType" />, and flushes the transport.</summary>
+    public Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>
+        SendAsync(contentType, content, endsFlight: true, cancellationToken);
+
+    /// <summary>
+    /// Protects and writes <paramref name="content" /> as records of <paramref name="contentType" />, and flushes the
+    /// transport once <paramref name="endsFlight" />, so a transport that holds writes until then sends a handshake flight
+    /// in one piece, as OpenSSL does (BL-7274).
+    /// </summary>
+    public async Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, bool endsFlight, CancellationToken cancellationToken)
     {
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await transport.WriteAsync(writer.Protect(contentType, content.Span), cancellationToken).ConfigureAwait(false);
-            await transport.FlushAsync(cancellationToken).ConfigureAwait(false);
+            if (endsFlight)
+            {
+                await transport.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -117,9 +128,6 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
             // The alert is best effort: the connection is failing or closing either way.
         }
     }
-
-    /// <summary>Flushes the transport.</summary>
-    public Task FlushAsync(CancellationToken cancellationToken) => transport.FlushAsync(cancellationToken);
 
     /// <summary>Zeroes the keys; the transport stays open for its owner.</summary>
     public void Dispose()
