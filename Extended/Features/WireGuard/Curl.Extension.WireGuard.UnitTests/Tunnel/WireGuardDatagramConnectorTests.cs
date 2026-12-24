@@ -37,12 +37,12 @@ public sealed class WireGuardDatagramConnectorTests
         Assert.AreEqual(IPAddress.Parse("10.0.0.2"), packet.Source);
         Assert.AreEqual(new IPEndPoint(IPAddress.Parse("10.0.0.1"), 443), channel.ServerEndPoint);
         Assert.AreEqual(local, channel.LocalEndPoint);
-        Assert.IsGreaterThanOrEqualTo(UserSpaceTcpClient.FirstEphemeralPort, (int)datagram.SourcePort);
+        Assert.IsGreaterThanOrEqualTo(WireGuardSharedTunnel.FirstEphemeralPort, (int)datagram.SourcePort);
         Assert.AreEqual((ushort)443, datagram.DestinationPort);
         CollectionAssert.AreEqual("hi"u8.ToArray(), datagram.Payload);
         Assert.AreEqual("ok", System.Text.Encoding.ASCII.GetString(buffer, 0, received.Length));
         Assert.AreEqual(channel.ServerEndPoint, received.RemoteEndPoint);
-        Assert.IsTrue(peer.IsDisposed);
+        Assert.IsFalse(peer.IsDisposed, "the tunnel stays open for the run's next connection");
     }
 
     [TestMethod]
@@ -147,9 +147,8 @@ public sealed class WireGuardDatagramConnectorTests
 
     private static WireGuardDatagramConnector Connector(IWireGuardUdpOpener opener, WireGuardConfiguration configuration)
     {
-        ManualTimeProvider time = new();
-        RandomNumberGenerator random = RandomNumberGenerator.Create();
-        return new(configuration, opener, time, random, new WireGuardConnector(configuration, opener, time, random));
+        WireGuardSharedTunnels tunnels = new(opener, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        return new(configuration, tunnels, new WireGuardConnector(configuration, tunnels));
     }
 
     /// <summary>A UDP socket to the peer whose every receive fails with one exception.</summary>

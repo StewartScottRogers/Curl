@@ -10,6 +10,7 @@ using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.WireGuard.Configuration;
 using Curl.Extension.WireGuard.IpStack;
 using Curl.Extension.WireGuard.IpStack.Udp;
+using Curl.Extension.WireGuard.Tunnel;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
 
@@ -30,7 +31,7 @@ public sealed class WireGuardHttp3EndToEndTests
         TunnelTestPeer peer = new();
         using X509Certificate2 certificate = CreateRsaCertificate();
         IDatagramConnector http3Server = UpstreamHttp3ServerFactory.Create(new RespondingBackendConnector(), Http3ServerTlsSettings.FromRsaCertificate(certificate, []));
-        using RandomNumberGenerator random = RandomNumberGenerator.Create();
+        WireGuardSharedTunnels tunnels = new(peer, TimeProvider.System, RandomNumberGenerator.Create());
         using CancellationTokenSource relayStop = new();
         Task<int> relaying = RelayThroughThePeerAsync(peer, http3Server, relayStop.Token);
         MemoryStream standardOutput = new();
@@ -45,8 +46,8 @@ public sealed class WireGuardHttp3EndToEndTests
                 new RefusingDatagramConnector(),
                 parsesAsWindowsBuild: false,
                 parsesAsQuicBuild: true,
-                extensionConnectionHookActivators: [values => WireGuardExtension.Activate(values, _ => TunnelTestPeer.ConfigurationText(), peer, TimeProvider.System, random)],
-                extensionResolverHookActivators: [values => WireGuardExtension.ActivateResolver(values, _ => TunnelTestPeer.ConfigurationText(), peer, TimeProvider.System, random)])
+                extensionConnectionHookActivators: [values => WireGuardExtension.Activate(values, _ => TunnelTestPeer.ConfigurationText(), tunnels)],
+                extensionResolverHookActivators: [values => WireGuardExtension.ActivateResolver(values, _ => TunnelTestPeer.ConfigurationText(), tunnels)])
             // The tunnel handshake runs inside curl's QUIC handshake (the channel opens on the first send), whose
             // default limit is 10 s of the real clock; a loaded runner can stall longer, so the test sets its own.
             .RunAsync(["-s", "-S", "--wireguard", "wg0.conf", "--http3-only", "--connect-timeout", "600", "-k", "https://10.0.0.1/"]);
