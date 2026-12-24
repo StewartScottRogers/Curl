@@ -131,10 +131,22 @@ internal sealed class HttpTransferDeadline : IDisposable
     /// Cancels this connect alone, when a racing connect has won (ADR-0144 section 4); the
     /// connect then ends as the exit 28 failure, which the race discards, and no line is reported.
     /// </param>
+    /// <param name="firstAttempt">
+    /// The attempt of a race this one follows, whose connect timeout it shares, or <see langword="null" /> when it
+    /// comes first (ADR-1852).
+    /// </param>
     /// <returns>The connector's result, or the exit 28 failure.</returns>
     /// <exception cref="OperationCanceledException">The transfer was cancelled.</exception>
-    internal ValueTask<ConnectResult> ConnectAsync(IConnector connector, ConnectTarget target, CancellationToken abandoned = default) =>
-        WithinConnectTimeoutAsync(token => connector.ConnectAsync(target, token), target.Events, abandoned);
+    internal ValueTask<ConnectResult> ConnectAsync(IConnector connector, ConnectTarget target, CancellationToken abandoned = default, FirstRaceAttempt? firstAttempt = null) =>
+        WithinConnectTimeoutAsync(token => connector.ConnectAsync(target, token), target.Events, abandoned, firstAttempt);
+
+    /// <summary>The attempt of an <c>--http3</c> race that started first.</summary>
+    /// <param name="Connect">The attempt.</param>
+    /// <param name="Started">When it started, a timestamp of the transfer's clock.</param>
+    internal sealed record FirstRaceAttempt(Task Connect, long Started);
+
+    /// <summary>Gives the transfer's clock's timestamp now, for a <see cref="FirstRaceAttempt" />.</summary>
+    internal long Timestamp => timeProvider.GetTimestamp();
 
     /// <summary>
     /// Connects over QUIC through <paramref name="connector" />
@@ -149,26 +161,32 @@ internal sealed class HttpTransferDeadline : IDisposable
     /// connect then ends as the exit 28 failure, which the race discards.
     /// </param>
     /// <param name="openSession">Builds the session over a new QUIC connection.</param>
+    /// <param name="firstAttempt">As for <see cref="ConnectAsync" />.</param>
     /// <returns>The connector's result, or the exit 28 failure.</returns>
     /// <exception cref="OperationCanceledException">The transfer was cancelled.</exception>
     internal ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(
         IConnector connector,
         ConnectTarget target,
         Func<IMultiplexedConnection, IConnection> openSession,
-        CancellationToken abandoned = default) =>
+        CancellationToken abandoned = default,
+        FirstRaceAttempt? firstAttempt = null) =>
         WithinConnectTimeoutAsync(
             token => connector.ConnectMultiplexedSessionAsync(target, openSession, token),
             target.Events,
-            abandoned);
+            abandoned,
+            firstAttempt);
 
     private async ValueTask<ConnectResult> WithinConnectTimeoutAsync(
         Func<CancellationToken, ValueTask<ConnectResult>> connectAsync,
         ITransferEvents events,
-        CancellationToken abandoned)
+        CancellationToken abandoned,
+        FirstRaceAttempt? firstAttempt)
     {
-        using CancellationTokenSource connectElapsed = new(connectTimeout, timeProvider);
+        using CancellationTokenSource connectElapsed = firstAttempt is null ? new(connectTimeout, timeProvider) : new();
+        using CancellationTokenSource connectEnded = new();
         using CancellationTokenSource connect = CancellationTokenSource.CreateLinkedTokenSource(Token, connectElapsed.Token, abandoned);
         Task<ConnectResult> connecting = connectAsync(connect.Token).AsTask();
+        Task limitWait = firstAttempt is null ? Task.CompletedTask : CancelAtTheRacesLimitAsync(connectElapsed, firstAttempt, connectEnded.Token);
         try
         {
             // WaitAsync ends the wait at the limit even when the connector does not honour its token (BL-5660).
@@ -178,12 +196,38 @@ internal sealed class HttpTransferDeadline : IDisposable
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(Token, connectElapsed.Token);
             return await connecting.WaitAsync(limit.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (EndedByLimit)
+        catch (OperationCanceledException)
         {
+            // Told here, since leaving disposes its token, after which the cancellation that ended the wait may never reach it.
+            await connect.CancelAsync().ConfigureAwait(false);
             _ = DisposeLateConnectionAsync(connecting);
+            if (!EndedByLimit)
+            {
+                throw;
+            }
+
             (ConnectResult? timedOutByConnector, ConnectTimings? timings, IDictionary? carried) =
                 await WhatTheEndedConnectLeftAsync(connecting).ConfigureAwait(false);
             return timedOutByConnector ?? TimedOut(timings, carried, events, abandoned.IsCancellationRequested, connectElapsed.IsCancellationRequested);
+        }
+        finally
+        {
+            await connectEnded.CancelAsync().ConfigureAwait(false);
+            await limitWait.ConfigureAwait(false);
+        }
+    }
+
+    // --connect-timeout bounds a whole race, as curl's does (measured with 8.24.0: both attempts end 1005 ms into a
+    // --connect-timeout 1), so the second attempt gets what the first left. It is ended after the first, whose lines
+    // curl writes first and whose message is the error.
+    private async Task CancelAtTheRacesLimitAsync(CancellationTokenSource connectElapsed, FirstRaceAttempt firstAttempt, CancellationToken connectEnded)
+    {
+        TimeSpan left = connectTimeout - timeProvider.GetElapsedTime(firstAttempt.Started);
+        await Task.Delay(left > TimeSpan.Zero ? left : TimeSpan.Zero, timeProvider, connectEnded).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await firstAttempt.Connect.WaitAsync(connectEnded).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!connectEnded.IsCancellationRequested)
+        {
+            await connectElapsed.CancelAsync().ConfigureAwait(false);
         }
     }
 

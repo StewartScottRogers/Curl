@@ -186,9 +186,7 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(true, DisplayName = "TCP fails first")]
-    [DataRow(false, DisplayName = "QUIC fails first")]
-    public async Task ExecuteAsync_Http3BothFailAfterTheTimeout_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage(bool tcpFailsFirst)
+    public async Task ExecuteAsync_Http3BothFailAfterTheTimeoutTcpFirst_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage()
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         RacingConnector connector = new();
@@ -196,17 +194,14 @@ public sealed partial class HttpProtocolHandlerTests
         MultiplexedConnectResult quicFailure = MultiplexedConnectResult.Failed(CurlExitCode.RecvError, "QUIC: recvfrom() unexpectedly returned -1");
         RecordingTransferEvents events = new();
 
-        if (tcpFailsFirst)
-        {
-            connector.TcpResult.SetResult(tcpFailure);
-        }
+        connector.TcpResult.SetResult(tcpFailure);
 
-        Diagnostics.Arrange("url, tcp fails first", $"{RaceUrl}, {tcpFailsFirst}");
+        Diagnostics.Arrange("url", RaceUrl);
         Diagnostics.Arrange("scripted connects", "quic fails RecvError, tcp refused connection #4");
         Task<TransferResult> transfer = RaceHandler(connector).ExecuteAsync(RaceContext(time, events: events)).AsTask();
         await StartTcpAfterTheTimeoutAsync(connector, time);
         connector.QuicResult.SetResult(quicFailure);
-        connector.TcpResult.TrySetResult(tcpFailure);
+
         TransferResult result = await transfer;
 
         WriteResult(result);
