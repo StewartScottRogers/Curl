@@ -126,6 +126,20 @@ public sealed record Tls13ClientSettings
     public bool DefersCertificateStatusRejection { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether an OCSP response stapled to a certificate though <c>status_request</c> was not offered is
+    /// passed over unread, as LibreSSL does (measured with curl 8.24.0 over QUIC, ADR-1868), instead of ending the handshake with
+    /// <c>unsupported_extension</c>.
+    /// </summary>
+    public bool IgnoresUnrequestedOcspResponse { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a response stapled to the leaf that is not an <c>OCSPResponse</c> ends the handshake, as in
+    /// OpenSSL 4 (measured with curl 8.24.0 over QUIC, ADR-1868). What the response says, and the <c>BasicOCSPResponse</c> in it,
+    /// is not judged here.
+    /// </summary>
+    public bool RefusesUndecodableOcspResponse { get; init; }
+
+    /// <summary>
     /// Gets the certificate compression algorithms offered in <c>compress_certificate</c>
     /// (RFC 8879), in preference order, each one <see cref="CertificateCompressionAlgorithm.CanDecompress" />
     /// accepts; none sends no extension and refuses a CompressedCertificate. With any,

@@ -643,6 +643,8 @@ timeout line alone (ADR-1851). With `--cacert` or `-k` the certificate is judged
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
 under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
 `StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795).
+The OpenSSL build refuses, inside the handshake and with exit 60, a response that cannot be decoded and one that was not asked for; the
+Windows build passes over the latter (ADR-1868).
 On the Windows build `--capath` without `--cacert` or `--ca-native` is all a QUIC connect trusts
 (`ServerCertificateVerification.TrustsCaCertificateDirectoryAlone`), and on every build an unusable `--cacert` (exit 77) or
 `--crlfile` (exit 82) fails that address like a refused handshake and the next is tried (ADR-1796). The Windows build has no default hashed

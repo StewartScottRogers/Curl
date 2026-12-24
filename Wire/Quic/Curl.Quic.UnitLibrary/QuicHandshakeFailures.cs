@@ -53,13 +53,14 @@ internal static class QuicHandshakeFailures
     /// <summary>
     /// Maps a TLS failure the client detected: the verifier rejecting the certificate is the exit code and message it gave as an
     /// (exit code, message) pair (90 for a <c>--pinnedpubkey</c> mismatch, EXT-212), else exit 60 with its reason; a client
-    /// certificate chain the client refuses to send is exit 60 with no reason (curl 8.24.0, ADR-1735); any other failure is exit 35.
+    /// certificate chain the client refuses to send is exit 60 with no reason (curl 8.24.0, ADR-1735), as is a stapled OCSP response
+    /// it refuses to read (ADR-1868); any other failure is exit 35.
     /// </summary>
     public static QuicHandshakeFailure FromTls(TlsHandshakeFailure failure) => failure.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
         ? new QuicHandshakeFailure(rejected.Item1, rejected.Item2, failure)
         : failure.IsCertificateRejection
         ? new QuicHandshakeFailure(CurlExitCode.PeerFailedVerification, $"{failure.CertificateRejection}", failure)
-        : failure.ClientCertificateChainRefused
+        : failure.ClientCertificateChainRefused || failure.StapledResponseRefused
         ? new QuicHandshakeFailure(CurlExitCode.PeerFailedVerification, string.Empty, failure) { EndsWithFailedToConnect = true }
         : new QuicHandshakeFailure(CurlExitCode.SslConnectError, $"The QUIC TLS handshake failed with alert {failure.Alert}.", failure);
 

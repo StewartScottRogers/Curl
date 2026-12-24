@@ -65,6 +65,35 @@ internal sealed record OcspBasicResponse(
         return ReadBasic(basic);
     }
 
+    /// <summary>
+    /// Whether the bytes begin with an <c>OCSPResponse</c>, as OpenSSL's <c>d2i_OCSP_RESPONSE</c> reads one: what follows it and what
+    /// its <c>response</c> holds do not matter (measured with curl 8.24.0, ADR-1868).
+    /// </summary>
+    /// <param name="bytes">The bytes a server stapled.</param>
+    /// <returns><see langword="true" /> when they begin with an <c>OCSPResponse</c>.</returns>
+    public static bool IsOcspResponse(byte[] bytes)
+    {
+        try
+        {
+            AsnReader response = new AsnReader(bytes, AsnEncodingRules.BER).ReadSequence();
+            ReadEnumerated(response);
+            if (response.HasData)
+            {
+                AsnReader responseBytes = response.ReadSequence(ResponseBytesTag).ReadSequence();
+                responseBytes.ReadObjectIdentifier();
+                responseBytes.ReadOctetString();
+                responseBytes.ThrowIfNotEmpty();
+            }
+
+            response.ThrowIfNotEmpty();
+            return true;
+        }
+        catch (AsnContentException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Reads an <c>ENUMERATED</c> value, clamped to <see cref="int" />.</summary>
     /// <param name="reader">The reader positioned at the value.</param>
     /// <returns>The value.</returns>
