@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Transports.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7289 — Keep and offer the HTTPS proxy's TLS session within a run
 
@@ -41,3 +41,4 @@ Read in BL-7247, not measured: curl 8.24.0's session cache also holds sessions o
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: eea522a7 e204ad0c 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51611720614 passed
