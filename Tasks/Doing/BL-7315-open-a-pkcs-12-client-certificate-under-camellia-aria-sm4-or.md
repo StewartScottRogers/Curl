@@ -40,3 +40,4 @@ The LibreSSL curl on Windows refuses ARIA with exit 58, `unsupported cipher`, so
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: c5506dfc 98d25ec5 c271975f.
