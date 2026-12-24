@@ -39,3 +39,4 @@ BER inside the signed `tbsResponseData` was not measured. The signature must go 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: c28bd614 92583c69 c271975f.
