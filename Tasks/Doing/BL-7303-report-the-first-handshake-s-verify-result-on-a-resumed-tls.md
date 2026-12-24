@@ -35,3 +35,4 @@ resumes in both. OpenSSL keeps the code in `SSL_SESSION` (`verify_result [5]`), 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 3fd442aa eacae8ba 47f88e4b c271975f.
