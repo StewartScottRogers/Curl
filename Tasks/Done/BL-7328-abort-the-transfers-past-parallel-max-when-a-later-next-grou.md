@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.RefusedNextGroup.cs, Hosts/Curl/Curl.Console.UnitTests/NextGroupMethodConflictTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.UrlGlobbing.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerParallelTests.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7328 — Abort the transfers past --parallel-max when a later --next group mixes -d with -I under -Z
 
@@ -37,3 +37,4 @@ Only the two-URL, `--parallel-max 1` case was measured. Code: `CurlCommandRunner
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: b7c33d0b 39a9cb7f.
+- 2026-12-24: Doing -> Done. CI run 51637626995 passed
