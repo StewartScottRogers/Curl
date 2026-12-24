@@ -1,5 +1,5 @@
 ---
-id: BL-7287
+id: BL-7291
 title: Resume a TLS 1.2 session a transfer received earlier in the same run
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7287 — Resume a TLS 1.2 session a transfer received earlier in the same run
+# BL-7291 — Resume a TLS 1.2 session a transfer received earlier in the same run
 
 ## Goal
 

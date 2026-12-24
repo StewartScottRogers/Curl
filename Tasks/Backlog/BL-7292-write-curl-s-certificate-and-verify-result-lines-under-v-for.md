@@ -1,5 +1,5 @@
 ---
-id: BL-7288
+id: BL-7292
 title: Write curl's certificate and verify-result lines under -v for a resumed TLS session
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7288 — Write curl's certificate and verify-result lines under -v for a resumed TLS session
+# BL-7292 — Write curl's certificate and verify-result lines under -v for a resumed TLS session
 
 ## Goal
 
