@@ -40,7 +40,7 @@ Windows stores and the file or directory given. Curl uses only one of them.
 - Results: Networking 6,694 passed (38 skipped), Networking.IntegrationTests 19 (2 skipped), Output 991, Abstractions 2,162, Engine 3,695, Console 3,964,
   Conformance 4,712; format clean; every member changed inside the gates. The Networking gate run from Networking's tests alone lists 8 members, none changed here.
 - Not verified: whether curl checks revocation for a certificate only the Windows stores trust; the stricter check stays. The whole solution was not built.
-- Follow-ups: BL-7269 (`CURL_CA_BUNDLE`), BL-7270 (`--crlfile` with the Windows stores alone).
+- Follow-ups: BL-7276 (`CURL_CA_BUNDLE`), BL-7270 (`--crlfile` with the Windows stores alone).
 
 ## Log
 

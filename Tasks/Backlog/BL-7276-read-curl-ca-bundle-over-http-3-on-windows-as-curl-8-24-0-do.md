@@ -1,5 +1,5 @@
 ---
-id: BL-7269
+id: BL-7276
 title: Read CURL_CA_BUNDLE over HTTP/3 on Windows as curl 8.24.0 does
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-23
 completed:
 ---
-# BL-7269 — Read CURL_CA_BUNDLE over HTTP/3 on Windows as curl 8.24.0 does
+# BL-7276 — Read CURL_CA_BUNDLE over HTTP/3 on Windows as curl 8.24.0 does
 
 ## Goal
 
