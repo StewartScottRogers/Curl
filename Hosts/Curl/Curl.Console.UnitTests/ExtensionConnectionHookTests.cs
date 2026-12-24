@@ -77,6 +77,60 @@ public sealed class ExtensionConnectionHookTests
     }
 
     [TestMethod]
+    [DataRow("-sS")]
+    [DataRow("-sSZ")]
+    public async Task RunAsync_RefusedExtensionOptionValue_ExitsTwoWithTheSameLines(string switches)
+    {
+        int exitCode = await RunRefusingPipeValueAsync(switches, "--test-pipe", "bad", "http://127.0.0.1:20602/", "http://127.0.0.1:20602/");
+
+        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual(
+            "curl: --test-pipe needs a pipe name, not 'bad'\n"
+                + "curl: try 'curl --help' or 'curl --manual' for more information\n",
+            StandardErrorText.ReplaceLineEndings("\n"));
+        Assert.AreEqual(0, standardOutput.Length);
+        Assert.IsEmpty(curlServer.Written);
+        Assert.IsEmpty(hookServer.Written);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ParallelWithTwoConnectionHookOptions_ExitsTwo()
+    {
+        int exitCode = await RunAsync("-sSZ", "--test-pipe", "p1", "--test-tunnel", "http://127.0.0.1:20602/", "http://127.0.0.1:20602/");
+
+        Assert.AreEqual(2, exitCode);
+        Assert.Contains("--test-pipe and --test-tunnel", StandardErrorText);
+        Assert.IsEmpty(curlServer.Written);
+        Assert.IsEmpty(hookServer.Written);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ParallelWithALaterGroupRefused_PerformsTheGroupBeforeItAndExitsTwo()
+    {
+        int exitCode = await RunRefusingPipeValueAsync("-sSZ", "http://127.0.0.1:20602/", "--next", "-sS", "--test-pipe", "bad", "http://127.0.0.1:20602/");
+
+        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual("curl", Encoding.UTF8.GetString(standardOutput.ToArray()));
+        Assert.Contains("--test-pipe needs a pipe name", StandardErrorText);
+    }
+
+    private Task<int> RunRefusingPipeValueAsync(params string[] arguments) =>
+        CurlComposition.CreateRunner(
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                curlServer,
+                curlDatagrams,
+                extensionOptions: [PipeOption],
+                extensionConnectionHookActivators:
+                [
+                    values => values.ValueOf(PipeOption) is { } pipe
+                        ? throw new ArgumentException($"--test-pipe needs a pipe name, not '{pipe}'", nameof(values))
+                        : null,
+                ])
+            .RunAsync(arguments);
+
+    [TestMethod]
     public void ExtensionConnectionHooksOf_CurlSocketOptionWithoutHook_ActivatesNoHook()
     {
         CommandLineOptions options = CommandLineParser.Parse(["--unix-socket", "/tmp/curl.sock", "http://127.0.0.1/"]).Options!;

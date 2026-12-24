@@ -24,11 +24,15 @@ Only read, not proven: `CurlCommandRunner.TransferAllAsync` returns `FailedInit`
 
 ## Acceptance criteria
 
-- [ ] A `-Z` run with a refused extension option value ends with exit 2 and the same error lines as without `-Z`, pinned by a unit test in `Curl.Console.UnitTests`.
-- [ ] A `-Z` run with two extension options that claim one connection ends with exit 2, pinned by a unit test.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A `-Z` run with a refused extension option value ends with exit 2 and the same error lines as without `-Z`, pinned by a unit test in `Curl.Console.UnitTests`.
+- [x] A `-Z` run with two extension options that claim one connection ends with exit 2, pinned by a unit test.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause: the refused group starts no transfer, so the -Z run's exit code never heard of it. Fixed by recording it as the run's setup failure; earlier groups' transfers still run (ADR-1929).
+- Tests: ExtensionConnectionHookTests. Curl.Console.UnitTests 4008 passed, Conformance 4713, Conformance.Extended 1751, Extension.Composition 99; Curl.Console 100/100, 0 failing members.
+- Commit: the fix(console) BL-7320 commit. A malformed glob under -Z was already recorded and is unchanged.
 
 ## Log
 
