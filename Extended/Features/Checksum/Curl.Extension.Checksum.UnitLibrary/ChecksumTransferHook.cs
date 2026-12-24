@@ -6,7 +6,8 @@ namespace Curl.Extension.Checksum;
 /// <summary>
 /// The hook <c>--checksum</c> gives (ADR-1096): it hashes the response body on its way to curl's output and, when
 /// the transfer otherwise succeeded, fails it with exit 61 (<see cref="CurlExitCode.BadContentEncoding" />) unless
-/// the digest is the one expected. A resumed download (<c>-C</c> past offset 0) is refused with exit 2 before it starts,
+/// the digest is the one expected. An HTTP error response is not the download, so another digest fails it with exit 22
+/// (<see cref="CurlExitCode.HttpReturnedError" />) instead, which <c>--retry</c> retries for a transient status (ADR-1833). A resumed download (<c>-C</c> past offset 0) is refused with exit 2 before it starts,
 /// because the hook sees only the received bytes, not the file prefix the digest also covers (ADR-1344). The body
 /// is written as it arrives, as curl leaves a failed transfer's output.
 /// </summary>
@@ -29,8 +30,13 @@ internal sealed class ChecksumTransferHook(ExpectedChecksum expected) : ITransfe
         var digest = hash.GetHashAndReset();
         return !result.IsSuccess || IsFollowedRedirect(context, result) || CryptographicOperations.FixedTimeEquals(digest, Expected.Digest)
             ? result
-            : result with { ExitCode = CurlExitCode.BadContentEncoding, ErrorMessage = $"checksum mismatch: expected {Expected.Format(Expected.Digest)}, got {Expected.Format(digest)}" };
+            : MismatchOf(result, digest);
     }
+
+    private TransferResult MismatchOf(TransferResult result, byte[] digest) =>
+        result.Report is { ResponseCode: >= 400 } report
+            ? result with { ExitCode = CurlExitCode.HttpReturnedError, ErrorMessage = $"The requested URL returned error: {report.ResponseCode} (--checksum verifies no error response)" }
+            : result with { ExitCode = CurlExitCode.BadContentEncoding, ErrorMessage = $"checksum mismatch: expected {Expected.Format(Expected.Digest)}, got {Expected.Format(digest)}" };
 
     // With -L the redirect follower calls the hook once per hop; only the last response's body is the output (BL-5122).
     private static bool IsFollowedRedirect(ITransferContext context, TransferResult result) =>

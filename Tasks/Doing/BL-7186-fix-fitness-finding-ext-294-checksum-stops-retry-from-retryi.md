@@ -43,7 +43,8 @@ The finding, verbatim:
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
-
+- Stopped for a reboot, 2026-12-23: fix, test, ADR-1833 and README row are written but UNBUILT and UNTESTED, saved on the lane-work branch, not on work/dark-factory. Next: build and test `Curl.Extension.Checksum.UnitTests`, Composition and Extended conformance, run Measure-CodeQuality and format on the Checksum library, reproduce on linux-x64 (`handoff/e2e.sh <curl> 7186`), tick, commit, push.
+
 ## Log
 
 - 2026-12-23: Created.

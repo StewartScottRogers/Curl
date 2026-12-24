@@ -6,7 +6,8 @@ namespace Curl.Extension.Checksum;
 
 /// <summary>
 /// The <c>--checksum &lt;alg&gt;:&lt;hex&gt;</c> extension (ADR-1096): hashes the response body as it is written
-/// with a FIPS 180-4 secure hash and fails the transfer with exit 61 when the digest differs from the one given.
+/// with a FIPS 180-4 secure hash and fails the transfer with exit 61 when the digest differs from the one given,
+/// or with exit 22 when the body is that of an HTTP error response (ADR-1833).
 /// <c>Curl.Extension.Composition</c> registers its option, description and transfer hook.
 /// </summary>
 public static class ChecksumExtension
@@ -15,7 +16,7 @@ public static class ChecksumExtension
     public static ExtensionOption Option { get; } = new(
         "checksum",
         ExtensionOptionArgument.Value,
-        "Fail with exit 61 unless the body's <alg>:<hex> digest matches (sha1, sha224, sha256, sha384, sha512, sha512-224, sha512-256)");
+        "Fail with exit 61 (22 for an HTTP error status) unless the body's <alg>:<hex> digest matches (sha1, sha224, sha256, sha384, sha512, sha512-224, sha512-256)");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(

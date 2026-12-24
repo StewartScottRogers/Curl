@@ -57,7 +57,8 @@ The finding, verbatim:
 - Not measured: Windows end to end (this session was not permitted to run the built Windows binary; the unit tests ran there), so the first criterion stays unticked.
 - Tests: HttpCache 247, Engine 3639, Extended conformance 1751, Composition 90, Console 3927, Networking 6597, all passed. Gates: 0 failing members in HttpCache, Protocol.Abstractions and Engine.
 - `touches` was wider than filed: also `HttpRequestOptions`, `HttpRequestOptionsMapping` and `CookieEngine`.
-
+- 2026-12-23, lane 6: the coordinator relayed Stewart's approval to run the built Windows curl.exe against loopback servers. Not run yet (reboot). Next: `dotnet build handoff/web.cs -o <temp dir>`, run `web <port> <log> h1 <user file>` (user file holds ALICE, then BOB) and do the three steps with a Windows build of the current tip.
+
 ## Log
 
 - 2026-12-23: Created.
