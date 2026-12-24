@@ -1,6 +1,6 @@
 # ADR-1772 — `--sigstore-key` names the managed key that must have signed a bundle
 
-- **Status:** Accepted (changes ADR-1101, ADR-1759)
+- **Status:** Accepted (changes ADR-1101, ADR-1759); ADR-1924 adds RSA-PSS and Ed25519ph signatures
 - **Date:** 2026-12-22
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-7122.
@@ -27,6 +27,6 @@ the user. `--sigstore-bundle` refused such a bundle as unreadable.
 - A bundle holds exactly one of a certificate, a certificate chain and a key hint, as the format's `oneof` says; one with two
   is unreadable (exit 26).
 
-## Still left out
+## Added later
 
-- RSA-PSS and Ed25519ph signatures, which the algorithm registry also lists, fail as signatures that do not verify (BL-7134).
+- RSA-PSS and Ed25519ph signatures, which the algorithm registry also lists (BL-7134, ADR-1924).

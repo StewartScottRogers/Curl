@@ -6,7 +6,7 @@ namespace Curl.Cryptography;
 /// Ed25519 signatures (RFC 8032 section 5.1): a private key is a 32-byte seed, a public
 /// key is a 32-byte encoded point, and a signature is 64 bytes, R followed by S. Signing
 /// is deterministic, so it needs no randomness; SHA-512 comes from the base class
-/// library.
+/// library. Ed25519ph, which signs a message's SHA-512 hash, is only verified.
 /// </summary>
 /// <remarks>
 /// Key derivation and signing are constant-time in the private key and the secret nonce:
@@ -29,6 +29,9 @@ public static class Ed25519
     public const int SignatureSize = 64;
 
     private const int HashSize = 64;
+
+    // RFC 8032 section 2: dom2(F, C), here with F = 1 (Ed25519ph) and an empty context C.
+    private static readonly byte[] PrehashDomain = [.. "SigEd25519 no Ed25519 collisions"u8, 1, 0];
 
     /// <summary>
     /// Fills <paramref name="privateKey" /> with <see cref="PrivateKeySize" /> bytes from
@@ -108,6 +111,24 @@ public static class Ed25519
     {
         RequireSize(publicKey.Length, PublicKeySize, nameof(publicKey));
         RequireSize(signature.Length, SignatureSize, nameof(signature));
+        return VerifyInDomain([], publicKey, message, signature);
+    }
+
+    /// <summary>
+    /// Verifies <paramref name="signature" /> as an Ed25519ph signature with no context over
+    /// <paramref name="message" />, whose SHA-512 hash it signs (RFC 8032 section 5.1).
+    /// </summary>
+    /// <returns><c>true</c> when the signature is valid; an Ed25519 signature over the same bytes is not.</returns>
+    /// <exception cref="ArgumentException">A span has the wrong length.</exception>
+    public static bool VerifyPrehashed(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
+    {
+        RequireSize(publicKey.Length, PublicKeySize, nameof(publicKey));
+        RequireSize(signature.Length, SignatureSize, nameof(signature));
+        return VerifyInDomain(PrehashDomain, publicKey, SHA512.HashData(message), signature);
+    }
+
+    private static bool VerifyInDomain(ReadOnlySpan<byte> domain, ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
+    {
         ReadOnlySpan<byte> encodedR = signature[..Edwards25519.EncodedLength];
         ReadOnlySpan<byte> s = signature[Edwards25519.EncodedLength..];
         Span<long> negatedKey = stackalloc long[Edwards25519.PointLength];
@@ -118,7 +139,7 @@ public static class Ed25519
 
         Span<byte> hash = stackalloc byte[HashSize];
         Span<byte> challenge = stackalloc byte[Scalar25519.EncodedLength];
-        HashToScalar(challenge, hash, encodedR, publicKey, message);
+        HashToScalar(challenge, hash, [.. domain, .. encodedR], publicKey, message);
         Edwards25519.Negate(negatedKey);
         Span<long> sum = stackalloc long[Edwards25519.PointLength];
         Span<long> product = stackalloc long[Edwards25519.PointLength];
