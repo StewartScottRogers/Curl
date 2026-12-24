@@ -165,7 +165,7 @@ public sealed class DnsQuicTransportTests
 
     private static TransferContext ContextOf() => new() { Url = CurlUrl.Parse("dns://dns.example/example.com"), Output = new MemoryStream(), TimeProvider = TimeProvider.System };
 
-    private static QuicTestServer DoqServer() => new()
+    internal static QuicTestServer DoqServer() => new()
     {
         ApplicationProtocol = DnsQuicTransport.ApplicationProtocol,
         ConfigureTransportParameters = parameters => parameters with
@@ -177,7 +177,7 @@ public sealed class DnsQuicTransportTests
     };
 
     // Answers the query with one A record, length-prefixed, then FIN.
-    private static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
+    internal static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
 
     private static QuicFrame[] AnswerFrames(ulong streamId, byte[] bytes) => [new QuicStreamFrame(streamId, 0, bytes, IsFin: true)];
 
