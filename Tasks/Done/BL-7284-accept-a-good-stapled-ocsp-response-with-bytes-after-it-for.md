@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/OcspBasicResponse.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7284 — Accept a good stapled OCSP response with bytes after it for --cert-status
 
@@ -40,3 +40,4 @@ Measured by session lane 3 on 2026-12-23 beside BL-7144 (ADR-1868) with curl 8.2
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 5b37f76c b7576e6a c271975f.
+- 2026-12-24: Doing -> Done. CI run 51577866963 passed
