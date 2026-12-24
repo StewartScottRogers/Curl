@@ -170,6 +170,11 @@ public sealed class QuicDialer
     internal async ValueTask<MultiplexedConnectResult> DialAsync(QuicDialRequest request, CancellationToken cancellationToken)
     {
         request = WithoutDefaultConnectTimeout(request);
+        if (RemainingOfTheConnectLimit(request) <= TimeSpan.Zero)
+        {
+            return TimedOutBeforeTheFirstDial(request);
+        }
+
         var lastFailure = default(MultiplexedConnectResult);
         for (var index = 0; index < request.Addresses.Count; index++)
         {
@@ -245,10 +250,21 @@ public sealed class QuicDialer
         IDatagramChannel? tunnel,
         CancellationToken cancellationToken)
     {
-        var remaining = request.ConnectTimeout - _timeProvider.GetElapsedTime(request.Started);
+        var remaining = RemainingOfTheConnectLimit(request);
         return remaining <= TimeSpan.Zero
             ? (TimedOut(request, handshakeExpiry: null), false)
             : await AttemptAsync(request, endPoint, remaining, tunnel, cancellationToken).ConfigureAwait(false);
+    }
+
+    private TimeSpan? RemainingOfTheConnectLimit(QuicDialRequest request) =>
+        request.ConnectTimeout - _timeProvider.GetElapsedTime(request.Started);
+
+    // A limit the resolve used up: curl still names the first address, then times out; -m gives --connect-timeout's
+    // lines here (measured with curl 8.24.0, BL-7279).
+    private MultiplexedConnectResult TimedOutBeforeTheFirstDial(QuicDialRequest request)
+    {
+        request.Target.Events.ReportInfo($"  Trying {new IPEndPoint(request.Addresses[0], request.Port)}...");
+        return TimedOut(request with { IsConnectLimitMaxTime = false }, handshakeExpiry: null);
     }
 
     // curl's default 300 s connect timeout does not govern a QUIC handshake: ngtcp2's own 10 s

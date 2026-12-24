@@ -126,6 +126,8 @@ public sealed partial class TcpConnector
             LocalAddressChooser(),
             IsConnectLimitMaxTime);
 
+    private static bool IsAnsweredWithoutALookUp(string host) => IPAddress.TryParse(host, out _) || IsLocalhost(host);
+
     private async ValueTask<(QuicDialRequest? Request, MultiplexedConnectResult? Failure)> ResolveQuicDestinationAsync(
         ConnectTarget target,
         ConnectDestination destination,
@@ -133,7 +135,10 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var failureEvents = QuicResolveFailureEvents(target);
-        var ((addresses, failure), fromCache) = await ResolveNotingCacheAsync(destination.Host, destination.Port, target, failureEvents, cancellationToken).ConfigureAwait(false);
+
+        // Not cut off by a limit that has already passed, since nothing is waited for: curl's lines then name the address (BL-7279).
+        var resolveCancellation = IsAnsweredWithoutALookUp(destination.Host) ? CancellationToken.None : cancellationToken;
+        var ((addresses, failure), fromCache) = await ResolveNotingCacheAsync(destination.Host, destination.Port, target, failureEvents, resolveCancellation).ConfigureAwait(false);
         if (addresses.Count == 0)
         {
             var (exitCode, message) = ReportNotResolved(failureEvents, destination, CurlExitCode.CouldntResolveHost, failure, fromCache);
