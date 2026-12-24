@@ -35,7 +35,7 @@ Not measured: either case over TCP.
 
 ## Notes
 
-- Commit `COMMITID`. Decision and measurements: ADR-1868 (amends ADR-1795). Cause: the handshake refused any extension it had not offered, a staple included, as exit
+- Commit `2e97810a59`. Decision and measurements: ADR-1868 (amends ADR-1795). Cause: the handshake refused any extension it had not offered, a staple included, as exit
   35, and `--cert-status` judged an unreadable response only once the handshake was over.
 - curl 8.24.0 was measured on both platforms with eleven staples, each with and without `--cert-status` and `-k`, against a server on this computer built from the
   repository's in-memory QUIC server.
