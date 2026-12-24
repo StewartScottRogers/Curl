@@ -70,6 +70,7 @@ Namespace `Curl.Cryptography`. It holds:
 - `Camellia` (public, `IDisposable`): RFC 3713, keys of 16, 24 or 32 bytes - `EncryptBlock`,
   `DecryptBlock`, and the CBC mode of TLS's Camellia suites (RFC 5932), `EncryptCbc` and
   `DecryptCbc`, plus the internal F, FL and FLINV functions. Not constant-time (ADR-0145).
+- `Idea` (public, `IDisposable`): the 64-bit block cipher of X. Lai, keys of 16 bytes - `EncryptBlock` and `DecryptBlock` (ADR-1932).
 - `Sm4` (public, `IDisposable`): GB/T 32907-2016, keys of 16 bytes - `EncryptBlock` and `DecryptBlock`.
   Constant-time, on ARIA's table scan (ADR-1915).
 - `BlockCipherModes` (public, static): NIST SP 800-38A decryption - ECB, CBC, CFB with whole blocks of feedback,

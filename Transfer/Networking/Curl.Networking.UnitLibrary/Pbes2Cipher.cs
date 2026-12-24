@@ -15,6 +15,8 @@ internal static class Pbes2Cipher
 {
     private const int DesBlockLength = 8;
 
+    private const string Rc2Oid = "1.2.840.113549.3.2";
+
     private const string AesArc = "2.16.840.1.101.3.4.1.";
 
     private const string CamelliaArc = "0.3.4401.5.3.1.9.";
@@ -26,6 +28,16 @@ internal static class Pbes2Cipher
     private static readonly int[] KeyLengths = [16, 24, 32];
 
     private static readonly Dictionary<string, Cipher> Ciphers = OfDefaultProvider();
+
+    // Those OpenSSL keeps in its legacy provider and LibreSSL has. RC2's parameters give its key length.
+    private static readonly Dictionary<string, Cipher> LegacyCiphers = new()
+    {
+        ["1.3.14.3.2.7"] = new(Mode.Cbc, DesBlockLength, DesBlockLength, Family.Des),
+        [Rc2Oid] = new(Mode.Cbc, 0, DesBlockLength, Family.Rc2),
+        ["1.3.6.1.4.1.3029.1.2"] = new(Mode.Cbc, 16, Blowfish.BlockSize, Family.Blowfish),
+        ["1.2.840.113533.7.66.10"] = new(Mode.Cbc, Cast128.MaximumKeySize, Cast128.BlockSize, Family.Cast128),
+        ["1.3.6.1.4.1.188.7.1.1.2"] = new(Mode.Cbc, Idea.KeySize, Idea.BlockSize, Family.Idea),
+    };
 
     private enum Mode
     {
@@ -44,26 +56,41 @@ internal static class Pbes2Cipher
         Aria,
         Camellia,
         Sm4,
+        Des,
+        Rc2,
+        Blowfish,
+        Cast128,
+        Idea,
     }
 
-    /// <summary>Tells whether there is a cipher of the name.</summary>
+    /// <summary>Tells whether OpenSSL's default provider has a cipher of the name.</summary>
     /// <param name="oid">The object identifier.</param>
-    /// <returns>Whether <see cref="Decrypt" /> takes it.</returns>
+    /// <returns>Whether <see cref="Decrypt" /> takes it without the legacy ciphers.</returns>
     public static bool IsKnown(string oid) => Ciphers.ContainsKey(oid);
+
+    /// <summary>Tells whether LibreSSL opens a PKCS#12 file under a cipher (measured with curl 8.24.0, ADR-1932): not ARIA, CTR mode or a key wrap.</summary>
+    /// <param name="oid">The object identifier.</param>
+    /// <returns>Whether it does.</returns>
+    public static bool IsTakenByLibreSsl(string oid) =>
+        LegacyCiphers.ContainsKey(oid)
+        || (Ciphers.TryGetValue(oid, out var cipher) && cipher.Mode is not (Mode.Ctr or Mode.KeyWrapWithPadding) && !oid.StartsWith(AriaArc, StringComparison.Ordinal));
 
     /// <summary>Decrypts the content of a key or a PKCS#12 safe.</summary>
     /// <param name="encryptionScheme">A reader of what the <c>encryptionScheme</c> identifier holds: the cipher and its parameters.</param>
     /// <param name="deriveKey">Derives a key of a length in bytes from the passphrase; the key is zeroed after use.</param>
     /// <param name="ciphertext">The encrypted content.</param>
+    /// <param name="withLegacyCiphers">Whether to take DES, RC2, Blowfish, CAST5 and IDEA too, as LibreSSL does.</param>
     /// <returns>The content, without its padding.</returns>
     /// <exception cref="KeyNotFoundException">There is no such cipher.</exception>
     /// <exception cref="AsnContentException">The parameters are malformed.</exception>
     /// <exception cref="CryptographicException">The key does not decrypt the content, or the initialization vector is not a block long.</exception>
-    public static byte[] Decrypt(AsnReader encryptionScheme, Func<int, byte[]> deriveKey, byte[] ciphertext)
+    public static byte[] Decrypt(AsnReader encryptionScheme, Func<int, byte[]> deriveKey, byte[] ciphertext, bool withLegacyCiphers = false)
     {
-        var cipher = Ciphers[encryptionScheme.ReadObjectIdentifier()];
-        var initializationVector = cipher.Mode == Mode.KeyWrapWithPadding ? [] : ReadInitializationVector(encryptionScheme);
-        var key = deriveKey(cipher.KeyLength);
+        var oid = encryptionScheme.ReadObjectIdentifier();
+        var cipher = withLegacyCiphers && LegacyCiphers.TryGetValue(oid, out var legacy) ? legacy : Ciphers[oid];
+        var (keyLength, initializationVector) = oid == Rc2Oid ? ReadRc2Parameters(encryptionScheme.ReadSequence())
+            : (cipher.KeyLength, cipher.Mode == Mode.KeyWrapWithPadding ? [] : ReadInitializationVector(encryptionScheme));
+        var key = deriveKey(keyLength);
         try
         {
             return cipher.Mode == Mode.KeyWrapWithPadding
@@ -81,6 +108,18 @@ internal static class Pbes2Cipher
         var initializationVector = parameters.ReadOctetString();
         parameters.ThrowIfNotEmpty();
         return initializationVector;
+    }
+
+    // RC2-CBC-Parameter ::= SEQUENCE { rc2ParameterVersion INTEGER, iv OCTET STRING } (RFC 8018 appendix B.2.3), where the version
+    // stands for the effective key bits, which are the key's own here.
+    private static (int KeyLength, byte[] InitializationVector) ReadRc2Parameters(AsnReader parameters)
+    {
+        var version = parameters.ReadInteger();
+        var initializationVector = parameters.ReadOctetString();
+        parameters.ThrowIfNotEmpty();
+        var keyLength = version == 160 ? 5 : version == 120 ? 8 : version == 58 ? 16
+            : throw new CryptographicException("The RC2 key is not of 40, 64 or 128 bits.");
+        return (keyLength, initializationVector);
     }
 
     // RFC 5649, whose initial value is fixed, so there are no parameters. OpenSSL 3.5 writes four stray bytes there, and reads past them.
@@ -175,6 +214,15 @@ internal static class Pbes2Cipher
             case Family.Sm4:
                 Sm4 sm4 = new(key);
                 return new(sm4, sm4.EncryptBlock, sm4.DecryptBlock);
+            case Family.Blowfish:
+                Blowfish blowfish = new(key);
+                return new(blowfish, blowfish.EncryptBlock, blowfish.DecryptBlock);
+            case Family.Cast128:
+                Cast128 cast128 = new(key);
+                return new(cast128, cast128.EncryptBlock, cast128.DecryptBlock);
+            case Family.Idea:
+                Idea idea = new(key);
+                return new(idea, idea.EncryptBlock, idea.DecryptBlock);
             default:
                 return CreateOfBaseClassLibrary(family, key);
         }
@@ -182,7 +230,13 @@ internal static class Pbes2Cipher
 
     private static KeyedCipher CreateOfBaseClassLibrary(Family family, byte[] key)
     {
-        SymmetricAlgorithm algorithm = family == Family.Aes ? Aes.Create() : TripleDES.Create();
+        SymmetricAlgorithm algorithm = family switch
+        {
+            Family.Aes => Aes.Create(),
+            Family.Des => DES.Create(),
+            Family.Rc2 => RC2.Create(),
+            _ => TripleDES.Create(),
+        };
 
         // Two-key triple DES uses its first key again as the third; the base class library fails on Windows with only two.
         byte[] wholeKey = family == Family.TripleDes ? [.. key, .. key.AsSpan(0, (3 * DesBlockLength) - key.Length)] : [.. key];

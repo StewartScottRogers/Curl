@@ -15,18 +15,19 @@ internal static class Pkcs12FirstPrivateKey
     /// <summary>Reads the first private key.</summary>
     /// <param name="contents">The PKCS#12 file.</param>
     /// <param name="passphrase">The passphrase, empty for none.</param>
+    /// <param name="withLegacySchemes">Whether to decrypt the legacy schemes too, as LibreSSL does.</param>
     /// <returns>The <c>PrivateKeyInfo</c>, or <see langword="null" /> when the file holds no key.</returns>
     /// <exception cref="CryptographicException">The file is malformed, encrypted by an unsupported scheme, or not opened by the passphrase.</exception>
-    public static byte[]? Read(byte[] contents, string passphrase)
+    public static byte[]? Read(byte[] contents, string passphrase, bool withLegacySchemes = false)
     {
         try
         {
             var safes = Pkcs12Structure.ReadSafes(contents);
             while (safes.HasData)
             {
-                if (Pkcs12Structure.FirstKeyBag(ReadSafeContents(safes.ReadSequence(), passphrase)) is { } key)
+                if (Pkcs12Structure.FirstKeyBag(ReadSafeContents(safes.ReadSequence(), passphrase, withLegacySchemes)) is { } key)
                 {
-                    return key.BagType == Pkcs12Structure.KeyBagOid ? key.Value : EncryptedPrivateKeyInfoDecryption.Decrypt(key.Value, passphrase);
+                    return key.BagType == Pkcs12Structure.KeyBagOid ? key.Value : EncryptedPrivateKeyInfoDecryption.Decrypt(key.Value, passphrase, withLegacySchemes);
                 }
             }
 
@@ -41,23 +42,24 @@ internal static class Pkcs12FirstPrivateKey
     /// <summary>Reads the octets of a safe of plain data, or of encrypted data once decrypted.</summary>
     /// <param name="contentInfo">A reader of what the safe's <c>ContentInfo</c> holds.</param>
     /// <param name="passphrase">The passphrase, empty for none.</param>
+    /// <param name="withLegacySchemes">Whether to decrypt the legacy schemes too, as LibreSSL does.</param>
     /// <returns>The safe's <c>SafeContents</c>.</returns>
     /// <exception cref="AsnContentException">The safe is malformed.</exception>
     /// <exception cref="CryptographicException">The safe is of another type, encrypted by an unsupported scheme, or not opened by the passphrase.</exception>
-    public static byte[] ReadSafeContents(AsnReader contentInfo, string passphrase)
+    public static byte[] ReadSafeContents(AsnReader contentInfo, string passphrase, bool withLegacySchemes = false)
     {
         var (contentType, content) = Pkcs12Structure.ReadTypedValue(contentInfo);
         return contentType switch
         {
             Pkcs12Structure.DataOid => content.ReadOctetString(),
-            Pkcs12Structure.EncryptedDataOid => DecryptData(content.ReadSequence(), passphrase),
+            Pkcs12Structure.EncryptedDataOid => DecryptData(content.ReadSequence(), passphrase, withLegacySchemes),
             _ => throw new CryptographicException("The PKCS#12 file holds content that is neither data nor encrypted data."),
         };
     }
 
     // EncryptedData ::= SEQUENCE { version INTEGER, SEQUENCE { contentType, contentEncryptionAlgorithm, [0] IMPLICIT OCTET STRING } },
     // whose algorithm and octets are those of an EncryptedPrivateKeyInfo.
-    private static byte[] DecryptData(AsnReader encryptedData, string passphrase)
+    private static byte[] DecryptData(AsnReader encryptedData, string passphrase, bool withLegacySchemes)
     {
         encryptedData.ReadInteger();
         var contentInfo = encryptedData.ReadSequence();
@@ -69,6 +71,6 @@ internal static class Pkcs12FirstPrivateKey
             writer.WriteOctetString(contentInfo.ReadOctetString(EncryptedContent));
         }
 
-        return EncryptedPrivateKeyInfoDecryption.Decrypt(writer.Encode(), passphrase);
+        return EncryptedPrivateKeyInfoDecryption.Decrypt(writer.Encode(), passphrase, withLegacySchemes);
     }
 }

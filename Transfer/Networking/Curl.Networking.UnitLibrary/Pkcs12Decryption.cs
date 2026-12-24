@@ -5,7 +5,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Writes a PKCS#12 file (RFC 7292) again without its encryption and MAC, for a file under a cipher the base class library's loader does
-/// not have (ADR-1915). It checks no MAC: the caller has done that. As OpenSSL's <c>PKCS12_parse</c> does, it decrypts the first private
+/// not have (ADR-1915). It checks no MAC: the caller has done that. As the <c>PKCS12_parse</c> of OpenSSL and LibreSSL does, it decrypts the first private
 /// key alone, and leaves the others out.
 /// </summary>
 internal static class Pkcs12Decryption
@@ -13,10 +13,11 @@ internal static class Pkcs12Decryption
     /// <summary>Decrypts the safes and the first private key.</summary>
     /// <param name="contents">The PKCS#12 file.</param>
     /// <param name="passphrase">The passphrase, empty for none.</param>
+    /// <param name="withLegacySchemes">Whether to decrypt the legacy schemes too, as LibreSSL does.</param>
     /// <returns>The file with every safe plain and no MAC. It holds a private key in the clear, so the caller zeroes it.</returns>
     /// <exception cref="AsnContentException">What was decrypted is no safe, or the file is malformed.</exception>
     /// <exception cref="CryptographicException">The passphrase does not decrypt it, or it names an encryption that is not supported.</exception>
-    public static byte[] WithoutEncryptionAndMac(byte[] contents, string passphrase)
+    public static byte[] WithoutEncryptionAndMac(byte[] contents, string passphrase, bool withLegacySchemes = false)
     {
         var safes = Pkcs12Structure.ReadSafes(contents);
         AsnWriter writer = new(AsnEncodingRules.BER);
@@ -25,8 +26,8 @@ internal static class Pkcs12Decryption
             var hasFoundKey = false;
             while (safes.HasData)
             {
-                var safeContents = Pkcs12FirstPrivateKey.ReadSafeContents(safes.ReadSequence(), passphrase);
-                WriteData(writer, WithoutKeyEncryption(safeContents, passphrase, ref hasFoundKey));
+                var safeContents = Pkcs12FirstPrivateKey.ReadSafeContents(safes.ReadSequence(), passphrase, withLegacySchemes);
+                WriteData(writer, WithoutKeyEncryption(safeContents, passphrase, withLegacySchemes, ref hasFoundKey));
                 CryptographicOperations.ZeroMemory(safeContents);
             }
         }
@@ -46,7 +47,7 @@ internal static class Pkcs12Decryption
     }
 
     // SafeContents ::= SEQUENCE OF SafeBag, where SafeBag ::= SEQUENCE { bagId, bagValue [0] EXPLICIT, bagAttributes SET OPTIONAL }.
-    private static byte[] WithoutKeyEncryption(byte[] safeContents, string passphrase, ref bool hasFoundKey)
+    private static byte[] WithoutKeyEncryption(byte[] safeContents, string passphrase, bool withLegacySchemes, ref bool hasFoundKey)
     {
         var bags = new AsnReader(safeContents, AsnEncodingRules.BER).ReadSequence();
         AsnWriter writer = new(AsnEncodingRules.BER);
@@ -66,7 +67,7 @@ internal static class Pkcs12Decryption
                 hasFoundKey |= isKey;
                 if (bagType == Pkcs12Structure.ShroudedKeyBagOid)
                 {
-                    WriteKeyBag(writer, EncryptedPrivateKeyInfoDecryption.Decrypt(value.ReadEncodedValue().ToArray(), passphrase), bag);
+                    WriteKeyBag(writer, EncryptedPrivateKeyInfoDecryption.Decrypt(value.ReadEncodedValue().ToArray(), passphrase, withLegacySchemes), bag);
                 }
                 else
                 {

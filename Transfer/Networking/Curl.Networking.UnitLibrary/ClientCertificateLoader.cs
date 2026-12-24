@@ -471,21 +471,35 @@ internal static class ClientCertificateLoader
             : LoadPkcs12WithoutPbmac1(Pkcs12Structure.WithoutMac(contents), passphrase, securityLevel);
     }
 
-    // LibreSSL refuses a PBMAC1, as the BCL does.
+    // LibreSSL needs a MAC, has no PBMAC1, and opens what OpenSSL keeps in its legacy provider (measured, ADR-1932). Once the MAC is right
+    // and the encryption one it has, only a file without the certificate and its key is refused.
     private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12AsLibreSsl(byte[] contents, string? passphrase)
     {
-        var loaded = LoadReadablePkcs12(contents, passphrase, securityLevel: 0);
-        return loaded.Certificate is { } certificate ? JudgedByLibreSsl(certificate)
-            : LibreSslPkcs12KeyTypeError(contents, passphrase) is { } libreSslError ? Failed(TlsFailureMessages.LibreSslPkcs12ClientCertificateRefused(libreSslError))
-            : loaded;
+        if (LibreSslPkcs12Refusal(contents, passphrase) is { } refusal)
+        {
+            return Failed(refusal);
+        }
+
+        // Never left to the BCL: Windows' own import ends the process for an encrypted key of a block or two that does not decrypt (ADR-1932).
+        var (certificate, _) = LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel: 0, withLegacySchemes: true);
+        return certificate is not null ? JudgedByLibreSsl(certificate)
+            : Failed(LibreSslPkcs12KeyTypeError(contents, passphrase) is { } libreSslError
+                ? TlsFailureMessages.LibreSslPkcs12ClientCertificateRefused(libreSslError)
+                : TlsFailureMessages.LibreSslPkcs12ClientCertificateMissing);
     }
+
+    private static string? LibreSslPkcs12Refusal(byte[] contents, string? passphrase) =>
+        Pkcs12Structure.HasNoMac(contents) ? TlsFailureMessages.LibreSslPkcs12MacAbsent
+        : Pkcs12Pbmac1.FindIn(contents) is not null ? TlsFailureMessages.LibreSslPkcs12MacUnknown
+        : OpenSslPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.LibreSslPkcs12PassphraseBad
+        : Pkcs12EncryptionSchemes.RefusalByLibreSsl(contents);
 
     // The BCL does not load every key that LibreSSL reads but has no certificate type for, such as a DSA one (ADR-1914).
     private static string? LibreSslPkcs12KeyTypeError(byte[] contents, string? passphrase)
     {
         try
         {
-            return Pkcs12FirstPrivateKey.Read(contents, passphrase ?? string.Empty) is { } privateKeyInfo
+            return Pkcs12FirstPrivateKey.Read(contents, passphrase ?? string.Empty, withLegacySchemes: true) is { } privateKeyInfo
                 ? LibreSslClientCertificateKeyType.ErrorFor([HandBuiltPrivateKeyReader.AlgorithmOf(privateKeyInfo)])
                 : null;
         }
@@ -527,7 +541,7 @@ internal static class ClientCertificateLoader
     }
 
     // A file under a cipher the BCL's loader does not have: the BCL gets it decrypted, once the MAC is checked (ADR-1915).
-    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12DecryptedByHand(byte[] contents, string? passphrase, int securityLevel)
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12DecryptedByHand(byte[] contents, string? passphrase, int securityLevel, bool withLegacySchemes = false)
     {
         if (OpenSslPkcs12MacRefusal(contents, passphrase) is { } refusal)
         {
@@ -537,7 +551,7 @@ internal static class ClientCertificateLoader
         byte[] decrypted = [];
         try
         {
-            decrypted = Pkcs12Decryption.WithoutEncryptionAndMac(contents, passphrase ?? string.Empty);
+            decrypted = Pkcs12Decryption.WithoutEncryptionAndMac(contents, passphrase ?? string.Empty, withLegacySchemes);
             return LoadReadablePkcs12(decrypted, passphrase: null, securityLevel);
         }
         catch (AsnContentException)

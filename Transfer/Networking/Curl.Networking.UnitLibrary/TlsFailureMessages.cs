@@ -1434,6 +1434,30 @@ internal static class TlsFailureMessages
     public const string OpenSslPkcs12ClientCertificateMissing =
         "could not load PKCS12 client certificate, OpenSSL error error:0A0C0102:SSL routines::passed a null parameter";
 
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file has no MAC (BL-7316, measured with curl 8.24.0, as the five after it).</summary>
+    public const string LibreSslPkcs12MacAbsent =
+        "could not parse PKCS12 file, check password, LibreSSL error error:23FFF06C:PKCS12 routines:CRYPTO_internal:mac absent";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file's MAC is PBMAC1.</summary>
+    public const string LibreSslPkcs12MacUnknown =
+        "could not parse PKCS12 file, check password, LibreSSL error error:23FFF076:PKCS12 routines:CRYPTO_internal:unknown digest algorithm";
+
+    /// <summary>The LibreSSL build's message for exit 58 when the passphrase, or its absence, does not open the <c>--cert-type P12</c> file.</summary>
+    public const string LibreSslPkcs12PassphraseBad =
+        "could not parse PKCS12 file, check password, LibreSSL error error:23FFF071:PKCS12 routines:CRYPTO_internal:mac verify failure";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file is under a cipher LibreSSL does not have.</summary>
+    public const string LibreSslPkcs12CipherUnsupported =
+        "could not parse PKCS12 file, check password, LibreSSL error error:06FFF06B:digital envelope routines:CRYPTO_internal:unsupported cipher";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file is under SM4 in CTR mode.</summary>
+    public const string LibreSslPkcs12CipherParameterError =
+        "could not parse PKCS12 file, check password, LibreSSL error error:06FFF07A:digital envelope routines:CRYPTO_internal:cipher parameter error";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file holds no private key, or no certificate of it.</summary>
+    public const string LibreSslPkcs12ClientCertificateMissing =
+        "could not load PKCS12 client certificate, LibreSSL error error:14FFF043:SSL routines:(UNKNOWN)SSL_internal:passed a null parameter";
+
     /// <summary>LibreSSL's error string for a client certificate with a key of a type it knows but does not sign with in TLS (measured with curl 8.24.0, BL-7308).</summary>
     public const string LibreSslUnknownCertificateType = "error:14FFF0F7:SSL routines:(UNKNOWN)SSL_internal:unknown certificate type";
 

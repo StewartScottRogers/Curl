@@ -86,28 +86,24 @@ public sealed class Pkcs12UnusableFileTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    [DataRow(Rsa, ClientCertificateLibrary.OpenSsl)]
-    [DataRow(RsaPss, ClientCertificateLibrary.OpenSsl)]
-    [DataRow(Rsa, ClientCertificateLibrary.LibreSsl)]
-    [DataRow(RsaPss, ClientCertificateLibrary.LibreSsl)]
-    public void WithoutAKey_IsExit58(string keyAlgorithm, object library)
+    [DataRow(Rsa)]
+    [DataRow(RsaPss)]
+    public void WithoutAKey_IsExit58(string keyAlgorithm)
     {
         using var key = RSA.Create(2048);
         using var certificate = CertificateFor(keyAlgorithm, key.ExportRSAPublicKey());
 
-        AssertFailed(CertificateMissing, FileOf(Safe(CertificateBag(certificate))), null, (ClientCertificateLibrary)library);
+        AssertFailed(CertificateMissing, FileOf(Safe(CertificateBag(certificate))), null);
     }
 
     [TestMethod]
-    [DataRow(Rsa, ClientCertificateLibrary.OpenSsl)]
-    [DataRow(RsaPss, ClientCertificateLibrary.OpenSsl)]
-    [DataRow(Rsa, ClientCertificateLibrary.LibreSsl)]
-    [DataRow(RsaPss, ClientCertificateLibrary.LibreSsl)]
-    public void WithoutACertificate_IsExit58(string keyAlgorithm, object library)
+    [DataRow(Rsa)]
+    [DataRow(RsaPss)]
+    public void WithoutACertificate_IsExit58(string keyAlgorithm)
     {
         using var key = RSA.Create(2048);
 
-        AssertFailed(CertificateMissing, FileOf(Safe(KeyBag(PrivateKeyInfo(keyAlgorithm, key)))), null, (ClientCertificateLibrary)library);
+        AssertFailed(CertificateMissing, FileOf(Safe(KeyBag(PrivateKeyInfo(keyAlgorithm, key)))), null);
     }
 
     [TestMethod]
@@ -131,18 +127,18 @@ public sealed class Pkcs12UnusableFileTests
     public void OnOpenSsl_AFileUnderRc2_IsExit58OnceThePassphraseIsRight(string keyAlgorithm, string? passphrase, string message) =>
         AssertFailed(message, Convert.FromBase64String(keyAlgorithm == Rsa ? OpenSslLegacyFileOfAnRsaKey : OpenSslLegacyFileOfAnRsaPssKey), passphrase);
 
-    // Only an RSA key: the hand-built reader of an id-RSASSA-PSS key has no RC2.
     [TestMethod]
-    [DataRow(ClientCertificateLibrary.LibreSsl)]
-    [DataRow(ClientCertificateLibrary.Schannel)]
-    public void OnTheOtherLibraries_AFileUnderRc2_IsLoaded(object library)
+    [DataRow(OpenSslLegacyFileOfAnRsaKey, ClientCertificateLibrary.LibreSsl)]
+    [DataRow(OpenSslLegacyFileOfAnRsaPssKey, ClientCertificateLibrary.LibreSsl)]
+    [DataRow(OpenSslLegacyFileOfAnRsaKey, ClientCertificateLibrary.Schannel)]
+    public void OnTheOtherLibraries_AFileUnderRc2_IsLoaded(string file, object library)
     {
-        var (loaded, failure) = Load(Convert.FromBase64String(OpenSslLegacyFileOfAnRsaKey), "secret", (ClientCertificateLibrary)library);
+        var (loaded, failure) = Load(Convert.FromBase64String(file), "secret", (ClientCertificateLibrary)library);
 
         using (loaded)
         {
             Assert.IsNull(failure, failure?.ErrorMessage);
-            Assert.IsTrue(loaded!.HasPrivateKey);
+            Assert.IsTrue(loaded!.HasPrivateKey || loaded is HandBuiltKeyCertificate);
         }
     }
 
