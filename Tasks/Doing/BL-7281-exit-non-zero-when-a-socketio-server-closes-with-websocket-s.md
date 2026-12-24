@@ -26,12 +26,17 @@ Decide which other Close statuses are a normal end (1000 and 1001 at least) and 
 
 ## Acceptance criteria
 
-- [ ] The command above exits non-zero and its message names the 1011 status, pinned by a platform-neutral unit test.
-- [ ] A Close 1000 still exits 0.
-- [ ] ADR-1749 states which statuses end the run normally.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] The command above exits non-zero and its message names the 1011 status, pinned by a platform-neutral unit test.
+- [x] A Close 1000 still exits 0.
+- [x] ADR-1749 states which statuses end the run normally.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Done in the `fix(socketio): BL-7281` commit, ADR-1884 (1000, 1001 and no status end normally). Cause: the session only
+knew that a Close frame had arrived, not its status. Pinned by `SocketIoCloseStatusTests` (3 cases failed before). The
+built curl against a loopback stand-in on Windows: `["first",1]`, `curl: (8) Socket.IO server closed the WebSocket with
+status 1011`, exit 8. Not run on Linux.
 
 ## Log
 

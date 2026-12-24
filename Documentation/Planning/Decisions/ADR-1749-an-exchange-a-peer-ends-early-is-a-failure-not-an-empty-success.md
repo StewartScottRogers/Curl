@@ -16,6 +16,7 @@ the exchange before the result was whole, so a script could not tell a missing r
 - `socketio`: once connected, a connection that ends with no WebSocket Close frame, no Engine.IO close and no
   Socket.IO disconnect is exit 8, `Socket.IO server closed the connection without a WebSocket Close frame`, as
   `signalr` already answers a cut WebSocket. The events received stay written.
+  A Close frame ends the run normally only with status 1000, 1001 or none; any other status is exit 8 (ADR-1884).
 - `signalr`: with a call (`-d` or `-T`), a hub Close message or WebSocket Close that arrives before the call's
   Completion is exit 8, `SignalR hub closed the connection before the call completed`. Without a call, a Close
   stays the normal end. A Close message carrying an error stays exit 22.
