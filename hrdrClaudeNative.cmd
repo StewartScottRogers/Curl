@@ -1,4 +1,17 @@
 @echo off
+REM  Pull this repository's changes first (Messages\README.md), then start this file again, because the
+REM  pull may have replaced it. The brackets make cmd read all of it before the pull. It never stops the launch.
+if defined MESSAGES_PULLED goto :messages_pulled
+setlocal DisableDelayedExpansion
+set "MESSAGES_PULLED=1"
+where git >nul 2>nul && if exist "%~dp0Messages\messages.sh" (
+    git -C "%~dp0." -c "alias.messages=!sh Messages/messages.sh" messages pull
+    call "%~f0" %*
+    exit /b
+)
+endlocal
+:messages_pulled
+set "MESSAGES_PULLED="
 setlocal EnableDelayedExpansion
 
 REM  Anchor to this script's own folder so every step runs relative to where the
@@ -314,6 +327,12 @@ if not exist "%REPO_DIR%\.git" (
     set "ERRMSG=no repo checkout found at %REPO_DIR%."
     goto :die
 )
+
+REM  List the messages from the linked repositories (Messages\README.md). This never stops the launch.
+REM  Delayed expansion is off for it, because it would swallow the "!" that makes git run its own shell.
+setlocal DisableDelayedExpansion
+if exist "%REPO_DIR%\Messages\messages.sh" "%GIT%" -C "%REPO_DIR%" -c "alias.messages=!sh Messages/messages.sh" messages check
+endlocal
 
 
 REM -----------------------------------------------------------------------------

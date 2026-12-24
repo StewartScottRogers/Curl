@@ -116,7 +116,7 @@ lldb ./curl
 (lldb) disassemble --frame
 ```
 
-`dwarfdump --uuid curl curl.dSYM` shows the UUIDs that must match; `otool -tV curl` prints the machine code.
+`dwarfdump --uuid curl curl.dSYM` shows the UUIDs that must match; `objdump -d curl` prints the machine code.
 
 ### Source level
 
@@ -132,7 +132,7 @@ Test B runs on the machine of the platform it tests. It runs the AOT consumer ch
 and failing on any warning, run the native binary with no .NET runtime); runs `Save-NativeSymbols.ps1`, which fails unless
 the symbol file exists beside the binary and carries its identifier (Windows PDB GUID and age, Linux build-id, macOS
 Mach-O UUID); then finds `Curl.Api.CurlClient.Create` through the symbols and disassembles it with the platform tool
-(`dumpbin /disasm`, `objdump -d`, `otool -tV`), failing when there is no such symbol or no instruction.
+(`dumpbin /disasm` or `objdump -d`), failing when there is no such symbol or no instruction.
 
 ```
 pwsh Validation/DebuggingChecks/Test-NativeAotDebugging.ps1

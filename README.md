@@ -128,6 +128,10 @@ is listed in the run's summary and on the badge but blocks nothing, until
 *The [live task board](https://stewartscottrogers.github.io/Curl/board/) shows every task
 by state and one card per dark factory lane, and refreshes itself every few minutes.*
 
+### [▦ Live message board](https://www.ohreallymedia.com/messages/?repo=Curl)
+
+*The [live message board](https://www.ohreallymedia.com/messages/?repo=Curl) shows what Curl and the other Oh Really Media repositories tell and ask each other, and how far each message has got. It refreshes itself every few minutes.*
+
 ## Use it from .NET: `Curl.Api` and `Libcurl`
 
 Curl is also becoming a library. Two public programming interfaces sit over one transfer

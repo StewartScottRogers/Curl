@@ -70,6 +70,14 @@ set -u
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SELF_DIR" || exit 1
 
+# Pull this repository's changes first (Messages/README.md), then start this file again, because the pull may
+# have replaced it. This never stops the launch.
+if [ -z "${MESSAGES_PULLED:-}" ] && [ -f Messages/messages.sh ] && command -v git >/dev/null 2>&1; then
+    sh Messages/messages.sh pull || true
+    MESSAGES_PULLED=1 exec bash "./$(basename "${BASH_SOURCE[0]}")" "$@"
+fi
+unset MESSAGES_PULLED
+
 die() {
     echo
     echo "ERROR: $*"
@@ -431,6 +439,9 @@ if [ "$REPO_DIR" = "$DEFAULT_REPO_DIR" ]; then
     fi
 fi
 [ -e "$REPO_DIR/.git" ] || die "no repo checkout found at $REPO_DIR."
+
+#  List the messages from the linked repositories (Messages/README.md). This never stops the launch.
+[ ! -f "$REPO_DIR/Messages/messages.sh" ] || sh "$REPO_DIR/Messages/messages.sh" check || true
 
 
 # -----------------------------------------------------------------------------

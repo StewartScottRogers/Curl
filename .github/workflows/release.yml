@@ -555,7 +555,7 @@ jobs:
   # sequence points to exist and the JIT to disassemble Curl methods; it also needs the Source Link
   # URL of a real source file to resolve, so the commit must be pushed (it is, for a tag or master).
   # Test B (Native AOT) publishes the consumer native AOT, runs it, checks the native symbols against
-  # the binary and disassembles a Curl method with dumpbin, objdump or otool. Test A does not stand
+  # the binary and disassembles a Curl method with dumpbin or objdump. Test A does not stand
   # in for Test B. A failure of either stops the release and the nuget.org push.
   validate-debugging:
     name: Validate the debugging checks ${{ matrix.rid }}

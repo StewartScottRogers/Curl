@@ -443,6 +443,7 @@
     <Project Path=".claude/Claude.shproj" />
     <Project Path="Documentation/Documentation.shproj" />
     <Project Path="Gap/Gap.shproj" />
+    <Project Path="Messages/Messages.shproj" />
     <Project Path="Tasks/Tasks.shproj" />
   </Folder>
 
