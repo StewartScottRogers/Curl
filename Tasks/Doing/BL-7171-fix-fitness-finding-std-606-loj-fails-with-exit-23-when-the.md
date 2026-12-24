@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/RemoteHeaderNameStream.cs]
+touches: [Hosts/Curl/Curl.Console.UnitTests/FitnessStd606Tests.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -39,12 +39,19 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] STD-606's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Session lane 5: no longer reproduces; fixed by BL-7153 (`fix(cli): BL-7153 keep a local file that a redirect's
+  Location names under -O -J`). No product code changed. `FitnessStd606Tests` pins it and passed on first run.
+- Measured with curl 8.24.0 (official Windows build): `Location: /x/` and `/` save `new` to `s`; `/a\b` saves it to
+  `b`; an empty `Location:` is not followed and leaves an empty `s`. Curl does the same through the runner.
+- The first criterion is unticked: it needs the built binary, which lanes may not use (bin/ deny rule, not yet
+  decided by Stewart). Linux was not measured.
 
 ## Log
 
