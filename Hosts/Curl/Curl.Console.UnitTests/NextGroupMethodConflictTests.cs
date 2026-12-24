@@ -8,7 +8,8 @@ namespace Curl.Console;
 
 /// <summary>
 /// Pins BL-7321 (ADR-1911): when a later <c>--next</c> group mixes <c>-d</c> with <c>-I</c> or <c>--no-head</c>, curl
-/// 8.24.0 performs nothing under <c>-Z</c> and fails each earlier transfer after the warning.
+/// 8.24.0 performs nothing under <c>-Z</c> and fails each earlier transfer after the warning; past <c>--parallel-max</c>
+/// (BL-7328, ADR-1930) it performs all but the last that many and aborts those.
 /// </summary>
 [TestClass]
 public sealed class NextGroupMethodConflictTests
@@ -67,14 +68,39 @@ public sealed class NextGroupMethodConflictTests
         Assert.AreEqual(FailedInitLine, stderr);
     }
 
+    // Measured on curl 8.24.0 (Windows): with more transfers than --parallel-max, the last that many are aborted.
     [TestMethod]
-    public async Task RunAsync_ParallelRunPastParallelMax_StillPerformsItsTransfers()
+    [DataRow("1", new[] { "http://h/a", "http://h/b" }, 1, DisplayName = "Two URLs, --parallel-max 1")]
+    [DataRow("2", new[] { "http://h/a", "http://h/b", "http://h/d" }, 1, DisplayName = "Three URLs, --parallel-max 2")]
+    [DataRow("2", new[] { "http://h/{a,b,d,e,f}" }, 3, DisplayName = "A glob of five, --parallel-max 2")]
+    public async Task RunAsync_ParallelRunPastParallelMax_AbortsTheLastParallelMaxTransfers(string parallelMax, string[] urls, int performed)
     {
-        (int exitCode, _, _) = await RunAsync(
-            "-sS", "-Z", "--parallel-max", "1", "http://h/a", "http://h/b", "--next", "-I", "-d", "c", "http://h/c");
+        (int exitCode, string stdout, string stderr) = await RunAsync(
+            ["-Z", "--no-progress-meter", "--parallel-max", parallelMax, "-w", "%{exitcode} %{xfer_id} %{num_connects}\n", .. urls, "--next", "-I", "-d", "c", "http://h/c"]);
+
+        int aborted = int.Parse(parallelMax, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.AreEqual(2, exitCode);
+        Assert.HasCount(performed, requested);
+        string[] lines = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.HasCount(performed + aborted, lines);
+        Assert.AreSequenceEqual(
+            Enumerable.Range(performed, aborted).Select(id => $"42 {id} 1"),
+            lines.Skip(performed));
+        Assert.AreEqual(
+            HeadWarningLines + string.Concat(Enumerable.Repeat("curl: (42) Transfer aborted due to critical error in another transfer\n", aborted)),
+            stderr);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_RefusedGroupWithoutAUrlPastParallelMax_AbortsTheLastTransfer()
+    {
+        (int exitCode, _, string stderr) = await RunAsync(
+            "-sS", "-Z", "--parallel-max", "1", "http://h/a", "http://h/b", "--next", "-A", "x");
 
         Assert.AreEqual(2, exitCode);
-        Assert.IsNotEmpty(requested);
+        Assert.AreSequenceEqual(new[] { "/a" }, requested);
+        StringAssert.EndsWith(stderr, "curl: (42) Transfer aborted due to critical error in another transfer\n");
+        StringAssert.Contains(stderr, "no URL specified");
     }
 
     [TestMethod]

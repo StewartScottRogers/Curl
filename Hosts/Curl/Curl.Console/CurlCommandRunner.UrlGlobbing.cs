@@ -229,6 +229,11 @@ internal sealed partial class CurlCommandRunner
         {
             foreach (UrlGlobMatch match in glob.Expand())
             {
+                if (transfersLeftBeforeRefusal-- == 0)
+                {
+                    return (exitCode, true);
+                }
+
                 if (!UrlTransfer.TryCreate(options, index, firstUrlNumberTransferred + index, transferPerformer.TakeTransferId(), match, uploadMatch, runsOnWindows, out UrlTransfer? transfer, out TransferResult? nameFailure))
                 {
                     await WriteGlobFailureLinesAsync(options, nameFailure).ConfigureAwait(false);
