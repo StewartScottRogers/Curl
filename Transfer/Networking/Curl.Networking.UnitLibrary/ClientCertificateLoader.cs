@@ -494,8 +494,8 @@ internal static class ClientCertificateLoader
         }
     }
 
-    // An Ed25519, Ed448 or ML-DSA certificate's key is read by hand, since the BCL holds
-    // none of them on every platform (ADR-0301); any other goes to the BCL.
+    // An Ed25519, Ed448, ML-DSA or id-RSASSA-PSS certificate's key is read by hand, since the BCL holds
+    // none of them on every platform (ADR-0301, STD-597); any other goes to the BCL.
     private static X509Certificate2 LoadWithPrivateKey(string certificatePem, byte[] key, bool isDer, string? passphrase)
     {
         using var certificate = X509Certificate2.CreateFromPem(certificatePem);

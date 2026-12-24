@@ -8,8 +8,9 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Reads the PKCS #8 private keys the BCL's <see cref="System.Security.Cryptography.X509Certificates.X509Certificate2" />
-/// cannot hold on every platform - Ed25519 and Ed448 (RFC 8410) and ML-DSA-44, ML-DSA-65 and
-/// ML-DSA-87 (RFC 9881, in its <c>seed</c>, <c>expandedKey</c> and <c>both</c> forms) - into
+/// cannot hold on every platform - Ed25519 and Ed448 (RFC 8410), ML-DSA-44, ML-DSA-65 and
+/// ML-DSA-87 (RFC 9881, in its <c>seed</c>, <c>expandedKey</c> and <c>both</c> forms) and
+/// <c>id-RSASSA-PSS</c> (RFC 4055, with or without parameters that restrict it to one hash) - into
 /// the hand-built TLS client's signing keys, and refuses one that is malformed, of another
 /// algorithm than the certificate's, or not the private half of the certificate's public key,
 /// as OpenSSL does (ADR-0301).
@@ -31,24 +32,28 @@ internal static class HandBuiltPrivateKeyReader
     /// <summary>The ML-DSA-87 algorithm identifier, RFC 9881 section 2.</summary>
     public const string MlDsa87Oid = "2.16.840.1.101.3.4.3.19";
 
+    /// <summary>The <c>id-RSASSA-PSS</c> algorithm identifier, RFC 4055 section 1.2.</summary>
+    public const string RsaSsaPssOid = "1.2.840.113549.1.1.10";
+
     private static readonly Asn1Tag MlDsaSeedTag = new(TagClass.ContextSpecific, 0);
 
     // Each algorithm's reader of the PrivateKeyInfo's privateKey octets, given the
-    // certificate's public key.
-    private static readonly Dictionary<string, Func<byte[], byte[], TlsSigningKey>> KeyReaders = new()
+    // certificate's public key and the algorithm's parameters, which only id-RSASSA-PSS may have.
+    private static readonly Dictionary<string, Func<byte[], byte[], ReadOnlyMemory<byte>?, TlsSigningKey>> KeyReaders = new()
     {
-        [Ed25519Oid] = (privateKey, publicKey) => ReadEdwards(privateKey, publicKey, Ed25519.PublicKeySize, Ed25519.ComputePublicKey, seed => new Ed25519TlsSigningKey(seed)),
-        [Ed448Oid] = (privateKey, publicKey) => ReadEdwards(privateKey, publicKey, Ed448.PublicKeySize, Ed448.ComputePublicKey, seed => new Ed448TlsSigningKey(seed)),
-        [MlDsa44Oid] = (privateKey, publicKey) => ReadMlDsa(MlDsaParameterSet.MlDsa44, privateKey, publicKey),
-        [MlDsa65Oid] = (privateKey, publicKey) => ReadMlDsa(MlDsaParameterSet.MlDsa65, privateKey, publicKey),
-        [MlDsa87Oid] = (privateKey, publicKey) => ReadMlDsa(MlDsaParameterSet.MlDsa87, privateKey, publicKey),
+        [Ed25519Oid] = (privateKey, publicKey, _) => ReadEdwards(privateKey, publicKey, Ed25519.PublicKeySize, Ed25519.ComputePublicKey, seed => new Ed25519TlsSigningKey(seed)),
+        [Ed448Oid] = (privateKey, publicKey, _) => ReadEdwards(privateKey, publicKey, Ed448.PublicKeySize, Ed448.ComputePublicKey, seed => new Ed448TlsSigningKey(seed)),
+        [MlDsa44Oid] = (privateKey, publicKey, _) => ReadMlDsa(MlDsaParameterSet.MlDsa44, privateKey, publicKey),
+        [MlDsa65Oid] = (privateKey, publicKey, _) => ReadMlDsa(MlDsaParameterSet.MlDsa65, privateKey, publicKey),
+        [MlDsa87Oid] = (privateKey, publicKey, _) => ReadMlDsa(MlDsaParameterSet.MlDsa87, privateKey, publicKey),
+        [RsaSsaPssOid] = ReadRsaSsaPss,
     };
 
     private delegate void PublicKeyDerivation(ReadOnlySpan<byte> privateKey, Span<byte> publicKey);
 
     /// <summary>Returns whether a certificate whose public key is of this algorithm has its key read here.</summary>
     /// <param name="keyAlgorithmOid">The certificate's public key algorithm.</param>
-    /// <returns><see langword="true" /> for Ed25519, Ed448 and the three ML-DSA parameter sets.</returns>
+    /// <returns><see langword="true" /> for Ed25519, Ed448, the three ML-DSA parameter sets and <c>id-RSASSA-PSS</c>.</returns>
     public static bool Reads(string? keyAlgorithmOid) =>
         keyAlgorithmOid is not null && KeyReaders.ContainsKey(keyAlgorithmOid);
 
@@ -62,9 +67,9 @@ internal static class HandBuiltPrivateKeyReader
     {
         try
         {
-            var (algorithm, privateKey) = ReadPrivateKeyInfo(privateKeyInfo);
+            var (algorithm, parameters, privateKey) = ReadPrivateKeyInfo(privateKeyInfo);
             RequireThat(algorithm == keyAlgorithmOid, "The private key is not of the certificate's algorithm.");
-            return KeyReaders[algorithm](privateKey, certificatePublicKey);
+            return KeyReaders[algorithm](privateKey, certificatePublicKey, parameters);
         }
         catch (Exception exception) when (exception is AsnContentException or ArgumentException)
         {
@@ -72,7 +77,7 @@ internal static class HandBuiltPrivateKeyReader
         }
     }
 
-    private static (string Algorithm, byte[] PrivateKey) ReadPrivateKeyInfo(byte[] privateKeyInfo)
+    private static (string Algorithm, ReadOnlyMemory<byte>? Parameters, byte[] PrivateKey) ReadPrivateKeyInfo(byte[] privateKeyInfo)
     {
         var reader = new AsnReader(privateKeyInfo, AsnEncodingRules.BER);
         var sequence = reader.ReadSequence();
@@ -80,9 +85,32 @@ internal static class HandBuiltPrivateKeyReader
         sequence.ReadInteger();
         var algorithmIdentifier = sequence.ReadSequence();
         var algorithm = algorithmIdentifier.ReadObjectIdentifier();
+        ReadOnlyMemory<byte>? parameters = algorithm == RsaSsaPssOid && algorithmIdentifier.HasData ? algorithmIdentifier.ReadEncodedValue() : null;
         algorithmIdentifier.ThrowIfNotEmpty();
-        return (algorithm, sequence.ReadOctetString());
+        return (algorithm, parameters, sequence.ReadOctetString());
     }
+
+    // RFC 8017 appendix A.1.2: the private key is an RSAPrivateKey, as rsaEncryption's is. Parameters restrict
+    // it to their hash (RFC 4055 section 3.3), which curl's OpenSSL build chooses the TLS signature by (measured).
+    private static TlsSigningKey ReadRsaSsaPss(byte[] privateKey, byte[] certificatePublicKey, ReadOnlyMemory<byte>? parameters)
+    {
+        HashAlgorithmName? onlyHash = parameters is { } restriction ? HashOf(restriction) : null;
+        var key = RSA.Create();
+        try
+        {
+            key.ImportRSAPrivateKey(privateKey, out _);
+            RequireThat(key.ExportRSAPublicKey().AsSpan().SequenceEqual(certificatePublicKey), "The private key is not the certificate's.");
+            return new RsaTlsSigningKey(key, certifiedAsPss: true, onlyHash);
+        }
+        catch
+        {
+            key.Dispose();
+            throw;
+        }
+    }
+
+    private static HashAlgorithmName HashOf(ReadOnlyMemory<byte> pssParameters) =>
+        RsaPssSignatureParameters.Read(pssParameters)?.Hash ?? throw new CryptographicException("The key's RSASSA-PSS parameters cannot be read.");
 
     // RFC 8410 section 7: the private key is a CurvePrivateKey, an OCTET STRING holding the seed.
     private static TlsSigningKey ReadEdwards(

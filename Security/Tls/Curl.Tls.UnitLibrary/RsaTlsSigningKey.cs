@@ -14,12 +14,14 @@ namespace Curl.Tls;
 /// </summary>
 /// <param name="key">The RSA private key.</param>
 /// <param name="certifiedAsPss"><see langword="true" /> when the certificate names the key <c>id-RSASSA-PSS</c> rather than <c>rsaEncryption</c>.</param>
-public sealed class RsaTlsSigningKey(RSA key, bool certifiedAsPss = false) : TlsSigningKey
+/// <param name="onlyHash">The one hash an <c>id-RSASSA-PSS</c> key's own parameters let it sign with (RFC 4055 section 3.3), or <see langword="null" /> for any.</param>
+public sealed class RsaTlsSigningKey(RSA key, bool certifiedAsPss = false, HashAlgorithmName? onlyHash = null) : TlsSigningKey
 {
     private bool? privateParametersExportable;
 
     private protected override bool Fits(TlsSignatureRule rule) =>
         rule.KeyOid == (certifiedAsPss ? TlsSignatureScheme.RsaSsaPssOid : TlsSignatureScheme.RsaEncryptionOid)
+        && (onlyHash is null || onlyHash == rule.Hash)
         && (!IsHandBuilt(rule.Kind) || CanExportPrivateParameters());
 
     private protected override byte[] Sign(TlsSignatureRule rule, byte[] content) => rule.Kind switch

@@ -5,8 +5,8 @@ using Curl.Tls;
 namespace Curl.Networking;
 
 /// <summary>
-/// A <c>--cert</c> certificate whose private key the BCL cannot hold - Ed25519, Ed448 or
-/// ML-DSA - carried beside it as the hand-built TLS client's signing key (ADR-0301). The
+/// A <c>--cert</c> certificate whose private key the BCL cannot hold - Ed25519, Ed448,
+/// ML-DSA or <c>id-RSASSA-PSS</c> - carried beside it as the hand-built TLS client's signing key (ADR-0301). The
 /// certificate itself has no private key, so only the hand-built client can present it.
 /// </summary>
 /// <param name="certificate">The certificate, copied; the caller still disposes it.</param>
