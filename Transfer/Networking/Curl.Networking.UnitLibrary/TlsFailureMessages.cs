@@ -1394,6 +1394,37 @@ internal static class TlsFailureMessages
     public const string OpenSslPkcs12ClientCertificateMissing =
         "could not load PKCS12 client certificate, OpenSSL error error:0A0C0102:SSL routines::passed a null parameter";
 
+    /// <summary>LibreSSL's error string for a client certificate with a key of a type it knows but does not sign with in TLS (measured with curl 8.24.0, BL-7308).</summary>
+    public const string LibreSslUnknownCertificateType = "error:14FFF0F7:SSL routines:(UNKNOWN)SSL_internal:unknown certificate type";
+
+    /// <summary>LibreSSL's error string for a certificate with a key of an algorithm it does not know (measured with curl 8.24.0, BL-7308).</summary>
+    public const string LibreSslUnsupportedAlgorithm = "error:06FFF09C:digital envelope routines:CRYPTO_internal:unsupported algorithm";
+
+    /// <summary>The LibreSSL build's message for exit 58: the PEM <c>--cert</c> file did not load.</summary>
+    /// <param name="clientCertificateFile">The certificate file, as split from <c>--cert</c>.</param>
+    /// <param name="libreSslError">LibreSSL's error string.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslClientCertificateNotLoaded(string clientCertificateFile, string libreSslError) =>
+        $"could not load PEM client certificate from {clientCertificateFile}, LibreSSL error {libreSslError}, (no key found, wrong passphrase, or wrong file format?)";
+
+    /// <summary>The LibreSSL build's message for exit 58: the <c>--cert-type DER</c> file did not load.</summary>
+    /// <param name="clientCertificateFile">The certificate file, as split from <c>--cert</c>.</param>
+    /// <param name="libreSslError">LibreSSL's error string.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslDerClientCertificateNotLoaded(string clientCertificateFile, string libreSslError) =>
+        $"could not load ASN1 client certificate from {clientCertificateFile}, LibreSSL error {libreSslError}, (no key found, wrong passphrase, or wrong file format?)";
+
+    /// <summary>
+    /// The LibreSSL build's message for exit 58: the <c>--cert-type P12</c> file's certificate has a key LibreSSL does not sign with. It
+    /// reads the key first, so one it does not know ends the reading of the file.
+    /// </summary>
+    /// <param name="libreSslError"><see cref="LibreSslUnknownCertificateType" /> or <see cref="LibreSslUnsupportedAlgorithm" />.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslPkcs12ClientCertificateRefused(string libreSslError) =>
+        libreSslError == LibreSslUnsupportedAlgorithm
+            ? $"could not parse PKCS12 file, check password, LibreSSL error {libreSslError}"
+            : $"could not load PKCS12 client certificate, LibreSSL error {libreSslError}";
+
     /// <summary>
     /// The OpenSSL build's message for exit 43: <c>--cert-type</c> names no type it knows.
     /// </summary>
