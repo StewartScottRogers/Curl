@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltPrivateKeyReader.cs, Security/Cryptography/Curl.Cryptography.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7307 — Sign with an RSASSA-PSS client key whose parameters name SHA-512/224 or SHA-512/256
 
@@ -44,3 +44,4 @@ The BCL has neither hash, so both are built by hand (FIPS 180-4 section 5.3.6).
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: d1c91df0 e43aee81 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51609233850 passed

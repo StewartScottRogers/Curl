@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7306 — Accept a PKCS#12 client certificate protected by PBMAC1
 
@@ -40,3 +40,4 @@ Measured by session lane 4 on 2026-12-24 with curl 8.24.0 on Linux (`curlimages/
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: c1c63f20 d4612b2e c271975f.
+- 2026-12-24: Doing -> Done. CI run 51609233850 passed
