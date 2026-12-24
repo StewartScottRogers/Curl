@@ -84,7 +84,7 @@ public static class RsaPssVerification
         var embeddedHash = encoded.AsSpan(block.Length, hashLength);
         ApplyMgf1Mask(block, embeddedHash, maskHash);
         block[0] &= (byte)~unusedBits;
-        if (!TryFindSalt(block, out var salt) || (saltLength ?? salt.Length) != salt.Length)
+        if (!TryFindSalt(block, saltLength, out var salt))
         {
             return false;
         }
@@ -93,12 +93,12 @@ public static class RsaPssVerification
         return embeddedHash.SequenceEqual(CryptographicOperations.HashData(hash, saltedMessage));
     }
 
-    // DB is zeros, then the byte 0x01, then the salt: its first byte that is not zero has to be that 0x01.
-    private static bool TryFindSalt(ReadOnlySpan<byte> block, out ReadOnlySpan<byte> salt)
+    // DB is zeros, then the byte 0x01, then the salt: its first byte that is not zero has to be that 0x01. No length takes any salt.
+    private static bool TryFindSalt(ReadOnlySpan<byte> block, int? length, out ReadOnlySpan<byte> salt)
     {
         var separator = block.IndexOfAnyExcept((byte)0);
         salt = block[(separator + 1)..];
-        return separator >= 0 && block[separator] == 0x01;
+        return separator >= 0 && block[separator] == 0x01 && (length is null || length == salt.Length);
     }
 
     /// <summary>Exclusive-ors MGF1's mask (RFC 8017, appendix B.2.1) over <paramref name="block" />, which masks or unmasks it.</summary>
