@@ -257,6 +257,15 @@ public sealed class ObliviousHttpTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_AnUnreadableReplyQuotingControlCharacters_EscapesThem()
+    {
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), _ => throw new FormatException("bad \u001b\nfield"));
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual("Oblivious HTTP: bad \\x1B\\x0Afield", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_KeyFetchWithNoReport_FailsWithExit22()
     {
         TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), _ => ValueTask.FromResult(TransferResult.Success(0)));

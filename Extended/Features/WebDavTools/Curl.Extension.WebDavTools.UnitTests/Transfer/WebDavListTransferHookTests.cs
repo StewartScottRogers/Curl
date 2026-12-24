@@ -113,6 +113,18 @@ public sealed class WebDavListTransferHookTests
         Assert.AreEqual(WebDavCollectionListing.NotHttpMessage, result.ErrorMessage);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_ARefusedBodyQuotingServerControlCharacters_EscapesThem()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, "<multistatus xmlns=\"DAV:\"><response><href>/dav/a</href><status>bad&#10;&#9;line</status></response></multistatus>");
+
+        var result = await new WebDavListTransferHook().ExecuteAsync(Context(new MemoryStream()), origin.Invoke);
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual("The 207 Multistatus body was refused: The status 'bad\\x0A\\x09line' is not an HTTP status line.", result.ErrorMessage);
+    }
+
     private static TransferContext Context(Stream output, Stream? headers = null) =>
         new() { Url = Url, Output = output, HeaderOutput = headers, Http = new HttpRequestOptions() };
 }

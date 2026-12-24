@@ -33,7 +33,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return TransferResult.Failure(CurlExitCode.WriteError, "--webdav-sync could not write to the local folder: " + exception.Message);
+            return TransferResult.Failure(CurlExitCode.WriteError, "--webdav-sync could not write to the local folder: " + ServerTextEscaping.EscapeControlCharacters(exception.Message));
         }
     }
 

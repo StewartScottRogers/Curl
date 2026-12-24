@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.PrivacyPass.Http;
 using Curl.Extension.PrivacyPass.Tokens;
@@ -64,7 +65,7 @@ internal sealed class PrivacyPassTransferHook(Uri? issuerUrl, Func<int, byte[]> 
         }
         catch (PrivacyPassException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
     }
 

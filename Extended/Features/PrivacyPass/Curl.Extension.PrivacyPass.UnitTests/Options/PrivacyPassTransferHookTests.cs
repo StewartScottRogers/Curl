@@ -234,6 +234,23 @@ public sealed class PrivacyPassTransferHookTests
         Assert.Contains(PrivacyPassOptions.Issuer, PrivacyPassOptions.Description.Options);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_AnIssuerFailureQuotingControlCharacters_EscapesThem()
+    {
+        var connector = new FailingConnector("refused \u001b[31m\nred");
+
+        var result = await Hook().ExecuteAsync(Context(), Services(connector), Answering([], Challenged()));
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("Could not connect to issuer.example: refused \\x1B[31m\\x0Ared", result.ErrorMessage);
+    }
+
+    private sealed class FailingConnector(string message) : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(ConnectResult.Failed(CurlExitCode.CouldntConnect, message));
+    }
+
     private static PrivacyPassTransferHook Hook() => new(new Uri(IssuerUrl), RandomNumberGenerator.GetBytes);
 
     private static PrivacyPassTransferHook OriginHook() => new(new Uri("https://issuer.example"), RandomNumberGenerator.GetBytes);

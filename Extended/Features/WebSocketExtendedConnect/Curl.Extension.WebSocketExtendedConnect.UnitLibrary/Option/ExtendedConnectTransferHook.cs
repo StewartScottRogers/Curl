@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebSocketExtendedConnect.Http2;
 using Curl.Extension.WebSocketExtendedConnect.Http3;
@@ -45,7 +46,7 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
         ConnectResult connected = await connector.ConnectAsync(TargetOf(context, secure, "h2"), context.CancellationToken).ConfigureAwait(false);
         if (connected.Connection is not { } connection)
         {
-            return TransferResult.Failure(connected.ExitCode, connected.ErrorMessage!);
+            return TransferResult.Failure(connected.ExitCode, ServerTextEscaping.EscapeControlCharacters(connected.ErrorMessage!));
         }
 
         await using (connection.ConfigureAwait(false))
@@ -78,7 +79,7 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
         MultiplexedConnectResult connected = await connector.ConnectMultiplexedAsync(TargetOf(context, secure, "h3"), context.CancellationToken).ConfigureAwait(false);
         if (connected.Connection is not { } connection)
         {
-            return TransferResult.Failure(connected.ExitCode, connected.ErrorMessage!);
+            return TransferResult.Failure(connected.ExitCode, ServerTextEscaping.EscapeControlCharacters(connected.ErrorMessage!));
         }
 
         try

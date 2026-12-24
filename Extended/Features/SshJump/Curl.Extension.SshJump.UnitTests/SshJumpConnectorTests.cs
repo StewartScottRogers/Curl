@@ -234,6 +234,32 @@ public sealed class SshJumpConnectorTests
         await transport.ReadPacketAsync(CancellationToken.None);
     }
 
+    [TestMethod]
+    public async Task ConnectAsync_JumpHostFailureQuotingItsControlCharacters_EscapesThem()
+    {
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        FailingConnection connection = new(new InvalidDataException("The SSH server sent a \u001b[31m\nblob"));
+
+        ConnectResult result = await Connector(new ClosedConnector(ConnectResult.Connected(connection)), home).ConnectAsync(PlainTarget, CancellationToken.None);
+
+        StringAssert.EndsWith(result.ErrorMessage, ": The SSH server sent a \\x1B[31m\\x0Ablob");
+    }
+
+    private sealed class FailingConnection(Exception failure) : IConnection
+    {
+        public bool IsSecure => false;
+
+        public System.Net.EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => throw failure;
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     private static SshJumpConnector Connector(IConnector curlConnector, KnownHosts home) => new(JumpHost, curlConnector, home.Services);
 
     private static byte[] Join(params byte[][] parts) => [.. parts.SelectMany(part => part)];

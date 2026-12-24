@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using System.Security.Cryptography;
 using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Transfer;
@@ -41,7 +42,7 @@ internal sealed class ObliviousHttpTransferHook(string relay, string keys) : ITr
         }
         catch (Exception exception) when (exception is FormatException or NotSupportedException or CryptographicException)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, "Oblivious HTTP: " + exception.Message);
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, "Oblivious HTTP: " + ServerTextEscaping.EscapeControlCharacters(exception.Message));
         }
     }
 

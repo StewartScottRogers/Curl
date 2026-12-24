@@ -156,6 +156,19 @@ public sealed class ExtendedConnectTransferHookTests
         Assert.AreEqual(CurlExitCode.Http3, result.ExitCode);
     }
 
+    [TestMethod]
+    [DataRow("h2", "ws://example.com/")]
+    [DataRow("h3", "wss://example.com/")]
+    public async Task ExecuteAsync_AConnectFailureQuotingTheServersControlCharacters_EscapesThem(string version, string url)
+    {
+        const string Reason = "closed (\u001b[31m\nred)";
+        ScriptedConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, Reason), MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, Reason));
+
+        TransferResult result = await Hook(version).ExecuteAsync(Context(url), Services(connector), Unreached);
+
+        Assert.AreEqual("closed (\\x1B[31m\\x0Ared)", result.ErrorMessage);
+    }
+
     private static ExtendedConnectTransferHook Hook(string version) => new(version, Http3ServerBytes.FixedRandomSource);
 
     private static TransferHookServices Services(IConnector connector) => new(connector, new NoListener());
