@@ -30,7 +30,20 @@ Before BL-7247 only an `--ssl-sessions` run showed this; now any second connecti
 
 ## Notes
 
+Measured by session lane 1 on 2026-12-24 with curl 8.24.0 (`i81b4u/byo-curl:8.24.0-2026121601`, OpenSSL 4.1.1) against nginx 1.31.11 on Linux, 22 cases; no code was
+changed and Curl was not run. The recorded output, the case script and the nginx configuration are in `lane1-work/bl7292` of the session's scratch folder on that computer.
+
+- `SSL reusing session` and then `SSL verify result: N` come before `ALPN: curl offers`. N is hexadecimal: `14` under `-k` for an unknown issuer (code 20). `%{ssl_verify_result}` is 20 there.
+- A resumed connection's certificate block has no `Certificate level` lines, but has the `subjectAltName` line (not under `-k`) and a pin's `public key hash`. The verify result under `-k` is `14`,
+  followed by ` SSL certificate verification failed, continuing anyway!`.
+- With early data the order is `SSL session allows`, `ALPN: deferred handshake for early data using`, `Established connection`, ClientHello, change cipher spec, `SSL sending N bytes of early data`,
+  the trust lines, then the server's messages; `ALPN: server confirmed to use` stands where `server accepted` does otherwise.
+- When a session is offered and the server does not resume it, curl writes `SSL session not resumed by server, doing full checks` after the ALPN line and before `Server certificate:`,
+  over TLS 1.2 and 1.3, with `-k` and with early data.
+- A resumed TLS 1.2 connection gave `%{num_certs}` 0 or 1 only as the server resumed it or not. HTTPS proxies were not measured.
+
 ## Log
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 71d502ee 47f88e4b c271975f.
+- 2026-12-24: Doing -> Backlog. Session lane 6 takes it with BL-7303 and BL-7319, which change the same lines; nothing was changed in the code
