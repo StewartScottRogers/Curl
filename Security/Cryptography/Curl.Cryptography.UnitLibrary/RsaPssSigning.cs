@@ -19,7 +19,7 @@ public static class RsaPssSigning
     /// <param name="key">The private key.</param>
     /// <param name="data">The bytes signed.</param>
     /// <param name="hash">The hash of the message: SHA1, SHA224 (by its name), SHA256, SHA384 or SHA512.</param>
-    /// <param name="maskHash">The hash MGF1 uses, any of the same.</param>
+    /// <param name="maskHash">The hash MGF1 uses: any of the same, or by its name SHA512/224 or SHA512/256.</param>
     /// <param name="saltLength">The length of the salt in bytes.</param>
     /// <param name="signature">Receives the signature, exactly <see cref="RsaCrtPrivateKey.ModulusLength" /> bytes.</param>
     /// <exception cref="ArgumentException">The hash is not one of those, or <paramref name="signature" /> has another length.</exception>
@@ -37,7 +37,7 @@ public static class RsaPssSigning
     /// <param name="key">The private key.</param>
     /// <param name="data">The bytes signed.</param>
     /// <param name="hash">The hash of the message: SHA1, SHA224 (by its name), SHA256, SHA384 or SHA512.</param>
-    /// <param name="maskHash">The hash MGF1 uses, any of the same.</param>
+    /// <param name="maskHash">The hash MGF1 uses: any of the same, or by its name SHA512/224 or SHA512/256.</param>
     /// <param name="salt">The salt.</param>
     /// <param name="signature">Receives the signature, exactly <see cref="RsaCrtPrivateKey.ModulusLength" /> bytes.</param>
     /// <exception cref="ArgumentException">The hash is not one of those, or <paramref name="signature" /> has another length.</exception>

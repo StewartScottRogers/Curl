@@ -61,6 +61,19 @@ public sealed class RsaPssClientKeyTests
         Assert.HasCount(1, server.ClientCertificates);
     }
 
+    // BL-7307, measured with curl 8.24.0: the key loads, no TLS signature scheme uses its hash, and so no certificate is sent. A server
+    // that asks for one then ends the connection: exit 35 with TLS 1.2 and 56 with TLS 1.3.
+    [TestMethod]
+    [DataRow("2.16.840.1.101.3.4.2.5")]
+    [DataRow("2.16.840.1.101.3.4.2.6")]
+    public async Task AuthenticateAsClientAsync_WithAKeyHeldToAHashTlsDoesNotSignWith_SendsNoCertificate(string hashOid)
+    {
+        var (result, server) = await ConnectAsync(minimumSaltLength: 20, hashOid);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.IsEmpty(server.ClientCertificates);
+    }
+
     // BL-7264: OpenSSL signs with MGF1 over the hash the key names, whatever the hash of the signature.
     [TestMethod]
     [DataRow("1.3.14.3.2.26", "SHA1")]
@@ -68,6 +81,8 @@ public sealed class RsaPssClientKeyTests
     [DataRow(Sha256Oid, "SHA256")]
     [DataRow("2.16.840.1.101.3.4.2.2", "SHA384")]
     [DataRow("2.16.840.1.101.3.4.2.3", "SHA512")]
+    [DataRow("2.16.840.1.101.3.4.2.5", "SHA512/224")]
+    [DataRow("2.16.840.1.101.3.4.2.6", "SHA512/256")]
     public void Read_AKeyThatNamesAHashForMgf1_SignsWithThatOne(string maskHashOid, string maskHash)
     {
         using var key = RSA.Create(2048);
@@ -83,7 +98,7 @@ public sealed class RsaPssClientKeyTests
         Assert.IsTrue(verified);
     }
 
-    private async Task<(ConnectResult Result, Tls13TestServer Server)> ConnectAsync(int minimumSaltLength)
+    private async Task<(ConnectResult Result, Tls13TestServer Server)> ConnectAsync(int minimumSaltLength, string hashOid = Sha256Oid)
     {
         using var key = RSA.Create(2048);
         Diagnostics.Arrange("minimum salt length", minimumSaltLength);
@@ -91,7 +106,7 @@ public sealed class RsaPssClientKeyTests
         var options = new TlsClientOptions(
             Insecure: true,
             ClientCertificate: WriteFile("cert.pem", certificate.ExportCertificatePem()),
-            PrivateKey: WriteFile("key.pem", PemEncoding.WriteString("PRIVATE KEY", PrivateKeyInfo(key, minimumSaltLength))));
+            PrivateKey: WriteFile("key.pem", PemEncoding.WriteString("PRIVATE KEY", PrivateKeyInfo(key, minimumSaltLength, hashOid, hashOid))));
         using var pki = new OcspTestPki();
         var testServer = new Tls13TestServer(pki.LeafCredential) { RequestClientCertificate = true, ClientCertificateSchemes = [TlsSignatureScheme.RsaPssPssSha256] };
         var (client, server) = InMemoryDuplexStream.CreatePair();
@@ -124,8 +139,8 @@ public sealed class RsaPssClientKeyTests
             [1]);
     }
 
-    // The PKCS #8 of an id-RSASSA-PSS key held to SHA-256, a hash for MGF1 and the least salt length.
-    private static byte[] PrivateKeyInfo(RSA key, int minimumSaltLength, string maskHashOid = Sha256Oid)
+    // The PKCS #8 of an id-RSASSA-PSS key held to a hash for the message, one for MGF1 and the least salt length.
+    private static byte[] PrivateKeyInfo(RSA key, int minimumSaltLength, string maskHashOid, string hashOid = Sha256Oid)
     {
         AsnWriter writer = new(AsnEncodingRules.DER);
         using (writer.PushSequence())
@@ -134,7 +149,7 @@ public sealed class RsaPssClientKeyTests
             using (writer.PushSequence())
             {
                 writer.WriteObjectIdentifier(HandBuiltPrivateKeyReader.RsaSsaPssOid);
-                WriteParameters(writer, minimumSaltLength, maskHashOid);
+                WriteParameters(writer, minimumSaltLength, maskHashOid, hashOid);
             }
 
             writer.WriteOctetString(key.ExportRSAPrivateKey());
@@ -143,14 +158,14 @@ public sealed class RsaPssClientKeyTests
         return writer.Encode();
     }
 
-    private static void WriteParameters(AsnWriter writer, int minimumSaltLength, string maskHashOid)
+    private static void WriteParameters(AsnWriter writer, int minimumSaltLength, string maskHashOid, string hashOid)
     {
         using (writer.PushSequence())
         {
             using (writer.PushSequence(ExplicitField(0)))
             using (writer.PushSequence())
             {
-                writer.WriteObjectIdentifier(Sha256Oid);
+                writer.WriteObjectIdentifier(hashOid);
             }
 
             using (writer.PushSequence(ExplicitField(1)))

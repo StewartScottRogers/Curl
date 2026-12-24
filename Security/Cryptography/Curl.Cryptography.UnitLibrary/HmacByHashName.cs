@@ -3,9 +3,9 @@ using System.Security.Cryptography;
 namespace Curl.Cryptography;
 
 /// <summary>
-/// HMAC (RFC 2104) with the hash a <see cref="HashAlgorithmName" /> names: MD5, SHA1, SHA224, SHA256, SHA384, SHA512, SHA3-224,
-/// SHA3-256, SHA3-384 or SHA3-512. Exists because the base class library has no HMAC-SHA-224 or HMAC-SHA3-224 on any platform and
-/// no HMAC with the other SHA-3 hashes on macOS; it runs the rest itself.
+/// HMAC (RFC 2104) with the hash a <see cref="HashAlgorithmName" /> names: MD5, SHA1, SHA224, SHA256, SHA384, SHA512, SHA512/224,
+/// SHA512/256, SHA3-224, SHA3-256, SHA3-384 or SHA3-512. Exists because the base class library has no HMAC with SHA-224, SHA-512/224,
+/// SHA-512/256 or SHA3-224 on any platform and none with the other SHA-3 hashes on macOS; it runs the rest itself.
 /// </summary>
 /// <remarks>
 /// Constant-time in the key and the data; only their lengths shape the running time. The hand-built MACs zero the padded key and
@@ -25,6 +25,8 @@ public static class HmacByHashName
         ["SHA256"] = (HMACSHA256.HashSizeInBytes, (key, data, destination) => HMACSHA256.HashData(key, data, destination)),
         ["SHA384"] = (HMACSHA384.HashSizeInBytes, (key, data, destination) => HMACSHA384.HashData(key, data, destination)),
         ["SHA512"] = (HMACSHA512.HashSizeInBytes, (key, data, destination) => HMACSHA512.HashData(key, data, destination)),
+        [Sha512T224.Name] = (Sha512T224.HashSize, ComputeOnCompression<Sha512T224>),
+        [Sha512T256.Name] = (Sha512T256.HashSize, ComputeOnCompression<Sha512T256>),
         ["SHA3-224"] = (Sha3.Sha3_224HashSize, ComputeOnSha3),
         ["SHA3-256"] = (Sha3.Sha3_256HashSize, ComputeOnSha3),
         ["SHA3-384"] = (Sha3.Sha3_384HashSize, ComputeOnSha3),

@@ -33,13 +33,13 @@ The official Windows build (LibreSSL) refuses every PBMAC1, exit 58.
 
 - Where OpenSSL is matched, `Pkcs12Pbmac1` checks the MAC, and only then does the BCL get the file, written again without its MAC. The
   MACs are compared in constant time. Nothing is decrypted before the MAC is right.
-- `Curl.Cryptography` gains `HmacByHashName` and `Pbkdf2`: the BCL has no HMAC with SHA-224, none with SHA-3 on macOS, and its PBKDF2 takes neither.
+- `Curl.Cryptography` gains `HmacByHashName` and `Pbkdf2`: the BCL has no HMAC with SHA-224, SHA-512/224 or SHA-512/256 (the last two from
+  BL-7307) and none with SHA-3 on macOS.
 - The weak hashes stay accepted, as curl accepts them: MD5 and SHA-1 are not known to be broken inside an HMAC.
 - LibreSSL and Schannel keep refusing the file, through the BCL.
 
 ## Consequences
 
-- A PBMAC1 with SHA-512/224 or SHA-512/256 is refused as an unknown HMAC until BL-7307 adds those hashes.
 - An iteration count above 2,147,483,647 is refused as an invalid count. curl was not measured with one.
 - A file with an empty passphrase and PKCS#12's own triple DES opens in Curl and not in curl, whose OpenSSL then decrypts with no passphrase
   instead of an empty one. It is in `Documentation/Known-Upstream-Curl-Defects.md`.

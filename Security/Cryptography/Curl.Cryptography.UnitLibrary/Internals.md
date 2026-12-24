@@ -119,7 +119,7 @@ Namespace `Curl.Cryptography`. It holds:
   the key and the initialization vector of PKCS#12's own encryption schemes; a client key in a
   PKCS#12 file uses it (ADR-1891). Constant-time in the password's characters, not in its length.
 - `HmacByHashName` (public, static): HMAC with the hash a `HashAlgorithmName` names - MD5, SHA-1, SHA-2
-  or SHA-3. SHA-224 runs on `FixedBlockHmac` and SHA-3 on `KeccakSponge`, the rest on the BCL. The
+  or SHA-3. SHA-224, SHA-512/224 and SHA-512/256 run on `FixedBlockHmac` and SHA-3 on `KeccakSponge`, the rest on the BCL. The
   PBMAC1 of a PKCS#12 file uses it (ADR-1912). Constant-time.
 - `Pbkdf2` (public, static): RFC 8018's PBKDF2 on `HmacByHashName`, for the same PBMAC1; SHA-1, SHA-256,
   SHA-384 and SHA-512 go to the BCL's `Rfc2898DeriveBytes`. Constant-time in the password, not in its length.
@@ -183,6 +183,9 @@ Namespace `Curl.Cryptography`. It holds:
   which gives the implicit-rejection secret for a tampered ciphertext. Constant-time.
 - `Sha224` (internal struct): SHA-256's compression from SHA-224's initial value, the
   digest cut to 28 bytes, for the HMAC-SHA-224 the BCL lacks.
+- `Sha512T224` and `Sha512T256` (internal structs): SHA-512/224 and SHA-512/256 (FIPS 180-4 section
+  5.3.6), SHA-512's compression from their initial values, the digest cut to 28 and 32 bytes. The BCL
+  has neither. `HmacByHashName` and MGF1 (`RsaPssVerification.ApplyMgf1Mask`) use them; DSA refuses them.
 - `DeterministicDsaNonce` (internal, `IDisposable`): RFC 6979 section 3.2's HMAC_DRBG -
   `NextCandidate` gives the candidate nonces in order, and `DigestLength` the hash's size.
 - `DsaDomainParameters` (internal): p, q and g - `TryCreate` (OpenSSL's verification

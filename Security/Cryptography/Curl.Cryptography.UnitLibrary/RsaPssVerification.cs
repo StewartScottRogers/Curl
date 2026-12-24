@@ -94,7 +94,7 @@ public static class RsaPssVerification
     /// <summary>Exclusive-ors MGF1's mask (RFC 8017, appendix B.2.1) over <paramref name="block" />, which masks or unmasks it.</summary>
     /// <param name="block">The bytes to change.</param>
     /// <param name="seed">The seed of the mask: a PSS encoding's hash.</param>
-    /// <param name="maskHash">The hash MGF1 uses: SHA1, SHA224 (by its name), SHA256, SHA384 or SHA512.</param>
+    /// <param name="maskHash">The hash MGF1 uses: SHA1, SHA256, SHA384 or SHA512, or by its name SHA224, SHA512/224 or SHA512/256.</param>
     public static void ApplyMgf1Mask(Span<byte> block, ReadOnlySpan<byte> seed, HashAlgorithmName maskHash)
     {
         byte[] input = [.. seed, 0, 0, 0, 0];
@@ -102,11 +102,27 @@ public static class RsaPssVerification
         for (var counter = 0; offset < block.Length; counter++)
         {
             BinaryPrimitives.WriteInt32BigEndian(input.AsSpan(seed.Length), counter);
-            var mask = DsaSignature.HashData(input, maskHash);
+            var mask = HashForMask(input, maskHash);
             for (var index = 0; index < mask.Length && offset < block.Length; index++)
             {
                 block[offset++] ^= mask[index];
             }
         }
+    }
+
+    // Only a mask is made with SHA-512/224 and SHA-512/256: no TLS signature scheme hashes a message with either.
+    private static byte[] HashForMask(byte[] input, HashAlgorithmName maskHash) => maskHash.Name switch
+    {
+        Sha512T224.Name => HashOnCompression<Sha512T224>(input),
+        Sha512T256.Name => HashOnCompression<Sha512T256>(input),
+        _ => DsaSignature.HashData(input, maskHash),
+    };
+
+    private static byte[] HashOnCompression<TCompression>(byte[] input)
+        where TCompression : struct, IBigEndianCompressionFunction
+    {
+        var hash = new byte[TCompression.HashSize];
+        FixedBlockMerkleDamgard<TCompression>.Hash([], [], input, input.Length, input.Length, hash);
+        return hash;
     }
 }

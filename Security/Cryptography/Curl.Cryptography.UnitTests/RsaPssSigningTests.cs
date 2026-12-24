@@ -26,6 +26,16 @@ public sealed class RsaPssSigningTests
         "6ee7cda120860f89073f6be5a4843900507159df063560c549369ecf15b0b77361cd72b6e6592837f7fe402f1ae9d095889dfa450c341441b340d1b1aeb98f5a"
         + "2ba2ebae3c3283a92068b4422086d50eab68461a0c8eccb8cdcdf70b45f13f0a9c97fae9939755d8964aca4475cc316e7042c874c972906aa908024a5363fe0e";
 
+    // SHA-256, MGF1 over SHA-512/256, a 32-byte salt (OpenSSL 3.5.9).
+    private const string Sha512T256MaskSignature =
+        "39dedcdaaf200a84a33a9d2eb4ec3eb8922df1ea9ef47979edc0b92066cb77b278de83fe83eda484c9baae63a7ef2d10c203b21ab074be7feccbfeafea6c3083"
+        + "65ce50e8e662c01b489f0efa79d5ed02abe5201e26e5fd6229f1fc5e8be271d5ebe33d23bb1bd93717f67e07b06540b50c594ae8397c59fd7d7ad96695ed0dbc";
+
+    // SHA-384, MGF1 over SHA-512/224, a 48-byte salt (OpenSSL 3.5.9).
+    private const string Sha512T224MaskSignature =
+        "780e2302dd7ddf2ac81bfeb821dd03b12064782be9e74a60569c115460f2c27549c8f291860909d5e07cf471f5702059f8b879a4e63dcd6bc608f849877b16c0"
+        + "60b336c211220a3b441c85b1bd6a5cd4ace21637e92ef5eaf3601fa3672e3609d8d510728f037d8f1ed5d09f3e5b5d705b2f280ea7f3cd25c809995c62b20e9f";
+
     private const string Example1Message =
         "cdc87da223d786df3b45e0bbbc721326d1ee2af806cc315475cc6f0d9c66e1b62371d45ce2392e1ac92844c310102f156a0d8d52c1f4c40ba3aa65095786cb76"
         + "9757a6563ba958fed0bcc984e8b517a3d5f515b23b8a41e74aa867693f90dfb061a6e86dfaaee64472c00e5f20945729cbebe77f06ce78e08f4098fba41f9d61"
@@ -54,6 +64,8 @@ public sealed class RsaPssSigningTests
     [DataRow(Sha1MaskSignature, "SHA256", "SHA1", 32)]
     [DataRow(Sha224MaskSignature, "SHA256", "SHA224", 32)]
     [DataRow(Sha512MaskSignature, "SHA384", "SHA512", 48)]
+    [DataRow(Sha512T256MaskSignature, "SHA256", "SHA512/256", 32)]
+    [DataRow(Sha512T224MaskSignature, "SHA384", "SHA512/224", 48)]
     public void Sign_WithTheSaltOfAnOpenSslSignature_GivesThatSignature(string expected, string hash, string maskHash, int saltLength)
     {
         RSAParameters parameters = RsaCrtPrivateKeyTests.Example1;
