@@ -5,8 +5,8 @@ namespace Curl.Cryptography;
 
 /// <summary>
 /// PBKDF2 (RFC 8018 section 5.2) with the HMAC of any hash <see cref="HmacByHashName" /> has. The base class library's
-/// <see cref="Rfc2898DeriveBytes" /> takes SHA-1, SHA-256, SHA-384 and SHA-512 on every platform and runs those; MD5, SHA-224 and
-/// SHA-3 are derived here.
+/// <see cref="Rfc2898DeriveBytes" /> takes SHA-1, SHA-256, SHA-384 and SHA-512 on every platform and runs those; MD5, SHA-224,
+/// SHA-512/224, SHA-512/256 and SHA-3 are derived here.
 /// </summary>
 /// <remarks>
 /// Constant-time in the password; its length, the iteration count and the lengths of the salt and the key shape the running time.

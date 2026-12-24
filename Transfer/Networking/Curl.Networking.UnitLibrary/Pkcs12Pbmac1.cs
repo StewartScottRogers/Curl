@@ -32,6 +32,8 @@ internal sealed class Pkcs12Pbmac1
         ["1.2.840.113549.2.9"] = HashAlgorithmName.SHA256,
         ["1.2.840.113549.2.10"] = HashAlgorithmName.SHA384,
         ["1.2.840.113549.2.11"] = HashAlgorithmName.SHA512,
+        ["1.2.840.113549.2.12"] = new("SHA512/224"),
+        ["1.2.840.113549.2.13"] = new("SHA512/256"),
         ["2.16.840.1.101.3.4.2.13"] = new("SHA3-224"),
         ["2.16.840.1.101.3.4.2.14"] = HashAlgorithmName.SHA3_256,
         ["2.16.840.1.101.3.4.2.15"] = HashAlgorithmName.SHA3_384,

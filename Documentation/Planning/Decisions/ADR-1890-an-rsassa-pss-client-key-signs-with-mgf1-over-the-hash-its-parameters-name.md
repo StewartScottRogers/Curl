@@ -26,4 +26,6 @@ or SHA-512 with any other of SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512 for MG
 ## Consequences
 
 - A key whose private parameters cannot be exported signs nothing by hand; one read from `--key` always can be.
-- A key that names SHA-512/224 or SHA-512/256 for MGF1 is still unusable (exit 43), where curl uses it: the BCL has neither hash.
+- Amended on 2026-12-24 for BL-7307: a key may also name SHA-512/224 or SHA-512/256, which `Curl.Cryptography` now builds by hand. For MGF1 it signs
+  with either. For the message no TLS signature scheme uses them, so no certificate is sent, and a server that asks for one ends the connection:
+  exit 35 with TLS 1.2 and 56 with TLS 1.3, as curl 8.24.0 was measured to end.
