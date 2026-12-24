@@ -32,3 +32,4 @@ What BL-7228 did not cover. Read in the code on 2026-12-23, not measured: server
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: a7f1a1ac 892cfaac c271975f efc6e1b7.
