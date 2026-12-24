@@ -35,4 +35,8 @@ internal sealed record QuicDialRequest(
     TimeSpan? ConnectTimeout,
     long ConnectionNumber,
     LocalBindingAddressChooser? LocalBinding = null,
-    bool IsConnectLimitMaxTime = false);
+    bool IsConnectLimitMaxTime = false)
+{
+    /// <summary>Gets a value indicating whether another address is tried when the one being dialled fails, so its failure writes no closing line.</summary>
+    public bool HasNextAddress { get; init; }
+}

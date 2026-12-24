@@ -251,15 +251,17 @@ public sealed partial class TcpConnectorQuicTests
         // A bind failure moves on to the next address, as libcurl's does for TCP (BL-600 Notes).
         var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
         var connector = BindingConnector(opener, new LocalBinding(null, "127.0.0.1", null, 0, 1), new FakeDnsResolver(IPAddress.IPv6Loopback, IPAddress.Loopback));
+        var events = new RecordingTransferEvents();
         Diagnostics.Arrange("resolver addresses", "::1 (cannot bind 127.0.0.1), 127.0.0.1");
 
-        var result = await ConnectMultiplexedAsync(connector, Target());
+        var result = await ConnectMultiplexedAsync(connector, Target(events));
 
         await using var connection = result.Connection!;
         ActBoundFrom(opener);
         Diagnostics.Assert("remote end point", new IPEndPoint(IPAddress.Loopback, 443), connection.RemoteEndPoint);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, 443), connection.RemoteEndPoint);
         Assert.AreEqual((new IPEndPoint(IPAddress.Loopback, 0), 1), opener.BoundFrom.Single());
+        Assert.DoesNotContain(IsFailedToConnectLine, events.Info);
     }
 
     [TestMethod]

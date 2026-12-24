@@ -160,6 +160,7 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual(2, events.Info.Count(line => line == reason), string.Join('\n', events.Info));
         Assert.Contains($"QUIC connect to 127.0.0.1 port 443 failed: {words}", events.Info);
         Assert.Contains($"QUIC connect to {SecondAddress} port 443 failed: {words}", events.Info);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine));
         Assert.AreEqual((1L, false), events.VerifyResults[^1]);
     }
 

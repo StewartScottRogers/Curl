@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-28
+- **Amended 2026-12-24 (BL-7283, measured with curl 8.24.0):** an unusable `--cacert`, `--cert` or cipher setting moves on to the next address too, and `Failed to connect to` is written once, after the last address that failed.
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-728.
 
