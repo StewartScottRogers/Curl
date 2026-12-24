@@ -55,7 +55,7 @@ Initials; the built Curl was run against the same reader afterwards and sent the
   length were already refused by tests.
 - `--curves` over HTTP/3 on Windows is now read as LibreSSL reads it (ADR-1923). The names left out: BL-7330.
 - Gates on 2026-12-24, `Curl.Tls`, `Curl.Quic` and `Curl.Networking` in one measurement: 0 failing members. Its first run stopped on
-  `ExecuteAsync_Http3BothFailAfterTheTimeoutTcpFirst_...` (BL-7314, open: it fails now and then on a busy computer); the Http tests passed when run again.
+  `ExecuteAsync_Http3BothFailAfterTheTimeoutTcpFirst_...` (BL-7314, fixed since: it failed now and then on a busy computer); the Http tests passed when run again.
 - Linux (`dotnet/sdk:10.0` container): seven `Curl.Networking` tests fail there with and without this change, five about Punycode hosts and two about SMTP
   UTF-8 mailboxes.
 ## Log
