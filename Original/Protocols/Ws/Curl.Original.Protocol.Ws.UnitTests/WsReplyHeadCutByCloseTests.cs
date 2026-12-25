@@ -31,6 +31,8 @@ public sealed class WsReplyHeadCutByCloseTests
     [DataRow(Status200 + "bad\r\n", Status200, "< bad\r\n|* Invalid response header")]
     [DataRow(Status101 + "bad\r\n", Status101, "< bad\r\n|* Invalid response header")]
     [DataRow(Status200 + "bad\r\n ", Status200, "< bad")]
+    [DataRow(Status101 + "A: 1\r\nbad\r\n", Status101 + "A: 1\r\n", "< A: 1\r\n|< bad\r\n|* Invalid response header")]
+    [DataRow(Interim + "bad\r\n", Interim, "< bad\r\n|* Invalid response header")]
     [DataRow(Status101 + "Upgrade: websocket\r\n ", Status101, "< Upgrade: websocket")]
     [DataRow(Status101 + "Upgrade: websocket\r\nZ: par", Status101 + "Upgrade: websocket\r\n", "< Upgrade: websocket\r\n|< Z: par")]
     [DataRow(Status200 + "A: 1", Status200, "< A: 1")]
