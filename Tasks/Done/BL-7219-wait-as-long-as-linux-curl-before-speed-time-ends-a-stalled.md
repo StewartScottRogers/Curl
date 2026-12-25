@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-25
 ---
 # BL-7219 — Wait as long as Linux curl before --speed-time ends a stalled upload (STD-588)
 
@@ -43,3 +43,4 @@ Not measured: TLS uploads (they write through the stream under the TLS layer and
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: f4a7fcb3 8e82c51a 9d90c317.
+- 2026-12-25: Doing -> Done. CI run 51748380252 passed

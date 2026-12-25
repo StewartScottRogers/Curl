@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitTests, Conformance/Harness/Curl.Conformance.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7368 — Give the upstream cases that are judged by real time a turn with no other test running
 
@@ -39,3 +39,4 @@ CI run 51715306773 (6ad44c73d6, windows-latest, attempt 2) failed "test1792 [ftp
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 497780d5 16fd89b2 ec34c0f6.
+- 2026-12-25: Doing -> Done. CI run 51748380252 passed

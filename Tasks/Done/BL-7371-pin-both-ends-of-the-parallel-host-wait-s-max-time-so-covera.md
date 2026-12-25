@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7371 — Pin both ends of the parallel host wait's --max-time so coverage does not depend on timing
 
@@ -36,3 +36,4 @@ Session lane 2, 2026-12-24.
 - Each run alone with coverage: lines 115,116 covered and passed in 20 of 20 runs; lines 124,125 covered and passed in 20 of 20 runs (2 hits a line in the report).
 - With the catch filter inverted the new test hangs and the 60 s blame limit fails it.
 - Curl.Console.UnitTests 4024 passed, 43 skipped; Curl.Conformance.UnitTests 4713 passed, 1 skipped; format clean. No product code changed, so the quality gate was not re-measured.
+- 2026-12-25: Doing -> Done. CI run 51748380252 passed

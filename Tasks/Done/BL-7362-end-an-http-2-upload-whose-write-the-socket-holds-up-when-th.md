@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7362 — End an HTTP/2 upload whose write the socket holds up when the server answers or closes
 
@@ -57,3 +57,4 @@ Done by session lane 6 on 2026-12-24; the reasons are in ADR-1950.
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 06206087 210a5e89 47f88e4b c271975f.
+- 2026-12-25: Doing -> Done. CI run 51748380252 passed

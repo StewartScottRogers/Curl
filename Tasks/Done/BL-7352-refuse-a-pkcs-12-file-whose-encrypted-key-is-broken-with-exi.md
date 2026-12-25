@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7352 — Refuse a PKCS#12 file whose encrypted key is broken with exit 58 instead of a crash or exit 2
 
@@ -54,3 +54,4 @@ Done by session lane 4 in commit 9889373ea3; decision in ADR-1933.
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: ccd94aa3 b3ab1389 c271975f.
+- 2026-12-25: Doing -> Done. CI run 51748380252 passed
