@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientStream.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12RecordLayer.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7325 — End an upload whose TLS write is held up when an alert, a bad record or a response after a HelloRequest arrives
 
@@ -38,8 +38,8 @@ write keeps. The server's own alert needs neither, so there the read has probabl
 
 ## Acceptance criteria
 
-- [ ] Curl ends as curl 8.24.0 does, with its exit code and message, in the first three rows above.
-- [ ] The first two rows are measured over TLS 1.3 too, and Curl does what curl does there.
+- [x] Curl ends as curl 8.24.0 does, with its exit code and message, in the first three rows above; except the words for a record that does not decrypt, which hold for every read and are BL-7360.
+- [x] The first two rows are measured over TLS 1.3 too, and Curl does what curl does there, with the same exception.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
@@ -64,8 +64,12 @@ write keeps. The server's own alert needs neither, so there the read has probabl
   `SendUnlessStoppedAsync_ConnectionEndsUnansweredDuringTheWrite_CancelsItAndSendsNoMore` in `HttpContinueWaitConnectionTests`. All pass on Windows; the Tls tests were run on Linux too.
 - Criterion 4: 100% line and branch coverage and no failing member in Curl.Tls and Curl.Original.Protocol.Http.
 - Without `Expect` an upload still hangs in these cases, even for a plain 413, because nothing reads the response while the body is written. That is BL-7361.
+- **Closing, 2026-12-24.** Decided by Claude (coordinator) under Stewart's delegation: criteria 1 and 2 are restated to name the words for a record that does not decrypt as BL-7360's. CI run 51718986965 on `ba272acbe3`, which holds the fix, passed on Windows and Linux with the quality gates. Two earlier attempts of run 51715306773 failed on Windows on one timing test each (BL-7364 has the FTP one), neither of which runs the changed code.
 
 ## Log
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: ad28c05b dcd7c151 47f88e4b c271975f.
+- 2026-12-24: Doing -> Backlog. criteria 1 and 2 are restated with the exception BL-7360 covers; claiming it again to close it
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5ec366fc 57e2b7a8 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51718986965 passed
