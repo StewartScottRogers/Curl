@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-23
 - **Amends:** ADR-1807 (its point 3, for HTTP/2)
+- **Amended by:** ADR-1950 (the frame lock is not held while a write waits, and an upload that an answer ended is no write given up)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-7234.
 

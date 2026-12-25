@@ -22,8 +22,8 @@ namespace Curl.Original.Protocol.Http;
 /// <para>
 /// Several transfers may run on it at once, each on a stream of its own, as curl multiplexes
 /// <c>-Z</c> transfers (BL-717): every use of the frame layer holds one lock, a stream waits
-/// for the connection's next bytes without it (<see cref="ReadAheadConnectionStream" />), and
-/// whichever stream then reads a frame hands it to the stream it belongs to. A failure of the
+/// for the connection's next bytes and for what it wrote to go out without it (<see cref="ReadAheadConnectionStream" />), so
+/// a peer that takes nothing more is still heard (BL-7362), and whichever stream then reads a frame hands it to the stream it belongs to. A failure of the
 /// connection itself is kept and given to every stream that reads after it; a GOAWAY that only
 /// leaves some streams unprocessed fails those and lets the others finish (STD-522).
 /// </para>
@@ -80,6 +80,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     private bool isPrefaceSent;
     private bool isClosingGoAwaySkipped;
     private bool isPeerGone;
+    private bool isUploadLeftUnfinished;
 
     private bool isUpgradeSettingsDue;
     private bool isUpgradedStreamOpened;
@@ -205,14 +206,27 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     internal void MarkPeerGone() => isPeerGone = true;
 
     /// <summary>
+    /// Records that a stream stopped waiting for its DATA to go out because the response had come: closing the connection
+    /// does not wait for that DATA either. The connection still takes new streams, as curl 8.24.0 sends its next request on
+    /// it (measured, BL-7362 Notes).
+    /// </summary>
+    internal void LeaveUploadUnfinished() => isUploadLeftUnfinished = true;
+
+    /// <summary>Waits until a write is out; a caller that gives up on it leaves the connection taking no new stream (<see cref="AcceptsNewStreams" />).</summary>
+    /// <param name="write">The write, such as <see cref="Http2QueuedData.GoneOut" />.</param>
+    /// <param name="cancellationToken">Ends the wait, not the write.</param>
+    /// <returns>A task that completes when the write has.</returns>
+    internal Task WaitForWriteAsync(Task write, CancellationToken cancellationToken) => incoming.WaitForWriteAsync(write, cancellationToken);
+
+    /// <summary>
     /// Resets each unfinished stream (<see cref="ResetUnfinishedStreamsAsync" />), then sends
     /// GOAWAY with NO_ERROR, last stream 0 and debug data <c>shutdown</c> and a NUL, as
     /// curl 8.18.0 does when it closes an HTTP/2 connection (measured, BL-817 and BL-5906 Notes); nothing
     /// when no preface went out, when a GOAWAY already has, after <see cref="SkipClosingGoAway" />, when the peer closed the
-    /// connection, or while a write given up on is still unfinished, which is then stopped, since the peer is not taking it and
+    /// connection, or while a write given up on, or an upload an answer ended, is still unfinished, which is then stopped, since the peer is not taking it and
     /// these writes could wait for ever (BL-6006). A connection that fails the write is closing anyway, so that is not an error.
     /// A peer that stops reading only now is waited for <see cref="ClosingLimit" /> on the session's
-    /// <see cref="TimeProvider" />, the wait for the frame lock included; the frames are then given up (BL-6036, ADR-1433).
+    /// <see cref="TimeProvider" />, the wait for the writes already in line included; the frames are then given up (BL-6036, ADR-1433).
     /// </summary>
     /// <param name="cancellationToken">Cancels the writes.</param>
     /// <returns>A task that completes when the frames are written or given up, or at once when none is due.</returns>
@@ -233,10 +247,11 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
 
     private async ValueTask SendClosingFramesAsync(CancellationToken cancellationToken)
     {
+        await WaitForWritesInLineAsync(cancellationToken).ConfigureAwait(false);
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!isPrefaceSent || isClosingGoAwaySkipped || Frames.IsGoAwaySent || Frames.IsClosedByPeer || incoming.IsWriteUnfinished)
+            if (!OwesClosingFrames)
             {
                 return;
             }
@@ -245,6 +260,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             Frames.FrameObserver = null;
             await ResetUnfinishedStreamsAsync(cancellationToken).ConfigureAwait(false);
             await Frames.SendGoAwayAsync(Http2ErrorCode.NoError, ShutdownDebugData, cancellationToken).ConfigureAwait(false);
+            await WaitForWriteAsync(incoming.LastWrite, cancellationToken).ConfigureAwait(false);
             await Connection.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
@@ -256,6 +272,21 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             _ = incoming.StopUnfinishedWrite();
             frameLock.Release();
         }
+    }
+
+    private bool OwesClosingFrames =>
+        isPrefaceSent && !isClosingGoAwaySkipped && !Frames.IsGoAwaySent && !Frames.IsClosedByPeer && !incoming.IsWriteUnfinished;
+
+    /// <summary>Waits for the writes already in line to go out or fail, unless one was given up or an upload was left unfinished.</summary>
+    private async ValueTask WaitForWritesInLineAsync(CancellationToken cancellationToken)
+    {
+        if (incoming.IsWriteGivenUp || isUploadLeftUnfinished)
+        {
+            return;
+        }
+
+        await WaitForWriteAsync(incoming.LastWrite, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>
@@ -290,24 +321,50 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     {
         while (true)
         {
-            Task read;
+            int streamId = 0;
+            Task headersOrRead;
             await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 if (MayOpenStream())
                 {
-                    return await OpenStreamAsync(receiver, fields, isEndStream, cancellationToken).ConfigureAwait(false);
+                    streamId = await OpenStreamAsync(receiver, fields, isEndStream, cancellationToken).ConfigureAwait(false);
+                    headersOrRead = incoming.LastWrite;
                 }
-
-                read = BeginReadTowardsNextFrame(null, cancellationToken);
+                else
+                {
+                    headersOrRead = BeginReadTowardsNextFrame(null, cancellationToken);
+                }
             }
             finally
             {
                 frameLock.Release();
             }
 
-            await RouteNextFrameAsync(read, null, cancellationToken).ConfigureAwait(false);
+            if (streamId != 0)
+            {
+                await WaitForHeadersAsync(streamId, headersOrRead, cancellationToken).ConfigureAwait(false);
+                return streamId;
+            }
+
+            await RouteNextFrameAsync(headersOrRead, null, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Waits until a stream's HEADERS are out. They still go out when the wait is cancelled, and the transfer giving up never
+    /// learns the identifier to reset the stream by, so it is reset here, without waiting.
+    /// </summary>
+    private async Task WaitForHeadersAsync(int streamId, Task headers, CancellationToken cancellationToken)
+    {
+        Task goneOut = WaitForWriteAsync(headers, cancellationToken);
+        await goneOut.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (goneOut.IsCanceled)
+        {
+            await QueueResetAsync(streamId, Http2ErrorCode.StreamClosed).ConfigureAwait(false);
+        }
+
+        await goneOut.ConfigureAwait(false);
     }
 
     /// <summary>
@@ -324,6 +381,8 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <returns>The stream's identifier, 1.</returns>
     internal async ValueTask<int> StartUpgradedStreamAsync(Http2StreamConnection receiver, CancellationToken cancellationToken)
     {
+        int streamId;
+        Task preface;
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -332,15 +391,18 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             await Frames.SendPrefaceAsync(cancellationToken).ConfigureAwait(false);
             isPrefaceSent = true;
             isUpgradeSettingsDue = true;
-            int streamId = Register(Frames.OpenUpgradedStream(), receiver);
+            streamId = Register(Frames.OpenUpgradedStream(), receiver);
             await SendStreamWindowUpdateAsync(streamId, receiver.ReceiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
             isUpgradedStreamOpened = true;
-            return streamId;
+            preface = incoming.LastWrite;
         }
         finally
         {
             frameLock.Release();
         }
+
+        await WaitForWriteAsync(preface, cancellationToken).ConfigureAwait(false);
+        return streamId;
     }
 
     /// <summary>
@@ -349,17 +411,20 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// default 65535 until the peer acknowledges this client's SETTINGS, 65536 after, as
     /// nghttp2 counts it - 10420225 on the first stream of a prior-knowledge connection,
     /// 10420224 on the next (measured, BL-817 Notes). After an h2c upgrade the settings count as acknowledged once stream 1 is open, so later streams get 10420224 (CGR-277).
+    /// Nothing is sent once the response's last frame has been read, since the stream may then be over.
     /// </summary>
-    /// <param name="streamId">The stream whose window grows.</param>
-    /// <param name="receiveBytesPerSecond">The transfer's <c>--limit-rate</c>, or <see langword="null" /> for none.</param>
-    /// <param name="cancellationToken">Cancels the writes.</param>
-    /// <returns>A task that completes when the frame is written.</returns>
-    internal async ValueTask GrowStreamReceiveWindowAsync(int streamId, long? receiveBytesPerSecond, CancellationToken cancellationToken)
+    /// <param name="receiver">The stream whose window grows.</param>
+    /// <param name="cancellationToken">Cancels the wait for the frame layer.</param>
+    /// <returns>A task that completes when the frame is in line, without waiting for the peer to take it.</returns>
+    internal async ValueTask GrowStreamReceiveWindowAsync(Http2StreamConnection receiver, CancellationToken cancellationToken)
     {
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await SendStreamWindowUpdateAsync(streamId, receiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
+            if (!receiver.IsLastFrameRead)
+            {
+                await SendStreamWindowUpdateAsync(receiver.StreamId, receiver.ReceiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -377,44 +442,24 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
-    /// <summary>Sends DATA on a stream within the flow-control windows (<see cref="Http2Connection.WriteDataAsync" />).</summary>
+    /// <summary>
+    /// Puts DATA on a stream in line within the flow-control windows (<see cref="Http2Connection.WriteDataAsync" />). When
+    /// the windows cut it short the result says how many frames had been read by then, so <see cref="ReceiveAsync" /> starts no read for the
+    /// stream once a later frame, which may have reopened the window, has been read (BL-6177).
+    /// </summary>
     /// <param name="streamId">The stream.</param>
     /// <param name="data">The bytes to send.</param>
     /// <param name="isEndStream">Whether the last byte sent ends the stream.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>How many bytes went out, 0 when the windows are used up.</returns>
-    internal async ValueTask<int> WriteDataAsync(int streamId, ReadOnlyMemory<byte> data, bool isEndStream, CancellationToken cancellationToken)
+    /// <param name="cancellationToken">Cancels the wait for the frame layer.</param>
+    /// <returns>What was put in line; the peer may not have taken it yet.</returns>
+    internal async ValueTask<Http2QueuedData> QueueDataAsync(int streamId, ReadOnlyMemory<byte> data, bool isEndStream, CancellationToken cancellationToken)
     {
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await Frames.WriteDataAsync(streamId, data, isEndStream, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            frameLock.Release();
-        }
-    }
-
-    /// <summary>
-    /// Sends <paramref name="sender" />'s body DATA as <see cref="WriteDataAsync" /> does and, when
-    /// the windows cut it short, records in <see cref="Http2StreamConnection.DataRefusedAtFrame" />
-    /// how many frames had been read by then, so <see cref="ReceiveAsync" /> starts no read for the
-    /// stream once a later frame, which may have reopened the window, has been read (BL-6177).
-    /// </summary>
-    /// <param name="sender">The stream sending.</param>
-    /// <param name="data">The bytes to send.</param>
-    /// <param name="isEndStream">Whether the last byte sent ends the stream.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>How many bytes went out, 0 when the windows are used up.</returns>
-    internal async ValueTask<int> WriteBodyDataAsync(Http2StreamConnection sender, ReadOnlyMemory<byte> data, bool isEndStream, CancellationToken cancellationToken)
-    {
-        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            int sent = await Frames.WriteDataAsync(sender.StreamId, data, isEndStream, cancellationToken).ConfigureAwait(false);
-            sender.DataRefusedAtFrame = sent < data.Length ? framesRead : null;
-            return sent;
+            int length = await Frames.WriteDataAsync(streamId, data, isEndStream, cancellationToken).ConfigureAwait(false);
+            bool isNoneQueued = length == 0 && !data.IsEmpty;
+            return new Http2QueuedData(length, isNoneQueued ? Task.CompletedTask : incoming.LastWrite, length < data.Length ? framesRead : null);
         }
         finally
         {
@@ -433,32 +478,30 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <returns>A task that completes when the frame is written, or is left to follow an unfinished write.</returns>
     internal async ValueTask ResetStreamAsync(int streamId, Http2ErrorCode errorCode, CancellationToken cancellationToken)
     {
+        Task reset;
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (incoming.IsWriteUnfinished)
-            {
-                QueueReset(streamId, errorCode);
-                return;
-            }
-
+            bool followsUnfinishedWrite = incoming.IsWriteUnfinished;
             _ = openStreams.Remove(streamId);
             await Frames.ResetStreamAsync(streamId, errorCode, cancellationToken).ConfigureAwait(false);
+            reset = followsUnfinishedWrite ? Task.CompletedTask : incoming.LastWrite;
         }
         finally
         {
             frameLock.Release();
         }
+
+        await WaitForWriteAsync(reset, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Leaves an RST_STREAM to follow a write that has not all gone out, without waiting for either: a cancelled token gives up only
-    /// the wait (<see cref="ReadAheadConnectionStream.WriteAsync" />), so the frame is in line when this returns. The frame lock is held here.
-    /// </summary>
-    private void QueueReset(int streamId, Http2ErrorCode errorCode)
+    /// <summary>Puts an RST_STREAM in line without waiting for it, for a transfer that has ended already and has no use for its failure.</summary>
+    private async Task QueueResetAsync(int streamId, Http2ErrorCode errorCode)
     {
+        await frameLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         _ = openStreams.Remove(streamId);
-        _ = Frames.ResetStreamAsync(streamId, errorCode, new CancellationToken(canceled: true));
+        await Frames.ResetStreamAsync(streamId, errorCode, CancellationToken.None).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        frameLock.Release();
     }
 
     /// <summary>
@@ -570,17 +613,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         int streamId = Register(Frames.OpenStream(), receiver);
         receiver.ReportOpened(streamId, fields);
         byte[] headerBlock = Encode(fields);
-        try
-        {
-            await Frames.WriteHeadersAsync(streamId, headerBlock, isEndStream, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // The HEADERS still go out, and the transfer giving up never learns the identifier to reset the stream by.
-            QueueReset(streamId, Http2ErrorCode.StreamClosed);
-            throw;
-        }
-
+        await Frames.WriteHeadersAsync(streamId, headerBlock, isEndStream, cancellationToken).ConfigureAwait(false);
         receiver.FrameLog.FrameSent("HEADERS", streamId, headerBlock.Length);
         return streamId;
     }
@@ -609,7 +642,6 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         bool wasSettingsReceived = Frames.IsPeerSettingsReceived;
         bool wasGoAwayReceived = Frames.PeerGoAway is not null;
         framesRead++;
-        incoming.IsTakingFrame = true;
         Http2StreamFrame? frame;
         try
         {
@@ -653,7 +685,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
         finally
         {
-            incoming.IsTakingFrame = false;
+
             LogPeerConnectionFrames(wasSettingsReceived, wasGoAwayReceived);
         }
 
@@ -969,6 +1001,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         owner.Take(frame, fields);
         if (frame.IsEndStream)
         {
+            owner.IsLastFrameRead = true;
             _ = openStreams.Remove(frame.StreamId);
             owner.FrameTrace?.StreamClosed(frame.StreamId);
         }
