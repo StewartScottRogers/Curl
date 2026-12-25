@@ -1,5 +1,5 @@
 ---
-id: BL-7387
+id: BL-7391
 title: Keep a pushed frame piece from completing the read before the test waits for it
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7387 — Keep a pushed frame piece from completing the read before the test waits for it
+# BL-7391 — Keep a pushed frame piece from completing the read before the test waits for it
 
 ## Goal
 
