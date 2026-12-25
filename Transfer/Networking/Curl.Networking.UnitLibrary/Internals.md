@@ -486,7 +486,8 @@ Per ADR-0292 (BL-1025) QUIC's UDP sockets bind the same way: `TcpConnector` puts
 `QuicDialRequest.LocalBinding`, and `QuicDialer` binds each socket through
 `IUdpChannelOpener.OpenFrom` (`TcpDialer.BindLocalEnd` walks the range) before it reports the trust
 anchors; a failed bind moves on to the next address and ends with exit 45, 43 or 7 and the one line
-`Failed to connect to <host>:<port> after N ms: <words>`, with no `QUIC connect to` line.
+`Failed to connect to <host>:<port> after N ms: <words>`, with no `QUIC connect to` line. Each such line names a `--connect-to` destination
+after `via`, as the TCP path does (`QuicDialRequest.FailedToConnect`, BL-7332).
 Per BL-1077 an `--interface` name is first bound as a device there too, through
 `IUdpChannelOpener.OpenFromDeviceAsync`, whose `UdpChannelOpener` runs the same
 `TcpDialer.BindDeviceOrLocalEndAsync` with `TcpDialer.TryBindToDevice` (internal constructor seam for

@@ -37,6 +37,15 @@ internal sealed record QuicDialRequest(
     LocalBindingAddressChooser? LocalBinding = null,
     bool IsConnectLimitMaxTime = false)
 {
+    /// <summary>Gets whether a <c>--connect-to</c> mapping, or an alternative service, chose the destination.</summary>
+    public bool IsMapped { get; init; }
+
+    /// <summary>
+    /// Gets how curl's closing line of a failed connect begins: <c>Failed to connect to &lt;host&gt;:&lt;port&gt;</c>, with <c> via</c> and
+    /// the destination when it is mapped (BL-7332).
+    /// </summary>
+    public string FailedToConnect => $"Failed to connect to {Target.Host}:{Target.Port}{(IsMapped ? $" via {DestinationHost}:{Port}" : string.Empty)}";
+
     /// <summary>Gets what this attempt shares with the others racing it; a dial of one channel has its own.</summary>
     public QuicRaceReport Race { get; init; } = new(1);
 

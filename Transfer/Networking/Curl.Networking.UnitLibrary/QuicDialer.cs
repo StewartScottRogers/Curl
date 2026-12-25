@@ -725,7 +725,7 @@ public sealed class QuicDialer
             _ => CurlExitCode.CouldntConnect,
         };
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
-        var message = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {WordsOf(exitCode)}";
+        var message = $"{request.FailedToConnect} after {elapsedMilliseconds} ms: {WordsOf(exitCode)}";
         ReportFailedToConnectAfterTheLastAddress(request, message);
         return MultiplexedConnectResult.Failed(exitCode, message);
     }
@@ -895,7 +895,7 @@ public sealed class QuicDialer
         }
 
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
-        var failedToConnect = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {words}";
+        var failedToConnect = $"{request.FailedToConnect} after {elapsedMilliseconds} ms: {words}";
         ReportFailedToConnectAfterTheLastAddress(request, failedToConnect);
         return MultiplexedConnectResult.Failed(failure.ExitCode, IsWordedByFailedToConnect(failure) ? failedToConnect : failure.Message);
     }
@@ -939,7 +939,7 @@ public sealed class QuicDialer
     }
 
     private static void ReportFailedToConnectAfterTheTimeout(QuicDialRequest request, long milliseconds) =>
-        request.Target.Events.ReportInfo($"Failed to connect to {request.Target.Host}:{request.Target.Port} after {milliseconds} ms: {WordsOf(CurlExitCode.OperationTimedOut)}");
+        request.Target.Events.ReportInfo($"{request.FailedToConnect} after {milliseconds} ms: {WordsOf(CurlExitCode.OperationTimedOut)}");
 
     // --connect-timeout counts from the connect's start, across every address (ADR-0117), and the
     // message never names less than it (ADR-1457). Only a connect with a limit times out. -m ending it gives the timeout
