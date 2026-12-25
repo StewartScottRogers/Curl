@@ -1,0 +1,32 @@
+---
+id: BL-7388
+title: Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
+requirement: none
+created: 2026-12-25
+completed:
+---
+# BL-7388 — Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
+
+## Goal
+
+The lone carriage return after an interim head is kept.
+
+## Context
+
+Found in BL-7139. Server sends `HTTP/1.1 103 E\r\n\r\n\r` and closes: curl 8.24.0 exits 8 `Invalid status line` with size_header 19 and a -D file ending `\r\n\r\n\r`; Curl gives size_header 18 and drops the last `\r` from -D, over http and ws.
+
+## Acceptance criteria
+
+- [ ] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
+- [ ] A focused unit test in each changed library's .UnitTests project, seen to fail first.
+
+## Notes
+
+## Log
+
+- 2026-12-25: Created.
