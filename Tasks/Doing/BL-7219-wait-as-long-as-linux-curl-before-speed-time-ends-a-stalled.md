@@ -31,3 +31,4 @@ Split from BL-7055. Measured 2026-12-23 in WSL Ubuntu with curl 8.24.0 (/home/st
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: f4a7fcb3 8e82c51a 9d90c317.
