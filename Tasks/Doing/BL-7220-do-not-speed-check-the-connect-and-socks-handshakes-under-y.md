@@ -22,8 +22,8 @@ Found by BL-7055. Measured 2026-12-23 on Windows, curl 8.24.0, `-Y 100 -y 2` aga
 
 ## Acceptance criteria
 
-- [ ] The SOCKS case and a CONNECT case end as curl's do, pinned by unit tests.
-- [ ] Changed libraries stay inside the four quality gates and their fast tests pass.
+- [x] The SOCKS case and a CONNECT case end as curl's do, pinned by unit tests.
+- [x] Changed libraries stay inside the four quality gates and their fast tests pass.
 
 ## Notes
 
@@ -33,7 +33,9 @@ Measured 2026-12-25 on Windows, `-Y 100 -y 2`, loopback proxies and servers that
 
 Tests: Engine, Core, Libcurl, Api, Console and both Conformance test projects pass on Windows; Engine also on Linux. With the new call removed, 3 of the 4 cases then in LowSpeedBeforeTransferStartTests failed. Fake handlers in existing tests now report the transfer started, as the real handlers do.
 
-Not checked: macOS; a later -L hop is still checked while it connects; the socket-action API's low-speed deadline (TransferSocketWait) is unchanged; a scheme-less URL with --proto-default tftp would never be checked (read in the code).
+Gates: Measure-CodeQuality Core 0 failing members; Engine had one branch (no URL) uncovered, closed by a further test and confirmed with coverage (100% line and branch on that method). Format clean.
+
+Not checked: macOS; proxies that close cleanly rather than reset; a later -L hop is still checked while it connects; the socket-action API's low-speed deadline (TransferSocketWait) is unchanged; a scheme-less URL with --proto-default tftp would never be checked (read in the code).
 
 ## Log
 
