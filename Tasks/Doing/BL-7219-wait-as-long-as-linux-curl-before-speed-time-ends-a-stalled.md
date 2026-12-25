@@ -22,12 +22,23 @@ Split from BL-7055. Measured 2026-12-23 in WSL Ubuntu with curl 8.24.0 (/home/st
 
 ## Acceptance criteria
 
-- [ ] The measured case reports the same exit code and a time within 2 s of curl's on Linux, and a server that resumes reading after 12 s receives the whole message with exit 0.
-- [ ] A unit test pins the behaviour without a socket.
-- [ ] Changed libraries stay inside the four quality gates and their fast tests pass.
+- [x] The measured case reports the same exit code and a time within 2 s of curl's on Linux, and a server that resumes reading after 12 s receives the whole message with exit 0.
+- [x] A unit test pins the behaviour without a socket.
+- [x] Changed libraries stay inside the four quality gates and their fast tests pass.
 
 ## Notes
 
+Cause: Linux reports a socket writable only once a third of its send buffer is free, but `send` takes any free room. curl sends one 65536-byte
+buffer at each one-second speed-check wake (`--trace-time`: 12 of them after the server stopped); .NET's send waited for writability.
+Fix (ADR-1946): on Linux `StreamConnection.WriteAsync` waits before each send until the socket is writable or a second has passed, then sends
+without blocking. Sending into all free room at once was tried and still ended 9 to 13 s early.
+
+Measured 2026-12-24 in WSL, curl 8.24.0 and a linux-x64 build of the final code, loopback mocks, `-Y 1`, as exit and time for `-y 2` / `-y 5`:
+- SMTP 32 MB, server stops 12 s after `354`: curl 0 12.1 / 12.1; Curl 0 12.2 / 12.2, whole mail (before: 28 at 8.0 / 12.0).
+- SMTP, server stops 60 s: curl 28 20.1 / 23.1; Curl 28 21.0 / 24.1 (before: 8.0 / 12.0).
+- HTTP `-T` 30 MB to `nc -l | sleep 40`: curl 28 21.3 / 24.2; Curl 28 22.1 / 25.0 (before: 9.0 / 12.0).
+
+Not measured: TLS uploads (they write through the stream under the TLS layer and are unchanged), macOS, and any Linux but WSL's.
 ## Log
 
 - 2026-12-23: Created.

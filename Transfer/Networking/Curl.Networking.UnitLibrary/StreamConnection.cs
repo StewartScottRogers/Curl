@@ -194,7 +194,62 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
             _hadUnreadBytesOrEndAtLastWrite = _hasReadBytes ? HasUnreadBytesOrEndBeforeWrite(_stream) : HasUnreadBytesBeforeFirstRead(_stream);
         }
 
-        return _stream.WriteAsync(buffer, cancellationToken);
+        return SendsAsSpaceFrees ? WriteAsSpaceFreesAsync(buffer, cancellationToken) : _stream.WriteAsync(buffer, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets whether <see cref="WriteAsync" /> sends as libcurl does on Linux: at once while the socket is writable,
+    /// and once a second while it is not, each time what the send buffer takes then: <see langword="true" /> on Linux, set by tests on any platform (ADR-1946).
+    /// </summary>
+    /// <remarks>
+    /// Linux reports a socket writable only once a third of its send buffer is free, but a send takes any free
+    /// room. libcurl's once-a-second speed check sends into that room, so an upload to a server that has stopped
+    /// reading goes on moving for some seconds, and <c>--speed-time</c> starts counting only after it stops.
+    /// </remarks>
+    internal bool SendsAsSpaceFrees { get; init; } = OperatingSystem.IsLinux();
+
+    /// <summary>
+    /// Gets the wait before each send under <see cref="SendsAsSpaceFrees" />: none when the socket under a
+    /// <see cref="NetworkStream" /> is writable, else until it is or one second has passed; tests set it.
+    /// </summary>
+    internal Func<Stream, CancellationToken, ValueTask> WaitForRoomToSend { get; init; } = WaitUntilSocketUnderIsWritableOrOneSecond;
+
+    private async ValueTask WriteAsSpaceFreesAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            await WaitForRoomToSend(_stream, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (SendWithoutBlocking(_stream, buffer) is not { } taken)
+            {
+                await _stream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
+            buffer = buffer[taken..];
+            if (buffer.IsEmpty)
+            {
+                return;
+            }
+        }
+    }
+
+    // A socket in error counts as writable, and the send that follows reports the error.
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static ValueTask WaitUntilSocketUnderIsWritableOrOneSecond(Stream stream, CancellationToken cancellationToken) =>
+        stream is not NetworkStream network || network.Socket.Poll(0, SelectMode.SelectWrite)
+            ? ValueTask.CompletedTask
+            : new(Task.Run(() => WaitUpToOneSecondForWritable(network.Socket, cancellationToken), cancellationToken));
+
+    // Waits in slices of 100 ms so that a cancelled write ends promptly.
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static void WaitUpToOneSecondForWritable(Socket socket, CancellationToken cancellationToken)
+    {
+        int slices = 0;
+        while (slices < 10 && !cancellationToken.IsCancellationRequested && !socket.Poll(100_000, SelectMode.SelectWrite))
+        {
+            slices++;
+        }
     }
 
     /// <inheritdoc />

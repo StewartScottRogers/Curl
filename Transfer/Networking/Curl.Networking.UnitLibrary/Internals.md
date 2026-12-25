@@ -741,7 +741,9 @@ as test1802's proxy leaves after its CONNECT reply before closing, where curl pr
 nor per ADR-0878 (BL-3304) when it found the peer's unread FIN, as on a kept connection the server
 closed and curl reused. The peek for that FIN never waits, as the read a connection keeps pending can
 empty the socket first (ADR-1807, BL-7156). Off Windows a write checks nothing first (ADR-1386, BL-5939): on Linux
-the peek would take a reset socket's pending error. `UdpDatagramConnector` opens channels
+the peek would take a reset socket's pending error. On Linux `WriteAsync` sends without blocking, at once while the socket is writable
+and otherwise once a second, as libcurl's speed-check wake does (`SendsAsSpaceFrees`, `WaitForRoomToSend`,
+ADR-1946, BL-7219). `UdpDatagramConnector` opens channels
 through an internal seam, so its tests need no socket. `UdpDatagramChannelTests` opens,
 cancels and disposes local UDP sockets without sending anything.
 `SslStreamTlsProviderTests` runs real handshakes against a server-side `SslStream` over
