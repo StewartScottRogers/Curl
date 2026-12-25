@@ -90,6 +90,42 @@ public sealed class HttpReplyHeadCutByCloseTests
         Assert.IsFalse(events.Events.Any(line => line.StartsWith('{')));
     }
 
+    /// <summary>
+    /// The colon-less last line and the dropped folded or unfinished line are shown by <c>-v</c> and are no part of the
+    /// head (BL-7139).
+    /// </summary>
+    [TestMethod]
+    [DataRow(Status200 + "bad", Status200, "< bad")]
+    [DataRow(Status200 + "bad\r\n", Status200, "< bad\r\n|* Invalid response header")]
+    [DataRow(Status101 + "bad\r\n", Status101, "< bad\r\n|* Invalid response header")]
+    [DataRow(Status200 + "bad\r\n ", Status200, "< bad")]
+    [DataRow(Status101 + "Upgrade: websocket\r\n ", Status101, "< Upgrade: websocket")]
+    [DataRow(Status101 + "Upgrade: websocket\r\nZ: par", Status101 + "Upgrade: websocket\r\n", "< Upgrade: websocket\r\n|< Z: par")]
+    [DataRow(Status200 + "A: 1", Status200, "< A: 1")]
+    public async Task ExecuteAsync_CutOffLine_IsShownByVerboseAndNotWritten(string reply, string written, string shown)
+    {
+        var events = new RecordingTransferEvents();
+        (TransferResult result, string headers) = await RunAsync(reply, HttpFailMode.None, events);
+
+        string[] expected = ["< " + written[..(written.IndexOf('\n') + 1)], .. shown.Split('|')];
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(written, headers);
+        CollectionAssert.AreEqual(expected, VerboseLines(events));
+    }
+    [TestMethod]
+    public async Task ExecuteAsync_InterimHeadEndedByALoneCarriageReturn_ShowsItBeforeTheEmptyReply()
+    {
+        var events = new RecordingTransferEvents();
+
+        (TransferResult result, _) = await RunAsync(Interim + "\r", HttpFailMode.None, events);
+
+        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
+        CollectionAssert.Contains(VerboseLines(events), "< \r");
+    }
+
+    private static string[] VerboseLines(RecordingTransferEvents events) =>
+        [.. events.Events.Where(line => line.StartsWith("< ", StringComparison.Ordinal) || line == "* Invalid response header")];
+
     private async Task<(TransferResult Result, string Headers)> RunAsync(string reply, HttpFailMode fail, RecordingTransferEvents? events = null)
     {
         MemoryStream headers = new();
