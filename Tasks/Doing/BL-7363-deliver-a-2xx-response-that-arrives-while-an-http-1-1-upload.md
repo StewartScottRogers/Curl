@@ -65,3 +65,4 @@ would, read in the code and not measured, leave both waiting. A line that is no 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5eb49f09 3d3582e9 87e3711b 6d9ec4d0 4aecf407 47f88e4b c271975f.

@@ -33,12 +33,33 @@ Without `-m` Curl waits for as long as the server keeps the connection open. Rea
 
 ## Acceptance criteria
 
-- [ ] Curl ends as curl 8.24.0 does, with its exit code, in each row above.
-- [ ] The 413 and the close are measured over plain HTTP too, and Curl does what curl does there.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Curl ends as curl 8.24.0 does, with its exit code, in each row above.
+- [x] The 413 and the close are measured over plain HTTP too, and Curl does what curl does there.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Pushed as `145449f15e`, ADR-1928. An HTTP/1.x body sent without waiting for `100 Continue` was written with nothing reading the response. A write that does not complete at once is now raced against the response's status line: 300 or above,
+  the connection's end or a TLS failure stops the upload. A write the socket takes at once starts no read. The code is `HttpEarlyResponseConnection.SendUnlessStoppedAsync` and `HttpRequestBodyWriter.WriteToConnectionAsync`.
+- Built Curl after the last code change against curl 8.24.0 on Linux, the command of Context, all twelve cases of BL-7325 with and without `Expect`: every exit code and body equals curl's. The words are curl's but for OpenSSL's version, and
+  for a record that does not decrypt (BL-7360).
+- Plain HTTP, `-m 10 --http1.1 -H Expect:`, a 64 MB body from `-T file`, `--data-binary @file` and `-T -`; the server stops reading and answers a second later. Curl's column is `-T file` on Linux and Windows; the other two bodies
+  gave the same on Linux, and the resets after a 413 were measured on Linux only:
+
+  | The server sends | curl 8.24.0, Linux and Windows | Curl before, Linux | Curl now, Linux and Windows |
+  | --- | --- | --- | --- |
+  | a 413, keeping the connection open or closing it, its body at once or a second later | 0 with the body | 0 with the body, see below | 0 with the body |
+  | a `100 Continue`, then a 413 | 0 with the body | 28 | 0 with the body |
+  | a 302 | 0 | 28 | 0 |
+  | a close, also inside the status line | 52 | 28 | 52 |
+  | a 413, then a reset | 0 with the body | not measured | 0 with the body |
+
+  Before the change a 413 to `-T file` could already end well: a read of the file still pending was raced against the response (ADR-0688). For `-T -` see BL-7363's rows too.
+- HTTP/2 differs and is BL-7362. A 2xx, a line that is no status line and a reset with nothing sent also differ and are BL-7363, which has since measured that with the default `Expect` a `100 Continue` and then a 413, a 200 or a close still leaves Curl waiting. `-v` leaves out curl's `abort upload after having sent N bytes` after a close with nothing sent.
+- Windows over TLS, which the task does not ask for: the same exit codes as curl 8.24.0's LibreSSL build, except that a HelloRequest before the 413 or the alert still ends with exit 28, with `Expect` too. The Schannel build that comes with
+  Windows, curl 8.23.0, ends every one of the twelve cases with exit 28, so nothing was filed.
+- 16 of the 19 new cases of `HttpRequestBodyWriterHeldUpWriteTests` failed before the change. All pass now, on Windows and on Linux.
 
 ## Log
 
