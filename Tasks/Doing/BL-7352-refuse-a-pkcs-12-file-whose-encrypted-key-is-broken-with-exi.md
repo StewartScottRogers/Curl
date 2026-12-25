@@ -38,7 +38,7 @@ The crash is in Windows' own `PFXImportCertStore`, which `X509CertificateLoader`
 
 ## Notes
 
-Done by session lane 4 in the commit `fix(tls): BL-7352 ...`; decision in ADR-1933.
+Done by session lane 4 in commit 9889373ea3; decision in ADR-1933.
 
 - **Cause, traced.** `X509CertificateLoader` decrypts the keys itself and hands a key that fails, still encrypted, to Windows' `PFXImportCertStore`, which the crash's stack names. An empty or partial-block ciphertext throws `ArgumentException`, which `ClientCertificateLoader` did not catch: exit 2.
 - **Fix.** `Pkcs12Decryption` decrypts every safe and key and checks that each key is a `PrivateKeyInfo`; the base class library gets only that copy.
@@ -48,7 +48,7 @@ Done by session lane 4 in the commit `fix(tls): BL-7352 ...`; decision in ADR-19
 - **Seen to fail without the fix:** 17 of the then 39 cases of `Pkcs12BrokenKeyTests`, on Linux in a container with the old library. They were not run against the old library on Windows, since that would run the import inside a test host; the child-process runs show the crash there. The other 22 passed there. The cases with 1232 random bytes and without a key were added later and were not run against the old library.
 - **Test changed because of the fix.** `ClientCertificateChainTests` wrote the intermediate with its own key, so its file held two keys, of which curl uses the first (measured); it now writes the intermediate without one. Two tests of `Pkcs12Pbmac1Tests` tried a wrong passphrase on a random file; about one such file in 256 decrypts to bytes that are no safe and is `wrong tag` instead of `bad decrypt`. That failed once here (`expected: ...1C800064:Provider routines::bad decrypt`, `actual: ...068000A8:asn1 encoding routines::wrong tag`, in `ASafeThatThePassphraseOfTheMacDoesNotOpen_IsNotDecrypted`); the tests now pick a file whose padding tells.
 - **Also fixed, measured:** a file under PKCS#12's RC4 schemes loads on Windows, and on Linux a file with two keys uses the first one's certificate, as curl does.
-- **Kept on purpose:** files that Windows' import takes today and `curl.exe` of Windows refuses. They, and the other differences found, are follow-up tasks.
+- **Kept on purpose:** files that Windows' import takes today and `curl.exe` of Windows refuses. They, and the other differences found, are BL-7372 to BL-7378.
 
 ## Log
 
