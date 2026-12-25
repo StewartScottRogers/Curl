@@ -31,3 +31,4 @@ Measured by session lane 3 on 2026-12-24 beside BL-7263 on Linux: without `--cac
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-25: Backlog -> Doing. Criteria at claim: b4c9c2a6 88d05211 c271975f.
