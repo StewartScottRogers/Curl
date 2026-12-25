@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Mcp/Curl.Mcp.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7379 — Make the MCP --ws-repl echo test independent of real time
 
@@ -25,6 +25,7 @@ CI run 51731216700 (8b89e9a908), job "Build and test (windows-latest)": `RunAsyn
 - [x] The command line of `McpCurlToolWebSocketReplTests` carries no real time limit, and `Curl.Mcp.UnitTests` passes.
 
 ## Notes
+- **Closing, 2026-12-25.** The criterion was written after the task was claimed. The coordinator checked it against the request made to session lane 2 and claimed the task again with it unchanged. CI run 51748380252 on `58a95bb974`, which holds the change, passed.
 
 ## Log
 
@@ -34,3 +35,6 @@ CI run 51731216700 (8b89e9a908), job "Build and test (windows-latest)": `RunAsyn
 Session lane 2, 2026-12-25.
 - BL-7351 ruled out as a slowdown: the failing test run alone 20 times at each commit, turn about, on this computer. 99a4f7f455: 20 passed, min 518 ms, median 608 ms. 8b89e9a908: 20 passed, min 528 ms, median 638 ms. The slowest run of each printed as 1 s.
 - Fix: `-m 5` removed; the limit is not what either test is about. Curl.Mcp.UnitTests 717 passed.
+- 2026-12-25: Doing -> Backlog. claimed before its criteria were written; claiming it again with them
+- 2026-12-25: Backlog -> Doing. Criteria at claim: cf241333.
+- 2026-12-25: Doing -> Done. CI run 51748380252 passed

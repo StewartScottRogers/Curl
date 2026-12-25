@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Mcp/Curl.Mcp.UnitTests, Hosts/Curl/Curl.Console.UnitTests, Transfer/Engine/Curl.Engine.UnitTests, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7380 — Take real time limits of a few seconds out of fast tests that expect something other than a timeout
 
@@ -25,6 +25,7 @@ Tests that give Curl `-m`, `--connect-timeout` or a server timeout on the system
 - [x] Every such test found runs on a test clock, has no limit, or has one no busy computer can reach; none is skipped, and no limit a test pins is loosened.
 
 ## Notes
+- **Closing, 2026-12-25.** The criterion was written after the task was claimed. The coordinator checked it against the request made to session lane 2 and claimed the task again with it unchanged. CI run 51748380252 on `58a95bb974`, which holds the change, passed.
 
 ## Log
 
@@ -51,3 +52,6 @@ Looked at and left:
 - Cgr034Tests.SocketAction_TimeoutAgainstASilentServer is BL-7348.
 
 Checks: Curl.Mcp.UnitTests 717, Curl.Console.UnitTests 4024 (43 skipped), Curl.Engine.UnitTests 3725 (7 skipped), Http 3516 (44 skipped), Pop3 504 (8 skipped), Smtp 562 (9 skipped), all passed. No product code changed.
+- 2026-12-25: Doing -> Backlog. claimed before its criteria were written; claiming it again with them
+- 2026-12-25: Backlog -> Doing. Criteria at claim: ea603503.
+- 2026-12-25: Doing -> Done. CI run 51748380252 passed
