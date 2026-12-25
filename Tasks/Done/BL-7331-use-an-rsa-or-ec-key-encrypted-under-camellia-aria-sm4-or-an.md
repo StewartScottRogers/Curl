@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7331 — Use an RSA or EC --key encrypted under Camellia, ARIA, SM4 or an AES mode other than CBC
 
@@ -38,3 +38,4 @@ Done by session lane 4 in commit 02d9489c44; decision in ADR-1934.
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 43224abe 1968cfaf c271975f.
+- 2026-12-25: Doing -> Done. CI run 51762016590 passed
