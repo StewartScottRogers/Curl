@@ -5,10 +5,9 @@ Stopped on 2026-12-25 at about 04:50 Arizona time, because the usage credits ran
 Read `Tasks/Doing` and each task's Notes beside it.
 
 ## First, in this order
-1. **v0.4.0-preview.32** (Stewart approved the merge; tag at `f010a8253c`, pull request 522): release run 51757564253 had 19 of 27 jobs passed
-   and 8 waiting for a macOS runner. If they ended as "not acquired by Runner", run `gh run rerun 51757564253 --failed`. When it is exactly
-   `success`, check the GitHub release and the 16 packages on nuget.org, then send Surly and Surl the tag and commit with
-   `Messages/messages.sh`: it holds the fixes for Surly's five faults (BL-7336 to BL-7340). Neither has been told yet.
+1. **v0.4.0-preview.32 is published without macOS** (Stewart, 2026-12-25: skip macOS and complete), at `f010a8253c`, by run 51785571166 of the
+   one-off branch `factory/publish-preview-32`, which must never be merged. 12 of the 16 packages are on nuget.org; Surly and Surl were told.
+   The tag's own run, 51757564253, may still add the four macOS packages if GitHub finds runners; nothing waits for it.
 2. **CI on `work/dark-factory`**: runs 51778643531 (`6d38c5123b`) and 51779334146 (`f4c952e243`) were waiting. The second covers BL-7357 and BL-7332.
    Close what a passed run covers. BL-7357 has one open box: read why first.
 3. **BL-7350** passed CI (run 51769889836). Its first criterion is open: measure curl 8.24.0 in the containers `i81b4u/byo-curl:8.24.0-2026121601`
