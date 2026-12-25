@@ -31,3 +31,4 @@ Measured by session lane 4 on 2026-12-24 on Windows with curl 8.24.0, `--http3-o
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-25: Backlog -> Doing. Criteria at claim: 89aa3070 36657516 c271975f.

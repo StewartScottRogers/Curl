@@ -22,12 +22,18 @@ Measured by session lane 4 on 2026-12-24 beside BL-7315 (ADR-1915), with keys `o
 
 ## Acceptance criteria
 
-- [ ] Unit tests load an RSA and an EC key under each of those ciphers, and refuse a wrong passphrase as curl is measured to.
-- [ ] The built Curl uses each key curl uses on Linux.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests load an RSA and an EC key under each of those ciphers, and refuse a wrong passphrase as curl is measured to.
+- [x] The built Curl uses each key curl uses on Linux.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
+Done by session lane 4 in commit 02d9489c44; decision in ADR-1934.
+
+- **Cause.** An RSA or EC key in an `ENCRYPTED PRIVATE KEY` block went to `X509Certificate2.CreateFromEncryptedPem`, which has neither those ciphers nor OpenSSL's refusal of the legacy ones. `EncryptedPrivateKeyInfoDecryption.DecryptAs` now decrypts every such key under the ciphers of the library matched.
+- **Measured** with 68 key files OpenSSL 3.5.9 wrote (RSA and EC, 34 encryptions each), with the right, a wrong and no passphrase, against `openssl s_server`: the built Curl on Linux gives curl 8.24.0's exit code and message for all 204. Before, it refused every AES mode but CBC, Camellia, ARIA and SM4, and used DES, RC2 and the PBES1 schemes with them, which curl refuses with exit 43.
+- **Over HTTP/3 on Windows** (the reference curl over TCP against Curl over `--http3-only` without a QUIC server, so exit 43 or not is what is compared): the same but for DES in CFB mode, which curl uses and Curl refuses, filed as BL-7386. A wrong passphrase is exit 43 for every key.
+- **Seen to fail without the fix:** 20 of the 40 cases of `EncryptedRsaAndEcClientKeyTests`, on Linux in a container with the old library. The others passed there: wrong passphrases, AES-CBC, ARIA with LibreSSL and a block that is no key.
 ## Log
 
 - 2026-12-24: Created.
