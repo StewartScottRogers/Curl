@@ -11,7 +11,7 @@
 An HTTP/2 upload held the session's frame lock while the socket took its DATA. Taking a frame needs the same lock, so once the peer
 stopped reading, nothing it sent was read: not its answer, nor a reset or its close. The upload waited for `-m`, or for ever.
 
-Measured on 2026-12-24 with curl 8.24.0 on Windows (Schannel) and Linux (OpenSSL): a 64 MB `-T` upload with `-H Expect:` to a loopback
+Measured on 2026-12-24 with curl 8.24.0 on Windows (the official build, LibreSSL) and Linux (OpenSSL): a 64 MB `-T` upload with `-H Expect:` to a loopback
 server that opens both windows to 1 GB, reads the HEADERS, stops reading and acts one second later.
 
 | The server sends | curl 8.24.0 | Curl before |
