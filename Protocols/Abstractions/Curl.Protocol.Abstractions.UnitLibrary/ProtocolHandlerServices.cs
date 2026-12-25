@@ -18,10 +18,16 @@ namespace Curl.Protocol.Abstractions;
 /// Reads the environment of the run, which may be its own rather than the process's (the in-process harness,
 /// BL-4534); <see langword="null" /> when the host gives none, and each extension then reads the process environment.
 /// </param>
+/// <param name="RedirectedStandardError">
+/// Gives, when asked, where the run's <c>--stderr</c> sends standard error, or <see langword="null" /> while standard
+/// error is the process's own, so a program an extension starts can have its standard error sent there too;
+/// <see langword="null" /> when the host never redirects it.
+/// </param>
 public sealed record ProtocolHandlerServices(
     IConnector Connector,
     IDatagramConnector DatagramConnector,
     ITlsProvider TlsProvider,
     IDnsResolver DnsResolver,
     IExtensionProcessStarter? ProcessStarter = null,
-    Func<string, string?>? ReadEnvironmentVariable = null);
+    Func<string, string?>? ReadEnvironmentVariable = null,
+    Func<Stream?>? RedirectedStandardError = null);

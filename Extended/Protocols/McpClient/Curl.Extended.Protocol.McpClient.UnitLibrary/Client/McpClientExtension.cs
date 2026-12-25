@@ -22,6 +22,6 @@ public static class McpClientExtension
     {
         ArgumentNullException.ThrowIfNull(services);
         IMcpServerProcessStarter starter = services.ProcessStarter is { } hostStarter ? new ExtensionMcpServerProcessStarter(hostStarter) : new McpServerProcessStarter();
-        return new McpProtocolHandler(services.Connector, starter);
+        return new McpProtocolHandler(services.Connector, starter, services.RedirectedStandardError);
     }
 }
