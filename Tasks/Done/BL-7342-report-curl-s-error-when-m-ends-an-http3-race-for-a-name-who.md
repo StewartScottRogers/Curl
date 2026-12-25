@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/InfoLineStoppingTransferEvents.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7342 — Report curl's error when -m ends an --http3 race for a name whose TCP attempt was refused
 
@@ -39,3 +39,4 @@ Gates: `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Http.UnitLibrary
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 4123280e a32d373e c271975f.
+- 2026-12-24: Doing -> Done. CI run 51691271915 passed
