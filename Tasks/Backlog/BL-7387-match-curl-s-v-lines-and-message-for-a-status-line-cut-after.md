@@ -1,0 +1,32 @@
+---
+id: BL-7387
+title: Match curl's -v lines and message for a status line cut after its carriage return
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
+requirement: none
+created: 2026-12-25
+completed:
+---
+# BL-7387 — Match curl's -v lines and message for a status line cut after its carriage return
+
+## Goal
+
+A cut status line ends as curl ends it.
+
+## Context
+
+Found in BL-7139. Server sends `HTTP/1.1 200 OK\r` and closes: curl 8.24.0 -v shows `< HTTP/1.1 200 OK\r` followed on the same line by `Invalid response header`, then an empty reply, exit 52 with the message `Invalid response header`. Curl shows neither and says `(52) Empty reply from server`. Measure again before pinning.
+
+## Acceptance criteria
+
+- [ ] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
+- [ ] A focused unit test in each changed library's .UnitTests project, seen to fail first.
+
+## Notes
+
+## Log
+
+- 2026-12-25: Created.
