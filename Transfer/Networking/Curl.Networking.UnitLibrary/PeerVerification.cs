@@ -15,6 +15,14 @@ internal sealed record PeerVerification(bool Verified, long? VerifyResult, ReadO
     internal static PeerVerification Unobserved { get; } = new(false, null, []);
 
     /// <summary>
+    /// Gets OpenSSL's code as the session of a completed handshake keeps it: <c>0</c> for <see cref="Unobserved" />, as a
+    /// suite without certificates leaves nothing to verify, and <see cref="OpenSslVerifyResult.Unspecified" /> for a code
+    /// with no known mapping (BL-7303).
+    /// </summary>
+    internal uint VerifyResultASessionKeeps =>
+        ReferenceEquals(this, Unobserved) ? 0 : (uint)(VerifyResult ?? OpenSslVerifyResult.Unspecified);
+
+    /// <summary>
     /// Reports <see cref="VerifyResult" /> through
     /// <see cref="ITransferEvents.ReportCertificateVerifyResult" />, the source of
     /// <c>%{ssl_verify_result}</c> and <c>%{proxy_ssl_verify_result}</c>, whether the handshake

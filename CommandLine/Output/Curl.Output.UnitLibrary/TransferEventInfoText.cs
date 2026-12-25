@@ -126,9 +126,17 @@ internal static class TransferEventInfoText
         return
         [
             "ALPN: curl offers " + string.Join(',', handshake.OfferedApplicationProtocols),
-            handshake.NegotiatedApplicationProtocol is { } accepted
-                ? "ALPN: server accepted " + accepted
-                : "ALPN: server did not agree on a protocol. Uses default.",
+            AlpnAnswerLine(handshake),
         ];
+    }
+
+    private static string AlpnAnswerLine(TlsHandshakeEvent handshake)
+    {
+        if (handshake.NegotiatedApplicationProtocol is not { } accepted)
+        {
+            return "ALPN: server did not agree on a protocol. Uses default.";
+        }
+
+        return handshake.WasDeferredForEarlyData ? $"ALPN: server confirmed to use '{accepted}'" : "ALPN: server accepted " + accepted;
     }
 }

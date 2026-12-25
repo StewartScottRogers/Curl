@@ -108,6 +108,11 @@ internal static class OpenSslHandshakeText
         lines.AddRange(handshake.EchRetryConfigLines);
 
         lines.AddRange(alpnLines.Skip(1));
+        if (handshake.OfferedSessionNotResumed)
+        {
+            lines.Add("SSL session not resumed by server, doing full checks");
+        }
+
         AddCertificateLines(handshake, isLibreSsl, lines);
         return lines;
     }

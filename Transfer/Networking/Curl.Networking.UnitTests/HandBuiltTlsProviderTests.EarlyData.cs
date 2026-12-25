@@ -38,20 +38,44 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.IsTrue(run.Server.EarlyDataAccepted);
         Diagnostics.Assert("early data", EarlyRequest, Encoding.ASCII.GetString([.. run.Records.EarlyData]));
         Assert.AreEqual(EarlyRequest, Encoding.ASCII.GetString([.. run.Records.EarlyData]));
-        var earlyDataLines = run.Events.Info.Where(line => line.Contains("early data", StringComparison.Ordinal)).ToArray();
-        Diagnostics.Assert("early data info lines", 3, earlyDataLines.Length);
         CollectionAssert.AreEqual(
+            new[]
+            {
+                "SSL reusing session with ALPN 'http/1.1'",
+                "SSL verify result: 0",
+                "SSL session allows 16384 bytes of early data, reusing ALPN 'http/1.1'",
+                "ALPN: deferred handshake for early data using 'http/1.1'.",
+                $"SSL sending {EarlyRequest.Length} bytes of early data",
+                $"Server accepted {EarlyRequest.Length} bytes of TLS early data.",
+            },
+            run.Events.Info,
+            string.Join('\n', run.Events.Info));
+        Diagnostics.Assert("handshake events", 1, run.Events.Handshakes.Count);
+        Assert.AreEqual(1, run.Events.Handshakes.Count);
+        Diagnostics.Assert("early data sent", EarlyRequest.Length, run.Events.EarlyDataSent.Single());
+        CollectionAssert.AreEqual(new long[] { EarlyRequest.Length }, run.Events.EarlyDataSent, "%{tls_earlydata}");
+        Assert.IsTrue(run.Events.Handshakes.Single().WasDeferredForEarlyData);
+    }
+
+    // The Schannel build has no handshake message trace to hold the early data lines, so they are reported at once.
+    [TestMethod]
+    public async Task AuthenticateAsClientAsync_WithEarlyDataInTheSchannelBuild_ReportsItWithoutAMessageTrace()
+    {
+        var run = await RunEarlyDataAsync(new EarlyDataCase { MatchesSchannelBuild = SchannelBuild });
+
+        Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode, run.Result.ErrorMessage);
+        Assert.IsTrue(run.Server.EarlyDataAccepted);
+        Assert.AreEqual(EarlyRequest, Encoding.ASCII.GetString([.. run.Records.EarlyData]));
+        CollectionAssert.IsSubsetOf(
             new[]
             {
                 "SSL session allows 16384 bytes of early data, reusing ALPN 'http/1.1'",
                 $"SSL sending {EarlyRequest.Length} bytes of early data",
                 $"Server accepted {EarlyRequest.Length} bytes of TLS early data.",
             },
-            run.Events.Info.Where(line => line.Contains("early data", StringComparison.Ordinal)).ToArray());
-        Diagnostics.Assert("handshake events", 1, run.Events.Handshakes.Count);
-        Assert.AreEqual(1, run.Events.Handshakes.Count);
-        Diagnostics.Assert("early data sent", EarlyRequest.Length, run.Events.EarlyDataSent.Single());
-        CollectionAssert.AreEqual(new long[] { EarlyRequest.Length }, run.Events.EarlyDataSent, "%{tls_earlydata}");
+            run.Events.Info,
+            string.Join('\n', run.Events.Info));
+        CollectionAssert.AreEqual(new long[] { EarlyRequest.Length }, run.Events.EarlyDataSent);
     }
 
     [TestMethod]
@@ -315,6 +339,8 @@ public sealed partial class HandBuiltTlsProviderTests
         public string? SessionApplicationProtocol { get; init; } = "http/1.1";
 
         public bool IsProxy { get; init; }
+
+        public bool MatchesSchannelBuild { get; init; } = OpenSslBuild;
     }
 
     // Connects with the session the case seeds, writes the request, and reads what reached the
@@ -345,7 +371,7 @@ public sealed partial class HandBuiltTlsProviderTests
         });
         var events = new RecordingTransferEvents();
 
-        var result = await EarlyDataProvider(sessions, testCase.AllowEarlyData).AuthenticateAsClientAsync(
+        var result = await EarlyDataProvider(sessions, testCase.AllowEarlyData, testCase.MatchesSchannelBuild).AuthenticateAsClientAsync(
             new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer }, CertificateHost, events, isProxy: testCase.IsProxy, Http2AndHttp11, CancellationToken.None);
         await result.Connection!.WriteAsync(Encoding.ASCII.GetBytes(EarlyRequest), CancellationToken.None);
         byte[] received = await serverTask;
@@ -353,9 +379,9 @@ public sealed partial class HandBuiltTlsProviderTests
         return new EarlyDataRun(result, server, records, Encoding.ASCII.GetString(received), events);
     }
 
-    private static HandBuiltTlsProvider EarlyDataProvider(TlsSessionCache sessions, bool allowEarlyData) => new(
+    private static HandBuiltTlsProvider EarlyDataProvider(TlsSessionCache sessions, bool allowEarlyData, bool matchesSchannelBuild = OpenSslBuild) => new(
         new TlsClientOptions(Insecure: true, AllowEarlyData: allowEarlyData),
-        OpenSslBuild,
+        matchesSchannelBuild,
         TimeProvider.System,
         new FakeClientCertificateStore(),
         SystemTlsRandomSource.Instance,

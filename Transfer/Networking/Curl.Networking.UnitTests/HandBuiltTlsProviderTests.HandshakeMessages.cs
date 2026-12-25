@@ -44,7 +44,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_Tls12InTheOpenSslBuild_ReportsTheHelloAsOfferedAndTheRestAsNegotiated()
+    public async Task AuthenticateAsClientAsync_Tls12InTheOpenSslBuild_ReportsBothHellosAsOfferedAndTheRestAsNegotiated()
     {
         var events = new RecordingTransferEvents();
         Diagnostics.Arrange("build", "OpenSSL");
@@ -57,7 +57,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("messages", string.Join(" ", messages));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
-        string[] expected = ["OUT 0304 1", "IN 0303 2", "IN 0303 11", "IN 0303 12", "IN 0303 14", "OUT 0303 16", "OUT 0303 CCS", "OUT 0303 20"];
+        string[] expected = ["OUT 0304 1", "IN 0304 2", "IN 0303 11", "IN 0303 12", "IN 0303 14", "OUT 0303 16", "OUT 0303 CCS", "OUT 0303 20"];
         CollectionAssert.AreEqual(expected, messages.Take(expected.Length).ToArray());
         Assert.AreEqual("IN 0303 20", messages[^1]);
         AssertEachHandshakeMessageIsWhole(events);

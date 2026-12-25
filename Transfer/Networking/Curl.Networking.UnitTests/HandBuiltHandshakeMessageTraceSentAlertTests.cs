@@ -52,12 +52,13 @@ public sealed class HandBuiltHandshakeMessageTraceSentAlertTests
     {
         var events = new RecordingTransferEvents();
         var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304);
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.Handshake, [2, 0, 0, 0]);
         trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.Handshake, [11, 0, 0, 0]);
 
         trace.HoldSentAlertInPlaceOfItsRecordHeader(TlsAlertDescription.CertificateExpired);
         trace.ReportHeld(SslProtocols.Tls12);
 
-        CollectionAssert.AreEqual(new[] { "False 0303 Handshake 0B000000", "True 0303 Alert 022D" }, Reported(events));
+        CollectionAssert.AreEqual(new[] { "False 0304 Handshake 02000000", "False 0303 Handshake 0B000000", "True 0303 Alert 022D" }, Reported(events));
     }
 
     [TestMethod]
