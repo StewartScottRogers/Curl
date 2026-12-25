@@ -228,7 +228,6 @@ public sealed class Http3StreamConnectionTests
         Url = CurlUrl.Parse("https://example.com/"),
         Output = output,
         TimeProvider = TimeProvider.System,
-        ConnectTimeout = TimeSpan.FromSeconds(1),
         Http = new HttpRequestOptions { Version = HttpVersionPreference.Http3Only },
     };
 }
