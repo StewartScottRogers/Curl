@@ -71,7 +71,8 @@ public sealed class Cgr099Tests
             mutable =>
             {
                 mutable.FtpPort = "-";
-                // Far past any scheduling stall on a loaded CI runner: no test here waits for it to run out.
+                // The clock stands still, so the accept limit never passes however slow the computer is.
+                mutable.TimeProvider = new SteppingTimeProvider();
                 mutable.FtpAcceptTimeout = TimeSpan.FromMinutes(5);
             });
         var handler = new FtpProtocolHandler(

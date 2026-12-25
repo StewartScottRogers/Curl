@@ -22,10 +22,14 @@ CI run 51715306773 (6ad44c73d6, windows-latest) failed on `ExecuteAsync_LateRefu
 
 ## Acceptance criteria
 
-- [ ] Every FTP unit test that sets `FtpAcceptTimeout` and is not about the timeout runs on a clock that does not move.
-- [ ] The old test is shown to fail when the scripted reply comes after the limit, the new one to pass then and to fail when the behaviour it pins is broken.
+- [x] Every FTP unit test that sets `FtpAcceptTimeout` and is not about the timeout runs on a clock that does not move.
+- [x] The old test is shown to fail when the scripted reply comes after the limit, the new one to pass then and to fail when the behaviour it pins is broken.
 
 ## Notes
+
+- 2026-12-24, session lane 7. Cause proved: with every scripted reply 6 s late (past the 5 s accept limit), the old `FtpActiveAcceptVerboseTests` fail 2 of 4, `ExecuteAsync_LateRefusalSizeUnknown_ReportsOnlyTheRememberedDirectory` with the CI text ("Accept timeout occurred while waiting server connect"). The limit ran on the system clock.
+- Fix, tests only: the five FTP test classes that set `FtpAcceptTimeout` without being about the timeout give the context a `SteppingTimeProvider`, which does not move. With the same 6 s delay the class passes 4 of 4; with the remembered-directory line broken in `FtpSession` it fails 4 of 4. The other classes that set the limit already use a hand-moved clock.
+- No product code changed. No ADR.
 
 ## Log
 

@@ -60,6 +60,8 @@ public sealed class Cgr241Tests
             mutable =>
             {
                 mutable.FtpPort = "-";
+                // The clock stands still, so the accept limit never passes however slow the computer is.
+                mutable.TimeProvider = new SteppingTimeProvider();
                 mutable.FtpAcceptTimeout = TimeSpan.FromSeconds(5);
             });
         var handler = new FtpProtocolHandler(
