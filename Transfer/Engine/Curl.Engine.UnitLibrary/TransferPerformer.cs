@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Curl.Api.Options.Behaviour;
 using Curl.Core;
 using Curl.Protocol.Abstractions;
@@ -26,6 +27,12 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     internal const string HeadBytesHeldAtTimeoutDataKey = "Curl.Engine.HeadBytesHeldAtTimeout";
 
     private static readonly string[] NeverSpeedCheckedPrefixes = ["telnet:", "mqtt:", "mqtts:"];
+
+    private static readonly FrozenSet<string> SchemesReportingTransferStart = new[]
+    {
+        "dict", "ftp", "ftps", "gopher", "gophers", "http", "https", "imap", "imaps", "ldap", "ldaps", "pop3", "pop3s", "rtsp", "scp",
+        "sftp", "smtp", "smtps", "ws", "wss",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The <c>%{conn_id}</c> the next transfer that connects takes, counted per run from zero.</summary>
     private long nextConnectionId;
@@ -191,6 +198,29 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
 
     private static bool IsNeverSpeedChecked(string? url) =>
         NeverSpeedCheckedPrefixes.Any(prefix => url.AsSpan().StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Keeps <paramref name="watchdog" /> from measuring until the attempt's handler reports the transfer started,
+    /// as curl 8.24.0 checks no speed while it connects: not through a SOCKS or <c>CONNECT</c> handshake, a TLS one or
+    /// an FTP login (measured, BL-7220, ADR-1947). Only for a URL whose handler reports that start: one of
+    /// curl's own protocols that connects, or a URL with no scheme, which is guessed to be one of them. Any other
+    /// URL is measured from the attempt's start.
+    /// </summary>
+    /// <param name="watchdog">The attempt's watchdog, or <see langword="null" /> for none.</param>
+    /// <param name="url">The transfer's URL as given.</param>
+    internal static void HoldSpeedCheckUntilTransferStarts(LowSpeedWatchdog? watchdog, string? url)
+    {
+        if (ReportsItsTransferStart(url))
+        {
+            watchdog?.PauseForControlPhase();
+        }
+    }
+
+    private static bool ReportsItsTransferStart(string? url)
+    {
+        var schemeEnd = url?.IndexOf("://", StringComparison.Ordinal) ?? -1;
+        return schemeEnd < 0 || SchemesReportingTransferStart.Contains(url![..schemeEnd]);
+    }
 
     /// <summary>
     /// Starts the <c>-m</c> watchdog for the attempt whose context is being created, on the

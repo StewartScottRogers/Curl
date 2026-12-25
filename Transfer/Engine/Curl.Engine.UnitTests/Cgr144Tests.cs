@@ -31,6 +31,7 @@ public sealed class Cgr144Tests
         byte[] request = Encoding.ASCII.GetBytes("GET /x HTTP/1.1\r\nHost: h\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n");
         RecordingProtocolHandler handler = new("http", async context =>
         {
+            context.Progress.ReportTransferStarted();
             context.Events.ReportConnectionOpened(Opened);
             context.Events.ReportRequestHeader(request);
             context.Events.ReportResponseHeader(Encoding.ASCII.GetBytes(statusLine));

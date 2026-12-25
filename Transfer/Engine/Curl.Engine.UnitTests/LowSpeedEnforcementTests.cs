@@ -54,6 +54,7 @@ public sealed class LowSpeedEnforcementTests
 
         public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
         {
+            context.Progress.ReportTransferStarted();
             await context.Output.WriteAsync(new byte[10], context.CancellationToken);
             stalled.TrySetResult();
             await Task.Delay(Timeout.Infinite, context.CancellationToken);

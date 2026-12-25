@@ -93,6 +93,7 @@ public sealed class LowSpeedLimitTests
 
         public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
         {
+            context.Progress.ReportTransferStarted();
             started.TrySetResult();
             try
             {
