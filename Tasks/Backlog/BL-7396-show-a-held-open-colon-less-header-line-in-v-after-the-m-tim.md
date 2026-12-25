@@ -1,5 +1,5 @@
 ---
-id: BL-7386
+id: BL-7396
 title: Show a held-open colon-less header line in -v after the -m timeout message, as curl 8.24.0 does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7386 — Show a held-open colon-less header line in -v after the -m timeout message, as curl 8.24.0 does
+# BL-7396 — Show a held-open colon-less header line in -v after the -m timeout message, as curl 8.24.0 does
 
 ## Goal
 

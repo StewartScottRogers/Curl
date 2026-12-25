@@ -30,7 +30,7 @@ Measured in BL-7127 (ADR-1778) against the official curl 8.24.0 Windows build: (
 - 2026-12-25: Matched 8.24.0 (39 of 50 case/scheme runs byte-identical apart from trace lines). A colon-less last line at close is exit 0 with `< bad` and `* Invalid response header`; unfinished and dropped folded lines show in -v with no line ending, over http and ws.
 - The claimed num_headers 0 against 1 for `103` + lone CR did not reproduce (both 0; with `A: 1` both 1). The HTTP difference found there was the missing `< \r` -v line, now shown.
 - Fail first: with the old libraries 9 of 32 Http and 9 of 35 Ws cut-head tests failed.
-- Remaining differences, filed: held-open connection (BL-7386), cut status line (BL-7387), `103` + empty line + CR (BL-7388), refused last line at close (BL-7389).
+- Remaining differences, filed: held-open connection (BL-7396), cut status line (BL-7387), `103` + empty line + CR (BL-7388), refused last line at close (BL-7389).
 - `dotnet format` on the Ws tests fails only on WsProtocolHandlerStopsAtCloseTests.cs import order, not touched here (BL-7390).
 
 ## Log
