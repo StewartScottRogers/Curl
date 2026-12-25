@@ -26,6 +26,12 @@ internal sealed class LdapMessageReader(IConnection connection)
 
     private int count;
 
+    /// <summary>
+    /// Gets the TLS library's text for a connection that ended without <c>close_notify</c>, or
+    /// <see langword="null" /> while no read has found one.
+    /// </summary>
+    public string? MissingCloseNotifyText { get; private set; }
+
     /// <summary>Reads the next whole LDAPMessage.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>
@@ -68,7 +74,8 @@ internal sealed class LdapMessageReader(IConnection connection)
     /// <summary>
     /// Reads what the connection has into the buffer; 0 when the server closed it or it failed
     /// with an I/O error, such as a reset, which both builds treat as the server closing
-    /// (measured by BL-845).
+    /// (measured by BL-845). A TLS connection that ended without <c>close_notify</c> also leaves
+    /// <see cref="MissingCloseNotifyText" />.
     /// </summary>
     private async ValueTask<int> ReadConnectionAsync(CancellationToken cancellationToken)
     {
@@ -76,8 +83,9 @@ internal sealed class LdapMessageReader(IConnection connection)
         {
             return await connection.ReadAsync(buffer.AsMemory(count), cancellationToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
+            MissingCloseNotifyText = (failure as MissingCloseNotifyException)?.Message;
             return 0;
         }
     }
