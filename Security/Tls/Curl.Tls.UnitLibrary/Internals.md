@@ -82,8 +82,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
 - `Tls13ClientSettings`: suites, groups, key share groups, signature algorithms, ALPN,
   legacy session ID on or off, the ClientHello extension order and verbatim extra
   extensions (`padding` in the order pads a 256-to-511-byte hello to 512).
-- Key shares: `X25519KeyShare`, `X448KeyShare`, `EcdhKeyShare` (NIST curves, points
-  checked by `NistCurve`), `BrainpoolKeyShare` (TLS 1.2's brainpool curves over
+- Key shares: `X25519KeyShare`, `X448KeyShare`, `EcdhKeyShare` (NIST curves, and secp224k1, secp224r1 and secp256k1 as LibreSSL shares them, points
+  checked by `SecPrimeCurve`), `BrainpoolKeyShare` (TLS 1.2's brainpool curves over
   `Curl.Cryptography`'s `BrainpoolEcdh`, BL-803, and their RFC 8734 `tls13` groups,
   BL-1049), `FfdheKeyShare` (RFC 7919 groups),
   `X25519MlKem768KeyShare` (BL-879: the ML-KEM-768 encapsulation key then the X25519

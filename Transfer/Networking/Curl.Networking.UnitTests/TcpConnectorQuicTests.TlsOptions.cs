@@ -200,6 +200,48 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
+    [DataRow("B-571", false)]
+    [DataRow("X25519:secp160r1", true)]
+    public async Task ConnectMultiplexedAsync_InTheWindowsBuildWithACurveLibreSslCannotShare_FailsWithExit55AsCurlDoes(string curves, bool withCertificate)
+    {
+        // curl 8.24.0's Windows build, --http3-only (measured, BL-7330): the hello fails to be written, so nothing is sent.
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var events = new RecordingTransferEvents();
+        var options = new TlsClientOptions(Insecure: true, Curves: curves);
+        if (withCertificate)
+        {
+            options = options with
+            {
+                ClientCertificate = WriteFile("client.pem", s_clientCertificate.ExportCertificatePem()),
+                PrivateKey = WriteFile("key.pem", s_clientKey.ExportPkcs8PrivateKeyPem()),
+            };
+        }
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: true), Target(events));
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failed sending data to the peer", result.ErrorMessage);
+        Assert.Contains("ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", events.Info);
+        Assert.Contains("QUIC connect to 127.0.0.1 port 443 failed: Failed sending data to the peer", events.Info);
+        Assert.IsEmpty(opener.Opened);
+    }
+
+    [TestMethod]
+    public async Task ConnectMultiplexedAsync_InTheWindowsBuildWithAThirdCurveLibreSslCannotShare_OffersItAndConnects()
+    {
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var options = new TlsClientOptions(Insecure: true, Curves: "X25519:brainpoolP256r1:B-571");
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: true), Target());
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        await using var connection = result.Connection!;
+        var hello = opener.Opened.Single().Server!.Tls!.ClientHello!;
+        var groups = hello.Extensions.Single(extension => extension.Type == TlsExtensionType.SupportedGroups);
+        CollectionAssert.AreEqual(SupportedGroupsExtension.Encode([0x001d, 0x001a, 0x000e]).Data, groups.Data);
+    }
+
+    [TestMethod]
     public async Task ConnectMultiplexedAsync_InTheOpenSslBuild_SendsTheOpenSslProfilesTls13ClientHello()
     {
         // ADR-0291: the order and extensions BL-957 measured from Fedora's curl 8.18.0 (OpenSSL

@@ -8,6 +8,15 @@ namespace Curl.Tls;
 /// </summary>
 public static class TlsNamedGroup
 {
+    /// <summary>secp224k1 (RFC 8422), a TLS 1.3 key share of LibreSSL's only.</summary>
+    public const ushort Secp224k1 = 0x0014;
+
+    /// <summary>secp224r1 (NIST P-224), a TLS 1.3 key share of LibreSSL's only.</summary>
+    public const ushort Secp224r1 = 0x0015;
+
+    /// <summary>secp256k1 (RFC 8422), a TLS 1.3 key share of LibreSSL's only.</summary>
+    public const ushort Secp256k1 = 0x0016;
+
     /// <summary>secp256r1 (NIST P-256).</summary>
     public const ushort Secp256r1 = 0x0017;
 
@@ -88,6 +97,22 @@ public static class TlsNamedGroup
     /// <returns><see langword="true" /> for X25519, x448, the three NIST curves and the three brainpool curves.</returns>
     public static bool IsTls12EcdheGroup(ushort group) =>
         group is X25519 or X448 or (>= Secp256r1 and <= Secp521r1) or (>= BrainpoolP256r1 and <= BrainpoolP512r1);
+
+    /// <summary>
+    /// Returns whether LibreSSL 4.4.1 makes a TLS 1.3 key share for <paramref name="group" /> (measured, BL-7330): it also takes
+    /// secp224k1, secp224r1, secp256k1 and the RFC 7027 brainpool curves, which TLS 1.3 leaves out.
+    /// </summary>
+    /// <param name="group">The named group code point.</param>
+    /// <returns><see langword="true" /> for those, X25519, the three NIST curves and X25519MLKEM768.</returns>
+    public static bool CanLibreSslShare(ushort group) => group is (>= Secp224k1 and <= X25519) or X25519MlKem768;
+
+    /// <summary>
+    /// Returns whether LibreSSL 4.4.1 names <paramref name="group" /> in <c>supported_groups</c>: every curve of RFC 4492 and
+    /// RFC 7027 (1 to 28), whether or not it can make a key share for it, X25519 and X25519MLKEM768.
+    /// </summary>
+    /// <param name="group">The named group code point.</param>
+    /// <returns><see langword="true" /> when LibreSSL offers the group.</returns>
+    public static bool CanLibreSslOffer(ushort group) => group is (>= 1 and <= X25519) or X25519MlKem768;
 
     // X25519, x448, the NIST curves and the brainpool tls13 curves.
     private static bool IsTls13CurveGroup(ushort group) =>

@@ -40,7 +40,7 @@ public sealed class SystemTlsRandomSource : ITlsRandomSource
 
     /// <summary>
     /// A brainpool share on a brainpool curve (TLS 1.2's or a <c>tls13</c> group; x25519 and
-    /// x448, between them, are matched first), otherwise a NIST curve share, which refuses any
+    /// x448, between them, are matched first), otherwise a <see cref="SecPrimeCurve" /> share, which refuses any
     /// other group.
     /// </summary>
     private static Tls13KeyShare CreateWeierstrassCurveShare(ushort group) =>

@@ -486,6 +486,23 @@ public sealed class QuicDialer
     // LibreSSL build on Windows sends its measured hello, the OpenSSL build elsewhere its own.
     private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTls(QuicDialRequest request, IPEndPoint endPoint)
     {
+        var prepared = PrepareTlsSettings(request, endPoint);
+        if (prepared.Tls is null || CanWriteHelloWith(prepared.Tls))
+        {
+            return prepared;
+        }
+
+        prepared.ClientCertificate?.Dispose();
+        var unwritable = new QuicHandshakeFailure(CurlExitCode.SendError, "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE") { EndsWithFailedToConnect = true };
+        return (null, null, Failed(request, endPoint, unwritable));
+    }
+
+    // LibreSSL fails to write a hello that needs a key share on a curve it cannot make one for (BL-7330).
+    private bool CanWriteHelloWith(Tls13ClientSettings tls) =>
+        !_matchesSchannelBuild || tls.KeyShareGroups.All(TlsNamedGroup.CanLibreSslShare);
+
+    private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTlsSettings(QuicDialRequest request, IPEndPoint endPoint)
+    {
         var targetHost = request.Target.Host;
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
@@ -509,6 +526,7 @@ public sealed class QuicDialer
         {
             return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));
         }
+
 
         var tls = groups! with
         {
@@ -869,7 +887,7 @@ public sealed class QuicDialer
 
         var words = failure.ClosingWords ?? WordsOf(failure.ExitCode);
         var events = request.Target.Events;
-        ReportFailedAttempt(events, endPoint, failure.ExitCode, failure.Message, words);
+        ReportFailedAttempt(events, endPoint, failure, words);
 
         if (_timeProvider.GetElapsedTime(request.Started) >= request.ConnectTimeout)
         {
@@ -896,14 +914,14 @@ public sealed class QuicDialer
     }
 
     // The attempt's own lines: its reason, where curl gives one, then "QUIC connect to" unless it was the handshake timeout.
-    private static void ReportFailedAttempt(ITransferEvents events, IPEndPoint endPoint, CurlExitCode exitCode, string reason, string words)
+    private static void ReportFailedAttempt(ITransferEvents events, IPEndPoint endPoint, QuicHandshakeFailure failure, string words)
     {
-        if (reason.Length != 0)
+        if (failure.Message.Length != 0)
         {
-            events.ReportInfo(reason);
+            events.ReportInfo(failure.Message);
         }
 
-        if (exitCode != CurlExitCode.SendError)
+        if (failure.ExitCode != CurlExitCode.SendError || failure.EndsWithFailedToConnect)
         {
             events.ReportInfo($"QUIC connect to {endPoint.Address} port {endPoint.Port} failed: {words}");
         }

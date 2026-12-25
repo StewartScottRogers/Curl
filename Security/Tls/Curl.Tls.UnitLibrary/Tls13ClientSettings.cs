@@ -49,6 +49,12 @@ public sealed record Tls13ClientSettings
     public IReadOnlyList<ushort> SupportedGroups { get; init; } =
         [TlsNamedGroup.X25519, TlsNamedGroup.Secp256r1, TlsNamedGroup.Secp384r1, TlsNamedGroup.Secp521r1];
 
+    /// <summary>
+    /// Gets whether <see cref="SupportedGroups" /> and <see cref="KeyShareGroups" /> may hold what LibreSSL offers
+    /// (<see cref="TlsNamedGroup.CanLibreSslOffer" />, <see cref="TlsNamedGroup.CanLibreSslShare" />) in place of the groups above.
+    /// </summary>
+    public bool OffersGroupsAsLibreSsl { get; init; }
+
     /// <summary>Gets the groups the first ClientHello sends a key share for, each one of <see cref="SupportedGroups" /> that <see cref="TlsNamedGroup.CanShare" /> accepts.</summary>
     public IReadOnlyList<ushort> KeyShareGroups { get; init; } = [TlsNamedGroup.X25519];
 
@@ -272,11 +278,19 @@ public sealed record Tls13ClientSettings
             nameof(ExtensionOrder));
     }
 
+    /// <summary>Returns whether the client can make a key share for <paramref name="group" />, by the rule <see cref="OffersGroupsAsLibreSsl" /> picks.</summary>
+    /// <param name="group">The named group code point.</param>
+    /// <returns><see langword="true" /> when it can.</returns>
+    internal bool CanShare(ushort group) => OffersGroupsAsLibreSsl ? TlsNamedGroup.CanLibreSslShare(group) : TlsNamedGroup.CanShare(group);
+
+    private bool CanOffer(ushort group) =>
+        OffersGroupsAsLibreSsl ? TlsNamedGroup.CanLibreSslOffer(group) : TlsNamedGroup.CanShare(group) || TlsNamedGroup.IsTls12EcdheGroup(group);
+
     private void ValidateOffers()
     {
         Require(CertificateCompressionAlgorithms.All(CertificateCompressionAlgorithm.CanDecompress), "Offer only certificate compression algorithms the client can decompress.", nameof(CertificateCompressionAlgorithms));
         Require(CipherSuites.Count > 0 && CipherSuites.All(code => Tls13CipherSuite.Find(code) is not null), "Offer at least one cipher suite, and only TLS 1.3 suites.", nameof(CipherSuites));
-        Require(SupportedGroups.All(group => TlsNamedGroup.CanShare(group) || TlsNamedGroup.IsTls12EcdheGroup(group)), "Every supported group must be one the client can make a key share for or agree ECDHE on in TLS 1.2.", nameof(SupportedGroups));
-        Require(KeyShareGroups.All(group => SupportedGroups.Contains(group) && TlsNamedGroup.CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
+        Require(SupportedGroups.All(CanOffer), "Every supported group must be one the client can make a key share for or agree ECDHE on in TLS 1.2.", nameof(SupportedGroups));
+        Require(KeyShareGroups.All(group => SupportedGroups.Contains(group) && CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
     }
 }
