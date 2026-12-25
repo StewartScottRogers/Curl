@@ -308,7 +308,7 @@ public sealed partial class ManagedMultiTransferTests
             Socket = (_, _, _, _) => -1,
             Notify = (notification, easy) => sent.Add((notification, easy)),
         };
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         multi.EnableNotification(CurlMultiNotification.EasyDone);
         multi.Add(transfer);
         await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None, CancellationToken.None);

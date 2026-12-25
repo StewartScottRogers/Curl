@@ -23,7 +23,7 @@ public sealed class Cgr148Tests
         await using ManagedCurlEngine engine = new(time, null);
         await using ManagedMultiTransfer multi = ManagedMultiTransferTests.NewMulti(time);
         multi.Options = RecordingOptions(calls, socketAnswer: _ => -1, timerAnswer: _ => 0);
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         await using ManagedMultiTransferTests.WrappingEasyTransfer transfer = ManagedMultiTransferTests.ReadableWaitingTransfer(engine);
         multi.Add(transfer);
         CurlSocket socket = ManagedMultiTransferTests.WrappedSocket;

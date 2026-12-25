@@ -145,7 +145,7 @@ public sealed partial class ManagedMultiTransferTests
         await using ManagedCurlEngine engine = new(time, null);
         await using ManagedMultiTransfer multi = NewMulti(time);
         multi.Options = new MultiOptions { Socket = RecordingOptions(calls).Socket };
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         await using WrappingEasyTransfer transfer = ReadableWaitingTransfer(engine);
         multi.Add(transfer);
         await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None, CancellationToken.None);
@@ -175,7 +175,7 @@ public sealed partial class ManagedMultiTransferTests
         await using ManagedMultiTransfer multi = NewMulti(time);
         List<CurlSocket> told = [];
         multi.Options = new MultiOptions { Socket = (_, socket, _, _) => { told.Add(socket); return 0; } };
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         await using WrappingEasyTransfer transfer = ReadableWaitingTransfer(engine);
         multi.Add(transfer);
         await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None, CancellationToken.None);
@@ -251,7 +251,7 @@ public sealed partial class ManagedMultiTransferTests
         multi.Options = RecordingOptions(calls);
 
         // The action lets the woken transfer run on to its end; a busy runner can take longer than the 200 ms default (BL-4050).
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         await using WrappingEasyTransfer transfer = new((ManagedEasyTransfer)engine.CreateEasy(), async (wait, token) =>
         {
             wait.TakeSocket(WrappedSocket.Handle);
@@ -277,7 +277,7 @@ public sealed partial class ManagedMultiTransferTests
         await using ManagedCurlEngine engine = new(time, null);
         await using ManagedMultiTransfer multi = NewMulti(time);
         multi.Options = RecordingOptions(calls);
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         await using WrappingEasyTransfer transfer = new((ManagedEasyTransfer)engine.CreateEasy(), async (wait, token) =>
         {
             wait.TakeSocket(WrappedSocket.Handle);
