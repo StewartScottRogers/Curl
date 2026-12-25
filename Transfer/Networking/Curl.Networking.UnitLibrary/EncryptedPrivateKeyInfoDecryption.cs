@@ -8,9 +8,8 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Decrypts a PKCS #8 <c>EncryptedPrivateKeyInfo</c> (an <c>ENCRYPTED PRIVATE KEY</c> PEM
-/// block, RFC 5958 section 3) to the <c>PrivateKeyInfo</c> it holds, for the keys
-/// <see cref="HandBuiltPrivateKeyReader" /> reads: the BCL decrypts PKCS #8 only into the RSA,
-/// EC and other key types it holds itself (ADR-0354). It takes PBES2 (RFC 8018 section 6.2)
+/// block, RFC 5958 section 3) to the <c>PrivateKeyInfo</c> it holds: the BCL decrypts PKCS #8 only into the RSA,
+/// EC and other key types it holds itself (ADR-0354), and takes other ciphers than curl's libraries (ADR-1934). It takes PBES2 (RFC 8018 section 6.2)
 /// with PBKDF2 over HMAC-SHA-1, -256, -384 or -512 and a cipher of <see cref="Pbes2Cipher" />, which covers
 /// what <c>openssl pkcs8 -topk8</c> and <c>openssl genpkey</c> write, and PKCS#12's own SHA-1 schemes with three-key and two-key triple DES (RFC 7292 appendix C), which older tools write (ADR-1891).
 /// The schemes and ciphers of OpenSSL's legacy provider are refused, as curl's OpenSSL build refuses them, unless they are asked for,
@@ -40,6 +39,22 @@ internal static class EncryptedPrivateKeyInfoDecryption
         ["1.2.840.113549.2.10"] = HashAlgorithmName.SHA384,
         ["1.2.840.113549.2.11"] = HashAlgorithmName.SHA512,
     };
+
+    /// <summary>Decrypts the <c>EncryptedPrivateKeyInfo</c> of a <c>--key</c> file if the library has its scheme and cipher (ADR-1934).</summary>
+    /// <param name="library">The library to decrypt as.</param>
+    /// <param name="encryptedPrivateKeyInfo">The DER (or BER) of the <c>EncryptedPrivateKeyInfo</c>.</param>
+    /// <param name="passphrase">The passphrase.</param>
+    /// <returns>The <c>PrivateKeyInfo</c> it holds.</returns>
+    /// <exception cref="CryptographicException">
+    /// The structure is malformed, the library does not have its scheme or cipher, or the passphrase is wrong.
+    /// </exception>
+    public static byte[] DecryptAs(ClientCertificateLibrary library, byte[] encryptedPrivateKeyInfo, string passphrase)
+    {
+        RequireThat(
+            library != ClientCertificateLibrary.LibreSsl || Pkcs12EncryptionSchemes.LibreSslTakesKey(encryptedPrivateKeyInfo),
+            "LibreSSL does not have the scheme of the encrypted private key.");
+        return Decrypt(encryptedPrivateKeyInfo, passphrase, withLegacySchemes: library != ClientCertificateLibrary.OpenSsl);
+    }
 
     /// <summary>Decrypts an <c>EncryptedPrivateKeyInfo</c> with the <c>--pass</c> passphrase.</summary>
     /// <param name="encryptedPrivateKeyInfo">The DER (or BER) of the <c>EncryptedPrivateKeyInfo</c>.</param>

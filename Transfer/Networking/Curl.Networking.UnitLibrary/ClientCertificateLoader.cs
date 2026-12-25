@@ -415,9 +415,9 @@ internal static class ClientCertificateLoader
 
             // Before the BCL pairs them: it would take an id-RSASSA-PSS key for an RSA certificate with the same modulus.
             using var certificate = X509Certificate2.CreateFromPem(certificatePem);
-            return ClientPrivateKeyAlgorithm.IsAnotherThan(certificate.GetKeyAlgorithm(), key, isDer, passphrase, library == ClientCertificateLibrary.LibreSsl)
+            return ClientPrivateKeyAlgorithm.IsAnotherThan(certificate.GetKeyAlgorithm(), key, isDer, passphrase, library)
                 ? (null, SslCertProblem(TlsFailureMessages.OpenSslPrivateKeyOfAnotherType))
-                : (LoadWithPrivateKey(certificatePem, key, isDer, passphrase), null);
+                : (LoadWithPrivateKey(certificatePem, key, isDer, passphrase, library), null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException)
         {
@@ -730,26 +730,26 @@ internal static class ClientCertificateLoader
 
     // An Ed25519, Ed448, ML-DSA or id-RSASSA-PSS certificate's key is read by hand, since the BCL holds
     // none of them on every platform (ADR-0301, STD-597); any other goes to the BCL.
-    private static X509Certificate2 LoadWithPrivateKey(string certificatePem, byte[] key, bool isDer, string? passphrase)
+    private static X509Certificate2 LoadWithPrivateKey(string certificatePem, byte[] key, bool isDer, string? passphrase, ClientCertificateLibrary library)
     {
         using var certificate = X509Certificate2.CreateFromPem(certificatePem);
         var keyAlgorithm = certificate.PublicKey.Oid.Value;
         if (HandBuiltPrivateKeyReader.Reads(keyAlgorithm))
         {
-            var privateKeyInfo = isDer ? key : PemPrivateKeyInfo(Encoding.UTF8.GetString(key), passphrase);
+            var privateKeyInfo = isDer ? key : PemPrivateKeyInfo(Encoding.UTF8.GetString(key), passphrase, library);
             var signingKey = HandBuiltPrivateKeyReader.Read(privateKeyInfo, keyAlgorithm!, certificate.PublicKey.EncodedKeyValue.RawData);
             return new HandBuiltKeyCertificate(certificate, FurtherPemCertificates(certificatePem), signingKey);
         }
 
         using var withKey = isDer
             ? CombineWithDerKey(certificatePem, key)
-            : CombineWithKey(certificatePem, Encoding.UTF8.GetString(key), passphrase);
+            : CombineWithKey(certificatePem, Encoding.UTF8.GetString(key), passphrase, library);
         return WithFurtherCertificates(Reimport(withKey), FurtherPemCertificates(certificatePem), securityLevel: 0);
     }
 
     // The first PKCS#8 block in the file: an unencrypted one, or with a passphrase an
     // encrypted one, decrypted by hand (ADR-0354).
-    private static byte[] PemPrivateKeyInfo(string keyPem, string? passphrase)
+    private static byte[] PemPrivateKeyInfo(string keyPem, string? passphrase, ClientCertificateLibrary library)
     {
         var remaining = keyPem.AsSpan();
         while (PemEncoding.TryFind(remaining, out var fields))
@@ -762,7 +762,7 @@ internal static class ClientCertificateLoader
 
             if (passphrase is not null && label.SequenceEqual(EncryptedPrivateKeyLabel))
             {
-                return EncryptedPrivateKeyInfoDecryption.Decrypt(Convert.FromBase64String(remaining[fields.Base64Data].ToString()), passphrase);
+                return EncryptedPrivateKeyInfoDecryption.DecryptAs(library, Convert.FromBase64String(remaining[fields.Base64Data].ToString()), passphrase);
             }
 
             remaining = remaining[fields.Location.End..];
@@ -790,11 +790,11 @@ internal static class ClientCertificateLoader
         throw new CryptographicException();
     }
 
-    // A traditional encrypted key (Proc-Type 4,ENCRYPTED) is decrypted by hand, since the BCL
-    // reads only PKCS#8's ENCRYPTED PRIVATE KEY (BL-3980).
-    private static X509Certificate2 CombineWithKey(string certificatePem, string keyPem, string? passphrase) =>
+    // An encrypted key is decrypted by hand: a traditional one (Proc-Type 4,ENCRYPTED), which the BCL does not read (BL-3980), and
+    // PKCS#8's ENCRYPTED PRIVATE KEY, of which the BCL takes other ciphers than the library matched (ADR-1934).
+    private static X509Certificate2 CombineWithKey(string certificatePem, string keyPem, string? passphrase, ClientCertificateLibrary library) =>
         passphrase is null ? X509Certificate2.CreateFromPem(certificatePem, keyPem)
-        : keyPem.Contains(EncryptedPrivateKeyBegin, StringComparison.Ordinal) ? X509Certificate2.CreateFromEncryptedPem(certificatePem, keyPem, passphrase)
+        : keyPem.Contains(EncryptedPrivateKeyBegin, StringComparison.Ordinal) ? X509Certificate2.CreateFromPem(certificatePem, PemEncoding.WriteString(PrivateKeyLabel, PemPrivateKeyInfo(keyPem, passphrase, library)))
         : keyPem.Contains(LegacyEncryptedPemHeader, StringComparison.Ordinal) ? X509Certificate2.CreateFromPem(certificatePem, TraditionalPemKeyDecryptor.Decrypt(keyPem, passphrase))
         : X509Certificate2.CreateFromPem(certificatePem, keyPem);
 

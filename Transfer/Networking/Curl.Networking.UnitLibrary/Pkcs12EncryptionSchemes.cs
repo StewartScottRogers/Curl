@@ -51,6 +51,21 @@ internal static class Pkcs12EncryptionSchemes
             _ => TlsFailureMessages.LibreSslPkcs12CipherUnsupported,
         };
 
+    /// <summary>Tells whether LibreSSL has the scheme of an encrypted private key, in a PKCS#12 file or a <c>--key</c> one.</summary>
+    /// <param name="encryptedPrivateKeyInfo">The DER (or BER) of the <c>EncryptedPrivateKeyInfo</c>.</param>
+    /// <returns><see langword="false" /> too for a malformed one.</returns>
+    public static bool LibreSslTakesKey(byte[] encryptedPrivateKeyInfo)
+    {
+        try
+        {
+            return IsTakenByLibreSsl(NameOf(EncryptionOfKey(encryptedPrivateKeyInfo)));
+        }
+        catch (AsnContentException)
+        {
+            return false;
+        }
+    }
+
     private static bool IsTakenByLibreSsl(string scheme) =>
         Pkcs12TripleDes.Contains(scheme) || LegacyPasswordEncryption.IsKnown(scheme) || Pbes2Cipher.IsTakenByLibreSsl(scheme);
 

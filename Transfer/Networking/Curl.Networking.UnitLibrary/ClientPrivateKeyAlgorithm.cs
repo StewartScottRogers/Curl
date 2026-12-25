@@ -47,13 +47,14 @@ internal static class ClientPrivateKeyAlgorithm
     /// <param name="key">The key file's bytes.</param>
     /// <param name="isDer">Whether the key is DER, by <c>--key-type</c>, rather than PEM.</param>
     /// <param name="passphrase">The passphrase, or <see langword="null" />.</param>
-    /// <param name="matchesLibreSsl">Whether to answer as LibreSSL does, rather than OpenSSL.</param>
+    /// <param name="library">The library to answer as.</param>
     /// <returns><see langword="false" /> too when the key cannot be read, which is another failure.</returns>
-    public static bool IsAnotherThan(string certificateKeyAlgorithmOid, byte[] key, bool isDer, string? passphrase, bool matchesLibreSsl)
+    public static bool IsAnotherThan(string certificateKeyAlgorithmOid, byte[] key, bool isDer, string? passphrase, ClientCertificateLibrary library)
     {
+        var matchesLibreSsl = library == ClientCertificateLibrary.LibreSsl;
         try
         {
-            return (isDer ? OfDer(key) : OfPem(Encoding.UTF8.GetString(key), passphrase)) is { } algorithm
+            return (isDer ? OfDer(key) : OfPem(Encoding.UTF8.GetString(key), passphrase, library)) is { } algorithm
                 && KeyTypeOf(algorithm, matchesLibreSsl) is { } keyType
                 && keyType != KeyTypeOf(certificateKeyAlgorithmOid, matchesLibreSsl);
         }
@@ -71,12 +72,12 @@ internal static class ClientPrivateKeyAlgorithm
         : null;
 
     // OpenSSL takes the first private key in the file.
-    private static string? OfPem(string keyPem, string? passphrase)
+    private static string? OfPem(string keyPem, string? passphrase, ClientCertificateLibrary library)
     {
         var remaining = keyPem.AsSpan();
         while (PemEncoding.TryFind(remaining, out var fields))
         {
-            if (OfPemBlock(remaining[fields.Label].ToString(), Convert.FromBase64String(remaining[fields.Base64Data].ToString()), passphrase) is { } algorithm)
+            if (OfPemBlock(remaining[fields.Label].ToString(), Convert.FromBase64String(remaining[fields.Base64Data].ToString()), passphrase, library) is { } algorithm)
             {
                 return algorithm;
             }
@@ -84,19 +85,19 @@ internal static class ClientPrivateKeyAlgorithm
             remaining = remaining[fields.Location.End..];
         }
 
-        return passphrase is null ? null : OfTraditionalEncryptedPem(keyPem, passphrase);
+        return passphrase is null ? null : OfTraditionalEncryptedPem(keyPem, passphrase, library);
     }
 
-    private static string? OfPemBlock(string label, byte[] der, string? passphrase) => label switch
+    private static string? OfPemBlock(string label, byte[] der, string? passphrase, ClientCertificateLibrary library) => label switch
     {
         PrivateKeyLabel => HandBuiltPrivateKeyReader.AlgorithmOf(der),
-        EncryptedPrivateKeyLabel when passphrase is not null => HandBuiltPrivateKeyReader.AlgorithmOf(EncryptedPrivateKeyInfoDecryption.Decrypt(der, passphrase)),
+        EncryptedPrivateKeyLabel when passphrase is not null => HandBuiltPrivateKeyReader.AlgorithmOf(EncryptedPrivateKeyInfoDecryption.DecryptAs(library, der, passphrase)),
         _ => TraditionalLabels.TryGetValue(label, out var algorithm) && OfDer(der) == algorithm ? algorithm : null,
     };
 
     // A block with Proc-Type and DEK-Info headers is no PEM block to the BCL; the decryptor throws when there is none.
-    private static string? OfTraditionalEncryptedPem(string keyPem, string passphrase) =>
-        OfPem(TraditionalPemKeyDecryptor.Decrypt(keyPem, passphrase), null);
+    private static string? OfTraditionalEncryptedPem(string keyPem, string passphrase, ClientCertificateLibrary library) =>
+        OfPem(TraditionalPemKeyDecryptor.Decrypt(keyPem, passphrase), null, library);
 
     // After the version come an AlgorithmIdentifier in PKCS #8's PrivateKeyInfo, an OCTET STRING in SEC 1's ECPrivateKey, and
     // integers in the traditional RSA and DSA forms, which differ in how many.

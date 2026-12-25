@@ -175,7 +175,7 @@ checked the MAC and given the certificates; `EncryptedPrivateKeyInfoDecryption` 
 first reads the value as a store path (`CurrentUser\MY\<thumbprint>`, parsed by
 `ClientCertificateStorePath`) and finds the certificate in the store `IClientCertificateStore`
 opens (`SystemClientCertificateStore`, through `X509Store`, in production; a fake in tests). A certificate that does not
-load is exit 58; in the OpenSSL build a key that does not load is exit 43, as curl reports
+load is exit 58; an encrypted PKCS #8 `--key` is decrypted by hand, under the ciphers of the library matched (`EncryptedPrivateKeyInfoDecryption.DecryptAs`, ADR-1934); in the OpenSSL build a key that does not load is exit 43, as curl reports
 it, and one of another type than the certificate's exit 58 (`ClientPrivateKeyAlgorithm`, ADR-1892). Over HTTP/3 the Windows build refuses a certificate whose key LibreSSL has no type for (`LibreSslClientCertificateKeyType`, ADR-1914). `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers`) follow
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
