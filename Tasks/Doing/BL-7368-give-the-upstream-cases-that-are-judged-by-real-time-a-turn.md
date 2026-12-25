@@ -33,6 +33,7 @@ CI run 51715306773 (6ad44c73d6, windows-latest, attempt 2) failed "test1792 [ftp
 - Measured `time_total - time_appconnect` of 1792: beside others under load 2.004 to 2.047 s (6 runs); in its own turn 2.005 to 2.059 s (16 runs; the 55 s load had ended or nearly so by its turn in many of them, appconnect 18 to 108 ms). So the fix is reasoned from the CI pool sample, not proved by a local failure. The next CI failure prints the seconds. No lateness of Curl seen.
 - One 1792 first attempt measured 0.002 s and was retried and passed; its failure text was not captured. In the loaded runs of the 13 timed rows alone, two first attempts failed and passed on retry: 303 (`<verify><protocol> differs at byte 0 (line 1): expected "GET /want/303 HTTP/1.1", got the end`) and one other row (`the --output file against <reply><data> differs at byte 26 (line 2): expected "Date: Tue, 09 Nov 2010 14:49:00 GMT", got the end`), both under deliberate load.
 - Conformance.UnitTests 4716 passed, 1 skipped, 0 failed; gate Curl.Conformance.UnitLibrary 0 failing members. `dotnet format --verify-no-changes` reports FINALNEWLINE in `UpstreamMissingSourceFileSkipTests.cs` and `UpstreamSourceFileMissingException.cs`, both unchanged here. No ADR.
+- Commit 58a95bb974.
 
 ## Log
 
