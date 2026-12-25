@@ -358,6 +358,20 @@ public sealed class McpProtocolHandlerTests
     public async Task ExecuteAsync_WithoutContext_Throws() =>
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await Handler(new ScriptedMcpServerProcessStarter(null)).ExecuteAsync(null!));
 
+    [TestMethod]
+    public async Task ExecuteAsync_StandardErrorRedirected_PipesTheStdioServersStandardErrorThere()
+    {
+        var process = new InMemoryMcpServerProcess(string.Empty) { StandardError = new MemoryStream("ready\n"u8.ToArray()) };
+        var starter = new ScriptedMcpServerProcessStarter(process);
+        var destination = new MemoryStream();
+        var handler = new McpProtocolHandler(new ScriptedMcpConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "x")), starter, () => destination);
+
+        await handler.ExecuteAsync(Context("mcp+stdio://localhost/server", new MemoryStream()));
+
+        Assert.IsTrue(starter.PipedStandardError);
+        Assert.AreEqual("ready\n", Encoding.UTF8.GetString(destination.ToArray()));
+    }
+
     private static McpProtocolHandler Handler(IConnector connector) => new(connector, new ScriptedMcpServerProcessStarter(null));
 
     private static McpProtocolHandler Handler(IMcpServerProcessStarter starter) =>

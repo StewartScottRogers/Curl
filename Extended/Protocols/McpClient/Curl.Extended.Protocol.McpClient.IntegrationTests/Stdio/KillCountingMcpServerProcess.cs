@@ -13,6 +13,9 @@ internal sealed class KillCountingMcpServerProcess(IMcpServerProcess process) : 
     public Stream StandardOutput => process.StandardOutput;
 
     /// <inheritdoc/>
+    public Stream? StandardError => process.StandardError;
+
+    /// <inheritdoc/>
     public Task WaitForExitAsync(CancellationToken cancellationToken) => process.WaitForExitAsync(cancellationToken);
 
     /// <inheritdoc/>

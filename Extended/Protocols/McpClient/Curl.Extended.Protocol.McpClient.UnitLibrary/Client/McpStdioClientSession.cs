@@ -9,22 +9,25 @@ namespace Curl.Extended.Protocol.McpClient.Client;
 /// <param name="session">The stdio session with the started server.</param>
 internal sealed class McpStdioClientSession(McpStdioSession session) : IMcpSession
 {
-    /// <summary>Starts the server <paramref name="command"/> names.</summary>
+    /// <summary>
+    /// Starts the server <paramref name="command"/> names, its standard error copied to
+    /// <paramref name="standardErrorDestination"/>, or left on the client's own when that is <see langword="null"/>.
+    /// </summary>
     /// <exception cref="McpClientException">The server could not be started: exit 7, as when curl cannot reach a server.</exception>
-    public static McpStdioClientSession Start(IMcpServerProcessStarter starter, McpStdioCommand command, TimeProvider timeProvider, TimeSpan? maxTime = null, long? operationStarted = null)
+    public static McpStdioClientSession Start(IMcpServerProcessStarter starter, McpStdioCommand command, TimeProvider timeProvider, TimeSpan? maxTime = null, long? operationStarted = null, Stream? standardErrorDestination = null)
     {
         IMcpServerProcess process;
         try
         {
             McpBatchArgumentRefusal.RefuseUnsafeArguments(command.FileName, command.Arguments);
-            process = starter.Start(command.FileName, command.Arguments);
+            process = starter.Start(command.FileName, command.Arguments, standardErrorDestination is not null);
         }
         catch (Exception failure) when (failure is Win32Exception or InvalidOperationException)
         {
             throw new McpClientException(CurlExitCode.CouldntConnect, $"Failed to start the MCP server {command.FileName}: {failure.Message}");
         }
 
-        return new McpStdioClientSession(new McpStdioSession(process, timeProvider, maxTime, operationStarted));
+        return new McpStdioClientSession(new McpStdioSession(process, timeProvider, maxTime, operationStarted, standardErrorDestination));
     }
 
     /// <inheritdoc />
