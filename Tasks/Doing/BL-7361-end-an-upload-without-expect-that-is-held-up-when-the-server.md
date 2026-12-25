@@ -43,3 +43,4 @@ Without `-m` Curl waits for as long as the server keeps the connection open. Rea
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 5a72a7b9 4a8d9688 47f88e4b c271975f.
