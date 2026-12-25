@@ -42,22 +42,10 @@ internal static class HttpConnectionInfoLines
     /// <summary>
     /// The line written before the first request on a connection this transfer opened, when
     /// <c>--http2-prior-knowledge</c> is ignored because the request goes to a forwarding proxy
-    /// (measured, BL-6152 Notes). curl 8.24.0 writes no <c>using HTTP/1.x</c> line after it or
-    /// on any other new HTTP/1 connection (measured, BL-6907, STD-487).
+    /// (measured, BL-6152 Notes). curl 8.24.0 writes no <c>using HTTP/</c> line after it or
+    /// on any other new connection, of any version (measured, BL-6907 and BL-7335, ADR-1938).
     /// </summary>
     internal const string IgnoringPriorKnowledgeForProxy = "Ignoring HTTP/2 prior knowledge due to proxy";
-
-    /// <summary>
-    /// The line written before the first request on a new connection when the connection speaks
-    /// HTTP/2 (measured, ADR-0141).
-    /// </summary>
-    internal const string UsingHttp2 = "using HTTP/2";
-
-    /// <summary>
-    /// The line written before the first request on a new connection when the connection is QUIC and
-    /// speaks HTTP/3 (measured, ADR-0144).
-    /// </summary>
-    internal const string UsingHttp3 = "using HTTP/3";
 
     /// <summary>
     /// The line written after the head of the <c>101</c> an h2c upgrade request is answered

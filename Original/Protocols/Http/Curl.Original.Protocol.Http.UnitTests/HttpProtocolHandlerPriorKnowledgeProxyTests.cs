@@ -109,7 +109,7 @@ public sealed class HttpProtocolHandlerPriorKnowledgeProxyTests
         Diagnostics.Act("exit code and info lines", $"{result.ExitCode}: {string.Join(" | ", events.Info)}");
         Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
         StringAssert.StartsWith(connection.Written, Http2Preface, StringComparison.Ordinal);
-        Assert.Contains("using HTTP/2", events.Info);
+        Assert.DoesNotContain("using HTTP/2", events.Info);
         Assert.DoesNotContain(Ignoring, events.Info);
     }
 

@@ -140,9 +140,6 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <inheritdoc />
     public string VersionName => "HTTP/2";
 
-    /// <inheritdoc />
-    public string UsingLine => HttpConnectionInfoLines.UsingHttp2;
-
     /// <summary>
     /// Gets a value indicating whether the connection can carry another request: neither side
     /// has sent a GOAWAY, the peer has not closed it, no write found the peer gone

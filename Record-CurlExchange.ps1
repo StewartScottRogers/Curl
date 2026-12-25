@@ -591,7 +591,7 @@
     -ProxyStatus gives, so a malformed response can be measured (BL-3664). Each entry is one
     frame: 'H' for HEADERS or 'D' for DATA, then '!' when it ends the stream, a blank, and the
     content. 'B' and hex digits sends those bytes as they are, for any other frame or a cut one
-    (BL-7048), and 'C -' closes the server's side of the connection. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
+    (BL-7048), and 'C -' closes the server's side of the connection, and the server goes on reading. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
     as literals with a new name exactly as written (so upper case reaches curl); a DATA
     frame's content is text, with \r and \n as CR and LF.
     Example: pwsh -File .\Record-CurlExchange.ps1 -Http2Origin prior-knowledge -Http2Frames 'H :status: 200|X-Upper: v','D! hello h2\n' -Port 18080 -Response 'HTTP/1.1 200 OK\r\n\r\n' -Curl <nghttp2 curl> -CurlArgs '--http2-prior-knowledge','-sS','-i','http://127.0.0.1:18080/x' -OutDirectory fixtures\h2-upper
@@ -2674,7 +2674,7 @@ public sealed class RecorderHttp2Proxy
                             Note("< WINDOW_UPDATE streams 0 and " + tunnelStream + " increment " + heldWindow);
                         }
                     }
-                    else if (end > start)
+                    else if (end > start && !_sendSideClosed)
                     {
                         WriteFrame(stream, 8, 0, 0, BigEndian32(length));
                         WriteFrame(stream, 8, 0, streamId, BigEndian32(length));
@@ -2804,6 +2804,9 @@ public sealed class RecorderHttp2Proxy
         Note("<   content-length: 0");
     }
 
+    // Set by a C entry: nothing more is sent, and DATA is still read, so curl sees a close rather than a reset.
+    private bool _sendSideClosed;
+
     // The -Http2Frames answer: each HEADERS field a literal without indexing with a new name.
     private void SendFrames(Stream stream, int streamId)
     {
@@ -2826,6 +2829,7 @@ public sealed class RecorderHttp2Proxy
                 Note("< closed");
                 var network = stream as System.Net.Sockets.NetworkStream;
                 if (network != null) { network.Socket.Shutdown(System.Net.Sockets.SocketShutdown.Send); } else { stream.Close(); }
+                _sendSideClosed = true;
                 return;
             }
             else if (kind.StartsWith("H"))

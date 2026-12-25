@@ -884,6 +884,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         : HttpTransferMessages.Http2StreamResetByServer(reset.StreamId, reset.ErrorCode);
 
     /// <summary>
+    /// Gives the <c>-v</c> line curl 8.24.0 writes for a reset before the connection is left intact,
+    /// its exit 92 message (measured, BL-7335). HTTP_1_1_REQUIRED has none here, as the request is
+    /// sent again and the handler writes its message itself.
+    /// </summary>
+    private static string[] ResetInfoLinesOf(Http2StreamResetException reset) =>
+        reset.ErrorCode == Http2ErrorCode.Http11Required ? [] : [ResetMessageOf(reset)];
+
+    /// <summary>
     /// Gives the transfer failure curl reports for a failure of the stream or its connection,
     /// or <see langword="null" /> for one that passes through, such as an <see cref="IOException" />.
     /// A reset with HTTP_1_1_REQUIRED is marked <see cref="HttpTransferException.RequiresHttp11" />,
@@ -897,6 +905,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         {
             RequiresHttp11 = reset.ErrorCode == Http2ErrorCode.Http11Required,
             LeavesConnectionIntact = true,
+            InfoLines = ResetInfoLinesOf(reset),
         },
         Http2ProtocolException error => ConnectionErrorOf(error),
         Http2GoAwayException goAway => GoAwayFailure(goAway),
