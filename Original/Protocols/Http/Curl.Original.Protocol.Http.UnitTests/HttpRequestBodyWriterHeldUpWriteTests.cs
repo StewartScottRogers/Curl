@@ -140,6 +140,31 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     }
 
     [TestMethod]
+    [DataRow(Refusal, DisplayName = "A final response follows")]
+    [DataRow("HTTP/1.1 102 Processing\r\n\r\n", DisplayName = "Another interim reply follows")]
+    [DataRow("HTTP/1.1 102 Processing\r\nA: b", DisplayName = "Part of an interim reply follows")]
+    public async Task ReadAsync_InterimReplyArrivedWhileTheWriteWasHeldUp_IsGivenBeforeTheNextResponseArrives(string next)
+    {
+        const string Interim = "HTTP/1.1 100 Continue\r\n\r\n";
+        TwoPartConnection inner = new(Interim, next);
+        (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner);
+        Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
+        inner.FinishWrites();
+        await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        byte[] buffer = new byte[100];
+
+        int length = await watch.ReadAsync(buffer, CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        Task<string> rest = ReadAllAsync(watch);
+        Assert.IsFalse(rest.IsCompleted, "The next response has not arrived.");
+        inner.DeliverSecondPart();
+
+        string first = Encoding.Latin1.GetString(buffer, 0, length);
+        Diagnostics.Assert("first read", Interim, first);
+        Assert.AreEqual(Interim, first);
+        Assert.AreEqual(next, await rest.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken));
+    }
+
+    [TestMethod]
     public async Task WriteAsync_KeepsSendingOnError_SendsTheWholeBodyPastA413()
     {
         HeldAfterHeadConnection inner = new(Refusal);
@@ -235,6 +260,56 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     }
 
     private static IOException Reset() => new("Reset.", new SocketException((int)SocketError.ConnectionReset));
+
+    /// <summary>
+    /// A connection that takes its first write at once and holds up the others, gives the first part of the response at once
+    /// and the second when the test says so. It fails a read made while another is under way.
+    /// </summary>
+    private sealed class TwoPartConnection(string firstPart, string secondPart) : IConnection
+    {
+        private readonly TaskCompletionSource secondDelivered = new();
+
+        private readonly TaskCompletionSource writesFinished = new();
+
+        private int reads;
+
+        private int writes;
+
+        private int readsUnderWay;
+
+        public bool IsSecure => false;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public void DeliverSecondPart() => secondDelivered.SetResult();
+
+        public void FinishWrites() => writesFinished.SetResult();
+
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            Assert.AreEqual(1, Interlocked.Increment(ref readsUnderWay), "One read of the connection at a time.");
+            string part = Interlocked.Increment(ref reads) switch { 1 => firstPart, 2 => secondPart, _ => string.Empty };
+            if (part == secondPart)
+            {
+                await secondDelivered.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            Interlocked.Decrement(ref readsUnderWay);
+            return Encoding.Latin1.GetBytes(part, buffer.Span);
+        }
+
+        public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref writes) > 1)
+            {
+                await writesFinished.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 
     /// <summary>A body stream that cannot seek, as a pipe cannot.</summary>
     private sealed class UnseekableStream(byte[] content) : MemoryStream(content)

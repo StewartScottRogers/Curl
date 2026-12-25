@@ -25,6 +25,12 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
 
     private bool endedByServer;
 
+    private readonly Lock receiveGate = new();
+
+    private Task? receiving;
+
+    private bool isResponseBeingRead;
+
     /// <inheritdoc />
     public bool IsSecure => connection.IsSecure;
 
@@ -121,7 +127,10 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <paramref name="keepsSendingOnError" />, or nothing sent from here on can be answered.
     /// </summary>
     private bool StopsSending(bool keepsSendingOnError) =>
-        endedByServer || IsReadFailedByTls || (!keepsSendingOnError && statusLineRead is { IsCompletedSuccessfully: true, Result: >= 300 });
+        endedByServer || IsReadFailedByTls || (!keepsSendingOnError && IsRefused);
+
+    /// <summary>Whether a status of 300 or above has arrived.</summary>
+    private bool IsRefused => statusLineRead is { IsCompletedSuccessfully: true, Result: >= 300 };
 
     /// <summary>Whether TLS failed on the connection; a socket's own failure is left for the write to report (ADR-0040).</summary>
     private bool IsReadFailedByTls => statusLineRead?.Exception?.InnerException is MissingCloseNotifyException;
@@ -129,9 +138,10 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
-        if (statusLineRead is not null)
+        Task? lastReceive = TakeOverFromStatusLineRead();
+        if (replayed == receivedLength && lastReceive is not null)
         {
-            await statusLineRead.ConfigureAwait(false);
+            await lastReceive.ConfigureAwait(false);
         }
 
         if (replayed == receivedLength)
@@ -159,6 +169,36 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
+    /// Leaves every further read of the connection to the response's reader, so an interim reply reaches it as it
+    /// arrives (BL-7361), and gives the read the search for the status line made last, still under way or not.
+    /// </summary>
+    private Task? TakeOverFromStatusLineRead()
+    {
+        lock (receiveGate)
+        {
+            isResponseBeingRead = true;
+            return receiving;
+        }
+    }
+
+    /// <summary>Starts the next read into the replay buffer, or gives <see langword="null" /> once the response's reader reads the connection.</summary>
+    private Task? StartReceiving(CancellationToken cancellationToken)
+    {
+        lock (receiveGate)
+        {
+            return isResponseBeingRead ? null : receiving = ReceiveAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Reads the connection once into the replay buffer, noting its end.</summary>
+    private async Task ReceiveAsync(CancellationToken cancellationToken)
+    {
+        int read = await connection.ReadAsync(received.AsMemory(receivedLength), cancellationToken).ConfigureAwait(false);
+        endedByServer = read == 0;
+        receivedLength += read;
+    }
+
+    /// <summary>
     /// Reads status lines until one that is no interim reply, the end of the connection, or a full buffer, and
     /// gives its status code. A <c>101</c> ends the search: what follows it is another protocol's.
     /// </summary>
@@ -170,7 +210,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         {
             int lineEnd = await ReadLineEndAsync(lineStart, cancellationToken).ConfigureAwait(false);
             int? statusCode = lineEnd == lineStart ? null : HttpContinueWaitConnection.StatusCodeOf(received.AsSpan(lineStart, lineEnd - lineStart));
-            if (statusCode is not (100 or (>= 102 and < 200)))
+            if (!IsInterim(statusCode))
             {
                 return statusCode;
             }
@@ -178,6 +218,9 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
             lineStart = await ReadHeadEndAsync(lineEnd, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Tells whether a final status is still to come after <paramref name="statusCode" />; none follows a <c>101</c>.</summary>
+    private static bool IsInterim(int? statusCode) => statusCode is 100 or (>= 102 and < 200);
 
     /// <summary>Reads on until the empty line that ends an interim reply's head, and gives the offset after it.</summary>
     private async Task<int> ReadHeadEndAsync(int from, CancellationToken cancellationToken)
@@ -196,21 +239,24 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
 
     /// <summary>
     /// Reads until a line feed at or after <paramref name="from" /> is received, and gives the offset after it, or
-    /// <paramref name="from" /> itself, an empty line, when the connection ended or the buffer filled first.
+    /// <paramref name="from" /> itself, an empty line, when the connection ended, the buffer filled or the response's
+    /// reader took over first.
     /// </summary>
     private async Task<int> ReadLineEndAsync(int from, CancellationToken cancellationToken)
     {
         int lineFeed;
         while ((lineFeed = Array.IndexOf(received, (byte)'\n', from, receivedLength - from)) < 0 && receivedLength < received.Length)
         {
-            int read = await connection.ReadAsync(received.AsMemory(receivedLength), cancellationToken).ConfigureAwait(false);
-            if (read == 0)
+            if (StartReceiving(cancellationToken) is not { } receive)
             {
-                endedByServer = true;
                 return from;
             }
 
-            receivedLength += read;
+            await receive.ConfigureAwait(false);
+            if (endedByServer)
+            {
+                return from;
+            }
         }
 
         return lineFeed < 0 ? from : lineFeed + 1;

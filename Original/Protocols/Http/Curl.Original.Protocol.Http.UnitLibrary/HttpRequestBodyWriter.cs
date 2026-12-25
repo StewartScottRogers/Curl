@@ -446,7 +446,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return;
         }
 
-        if (EarlyResponseWatch is null && EarlyResponseRead is null && !tracing && !isChunked)
+        if (LeavesPiecesToTheStream && !isChunked)
         {
             await WritePieceAsync(content, isChunked, cancellationToken).ConfigureAwait(false);
             return;
@@ -454,6 +454,9 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         await WriteBytesInPiecesAsync(content, isChunked, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Whether a body of bytes is handed over whole: on an HTTP/2 or HTTP/3 stream, with no reads to report.</summary>
+    private bool LeavesPiecesToTheStream => EarlyResponseWatch is null && EarlyResponseRead is null && !tracing;
 
     /// <summary>
     /// Writes a body of bytes in the pieces curl's upload buffer holds, reporting each read,

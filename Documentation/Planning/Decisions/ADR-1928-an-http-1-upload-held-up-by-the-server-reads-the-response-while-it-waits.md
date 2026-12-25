@@ -24,7 +24,8 @@ from the moment the head is out.
   read, so an upload the server keeps up with is sent as before.
 - The connection's first write is never raced: a TLS handshake deferred to it (`--tls-earlydata`) has to end first.
 - A status of 300 or above, the connection's end or a TLS failure cancels the write and cuts the body short. Interim
-  replies are read past. `CURLOPT_KEEP_SENDING_ON_ERROR` lets the body go on past the status.
+  replies are read past, and once the body is sent they reach the response's reader before a final one arrives.
+  `CURLOPT_KEEP_SENDING_ON_ERROR` lets the body go on past the status.
 - After a failed write the status line is read: a refusal is delivered instead of the exit 55 of the reset behind it.
   With no refusal the failure stays exit 55 (ADR-0040).
 - A body of bytes is written in the pieces curl's upload buffer holds, so that what was sent is known when it is cut
