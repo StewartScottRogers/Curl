@@ -210,8 +210,9 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     public async Task AuthenticateAsClientAsync_WithoutCaCertificateFile_ReportsTheDefaultBundleAsTrustEvenWhenVerificationFails()
     {
-        // With no CA option the reference build prints "  CAfile: /cacert.pem" (measured, BL-405), and curl 8.24.0
-        // "  CApath: /etc/ssl/certs" (measured, ADR-1796).
+        // With no CA option curl 8.24.0 names the bundle it found, /etc/ssl/certs/ca-certificates.crt on Debian
+        // (measured, BL-7296), and "  CApath: /etc/ssl/certs" (measured, ADR-1796).
+        var bundle = ServerCertificateVerification.ConfigureCaBundleCandidates.FirstOrDefault(File.Exists) ?? "/etc/ssl/certs/ca-certificates.crt";
         var events = new RecordingTransferEvents();
 
         var result = await ReportingHandshakeAsync(new TlsClientOptions(), events);
@@ -219,9 +220,21 @@ public sealed partial class SslStreamTlsProviderTests
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
         var trust = Assert.IsInstanceOfType<TlsTrustEvent>(events.TlsEvents[0]);
-        Diagnostics.Assert("CA file", "/cacert.pem", trust.CaCertificateFile);
-        Assert.AreEqual("/cacert.pem", trust.CaCertificateFile);
+        Diagnostics.Assert("CA file", bundle, trust.CaCertificateFile);
+        Assert.AreEqual(bundle, trust.CaCertificateFile);
         Assert.AreEqual("/etc/ssl/certs", trust.CaCertificateDirectory);
+    }
+
+    [TestMethod]
+    [DataRow("/a.crt /b.crt", "/a.crt")]
+    [DataRow("/b.crt", "/b.crt")]
+    [DataRow("", "/a.crt")]
+    public void NamedCaBundle_IsTheFirstCandidateThatExistsOrElseTheFirst(string existing, string expected)
+    {
+        var named = SslStreamTlsProvider.NamedCaBundle(["/a.crt", "/b.crt"], path => existing.Split(' ').Contains(path));
+
+        Diagnostics.Assert("bundle named", expected, named);
+        Assert.AreEqual(expected, named);
     }
 
     [TestMethod]

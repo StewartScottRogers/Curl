@@ -241,8 +241,9 @@ and `1` from the hand-built client for a handshake that failed before the certif
 or sent an alert in place of its ClientHello (STD-434, BL-6691);
 the Schannel build reports none. A trust error beats a date error in `OfChainStatus`.
 Per BL-452 the provider reports a `TlsTrustEvent` before each handshake, once the cipher suites
-and client certificate are ready (`-k`, the `--cacert` file or else the reference build's
-default bundle name `/cacert.pem`, which is named but never read, and `--capath` or else `/etc/ssl/certs`, which the OpenSSL
+and client certificate are ready (`-k`, the `--cacert` file or else the first of
+`ServerCertificateVerification.ConfigureCaBundleCandidates` that exists, or the first of them when none does
+(`NamedCaBundle`, BL-7296; it is named, and verification reads the system store), and `--capath` or else `/etc/ssl/certs`, which the OpenSSL
 build names beside `--cacert` too (ADR-1796)) and trusts there (`DefaultDirectoryBesideTheCaFile`, ADR-1866), sets the
 event's `VerifiedHostName` (the host without IPv6 brackets, `null` with `-k`) and `IsProxy`;
 `TcpConnector` reports the HTTPS proxy's handshake, and a forward proxy's, with `IsProxy` set

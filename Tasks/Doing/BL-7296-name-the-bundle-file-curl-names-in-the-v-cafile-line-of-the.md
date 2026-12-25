@@ -22,11 +22,16 @@ Measured by session lane 3 on 2026-12-24 beside BL-7263 on Linux: without `--cac
 
 ## Acceptance criteria
 
-- [ ] With a bundle file found, `-v` names that file, over TCP and HTTP/3, pinned by unit tests.
-- [ ] What is named when none is found is decided and written in the ADR or `Internals.md`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] With a bundle file found, `-v` names that file, over TCP and HTTP/3, pinned by unit tests.
+- [x] What is named when none is found is decided and written in the ADR or `Internals.md`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- 2026-12-25, session lane 7. Measured curl 8.24.0 (OpenSSL 4.1.1 image): `CAfile: /etc/ssl/certs/ca-certificates.crt`, `CApath: /etc/ssl/certs`; with `--capath /tmp` the CAfile line stays. Curl on Linux now writes the same lines.
+- `SslStreamTlsProvider.NamedCaBundle`: the first of `ServerCertificateVerification.ConfigureCaBundleCandidates` that exists, the first of all when none does (decided; in `Internals.md` and ADR-0085, amended). All three trust reporters (SslStream, hand-built, QUIC) use it.
+- Windows: Networking 7613 passed, Conformance 4716, Console 4024, 0 failed; gate Networking 100/100, 3325 members, 0 failing. `dotnet format` on the library reports 4 whitespace/final-newline errors in files not changed here; the tests project is clean.
+- Linux (`mcr.microsoft.com/dotnet/sdk:10.0`): Networking 7571 passed, 5 failed, 76 skipped. The same 5 fail with this change left out (punycode/IDN host tests), so they are not from it.
 
 ## Log
 

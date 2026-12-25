@@ -167,6 +167,10 @@ Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions").
   `ossl_connect_step1`, before the store is populated) while a bad `--cacert` still shows
   the `SSL Trust Anchors:` lines it was loading. The provider reports it on every
   platform; `Curl.Output` writes nothing for it under Schannel.
+- **Amended 2026-12-25 (BL-7296), decided by Claude under Stewart's delegation:** the `CAfile:` line now names the
+  first of curl's `configure` candidates that exists on the computer, and `/etc/ssl/certs/ca-certificates.crt` when
+  none does (the Debian and reference builds' path). curl 8.24.0 names that path on Debian, and `/cacert.pem`
+  was never a file Curl trusted. `NamedCaBundle` replaces the constant; the rest of the next bullet is history.
 - **The default bundle is named `/cacert.pem`**, the reference build's, held as
   `SslStreamTlsProvider.OpenSslDefaultCaCertificateFile`. It is named, never read:
   verification without `--cacert` still uses the system store. Distribution builds print
