@@ -19,7 +19,7 @@ public sealed class McpCurlToolHookStandardErrorTests
         McpCurlTool tool = new(new InProcessCurlCommandRunner(server), McpConfinementRoot.NotConfigured, new McpResponseCap(256), CurlMcpHost.ExtensionOptionsFor(_ => null));
 
         McpCurlToolResult result = await tool.RunAsync(
-            ["-sS", "-m", "20", "--oauth2-device", "http://127.0.0.1:18766/token", "--oauth2-device-url", "http://127.0.0.1:18766/device", "--oauth2-client-id", "cid", "--oauth2-token-cache", "", "http://127.0.0.1:18766/api"],
+            ["-sS", "--oauth2-device", "http://127.0.0.1:18766/token", "--oauth2-device-url", "http://127.0.0.1:18766/device", "--oauth2-client-id", "cid", "--oauth2-token-cache", "", "http://127.0.0.1:18766/api"],
             null,
             TestContext.CancellationToken);
 
