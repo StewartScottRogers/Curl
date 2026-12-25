@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls13RecordLayer.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7336 — Keep the bytes of a TLS record whose read is cancelled
 
@@ -63,3 +63,4 @@ Read in the code: `QuicConnection.ReceiveOrTimeOutAsync` cancels the pending `ch
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: cd83b398 817ffd2a 8a709575 342a5f31 24bacccb c271975f.
+- 2026-12-24: Doing -> Done. CI run 51688091782 passed
