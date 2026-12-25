@@ -40,10 +40,30 @@ write keeps. The server's own alert needs neither, so there the read has probabl
 
 - [ ] Curl ends as curl 8.24.0 does, with its exit code and message, in the first three rows above.
 - [ ] The first two rows are measured over TLS 1.3 too, and Curl does what curl does there.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Fixed in 6ad44c73d6. Three causes. In both record layers a read that met a bad record waited, to send its alert, for the write that could not end. In `Tls12ClientStream` a read that met a HelloRequest waited for that write
+  before renegotiating. And `HttpContinueWaitConnection` stopped a held-up write only for a status of 300 or above. Now a fatal alert is not sent while a write is under way, a renegotiation waits while the read goes on, and an
+  HTTP/1.x upload past its `Expect` wait also stops when the connection ends unanswered or TLS fails on it.
+- Measured on Linux with the built Curl after the last code change, as in the table above but for TLS 1.3 and a plain close too, with curl's default `Expect`:
+
+  | The server sends | curl 8.24.0 | Curl before | Curl now |
+  | --- | --- | --- | --- |
+  | a fatal alert, TLS 1.2 and TLS 1.3 | 56, `tlsv1 alert internal error` | 28 | 56, the same words |
+  | a record that does not decrypt, TLS 1.2 and TLS 1.3 | 56 | 28 | 56, other words (below) |
+  | a HelloRequest, then a 413; then an alert | 0 with its body; 56 | 28 | 0 with its body; 56 |
+  | a close with nothing sent, TLS 1.2 and TLS 1.3 | 52 | 28 | 52 |
+  | a 413 alone, TLS 1.2 and TLS 1.3 | 0 with its body | 0 with its body | 0 with its body |
+
+- Criteria 1 and 2, left open for one part: the words for a record that does not decrypt. curl 8.24.0 with OpenSSL 4.1.1 says `cipher operation failed` (TLS 1.2) or `bad decrypt` (TLS 1.3); Curl says `decryption failed or bad
+  record mac`, which ADR-1664 took from OpenSSL 3.5.5. That holds for any read, not only during an upload. It is BL-7360. Everything else in both criteria is met.
+- Criterion 3: `Tls12ClientStreamHeldUpWriteTests`, `BadRecord_WhileAWriteIsHeldUp_FailsTheReadWithoutSendingTheAlert` in `Tls13ClientStreamUnhelpfulServerTests` and
+  `SendUnlessStoppedAsync_ConnectionEndsUnansweredDuringTheWrite_CancelsItAndSendsNoMore` in `HttpContinueWaitConnectionTests`. All pass on Windows; the Tls tests were run on Linux too.
+- Criterion 4: 100% line and branch coverage and no failing member in Curl.Tls and Curl.Original.Protocol.Http.
+- Without `Expect` an upload still hangs in these cases, even for a plain 413, because nothing reads the response while the body is written. That is BL-7359.
 
 ## Log
 
