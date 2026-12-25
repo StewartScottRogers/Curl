@@ -100,13 +100,15 @@ public sealed class Tls12ClientRenegotiationTests
     }
 
     [TestMethod]
-    public async Task HelloRequestAndAHalf_WithTheRestInAnotherRecord_RenegotiatesOnce()
+    [DataRow(2, DisplayName = "half of one")]
+    [DataRow(6, DisplayName = "one and a half")]
+    public async Task HelloRequest_WithTheRestInAnotherRecord_RenegotiatesOnce(int bytesInTheFirstRecord)
     {
         (Tls12ClientStream client, Tls12RecordTestServer server, _) = await ConnectAsync();
         await using Tls12ClientStream stream = client;
 
         Task<byte[]> read = ReadAsync(stream, 1);
-        await server.SendAsync(TlsContentType.Handshake, [.. HelloRequest, 0, 0]);
+        await server.SendAsync(TlsContentType.Handshake, new byte[bytesInTheFirstRecord]);
         await server.SendAsync(TlsContentType.Handshake, [0, 0]);
         await server.HandshakeAsync();
         await server.SendAsync(TlsContentType.ApplicationData, "x"u8.ToArray());

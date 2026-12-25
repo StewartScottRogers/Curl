@@ -179,6 +179,9 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   or a bare transport end, `CloseNotifyReceived`, `TlsAlertException`, `ShutdownAsync`)
   and renegotiates at a HelloRequest through `Tls12ClientConnection.RenegotiateAsync` before the
   read returns, keeping application data sent before the ServerHello and holding writes (ADR-1760).
+  While a write is held up by a server that has stopped reading, it reads on instead and renegotiates once that write ends,
+  so an alert, a bad record or a response still arrives. In both streams a read that ends in a fatal alert leaves the alert unsent
+  while a write is held up, so that the read never waits for it (BL-7325).
 - One ClientHello for both (ADR-0205): `TlsClientConnection.ConnectAsync` takes a
   `TlsClientSettings` (a `Tls13ClientSettings` and a `Tls12ClientSettings` with a TLS 1.2
   ceiling and perhaps a session to resume, whose ticket or session ID the hello then carries) and sends the TLS 1.3 hello with the TLS 1.2 half added

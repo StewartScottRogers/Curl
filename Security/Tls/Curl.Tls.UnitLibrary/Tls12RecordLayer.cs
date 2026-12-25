@@ -21,6 +21,7 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     private Tls12RecordReadState reader = Tls12RecordReadState.CreatePlaintext(TlsProtocolVersion.Tls10);
     private Tls12RecordWriteState writer = Tls12RecordWriteState.CreatePlaintext(firstWriteVersion);
     private TlsProtocolVersion? version;
+    private Task<Tls12RecordContent?>? putBack;
 
     /// <summary>
     /// Fixes the version the server chose, once: plaintext records from here on carry it,
@@ -49,6 +50,9 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
         writer = state;
     }
 
+    /// <summary>Gives the next <see cref="ReceiveAsync" /> a receive already started, whose record nobody has taken.</summary>
+    public void PutBack(Task<Tls12RecordContent?> receive) => putBack = receive;
+
     /// <summary>
     /// Reads one whole record and removes its protection. Returns <see langword="null" />
     /// when the transport ends, at a record boundary or inside a record. A cancelled read loses nothing.
@@ -57,7 +61,14 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     /// The record carries the wrong version (<c>protocol_version</c>), or fails its checks
     /// (<c>bad_record_mac</c>, <c>record_overflow</c>); the exception carries the alert to send.
     /// </exception>
-    public async Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
+    public Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
+    {
+        Task<Tls12RecordContent?> receive = putBack ?? ReceiveFromTransportAsync(cancellationToken);
+        putBack = null;
+        return receive;
+    }
+
+    private async Task<Tls12RecordContent?> ReceiveFromTransportAsync(CancellationToken cancellationToken)
     {
         byte[]? record = await records.ReadAsync(ThrowIfHeaderRefused, cancellationToken).ConfigureAwait(false);
         if (record is null)
@@ -93,6 +104,11 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     public async Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, bool endsFlight, CancellationToken cancellationToken)
     {
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await SendUnderLockAsync(contentType, content, endsFlight, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task SendUnderLockAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, bool endsFlight, CancellationToken cancellationToken)
+    {
         try
         {
             await transport.WriteAsync(writer.Protect(contentType, content.Span), cancellationToken).ConfigureAwait(false);
@@ -110,14 +126,20 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     /// <summary>
     /// Sends <paramref name="alert" /> under the current write state: <c>close_notify</c> as a
     /// warning, every other alert as fatal. A transport that fails meanwhile is ignored,
-    /// since the alert is the last thing sent.
+    /// since the alert is the last thing sent. A fatal alert is not sent while another write is under way: the server may
+    /// be reading nothing, and OpenSSL drops it then too (BL-7325).
     /// </summary>
     public async Task SendAlertAsync(TlsAlertDescription alert, CancellationToken cancellationToken)
     {
-        byte level = alert == TlsAlertDescription.CloseNotify ? (byte)1 : (byte)2;
+        bool closes = alert == TlsAlertDescription.CloseNotify;
+        if (!await writeLock.WaitAsync(closes ? Timeout.Infinite : 0, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
-            await SendAsync(TlsContentType.Alert, new byte[] { level, (byte)alert }, cancellationToken).ConfigureAwait(false);
+            await SendUnderLockAsync(TlsContentType.Alert, new byte[] { closes ? (byte)1 : (byte)2, (byte)alert }, endsFlight: true, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
