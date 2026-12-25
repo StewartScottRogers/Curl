@@ -22,6 +22,29 @@ public sealed class WsReplyHeadCutByCloseTests
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
+    /// <summary>
+    /// The colon-less last line and the dropped folded or unfinished line are shown by <c>-v</c> and are no part of the
+    /// head (BL-7139).
+    /// </summary>
+    [TestMethod]
+    [DataRow(Status200 + "bad", Status200, "< bad")]
+    [DataRow(Status200 + "bad\r\n", Status200, "< bad\r\n|* Invalid response header")]
+    [DataRow(Status101 + "bad\r\n", Status101, "< bad\r\n|* Invalid response header")]
+    [DataRow(Status200 + "bad\r\n ", Status200, "< bad")]
+    [DataRow(Status101 + "Upgrade: websocket\r\n ", Status101, "< Upgrade: websocket")]
+    [DataRow(Status101 + "Upgrade: websocket\r\nZ: par", Status101 + "Upgrade: websocket\r\n", "< Upgrade: websocket\r\n|< Z: par")]
+    [DataRow(Status200 + "A: 1", Status200, "< A: 1")]
+    public async Task ExecuteAsync_CutOffLine_IsShownByVerboseAndNotWritten(string reply, string written, string shown)
+    {
+        (TransferResult result, string headers, RecordingTransferEvents events) = await RunAsync(reply, HttpFailMode.None);
+
+        string[] expected = ["< " + written[..(written.IndexOf('\n') + 1)], .. shown.Split('|')];
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(written, headers);
+        CollectionAssert.AreEqual(expected, VerboseLines(events));
+    }
+    private static string[] VerboseLines(RecordingTransferEvents events) =>
+        [.. events.Transcript.Where(line => line.StartsWith("< ", StringComparison.Ordinal) || line == "* Invalid response header")];
     [TestMethod]
     [DataRow(Status101, Status101, 101, 0)]
     [DataRow(Status101 + "Upgr", Status101, 101, 0)]
