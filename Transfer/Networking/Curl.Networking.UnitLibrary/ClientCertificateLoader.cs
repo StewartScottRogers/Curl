@@ -184,15 +184,27 @@ internal static class ClientCertificateLoader
             return Failed(TlsFailureMessages.SchannelClientCertificateNotImported(path));
         }
 
+        if (OpenSslPkcs12MacRefusal(contents, passphrase) is not null || Pkcs12EncryptionSchemes.IncludeOneWindowsRefuses(contents))
+        {
+            return Failed(TlsFailureMessages.SchannelClientCertificatePasswordBad(path));
+        }
+
+        byte[] decrypted = [];
         try
         {
             // Schannel curl imports the file and presents its certificate and key (ADR-1240,
-            // measured with curl 8.22.0 Schannel on 2026-11-11).
-            return (X509CertificateLoader.LoadPkcs12(contents, passphrase, Pkcs12KeyStorage), null);
+            // measured with curl 8.22.0 Schannel on 2026-11-11). Windows' own import gets only keys already decrypted: it ends the
+            // process for some that do not decrypt (ADR-1933).
+            decrypted = Pkcs12Decryption.WithEveryUsableKey(contents, passphrase ?? string.Empty);
+            return (X509CertificateLoader.LoadPkcs12(decrypted, null, Pkcs12KeyStorage), null);
         }
-        catch (CryptographicException)
+        catch (Exception exception) when (exception is AsnContentException or CryptographicException)
         {
-            return Failed(TlsFailureMessages.SchannelClientCertificatePasswordBad(path));
+            return Failed(TlsFailureMessages.SchannelClientCertificateNotInFile(path));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(decrypted);
         }
     }
 
@@ -454,7 +466,7 @@ internal static class ClientCertificateLoader
         {
             ClientCertificateLibrary.OpenSsl => LoadPkcs12AsOpenSsl(name, contents, passphrase, securityLevel),
             ClientCertificateLibrary.LibreSsl => LoadPkcs12AsLibreSsl(contents, passphrase),
-            _ => LoadReadablePkcs12(contents, passphrase, securityLevel),
+            _ => LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel, withLegacySchemes: true),
         };
     }
 
@@ -480,7 +492,6 @@ internal static class ClientCertificateLoader
             return Failed(refusal);
         }
 
-        // Never left to the BCL: Windows' own import ends the process for an encrypted key of a block or two that does not decrypt (ADR-1932).
         var (certificate, _) = LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel: 0, withLegacySchemes: true);
         return certificate is not null ? JudgedByLibreSsl(certificate)
             : Failed(LibreSslPkcs12KeyTypeError(contents, passphrase) is { } libreSslError
@@ -523,8 +534,7 @@ internal static class ClientCertificateLoader
 
     private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12WithoutPbmac1(byte[] contents, string? passphrase, int securityLevel) =>
         Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses(contents) ? Failed(OpenSslPkcs12MacRefusal(contents, passphrase) ?? TlsFailureMessages.OpenSslPkcs12EncryptionUnsupported)
-        : Pkcs12EncryptionSchemes.IncludeOneOnlyDecryptedByHand(contents) ? LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel)
-        : LoadReadablePkcs12(contents, passphrase, securityLevel);
+        : LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel);
 
     // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893). A file without a MAC has none to refuse.
     private static string? OpenSslPkcs12MacRefusal(byte[] contents, string? passphrase)
@@ -540,7 +550,8 @@ internal static class ClientCertificateLoader
         }
     }
 
-    // A file under a cipher the BCL's loader does not have: the BCL gets it decrypted, once the MAC is checked (ADR-1915).
+    // The BCL gets the file decrypted, once the MAC is checked: it does not have every cipher (ADR-1915), and Windows' own import, which
+    // it calls, ends the process for some keys that do not decrypt (ADR-1933).
     private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12DecryptedByHand(byte[] contents, string? passphrase, int securityLevel, bool withLegacySchemes = false)
     {
         if (OpenSslPkcs12MacRefusal(contents, passphrase) is { } refusal)
@@ -551,8 +562,8 @@ internal static class ClientCertificateLoader
         byte[] decrypted = [];
         try
         {
-            decrypted = Pkcs12Decryption.WithoutEncryptionAndMac(contents, passphrase ?? string.Empty, withLegacySchemes);
-            return LoadReadablePkcs12(decrypted, passphrase: null, securityLevel);
+            decrypted = Pkcs12Decryption.WithFirstKeyAlone(contents, passphrase ?? string.Empty, withLegacySchemes);
+            return LoadDecryptedPkcs12(decrypted, securityLevel);
         }
         catch (AsnContentException)
         {
@@ -569,22 +580,17 @@ internal static class ClientCertificateLoader
         }
     }
 
-    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadReadablePkcs12(byte[] contents, string? passphrase, int securityLevel)
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadDecryptedPkcs12(byte[] contents, int securityLevel)
     {
         X509Certificate2Collection certificates = [];
         try
         {
             // .NET lists the file's last certificate first, the order curl's OpenSSL build sends them in (measured with curl 8.24.0, ADR-1676).
-            certificates = X509CertificateLoader.LoadPkcs12Collection(contents, passphrase, loaderLimits: CertificatesAlone);
+            certificates = X509CertificateLoader.LoadPkcs12Collection(contents, null, loaderLimits: CertificatesAlone);
             return certificates.Count == 0 ? Failed(TlsFailureMessages.OpenSslPkcs12ClientCertificateMissing)
-                : Pkcs12HandBuiltPrivateKeyInfo(certificates, contents, passphrase) is { } privateKeyInfo
+                : Pkcs12HandBuiltPrivateKeyInfo(certificates, contents) is { } privateKeyInfo
                 ? WithHandBuiltPkcs12Key(certificates, privateKeyInfo, securityLevel)
-                : WithBaseClassLibraryPkcs12Key(certificates, contents, passphrase, securityLevel);
-        }
-        catch (CryptographicException)
-        {
-            // Without a MAC to tell, OpenSSL finds a wrong passphrase only when it decrypts (BL-7306).
-            return Failed(Pkcs12Structure.HasNoMac(contents) ? TlsFailureMessages.OpenSslPkcs12NotDecrypted : TlsFailureMessages.OpenSslPkcs12PassphraseBad);
+                : WithBaseClassLibraryPkcs12Key(certificates, contents, securityLevel);
         }
         finally
         {
@@ -595,11 +601,10 @@ internal static class ClientCertificateLoader
     private static (X509Certificate2? Certificate, ConnectResult? Failure) WithBaseClassLibraryPkcs12Key(
         X509Certificate2Collection certificates,
         byte[] contents,
-        string? passphrase,
         int securityLevel)
     {
         // Without a certificate that has its private key in the file, the BCL gives one without a key.
-        var certificate = X509CertificateLoader.LoadPkcs12(contents, passphrase, Pkcs12KeyStorage);
+        var certificate = X509CertificateLoader.LoadPkcs12(contents, null, Pkcs12KeyStorage);
         if (!certificate.HasPrivateKey)
         {
             certificate.Dispose();
@@ -617,9 +622,9 @@ internal static class ClientCertificateLoader
 
     // The PKCS#12 file's key when it is one HandBuiltPrivateKeyReader reads, which the BCL's loader refuses (BL-7257), or null.
     // OpenSSL uses the first key alone. Without a certificate of such an algorithm there is none to find, and no time spent on it.
-    private static byte[]? Pkcs12HandBuiltPrivateKeyInfo(X509Certificate2Collection certificates, byte[] contents, string? passphrase) =>
+    private static byte[]? Pkcs12HandBuiltPrivateKeyInfo(X509Certificate2Collection certificates, byte[] contents) =>
         certificates.Any(certificate => HandBuiltPrivateKeyReader.Reads(certificate.PublicKey.Oid.Value))
-        && Pkcs12FirstPrivateKey.Read(contents, passphrase ?? string.Empty) is { } privateKeyInfo
+        && Pkcs12FirstPrivateKey.Read(contents, string.Empty) is { } privateKeyInfo
         && HandBuiltPrivateKeyReader.Reads(HandBuiltPrivateKeyReader.AlgorithmOf(privateKeyInfo))
             ? privateKeyInfo
             : null;
