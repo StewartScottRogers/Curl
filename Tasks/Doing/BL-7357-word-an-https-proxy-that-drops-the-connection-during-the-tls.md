@@ -37,3 +37,4 @@ The first is .NET's own text, with two full stops, which curl never prints. The 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-25: Backlog -> Doing. Criteria at claim: 20ef5612 f9f45ffa 47f88e4b c271975f.
