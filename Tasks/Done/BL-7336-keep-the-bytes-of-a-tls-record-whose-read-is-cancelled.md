@@ -34,6 +34,10 @@ Read in the code: `QuicConnection.ReceiveOrTimeOutAsync` cancels the pending `ch
 
 ## Notes
 
+- The open question about heavy load, settled on 2026-12-24, 18:42 to 19:06, on Windows: the same three-way series beside the other lanes' work, 120 runs each, `-m 120`, surl's default limits. `--cacert` 119 succeeded, `-k` 119, direct 120;
+  three runs of each took more than 20 s, all at 89% load or more. Both failures are in the proxy's log as `no handshake within the head timeout of 30 s`. So `--cacert` fails no more often than the controls, and there is no sign
+  of a second fault.
+
 - Fixed in 22d86334be. Cause: both record layers held a partly read record in local variables, so a cancelled read dropped it and the next one began inside the record. `TlsRecordReader` now keeps what has arrived, for
   TLS 1.2 and TLS 1.3. The same fault was in `HandBuiltTlsConnection` (the Schannel build with `-v`): a read cancelled while it took in the next record threw away the data it had already copied; it now returns that data.
 - Reproduced before the fix with surl v0.4.0-preview.32 on this computer: 5 of 24 runs failed on Windows and 8 of 40 on Linux, all exit 56 with `The client sent the TLS alert UnexpectedMessage.`
