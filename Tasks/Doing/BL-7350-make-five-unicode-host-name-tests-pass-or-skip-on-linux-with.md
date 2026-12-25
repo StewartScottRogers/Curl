@@ -41,3 +41,4 @@ Each expects a host name typed in Unicode to be converted to Punycode, and it st
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-25: Backlog -> Doing. Criteria at claim: f48df103 9823007c 454396a6.
