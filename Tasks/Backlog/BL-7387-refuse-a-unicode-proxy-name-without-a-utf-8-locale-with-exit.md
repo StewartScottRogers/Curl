@@ -18,7 +18,7 @@ A proxy name typed in Unicode, off Windows without a UTF-8 locale, ends with the
 
 ## Context
 
-Measured by session lane 2 on 2026-12-25 on Ubuntu (BL-7350), no locale set: for `-x http://bücher.example:18111` and `-x socks5h://bücher.example:18111`, curl 8.18.0 exits 3, `curl: (3) URL using bad/illegal format or missing URL`; Curl exits 2, `curl: (2) curl rejects the URL "http://bücher.example:18111/".` (the URL named is the proxy's). A URL host and `--connect-to` already match. curl 8.24.0 was not measured: there is no Linux build. Seen beside it under `C.UTF-8`, not checked against 8.24.0: curl 8.18.0 names a Unicode proxy in Punycode in its connect failure line, Curl as typed.
+Measured by session lane 2 on 2026-12-25 on Ubuntu (BL-7350), no locale set: for `-x http://bücher.example:18111` and `-x socks5h://bücher.example:18111`, curl 8.18.0 exits 3, `curl: (3) URL using bad/illegal format or missing URL`; Curl exits 2, `curl: (2) curl rejects the URL "http://bücher.example:18111/".` (the URL named is the proxy's). A URL host and `--connect-to` already match. curl 8.24.0 (both Linux container images, table in BL-7350) gives the same exit 3 and message under `LC_ALL=C`. Also under `C.UTF-8`: 8.24.0 names a Unicode proxy in Punycode in its connect failure line (`over proxy xn--bcher-kva.example`), Curl as typed. And on musl (Alpine) with no locale variable set, 8.24.0 treats the locale as UTF-8 and connects (exit 7); Curl reads only the variables and refuses a Unicode URL host with exit 3.
 
 ## Acceptance criteria
 
