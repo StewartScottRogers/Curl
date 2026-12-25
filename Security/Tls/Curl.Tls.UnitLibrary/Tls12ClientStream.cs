@@ -24,6 +24,7 @@ public sealed class Tls12ClientStream : Stream
     private readonly Tls12RecordLayer layer;
     private readonly Tls12ClientConnection connection;
     private readonly List<byte> postHandshakeBytes = [];
+    private readonly RecordAnswer answer = new();
     private readonly SemaphoreSlim writesAllowed = new(1, 1);
     private byte[] pending = [];
     private int pendingOffset;
@@ -75,7 +76,7 @@ public sealed class Tls12ClientStream : Stream
             return 0;
         }
 
-        while (pendingOffset == pending.Length && !endOfStream)
+        while (answer.IsUnfinished || (pendingOffset == pending.Length && !endOfStream))
         {
             await ReceiveRecordAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -98,7 +99,7 @@ public sealed class Tls12ClientStream : Stream
         try
         {
             ThrowIfUnusable();
-            if (pendingOffset == pending.Length && !endOfStream)
+            if (answer.IsUnfinished || (pendingOffset == pending.Length && !endOfStream))
             {
                 await ReceiveRecordAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -203,7 +204,40 @@ public sealed class Tls12ClientStream : Stream
 
     private async Task ReceiveRecordAsync(CancellationToken cancellationToken)
     {
-        TlsAlertException? alert = await TryReceiveRecordContentAsync(cancellationToken).ConfigureAwait(false);
+        if (!answer.IsUnfinished)
+        {
+            answer.Begin(RefusingAsync(await ReceiveOrRenegotiateAsync(cancellationToken).ConfigureAwait(false)));
+        }
+
+        await answer.FinishAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Receives the next record, or takes up the renegotiation owed once no write is under way. Only this much of a read is cancelled.
+    /// </summary>
+    /// <returns>What to do with the record, or the renegotiation; nothing cancels either.</returns>
+    private async Task<Func<Task>> ReceiveOrRenegotiateAsync(CancellationToken cancellationToken)
+    {
+        Task<Tls12RecordContent?> receive = layer.ReceiveAsync(cancellationToken);
+        if (owedHelloRequest is { } helloRequest && !shutdownSent && await AreWritesHeldOffBeforeAsync(receive, cancellationToken).ConfigureAwait(false))
+        {
+            layer.PutBack(receive);
+            owedHelloRequest = null;
+            return () => RenegotiateHoldingWritesAsync(helloRequest);
+        }
+
+        await ((Task)receive).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (receive.IsCanceled)
+        {
+            await receive.ConfigureAwait(false);
+        }
+
+        return () => TakeInContentAsync(receive);
+    }
+
+    private async Task RefusingAsync(Func<Task> takeIn)
+    {
+        TlsAlertException? alert = await AlertOfAsync(takeIn).ConfigureAwait(false);
         if (alert is null)
         {
             return;
@@ -212,17 +246,17 @@ public sealed class Tls12ClientStream : Stream
         failure = alert;
         if (!alert.IsFromServer)
         {
-            await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
+            await layer.SendAlertAsync(alert.Alert, CancellationToken.None).ConfigureAwait(false);
         }
 
         throw alert;
     }
 
-    private async Task<TlsAlertException?> TryReceiveRecordContentAsync(CancellationToken cancellationToken)
+    private static async Task<TlsAlertException?> AlertOfAsync(Func<Task> takeIn)
     {
         try
         {
-            await ReceiveRecordContentAsync(cancellationToken).ConfigureAwait(false);
+            await takeIn().ConfigureAwait(false);
             return null;
         }
         catch (TlsAlertException alert)
@@ -231,18 +265,9 @@ public sealed class Tls12ClientStream : Stream
         }
     }
 
-    private async Task ReceiveRecordContentAsync(CancellationToken cancellationToken)
+    private async Task TakeInContentAsync(Task<Tls12RecordContent?> received)
     {
-        Task<Tls12RecordContent?> receive = layer.ReceiveAsync(cancellationToken);
-        if (owedHelloRequest is { } helloRequest && !shutdownSent && await AreWritesHeldOffBeforeAsync(receive, cancellationToken).ConfigureAwait(false))
-        {
-            layer.PutBack(receive);
-            owedHelloRequest = null;
-            await RenegotiateHoldingWritesAsync(helloRequest, cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        Tls12RecordContent? record = await receive.ConfigureAwait(false);
+        Tls12RecordContent? record = await received.ConfigureAwait(false);
         if (record is null)
         {
             // The transport ended without close_notify: the stream ends as SslStream's does, and
@@ -326,11 +351,11 @@ public sealed class Tls12ClientStream : Stream
         return heldOff.IsCompletedSuccessfully;
     }
 
-    private async Task RenegotiateHoldingWritesAsync(byte[] helloRequest, CancellationToken cancellationToken)
+    private async Task RenegotiateHoldingWritesAsync(byte[] helloRequest)
     {
         try
         {
-            endOfStream = !await connection.RenegotiateAsync(helloRequest, KeepApplicationData, cancellationToken).ConfigureAwait(false);
+            endOfStream = !await connection.RenegotiateAsync(helloRequest, KeepApplicationData, CancellationToken.None).ConfigureAwait(false);
         }
         catch (TlsAlertException alert) when (alert.IsFromServer && alert.Alert == TlsAlertDescription.CloseNotify)
         {

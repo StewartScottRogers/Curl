@@ -23,6 +23,7 @@ public sealed class Tls13ClientStream : Stream
     private readonly Stream transport;
     private readonly Tls13RecordLayer layer;
     private readonly List<byte> postHandshakeBytes = [];
+    private readonly RecordAnswer answer = new();
     private byte[] pending = [];
     private int pendingOffset;
     private bool endOfStream;
@@ -71,7 +72,7 @@ public sealed class Tls13ClientStream : Stream
             return 0;
         }
 
-        while (pendingOffset == pending.Length && !endOfStream)
+        while (answer.IsUnfinished || (pendingOffset == pending.Length && !endOfStream))
         {
             await ReceiveRecordAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -94,7 +95,7 @@ public sealed class Tls13ClientStream : Stream
         try
         {
             ThrowIfUnusable();
-            if (pendingOffset == pending.Length && !endOfStream)
+            if (answer.IsUnfinished || (pendingOffset == pending.Length && !endOfStream))
             {
                 await ReceiveRecordAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -201,7 +202,24 @@ public sealed class Tls13ClientStream : Stream
 
     private async Task ReceiveRecordAsync(CancellationToken cancellationToken)
     {
-        TlsAlertException? alert = await TryReceiveRecordContentAsync(cancellationToken).ConfigureAwait(false);
+        if (!answer.IsUnfinished)
+        {
+            Task<byte[]?> record = layer.ReceiveAsync(cancellationToken);
+            await ((Task)record).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (record.IsCanceled)
+            {
+                await record.ConfigureAwait(false);
+            }
+
+            answer.Begin(TakeInAsync(record));
+        }
+
+        await answer.FinishAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task TakeInAsync(Task<byte[]?> received)
+    {
+        TlsAlertException? alert = await TryTakeInContentAsync(received).ConfigureAwait(false);
         if (alert is null)
         {
             return;
@@ -210,17 +228,17 @@ public sealed class Tls13ClientStream : Stream
         failure = alert;
         if (!alert.IsFromServer)
         {
-            await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
+            await layer.SendAlertAsync(alert.Alert, CancellationToken.None).ConfigureAwait(false);
         }
 
         throw alert;
     }
 
-    private async Task<TlsAlertException?> TryReceiveRecordContentAsync(CancellationToken cancellationToken)
+    private async Task<TlsAlertException?> TryTakeInContentAsync(Task<byte[]?> received)
     {
         try
         {
-            await ReceiveRecordContentAsync(cancellationToken).ConfigureAwait(false);
+            await TakeInContentAsync(received).ConfigureAwait(false);
             return null;
         }
         catch (TlsAlertException alert)
@@ -229,9 +247,9 @@ public sealed class Tls13ClientStream : Stream
         }
     }
 
-    private async Task ReceiveRecordContentAsync(CancellationToken cancellationToken)
+    private async Task TakeInContentAsync(Task<byte[]?> received)
     {
-        byte[]? record = await layer.ReceiveAsync(cancellationToken).ConfigureAwait(false);
+        byte[]? record = await received.ConfigureAwait(false);
         if (record is null)
         {
             // The transport ended without close_notify: the stream ends as SslStream's does, and
@@ -251,7 +269,7 @@ public sealed class Tls13ClientStream : Stream
                 ReceiveAlert(content.Content);
                 break;
             case TlsContentType.Handshake:
-                await ReceivePostHandshakeAsync(content.Content, cancellationToken).ConfigureAwait(false);
+                await ReceivePostHandshakeAsync(content.Content).ConfigureAwait(false);
                 break;
             default:
                 throw Unexpected();
@@ -270,7 +288,7 @@ public sealed class Tls13ClientStream : Stream
         endOfStream = true;
     }
 
-    private async Task ReceivePostHandshakeAsync(byte[] content, CancellationToken cancellationToken)
+    private async Task ReceivePostHandshakeAsync(byte[] content)
     {
         if (content.Length == 0)
         {
@@ -293,7 +311,7 @@ public sealed class Tls13ClientStream : Stream
 
             byte[] encoded = [.. postHandshakeBytes.Take(read.BytesConsumed)];
             postHandshakeBytes.RemoveRange(0, read.BytesConsumed);
-            await ReceivePostHandshakeMessageAsync(read.Message, encoded, cancellationToken).ConfigureAwait(false);
+            await ReceivePostHandshakeMessageAsync(read.Message, encoded).ConfigureAwait(false);
         }
     }
 
@@ -301,7 +319,7 @@ public sealed class Tls13ClientStream : Stream
     private TlsAlertDescription? RefusalOf(HandshakeType type, int length) =>
         type == HandshakeType.KeyUpdate ? HandshakeMessageLimits.RefusalOf(type, length) : Handshake.RefusalOf(type, length);
 
-    private async Task ReceivePostHandshakeMessageAsync(HandshakeMessage message, byte[] encoded, CancellationToken cancellationToken)
+    private async Task ReceivePostHandshakeMessageAsync(HandshakeMessage message, byte[] encoded)
     {
         if (message.Type == HandshakeType.KeyUpdate)
         {
@@ -312,7 +330,7 @@ public sealed class Tls13ClientStream : Stream
         // Only a CertificateRequest writes an answer, so only it waits for the write lock; a
         // NewSessionTicket must not stall behind an application write the transport is holding up.
         TlsAlertDescription? rejected = message.Type == HandshakeType.CertificateRequest
-            ? await layer.AnswerCertificateRequestAsync(encoded, cancellationToken).ConfigureAwait(false)
+            ? await layer.AnswerCertificateRequestAsync(encoded, CancellationToken.None).ConfigureAwait(false)
             : Handshake.Receive(TlsEncryptionLevel.Application, encoded).Failure?.Alert;
         if (rejected is { } alert)
         {

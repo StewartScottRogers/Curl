@@ -102,7 +102,9 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   BL-811). The internal
   `Tls13RecordLayer` reads whole records off the caller's `Stream` and holds a protection
   per level. Both record layers read through `TlsRecordReader`, which keeps the part of a record that has arrived when a read is
-  cancelled, so the next read goes on from there (BL-7336). `Tls13ClientConnection.ConnectAsync` runs `Tls13ClientHandshake` over it
+  cancelled, so the next read goes on from there (BL-7336). What a read of either client stream does with a whole record - answer a
+  CertificateRequest, renegotiate, send the alert of a refusal - is a `RecordAnswer` that a cancelled read leaves running for the
+  next read to finish (BL-7353). `Tls13ClientConnection.ConnectAsync` runs `Tls13ClientHandshake` over it
   (middlebox compatibility `change_cipher_spec` included) and returns a
   `Tls13ConnectResult`: a `Tls13ClientStream` or a `TlsHandshakeFailure` whose `Origin`
   (`TlsHandshakeFailureOrigin`) says who ended it. `Tls13ClientStream` reads and writes
