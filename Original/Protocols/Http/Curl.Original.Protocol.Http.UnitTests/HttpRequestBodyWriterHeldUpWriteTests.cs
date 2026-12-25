@@ -146,6 +146,25 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     }
 
     [TestMethod]
+    public async Task WriteAsync_HeldUpWriteFailsBeforeA200IsRead_FailsWithTheResponseLeftToRead()
+    {
+        const string Accepted = "HTTP/1.1 200 OK\r\n\r\n";
+        HeldAfterHeadConnection inner = new(Accepted);
+        (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner);
+        Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
+
+        inner.FailWrites(Reset());
+        inner.DeliverResponse();
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(async () => await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken));
+        Diagnostics.Assert("exit code, response to be read", $"{CurlExitCode.SendError}, True", $"{failure.ExitCode}, {watch.Turns.HandedOver.IsCompleted}");
+        Assert.AreEqual(CurlExitCode.SendError, failure.ExitCode);
+        Assert.IsTrue(watch.Turns.HandedOver.IsCompleted);
+        byte[] buffer = new byte[100];
+        Assert.AreEqual(Accepted, Encoding.Latin1.GetString(buffer, 0, await watch.ReadAsync(buffer, CancellationToken.None)));
+    }
+
+    [TestMethod]
     [DataRow(false, DisplayName = "The write was held up first")]
     [DataRow(true, DisplayName = "The write fails at once")]
     public async Task WriteAsync_ServerRefusesAndResets_StopsTheUploadInsteadOfFailing(bool failsAtOnce)
