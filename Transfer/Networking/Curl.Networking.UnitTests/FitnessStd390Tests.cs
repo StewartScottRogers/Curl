@@ -42,6 +42,8 @@ public sealed class FitnessStd390Tests
     [TestMethod]
     public void Map_WithPunycodeEntryAndUnicodeUrlTypedHost_SendsTheConnectionToTheDestination()
     {
+        Utf8Locale.RequireToConvertUnicodeHostNames();
+
         var destination = new ConnectToMappings([PunycodeHost + "::127.0.0.1:9"]).Map(PunycodeHost, 80, UnicodeHost);
 
         Diagnostics.Assert("mapped", true, destination.IsMapped);

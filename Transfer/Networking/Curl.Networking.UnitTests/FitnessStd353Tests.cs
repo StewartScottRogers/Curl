@@ -48,6 +48,8 @@ public sealed class FitnessStd353Tests
     [TestMethod]
     public void HostMatchesOn_OnWindowsWithTheTextAsTyped_MatchesInAsciiCase()
     {
+        Utf8Locale.RequireToConvertUnicodeHostNames();
+
         Assert.IsTrue(ConnectToMappings.HostMatchesOn("BÜCHER.EXAMPLE", "BÜCHER.example", windowsIdnKeepsNonAsciiCase: true));
         Assert.IsTrue(ConnectToMappings.HostMatchesOn("bücher.example", "bücher.example", windowsIdnKeepsNonAsciiCase: true));
         Assert.IsTrue(ConnectToMappings.HostMatchesOn("XN--BCHER-KVA.example", "bücher.example", windowsIdnKeepsNonAsciiCase: true));
