@@ -21,6 +21,24 @@ public sealed partial class HttpProtocolHandler
         };
 
     /// <summary>
+    /// Gives what sends an HTTP/1.x request's body and goes on while a response that does not stop it is read, or
+    /// <see langword="null" /> for a request without a body and on an HTTP/2 or HTTP/3 stream.
+    /// </summary>
+    private static HttpUploadDuringResponse? UploadDuringResponseOf(HttpRequestPlan plan, HttpEarlyResponseConnection? watch, HttpRequestBodyWriter upload) =>
+        watch is null ? null : new(watch, upload, () => ReportRequestSent(plan.Context.Events, plan.Framing, upload, bodyLeftUnsent: false));
+
+    /// <summary>
+    /// Gives the connection that reads the response while an HTTP/1.x request's body is sent: <paramref name="responseConnection" />
+    /// itself, or for one that waits for <c>100 Continue</c> the one it reads through once the wait is over.
+    /// </summary>
+    private static HttpEarlyResponseConnection? WatchOf(IConnection responseConnection, IConnection timedConnection) => responseConnection switch
+    {
+        HttpEarlyResponseConnection early => early,
+        HttpContinueWaitConnection { IsMultiplexedStream: false } => new HttpEarlyResponseConnection(timedConnection),
+        _ => null,
+    };
+
+    /// <summary>
     /// Builds the request body writer of an exchange: holding the request head back when it
     /// awaits <c>100 Continue</c>, otherwise sharing it with the body's first write.
     /// </summary>

@@ -1,0 +1,53 @@
+namespace Curl.Original.Protocol.Http;
+
+/// <summary>
+/// Lets the response be read and delivered while the request body is still being sent (BL-7363). From
+/// <see cref="HandOver" /> on, the upload and the reading of the response take turns: one of them runs at a time, and
+/// gives up its turn only while it waits for the network, the body's source or the clock. So what they report comes
+/// from one of them at a time, as it does from curl, which does both in one loop.
+/// </summary>
+internal sealed class HttpUploadTurns
+{
+    private readonly SemaphoreSlim turn = new(0, 1);
+
+    private readonly TaskCompletionSource handedOver = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Gets a value indicating whether the response is read while the upload goes on.</summary>
+    internal bool AreTaken { get; private set; }
+
+    /// <summary>Gets the task that completes once the response is to be read while the upload goes on.</summary>
+    internal Task HandedOver => handedOver.Task;
+
+    /// <summary>
+    /// Has the response read from here on. The upload calls it, and keeps its turn until it next waits.
+    /// </summary>
+    internal void HandOver()
+    {
+        AreTaken = true;
+        handedOver.TrySetResult();
+    }
+
+    /// <summary>Waits for the other side to give up its turn.</summary>
+    /// <returns>A task that completes when the caller has the turn.</returns>
+    internal Task TakeAsync() => turn.WaitAsync();
+
+    /// <summary>Gives up the caller's turn.</summary>
+    internal void GiveUp() => turn.Release();
+
+    /// <summary>Waits for <paramref name="task" /> and gives up the caller's turn meanwhile, once turns are taken.</summary>
+    /// <param name="task">What to wait for.</param>
+    /// <returns>A task that ends as <paramref name="task" /> does, with the turn the caller's again.</returns>
+    internal async ValueTask AwaitOutOfTurnAsync(Task task)
+    {
+        if (!AreTaken || task.IsCompleted)
+        {
+            await task.ConfigureAwait(false);
+            return;
+        }
+
+        GiveUp();
+        await Task.WhenAny(task).ConfigureAwait(false);
+        await TakeAsync().ConfigureAwait(false);
+        await task.ConfigureAwait(false);
+    }
+}
