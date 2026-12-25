@@ -52,7 +52,7 @@ write keeps. The server's own alert needs neither, so there the read has probabl
 
   | The server sends | curl 8.24.0 | Curl before | Curl now |
   | --- | --- | --- | --- |
-  | a fatal alert, TLS 1.2 and TLS 1.3 | 56, `tlsv1 alert internal error` | 28 | 56, the same words |
+  | a fatal alert, TLS 1.2 and TLS 1.3 | 56, `tlsv1 alert internal error` | 28 | 56, the same words but for OpenSSL's version |
   | a record that does not decrypt, TLS 1.2 and TLS 1.3 | 56 | 28 | 56, other words (below) |
   | a HelloRequest, then a 413; then an alert | 0 with its body; 56 | 28 | 0 with its body; 56 |
   | a close with nothing sent, TLS 1.2 and TLS 1.3 | 52 | 28 | 52 |
@@ -63,7 +63,7 @@ write keeps. The server's own alert needs neither, so there the read has probabl
 - Criterion 3: `Tls12ClientStreamHeldUpWriteTests`, `BadRecord_WhileAWriteIsHeldUp_FailsTheReadWithoutSendingTheAlert` in `Tls13ClientStreamUnhelpfulServerTests` and
   `SendUnlessStoppedAsync_ConnectionEndsUnansweredDuringTheWrite_CancelsItAndSendsNoMore` in `HttpContinueWaitConnectionTests`. All pass on Windows; the Tls tests were run on Linux too.
 - Criterion 4: 100% line and branch coverage and no failing member in Curl.Tls and Curl.Original.Protocol.Http.
-- Without `Expect` an upload still hangs in these cases, even for a plain 413, because nothing reads the response while the body is written. That is BL-7359.
+- Without `Expect` an upload still hangs in these cases, even for a plain 413, because nothing reads the response while the body is written. That is BL-7361.
 
 ## Log
 
