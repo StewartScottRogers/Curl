@@ -19,12 +19,14 @@ public sealed partial class HttpProtocolHandler
         HttpRequestFraming framing,
         IConnection responseConnection,
         HttpRequestBodyWriter upload,
+        HttpEarlyResponseConnection? watch,
+        HttpUploadDuringResponse? sending,
         HttpResponseHeadReader headReader,
         CancellationToken cancellationToken)
     {
         try
         {
-            return (await SendBodyAsync(context, framing, responseConnection, upload, headReader, cancellationToken).ConfigureAwait(false), null);
+            return (await SendBodyAsync(context, framing, responseConnection, upload, watch, sending, headReader, cancellationToken).ConfigureAwait(false), null);
         }
         catch (HttpTransferException failure) when (failure.ExitCode == CurlExitCode.SendError && responseConnection is HttpContinueWaitConnection { AnsweredWithFinal2xx: true })
         {
@@ -65,6 +67,8 @@ public sealed partial class HttpProtocolHandler
         HttpRequestFraming framing,
         IConnection responseConnection,
         HttpRequestBodyWriter upload,
+        HttpEarlyResponseConnection? watch,
+        HttpUploadDuringResponse? sending,
         HttpResponseHeadReader headReader,
         CancellationToken cancellationToken)
     {
@@ -91,8 +95,46 @@ public sealed partial class HttpProtocolHandler
             }
         }
 
-        await upload.WriteAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
+        if (sending is null)
+        {
+            await upload.WriteAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        (responseConnection as HttpContinueWaitConnection)?.ReadOnThrough(watch!);
+        upload.EarlyResponseRead = watch;
+        await sending.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
         return false;
+    }
+
+    /// <summary>Reports the request sent, unless its body is still being sent while the response is read, which reports it itself.</summary>
+    private static void ReportRequestSentBeforeTheResponse(ITransferEvents events, HttpRequestFraming framing, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending, bool bodyLeftUnsent)
+    {
+        if (sending is not { IsBesideTheResponse: true })
+        {
+            ReportRequestSent(events, framing, upload, bodyLeftUnsent);
+        }
+    }
+
+    /// <summary>
+    /// Ends a body still being sent beside its response once that is delivered (<see cref="HttpUploadDuringResponse.FinishAsync" />),
+    /// with curl 8.24.0's lines for one given up: a server that closed gets only the second (measured, BL-7363 Notes).
+    /// </summary>
+    /// <returns>What the sending failed with, or <see langword="null" />.</returns>
+    private static async ValueTask<HttpTransferException?> EndSendingBesideTheResponseAsync(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpEarlyResponseConnection watch, HttpUploadDuringResponse sending)
+    {
+        (bool givenUp, HttpTransferException? failure) = await sending.FinishAsync(!KeepsConnectionOpen(plan, head)).ConfigureAwait(false);
+        if (givenUp && !watch.EndedByServer)
+        {
+            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.DoneReadingStopSending);
+        }
+
+        if (givenUp)
+        {
+            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(upload.BytesSent));
+        }
+
+        return failure;
     }
 
     /// <summary>
@@ -211,10 +253,17 @@ public sealed partial class HttpProtocolHandler
         HttpRequestPlan plan,
         HttpResponseHead head,
         HttpRequestBodyWriter upload,
+        HttpEarlyResponseConnection? watch,
+        HttpUploadDuringResponse? sending,
         IConnection responseConnection,
         HttpTransferException? sendFailedAfter2xx,
         CancellationToken cancellationToken)
     {
+        if (sending is not null)
+        {
+            sendFailedAfter2xx ??= await EndSendingBesideTheResponseAsync(plan, head, upload, watch!, sending).ConfigureAwait(false);
+        }
+
         await upload.WriteRestAfterResponseAsync(cancellationToken).ConfigureAwait(false);
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
