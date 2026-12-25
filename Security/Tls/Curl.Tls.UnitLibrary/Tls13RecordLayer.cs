@@ -88,6 +88,16 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         CancellationToken cancellationToken)
     {
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await SendUnderLockAsync(level, contentType, content, plaintextRecordVersion, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task SendUnderLockAsync(
+        TlsEncryptionLevel level,
+        TlsContentType contentType,
+        ReadOnlyMemory<byte> content,
+        ushort plaintextRecordVersion,
+        CancellationToken cancellationToken)
+    {
         try
         {
             if (owesKeyUpdate && contentType == TlsContentType.ApplicationData)
@@ -110,14 +120,20 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     /// <summary>
     /// Sends <paramref name="alert" /> at <see cref="WriteLevel" />: <c>close_notify</c> as a
     /// warning, every other alert as fatal. A transport that fails meanwhile is ignored,
-    /// since the alert is the last thing sent.
+    /// since the alert is the last thing sent. A fatal alert is not sent while another write is under way: the server may
+    /// be reading nothing, and OpenSSL drops it then too (BL-7325).
     /// </summary>
     public async Task SendAlertAsync(TlsAlertDescription alert, CancellationToken cancellationToken)
     {
-        byte level = alert == TlsAlertDescription.CloseNotify ? (byte)1 : (byte)2;
+        bool closes = alert == TlsAlertDescription.CloseNotify;
+        if (!await writeLock.WaitAsync(closes ? Timeout.Infinite : 0, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
-            await SendAsync(WriteLevel, TlsContentType.Alert, new byte[] { level, (byte)alert }, Tls13RecordProtection.LegacyRecordVersion, cancellationToken).ConfigureAwait(false);
+            await SendUnderLockAsync(WriteLevel, TlsContentType.Alert, new byte[] { closes ? (byte)1 : (byte)2, (byte)alert }, Tls13RecordProtection.LegacyRecordVersion, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
