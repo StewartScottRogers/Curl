@@ -47,7 +47,7 @@ public sealed partial class HttpProtocolHandler
         HttpRequestBodyWriter upload = CreateUpload(plan, connection, responseConnection, requestStream, request);
         HttpExchange exchange = CreateExchange(plan, connect, connection, timedConnection, request.Length, upload, earlier, newConnection);
         HttpExchangeLog exchangeLog = HttpExchangeLog.For(context.DiagnosticLog, streams);
-        HttpResponseBodyReader body = CreateBodyReader(plan, connect, responseConnection, exchangeLog, earlier);
+        HttpResponseBodyReader body = CreateBodyReader(plan, connect, responseConnection, requestStream, exchangeLog, earlier);
         HttpResponseHeadReader headReader = CreateHeadReader(plan, responseConnection, connection, requestStream, body, upload, negotiateState, proxyNegotiateState);
         HttpRequestPlan? retry = null;
         HttpResponseHead? actedOn = null;

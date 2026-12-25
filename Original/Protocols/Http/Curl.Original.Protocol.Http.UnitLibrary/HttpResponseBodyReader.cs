@@ -42,6 +42,14 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// <summary>The piece size of a write that is reported, when it fails, as one piece.</summary>
     private const int WholeWrite = int.MaxValue;
 
+    /// <summary>The most one write of a paced download takes: what curl 8.24.0 wrote first (BL-7273).</summary>
+    private const int MaximumPacedWrite = 8192;
+
+    private bool hasWrittenPaced;
+
+    /// <summary>The output asked to take the next write whole, or <see langword="null" />.</summary>
+    private IUnsplitWriteStream? unsplitNext;
+
     private HttpChunkedDecoder? decoder;
 
     private bool passesChunks;
@@ -75,6 +83,14 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// as response headers for <c>%{num_headers}</c> (CGR-273). Empty by default.
     /// </summary>
     internal IReadOnlyList<KeyValuePair<string, string>> StreamTrailers { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the <c>--limit-rate</c> of a download read from an HTTP/2 stream, or
+    /// <see langword="null" />. Its reads are then written in pieces, the first of at most 8192
+    /// bytes and whole, later ones of at most the rate too, so a <c>-m</c> timeout counts what
+    /// curl 8.24.0 counts: 8192 bytes after 3 seconds at 1K (ADR-1939).
+    /// </summary>
+    internal long? PacedBytesPerSecond { get; set; }
 
     /// <summary>Gets or sets how many bytes <see cref="StreamTrailers" /> took as lines, which <c>%{size_header}</c> counts (STD-570).</summary>
     internal int StreamTrailerByteCount { get; set; }
@@ -473,8 +489,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
 
         long remaining = contentLength ?? long.MaxValue;
         ReadOnlyMemory<byte> prefix = bodyPrefix[..(int)Math.Min(bodyPrefix.Length, remaining)];
-        ReportReceived(bodyPrefix);
-        remaining -= await WriteAsync(output, prefix, cancellationToken).ConfigureAwait(false);
+        remaining -= await WritePrefixAsync(output, bodyPrefix, prefix, cancellationToken).ConfigureAwait(false);
         ReportExcess(bodyPrefix.Length - prefix.Length);
 
         byte[] buffer = new byte[ReceiveSize];
@@ -489,10 +504,55 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             }
 
             ReadOnlyMemory<byte> received = buffer.AsMemory(0, read);
-            remaining -= contentDecoder is null
-                ? await WriteReadAsync(output, received, cancellationToken).ConfigureAwait(false)
-                : await WriteInPiecesAsync(output, received, cancellationToken).ConfigureAwait(false);
+            remaining -= await WriteReceivedAsync(output, received, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Writes the body bytes read along with the head, paced under <c>--limit-rate</c> or as one write.</summary>
+    /// <returns>How many bytes were written.</returns>
+    private ValueTask<int> WritePrefixAsync(Stream output, ReadOnlyMemory<byte> read, ReadOnlyMemory<byte> prefix, CancellationToken cancellationToken)
+    {
+        if (contentDecoder is null && PacedBytesPerSecond is { } rate)
+        {
+            return WritePacedAsync(output, prefix, rate, cancellationToken);
+        }
+
+        ReportReceived(read);
+        return WriteAsync(output, prefix, cancellationToken);
+    }
+
+    /// <summary>Writes one read's bytes, decoded in pieces, paced under <c>--limit-rate</c> or as one write.</summary>
+    /// <returns>How many bytes were written.</returns>
+    private ValueTask<int> WriteReceivedAsync(Stream output, ReadOnlyMemory<byte> received, CancellationToken cancellationToken)
+    {
+        if (contentDecoder is not null)
+        {
+            return WriteInPiecesAsync(output, received, cancellationToken);
+        }
+
+        return PacedBytesPerSecond is { } rate
+            ? WritePacedAsync(output, received, rate, cancellationToken)
+            : WriteReadAsync(output, received, cancellationToken);
+    }
+
+    /// <summary>
+    /// Writes one read's bytes as <see cref="PacedBytesPerSecond" /> says, asking an output that
+    /// can for the first piece of the body whole.
+    /// </summary>
+    /// <returns>How many bytes were written.</returns>
+    private async ValueTask<int> WritePacedAsync(Stream output, ReadOnlyMemory<byte> bytes, long rate, CancellationToken cancellationToken)
+    {
+        int written = 0;
+        while (written < bytes.Length)
+        {
+            long most = hasWrittenPaced ? Math.Min(rate, MaximumPacedWrite) : MaximumPacedWrite;
+            ReadOnlyMemory<byte> piece = bytes.Slice(written, (int)Math.Min(most, bytes.Length - written));
+            unsplitNext = hasWrittenPaced ? null : output as IUnsplitWriteStream;
+            hasWrittenPaced = true;
+            written += await WriteReadAsync(output, piece, cancellationToken).ConfigureAwait(false);
+        }
+
+        return written;
     }
 
     /// <summary>
@@ -772,10 +832,17 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         }
     }
 
-    private ValueTask WriteDecodedAsync(Stream output, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken) =>
-        contentDecoder is null
-            ? output.WriteAsync(bytes, cancellationToken)
-            : DecodeAndWriteAsync(contentDecoder, output, bytes, cancellationToken);
+    private ValueTask WriteDecodedAsync(Stream output, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
+    {
+        if (contentDecoder is not null)
+        {
+            return DecodeAndWriteAsync(contentDecoder, output, bytes, cancellationToken);
+        }
+
+        IUnsplitWriteStream? unsplit = unsplitNext;
+        unsplitNext = null;
+        return unsplit?.WriteUnsplitAsync(bytes, cancellationToken) ?? output.WriteAsync(bytes, cancellationToken);
+    }
 
     private async ValueTask DecodeAndWriteAsync(HttpContentDecoder decoder, Stream output, ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken)
     {

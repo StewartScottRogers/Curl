@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Transfer/Core/Curl.Core.UnitLibrary/RateLimitedStream.cs, Transfer/Core/Curl.Core.UnitTests/RateLimitedStreamTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IUnsplitWriteStream.cs]
 requirement: none
 created: 2026-12-23
 completed:
@@ -22,10 +22,18 @@ Measured in BL-7208 (2026-12-23, build at 46cb3acc6e) against curl 8.24.0 and a 
 
 ## Acceptance criteria
 
-- [ ] A unit test pins the counter, the message and the bytes written at the timeout.
-- [ ] The built curl and curl 8.24.0 give the same three numbers for the command above.
+- [x] A unit test pins the counter, the message and the bytes written at the timeout.
+- [x] The built curl and curl 8.24.0 give the same three numbers for the command above.
 
 ## Notes
+
+Measured 2026-12-24, curl 8.24.0 for Windows against a local nginx h2c server (300000 bytes): counter and `out` are 8192 at `-m 3`, 10240 at 10 and 18432 at 18, at `--limit-rate 1K`. curl writes what its first read delivered whole, then 1024 a second. Built Curl gives 8192 / 8192 / 8192 three times at `-m 3`, the same against the `-Http2Frames` recorder mock (16384-byte frame); curl 8.24.0 refuses that mock (exit 16) because it ignores the flow-control window. ADR-1939.
+
+Not matched: 4K, 20K and 100K differ by the sizes of curl's reads (ADR-1939). HTTP/1.1 differs too (curl 3072, Curl 65536 / 4096): BL-7384.
+
+A first version did not take effect (the HTTP/2 stream is wrapped in `HttpFirstByteTimingConnection`), and its unit test waited for a write signal that never came, which hung a filtered test run until it was ended. The test now also ends when the fake server has nothing more to give; Curl itself did not hang.
+
+Gates: `Measure-CodeQuality.ps1` 0 failing members for the Http and Core libraries. `dotnet format --verify-no-changes` is clean for my projects except `Curl.Core.UnitLibrary`, where two files this task does not touch fail: `AltSvc/AltSvcAlpnToken.cs` (whitespace) and `AltSvc/AltSvcDestinationHost.cs` (final newline), last changed by BL-6773.
 
 ## Log
 
