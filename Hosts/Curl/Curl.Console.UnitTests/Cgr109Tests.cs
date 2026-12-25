@@ -130,6 +130,33 @@ public sealed class Cgr109Tests
         Assert.AreEqual(expectedStandardError, Lf(standardError.Text));
     }
 
+    [TestMethod]
+    public async Task RunAsync_MaxTimePassesWhileTheHostIsStillBusy_CancelsTheWaitAndTimesOut()
+    {
+        // Only the waiter has a -m, and the first transfer holds the host until the waiter has ended, so its own -m
+        // timer is the one thing that can end its wait, however the threads are scheduled (BL-7371).
+        HeldTransferHandler http = new();
+        http.Finish("/ok", "aaaaa");
+
+        Task<int> run = RunAsync(http, ["-sS", "-Z", "-w", "[%{exitcode}]", Stall, "--next", "-sS", "-m", "2", "-w", "[%{exitcode}]", Ok]);
+        await http.WhenStartedAsync("/stall");
+        await clock.WhenTimersDueAsync(2000, 1);
+        clock.Advance(2000);
+        Task waiterEnded = standardOutput.WhenEndsWithAsync("[28]");
+        await clock.FireLateTimersUntilAsync(waiterEnded);
+        await waiterEnded;
+        http.Finish("/stall", "b");
+        await clock.FireLateTimersUntilAsync(run);
+
+        int exitCode = await run;
+        Diagnostics.Assert("started", "/stall", string.Join(',', http.Started));
+        Diagnostics.Diff("stdout", "[28]b[0]", standardOutput.Text);
+        CollectionAssert.AreEqual(new[] { "/stall" }, http.Started.ToArray());
+        Assert.AreEqual("[28]b[0]", standardOutput.Text);
+        Assert.AreEqual("curl: (28) Operation timed out after 2000 milliseconds with 0 bytes received\n", Lf(standardError.Text));
+        Assert.AreEqual(28, exitCode);
+    }
+
     private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     /// <summary>Runs <paramref name="arguments" /> as on Windows through <paramref name="handler" /> alone, on <see cref="clock" />.</summary>

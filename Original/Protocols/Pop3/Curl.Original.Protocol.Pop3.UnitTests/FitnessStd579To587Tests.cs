@@ -75,9 +75,12 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_QuitReplyOutlastsTheServerResponseTimeout_StillSucceeds()
     {
-        TransferContext context = For(serverTimeout: TimeSpan.FromMilliseconds(50));
+        ScriptedConnection connection = new([Encoding.Latin1.GetBytes(LoggedIn + "+OK\r\nbody\r\n.\r\n")]) { HangsWhenExhausted = true };
+        ExpiresAfterQuitClock clock = new(() => Encoding.Latin1.GetString(connection.Sent).EndsWith("QUIT\r\n", StringComparison.Ordinal));
+        var handler = new Pop3ProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider());
 
-        var (result, sent) = await RunAsync(context, LoggedIn + "+OK\r\nbody\r\n.\r\n");
+        TransferResult result = await handler.ExecuteAsync(For(clock, serverTimeout: TimeSpan.FromMilliseconds(50)));
+        string sent = Encoding.Latin1.GetString(connection.Sent);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.IsTrue(sent.EndsWith("QUIT\r\n", StringComparison.Ordinal), sent);

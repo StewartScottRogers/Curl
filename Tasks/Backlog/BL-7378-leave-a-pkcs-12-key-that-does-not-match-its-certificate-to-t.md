@@ -1,0 +1,33 @@
+---
+id: BL-7378
+title: Leave a PKCS#12 key that does not match its certificate to the handshake on Linux as curl does
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
+requirement: none
+created: 2026-12-24
+completed:
+---
+# BL-7378 — Leave a PKCS#12 key that does not match its certificate to the handshake on Linux as curl does
+
+## Goal
+
+On Linux a PKCS#12 file whose key does not belong to its certificate, or whose RSA key has wrong parts, gives curl's exit code.
+
+## Context
+
+Measured by session lane 4 on 2026-12-24 beside BL-7352 with altered files made for the purpose: curl 8.24.0 on Linux goes on to the handshake and gives exit 56, or exit 0 where the wrong part is not used; Curl refuses the file with exit 58 before connecting.
+
+## Acceptance criteria
+
+- [ ] A unit test pins what happens for a key of another certificate and for an RSA key with a wrong part, once each is measured again.
+- [ ] The built Curl gives curl's exit code for each on Linux.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-24: Created.

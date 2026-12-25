@@ -5,8 +5,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Finds the encryption schemes a library needs to read a PKCS#12 file: those of its safes and of its first private key, the only one
-/// OpenSSL and LibreSSL decrypt. It tells which files OpenSSL (ADR-1893) and LibreSSL (ADR-1932) refuse and which the base class library's loader does not
-/// read (ADR-1915).
+/// OpenSSL and LibreSSL decrypt. It tells which files OpenSSL (ADR-1893), LibreSSL (ADR-1932) and Windows' own import (ADR-1933) refuse.
 /// </summary>
 internal static class Pkcs12EncryptionSchemes
 {
@@ -15,14 +14,15 @@ internal static class Pkcs12EncryptionSchemes
     // PKCS#12's own triple DES schemes, which are all of its schemes OpenSSL's default provider has.
     private static readonly HashSet<string> Pkcs12TripleDes = ["1.2.840.113549.1.12.1.3", "1.2.840.113549.1.12.1.4"];
 
-    // AES in CBC mode and triple DES are all of the default provider's ciphers the base class library's loader has.
-    private static readonly HashSet<string> OfBaseClassLibrary =
+    // PBES2's AES, triple DES, DES and RC2, all in CBC mode, which the base class library's loader or Windows' own import decrypts.
+    private static readonly HashSet<string> Pbes2CiphersOfWindows =
     [
-        .. Pkcs12TripleDes,
         "2.16.840.1.101.3.4.1.2",
         "2.16.840.1.101.3.4.1.22",
         "2.16.840.1.101.3.4.1.42",
         "1.2.840.113549.3.7",
+        "1.3.14.3.2.7",
+        "1.2.840.113549.3.2",
     ];
 
     /// <summary>
@@ -34,10 +34,11 @@ internal static class Pkcs12EncryptionSchemes
     public static bool IncludeOneOpenSslRefuses(byte[] contents) =>
         Of(contents).Any(scheme => !Pkcs12TripleDes.Contains(scheme) && !Pbes2Cipher.IsKnown(scheme));
 
-    /// <summary>Tells whether the file is under a scheme the base class library's PKCS#12 loader does not have, or has only on some platforms.</summary>
+    /// <summary>Tells whether the file is under a scheme neither Windows' own import nor the base class library's loader has, such as Camellia.</summary>
     /// <param name="contents">The PKCS#12 file.</param>
     /// <returns><see langword="false" /> too for a malformed file.</returns>
-    public static bool IncludeOneOnlyDecryptedByHand(byte[] contents) => !Of(contents).All(OfBaseClassLibrary.Contains);
+    public static bool IncludeOneWindowsRefuses(byte[] contents) =>
+        !Of(contents).All(scheme => Pkcs12TripleDes.Contains(scheme) || LegacyPasswordEncryption.IsKnown(scheme) || Pbes2CiphersOfWindows.Contains(scheme));
 
     /// <summary>Finds what LibreSSL says of the first scheme it does not take.</summary>
     /// <param name="contents">The PKCS#12 file.</param>
@@ -49,6 +50,21 @@ internal static class Pkcs12EncryptionSchemes
             Sm4CtrOid => TlsFailureMessages.LibreSslPkcs12CipherParameterError,
             _ => TlsFailureMessages.LibreSslPkcs12CipherUnsupported,
         };
+
+    /// <summary>Tells whether LibreSSL has the scheme of an encrypted private key, in a PKCS#12 file or a <c>--key</c> one.</summary>
+    /// <param name="encryptedPrivateKeyInfo">The DER (or BER) of the <c>EncryptedPrivateKeyInfo</c>.</param>
+    /// <returns><see langword="false" /> too for a malformed one.</returns>
+    public static bool LibreSslTakesKey(byte[] encryptedPrivateKeyInfo)
+    {
+        try
+        {
+            return IsTakenByLibreSsl(NameOf(EncryptionOfKey(encryptedPrivateKeyInfo)));
+        }
+        catch (AsnContentException)
+        {
+            return false;
+        }
+    }
 
     private static bool IsTakenByLibreSsl(string scheme) =>
         Pkcs12TripleDes.Contains(scheme) || LegacyPasswordEncryption.IsKnown(scheme) || Pbes2Cipher.IsTakenByLibreSsl(scheme);

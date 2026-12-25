@@ -15,8 +15,9 @@ namespace Curl.Extension.Masque.Tunnel;
 /// </summary>
 /// <remarks>
 /// A proxy that cannot be reached fails with the connector's own exit code and message. A
-/// refused upgrade, a proxy that closes the stream or sends what the RFCs do not allow
-/// before the tunnel is open, and a write that fails fail with exit 7. A CONNECT-IP target
+/// refused upgrade and a proxy that closes the stream or sends what the RFCs do not allow
+/// before the tunnel is open fail with exit 7. A connection that fails a write or a read fails with exit 55 or 56 and
+/// curl's words, as curl's own CONNECT to an HTTPS proxy does (BL-7357, ADR-1951). A CONNECT-IP target
 /// must be an IP address, since the packets carry it; a host name fails with exit 6.
 /// </remarks>
 /// <param name="connector">curl's connector, which reaches the proxy.</param>
@@ -41,9 +42,26 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
         {
             return await OpenTunnelAsync(host.Trim('[', ']'), port, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is MasqueException or IOException or SocketException)
+        catch (MasqueException refused)
         {
-            return DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, exception.Message);
+            return DatagramOpenResult.Failed(refused.ExitCode, refused.Message);
+        }
+        catch (Exception exception) when (exception is IOException or SocketException)
+        {
+            return DatagramOpenResult.Failed(CurlExitCode.RecvError, CurlSocketErrorText.ReceiveFailure(new IOException(exception.Message, exception)) ?? exception.Message);
+        }
+    }
+
+    // A failed write is worded here, where it is known not to be a read.
+    private static async ValueTask SendAsync(ValueTask write)
+    {
+        try
+        {
+            await write.ConfigureAwait(false);
+        }
+        catch (IOException failure)
+        {
+            throw new MasqueException(CurlSocketErrorText.SendFailure(failure) ?? failure.Message) { ExitCode = CurlExitCode.SendError };
         }
     }
 
@@ -106,7 +124,7 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
 
     private async ValueTask UpgradeAsync(MasqueTunnelStream stream, Uri proxyUri, CancellationToken cancellationToken)
     {
-        await stream.WriteAsync(MasqueUpgrade.BuildRequest(proxyUri, kind), cancellationToken).ConfigureAwait(false);
+        await SendAsync(stream.WriteAsync(MasqueUpgrade.BuildRequest(proxyUri, kind), cancellationToken)).ConfigureAwait(false);
         var head = await stream.ReadHeadAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new MasqueException($"MASQUE proxy closed the connection before answering the {MasqueUpgrade.UpgradeToken(kind)} upgrade");
         MasqueUpgrade.CheckReply(head, kind);
@@ -117,7 +135,7 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
     {
         var isIPv6 = target.AddressFamily == AddressFamily.InterNetworkV6;
         var any = new ConnectIpAddress(AddressRequestId, isIPv6 ? IPAddress.IPv6Any : IPAddress.Any, (byte)(isIPv6 ? 128 : 32));
-        await stream.WriteCapsuleAsync(ConnectIpCapsuleCodec.EncodeAddressRequest([any]), cancellationToken).ConfigureAwait(false);
+        await SendAsync(stream.WriteCapsuleAsync(ConnectIpCapsuleCodec.EncodeAddressRequest([any]), cancellationToken)).ConfigureAwait(false);
         var assigned = await ReadAssignedAddressAsync(stream, target.AddressFamily, cancellationToken).ConfigureAwait(false);
         return new ConnectIpChannel(stream, target, new IPEndPoint(assigned, Random.Shared.Next(49152, 65536)));
     }

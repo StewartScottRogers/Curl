@@ -10,7 +10,8 @@ namespace Curl.Original.Protocol.Http;
 /// (<see cref="ReadTowardsNextFrameAsync" />) without taking its bytes, and only the one that
 /// then holds the session's frame lock reads it (BL-717). A frame is read only once it is
 /// buffered whole, so a wait cancelled part way through one loses none of it (BL-5976). Writes
-/// go out whole and in the order they were made. Flushes pass straight through. Only the
+/// go out whole and in the order they were made, and none is waited for here: whoever wants to know that one is
+/// out waits for <see cref="LastWrite" />. Flushes pass straight through. Only the
 /// asynchronous members work; the synchronous ones throw <see cref="NotSupportedException" />.
 /// </summary>
 /// <remarks>
@@ -18,7 +19,8 @@ namespace Curl.Original.Protocol.Http;
 /// cancelled when a waiter gives up, since other streams may still want its bytes; closing the
 /// connection ends it. A write is not cancelled either when its caller gives up: the rest of it
 /// still goes out before the next write, as curl keeps what the socket did not take in a send
-/// queue, so no stream's frame lands inside another's unfinished one (BL-7234, ADR-1824).
+/// queue, so no stream's frame lands inside another's unfinished one (BL-7234, ADR-1824). As the frame layer
+/// never waits for a write, what the peer sends is read on while it takes nothing (BL-7362, ADR-1950).
 /// </remarks>
 /// <param name="connection">The connection; the stream does not dispose it.</param>
 internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
@@ -113,12 +115,17 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
         }
     }
 
-    /// <summary>
-    /// Gets or sets a value indicating whether the frame layer is taking a frame. A write it then
-    /// makes, an acknowledgement or a WINDOW_UPDATE, returns when its caller gives up on it instead
-    /// of throwing, so the frame, which may be another stream's DATA, is not lost (BL-7234).
-    /// </summary>
-    public bool IsTakingFrame { get; set; }
+    /// <summary>Gets the latest write, which completes once it and every write before it are out, or fails as the connection failed it.</summary>
+    public Task LastWrite
+    {
+        get
+        {
+            lock (writeGate)
+            {
+                return lastWrite;
+            }
+        }
+    }
 
     /// <summary>Gets a value indicating whether the next frame is buffered whole, so a frame can be read without waiting and without the connection having ended.</summary>
     public bool HasFrame
@@ -166,17 +173,27 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
 
     /// <inheritdoc />
     /// <remarks>
-    /// <paramref name="cancellationToken" /> ends the wait, not the write, so
-    /// <paramref name="source" /> must stay unchanged until the bytes are out.
+    /// Returns once <paramref name="source" /> is in line behind the writes before it, without waiting for the peer to
+    /// take it, so <paramref name="source" /> must stay unchanged until the bytes are out. Throws only the failure of a
+    /// write the connection refuses at once.
     /// </remarks>
-    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> source, CancellationToken cancellationToken = default)
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> source, CancellationToken cancellationToken = default)
     {
-        Task write;
         lock (writeGate)
         {
-            write = lastWrite = WriteAfterAsync(lastWrite, source);
+            lastWrite = WriteAfterAsync(lastWrite, source);
+            IsWriteGivenUp |= lastWrite.IsCanceled;
+            return lastWrite.IsCompleted ? new ValueTask(lastWrite) : ValueTask.CompletedTask;
         }
+    }
 
+    /// <summary>Waits until <paramref name="write" />, a <see cref="LastWrite" />, is out.</summary>
+    /// <param name="write">The write.</param>
+    /// <param name="cancellationToken">Ends the wait, not the write (<see cref="IsWriteGivenUp" />).</param>
+    /// <returns>A task that completes when the write has.</returns>
+    /// <exception cref="IOException">The connection failed the write.</exception>
+    public async Task WaitForWriteAsync(Task write, CancellationToken cancellationToken)
+    {
         try
         {
             await write.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -184,10 +201,7 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
         catch (OperationCanceledException)
         {
             IsWriteGivenUp = true;
-            if (!IsTakingFrame)
-            {
-                throw;
-            }
+            throw;
         }
     }
 
@@ -250,7 +264,7 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     private Task ReadUnlessBufferedAsync(Func<int> bytesNeeded, CancellationToken cancellationToken)
     {
         TaskCompletionSource? started = null;
-        Task fill;
+        TaskCompletionSource fill;
         lock (gate)
         {
             if (end - start >= bytesNeeded() || isEnded)
@@ -266,7 +280,7 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
                 start = 0;
             }
 
-            fill = filling.Task;
+            fill = filling;
         }
 
         if (started is not null)
@@ -274,7 +288,22 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
             _ = FillAsync(started);
         }
 
-        return fill.WaitAsync(cancellationToken);
+        return WaitForFillAsync(fill, cancellationToken);
+    }
+
+    // A read that fails when its last waiter has just given up keeps its failure for the next one: the connection may not
+    // tell of a reset twice.
+    private async Task WaitForFillAsync(TaskCompletionSource fill, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await fill.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (fill.Task.Exception?.InnerException == exception)
+        {
+            _ = Interlocked.CompareExchange(ref filling, null, fill);
+            throw;
+        }
     }
 
     private async Task FillAsync(TaskCompletionSource started)
@@ -293,11 +322,6 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
         }
         catch (Exception exception)
         {
-            lock (gate)
-            {
-                filling = null;
-            }
-
             started.SetException(exception);
         }
     }

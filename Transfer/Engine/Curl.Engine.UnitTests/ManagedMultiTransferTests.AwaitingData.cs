@@ -20,7 +20,7 @@ public sealed partial class ManagedMultiTransferTests
         await using ManagedCurlEngine engine = new(time, null);
         await using ManagedMultiTransfer multi = NewMulti(time);
         multi.Options = RecordingOptions(calls);
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(2);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         ControlledConnection server = new();
         TransferSocketWait? socketWait = null;
         await using WrappingEasyTransfer transfer = new((ManagedEasyTransfer)engine.CreateEasy(), async (wait, token) =>
@@ -44,7 +44,7 @@ public sealed partial class ManagedMultiTransferTests
         (CurlMultiCode Code, int RunningTransfers) finished = await multi.SocketActionAsync(socket, CurlSocketSelect.In, CancellationToken.None);
 
         Assert.IsTrue(awaitingData);
-        Assert.AreEqual("timer 2000", toldAfterTheSignal, string.Join(" | ", calls));
+        Assert.AreEqual($"timer {(long)SocketWaitPatience.Limit.TotalMilliseconds}", toldAfterTheSignal, string.Join(" | ", calls));
         Assert.AreEqual((CurlMultiCode.Ok, 0), finished);
         Assert.IsTrue(multi.TryReadInfo(out CurlMultiMessage? message, out _));
         Assert.AreEqual(new CurlMultiMessage(CurlMultiMessageType.Done, transfer, CurlCode.OperationTimedOut), message);
@@ -59,7 +59,7 @@ public sealed partial class ManagedMultiTransferTests
         await using ManagedCurlEngine engine = new(time, null);
         await using ManagedMultiTransfer multi = NewMulti(time);
         multi.Options = RecordingOptions(calls);
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(2);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         ControlledConnection server = new();
         TransferSocketWait? socketWait = null;
         await using WrappingEasyTransfer transfer = new((ManagedEasyTransfer)engine.CreateEasy(), async (wait, token) =>

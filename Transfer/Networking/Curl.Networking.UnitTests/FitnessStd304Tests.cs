@@ -34,6 +34,8 @@ public sealed class FitnessStd304Tests
     [TestMethod]
     public void Map_WithPunycodeEntryHostAndUnicodeRequestHost_SendsTheConnectionToTheDestination()
     {
+        Utf8Locale.RequireToConvertUnicodeHostNames();
+
         Diagnostics.Arrange("entry", PunycodeHost + ":443:localhost:20014");
         Diagnostics.Arrange("request host", UnicodeHost);
 

@@ -209,9 +209,11 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_QuitReplyOutlastsTheServerResponseTimeout_StillSucceeds()
     {
-        TransferContext context = Mail(serverTimeout: TimeSpan.FromMilliseconds(50));
+        ScriptedConnection connection = Replying(UpToData + "250 OK\r\n", hangs: true);
+        ExpiresAfterQuitClock clock = new(() => Encoding.Latin1.GetString(connection.Sent).EndsWith("QUIT\r\n", StringComparison.Ordinal));
+        TransferContext context = Mail(clock, serverTimeout: TimeSpan.FromMilliseconds(50));
 
-        SmtpRun run = await RunAsync(context, Replying(UpToData + "250 OK\r\n", hangs: true));
+        SmtpRun run = await RunAsync(context, connection);
 
         Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode, run.Result.ErrorMessage);
         Assert.IsTrue(run.Sent.EndsWith("QUIT\r\n", StringComparison.Ordinal), run.Sent);

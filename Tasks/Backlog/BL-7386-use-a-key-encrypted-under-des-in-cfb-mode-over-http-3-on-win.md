@@ -1,0 +1,34 @@
+---
+id: BL-7386
+title: Use a --key encrypted under DES in CFB mode over HTTP/3 on Windows
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/Pbes2Cipher.cs]
+requirement: none
+created: 2026-12-25
+completed:
+---
+# BL-7386 — Use a --key encrypted under DES in CFB mode over HTTP/3 on Windows
+
+## Goal
+
+The Windows build uses an RSA or EC `--key` under DES in CFB mode over HTTP/3, as curl does with LibreSSL.
+
+## Context
+
+Measured by session lane 4 on 2026-12-25 beside BL-7331 (ADR-1934), with keys OpenSSL 3.5.9 wrote (`openssl pkcs8 -topk8 -v2 des-cfb`): curl 8.24.0 for Windows uses them, and Curl gives exit 43 over HTTP/3. curl on Linux refuses them, as Curl does. A PKCS#12 file under that cipher was not measured.
+
+## Acceptance criteria
+
+- [ ] curl 8.24.0 for Windows is measured with a PKCS#12 file under DES in CFB mode, and the other modes LibreSSL has of the legacy ciphers.
+- [ ] Unit tests load such a key where LibreSSL is matched and refuse it where OpenSSL is.
+- [ ] The built Curl uses it over HTTP/3 on Windows.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-25: Created.

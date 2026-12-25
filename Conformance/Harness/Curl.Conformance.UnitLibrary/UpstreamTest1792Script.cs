@@ -9,7 +9,7 @@ namespace Curl.Conformance;
 /// <remarks>
 /// The script takes the file curl's <c>--write-out '%{time_total} %{time_appconnect}'</c> wrote and reads its first
 /// line as two numbers. It exits 1 when the file cannot be opened, when there is no second number, or when
-/// <c>time_total - time_appconnect</c> is <see cref="LimitSeconds"/> or more; otherwise 0. Perl reads the numbers as
+/// <c>time_total - time_appconnect</c> is <see cref="LimitSeconds"/> or more, and then says the three figures; otherwise 0. Perl reads the numbers as
 /// their numeric prefix, so a word counts as 0.
 /// </remarks>
 internal static class UpstreamTest1792Script
@@ -32,13 +32,23 @@ internal static class UpstreamTest1792Script
             return null;
         }
 
-        return new(words.Count > 1 && File.Exists(words[1]) && ElapsedIsUnderLimit(File.ReadLines(words[1]).FirstOrDefault("")) ? 0 : 1, "");
+        return words.Count > 1 && File.Exists(words[1]) ? Judge(File.ReadLines(words[1]).FirstOrDefault("")) : new(1, "");
     }
 
-    private static bool ElapsedIsUnderLimit(string line)
+    // A failure at the limit says what was measured, so that a slow computer and a late curl can be told apart.
+    private static UpstreamPerlOneLinerResult Judge(string line)
     {
         string[] numbers = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return numbers.Length >= 2 && NumericPrefix(numbers[0]) - NumericPrefix(numbers[1]) < LimitSeconds;
+        if (numbers.Length < 2)
+        {
+            return new(1, "");
+        }
+
+        double total = NumericPrefix(numbers[0]);
+        double appConnect = NumericPrefix(numbers[1]);
+        return total - appConnect < LimitSeconds
+            ? new(0, "")
+            : new(1, string.Create(CultureInfo.InvariantCulture, $"time_total {total:0.000} - time_appconnect {appConnect:0.000} = {total - appConnect:0.000} s, limit {LimitSeconds} s"));
     }
 
     private static double NumericPrefix(string text)

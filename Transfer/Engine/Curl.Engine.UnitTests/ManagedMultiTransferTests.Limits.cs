@@ -77,7 +77,7 @@ public sealed partial class ManagedMultiTransferTests
         };
 
         // The action lets the woken transfer run on to its end; a busy runner can take longer than the 200 ms default (BL-4050).
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         multi.Add(first);
         multi.Add(second);
 

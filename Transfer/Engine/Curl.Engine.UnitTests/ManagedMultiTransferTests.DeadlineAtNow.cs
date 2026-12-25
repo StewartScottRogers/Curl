@@ -12,7 +12,7 @@ public sealed partial class ManagedMultiTransferTests
         await using ManagedCurlEngine engine = new(time, null);
         await using ManagedMultiTransfer multi = NewMulti(time);
         multi.Options = RecordingOptions([]);
-        multi.SocketWaitSettleLimit = TimeSpan.FromSeconds(30);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
         TaskCompletionSource timedOut = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using WrappingEasyTransfer transfer = new((ManagedEasyTransfer)engine.CreateEasy(), async (wait, token) =>
         {

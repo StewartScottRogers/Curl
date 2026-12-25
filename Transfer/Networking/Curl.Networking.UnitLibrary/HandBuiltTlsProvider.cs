@@ -1390,15 +1390,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ReadOnlyMemory<byte> earlyData,
         CancellationToken cancellationToken)
     {
+        var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext) { HoldsWritesUntilFlushed = true };
         try
         {
-            var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext) { HoldsWritesUntilFlushed = true };
             var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
             return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }
         catch (Exception exception)
         {
-            return (null, exception);
+            return (null, HandshakeWriteFailedException.Of(exception, transport));
         }
     }
 

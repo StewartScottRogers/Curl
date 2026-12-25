@@ -10,9 +10,10 @@ namespace Curl.Core;
 /// taken that long at the rate. Reads and writes share one count and one clock, which
 /// starts when the stream is constructed. Only the asynchronous members move bytes; the
 /// synchronous <see cref="Read(byte[], int, int)" /> and <see cref="Write(byte[], int, int)" />
-/// throw, because waiting there would block a thread. Disposing it disposes the wrapped stream.
+/// throw, because waiting there would block a thread. <see cref="WriteUnsplitAsync" /> alone moves more at
+/// once, when its caller asks (BL-7273). Disposing it disposes the wrapped stream.
 /// </summary>
-public sealed class RateLimitedStream : Stream
+public sealed class RateLimitedStream : Stream, IUnsplitWriteStream
 {
     private readonly Stream inner;
 
@@ -124,6 +125,23 @@ public sealed class RateLimitedStream : Stream
         {
             // Some pieces are already in the destination: say how many, so a count of what was downloaded stays true (BL-6226).
             throw new OutputWriteCancelledException(written, cancelled);
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>For the first bytes of an HTTP/2 download, which curl 8.24.0 writes whole whatever the rate (BL-7273); the wait after them is the rate's.</remarks>
+    /// <exception cref="OutputWriteCancelledException">The wait was cancelled after the write; carries its length.</exception>
+    public async ValueTask WriteUnsplitAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        bytesMoved += buffer.Length;
+        try
+        {
+            await WaitForRateAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            throw new OutputWriteCancelledException(buffer.Length, cancelled);
         }
     }
 

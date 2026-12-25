@@ -40,8 +40,9 @@ and `MasqueExtension` is the option (ADR-1153).
   unresolved and the proxy resolves it (EXT-150, BL-6380). It reaches the proxy through
   curl's `IConnector`, upgrades, and returns a `ConnectUdpChannel` (DATAGRAM capsules, Context
   ID 0) or, after `ADDRESS_REQUEST` and `ADDRESS_ASSIGN`, a `ConnectIpChannel` (IP/UDP packets
-  from the assigned address). An unreachable proxy keeps the connector's exit code, every other
-  open failure is exit 7, a CONNECT-IP host name exit 6. `MasqueTunnelStream` reads the reply
+  from the assigned address). An unreachable proxy keeps the connector's exit code, a connection
+  that fails a write or a read while the tunnel opens is exit 55 or 56 in curl's words (ADR-1951),
+  every other open failure is exit 7, a CONNECT-IP host name exit 6. `MasqueTunnelStream` reads the reply
   head and capsules over the `IConnection`; a tunnel the proxy closes fails a receive as
   `SocketError.ConnectionReset`. Tests drive it through `ScriptedProxyConnection` and
   `RecordingConnector` in `Extended/Features/Masque/Curl.Extension.Masque.UnitTests/Tunnel`.

@@ -136,6 +136,29 @@ public sealed class ReadAheadConnectionStreamTests
     }
 
     [TestMethod]
+    public async Task WaitForBytesAsync_TheReadFailsAfterItsWaitWasCancelled_GivesTheFailureToTheNextWait()
+    {
+        FirstReadFailingConnection connection = new();
+        ReadAheadConnectionStream stream = new(connection);
+        using CancellationTokenSource cancellation = new();
+        Task waiting = stream.WaitForBytesAsync(cancellation.Token);
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => waiting);
+        IOException failure = new("reset");
+        connection.FailFirstRead(failure);
+        Diagnostics.Arrange("read", "failed when nobody waited for it");
+
+        IOException thrown = await Assert.ThrowsExactlyAsync<IOException>(() => stream.WaitForBytesAsync(CancellationToken.None));
+        int readsWhenThrown = connection.ReadCount;
+        await stream.WaitForBytesAsync(CancellationToken.None);
+
+        Diagnostics.Act("reads when thrown, reads", $"{readsWhenThrown}, {connection.ReadCount}");
+        Assert.AreSame(failure, thrown);
+        Assert.AreEqual(1, readsWhenThrown);
+        Assert.AreEqual(2, connection.ReadCount);
+    }
+
+    [TestMethod]
     public async Task ReadTowardsNextFrameAsync_AFrameInPieces_KeepsEveryByteAcrossACancelledWait()
     {
         PushedBytesConnection connection = new();

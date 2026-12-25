@@ -53,7 +53,7 @@ public sealed class Http2SharedConnectionCancelledWriteTests
 
     [TestMethod]
     [DataRow((byte)Http2FrameType.Headers, "Settings 0, WindowUpdate 0, Headers 1, RstStream 1, Headers 3", DisplayName = "in its HEADERS")]
-    [DataRow(Preface, "Settings 0, WindowUpdate 0, Headers 1", DisplayName = "in the preface")]
+    [DataRow(Preface, "Settings 0, WindowUpdate 0, Headers 1, RstStream 1, Headers 3", DisplayName = "in the preface")]
     public async Task StartStreamAsync_AfterAnotherStreamsStartWasCancelledMidFrame_FollowsTheWholeFrame(byte stalledFrameType, string expected)
     {
         MidFrameStallingConnection connection = new() { StalledFrameType = stalledFrameType };

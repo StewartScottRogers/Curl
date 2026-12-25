@@ -86,11 +86,13 @@ public sealed partial class UpstreamConformanceTests
     /// names, so <c>dotnet test --filter "TestCategory=ftp"</c> runs only the FTP cases.
     /// </summary>
     public static IEnumerable<TestDataRow<int>> UpstreamCases =>
+        VendoredCaseNumbers.Where(number => !MeasuresRealTimeCases.Contains(number)).Select(UpstreamCaseRow);
+
+    private static IEnumerable<int> VendoredCaseNumbers =>
         Directory.GetFiles(UpstreamTestDataFolder, $"test*{UpstreamTestFileExtension}")
             .Select(path => Path.GetFileNameWithoutExtension(path))
             .Select(name => int.Parse(name["test".Length..], NumberStyles.None, CultureInfo.InvariantCulture))
-            .Order()
-            .Select(UpstreamCaseRow);
+            .Order();
 
     private static TestDataRow<int> UpstreamCaseRow(int testNumber)
     {

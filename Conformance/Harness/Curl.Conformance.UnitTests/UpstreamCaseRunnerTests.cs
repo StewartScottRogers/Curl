@@ -1901,6 +1901,22 @@ public sealed partial class UpstreamCaseRunnerTests
     }
 
     [TestMethod]
+    public async Task RunAsync_PostcheckThatSaysWhy_AddsItToTheFailure()
+    {
+        UpstreamCaseRunner runner = Runner(async invocation =>
+        {
+            await invocation.StandardOutput.WriteAsync("3.000000 0.100000"u8.ToArray());
+            return 0;
+        });
+        string testFile = "<testcase>\n<client>\n<command>\na\n</command>\n</client>\n"
+            + "<verify>\n<postcheck>\n%PERL ./libtest/test1792.pl %LOGDIR/stdout%TESTNUMBER\n</postcheck>\n</verify>\n</testcase>\n";
+
+        UpstreamCaseOutcome outcome = await RunAsync(runner, testFile);
+
+        Assert.AreEqual("postcheck FAILED: exit code 1 time_total 3.000 - time_appconnect 0.100 = 2.900 s, limit 2.8 s", outcome.Detail);
+    }
+
+    [TestMethod]
     public void HttpsPort_IsFiveDigitsAndMatchesTheConnectorPort()
     {
         // Upstream's runner picks ports above 9999; test2100's Content-Length: 47 assumes a five-digit %HTTPSPORT.

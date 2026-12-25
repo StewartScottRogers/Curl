@@ -281,7 +281,6 @@ public sealed partial class HttpProtocolHandlerTests
         Output = new MemoryStream(),
         Upload = upload,
         TimeProvider = TimeProvider.System,
-        ConnectTimeout = TimeSpan.FromMilliseconds(1000),
         Http = new HttpRequestOptions { Version = HttpVersionPreference.Http3Only, UserAgent = MeasuredUserAgent },
         DiagnosticLog = log,
     };

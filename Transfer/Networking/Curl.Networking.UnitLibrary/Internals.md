@@ -168,14 +168,14 @@ certificate that `ClientCertificateLoader` loads: PKCS#12 in the Schannel build,
 PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). `HandBuiltPrivateKeyReader` reads the key of an Ed25519, Ed448, ML-DSA (ADR-0301) or `id-RSASSA-PSS` (ADR-1865) certificate, which
 a `HandBuiltKeyCertificate` carries to the hand-built client. In a PKCS#12 file `Pkcs12FirstPrivateKey` finds that key, the BCL having
 checked the MAC and given the certificates; `EncryptedPrivateKeyInfoDecryption` decrypts it, PBES2 or PKCS#12's own triple DES (ADR-1891). A PKCS#12 file with no certificate of its private key is exit 58, and so, where
-`ClientCertificateLibrary` says to match OpenSSL, is one `Pkcs12EncryptionSchemes` finds under a scheme OpenSSL's default provider does not have, such as RC2, RC4 or single DES (ADR-1893). A file under one the BCL does not have - Camellia, ARIA, SM4, or AES in a mode other than CBC, the ciphers of `Pbes2Cipher` - `Pkcs12Decryption` decrypts for the BCL to read (ADR-1915). Over HTTP/3 the Windows build judges the file as LibreSSL does: it needs a MAC, refuses ARIA, CTR mode and key wrap, and reads the legacy schemes too, through `LegacyPasswordEncryption` and `Pbes2Cipher` (ADR-1932). There `Pkcs12Pbmac1` checks a MAC that is PBMAC1, which the BCL refuses, and the BCL then reads the file without it (ADR-1912). Per ADR-1735 (BL-7064)
+`ClientCertificateLibrary` says to match OpenSSL, is one `Pkcs12EncryptionSchemes` finds under a scheme OpenSSL's default provider does not have, such as RC2, RC4 or single DES (ADR-1893). Whatever its cipher, `Pkcs12Decryption` decrypts the file and checks that each key is one before the BCL gets it, because Windows' own import ends the process for some keys that do not decrypt (ADR-1933); so ciphers the BCL does not have are read too - Camellia, ARIA, SM4, or AES in a mode other than CBC, the ciphers of `Pbes2Cipher` (ADR-1915) - except in the Schannel build over TCP, which refuses them as Windows does, and there every usable key is kept, where OpenSSL and LibreSSL read the first alone. Over HTTP/3 the Windows build judges the file as LibreSSL does: it needs a MAC, refuses ARIA, CTR mode and key wrap, and reads the legacy schemes too, through `LegacyPasswordEncryption` and `Pbes2Cipher` (ADR-1932). There `Pkcs12Pbmac1` checks a MAC that is PBMAC1, which the BCL refuses, and the BCL then reads the file without it (ADR-1912). Per ADR-1735 (BL-7064)
 `PemClientCertificateChain` reads that PEM block by block, so one malformed block is exit 58 with OpenSSL's error for it, and
 `ClientCertificateIssuer` adds to a certificate that stands alone the issuer that `--cacert`, `--capath` or the default trust store lists
 (`ServerCertificateVerification.WithIssuer`, for TCP and QUIC alike; BL-7118). Per ADR-0066 the Schannel build
 first reads the value as a store path (`CurrentUser\MY\<thumbprint>`, parsed by
 `ClientCertificateStorePath`) and finds the certificate in the store `IClientCertificateStore`
 opens (`SystemClientCertificateStore`, through `X509Store`, in production; a fake in tests). A certificate that does not
-load is exit 58; in the OpenSSL build a key that does not load is exit 43, as curl reports
+load is exit 58; an encrypted PKCS #8 `--key` is decrypted by hand, under the ciphers of the library matched (`EncryptedPrivateKeyInfoDecryption.DecryptAs`, ADR-1934); in the OpenSSL build a key that does not load is exit 43, as curl reports
 it, and one of another type than the certificate's exit 58 (`ClientPrivateKeyAlgorithm`, ADR-1892). Over HTTP/3 the Windows build refuses a certificate whose key LibreSSL has no type for (`LibreSslClientCertificateKeyType`, ADR-1914). `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers`) follow
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
@@ -241,8 +241,9 @@ and `1` from the hand-built client for a handshake that failed before the certif
 or sent an alert in place of its ClientHello (STD-434, BL-6691);
 the Schannel build reports none. A trust error beats a date error in `OfChainStatus`.
 Per BL-452 the provider reports a `TlsTrustEvent` before each handshake, once the cipher suites
-and client certificate are ready (`-k`, the `--cacert` file or else the reference build's
-default bundle name `/cacert.pem`, which is named but never read, and `--capath` or else `/etc/ssl/certs`, which the OpenSSL
+and client certificate are ready (`-k`, the `--cacert` file or else the first of
+`ServerCertificateVerification.ConfigureCaBundleCandidates` that exists, or the first of them when none does
+(`NamedCaBundle`, BL-7296; it is named, and verification reads the system store), and `--capath` or else `/etc/ssl/certs`, which the OpenSSL
 build names beside `--cacert` too (ADR-1796)) and trusts there (`DefaultDirectoryBesideTheCaFile`, ADR-1866), sets the
 event's `VerifiedHostName` (the host without IPv6 brackets, `null` with `-k`) and `IsProxy`;
 `TcpConnector` reports the HTTPS proxy's handshake, and a forward proxy's, with `IsProxy` set
@@ -485,7 +486,8 @@ Per ADR-0292 (BL-1025) QUIC's UDP sockets bind the same way: `TcpConnector` puts
 `QuicDialRequest.LocalBinding`, and `QuicDialer` binds each socket through
 `IUdpChannelOpener.OpenFrom` (`TcpDialer.BindLocalEnd` walks the range) before it reports the trust
 anchors; a failed bind moves on to the next address and ends with exit 45, 43 or 7 and the one line
-`Failed to connect to <host>:<port> after N ms: <words>`, with no `QUIC connect to` line.
+`Failed to connect to <host>:<port> after N ms: <words>`, with no `QUIC connect to` line. Each such line names a `--connect-to` destination
+after `via`, as the TCP path does (`QuicDialRequest.FailedToConnect`, BL-7332).
 Per BL-1077 an `--interface` name is first bound as a device there too, through
 `IUdpChannelOpener.OpenFromDeviceAsync`, whose `UdpChannelOpener` runs the same
 `TcpDialer.BindDeviceOrLocalEndAsync` with `TcpDialer.TryBindToDevice` (internal constructor seam for
@@ -741,7 +743,9 @@ as test1802's proxy leaves after its CONNECT reply before closing, where curl pr
 nor per ADR-0878 (BL-3304) when it found the peer's unread FIN, as on a kept connection the server
 closed and curl reused. The peek for that FIN never waits, as the read a connection keeps pending can
 empty the socket first (ADR-1807, BL-7156). Off Windows a write checks nothing first (ADR-1386, BL-5939): on Linux
-the peek would take a reset socket's pending error. `UdpDatagramConnector` opens channels
+the peek would take a reset socket's pending error. On Linux `WriteAsync` sends without blocking, at once while the socket is writable
+and otherwise once a second, as libcurl's speed-check wake does (`SendsAsSpaceFrees`, `WaitForRoomToSend`,
+ADR-1946, BL-7219). `UdpDatagramConnector` opens channels
 through an internal seam, so its tests need no socket. `UdpDatagramChannelTests` opens,
 cancels and disposes local UDP sockets without sending anything.
 `SslStreamTlsProviderTests` runs real handshakes against a server-side `SslStream` over

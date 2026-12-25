@@ -23,17 +23,17 @@ public static class Pkcs12KeyDerivation
     private const int BlockLength = 64;
 
     /// <summary>Fills <paramref name="destination" /> with bytes derived from the password.</summary>
-    /// <param name="password">The password, taken as UTF-16 in big-endian order with a terminating null character, as appendix B.1 says.</param>
+    /// <param name="password">The password, taken as UTF-16 in big-endian order with a terminating null character, as appendix B.1 says; <see langword="null" /> for no bytes at all, which some tools take an empty password for.</param>
     /// <param name="salt">The salt.</param>
     /// <param name="iterations">How often SHA-1 is applied to make each 20 bytes, at least 1.</param>
     /// <param name="diversifier"><see cref="EncryptionKey" /> or <see cref="InitializationVector" />.</param>
     /// <param name="destination">Receives the derived bytes.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="iterations" /> is below 1.</exception>
-    public static void DeriveWithSha1(ReadOnlySpan<char> password, ReadOnlySpan<byte> salt, int iterations, byte diversifier, Span<byte> destination)
+    public static void DeriveWithSha1(string? password, ReadOnlySpan<byte> salt, int iterations, byte diversifier, Span<byte> destination)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(iterations, 1);
-        byte[] passwordBytes = new byte[(2 * password.Length) + 2];
-        Encoding.BigEndianUnicode.GetBytes(password, passwordBytes);
+        byte[] passwordBytes = new byte[password is null ? 0 : (2 * password.Length) + 2];
+        Encoding.BigEndianUnicode.GetBytes(password.AsSpan(), passwordBytes);
         int saltLength = LengthInWholeBlocks(salt.Length);
 
         // D || I of appendix B.2: a block of the diversifier, the salt repeated, the password repeated.

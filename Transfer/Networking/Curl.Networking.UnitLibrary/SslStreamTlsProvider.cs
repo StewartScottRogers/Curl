@@ -49,11 +49,19 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             sslStream.AuthenticateAsClientAsync(authenticationOptions, cancellationToken);
 
     /// <summary>
-    /// The CA bundle curl's OpenSSL build names in its <c>SSL Trust Anchors:</c> lines when
-    /// <c>--cacert</c> is not given: <c>/cacert.pem</c>, as the reference build,
-    /// <c>curlimages/curl:8.21.0</c>, prints it (measured, BL-405). It is reported, never read.
+    /// The CA bundle the OpenSSL build's <c>SSL Trust Anchors:</c> lines name when <c>--cacert</c> is not
+    /// given: <see cref="NamedCaBundle" /> of <see cref="ServerCertificateVerification.ConfigureCaBundleCandidates" />
+    /// on this computer, as curl 8.24.0 names <c>/etc/ssl/certs/ca-certificates.crt</c> on Debian (measured, BL-7296).
     /// </summary>
-    internal const string OpenSslDefaultCaCertificateFile = "/cacert.pem";
+    internal static string OpenSslDefaultCaCertificateFile { get; } =
+        NamedCaBundle(ServerCertificateVerification.ConfigureCaBundleCandidates, File.Exists);
+
+    /// <summary>The bundle the <c>CAfile:</c> line names: the first of <paramref name="candidates" /> that exists, or the first of all when none does.</summary>
+    /// <param name="candidates">The paths a curl build looks for, in its order; at least one.</param>
+    /// <param name="exists">Whether a path names a file.</param>
+    /// <returns>The path named.</returns>
+    internal static string NamedCaBundle(IReadOnlyList<string> candidates, Func<string, bool> exists) =>
+        candidates.FirstOrDefault(exists) ?? candidates[0];
 
     /// <summary>The <c>CApath</c> the OpenSSL build names without <c>--capath</c>, even beside <c>--cacert</c> (measured with curl 8.24.0, ADR-1796).</summary>
     internal const string OpenSslDefaultCaCertificateDirectory = "/etc/ssl/certs";
@@ -636,7 +644,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
         return IsRunAgainByHand(failure)
             ? AskForRedial(targetHost, failure)
-            : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost, CustomTrustCertificateCount(chainPolicy));
+            : FailHandshake(events, HandshakeWriteFailedException.Of(failure, transport), verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost, CustomTrustCertificateCount(chainPolicy));
     }
 
     /// <summary>

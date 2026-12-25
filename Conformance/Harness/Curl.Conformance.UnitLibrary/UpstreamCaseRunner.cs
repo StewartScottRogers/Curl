@@ -519,7 +519,7 @@ public sealed class UpstreamCaseRunner(
     {
         if (FirstFailedCheck(testCase, logDirectory, "verify", "postcheck", result => result.ExitCode != 0) is { } postcheck)
         {
-            return UpstreamCaseOutcome.Failed($"postcheck FAILED: exit code {postcheck.ExitCode.ToString(CultureInfo.InvariantCulture)}");
+            return UpstreamCaseOutcome.Failed($"postcheck FAILED: exit code {postcheck.ExitCode.ToString(CultureInfo.InvariantCulture)} {postcheck.Output}".TrimEnd());
         }
 
         return UpstreamCaseVerification.FindFirstDifference(testCase, buildRun()) is { } difference

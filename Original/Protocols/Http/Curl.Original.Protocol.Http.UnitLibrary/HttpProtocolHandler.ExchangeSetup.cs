@@ -85,12 +85,14 @@ public sealed partial class HttpProtocolHandler
         HttpRequestPlan plan,
         ConnectResult connect,
         IConnection responseConnection,
+        IHttpStreamConnection? requestStream,
         HttpExchangeLog exchangeLog,
         TransferReport? earlier)
     {
         HttpRequestOptions options = plan.Options;
         return new HttpResponseBodyReader(responseConnection)
         {
+            PacedBytesPerSecond = requestStream is Http2StreamConnection ? options.ReceiveBytesPerSecond : null,
             PassesTransferCoding = options.PassesTransferCoding,
             IgnoresContentLength = options.IgnoreContentLength,
             LimitsFileSize = HttpDownloadConditions.LimitOf(plan.Context.MaxFileSize) is not null,

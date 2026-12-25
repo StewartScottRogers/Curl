@@ -1,4 +1,5 @@
 using Curl.Core.Fakes;
+using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
 namespace Curl.Core;
@@ -287,6 +288,33 @@ public sealed class RateLimitedStreamTests
         Assert.ThrowsExactly<ArgumentNullException>(() => new RateLimitedStream(new MemoryStream(), 1, null!));
     }
 
+    [TestMethod]
+    public async Task WriteUnsplitAsync_EightKiBAtOneKiBPerSecond_WritesOnceAndWaitsEightSeconds()
+    {
+        FakeTimeProvider clock = new(Start);
+        using MemoryStream sent = new();
+        using RateLimitedStream limited = new(sent, KiB, clock);
+
+        await limited.WriteUnsplitAsync(Bytes(8 * KiB), CancellationToken.None);
+
+        Assert.AreEqual(8 * KiB, sent.Length);
+        CollectionAssert.AreEqual(new[] { TimeSpan.FromSeconds(8) }, clock.Waits.ToArray());
+    }
+
+    [TestMethod]
+    public async Task WriteUnsplitAsync_CancelledWhileWaiting_SaysHowManyBytesWereWritten()
+    {
+        FakeTimeProvider clock = new(Start);
+        using CancellationTokenSource cancellation = new();
+        using CancellingStream sent = new(cancellation);
+        using RateLimitedStream limited = new(sent, KiB, clock);
+
+        OutputWriteCancelledException cancelled = await Assert.ThrowsExactlyAsync<OutputWriteCancelledException>(
+            () => limited.WriteUnsplitAsync(Bytes(8 * KiB), cancellation.Token).AsTask());
+
+        Assert.AreEqual(8 * KiB, cancelled.BytesAccepted);
+    }
+
     private static byte[] Bytes(int count) => [.. Enumerable.Range(0, count).Select(index => (byte)index)];
 
     /// <summary>A memory stream that counts its flushes.</summary>
@@ -300,6 +328,17 @@ public sealed class RateLimitedStreamTests
         {
             Flushes++;
             return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>A memory stream that cancels its source once written.</summary>
+    private sealed class CancellingStream(CancellationTokenSource cancellation) : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Write(buffer.Span);
+            cancellation.Cancel();
+            return ValueTask.CompletedTask;
         }
     }
 }

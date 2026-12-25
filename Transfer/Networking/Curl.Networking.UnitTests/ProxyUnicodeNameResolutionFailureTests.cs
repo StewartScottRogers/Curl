@@ -21,6 +21,8 @@ public sealed class ProxyUnicodeNameResolutionFailureTests
     [TestMethod]
     public async Task ConnectAsync_ToAForwardProxyTypedInUnicode_NamesItsPunycodeForm()
     {
+        Utf8Locale.RequireToConvertUnicodeHostNames();
+
         var events = new RecordingTransferEvents();
 
         var result = await ConnectAsync(new ConnectTarget(UnicodeHost, 3128, UseTls: false) { PoolScheme = "http", IsForwardProxy = true, Events = events }, UnicodeHost);
@@ -33,6 +35,8 @@ public sealed class ProxyUnicodeNameResolutionFailureTests
     [TestMethod]
     public async Task ConnectAsync_ThroughASocks5ProxyTypedInUnicode_NamesItsPunycodeForm()
     {
+        Utf8Locale.RequireToConvertUnicodeHostNames();
+
         var target = new ConnectTarget("x", 80, UseTls: false) { Proxy = new ProxyEndpoint(ProxyKind.Socks5, UnicodeHost, 1080, null) };
 
         var result = await ConnectAsync(target, UnicodeHost);

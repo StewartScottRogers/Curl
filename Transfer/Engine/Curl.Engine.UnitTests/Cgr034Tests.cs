@@ -8,6 +8,7 @@ using Curl.Api.EngineContracts.Multi;
 using Curl.Api.Options;
 using Curl.Api.Options.Behaviour;
 using Curl.Api.Options.Network;
+using Curl.Console;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
 
@@ -22,7 +23,7 @@ namespace Curl.Engine;
 public sealed partial class Cgr034Tests
 {
     private const nint Handle = 777;
-    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LongestWait = SocketWaitPatience.Limit;
     private static readonly byte[] Response = "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello"u8.ToArray();
 
     [TestMethod]
@@ -70,26 +71,14 @@ public sealed partial class Cgr034Tests
     [TestMethod]
     public async Task SocketAction_TimeoutAgainstASilentServer_TellsTheTimeoutThenRemoveWithOperationTimedOut()
     {
-        // A runner starved for longer than the 4 s deadline (a 24 s run, BL-5871) times the transfer out before it ever
-        // reaches its read wait, which says nothing about the engine; run the scenario again, up to three times.
-        string[] expected = ["T0", "S=2", "T400+", "S=1", "S=4", "T-1"];
-        List<string> calls = [];
-        for (int attempt = 0; attempt < 3 && !calls.Contains("S=1"); attempt++)
-        {
-            calls = await RunSilentServerTimeoutAsync();
-        }
-
-        CollectionAssert.AreEqual(expected, calls, string.Join(" ", calls));
-    }
-
-    private static async Task<List<string>> RunSilentServerTimeoutAsync()
-    {
+        // The engine's clock stands still until the test advances it, so the deadline cannot pass however long a busy
+        // computer takes to reach the read wait (BL-7348).
+        ManualTimerTimeProvider ticks = new();
         SocketDialer dialer = new(null);
         List<string> calls = [];
-        await using ManagedCurlEngine engine = EngineOver(dialer);
+        await using ManagedCurlEngine engine = EngineOver(dialer, new StoppedUtcClock(ticks));
         await using IMultiTransfer multi = PatientMultiOf(engine);
         CurlSocket? socket = null;
-        long timer = -1;
         multi.Options = new MultiOptions
         {
             Socket = (_, s, poll, _) =>
@@ -100,8 +89,7 @@ public sealed partial class Cgr034Tests
             },
             Timer = milliseconds =>
             {
-                calls.Add(milliseconds >= 400 ? "T400+" : $"T{milliseconds}");
-                timer = milliseconds;
+                calls.Add($"T{milliseconds}");
                 return 0;
             },
         };
@@ -109,34 +97,27 @@ public sealed partial class Cgr034Tests
         easy.Options = new EasyOptions
         {
             Network = new EasyNetworkOptions { Url = "http://127.0.0.1:9000/" },
-            // Long enough that a loaded runner reaches the read wait well before the deadline (BL-4027): with 1 s, a
-            // Linux or macOS CI runner passed it on the way there, so the transfer ended without CURL_POLL_IN.
             Transfer = new EasyTransferOptions { Timeout = TimeSpan.FromMilliseconds(4000) },
         };
 
         multi.Add(easy);
         (_, int running) = await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None, CancellationToken.None);
         (_, running) = await multi.SocketActionAsync(socket!.Value, CurlSocketSelect.Out, CancellationToken.None);
-        // The transfer reaches its read wait on its own thread; a scheduler that is slow to run it (macOS CI) has not told
-        // CURL_POLL_IN yet when the action returns, so drive the engine until it has, well before the 4 s deadline (BL-4991).
-        for (int wait = 0; running > 0 && !calls.Contains("S=1") && wait < 100; wait++)
+        // A connect slower than the engine's connect grace ends the action before the read wait: act again until told.
+        for (long began = Environment.TickCount64; running > 0 && !calls.Contains("S=1") && Environment.TickCount64 - began < LongestWait.TotalMilliseconds;)
         {
             await Task.Delay(TimeSpan.FromMilliseconds(10));
             (_, running) = await multi.SocketActionAsync(socket!.Value, CurlSocketSelect.Out, CancellationToken.None);
         }
 
-        for (int step = 0; running > 0 && step < 100; step++)
-        {
-            // Past the deadline the timer named, not on it (BL-4082): a Windows timer can wake a few milliseconds early,
-            // and the engine then tells the few left as a fresh short timeout before the transfer times out.
-            await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(timer, 0) + 100));
-            (_, running) = await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None, CancellationToken.None);
-        }
+        // Past the deadline, the action waits for the transfer to end (PatientMultiOf).
+        ticks.Advance(4001);
+        (_, running) = await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None, CancellationToken.None);
 
         Assert.AreEqual(0, running);
         Assert.IsTrue(multi.TryReadInfo(out CurlMultiMessage? message, out _));
         Assert.AreEqual(CurlCode.OperationTimedOut, message.Result);
-        return calls;
+        CollectionAssert.AreEqual(new[] { "T0", "S=2", "T4000", "S=1", "S=4", "T-1" }, calls, string.Join(" ", calls));
     }
 
     [TestMethod]
@@ -241,8 +222,24 @@ public sealed partial class Cgr034Tests
         return multi;
     }
 
-    private static ManagedCurlEngine EngineOver(ITcpDialer dialer) =>
-        new(TimeProvider.System, null, dialing: new EngineDialing(dialer, new LoopbackDnsResolver(), new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "no udp")));
+    private static ManagedCurlEngine EngineOver(ITcpDialer dialer, TimeProvider? clock = null) =>
+        new(clock ?? TimeProvider.System, null, dialing: new EngineDialing(dialer, new LoopbackDnsResolver(), new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "no udp")));
+
+    /// <summary>
+    /// <paramref name="ticks" />'s timestamps and timers, with a wall clock that moves with them alone: the engine
+    /// keeps a transfer's socket-wait deadline on the wall clock.
+    /// </summary>
+    private sealed class StoppedUtcClock(ManualTimerTimeProvider ticks) : TimeProvider
+    {
+        public override long TimestampFrequency => ticks.TimestampFrequency;
+
+        public override long GetTimestamp() => ticks.GetTimestamp();
+
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(ticks.GetTimestamp());
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            ticks.CreateTimer(callback, state, dueTime, period);
+    }
 
     /// <summary>
     /// A dialer whose each connection carries its own operating system socket, from <see cref="Handle" /> up,
