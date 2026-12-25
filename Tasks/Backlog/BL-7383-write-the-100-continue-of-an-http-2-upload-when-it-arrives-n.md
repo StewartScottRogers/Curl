@@ -1,5 +1,5 @@
 ---
-id: BL-7380
+id: BL-7383
 title: Write the 100 Continue of an HTTP/2 upload when it arrives, not with the final response
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7380 — Write the 100 Continue of an HTTP/2 upload when it arrives, not with the final response
+# BL-7383 — Write the 100 Continue of an HTTP/2 upload when it arrives, not with the final response
 
 ## Goal
 

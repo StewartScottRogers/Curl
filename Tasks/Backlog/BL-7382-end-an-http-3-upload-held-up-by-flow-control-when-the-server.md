@@ -1,5 +1,5 @@
 ---
-id: BL-7379
+id: BL-7382
 title: End an HTTP/3 upload held up by flow control when the server answers or resets the stream
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7379 — End an HTTP/3 upload held up by flow control when the server answers or resets the stream
+# BL-7382 — End an HTTP/3 upload held up by flow control when the server answers or resets the stream
 
 ## Goal
 

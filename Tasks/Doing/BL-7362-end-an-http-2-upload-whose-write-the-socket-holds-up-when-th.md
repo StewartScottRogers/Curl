@@ -47,9 +47,9 @@ Done by session lane 6 on 2026-12-24; the reasons are in ADR-1950.
 - Measured with the official curl 8.24.0 on Windows and `i81b4u/byo-curl:8.24.0-2026121601` on Linux, against a server on the same computer: 37 cases (what the server sends, cleartext, TLS 1.2 and 1.3, 1 GB and default windows) and the same with an interim 100 first, with `-H Expect:`, without any option and on Linux also with `Expect: 100-continue`. The rows above match in exit code and body. So do the 100-first ones, lane 3's 413 and close after a 100 among them (exit 0 with the body, exit 16), and each has a unit test. All were measured again after the last change to the code and the rebase onto BL-7361.
 - Still different, on purpose: after a 200 that ends the stream curl waits for `-m` (exit 28) and Curl ends with exit 0. On Windows curl also hangs after a malformed frame, where Curl gives curl's Linux answer, exit 16.
 - Still different: a 413 with a body but no END_STREAM ends with exit 28 in both, but only curl has written the body. A TCP reset on Linux is exit 16, or 56 with another text over TLS: BL-7381.
-- An interim 100 is still written only with the final response, as before this change: BL-7380. The final response, reset or close behind it is not held back.
+- An interim 100 is still written only with the final response, as before this change: BL-7383. The final response, reset or close behind it is not held back.
 - The Linux tests found a second fault, fixed here: a read that failed just as its last waiter gave up lost its failure, and the next read waited for ever.
-- HTTP/3 was read, not measured, and has the same fault: BL-7379.
+- HTTP/3 was read, not measured, and has the same fault: BL-7382.
 - Checks: Http tests, 3536 passed on Windows and 3554 on Linux, there six times over; Console 4023 and Libcurl 1619 on Windows; Conformance 4713 on Windows. Curl.Original.Protocol.Http.UnitLibrary has 100% line and branch coverage and no failing member.
 - Upstream case 594 failed once in the Conformance run under a test limit of 15 s that this session had set itself, while the computer was at full load; it is a case judged by real time (BL-7368). Without that limit the whole run passed.
 
