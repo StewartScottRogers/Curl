@@ -1,0 +1,47 @@
+---
+id: BL-7363
+title: Deliver a 2xx response that arrives while an HTTP/1.1 upload is held up
+priority: Normal
+assignee: Claude
+pipeline: direct
+depends-on: []
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs]
+requirement: none
+created: 2026-12-24
+completed:
+---
+# BL-7363 — Deliver a 2xx response that arrives while an HTTP/1.1 upload is held up
+
+## Goal
+
+An HTTP/1.1 upload that the server holds up while it sends a 2xx response, or something that is no response, ends as curl 8.24.0's does.
+
+## Context
+
+Left over from BL-7361, which ends such an upload at a status of 300 or above, a TLS failure or the connection's end. Measured by session lane 3 on 2026-12-24 with curl 8.24.0 on Linux (`i81b4u/byo-curl:8.24.0-2026121601`) and Windows against a server
+on the same computer that reads the head, stops reading and answers a second later: `curl -sS -m 10 --http1.1 -H Expect: -T <64 MB file> http://127.0.0.1:<port>/`. Curl's column was measured on Linux before BL-7361, which does not change these rows by design.
+
+| The server sends | curl 8.24.0 | Curl |
+| --- | --- | --- |
+| a whole 200 with `Connection: close` | exit 0 with its body in 1 s | exit 28 when `-m` ends it, no body |
+| a 200 without a length, then a close | exit 0 with its body in 1 s | exit 28, no body |
+| a whole 200 that keeps the connection open, and never reads on | exit 28 at `-m`, its body written | exit 28, no body |
+| the same, and reads on later | exit 0, the whole body sent | the same |
+| a line that is no status line | exit 1, `Received HTTP/0.9 when not allowed`, in 1 s | exit 28 |
+| a reset, with nothing sent | exit 52 on Linux, 56 `Recv failure: Connection was reset` on Windows | exit 55 `Send failure: ...` (Linux; ADR-0040) |
+
+curl reads the response while it writes the body. Curl reads the response's body only once the request body is sent, so a server that sends back what it receives and stops reading while its own writes are held up
+would, read in the code and not measured, leave both waiting. A line that is no status line can still be a response under `--http0.9` or libcurl's `CURLOPT_HTTP200ALIASES`.
+
+## Acceptance criteria
+
+- [ ] Curl gives curl 8.24.0's exit code and writes the same body in each row above, on Windows and on Linux.
+- [ ] A server that echoes a 64 MB upload as it reads it is measured with both, and Curl ends as curl does.
+- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-24: Created.
