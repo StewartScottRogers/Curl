@@ -94,11 +94,45 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_HeldUpAndTheReadMeetsASocketError_LeavesTheWriteToReportIt()
+    [DataRow(false, false, DisplayName = "The read fails first, off Windows")]
+    [DataRow(true, false, DisplayName = "The write fails first, off Windows")]
+    [DataRow(false, true, DisplayName = "The read fails first, on Windows")]
+    [DataRow(true, true, DisplayName = "The write fails first, on Windows")]
+    public async Task WriteAsync_HeldUpAndReset_StopsTheUploadAndTheResponseReadTellsOfIt(bool writeFailsFirst, bool isWindows)
+    {
+        // Measured with curl 8.24.0: exit 52 off Windows, as at the connection's end, and exit 56 on Windows (BL-7363).
+        IOException reset = Reset();
+        HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset };
+        (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner, isWindows: isWindows);
+        Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
+
+        if (writeFailsFirst)
+        {
+            inner.FailWrites(Reset());
+        }
+
+        inner.DeliverResponse();
+        await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+        Diagnostics.Assert("cut short", true, writer.CutShort);
+        Assert.IsTrue(writer.CutShort);
+        if (isWindows)
+        {
+            Assert.AreSame(reset, await Assert.ThrowsExactlyAsync<IOException>(async () => await watch.ReadAsync(new byte[1], CancellationToken.None)));
+        }
+        else
+        {
+            inner.EndReads();
+            Assert.AreEqual(0, await watch.ReadAsync(new byte[1], CancellationToken.None));
+        }
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_HeldUpOverTlsAndTheReadMeetsASocketError_LeavesTheWriteToReportIt()
     {
         // A reset fails the write as well, whose exit 55 is kept (ADR-0040).
         IOException reset = Reset();
-        HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset };
+        HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset, IsSecure = true };
         (HttpRequestBodyWriter writer, _) = WriterOn(inner);
         Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
 
@@ -239,9 +273,9 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     private static HttpRequestBody BodyOf(bool isStream) =>
         isStream ? new StreamBody(new MemoryStream(Content), Content.Length, "a/b") : new BytesBody(Content, "a/b");
 
-    private static (HttpRequestBodyWriter Writer, HttpEarlyResponseConnection Watch) WriterOn(IConnection inner, bool keepsSendingOnError = false)
+    private static (HttpRequestBodyWriter Writer, HttpEarlyResponseConnection Watch) WriterOn(IConnection inner, bool keepsSendingOnError = false, bool isWindows = false)
     {
-        HttpEarlyResponseConnection watch = new(inner);
+        HttpEarlyResponseConnection watch = new(inner) { IsWindows = isWindows };
         HttpRequestBodyWriter writer = new(inner) { HeldHead = Head, SharedHeadLength = Head.Length, EarlyResponseRead = watch, KeepsSendingOnError = keepsSendingOnError };
         return (writer, watch);
     }
@@ -329,9 +363,9 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
 
         private bool headWritten;
 
-        public Exception? ReadFailure { get; init; }
+        public Exception? ReadFailure { get; set; }
 
-        public bool IsSecure => false;
+        public bool IsSecure { get; init; }
 
         public EndPoint? RemoteEndPoint => null;
 
@@ -340,6 +374,8 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
         public void FinishWrites() => held.FinishWrites();
 
         public void FailWrites(IOException failure) => writesFailed.SetException(failure);
+
+        public void EndReads() => ReadFailure = null;
 
         public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {
