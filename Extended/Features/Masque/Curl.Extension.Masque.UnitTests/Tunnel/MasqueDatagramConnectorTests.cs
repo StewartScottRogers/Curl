@@ -125,25 +125,50 @@ public sealed class MasqueDatagramConnectorTests
     }
 
     [TestMethod]
-    public async Task OpenAsync_WriteFails_FailsWithExitSevenAndTheWritesMessage()
+    public async Task OpenAsync_WriteFailsOnTheSocket_FailsWithExit55InCurlsWords()
+    {
+        var aborted = new SocketException((int)SocketError.ConnectionAborted);
+        var connection = new ScriptedProxyConnection { WriteFailure = new IOException($"Unable to write data to the transport connection: {aborted.Message}.", aborted) };
+
+        var result = await OpenAsync(connection, MasqueTunnelKind.ConnectUdp, "192.0.2.1");
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual($"Send failure: {CurlSocketErrorText.Words(aborted, OperatingSystem.IsWindows())}", result.ErrorMessage);
+        Assert.IsTrue(connection.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_WriteFailsWithoutASocketError_FailsWithExit55AndTheWritesMessage()
     {
         var connection = new ScriptedProxyConnection { WriteFailure = new IOException("broken pipe") };
 
         var result = await OpenAsync(connection, MasqueTunnelKind.ConnectUdp, "192.0.2.1");
 
-        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
         Assert.AreEqual("broken pipe", result.ErrorMessage);
-        Assert.IsTrue(connection.IsDisposed);
     }
 
     [TestMethod]
-    public async Task OpenAsync_ReadFails_FailsWithExitSeven()
+    public async Task OpenAsync_ReadFailsWithoutASocketError_FailsWithExit56AndTheReadsMessage()
     {
-        var connection = new ScriptedProxyConnection { ReadFailure = new SocketException((int)SocketError.ConnectionReset) };
+        var connection = new ScriptedProxyConnection { ReadFailure = new IOException("no more") };
 
         var result = await OpenAsync(connection, MasqueTunnelKind.ConnectUdp, "192.0.2.1");
 
-        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("no more", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_ReadFailsOnTheSocket_FailsWithExit56InCurlsWords()
+    {
+        var reset = new SocketException((int)SocketError.ConnectionReset);
+        var connection = new ScriptedProxyConnection { ReadFailure = reset };
+
+        var result = await OpenAsync(connection, MasqueTunnelKind.ConnectUdp, "192.0.2.1");
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual($"Recv failure: {CurlSocketErrorText.Words(reset, OperatingSystem.IsWindows())}", result.ErrorMessage);
     }
 
     [TestMethod]
