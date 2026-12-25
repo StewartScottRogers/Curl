@@ -30,3 +30,4 @@ Measured in BL-7127 (ADR-1778) against the official curl 8.24.0 Windows build: (
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-25: Backlog -> Doing. Criteria at claim: 273f4c3f 9382e6d3.
