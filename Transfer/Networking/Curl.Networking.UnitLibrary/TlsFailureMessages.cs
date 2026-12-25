@@ -852,9 +852,9 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string SchannelSslConnectError(Exception exception, bool offersOnlyVersionsBelowTls12)
     {
-        if (RecvFailure(exception, SchannelSocketErrorTexts) is { } recvFailure)
+        if (SocketFailure(exception, SchannelSocketErrorTexts) is { } socketFailure)
         {
-            return recvFailure;
+            return socketFailure;
         }
 
         if (exception is ServerSslv2RecordException)
@@ -999,9 +999,9 @@ internal static class TlsFailureMessages
     /// </returns>
     public static string OpenSslSslConnectError(Exception exception)
     {
-        if (RecvFailure(exception, OpenSslSocketErrorTexts) is { } recvFailure)
+        if (SocketFailure(exception, OpenSslSocketErrorTexts) is { } socketFailure)
         {
-            return recvFailure;
+            return socketFailure;
         }
 
         if (OpenSslMalformedRecordError(exception) is { } malformedRecord)
@@ -1712,9 +1712,9 @@ internal static class TlsFailureMessages
     private static X509SubjectAlternativeNameExtension? FindAlternativeNames(X509Certificate2 certificate) =>
         certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>().FirstOrDefault();
 
-    // The message of the failed read that ended the handshake: the proxy's end of the HTTP/2 tunnel it ran in (STD-523),
-    // or a socket error.
-    private static string? RecvFailure(Exception exception, FrozenDictionary<SocketError, string> socketErrorTexts)
+    // The message of the failed read or write that ended the handshake: the proxy's end of the HTTP/2 tunnel it ran in (STD-523),
+    // or a socket error, which curl names a send's when the write found it (measured with curl 8.24.0, BL-7357).
+    private static string? SocketFailure(Exception exception, FrozenDictionary<SocketError, string> socketErrorTexts)
     {
         if (FindInnerException<HttpProxyTunnelEndedException>(exception) is { } tunnelEnd)
         {
@@ -1724,7 +1724,7 @@ internal static class TlsFailureMessages
         var socketError = FindInnerException<SocketException>(exception);
         return socketError is null
             ? null
-            : $"Recv failure: {socketErrorTexts.GetValueOrDefault(socketError.SocketErrorCode, socketError.Message)}";
+            : $"{(exception is HandshakeWriteFailedException ? "Send" : "Recv")} failure: {socketErrorTexts.GetValueOrDefault(socketError.SocketErrorCode, socketError.Message)}";
     }
 
     internal static bool IsMalformedFrame(Exception exception) =>

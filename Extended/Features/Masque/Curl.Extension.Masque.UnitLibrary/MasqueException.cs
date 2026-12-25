@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Extension.Masque;
 
 /// <summary>
@@ -17,6 +19,9 @@ internal sealed class MasqueException : Exception
     {
         StatusCode = statusCode;
     }
+
+    /// <summary>Gets the exit code opening the tunnel fails with: 7, unless the connection itself failed.</summary>
+    public CurlExitCode ExitCode { get; init; } = CurlExitCode.CouldntConnect;
 
     /// <summary>
     /// Gets the status the proxy answered the upgrade with, or <see langword="null" /> when the failure is not an answer.

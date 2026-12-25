@@ -56,6 +56,22 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// </summary>
     public bool TransportEnded { get; private set; }
 
+    /// <summary>Gets a value indicating whether the connection has failed a write (<see cref="HandshakeWriteFailedException" />).</summary>
+    public bool HasWriteFailed { get; private set; }
+
+    private async ValueTask WriteConnectionAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await connection.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            HasWriteFailed = true;
+            throw;
+        }
+    }
+
     /// <summary>
     /// Gets or sets the detector every byte read is shown to, so the Schannel build can tell a
     /// TLS 1.3 session ticket arrived (BL-1089); <see langword="null" /> shows them to none.
@@ -99,7 +115,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         }
 
         _heldWrites = null;
-        await connection.WriteAsync(held.ToArray(), cancellationToken).ConfigureAwait(false);
+        await WriteConnectionAsync(held.ToArray(), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -402,7 +418,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         }
 
         await SendHeldWritesAsync(cancellationToken).ConfigureAwait(false);
-        await connection.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        await WriteConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -416,7 +432,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         {
             ReadOnlyMemory<byte> unflushed = _unflushedWrites.ToArray();
             _unflushedWrites.SetLength(0);
-            await connection.WriteAsync(unflushed, cancellationToken).ConfigureAwait(false);
+            await WriteConnectionAsync(unflushed, cancellationToken).ConfigureAwait(false);
         }
 
         await connection.FlushAsync(cancellationToken).ConfigureAwait(false);

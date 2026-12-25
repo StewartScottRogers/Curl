@@ -1,6 +1,6 @@
 # ADR-1122: The MASQUE client flow opens datagram channels through curl's connector
 
-- Status: Accepted
+- Status: Accepted, amended by ADR-1951
 - Date: 2026-10-29
 - Task: BL-4317
 - Decided by Claude under Stewart's delegation
@@ -21,8 +21,9 @@ not reference.
   upgrade request and checks the reply with `MasqueUpgrade.CheckReply`.
 - Failures map to curl's exit codes: a proxy the connector cannot reach keeps the connector's code
   and message; a refused upgrade (with its status), a proxy that closes the stream before the
-  tunnel is open, a template that does not expand, a malformed capsule and an `IOException` or
-  `SocketException` while opening are exit 7 (`CouldntConnect`), the message the cause's own. Only
+  tunnel is open, a template that does not expand and a malformed capsule are exit 7
+  (`CouldntConnect`), the message the cause's own. A connection that fails a write or a read while
+  the tunnel opens is exit 55 or 56 in curl's words (amended by ADR-1951). Only
   `OperationCanceledException` escapes, as `IDatagramConnector` requires. The connection is
   disposed on every failure after it opened.
 - A CONNECT-UDP channel sends each datagram as one `DATAGRAM` capsule with Context ID 0 (RFC 9298

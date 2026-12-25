@@ -636,7 +636,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
         return IsRunAgainByHand(failure)
             ? AskForRedial(targetHost, failure)
-            : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost, CustomTrustCertificateCount(chainPolicy));
+            : FailHandshake(events, HandshakeWriteFailedException.Of(failure, transport), verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost, CustomTrustCertificateCount(chainPolicy));
     }
 
     /// <summary>
