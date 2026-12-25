@@ -146,7 +146,7 @@ internal static class WsUpgradeResponseReader
         }
 
         byte[] droppedLine = DropHeaderNeverShownWhole(unfinishedLine, headStart, heads);
-        bool colonlessLineDropped = droppedLine.Length > 0 && !droppedLine.Contains((byte)':');
+        bool colonlessLineDropped = IsColonless(droppedLine);
         bool emptiesInformationalHead = !colonlessLineDropped && EmptiesInformationalHead(unfinishedLine, heads);
         if (unfinishedLine is [(byte)'\r'])
         {
@@ -158,18 +158,18 @@ internal static class WsUpgradeResponseReader
             throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
         }
 
-        return new WsUpgradeResponse(heads.StatusCode, heads.LastHead, [])
-        {
-            IsCutByClose = true,
-            CutOffLine = CutOffLineOf(unfinishedLine, droppedLine),
-            CutOffLineIsInvalid = unfinishedLine.IsEmpty && colonlessLineDropped,
-        };
+        return CutHead(heads, CutOffLineOf(unfinishedLine, droppedLine), unfinishedLine.IsEmpty && colonlessLineDropped);
     }
+
+    private static WsUpgradeResponse CutHead(WsReceivedReplyHeads heads, byte[] cutOffLine, bool cutOffLineIsInvalid) =>
+        new(heads.StatusCode, heads.LastHead, []) { IsCutByClose = true, CutOffLine = cutOffLine, CutOffLineIsInvalid = cutOffLineIsInvalid };
+
+    private static bool IsColonless(byte[] droppedLine) => droppedLine.Length > 0 && !droppedLine.Contains((byte)':');
 
     /// <summary>
     /// What <c>-v</c> shows besides the head (measured, BL-7139): the dropped header, whole when nothing followed it
-    /// and it has no colon, without its line ending when an unfinished line folded into it; else the unfinished line,
-    /// unless it is the lone carriage return already in the head.
+    /// and without its line ending when an unfinished line folded into it; else the unfinished line, unless it is the
+    /// lone carriage return already in the head.
     /// </summary>
     private static byte[] CutOffLineOf(ReadOnlySpan<byte> unfinishedLine, byte[] droppedLine)
     {
@@ -178,12 +178,7 @@ internal static class WsUpgradeResponseReader
             return unfinishedLine is [(byte)'\r'] ? [] : unfinishedLine.ToArray();
         }
 
-        if (!unfinishedLine.IsEmpty)
-        {
-            return droppedLine.AsSpan().TrimEnd("\r\n"u8).ToArray();
-        }
-
-        return droppedLine.Contains((byte)':') ? [] : droppedLine;
+        return unfinishedLine.IsEmpty ? droppedLine : droppedLine.AsSpan().TrimEnd("\r\n"u8).ToArray();
     }
 
     private static bool IsInformational(int statusCode) => statusCode / 100 == 1;
