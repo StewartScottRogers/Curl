@@ -376,7 +376,8 @@ public sealed class EngineCompositionDnsTraceTests
             new SystemDnsResolver(),
             new ScriptedTcpDialer(new ScriptedConnector([])),
             new PassThroughTlsProvider(),
-            TimeProvider.System,
+            // A clock that does not move, so no -m or --connect-timeout of these cases can pass on a busy computer (BL-7380).
+            new TimerManualTimeProvider(),
             HttpProxyTunnelOptions.Default);
         LineRecordingEvents events = new();
 
