@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7332 — Name the --connect-to destination in the message of a failed HTTP/3 connect
 
@@ -41,3 +41,4 @@ Done by session lane 4 in commit f4c952e243.
 
 - 2026-12-24: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: 89aa3070 36657516 c271975f.
+- 2026-12-25: Doing -> Done. CI run 51779334146 passed
