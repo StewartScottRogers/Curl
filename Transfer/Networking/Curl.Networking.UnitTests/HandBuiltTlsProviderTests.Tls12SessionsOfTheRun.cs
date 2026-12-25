@@ -179,12 +179,12 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     // Secures a connection that resumes the session of sessionSource, or of itself, as a control connection does.
-    private static async Task<(ConnectResult Result, bool IsResumed)> ConnectResumingAsync(HandBuiltTlsProvider provider, ResumingTls12TestServer server, IConnection? sessionSource)
+    private static async Task<(ConnectResult Result, bool IsResumed)> ConnectResumingAsync(HandBuiltTlsProvider provider, ResumingTls12TestServer server, IConnection? sessionSource, RecordingTransferEvents? events = null)
     {
         var (client, serverStream) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(() => server.HandshakeAsync(serverStream));
         StreamConnection plaintext = new(client, ServerEndPoint) { TlsSessionPeer = ServerPeer };
-        var result = await provider.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource ?? plaintext, CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
+        var result = await provider.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource ?? plaintext, CertificateHost, events ?? new RecordingTransferEvents(), CancellationToken.None);
         return (result, await serverTask);
     }
 
@@ -208,9 +208,15 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
-        private readonly ResumingTls12TestServer _server = new(fixture.Pki.LeafCredential);
+        private ResumingTls12TestServer _server = new(fixture.Pki.LeafCredential);
 
         internal TlsSessionCache Sessions { get; } = new(clock ?? TimeProvider.System);
+
+        // What the latest accepted connection reported.
+        internal RecordingTransferEvents LatestEvents { get; private set; } = new();
+
+        // Puts a server in its place that has the same certificate and none of its sessions.
+        internal void ForgetSessionsOfTheServer() => _server = new(fixture.Pki.LeafCredential);
 
         // Whether the server resumed, how many certificates the result names, and curl's reuse lines.
         internal async Task<(bool IsResumed, int CertificateCount, string Lines)> ConnectAsync(TlsClientOptions options, TlsSessionPeer peer)
@@ -223,6 +229,7 @@ public sealed partial class HandBuiltTlsProviderTests
             var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = peer }, CertificateHost, events, CancellationToken.None);
 
             Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+            LatestEvents = events;
             bool isResumed = await serverTask;
             await result.Connection!.DisposeAsync();
             return (isResumed, result.PeerCertificates.Count, string.Join('|', ReusedSessionLines(events)));

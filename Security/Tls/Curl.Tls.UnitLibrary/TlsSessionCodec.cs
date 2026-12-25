@@ -34,6 +34,7 @@ public static class TlsSessionCodec
     private const int TimeoutTag = 2;
     private const int PeerTag = 3;
     private const int SessionIdContextTag = 4;
+    private const int VerifyResultTag = 5;
     private const int HostNameTag = 6;
     private const int TicketLifetimeTag = 9;
     private const int TicketTag = 10;
@@ -60,6 +61,7 @@ public static class TlsSessionCodec
             WriteExplicitInteger(writer, TimeoutTag, session.TicketLifetime);
             WriteExplicitCertificate(writer, session.PeerCertificate);
             WriteExplicitOctetString(writer, SessionIdContextTag, []);
+            WriteExplicitInteger(writer, VerifyResultTag, session.VerifyResult);
             WriteExplicitOctetString(writer, HostNameTag, Ascii(session.ServerName));
             WriteExplicitInteger(writer, TicketLifetimeTag, session.TicketLifetime);
             WriteExplicitOctetString(writer, TicketTag, session.Ticket);
@@ -126,6 +128,7 @@ public static class TlsSessionCodec
             Integer(fields, MaxEarlyDataTag),
             DateTimeOffset.FromUnixTimeSeconds(Integer(fields, TimeTag)))
         {
+            VerifyResult = Integer(fields, VerifyResultTag),
             ServerName = Text(fields, HostNameTag),
             ApplicationProtocol = Text(fields, ApplicationProtocolTag),
             Group = checked((ushort)Integer(fields, GroupTag)),
