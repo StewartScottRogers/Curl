@@ -1,5 +1,5 @@
 ---
-id: BL-7386
+id: BL-7389
 title: Word a reset under -k as curl does on Windows when the server asked for no client certificate
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7386 — Word a reset under -k as curl does on Windows when the server asked for no client certificate
+# BL-7389 — Word a reset under -k as curl does on Windows when the server asked for no client certificate
 
 ## Goal
 
