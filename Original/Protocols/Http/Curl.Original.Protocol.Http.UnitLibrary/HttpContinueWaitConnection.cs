@@ -95,6 +95,8 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
 
     private bool sendsHeldBody;
 
+    private HttpEarlyResponseConnection? afterWait;
+
     private readonly byte[] received = new byte[HttpLineReader.MaximumLineLength];
 
     private int receivedLength;
@@ -334,6 +336,11 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
+        if (afterWait is not null && !servesBufferedBytesOnly)
+        {
+            return await afterWait.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+
         if (statusLineRead is not null && !servesBufferedBytesOnly)
         {
             await statusLineRead.ConfigureAwait(false);
@@ -348,6 +355,28 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
         received.AsSpan(replayed, length).CopyTo(buffer.Span);
         replayed += length;
         return length;
+    }
+
+    /// <summary>
+    /// Has <paramref name="connectionAfterWait" /> read the response from here on, now that the wait is over and the body is
+    /// about to be sent, and gives it what the wait has read or is reading. It goes on looking for the final status, which a
+    /// <c>100 Continue</c> leaves still to come (BL-7363).
+    /// </summary>
+    /// <param name="connectionAfterWait">The connection that reads the response while the body is sent.</param>
+    internal void ReadOnThrough(HttpEarlyResponseConnection connectionAfterWait)
+    {
+        connectionAfterWait.ReadOnAfter(ReadsOfWaitAsync);
+        afterWait = connectionAfterWait;
+    }
+
+    /// <summary>
+    /// Gives the bytes the wait read and has not replayed, once its last read has ended. Interim heads are replayed whole
+    /// before the body is sent, so what is left begins with a status line.
+    /// </summary>
+    private async Task<ReadOnlyMemory<byte>> ReadsOfWaitAsync()
+    {
+        await statusLineRead!.ConfigureAwait(false);
+        return received.AsMemory(replayed, receivedLength - replayed);
     }
 
     /// <summary>Reads the connection, sending a held body when its wait runs out first.</summary>
