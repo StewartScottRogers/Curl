@@ -32,6 +32,7 @@ Measured by session lane 3 on 2026-12-24 beside BL-7263 on Linux: without `--cac
 - `SslStreamTlsProvider.NamedCaBundle`: the first of `ServerCertificateVerification.ConfigureCaBundleCandidates` that exists, the first of all when none does (decided; in `Internals.md` and ADR-0085, amended). All three trust reporters (SslStream, hand-built, QUIC) use it.
 - Windows: Networking 7613 passed, Conformance 4716, Console 4024, 0 failed; gate Networking 100/100, 3325 members, 0 failing. `dotnet format` on the library reports 4 whitespace/final-newline errors in files not changed here; the tests project is clean.
 - Linux (`mcr.microsoft.com/dotnet/sdk:10.0`): Networking 7571 passed, 5 failed, 76 skipped. The same 5 fail with this change left out (punycode/IDN host tests), so they are not from it.
+- Commit db8dee3f8e. BL-7386 files the five container failures. After the push: Conformance 4716 and Console 4024 passed, 0 failed.
 
 ## Log
 
