@@ -883,8 +883,8 @@ internal sealed class HttpResponseHeadReader
     {
         byte[] unfinishedLine = lines.TakeRemaining();
         lastHeaderShownWhole = true;
-        ReleaseHeldHeader();
         builder.EndHeadAtClose([]);
+        ReleaseHeldHeader();
         cutOffLines.Add(unfinishedLine.Length == 0 ? bytes : bytes.AsSpan().TrimEnd("\r\n"u8).ToArray());
         cutOffInfoLine = unfinishedLine.Length == 0 ? HttpTransferMessages.InvalidResponseHeader : null;
     }
