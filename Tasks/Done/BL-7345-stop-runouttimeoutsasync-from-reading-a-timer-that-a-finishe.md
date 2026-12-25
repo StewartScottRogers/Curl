@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/DnsServerResolverTests.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7345 — Stop RunOutTimeoutsAsync from reading a timer that a finished DNS query removed
 
@@ -42,3 +42,4 @@ removes their timers before the line reads the next one. The clock is a test one
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 5491a3fe df1f9eac.
+- 2026-12-24: Doing -> Done. CI run 51688091782 passed
