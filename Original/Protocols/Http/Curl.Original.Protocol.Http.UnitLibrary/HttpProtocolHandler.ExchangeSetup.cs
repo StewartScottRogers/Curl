@@ -8,12 +8,12 @@ public sealed partial class HttpProtocolHandler
 {
     /// <summary>
     /// Gives the connection an exchange reads its response from: one that waits for <c>100 Continue</c>
-    /// when the request expects it; over HTTP/1.x with a stream body, one that can read the status line
-    /// while a read of the body stays pending (<see cref="HttpEarlyResponseConnection" />, BL-2729); and
+    /// when the request expects it; over HTTP/1.x with a body, one that can read the status line
+    /// while a read or a write of the body stays pending (<see cref="HttpEarlyResponseConnection" />, BL-2729, BL-7361); and
     /// else <paramref name="timedConnection" /> itself.
     /// </summary>
     private IConnection ResponseConnectionOf(HttpRequestPlan plan, IHttpStreamConnection? requestStream, IConnection timedConnection) =>
-        (plan.Framing.AwaitsContinue, plan.Framing.Body is StreamBody && requestStream is null) switch
+        (plan.Framing.AwaitsContinue, plan.Framing.Body is not null && requestStream is null) switch
         {
             (true, _) => new HttpContinueWaitConnection(timedConnection) { ContinueWait = plan.Options.ContinueWait, WaitBegins = ContinueWaitBegins, WaitEnds = ContinueWaitEnds, IsMultiplexedStream = requestStream is not null, Http2Stream = requestStream as Http2StreamConnection, Http3Stream = requestStream as Http3StreamConnection },
             (false, true) => new HttpEarlyResponseConnection(timedConnection),
