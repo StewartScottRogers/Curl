@@ -274,8 +274,10 @@ public sealed class ClientCertificateChainTests
 
     private static byte[] Pkcs12Bytes()
     {
+        // The intermediate goes in without its key: of a file with two keys curl takes the first (ADR-1933).
         using var withKey = s_client.CopyWithPrivateKey(s_clientKey);
-        return new X509Certificate2Collection { withKey, s_intermediate }.Export(X509ContentType.Pkcs12, Passphrase)!;
+        using var intermediate = X509CertificateLoader.LoadCertificate(s_intermediate.RawData);
+        return new X509Certificate2Collection { withKey, intermediate }.Export(X509ContentType.Pkcs12, Passphrase)!;
     }
 
     private static string Pem(params X509Certificate2[] certificates) => new X509Certificate2Collection(certificates).ExportCertificatePems();

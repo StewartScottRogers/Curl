@@ -41,16 +41,40 @@ internal static class EncryptedPrivateKeyInfoDecryption
         ["1.2.840.113549.2.11"] = HashAlgorithmName.SHA512,
     };
 
-    // Each CBC cipher's key length in bytes and its BCL implementation.
     /// <summary>Decrypts an <c>EncryptedPrivateKeyInfo</c> with the <c>--pass</c> passphrase.</summary>
     /// <param name="encryptedPrivateKeyInfo">The DER (or BER) of the <c>EncryptedPrivateKeyInfo</c>.</param>
-    /// <param name="passphrase">The passphrase, whose UTF-8 bytes are PBKDF2's password and whose UTF-16 ones PKCS#12's.</param>
+    /// <param name="passphrase">
+    /// The passphrase, whose UTF-8 bytes are PBKDF2's password and whose UTF-16 ones PKCS#12's. PKCS#12's schemes take an empty one
+    /// for a terminating null character or, in the files of some tools, for nothing, so both are tried.
+    /// </param>
     /// <param name="withLegacySchemes">Whether to take the legacy schemes and ciphers too, as LibreSSL does.</param>
     /// <returns>The <c>PrivateKeyInfo</c> it holds.</returns>
     /// <exception cref="CryptographicException">
     /// The structure is malformed, its scheme is not one of the above, or the passphrase is wrong.
     /// </exception>
     public static byte[] Decrypt(byte[] encryptedPrivateKeyInfo, string passphrase, bool withLegacySchemes = false)
+    {
+        return passphrase.Length == 0 && DecryptedToSequenceOrNothing(encryptedPrivateKeyInfo, passphrase, withLegacySchemes) is { } content
+            ? content
+            : DecryptWith(encryptedPrivateKeyInfo, passphrase.Length == 0 ? null : passphrase, withLegacySchemes);
+    }
+
+    // A key and a safe are each a SEQUENCE, which tells the right password from one whose padding is right by chance.
+    private static byte[]? DecryptedToSequenceOrNothing(byte[] encryptedPrivateKeyInfo, string passphrase, bool withLegacySchemes)
+    {
+        try
+        {
+            var content = DecryptWith(encryptedPrivateKeyInfo, passphrase, withLegacySchemes);
+            new AsnReader(content, AsnEncodingRules.BER).ReadSequence();
+            return content;
+        }
+        catch (Exception exception) when (exception is AsnContentException or CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    private static byte[] DecryptWith(byte[] encryptedPrivateKeyInfo, string? passphrase, bool withLegacySchemes)
     {
         try
         {
@@ -63,7 +87,7 @@ internal static class EncryptedPrivateKeyInfoDecryption
     }
 
     // EncryptedPrivateKeyInfo ::= SEQUENCE { encryptionAlgorithm AlgorithmIdentifier, encryptedData OCTET STRING }.
-    private static byte[] DecryptInfo(byte[] encryptedPrivateKeyInfo, string passphrase, bool withLegacySchemes)
+    private static byte[] DecryptInfo(byte[] encryptedPrivateKeyInfo, string? passphrase, bool withLegacySchemes)
     {
         var reader = new AsnReader(encryptedPrivateKeyInfo, AsnEncodingRules.BER);
         var info = reader.ReadSequence();
@@ -74,13 +98,13 @@ internal static class EncryptedPrivateKeyInfoDecryption
         algorithm.ThrowIfNotEmpty();
         var encryptedData = info.ReadOctetString();
         info.ThrowIfNotEmpty();
-        return scheme == Pbes2Oid ? DecryptPbes2(parameters, encryptedData, Encoding.UTF8.GetBytes(passphrase), withLegacySchemes)
+        return scheme == Pbes2Oid ? DecryptPbes2(parameters, encryptedData, Encoding.UTF8.GetBytes(passphrase ?? string.Empty), withLegacySchemes)
             : withLegacySchemes && LegacyPasswordEncryption.IsKnown(scheme) ? DecryptLegacy(scheme, parameters, encryptedData, passphrase)
             : DecryptPkcs12TripleDes(parameters, encryptedData, passphrase, Pkcs12TripleDesKeyLengths[scheme]);
     }
 
     // PBEParameter, which PBES1 and PKCS#12's schemes share: SEQUENCE { salt OCTET STRING, iterationCount INTEGER }.
-    private static byte[] DecryptLegacy(string scheme, AsnReader parameters, byte[] encryptedData, string passphrase)
+    private static byte[] DecryptLegacy(string scheme, AsnReader parameters, byte[] encryptedData, string? passphrase)
     {
         var salt = parameters.ReadOctetString();
         var iterations = ReadIterationCount(parameters);
@@ -89,7 +113,7 @@ internal static class EncryptedPrivateKeyInfoDecryption
     }
 
     // pkcs-12PbeParams ::= SEQUENCE { salt OCTET STRING, iterations INTEGER }.
-    private static byte[] DecryptPkcs12TripleDes(AsnReader parameters, byte[] encryptedData, string passphrase, int keyLength)
+    private static byte[] DecryptPkcs12TripleDes(AsnReader parameters, byte[] encryptedData, string? passphrase, int keyLength)
     {
         var salt = parameters.ReadOctetString();
         var iterations = ReadIterationCount(parameters);

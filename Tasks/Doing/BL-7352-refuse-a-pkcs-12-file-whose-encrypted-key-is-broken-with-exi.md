@@ -32,11 +32,23 @@ The crash is in Windows' own `PFXImportCertStore`, which `X509CertificateLoader`
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin exit 58 for each row, for the Schannel and the OpenSSL reader.
-- [ ] The built Curl exits 58 for each row on Windows and Linux.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin exit 58 for each row, for the Schannel and the OpenSSL reader.
+- [x] The built Curl exits 58 for each row on Windows and Linux.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done by session lane 4 in the commit `fix(tls): BL-7352 ...`; decision in ADR-1933.
+
+- **Cause, traced.** `X509CertificateLoader` decrypts the keys itself and hands a key that fails, still encrypted, to Windows' `PFXImportCertStore`, which the crash's stack names. An empty or partial-block ciphertext throws `ArgumentException`, which `ClientCertificateLoader` did not catch: exit 2.
+- **Fix.** `Pkcs12Decryption` decrypts every safe and key and checks that each key is a `PrivateKeyInfo`; the base class library gets only that copy.
+- **Measured before**, with 529 files made for the purpose, the built Curl run as a child process: four files ended it on Windows (16 random bytes under AES, 8 zero bytes under triple DES, each with an RSA and an EC certificate), and eight broken ones gave exit 2, on Linux too. The 16 and 32 zero bytes of the table gave exit 58 with this run's files: whether a file crashes depends on what its bytes decrypt to.
+- **Measured after**, on Windows and Linux: every row of the table is exit 58, no file ends the process, and no file Windows took before is refused. 726 further files (random ciphertexts, without a MAC, in nested bags, altered keys and certificates) and the 308 broken files as `--proxy-cert` on both, and over HTTP/3 on Windows, end no process and give no exit 2. In three of four runs a few files timed out while the computer was busy, others each time; those of two runs, repeated alone three times, all gave exit 0. `curl.exe` of Windows (8.23.0, Schannel) ends on the same four files. curl 8.24.0 refuses each row of the table with exit 58 too, on both systems.
+- **Other ways into the import, by reading the code.** The product calls `LoadPkcs12*` only in `ClientCertificateLoader`: the decrypted copy, the MAC and certificate reads with `IgnorePrivateKeys`, and `Reimport`, which reads back what .NET has just exported from a loaded key. `--proxy-cert`, `CURLOPT_SSLCERT_BLOB` and HTTP/3 use the same loader. `--key` and PEM or DER certificates reach only `Reimport`. A `--cert` that names a Windows store entry, `--ca-native` and `--ssl-auto-client-cert` read the store and import no file.
+- **Seen to fail without the fix:** 17 of the then 39 cases of `Pkcs12BrokenKeyTests`, on Linux in a container with the old library. They were not run against the old library on Windows, since that would run the import inside a test host; the child-process runs show the crash there. The other 22 passed there. The cases with 1232 random bytes and without a key were added later and were not run against the old library.
+- **Test changed because of the fix.** `ClientCertificateChainTests` wrote the intermediate with its own key, so its file held two keys, of which curl uses the first (measured); it now writes the intermediate without one. Two tests of `Pkcs12Pbmac1Tests` tried a wrong passphrase on a random file; about one such file in 256 decrypts to bytes that are no safe and is `wrong tag` instead of `bad decrypt`. That failed once here (`expected: ...1C800064:Provider routines::bad decrypt`, `actual: ...068000A8:asn1 encoding routines::wrong tag`, in `ASafeThatThePassphraseOfTheMacDoesNotOpen_IsNotDecrypted`); the tests now pick a file whose padding tells.
+- **Also fixed, measured:** a file under PKCS#12's RC4 schemes loads on Windows, and on Linux a file with two keys uses the first one's certificate, as curl does.
+- **Kept on purpose:** files that Windows' import takes today and `curl.exe` of Windows refuses. They, and the other differences found, are follow-up tasks.
 
 ## Log
 

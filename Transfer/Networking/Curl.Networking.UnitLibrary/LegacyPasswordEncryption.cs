@@ -42,10 +42,10 @@ internal static class LegacyPasswordEncryption
     /// <param name="salt">The salt.</param>
     /// <param name="iterations">The iteration count, at least 1.</param>
     /// <param name="ciphertext">The encrypted content.</param>
-    /// <param name="passphrase">The passphrase, whose UTF-8 bytes are PBES1's password and whose UTF-16 ones PKCS#12's.</param>
+    /// <param name="passphrase">The passphrase, whose UTF-8 bytes are PBES1's password and whose UTF-16 ones PKCS#12's, or <see langword="null" /> for none.</param>
     /// <returns>The content, without its padding.</returns>
     /// <exception cref="CryptographicException">The passphrase does not decrypt the content.</exception>
-    public static byte[] Decrypt(string scheme, byte[] salt, int iterations, byte[] ciphertext, string passphrase)
+    public static byte[] Decrypt(string scheme, byte[] salt, int iterations, byte[] ciphertext, string? passphrase)
     {
         if (Pbes1Schemes.TryGetValue(scheme, out var pbes1))
         {
@@ -66,9 +66,9 @@ internal static class LegacyPasswordEncryption
     }
 
     // PBKDF1 (RFC 8018 section 5.1): the first eight bytes derived are the key and the next eight the initialization vector.
-    private static byte[] DecryptPbes1(HashAlgorithmName hash, bool isRc2, byte[] salt, int iterations, byte[] ciphertext, string passphrase)
+    private static byte[] DecryptPbes1(HashAlgorithmName hash, bool isRc2, byte[] salt, int iterations, byte[] ciphertext, string? passphrase)
     {
-        byte[] derived = [.. Encoding.UTF8.GetBytes(passphrase), .. salt];
+        byte[] derived = [.. Encoding.UTF8.GetBytes(passphrase ?? string.Empty), .. salt];
         for (var iteration = 0; iteration < iterations; iteration++)
         {
             var next = CryptographicOperations.HashData(hash, derived);
@@ -87,7 +87,7 @@ internal static class LegacyPasswordEncryption
         }
     }
 
-    private static byte[] DecryptPkcs12Rc2(byte[] key, byte[] salt, int iterations, byte[] ciphertext, string passphrase)
+    private static byte[] DecryptPkcs12Rc2(byte[] key, byte[] salt, int iterations, byte[] ciphertext, string? passphrase)
     {
         var initializationVector = new byte[BlockLength];
         Pkcs12KeyDerivation.DeriveWithSha1(passphrase, salt, iterations, Pkcs12KeyDerivation.InitializationVector, initializationVector);

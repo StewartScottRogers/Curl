@@ -48,6 +48,17 @@ public sealed class Pkcs12KeyDerivationTests
         CollectionAssert.AreEqual(SHA1.HashData([.. Enumerable.Repeat((byte)1, 64), .. new byte[64]]), derived);
     }
 
+    // The same without the password's block, since there is not even a terminating null.
+    [TestMethod]
+    public void DeriveWithSha1_WithNoSaltAndNoPassword_HashesTheDiversifierAlone()
+    {
+        byte[] derived = new byte[20];
+
+        Pkcs12KeyDerivation.DeriveWithSha1(null, [], 1, Pkcs12KeyDerivation.EncryptionKey, derived);
+
+        CollectionAssert.AreEqual(SHA1.HashData([.. Enumerable.Repeat((byte)1, 64)]), derived);
+    }
+
     [TestMethod]
     public void DeriveWithSha1_WithNoIteration_IsRefused() =>
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(
