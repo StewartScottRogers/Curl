@@ -18,6 +18,8 @@ namespace Curl.Core;
 /// <see cref="Token" />. The timer starts when the watchdog is created. A mail or POP3 handler
 /// pauses the measuring while it waits for the server's command replies and resumes it for the data
 /// (<see cref="PauseForControlPhase" />, <see cref="ResumeForDataPhase" />), as curl checks the speed only in its data state (STD-485).
+/// A watchdog paused before the handler reports the transfer started begins measuring at that report, so the connect,
+/// SOCKS, <c>CONNECT</c> and TLS handshakes before it are never checked (BL-7220).
 /// </summary>
 public sealed class LowSpeedWatchdog : IDisposable
 {
@@ -176,7 +178,7 @@ public sealed class LowSpeedWatchdog : IDisposable
 
     /// <summary>
     /// Starts measuring the speed again after <see cref="PauseForControlPhase" />, from now: the samples
-    /// of before the pause are dropped and a slow spell starts, as it does when the watchdog is created.
+    /// of before the pause are dropped, a slow spell starts and the checks are a second apart from now, as when the watchdog is created.
     /// Does nothing when the speed is being measured already.
     /// </summary>
     public void ResumeForDataPhase()
@@ -193,6 +195,7 @@ public sealed class LowSpeedWatchdog : IDisposable
             samples.Clear();
             samples.Enqueue(new(now, Interlocked.Read(ref bytesDownloaded), Interlocked.Read(ref bytesUploaded)));
             slowSince = now;
+            timer.Change(CheckInterval, CheckInterval);
         }
     }
 
@@ -324,7 +327,11 @@ public sealed class LowSpeedWatchdog : IDisposable
     /// <summary>Passes every report through and keeps the latest upload count.</summary>
     private sealed class UploadWatchingProgress(ITransferProgress inner, LowSpeedWatchdog watchdog) : ITransferProgress
     {
-        public void ReportTransferStarted() => inner.ReportTransferStarted();
+        public void ReportTransferStarted()
+        {
+            watchdog.ResumeForDataPhase();
+            inner.ReportTransferStarted();
+        }
 
         public void ReportRequestRetried() => inner.ReportRequestRetried();
 
