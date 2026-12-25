@@ -8,11 +8,10 @@ Read `Tasks/Doing` and each task's Notes beside it.
 1. **v0.4.0-preview.32 is published without macOS** (Stewart, 2026-12-25: skip macOS and complete), at `f010a8253c`, by run 51785571166 of the
    one-off branch `factory/publish-preview-32`, which must never be merged. 12 of the 16 packages are on nuget.org; Surly and Surl were told.
    The tag's own run, 51757564253, may still add the four macOS packages if GitHub finds runners; nothing waits for it.
-2. **CI on `work/dark-factory`**: runs 51778643531 (`6d38c5123b`) and 51779334146 (`f4c952e243`) were waiting. The second covers BL-7357 and BL-7332.
-   Close what a passed run covers. BL-7357 has one open box: read why first.
+2. **CI on `work/dark-factory`** passed for `f4c952e243` (run 51779334146), which covers BL-7357 and BL-7332. BL-7332 is closed.
+   BL-7357 has one open box: read why first, then close it.
 3. **BL-7350** passed CI (run 51769889836). Its first criterion is open: measure curl 8.24.0 in the containers `i81b4u/byo-curl:8.24.0-2026121601`
    and `curlimages/curl:8.24.0`, with and without a UTF-8 locale, then close it.
-4. Merge `master` into `work/dark-factory` (it brings only the merge commit of pull request 522).
 
 ## Unfinished work, on `lane-work/lane-<n>`
 The head of `Save-LaneWork.ps1` says how to take a branch up. Leave its `handoff/` folder out of `work/dark-factory`.
