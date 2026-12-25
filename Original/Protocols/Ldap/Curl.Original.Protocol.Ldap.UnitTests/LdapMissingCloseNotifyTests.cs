@@ -56,7 +56,7 @@ public sealed class LdapMissingCloseNotifyTests
         var events = new RecordingTransferEvents();
         var output = new MemoryStream();
         var connection = new ResettingConnection(int.MaxValue, [.. replies.Select(Hex.Bytes)]) { ReadFailure = new MissingCloseNotifyException(MissingCloseNotify) };
-        var handler = new LdapProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection)), dialect);
+        var handler = new LdapProtocolHandler(new StoppingConnector(connection, 1), dialect);
 
         TransferResult result = await handler.ExecuteAsync(new TransferContext
         {

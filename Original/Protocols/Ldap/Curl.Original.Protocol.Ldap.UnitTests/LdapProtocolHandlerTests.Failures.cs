@@ -80,7 +80,7 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(LdapDialect.WinLdap, CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout")]
+    [DataRow(LdapDialect.WinLdap, CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable")]
     [DataRow(LdapDialect.OpenLdap, CurlExitCode.CouldntConnect, "LDAP local: connecting ldap_result Can't contact LDAP server")]
     public async Task ExecuteAsync_ConnectionResetInsteadOfTheBindResponse_FailsAsAServerThatClosed(LdapDialect dialect, CurlExitCode exitCode, string message)
     {
@@ -102,7 +102,7 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(LdapDialect.WinLdap, CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout")]
+    [DataRow(LdapDialect.WinLdap, CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable")]
     [DataRow(LdapDialect.OpenLdap, CurlExitCode.CouldntConnect, "LDAP local: connecting ldap_result Can't contact LDAP server")]
     public async Task ExecuteAsync_BindRequestSentIntoAReset_FailsAsAServerThatClosed(LdapDialect dialect, CurlExitCode exitCode, string message)
     {
@@ -176,7 +176,7 @@ public sealed partial class LdapProtocolHandlerTests
 
     private async Task<TransferResult> RunSearchAsync(LdapDialect dialect, IConnection connection, Stream output)
     {
-        var handler = new LdapProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection)), dialect);
+        var handler = new LdapProtocolHandler(new StoppingConnector(connection, 2), dialect);
         var context = new TransferContext
         {
             Url = CurlUrl.Parse("ldap://127.0.0.1:38901/x"),

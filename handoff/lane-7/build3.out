@@ -1,0 +1,19 @@
+heavy: slot 1 of 3 after waiting 0 s
+ok Transfer/Networking/Curl.Networking.UnitTests
+ok Transfer/Engine/Curl.Engine.UnitTests
+ok Hosts/Curl/Curl.Console.UnitTests
+ok Hosts/Api/Curl.Api.UnitTests
+ok Extended/Abstractions/Curl.Extension.Abstractions.UnitTests
+ok Extended/Features/Dane/Curl.Extension.Dane.UnitTests
+ok Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitTests
+ok Extended/Features/SshJump/Curl.Extension.SshJump.UnitTests
+ok Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitTests
+ok Extended/Features/NamedPipe/Curl.Extension.NamedPipe.UnitTests
+ok Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitTests
+ok Extended/Features/QuicMigration/Curl.Extension.QuicMigration.UnitTests
+ok Extended/Features/VirtualMachineSocket/Curl.Extension.VirtualMachineSocket.UnitTests
+ok Extended/Composition/Curl.Extension.Composition.UnitTests
+ok Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests
+ok Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests
+ok Conformance/Extended/Curl.Conformance.Extended.UnitTests
+ok Conformance/Harness/Curl.Conformance.UnitTests

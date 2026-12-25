@@ -412,9 +412,68 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         {
             TransferResult? bindFailure = await StartTlsAndBindAsync(exchange, connection, context).ConfigureAwait(false);
             TransferResult result = bindFailure ?? await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
+            if (bindFailure is null && ReconnectsForTheSearch(context, exchange))
+            {
+                result = await SearchOnNewConnectionAsync(context, search, result).ConfigureAwait(false);
+            }
+
             return new LdapSearchOutcome(
                 WithPeerCertificates(result, exchange.PeerCertificates),
                 dialect == LdapDialect.OpenLdap ? exchange.MissingCloseNotifyText : null);
+        }
+    }
+
+    /// <summary>
+    /// Whether WinLDAP opens a new connection for the search: after a simple bind (<c>-u</c>), when the server closed the
+    /// one it searched on (measured, BL-7359).
+    /// </summary>
+    private bool ReconnectsForTheSearch(ITransferContext context, LdapExchange exchange) =>
+        dialect == LdapDialect.WinLdap && exchange.ServerClosed && ChooseBindKind(context) == LdapBindKind.Simple;
+
+    /// <summary>Opens another connection of WinLDAP's own to the URL's server.</summary>
+    private ValueTask<ConnectResult> ConnectAgainAsync(ITransferContext context, CancellationToken cancellationToken) =>
+        connector.ConnectAsync(WinLdapTargetOf(TargetOf(context)), cancellationToken);
+
+    /// <summary>Whether another connection to the URL's server opens; it is closed again at once.</summary>
+    private async ValueTask<bool> CanConnectAgainAsync(ITransferContext context, CancellationToken cancellationToken)
+    {
+        ConnectResult again = await ConnectAgainAsync(context, cancellationToken).ConfigureAwait(false);
+        if (again.Connection is not { } connection)
+        {
+            return false;
+        }
+
+        await connection.DisposeAsync().ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// What WinLDAP does when the server closed the connection under a search: it connects again, binds with the same
+    /// credentials and searches again. <paramref name="lost" /> (<c>Server Down</c>) stands when no connection opens; a
+    /// rebind that is not a success, or a second search the server closes on, is <c>Unavailable</c> (measured, BL-7359).
+    /// </summary>
+    private async ValueTask<TransferResult> SearchOnNewConnectionAsync(ITransferContext context, LdapSearchParameters search, TransferResult lost)
+    {
+        ConnectResult again = await ConnectAgainAsync(context, context.CancellationToken).ConfigureAwait(false);
+        if (again.Connection is not { } connection)
+        {
+            return lost;
+        }
+
+        await using (connection.ConfigureAwait(false))
+        {
+            var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog));
+            await using (exchange.ConfigureAwait(false))
+            {
+                LdapBindReply rebound = await exchange.BindAsync(LdapBind.LdapVersion3, context.Credentials!.UserName, context.Credentials.Password, context.CancellationToken).ConfigureAwait(false);
+                if (!rebound.IsSuccess)
+                {
+                    return LdapSearch.WinLdapUnavailableAfterReconnect();
+                }
+
+                TransferResult searched = await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
+                return exchange.ServerClosed ? LdapSearch.WinLdapUnavailableAfterReconnect() : searched;
+            }
         }
     }
 
@@ -477,7 +536,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     private async ValueTask<TransferResult?> BindAsync(LdapExchange exchange, ITransferContext context, LdapBindKind bindKind, int simpleBindVersion) =>
         bindKind switch
         {
-            LdapBindKind.LogonUser => await WinLdapLogonBind.BindAsync(exchange, logonTokenSource, context.Url.IdnHost, context.Url.Scheme == TlsScheme, context.CancellationToken).ConfigureAwait(false),
+            LdapBindKind.LogonUser => await WinLdapLogonBind.BindAsync(exchange, logonTokenSource, context.Url.IdnHost, context.Url.Scheme == TlsScheme, cancellation => CanConnectAgainAsync(context, cancellation), context.CancellationToken).ConfigureAwait(false),
             LdapBindKind.Simple => await BindWithCredentialsAsync(exchange, context, simpleBindVersion).ConfigureAwait(false),
             LdapBindKind.Sasl => await LdapOpenLdapSaslBind.BindAsync(exchange, SaslAuthenticator, context).ConfigureAwait(false),
             _ => await LdapAuthenticatedBind.BindAsync(bindKind, exchange, context.Credentials!, context.Url.IdnHost, context.Url.Scheme == TlsScheme, logonTokenSource, context.CancellationToken).ConfigureAwait(false),

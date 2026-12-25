@@ -1,0 +1,4 @@
+heavy: slot 3 of 3 after waiting 27 s
+Passed!  - Failed:     0, Passed:  3941, Skipped:    42, Total:  3983, Duration: 9 s - Curl.Console.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:  1148, Skipped:     2, Total:  1150, Duration: 5 s - Curl.Api.UnitTests.dll (net10.0)
+ALL OK
