@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Transfer/Core/Curl.Core.UnitLibrary/RateLimitedStream.cs, Transfer/Core/Curl.Core.UnitTests/RateLimitedStreamTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IUnsplitWriteStream.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-25
 ---
 # BL-7273 — Count an HTTP/2 download held by --limit-rate as curl 8.24.0 does at a timeout (STD-571)
 
@@ -39,3 +39,4 @@ Gates: `Measure-CodeQuality.ps1` 0 failing members for the Http and Core librari
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 052b874a 8df8d56d.
+- 2026-12-25: Doing -> Done. CI run 51760544881 passed
