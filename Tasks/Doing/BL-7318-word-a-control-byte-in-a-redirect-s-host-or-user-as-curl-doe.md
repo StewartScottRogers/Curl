@@ -22,10 +22,13 @@ Measured by BL-7203 on 2026-12-24 with curl 8.24.0 on Windows: `Location: http:/
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin the two messages and the empty `%{redirect_url}`, measured with curl 8.24.0.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin the two messages and the empty `%{redirect_url}`, measured with curl 8.24.0.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Measured with curl 8.24.0 (Windows), all with -L, exit 3 and an empty redirect_url: a control byte, DEL or space in the host gives "Bad hostname", in the user "Bad user", in the password "Bad password" (user, password, port, host are checked in that order), in the port the port reason; scheme-relative targets the same. After a 101 redirect_url is empty.
+Fix: `RedirectFollower.ControlByteReason`, and `HttpRedirectLocation` keeps a scheme-relative value with a control byte in its authority as sent and returns none for a 101. Cgr061Tests now pins the measured words. Unit tests, Console and Conformance passed; gates of Curl.Core and Curl.Original.Protocol.Http: 100/100, 0 failing members. No ADR.
 
 ## Log
 

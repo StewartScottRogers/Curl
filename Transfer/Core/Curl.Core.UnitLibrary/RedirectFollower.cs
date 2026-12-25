@@ -17,8 +17,9 @@ namespace Curl.Core;
 /// <para>
 /// A hop is followed when it succeeded with a 3xx status and a redirect URL. Before
 /// following, the limit is checked (exit 47, <c>Maximum (N) redirects followed</c>), then
-/// whether the target parses (exit 3, <c>The redirect target URL could not be parsed:
-/// Malformed input to a URL function</c> for a control byte or DEL in the authority, <c>Bad IPv6 address</c>, <c>Bad hostname</c> or the port reason), then the target's scheme: one this curl build cannot parse fails with exit 1,
+/// whether the target parses (exit 3, <c>The redirect target URL could not be parsed:</c> and why:
+/// <c>Bad user</c> or <c>Bad password</c> for a control byte or DEL in the user information, else <c>Bad IPv6 address</c>,
+/// <c>Bad hostname</c> or the port reason), then the target's scheme: one this curl build cannot parse fails with exit 1,
 /// <c>The redirect target URL could not be parsed: Unsupported URL scheme</c>, and one
 /// <see cref="RedirectPolicy.AllowedSchemes" /> (<c>--proto-redir</c>) or
 /// <see cref="RedirectPolicy.AllowedTransferSchemes" /> (<c>--proto</c>) does not allow with exit 1,
@@ -518,7 +519,7 @@ public sealed class RedirectFollower(
 
         if (AuthorityHasControlByte(target))
         {
-            return (CurlExitCode.UrlMalformat, $"The redirect target URL could not be parsed: {ProxyUrlParser.MalformedReason}", false, false);
+            return (CurlExitCode.UrlMalformat, $"The redirect target URL could not be parsed: {ControlByteReason(target)}", false, false);
         }
 
         if (targetHoldsHeaderBytes && HostHoldsInvalidUtf8(target))
@@ -706,14 +707,29 @@ public sealed class RedirectFollower(
     /// <summary>Where the authority of <paramref name="target" /> ends, or 0 when it has none.</summary>
     private static int AuthorityEnd(string target)
     {
-        int separator = target.IndexOf("://", StringComparison.Ordinal);
-        if (separator < 0)
+        int start = AuthorityStart(target);
+        if (start == 0)
         {
             return 0;
         }
 
-        ReadOnlySpan<char> rest = target.AsSpan(separator + 3);
-        return separator + 3 + IndexOrLength(rest, rest.IndexOfAny('/', '?', '#'));
+        ReadOnlySpan<char> rest = target.AsSpan(start);
+        return start + IndexOrLength(rest, rest.IndexOfAny('/', '?', '#'));
+    }
+
+    /// <summary>
+    /// Where the authority of <paramref name="target" /> starts, or 0 when it has none. A scheme-relative target
+    /// reaches the follower only when its authority holds a control byte, which the handler keeps as sent (BL-7318).
+    /// </summary>
+    private static int AuthorityStart(string target)
+    {
+        if (target.StartsWith("//", StringComparison.Ordinal))
+        {
+            return 2;
+        }
+
+        int separator = target.IndexOf("://", StringComparison.Ordinal);
+        return separator < 0 ? 0 : separator + 3;
     }
 
     /// <summary>
@@ -813,10 +829,37 @@ public sealed class RedirectFollower(
     /// refuses (exit 3). After the authority curl 8.24.0 follows them percent-encoded (STD-613), where
     /// curl 8.22.0 refused those too (CGR-061).
     /// </summary>
-    private static bool AuthorityHasControlByte(string target)
+    private static bool AuthorityHasControlByte(string target) => HasControlByte(target.AsSpan(0, AuthorityEnd(target)));
+
+    private static bool HasControlByte(ReadOnlySpan<char> text) => text.ContainsAnyInRange('\0', '\x1f') || text.Contains('\x7f');
+
+    /// <summary>
+    /// Why curl 8.24.0 refuses a <paramref name="target" /> whose authority holds a control byte or DEL (measured,
+    /// BL-7318): <c>Bad user</c> or <c>Bad password</c> when it is in the user information; the port's reason when it
+    /// follows a bracketed address; else the reason any other refused authority gets (<c>Bad hostname</c>,
+    /// <c>Bad IPv6 address</c>, the port's, <c>Bad file:// URL</c>).
+    /// </summary>
+    private static string ControlByteReason(string target)
     {
         ReadOnlySpan<char> upToPath = target.AsSpan(0, AuthorityEnd(target));
-        return upToPath.ContainsAnyInRange('\0', '\x1f') || upToPath.Contains('\x7f');
+        ReadOnlySpan<char> authority = upToPath[(upToPath.IndexOf("//", StringComparison.Ordinal) + 2)..];
+        int at = authority.LastIndexOf('@');
+        ReadOnlySpan<char> userInfo = authority[..Math.Max(at, 0)];
+        if (HasControlByte(userInfo))
+        {
+            return HasControlByte(userInfo[..IndexOrLength(userInfo, userInfo.IndexOf(':'))]) ? "Bad user" : "Bad password";
+        }
+
+        // A scheme-relative target has no scheme to read, so it is read as the http one it would resolve to.
+        string absolute = target.StartsWith("//", StringComparison.Ordinal) ? "http:" + target : target;
+        return ControlByteFollowsAddress(authority[(at + 1)..]) ? ProxyUrlParser.BadPortReason : UnparsableUrlReason(absolute);
+    }
+
+    /// <summary>Whether <paramref name="host" /> is a bracketed address free of control bytes, so that the one refused is in the port after it.</summary>
+    private static bool ControlByteFollowsAddress(ReadOnlySpan<char> host)
+    {
+        int close = host.IndexOf(']');
+        return host.StartsWith("[") && close > 0 && !HasControlByte(host[..close]);
     }
 
     private static int IndexOrLength(ReadOnlySpan<char> text, int index) => index < 0 ? text.Length : index;
