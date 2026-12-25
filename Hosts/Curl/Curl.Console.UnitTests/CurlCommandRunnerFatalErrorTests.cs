@@ -260,7 +260,8 @@ public sealed class CurlCommandRunnerFatalErrorTests
                 new MemoryStream(),
                 runsOnWindows: true,
                 writesProgressMeter: true)
-            .RunAsync(["-Z", "-m", "5", "-t", "BOGUS=1", "telnet://h.test"]);
+            // The test is about -m being set, not about its length: an hour cannot pass on a busy computer (BL-7380).
+            .RunAsync(["-Z", "-m", "3600", "-t", "BOGUS=1", "telnet://h.test"]);
 
         Assert.HasCount(1, telnet.Contexts);
         Assert.Contains("DL%", StandardErrorText, StringComparison.Ordinal);
