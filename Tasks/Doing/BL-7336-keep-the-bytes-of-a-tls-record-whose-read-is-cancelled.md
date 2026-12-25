@@ -27,9 +27,9 @@ Read in the code: `QuicConnection.ReceiveOrTimeOutAsync` cancels the pending `ch
 
 - [x] A read cancelled inside a record header, and one cancelled inside a record body, are each followed by a read that returns the whole record.
 - [x] TLS 1.2 reads, and every other channel or framing layer the QUIC loop can cancel (capsules, HTTP/2 tunnels), are checked for the same loss and fixed or shown safe in Notes.
-- [ ] The report's `--cacert` command succeeds in at least 100 runs in a row.
+- [x] The report's `--cacert` command succeeds in at least 100 runs in a row.
 - [x] A focused unit test in each changed library's own `.UnitTests` project fails before the fix and passes after it (ADR-0482).
-- [ ] The built Curl is run against a local server the way the report does, after the last code change, on Windows and Linux.
+- [x] The built Curl is run against a local server the way the report does, after the last code change, on Windows and Linux.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
@@ -43,7 +43,21 @@ Read in the code: `QuicConnection.ReceiveOrTimeOutAsync` cancels the pending `ch
   task that a cancelled caller does not cancel; the SOCKS5, plain UDP, migrating and WireGuard channels receive whole datagrams. `SslStreamConnection` relies on `SslStream` keeping a partial frame, which was not tested here.
   Three rare cases where the cancel falls while a read is answering the server are in BL-7353.
 - Criterion 6: the full check on the commit's code gave Curl.Tls and Curl.Networking 100% line and branch coverage and no failing member; Windows and Linux unit tests passed.
-- Criterion 3 is open: the alert has not come back in any run with the fix, but on a very busy computer some Windows runs ended with a timeout. A series with controls is under way.
+- Criterion 3: 120 `--cacert` runs in a row succeeded on Windows and 110 in a row on Linux, without a time limit of surl's changed and with `-m 120` in place of the report's no limit. The Windows series alternated each run with
+  the same command with `-k` and with a direct `--http3-only` GET:
+
+  | Windows, 24 December, 16:55 to 17:12 | Runs | Succeeded | Median | Slowest |
+  | --- | --- | --- | --- | --- |
+  | `--cacert` through the proxy | 120 | 120 | 2.7 s | 17.6 s |
+  | `-k` through the proxy | 120 | 120 | 2.1 s | 7.5 s |
+  | direct, no proxy | 120 | 120 | 2.0 s | 8.6 s |
+
+  The computer's mean load was 33%, with 100% at times.
+- Criterion 5: those runs used the build of 22d86334be's code; the only later change to code was in a DNS test file.
+- Earlier runs with the fix, while the computer was much busier, did not all succeed; none failed with the alert. In 280 Windows runs with `-m 20` five timed out and two ended with exit 7; in 120 with `-m 120` one ended with
+  exit 56 after a handshake of 57 s, where surl gives up after 30 s. Two of 120 on Linux ended with exit 7. The exit 7 runs fit a proxy that was not listening yet, since none came back once the script waited for it. The one
+  timeout that was timed fell at 100% load, and the direct GET right after it took 28 s. That points to the computer, but no control run timed out, so a second fault that shows only under heavy load is not ruled out.
+- A further 150 Windows runs in a row succeeded with surl started with `--head-timeout 600`, not its default, so they do not count for criterion 3.
 
 ## Log
 
