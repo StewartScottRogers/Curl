@@ -37,3 +37,4 @@ A MASQUE proxy would have to ask for a certificate, or renegotiate, during the t
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-25: Backlog -> Doing. Criteria at claim: e9b6cb8a 47f88e4b c271975f.
