@@ -6,7 +6,7 @@ namespace Curl.Networking;
 /// <summary>
 /// Finds the first private key of a PKCS#12 file (RFC 7292) as its PKCS #8 <c>PrivateKeyInfo</c>, the one key OpenSSL's
 /// <c>PKCS12_parse</c> takes, for the keys <see cref="HandBuiltPrivateKeyReader" /> reads and the BCL's PKCS#12 loader
-/// refuses (ADR-1891). It checks no MAC: the caller has already had the BCL's loader open the same file with the same passphrase.
+/// refuses (ADR-1891). It checks no MAC: the caller has already checked it.
 /// </summary>
 internal static class Pkcs12FirstPrivateKey
 {

@@ -4,30 +4,48 @@ using System.Security.Cryptography;
 namespace Curl.Networking;
 
 /// <summary>
-/// Writes a PKCS#12 file (RFC 7292) again without its encryption and MAC, for a file under a cipher the base class library's loader does
-/// not have (ADR-1915). It checks no MAC: the caller has done that. As the <c>PKCS12_parse</c> of OpenSSL and LibreSSL does, it decrypts the first private
-/// key alone, and leaves the others out.
+/// Writes a PKCS#12 file (RFC 7292) again without its encryption and MAC, so that the base class library's loader, and through it
+/// Windows' own import, gets no private key that was not decrypted and read here first: that import ends the process for some keys that
+/// do not decrypt (ADR-1933). It opens files under ciphers that loader does not have, too (ADR-1915). It checks no MAC: the caller has done that.
 /// </summary>
 internal static class Pkcs12Decryption
 {
-    /// <summary>Decrypts the safes and the first private key.</summary>
+    /// <summary>Decrypts the safes and the first private key, and leaves the other keys out, as the <c>PKCS12_parse</c> of OpenSSL and LibreSSL does.</summary>
     /// <param name="contents">The PKCS#12 file.</param>
     /// <param name="passphrase">The passphrase, empty for none.</param>
     /// <param name="withLegacySchemes">Whether to decrypt the legacy schemes too, as LibreSSL does.</param>
     /// <returns>The file with every safe plain and no MAC. It holds a private key in the clear, so the caller zeroes it.</returns>
-    /// <exception cref="AsnContentException">What was decrypted is no safe, or the file is malformed.</exception>
+    /// <exception cref="AsnContentException">What was decrypted is no safe or private key, or the file is malformed.</exception>
     /// <exception cref="CryptographicException">The passphrase does not decrypt it, or it names an encryption that is not supported.</exception>
-    public static byte[] WithoutEncryptionAndMac(byte[] contents, string passphrase, bool withLegacySchemes = false)
+    public static byte[] WithFirstKeyAlone(byte[] contents, string passphrase, bool withLegacySchemes = false) =>
+        WithoutEncryptionAndMac(contents, passphrase, withLegacySchemes, new FirstKeyAlone(passphrase, withLegacySchemes));
+
+    /// <summary>
+    /// Decrypts the safes and every private key, the legacy schemes included, and leaves out a key that does not decrypt, as Windows'
+    /// own import does where it does not end the process.
+    /// </summary>
+    /// <param name="contents">The PKCS#12 file.</param>
+    /// <param name="passphrase">The passphrase, empty for none.</param>
+    /// <returns>The file with every safe plain and no MAC. It holds private keys in the clear, so the caller zeroes it.</returns>
+    /// <exception cref="AsnContentException">What was decrypted is no safe, or the file is malformed.</exception>
+    /// <exception cref="CryptographicException">The passphrase does not decrypt a safe or any of the keys, or a safe's encryption is not supported.</exception>
+    public static byte[] WithEveryUsableKey(byte[] contents, string passphrase)
+    {
+        UsableKeys keys = new(passphrase);
+        var file = WithoutEncryptionAndMac(contents, passphrase, withLegacySchemes: true, keys);
+        return keys.HasNoneOfThoseFound ? throw new CryptographicException("None of the PKCS#12 file's private keys decrypts.") : file;
+    }
+
+    private static byte[] WithoutEncryptionAndMac(byte[] contents, string passphrase, bool withLegacySchemes, IPrivateKeyChoice keys)
     {
         var safes = Pkcs12Structure.ReadSafes(contents);
         AsnWriter writer = new(AsnEncodingRules.BER);
         using (writer.PushSequence())
         {
-            var hasFoundKey = false;
             while (safes.HasData)
             {
                 var safeContents = Pkcs12FirstPrivateKey.ReadSafeContents(safes.ReadSequence(), passphrase, withLegacySchemes);
-                WriteData(writer, WithoutKeyEncryption(safeContents, passphrase, withLegacySchemes, ref hasFoundKey));
+                WriteData(writer, WithoutKeyEncryption(safeContents, keys));
                 CryptographicOperations.ZeroMemory(safeContents);
             }
         }
@@ -47,7 +65,7 @@ internal static class Pkcs12Decryption
     }
 
     // SafeContents ::= SEQUENCE OF SafeBag, where SafeBag ::= SEQUENCE { bagId, bagValue [0] EXPLICIT, bagAttributes SET OPTIONAL }.
-    private static byte[] WithoutKeyEncryption(byte[] safeContents, string passphrase, bool withLegacySchemes, ref bool hasFoundKey)
+    private static byte[] WithoutKeyEncryption(byte[] safeContents, IPrivateKeyChoice keys)
     {
         var bags = new AsnReader(safeContents, AsnEncodingRules.BER).ReadSequence();
         AsnWriter writer = new(AsnEncodingRules.BER);
@@ -58,20 +76,13 @@ internal static class Pkcs12Decryption
                 var encodedBag = bags.ReadEncodedValue();
                 var bag = new AsnReader(encodedBag, AsnEncodingRules.BER).ReadSequence();
                 var (bagType, value) = Pkcs12Structure.ReadTypedValue(bag);
-                var isKey = bagType is Pkcs12Structure.KeyBagOid or Pkcs12Structure.ShroudedKeyBagOid;
-                if (isKey && hasFoundKey)
-                {
-                    continue;
-                }
-
-                hasFoundKey |= isKey;
-                if (bagType == Pkcs12Structure.ShroudedKeyBagOid)
-                {
-                    WriteKeyBag(writer, EncryptedPrivateKeyInfoDecryption.Decrypt(value.ReadEncodedValue().ToArray(), passphrase, withLegacySchemes), bag);
-                }
-                else
+                if (bagType is not (Pkcs12Structure.KeyBagOid or Pkcs12Structure.ShroudedKeyBagOid))
                 {
                     writer.WriteEncodedValue(encodedBag.Span);
+                }
+                else if (keys.PrivateKeyInfoOf(bagType, value.ReadEncodedValue().ToArray()) is { } privateKeyInfo)
+                {
+                    WriteKeyBag(writer, privateKeyInfo, bag);
                 }
             }
         }
@@ -81,10 +92,21 @@ internal static class Pkcs12Decryption
         return written;
     }
 
+    // The PrivateKeyInfo of a key bag. A wrong key decrypts to anything under a cipher without padding, and now and then under one with it.
+    private static byte[] ReadPrivateKeyInfo(string bagType, byte[] value, string passphrase, bool withLegacySchemes)
+    {
+        var privateKeyInfo = bagType == Pkcs12Structure.KeyBagOid ? value : EncryptedPrivateKeyInfoDecryption.Decrypt(value, passphrase, withLegacySchemes);
+
+        // PrivateKeyInfo ::= SEQUENCE { version INTEGER, privateKeyAlgorithm AlgorithmIdentifier, privateKey OCTET STRING, ... }.
+        var fields = new AsnReader(privateKeyInfo, AsnEncodingRules.BER).ReadSequence();
+        fields.ReadInteger();
+        fields.ReadSequence().ReadObjectIdentifier();
+        fields.ReadOctetString();
+        return privateKeyInfo;
+    }
+
     private static void WriteKeyBag(AsnWriter writer, byte[] privateKeyInfo, AsnReader attributes)
     {
-        // PrivateKeyInfo ::= SEQUENCE { version INTEGER, ... }, which a cipher without padding decrypts to only with the right key.
-        new AsnReader(privateKeyInfo, AsnEncodingRules.BER).ReadSequence().ReadInteger();
         using (writer.PushSequence())
         {
             writer.WriteObjectIdentifier(Pkcs12Structure.KeyBagOid);
@@ -110,6 +132,55 @@ internal static class Pkcs12Decryption
             using (writer.PushSequence(Pkcs12Structure.ExplicitValue))
             {
                 writer.WriteOctetString(octets);
+            }
+        }
+    }
+
+    /// <summary>Decides which of a file's private keys the copy holds.</summary>
+    private interface IPrivateKeyChoice
+    {
+        /// <summary>Decrypts the next key of the file.</summary>
+        /// <param name="bagType"><see cref="Pkcs12Structure.KeyBagOid" /> or <see cref="Pkcs12Structure.ShroudedKeyBagOid" />.</param>
+        /// <param name="value">What the bag holds.</param>
+        /// <returns>The <c>PrivateKeyInfo</c>, or <see langword="null" /> to leave the key out.</returns>
+        byte[]? PrivateKeyInfoOf(string bagType, byte[] value);
+    }
+
+    private sealed class FirstKeyAlone(string passphrase, bool withLegacySchemes) : IPrivateKeyChoice
+    {
+        private bool _hasFoundKey;
+
+        public byte[]? PrivateKeyInfoOf(string bagType, byte[] value)
+        {
+            if (_hasFoundKey)
+            {
+                return null;
+            }
+
+            _hasFoundKey = true;
+            return ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes);
+        }
+    }
+
+    private sealed class UsableKeys(string passphrase) : IPrivateKeyChoice
+    {
+        private int _found;
+
+        private int _unusable;
+
+        public bool HasNoneOfThoseFound => _found > 0 && _found == _unusable;
+
+        public byte[]? PrivateKeyInfoOf(string bagType, byte[] value)
+        {
+            _found++;
+            try
+            {
+                return ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes: true);
+            }
+            catch (Exception exception) when (exception is AsnContentException or CryptographicException)
+            {
+                _unusable++;
+                return null;
             }
         }
     }

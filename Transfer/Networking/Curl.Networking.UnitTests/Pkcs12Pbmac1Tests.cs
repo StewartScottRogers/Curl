@@ -262,7 +262,7 @@ public sealed class Pkcs12Pbmac1Tests
 
     [TestMethod]
     public void ASafeThatThePassphraseOfTheMacDoesNotOpen_IsNotDecrypted() =>
-        AssertFailed(NotDecrypted, WithPbmac1Of(EncryptedFile("other", PbeEncryptionAlgorithm.Aes256Cbc), "secret"), "secret");
+        AssertFailed(NotDecrypted, WithPbmac1Of(FileThatDoesNotDecryptWith("secret", "other"), "secret"), "secret");
 
     // curl opens the first and not the second, an OpenSSL defect that Curl does not copy (Known-Upstream-Curl-Defects.md).
     [TestMethod]
@@ -277,7 +277,7 @@ public sealed class Pkcs12Pbmac1Tests
     [TestMethod]
     public void WithoutAMac_AWrongPassphraseIsNotDecrypted()
     {
-        var contents = Pkcs12Structure.WithoutMac(EncryptedFile("secret", PbeEncryptionAlgorithm.Aes256Cbc));
+        var contents = Pkcs12Structure.WithoutMac(FileThatDoesNotDecryptWith("wrong", "secret"));
 
         AssertLoaded(contents, "secret");
         AssertFailed(NotDecrypted, contents, "wrong");
@@ -344,6 +344,27 @@ public sealed class Pkcs12Pbmac1Tests
         using var withKey = certificate.CopyWithPrivateKey(key);
         var hash = encryption == PbeEncryptionAlgorithm.TripleDes3KeyPkcs12 ? HashAlgorithmName.SHA1 : HashAlgorithmName.SHA256;
         return withKey.ExportPkcs12(new PbeParameters(encryption, hash, 2), passphrase);
+    }
+
+    /// <summary>Makes a file of <see cref="ClientFile" /> whose padding tells a wrong passphrase: about one in 256 decrypts to bytes that are no safe.</summary>
+    private static byte[] FileThatDoesNotDecryptWith(string wrongPassphrase, string passphrase)
+    {
+        while (true)
+        {
+            var file = ClientFile(passphrase);
+            try
+            {
+                Pkcs12Decryption.WithFirstKeyAlone(file, wrongPassphrase);
+            }
+            catch (AsnContentException)
+            {
+                continue;
+            }
+            catch (CryptographicException)
+            {
+                return file;
+            }
+        }
     }
 
     private static byte[] WithPbmac1Of(byte[] file, string passphrase) =>
