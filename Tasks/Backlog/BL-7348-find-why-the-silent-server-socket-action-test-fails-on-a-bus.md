@@ -30,7 +30,13 @@ starved computer, but that is a guess.
 
 ## Notes
 
+- Put back unfinished by session lane 2 on 2026-12-24 for a CI fix. Read from the code, not yet run: the engine keeps a
+  transfer's socket-wait deadline on `GetUtcNow` and its `--max-time` timer on `CreateTimer`, so a clock that stands still
+  until the test advances it (`ManualTimerTimeProvider`, plus `GetUtcNow` moving with its ticks) removes the timing: act
+  until the callback tells `CURL_POLL_IN`, advance 4001 ms, act once more. The failure message has not been reproduced.
+
 ## Log
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 3e7da633 2f0811fb d23d9149.
+- 2026-12-24: Doing -> Backlog. put back for an urgent CI fix (WaitForHostWithinMaxTimeAsync coverage); see Notes
