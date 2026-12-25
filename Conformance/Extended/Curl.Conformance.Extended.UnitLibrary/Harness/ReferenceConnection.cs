@@ -13,6 +13,9 @@ public sealed class ReferenceConnection
         this.exchange = exchange;
     }
 
+    /// <summary>Gets each read made of the connection so far, in order; the last is empty once curl has closed it.</summary>
+    public IReadOnlyList<byte[]> ClientSent => exchange.ClientSent;
+
     /// <summary>Reads what curl sent next.</summary>
     /// <param name="buffer">Where the bytes go.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

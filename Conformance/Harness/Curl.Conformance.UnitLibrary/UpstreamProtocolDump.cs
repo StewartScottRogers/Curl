@@ -5,7 +5,7 @@ namespace Curl.Conformance;
 /// each write numbered in the order it happened across every server of every case, so the dumps of
 /// several servers can be put back into the one file upstream's servers all append to,
 /// <c>%LOGDIR/server.input</c>: test2003's HTTP, FTP and TFTP lines interleave in the order curl
-/// sent them, and FTP's <c>QUIT</c> at exit comes after the last HTTP request.
+/// sent them.
 /// </summary>
 /// <remarks>
 /// Servers record on many threads at once when curl runs transfers in parallel, so every member

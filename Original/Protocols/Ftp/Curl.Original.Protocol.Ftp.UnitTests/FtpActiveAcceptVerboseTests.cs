@@ -82,6 +82,8 @@ public sealed class FtpActiveAcceptVerboseTests
             {
                 mutable.Events = events;
                 mutable.FtpPort = "-";
+                // The clock stands still, so the accept limit never passes however slow the computer is.
+                mutable.TimeProvider = new SteppingTimeProvider();
                 mutable.FtpAcceptTimeout = TimeSpan.FromSeconds(5);
             });
         var handler = new FtpProtocolHandler(

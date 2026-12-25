@@ -1,4 +1,4 @@
-﻿using Curl.Extended.Protocol.S3.Http;
+using Curl.Extended.Protocol.S3.Http;
 using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
@@ -41,21 +41,26 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
         }
 
         S3HttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
-        WriteCountingStream output = new(context.Output);
+        WriteCountingStream counted = new(context.Output);
         headReporter.ReportServer(endpoint.Host, endpoint.Port);
-        S3Operations operations = new(new S3Client(connector, context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
+        S3Operations operations = new(new S3Client(new SslRequiredConnector(connector, context), context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
+        return await WholeResultTransfer.RunWithinMaxFileSizeAsync(context, counted, output => TransferAndReportAsync(operations, context, key, output, counted, headReporter), failure => failure with { Report = headReporter.ReportWith(counted.BytesWritten) });
+    }
+
+    private static async ValueTask<TransferResult> TransferAndReportAsync(S3Operations operations, ITransferContext context, string key, Stream output, WriteCountingStream counted, S3HttpHeadReporter headReporter)
+    {
         try
         {
             long downloaded = await TransferAsync(operations, context, key, output);
-            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
+            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0), SourceLastWriteUnixSeconds = headReporter.LastModifiedUnixSeconds };
         }
         catch (S3TransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
         catch (S3HttpException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, counted.BytesWritten) with { Report = headReporter.ReportWith(counted.BytesWritten) };
         }
     }
 
@@ -67,6 +72,7 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
     private static CurlExitCode ExitCodeOf(S3HttpFailure failure) => failure switch
     {
         S3HttpFailure.ReceiveFailed => CurlExitCode.RecvError,
+        S3HttpFailure.SendFailed => CurlExitCode.SendError,
         S3HttpFailure.BodyShort => CurlExitCode.PartialFile,
         _ => CurlExitCode.WeirdServerReply,
     };
@@ -84,7 +90,7 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
     {
         context.Progress.ReportTransferStarted();
         return context.Upload is { } upload
-            ? UploadObjectAsync(operations, upload, key, context.Progress)
+            ? UploadObjectAsync(operations, context, upload, key)
             : context.Http?.CustomMethod == "DELETE" ? DeleteObjectAsync(operations, context, key) : ReadAsync(operations, context, key, output);
     }
 
@@ -93,10 +99,10 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
             ? operations.ListAsync(key, S3Endpoint.QueryOf(context.Url.Query), output, context.Progress)
             : operations.DownloadAsync(key, S3Endpoint.QueryOf(context.Url.Query), output, context.Progress, context.ResumeFrom, context.RangeText);
 
-    private static Task<long> UploadObjectAsync(S3Operations operations, Stream upload, string key, ITransferProgress progress) =>
+    private static Task<long> UploadObjectAsync(S3Operations operations, ITransferContext context, Stream upload, string key) =>
         IsPrefix(key)
             ? throw new S3TransferException(CurlExitCode.UrlMalformat, "An S3 upload needs an object key in the URL")
-            : operations.UploadAsync(key, upload, progress);
+            : operations.UploadAsync(key, S3Endpoint.QueryOf(context.Url.Query), upload, context.Progress);
 
     private static bool IsPrefix(string key) => key.Length == 0 || key.EndsWith('/');
 }

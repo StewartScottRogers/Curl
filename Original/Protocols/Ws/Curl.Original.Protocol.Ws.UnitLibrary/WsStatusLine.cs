@@ -10,12 +10,14 @@ namespace Curl.Original.Protocol.Ws;
 /// <remarks>
 /// Measured (BL-580): a line that does not start with <c>HTTP/</c> in any case fails with 1,
 /// <c>Received HTTP/0.9 when not allowed</c>; one that starts with it in another case
-/// (<c>http/1.1 101</c>) counts as <c>200</c>; <c>HTTP/2</c> and <c>HTTP/3</c> fail with 1,
-/// <c>Unsupported HTTP version (2.0) in response</c>; any other major version with 1,
+/// (<c>http/1.1 101</c>) counts as <c>200</c>. Measured with curl 8.24.0 (STD-540, ADR-1756): <c>HTTP/2</c> or
+/// <c>HTTP/3</c>, a blank, three digits and a blank fail with 8,
+/// <c>Version mismatch (from HTTP/1 to HTTP/2)</c>; any other line naming 2 or 3 (<c>HTTP/2 200</c>,
+/// <c>HTTP/2.0 101</c>) counts as <c>200</c>; any other major version fails with 1,
 /// <c>Unsupported HTTP version in response</c>; an HTTP/1 line that is not <c>HTTP/1.0</c> or
 /// <c>HTTP/1.1</c>, a blank and three digits with 1, <c>Unsupported HTTP/1 subversion in
-/// response</c>; and a code below 100 with 1, <c>Unsupported response code in HTTP
-/// response</c>.
+/// response</c>. A code below 100 is taken here; <see cref="WsUpgradeResponseReader" /> fails it with 1,
+/// <c>Unsupported response code in HTTP response</c>, once the whole head is read.
 /// </remarks>
 internal static class WsStatusLine
 {
@@ -26,7 +28,9 @@ internal static class WsStatusLine
 
     private const string UnsupportedHttp1Subversion = "Unsupported HTTP/1 subversion in response";
 
-    private const string UnsupportedResponseCode = "Unsupported response code in HTTP response";
+    internal const string UnsupportedResponseCode = "Unsupported response code in HTTP response";
+
+    private const int TakenAs200 = 200;
 
     private const int CodeOffset = 9;
 
@@ -45,11 +49,20 @@ internal static class WsStatusLine
 
         if (!line.StartsWith("HTTP/", StringComparison.Ordinal))
         {
-            return 200;
+            return TakenAs200;
         }
 
         return line.Length > 5 ? ParseMajorVersion(line) : throw Unsupported(UnsupportedHttpVersion);
     }
+
+    /// <summary>
+    /// Gives the HTTP version curl takes an accepted status line as: 1.1 for <c>HTTP/1.1</c>, and 1.0 for
+    /// <c>HTTP/1.0</c> and every line counted as <c>200</c> (measured with curl 8.24.0, STD-540).
+    /// </summary>
+    /// <param name="line">A status line <see cref="ParseStatusCode" /> accepted.</param>
+    /// <returns>The version <c>%{http_version}</c> reports.</returns>
+    internal static Version VersionTakenFrom(string line) =>
+        line.StartsWith("HTTP/1.1", StringComparison.Ordinal) ? System.Net.HttpVersion.Version11 : System.Net.HttpVersion.Version10;
 
     /// <summary>
     /// Determines whether the bytes received so far can still begin a status line: they match
@@ -67,9 +80,23 @@ internal static class WsStatusLine
     private static int ParseMajorVersion(string line) => line[5] switch
     {
         '1' => ParseHttp1(line),
-        '2' or '3' => throw Unsupported(string.Create(CultureInfo.InvariantCulture, $"Unsupported HTTP version ({line[5]}.0) in response")),
+        '2' or '3' => ParseHttp2OrHttp3(line),
         _ => throw Unsupported(UnsupportedHttpVersion),
     };
+
+    // curl 8.24.0 reads a whole "HTTP/2 200 " as a status line of another version, and anything less as its HTTP/1.0 200.
+    private static int ParseHttp2OrHttp3(string line)
+    {
+        bool isStatusLine = line.Length > 10
+            && IsBlank(line[6])
+            && !line.AsSpan(7, 3).ContainsAnyExceptInRange('0', '9')
+            && IsBlank(line[10]);
+        return isStatusLine
+            ? throw new WsTransferException(
+                CurlExitCode.WeirdServerReply,
+                string.Create(CultureInfo.InvariantCulture, $"Version mismatch (from HTTP/1 to HTTP/{line[5]})"))
+            : TakenAs200;
+    }
 
     private static int ParseHttp1(string line)
     {
@@ -79,7 +106,7 @@ internal static class WsStatusLine
         }
 
         int statusCode = int.Parse(line.AsSpan(CodeOffset, 3), CultureInfo.InvariantCulture);
-        return statusCode < 100 ? throw Unsupported(UnsupportedResponseCode) : statusCode;
+        return statusCode;
     }
 
     private static bool HasHttp1Shape(string line) =>

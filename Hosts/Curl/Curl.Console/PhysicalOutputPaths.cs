@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Curl.Cli;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
@@ -39,6 +40,12 @@ namespace Curl.Console;
 /// bytes (<see cref="OpenUnderRawBytes" />, BL-4042). <see langword="null" /> opens every name
 /// through the runner's <see cref="IFileSystem" />, as on Windows.
 /// </param>
+/// <param name="followLink">
+/// Gives where a symbolic link at a path finally leads, <see langword="null" /> for a path that is no link, and throws
+/// <see cref="IOException" /> for a link loop; <see cref="Exists(string)" /> then finds only what <c>stat</c> would, so
+/// <c>--skip-existing</c> downloads over a dangling link (STD-612, BL-7176). <see langword="null" />, as on Windows,
+/// follows no link.
+/// </param>
 internal sealed class PhysicalOutputPaths(
     Func<string, bool>? isRegularFile,
     CRuntimeErrorNumbers errorNumbers,
@@ -46,7 +53,8 @@ internal sealed class PhysicalOutputPaths(
     RawByteFileName.FileOperations? rawByteFiles = null,
     int? directoryPathLengthLimit = null,
     bool findsDosDevices = false,
-    Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null) : IOutputPaths
+    Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null,
+    Func<string, FileSystemInfo?>? followLink = null) : IOutputPaths
 {
     /// <summary>
     /// Initializes an instance with the running platform's regular-file test,
@@ -62,9 +70,16 @@ internal sealed class PhysicalOutputPaths(
             OffWindows(RawByteFileName.FileOperations.Native),
             null,
             OperatingSystem.IsWindows(),
-            OffWindows<Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>>(RawByteFileName.OpenUnderRawBytes))
+            OffWindows<Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>>(RawByteFileName.OpenUnderRawBytes),
+            OffWindows<Func<string, FileSystemInfo?>>(FinalLinkTarget))
     {
     }
+
+    /// <summary>Gives where the symbolic link at <paramref name="path" /> finally leads.</summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The final target, there or not, or <see langword="null" /> when the path is no link.</returns>
+    /// <exception cref="IOException">The links loop.</exception>
+    internal static FileSystemInfo? FinalLinkTarget(string path) => File.ResolveLinkTarget(path, returnFinalTarget: true);
 
     /// <inheritdoc />
     public Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? OpenUnderRawBytes => openUnderRawBytes;
@@ -141,13 +156,14 @@ internal sealed class PhysicalOutputPaths(
             return TryMakeDirectoryUnderRawBytes(makeRaw, path, out errorNumber);
         }
 
+        // mkdir finds a dangling link there, and curl takes its EEXIST as made.
         errorNumber = 0;
-        if (Exists(path))
+        if (HoldsAnEntry(path))
         {
             return true;
         }
 
-        if (ParentIsRegularFile(path))
+        if (ParentCannotHoldADirectory(path))
         {
             errorNumber = CRuntimeErrorNumbers.NotADirectory;
 
@@ -197,7 +213,44 @@ internal sealed class PhysicalOutputPaths(
     /// <inheritdoc />
     public bool Exists(string path) => rawByteFiles is { } raw && RawByteFileName.HoldsEscapedByte(path)
         ? raw.FileTypeOf(RawByteFileName.NullTerminatedBytes(path)) >= 0
-        : File.Exists(path) || Directory.Exists(path) || (findsDosDevices && IsDosDeviceName(path));
+        : HoldsAnEntry(path) && !IsDanglingLink(path);
+
+    /// <summary>
+    /// Whether a file, a directory, a symbolic link with or without a target, or under <c>findsDosDevices</c> a DOS
+    /// device, is at <paramref name="path" />.
+    /// </summary>
+    private bool HoldsAnEntry(string path) =>
+        File.Exists(path) || Directory.Exists(path) || (findsDosDevices && IsDosDevice(path));
+
+    /// <summary>Whether <paramref name="path" /> is a symbolic link <c>stat</c> fails on: its target is missing, or it loops.</summary>
+    private bool IsDanglingLink(string path)
+    {
+        if (followLink is null || !File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            return followLink(path) is { } target && !File.Exists(target.FullName) && !Directory.Exists(target.FullName);
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>Whether <paramref name="path" /> is a DOS device name, or a spelling of the null device (<see cref="WindowsNullDevice" />).</summary>
+    private static bool IsDosDevice(string path) => IsDosDeviceName(path) || NamesNullDevice(path);
+
+    private static bool NamesNullDevice(string path) => WindowsNullDevice.IsNamedBy(path, Directory.Exists);
+
+    /// <summary>Whether <paramref name="path" />'s parent is a file or the null device.</summary>
+    private bool ParentCannotHoldADirectory(string path) => ParentIsRegularFile(path) || ParentIsNullDevice(path);
+
+    /// <summary>Whether <paramref name="path" /> would be made inside the null device, where Windows' <c>mkdir</c> fails.</summary>
+    private bool ParentIsNullDevice(string path) =>
+        findsDosDevices && NamesNullDevice(Path.GetDirectoryName(path.AsSpan()).ToString());
 
     /// <inheritdoc />
     public bool IsSpecialFile(string path) => isRegularFile is { } test && File.Exists(path) && !test(path);

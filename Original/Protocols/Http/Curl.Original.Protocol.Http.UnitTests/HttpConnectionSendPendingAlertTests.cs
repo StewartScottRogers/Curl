@@ -37,6 +37,22 @@ public sealed class HttpConnectionSendPendingAlertTests
     }
 
     [TestMethod]
+    [DataRow("HTTP/2 stream 1 reset by server (error 0x8 CANCEL)", "HTTP/2 stream 1 reset by server (error 0x8 CANCEL)")]
+    [DataRow(null, "Failure when receiving data from the peer")]
+    public async Task WriteAsync_WhenTheProxyEndedTheHttp2Tunnel_FailsAsTheReceiveThatMetItWithExit56(string? curlMessage, string expected)
+    {
+        ResetRequestConnection connection = new(new HttpProxyTunnelEndedException(curlMessage), readFailure: null);
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(
+            async () => await HttpConnectionSend.WriteAsync(connection, Request, CancellationToken.None));
+
+        Assert.AreEqual(CurlExitCode.RecvError, failure.ExitCode);
+        Assert.AreEqual(expected, failure.Message);
+        CollectionAssert.AreEqual(curlMessage is null ? Array.Empty<string>() : new[] { curlMessage }, failure.InfoLines.ToArray());
+        Assert.AreEqual(0, connection.Reads);
+    }
+
+    [TestMethod]
     public async Task FlushAsync_WhenTheFlushIsResetAndAnAlertIsWaiting_FailsWithTheAlertAndExit56()
     {
         ResetRequestConnection connection = new(ResetWrite(), new MissingCloseNotifyException(CertificateRequiredAlert)) { FailFlush = true };

@@ -38,10 +38,30 @@ internal sealed class ResponseHeaderCollector
     /// <summary>The last response's trailer fields, as received.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Trailers => _trailers;
 
-    /// <summary>Takes one header line, end of line included; a <see cref="Callbacks.HeaderCallback"/>.</summary>
-    /// <param name="line">The line's bytes, read as Latin-1 so every byte is kept.</param>
-    /// <returns>The line's length: every byte is taken.</returns>
-    public long Take(ReadOnlySpan<byte> line)
+    /// <summary>
+    /// Takes header lines, end of line included; a <see cref="Callbacks.HeaderCallback"/>. curl's handler gives one line
+    /// at a time; an extension that holds a response back (<c>--dpop</c>, <c>--cache</c>) hands the whole head on in one
+    /// write (BL-7338).
+    /// </summary>
+    /// <param name="lines">The lines' bytes, read as Latin-1 so every byte is kept.</param>
+    /// <returns>The bytes' length: every byte is taken.</returns>
+    public long Take(ReadOnlySpan<byte> lines)
+    {
+        ReadOnlySpan<byte> rest = lines;
+        do
+        {
+            int end = rest.IndexOf((byte)'\n');
+            int length = end < 0 ? rest.Length : end + 1;
+            TakeLine(rest[..length]);
+            rest = rest[length..];
+        }
+        while (!rest.IsEmpty);
+
+        return lines.Length;
+    }
+
+    /// <summary>Takes one header line, its end of line included.</summary>
+    private void TakeLine(ReadOnlySpan<byte> line)
     {
         string text = Encoding.Latin1.GetString(line).TrimEnd('\r', '\n');
         if (text.StartsWith("HTTP/", StringComparison.Ordinal) || text.StartsWith("RTSP/", StringComparison.Ordinal))
@@ -56,8 +76,6 @@ internal sealed class ResponseHeaderCollector
         {
             (_headersEnded ? _trailers : _headers).Add(ParseField(text));
         }
-
-        return line.Length;
     }
 
     /// <summary>Begins a new response from its status line, discarding the headers and trailers of any earlier response (a <c>1xx</c> or a redirect hop), as only the final response is reported.</summary>

@@ -7,7 +7,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.CliTls;
 /// Replays the tester's CLI TLS cases (<c>CliTls/CliTlsCases.json</c>, ported from
 /// <c>cases_tls.py</c>) through Curl and the reference curl against the TLS loopback servers of
 /// <see cref="DifferentialTlsLoopbackServer"/> and the plain loopback server for <c>{U}</c>, and
-/// writes the <c>### DIFF</c> report (ADR-0782). Inconclusive unless
+/// writes the <c>### DIFF</c> report (ADR-0782). Fails unless
 /// <c>CURL_DIFFERENTIAL_REFERENCE</c> names the reference binary and <c>CURL_DIFFERENTIAL_PKI</c>
 /// names the tester's <c>pki</c> directory; the report goes to <c>CURL_DIFFERENTIAL_REPORT</c>
 /// when it names a file, else to a temporary directory.
@@ -36,8 +36,7 @@ public sealed class CliTlsDifferentialTests
         var pki = Environment.GetEnvironmentVariable(PkiVariable);
         if (reference is null || string.IsNullOrEmpty(pki))
         {
-            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} and {PkiVariable} must name the reference curl 8.23.0 binary and the tester's pki directory.");
-            return;
+            Assert.Fail($"{DifferentialBinaries.ReferenceVariable} and {PkiVariable} must both be set, to the reference curl 8.24.0 binary and the tester's pki directory: there is no real curl to compare Curl with without them.");
         }
 
         var cases = DifferentialCaseFileReader.ReadEmbedded("CliTls/CliTlsCases.json")
@@ -56,5 +55,7 @@ public sealed class CliTlsDifferentialTests
         await File.WriteAllTextAsync(reportPath, report, TestContext.CancellationToken);
         TestContext.WriteLine($"Report: {reportPath}");
         Assert.HasCount(cases.Count(differentialCase => differentialCase.RunsAgainstReferenceBuild), outcomes);
+        var differing = outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Case.Name).ToList();
+        Assert.IsEmpty(differing, $"Curl differs from the reference curl in {differing.Count} case(s): {string.Join(", ", differing)}. See the report for each difference.");
     }
 }

@@ -96,8 +96,9 @@ internal static partial class EngineComposition
     /// </param>
     /// <param name="ftpDataConnector">
     /// Opens FTP's passive data connections, recorded like <paramref name="connector" />'s:
-    /// <see cref="FtpDataConnectorOf" />'s in production, which does not hold them to
-    /// <c>--connect-timeout</c> (BL-797); <paramref name="connector" /> when not given.
+    /// <see cref="FtpDataConnectorOf" />'s in production, which holds them to no limit of its own:
+    /// the FTP handler applies <c>--connect-timeout</c> (ADR-1738); <paramref name="connector" /> when not given, or when <paramref name="extensionConnector" /> replaces it, so a tunnel
+    /// carries the data connections too (ADR-1815).
     /// </param>
     /// <returns>Every registered handler, each built on its first transfer (<see cref="LazyProtocolHandler" />, BL-1715).</returns>
     /// <param name="diagnosticLog">The run's diagnostic log, which the authenticators and security contexts write their choices to (BL-923); <see langword="null" /> for none.</param>
@@ -129,6 +130,8 @@ internal static partial class EngineComposition
     /// <param name="extensionTlsProvider">Puts <paramref name="tlsProvider" /> through those checks for in-place upgrades (ADR-1016); <see langword="null" /> keeps <paramref name="tlsProvider" />.</param>
     /// <param name="extensionProcessStarter">Starts the programs extension handlers run and reads the environment they find them in (ADR-1184), given to them in <see cref="ProtocolHandlerServices.ProcessStarter" />; <see langword="null" /> leaves each extension its real process starter and the process environment.</param>
     /// <param name="tlsUsesCustomCertificateAuthority">Whether the origin's TLS options name a CA file, directory or blob (<c>--cacert</c>, <c>--capath</c>), which the LDAP handler needs to tell what WinLDAP's <c>ldaps</c> connection repeats (BL-6393).</param>
+    /// <param name="extensionFtpListener">Gives the listener FTP's active mode uses over <paramref name="ftpListener" />, one that refuses beside a tunnel (ADR-1829); <see langword="null" /> keeps <paramref name="ftpListener" />.</param>
+    /// <param name="redirectedStandardError">Gives where the run's <c>--stderr</c> sends standard error, for the programs extension handlers start (<see cref="ProtocolHandlerServices.RedirectedStandardError" />); <see langword="null" /> when the host never redirects it.</param>
     internal static IReadOnlyList<IProtocolHandler> CreateProtocolHandlers(
         IConnector connector,
         IDatagramConnector datagramConnector,
@@ -168,10 +171,14 @@ internal static partial class EngineComposition
         Func<IConnector, IConnector>? extensionCertificateConnector = null,
         Func<ITlsProvider, ITlsProvider>? extensionTlsProvider = null,
         IExtensionProcessStarter? extensionProcessStarter = null,
-        bool tlsUsesCustomCertificateAuthority = false)
+        bool tlsUsesCustomCertificateAuthority = false,
+        Func<IConnectionListener, IConnectionListener>? extensionFtpListener = null,
+        Func<Stream?>? redirectedStandardError = null)
     {
         dnsResolver = ThroughExtension(dnsResolver, extensionResolver);
-        connector = ThroughExtension(ThroughExtension(connector, extensionConnector), extensionCertificateConnector);
+        IConnector hookConnector = ThroughExtension(connector, extensionConnector);
+        IConnector? curlFtpDataConnector = ReferenceEquals(hookConnector, connector) ? ftpDataConnector : null;
+        connector = ThroughExtension(hookConnector, extensionCertificateConnector);
         tlsProvider = ThroughExtension(tlsProvider, extensionTlsProvider);
         datagramConnector = ThroughExtension(datagramConnector, extensionDatagramConnector);
         Func<RtspRequestSettings?> rtspSettingsOf = rtspRequestSettings ?? (() => null);
@@ -201,13 +208,13 @@ internal static partial class EngineComposition
             new LazyProtocolHandler(["scp", "sftp"], () => new SshProtocolHandler(
                 recordingConnector,
                 new PhysicalFileSystem(),
-                SshAlgorithmPreferencesFor(OperatingSystem.IsWindows()),
+                SshAlgorithmPreferencesFor(),
                 CredentialEncoding.CommandLineText) { TracesStateMachine = tracesSsh }),
             http,
             new LazyProtocolHandler(["ftp", "ftps"], () => new RoutingFtpProtocolHandler(
                 http,
-                CreateFtpProtocolHandler(recordingConnector, new EndPointRecordingConnector(ftpDataConnector ?? connector, recorder), tlsProvider, dnsResolver, tracesFtp, ftpListener, ftpWildcardHooks, ftpStopsBeforeEntryPath))),
-            .. ExtensionHandlersOver(new ProtocolHandlerServices(recordingConnector, recordingDatagramConnector, tlsProvider, dnsResolver, extensionProcessStarter), extensionHandlers),
+                CreateFtpProtocolHandler(recordingConnector, new EndPointRecordingConnector(curlFtpDataConnector ?? connector, recorder), tlsProvider, dnsResolver, tracesFtp, ThroughExtension(ftpListener ?? new TcpConnectionListener(), extensionFtpListener), ftpWildcardHooks, ftpStopsBeforeEntryPath))),
+            .. ExtensionHandlersOver(new ProtocolHandlerServices(recordingConnector, recordingDatagramConnector, tlsProvider, dnsResolver, extensionProcessStarter, RedirectedStandardError: redirectedStandardError), extensionHandlers),
         ];
 
         return [.. handlers.Select(handler => new EndPointReportingProtocolHandler(ThroughTransferHooks(handler, extensionTransferHooks), recorder))];

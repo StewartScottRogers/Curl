@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Kafka;
 using Curl.Conformance.Extended.Kafka.Records;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Kafka.KafkaCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Kafka.Records;
@@ -11,7 +12,7 @@ namespace Curl.Conformance.Extended.UnitTests.Kafka.Records;
 public sealed class KafkaFetchTests
 {
     private static async Task<CurlRunResult> ConsumeAsync(KafkaFetchApi fetch, string query = "") =>
-        await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, new KafkaReferenceBroker(Metadata(1), fetch))], ["-sS", "-m", "10", $"kafka://localhost/{Topic}/0{query}"]);
+        await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, new KafkaReferenceBroker(Metadata(1), fetch))], ["-sS", $"kafka://localhost/{Topic}/0{query}"]);
 
     private static KafkaReferenceLog Log(params string[][] batches)
     {

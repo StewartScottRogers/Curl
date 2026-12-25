@@ -7,7 +7,7 @@
 
 ## Context
 
-`Curl.Extension.Dane.UnitLibrary/Lookup/` asks a recursive resolver for `_<port>._tcp.<host>` TLSA (RFC 6698
+`Curl.Extension.Dane.UnitLibrary/Lookup/` asks a recursive resolver for `_<port>._tcp.<host>` TLSA, or `_<port>._udp.<host>` for a UDP service (ADR-1695) (RFC 6698
 section 3) and must say whether the answer is secure, insecure, bogus or proved absent, validating it itself with
 BL-4333's codec and BL-4335's verifiers rather than trusting the resolver's AD bit. Upstream curl has no DANE, so the
 choices below follow the RFCs, not curl.

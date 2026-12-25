@@ -4,7 +4,7 @@ namespace Curl.Authentication;
 
 /// <summary>
 /// Builds the canonical URI and canonical query string of a Signature Version 4 request, and
-/// escapes the access key ID, byte for byte as curl 8.21.0's <c>http_aws_sigv4.c</c>.
+/// escapes the access key ID, byte for byte as curl 8.21.0's <c>http_aws_sigv4.c</c>, the S3 path as curl 8.24.0's.
 /// </summary>
 internal static class AwsSigV4UriEncoding
 {
@@ -16,9 +16,10 @@ internal static class AwsSigV4UriEncoding
 
     /// <summary>
     /// Builds the canonical URI from the path as the request line carries it
-    /// (<see cref="PathAsSent" />): that path for S3 (<c>s3</c>, <c>s3express</c>, <c>s3-express</c>,
-    /// <c>s3-outposts</c>), otherwise every byte but an unreserved one or <c>/</c>
-    /// percent-encoded again; <c>/</c> when empty.
+    /// (<see cref="PathAsSent" />): every byte but an unreserved one or <c>/</c> percent-encoded,
+    /// except that for S3 (<c>s3</c>, <c>s3express</c>, <c>s3-express</c>, <c>s3-outposts</c>) the
+    /// <c>%XX</c> escapes already there stay as they are (measured with curl 8.24.0, BL-7151);
+    /// <c>/</c> when empty.
     /// </summary>
     /// <param name="path">The URL's path.</param>
     /// <param name="service">The signing service.</param>
@@ -27,9 +28,10 @@ internal static class AwsSigV4UriEncoding
     internal static string CanonicalPath(string path, string service, Encoding encoding)
     {
         string sent = PathAsSent(path, encoding);
+        byte[] bytes = Encoding.ASCII.GetBytes(sent);
         string canonical = IsS3Service(service)
-            ? sent
-            : Escape(Encoding.ASCII.GetBytes(sent), keepSlash: true);
+            ? EscapePathKeepingPercentEscapes(bytes)
+            : Escape(bytes, keepSlash: true);
         return canonical.Length == 0 ? "/" : canonical;
     }
 
@@ -149,6 +151,10 @@ internal static class AwsSigV4UriEncoding
 
     private static string Escape(byte[] bytes, bool keepSlash) =>
         string.Concat(bytes.Select(value => EscapeByte(value, keepSlash)));
+
+    // The two hex digits of an escape are unreserved, so only its '%' needs keeping.
+    private static string EscapePathKeepingPercentEscapes(byte[] bytes) =>
+        string.Concat(bytes.Select((value, index) => IsPercentEscape(bytes, index) ? "%" : EscapeByte(value, keepSlash: true)));
 
     private static string EscapeByte(byte value, bool keepSlash) =>
         IsUnreserved(value) || (keepSlash && value == '/') ? ((char)value).ToString() : "%" + value.ToString("X2", System.Globalization.CultureInfo.InvariantCulture);

@@ -16,20 +16,25 @@ internal sealed partial class CurlCommandRunner
     /// and upload given, each read at the <c>--limit-rate</c> (<see cref="SendRateLimited(CommandLineOptions, Stream?)" />).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
+    /// <param name="url">
+    /// The URL transferred: a <c>file://</c> upload is handed over unlimited, as curl 8.24.0 copies
+    /// the whole <c>-T</c> file whatever the <c>--limit-rate</c> (<c>sendf: avoid truncating rate-limited file
+    /// uploads</c>, BL-6769).
+    /// </param>
     /// <param name="range">The parsed <c>-r</c> range, or <see langword="null" />.</param>
     /// <param name="resumeFrom">The <c>-C</c> offset the attempt resumes from, or <see langword="null" />.</param>
     /// <param name="formBody">The <c>-F</c> body, or <see langword="null" />.</param>
     /// <param name="upload">The <c>-T</c> source, or <see langword="null" />.</param>
     /// <param name="proxy">The proxy chosen, or <see langword="null" /> to connect directly.</param>
     /// <returns>The pieces.</returns>
-    private EngineToolTransferInputs AttemptInputsOf(CommandLineOptions options, ByteRange? range, long? resumeFrom, HttpRequestBody? formBody, Stream? upload, ProxyEndpoint? proxy)
+    private EngineToolTransferInputs AttemptInputsOf(CommandLineOptions options, CurlUrl url, ByteRange? range, long? resumeFrom, HttpRequestBody? formBody, Stream? upload, ProxyEndpoint? proxy)
     {
         RunningTransferState state = Running;
         // Only a form built as a stream can be read at the rate; a form held in memory is sent as it is.
         HttpRequestBody? sentFormBody = formBody is StreamBody streamBody
             ? streamBody with { Content = SendRateLimited(options, streamBody.Content) }
             : formBody;
-        return new(proxy, state.LookedUpCredentials, state.Ssh, state.IfNoneMatchHeaders, range, resumeFrom, sentFormBody, SendRateLimited(options, upload), state.AltSvc);
+        return new(proxy, state.LookedUpCredentials, state.Ssh, state.IfNoneMatchHeaders, range, resumeFrom, sentFormBody, url.Scheme == "file" ? upload : SendRateLimited(options, upload), state.AltSvc);
     }
 
     /// <summary>
@@ -44,7 +49,7 @@ internal sealed partial class CurlCommandRunner
     [return: NotNullIfNotNull(nameof(upload))]
     private Stream? SendRateLimited(CommandLineOptions options, Stream? upload) =>
         upload is not null && options.LimitRate is > 0 and long bytesPerSecond
-            ? new RateLimitedUploadStream(upload, bytesPerSecond, timeProvider)
+            ? RateLimitedUploadStream.Over(upload, bytesPerSecond, timeProvider)
             : upload;
 
     /// <summary>
@@ -138,9 +143,8 @@ internal sealed partial class CurlCommandRunner
                 StartTransferProgress(options, attemptResumeFrom, toStandardOutput: outputFile is null);
             }
 
-            TransferResult performed = await PerformThroughEasyAsync(easy, follower, attempt, attemptResumeFrom).ConfigureAwait(false);
-            // A blank -J name refuses the transfer whatever its attempt's result, so it is never retried (BL-5064).
-            return Running.RemoteHeaderNameWasBlank ? TransferResult.Success(0) : performed;
+            TransferResult attemptResult = await PerformThroughEasyAsync(easy, follower, attempt, attemptResumeFrom).ConfigureAwait(false);
+            return outputFile is null ? attemptResult : await outputFile.EndAttemptAsync(attemptResult).ConfigureAwait(false);
         });
 
         TransferResult result = await retrier
@@ -156,6 +160,7 @@ internal sealed partial class CurlCommandRunner
                     long? retriedResumeFrom = attemptResumeFrom;
                     long keptBytes = AttemptBytesKeptForResume(options, attemptResult, attempt.Url.Scheme, retriedResumeFrom, outputFile);
                     attemptResumeFrom = keptBytes > 0 ? retriedResumeFrom.GetValueOrDefault() + keptBytes : retriedResumeFrom;
+                    Running.ParallelProgress?.ResetForRetry(keptBytes);
                     retryLinesWritten = WriteRetryLinesAsync(options, attemptResult, warning, new RetriedAttemptOffsets(retriedResumeFrom, attemptResumeFrom), outputFile);
                 },
                 (_, warning) => Running.AbandonedRetryWarning = warning)
@@ -201,7 +206,7 @@ internal sealed partial class CurlCommandRunner
         await WriteWarningUnlessSilentAsync(options, warning).ConfigureAwait(false);
         if (outputFile is not null)
         {
-            await KeepOrThrowAwayAttemptBytesAsync(options, attempt, outputFile, keeps: offsets.Next != offsets.Retried).ConfigureAwait(false);
+            await KeepOrThrowAwayAttemptBytesAsync(options, attempt, outputFile, keeps: offsets.Next != offsets.Retried || outputFile.HoldsUnrepeatableBytes).ConfigureAwait(false);
         }
     }
 
@@ -240,7 +245,10 @@ internal sealed partial class CurlCommandRunner
     /// <param name="options">The accepted command line.</param>
     /// <param name="attempt">The retried attempt's result.</param>
     /// <param name="outputFile">The <c>-o</c> file.</param>
-    /// <param name="keeps">Whether the attempt's bytes are kept (<see cref="AttemptBytesKeptForResume" />).</param>
+    /// <param name="keeps">
+    /// Whether the attempt's bytes are kept: for a resume (<see cref="AttemptBytesKeptForResume" />), or because the
+    /// next attempt cannot fetch them again (<see cref="DeferredOutputFileStream.HoldsUnrepeatableBytes" />, ADR-1692).
+    /// </param>
     /// <returns>A task that completes when the note is written.</returns>
     private async Task KeepOrThrowAwayAttemptBytesAsync(CommandLineOptions options, TransferResult attempt, DeferredOutputFileStream outputFile, bool keeps)
     {
@@ -305,8 +313,9 @@ internal sealed partial class CurlCommandRunner
             : 0;
 
     /// <summary>
-    /// Tells whether curl 8.21.0's <c>is_outfile_auto_resumable</c> lets a retried attempt resume:
-    /// <c>-C -</c> without <c>-X</c>, and an attempt that did not fail with exit 23 or 33.
+    /// Tells whether curl 8.24.0's <c>is_outfile_auto_resumable</c> lets a retried attempt resume:
+    /// <c>-C -</c> without <c>-X</c> and without <c>--compressed</c> (bytes of an encoded body
+    /// cannot be resumed, BL-6796), and an attempt that did not fail with exit 23 or 33.
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="attempt">The retried attempt's result.</param>
@@ -314,6 +323,7 @@ internal sealed partial class CurlCommandRunner
     private static bool IsAutoResumable(CommandLineOptions options, TransferResult attempt) =>
         options.ResumeFromOutputSize
         && options.RequestMethod is null
+        && !options.Compressed
         && attempt.ExitCode != CurlExitCode.WriteError
         && attempt.ExitCode != CurlExitCode.RangeError;
 

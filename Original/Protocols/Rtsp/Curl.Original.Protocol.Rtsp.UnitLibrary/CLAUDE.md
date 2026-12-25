@@ -20,6 +20,9 @@ above: exit 22, `The requested URL returned error: <status>`, or `HTTP response 
 error` after a `407`'s authentication problem. `ConnectTarget.FailsOnHttpErrorStatus` tells
 the connector which `-v` line to write (measured against curl 8.22.0, BL-6086).
 
+A reply whose `Connection` header names `close` has its connection shut down after the transfer, so the
+next URL connects anew (STD-542).
+
 Diagnostic log (`--log-level`, ADR-0222, BL-929): `RtspTransferLog` writes under the
 `rtsp` component - the request's method and `CSeq` and the reply's status, `CSeq` and
 session ID (`info`), each reply header's name (`verbose`), a head the server closed before
@@ -52,3 +55,9 @@ Redirects (upstream test3233, BL-6279): a reply's first non-empty `Location` is 
 `CURLOPT_FOLLOWLOCATION` follows it. `RtspSessionState` remembers the origin (scheme, host and port) a session ID was
 learned from, and a request to another origin sends no `Session` header unless `SendsCredentialsToOtherOrigins`
 (`CURLOPT_UNRESTRICTED_AUTH`) is set, as `rtsp_do` in curl 8.23.0; an ID the caller set carries no origin and goes everywhere.
+
+Against curl 8.24.0 (BL-7018, ADR-1724): the tool's `OPTIONS *` sends no `Range`, but judges its reply against `-C`
+(`RtspResumeCheck`: 33 unless the reply has a `Content-Range`, a `Content-Length` equal to the offset, or is a `416`);
+`--fail-with-body` writes the body and then fails with 22; a `204` or `304` has no body; after a 1xx, bytes that cannot
+begin `RTSP/` fail with 8 as soon as they arrive; the status line is read as soon as it ends; and a failed request
+reports `%{size_request}` unless the send itself failed.

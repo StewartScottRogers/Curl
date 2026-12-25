@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Conformance.Extended.GoogleCloudStorage;
 using Curl.Conformance.Extended.GoogleCloudStorage.Signing;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.GoogleCloudStorage.Signing;
@@ -35,7 +36,7 @@ public sealed class GcsV4SigningCases
     private static GcsV4HmacReferenceAuthorizer Verifier(string region = "auto", string secret = Secret) => new(AccessId, secret, region, Clock);
 
     private static Task<CurlRunResult> RunSignedAsync(GcsReferenceServer server, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tls(443, server, Certificate)], ["-sS", "-k", "--user", AccessId + ":" + Secret, .. arguments], timeProvider: Clock);
+        UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tls(443, server, Certificate)], ["-sS", "-k", "--user", AccessId + ":" + Secret, .. arguments], clock: Clock);
 
     private static string Text(byte[] bytes) => Encoding.Latin1.GetString(bytes);
 

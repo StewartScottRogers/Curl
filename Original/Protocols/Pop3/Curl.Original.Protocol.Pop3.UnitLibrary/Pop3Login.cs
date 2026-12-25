@@ -36,7 +36,7 @@ namespace Curl.Original.Protocol.Pop3;
 /// <c>Login denied</c> with nothing more sent. No fallback follows a failed exchange.</item>
 /// <item>A continuation whose text is not base64 (empty text or text starting <c>=</c> is an
 /// empty challenge) is handed over empty to a mechanism that ignores it. A mechanism that
-/// reads it - every GSSAPI challenge, the first one a CRAM-MD5, DIGEST-MD5 or NTLM exchange
+/// reads it - every GSSAPI challenge, the first one a CRAM-MD5 or DIGEST-MD5 exchange
 /// answers - is cancelled with <c>*</c>: the response is read whatever it is, the mechanism
 /// is dropped and the authenticator chooses again. None left: <c>APOP</c> or
 /// <c>USER</c>/<c>PASS</c> as below when possible, else exit 67 <c>Authentication
@@ -77,19 +77,19 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
     private const string ExternalMechanism = "EXTERNAL";
 
     /// <summary>
-    /// The mechanisms curl 8.21.0's <c>Curl_sasl_is_blocked</c> explains when none was chosen,
+    /// The mechanisms curl 8.24.0's <c>Curl_sasl_is_blocked</c> explains when none was chosen,
     /// in the order its <c>-v</c> names them (BL-1221).
     /// </summary>
     private static readonly string[] UnchosenMechanisms =
-        ["GSSAPI", "SCRAM-SHA-256", "SCRAM-SHA-1", "DIGEST-MD5", "CRAM-MD5", "NTLM", "OAUTHBEARER", "XOAUTH2"];
+        ["GSSAPI", "SCRAM-SHA-256", "SCRAM-SHA-1", "DIGEST-MD5", "CRAM-MD5", "OAUTHBEARER", "XOAUTH2"];
 
     /// <summary>
     /// The mechanisms curl 8.21.0's Schannel build calls <c>not builtin</c>: SCRAM, which it
-    /// lacks (measured, BL-810), and DIGEST-MD5, CRAM-MD5 and NTLM, which its
+    /// lacks (measured, BL-810), and DIGEST-MD5 and CRAM-MD5, which its
     /// <c>Curl_sasl_is_blocked</c> reports so although it would have chosen them (read from
     /// <c>lib/curl_sasl.c</c>, BL-1221).
     /// </summary>
-    private static readonly string[] NotBuiltInMechanisms = ["SCRAM-SHA-256", "SCRAM-SHA-1", "DIGEST-MD5", "CRAM-MD5", "NTLM"];
+    private static readonly string[] NotBuiltInMechanisms = ["SCRAM-SHA-256", "SCRAM-SHA-1", "DIGEST-MD5", "CRAM-MD5"];
 
     /// <summary>The mechanisms that need <c>--oauth2-bearer</c>.</summary>
     private static readonly string[] BearerMechanisms = ["OAUTHBEARER", "XOAUTH2"];
@@ -140,7 +140,7 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
     /// </summary>
     private static bool OffersNamedExternal(Pop3LoginOptions options, Pop3Capabilities? capabilities) =>
         options.Method != Pop3LoginMethod.Any
-            && ExternalMechanism.Equals(options.RequiredMechanism, StringComparison.OrdinalIgnoreCase)
+            && options.Names(ExternalMechanism)
             && capabilities is not null
             && capabilities.SaslMechanisms.Contains(ExternalMechanism, StringComparer.OrdinalIgnoreCase);
 
@@ -174,9 +174,9 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
 
     /// <summary>
     /// The challenge a continuation carries: its text after the <c>+</c> and any spaces,
-    /// decoded from base64. Text that is not base64 is an empty challenge when it starts with
-    /// <c>=</c> or <paramref name="mechanism" /> ignores it, so LOGIN answers <c>+ !!!</c> as
-    /// measured, and cancels the exchange otherwise (BL-1222).
+    /// decoded from base64. Text that is not base64, <c>=</c> included, is an empty challenge when
+    /// <paramref name="mechanism" /> ignores it, so LOGIN answers <c>+ !!!</c> as
+    /// measured, and cancels the exchange otherwise (BL-1222, ADR-1733).
     /// </summary>
     /// <param name="continuation">The <c>+</c> line.</param>
     /// <param name="mechanism">The exchange's mechanism.</param>
@@ -191,20 +191,20 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
             return challenge[..length];
         }
 
-        return text.StartsWith('=') || !ReadsChallenge(mechanism, index) ? [] : null;
+        return ReadsChallenge(mechanism, index) ? null : [];
     }
 
     /// <summary>
     /// Whether curl 8.21.0 decodes challenge <paramref name="index" /> of
     /// <paramref name="mechanism" /> (<c>get_server_message</c> in <c>lib/curl_sasl.c</c>):
-    /// every GSSAPI challenge, and the first one a CRAM-MD5, DIGEST-MD5 or NTLM exchange
-    /// answers (NTLM's Type 2).
+    /// every GSSAPI challenge, and the first one a CRAM-MD5 or DIGEST-MD5 exchange
+    /// answers.
     /// </summary>
     private static bool ReadsChallenge(string mechanism, int index) =>
         mechanism.ToUpperInvariant() switch
         {
             "GSSAPI" => true,
-            "CRAM-MD5" or "DIGEST-MD5" or "NTLM" => index == 0,
+            "CRAM-MD5" or "DIGEST-MD5" => index == 0,
             _ => false,
         };
 
@@ -268,7 +268,8 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
             options.RequiredMechanism,
             mail.ServiceName ?? DefaultServiceName,
             context.Url.IdnHost,
-            context.Url.Port);
+            context.Url.Port,
+            options.AllowedMechanisms);
 
     /// <summary>Logs the login that succeeded by <paramref name="method" />.</summary>
     /// <returns><see langword="null" />, to carry on.</returns>
@@ -303,7 +304,7 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
             Pop3Response response = await channel.ReadResponseAsync().ConfigureAwait(false);
             if (response.IsOk)
             {
-                return (false, unsent is null && !initialResponseDue && !NtlmUnfinished(exchange.Mechanism) ? LoggedIn("SASL " + exchange.Mechanism) : LoginDenied());
+                return (false, unsent is null && !initialResponseDue && !ExchangeUnfinished(exchange.Mechanism) ? LoggedIn("SASL " + exchange.Mechanism) : LoginDenied());
             }
 
             if (await AnswerToAsync(response, unsent, initialResponseDue, exchange).ConfigureAwait(false) is not { } answer)
@@ -324,11 +325,11 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
     }
 
     /// <summary>
-    /// Whether <paramref name="mechanism" /> is NTLM and the server has not yet sent the Type-2
-    /// challenge, so a <c>+OK</c> now comes before the exchange has finished (RFC 4422 section 3.6, BL-5014).
+    /// Whether the server has not yet sent every challenge <paramref name="mechanism" /> waits for,
+    /// so a <c>+OK</c> now comes before the exchange has finished (RFC 4422 section 3.6, BL-5014).
     /// </summary>
-    private bool NtlmUnfinished(string mechanism) =>
-        challengesHanded < (mechanism.Equals("DIGEST-MD5", StringComparison.OrdinalIgnoreCase) ? 2 : mechanism.Equals("NTLM", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("LOGIN", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("CRAM-MD5", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+    private bool ExchangeUnfinished(string mechanism) =>
+        challengesHanded < (mechanism.Equals("DIGEST-MD5", StringComparison.OrdinalIgnoreCase) ? 2 : mechanism.Equals("LOGIN", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("CRAM-MD5", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
 
     /// <summary>
     /// Sends <c>AUTH &lt;mechanism&gt;</c>, with the initial response on the line when it goes
@@ -416,7 +417,11 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
             return null;
         }
 
-        context.Events.ReportInfo(reason);
+        if (reason.Length > 0)
+        {
+            context.Events.ReportInfo(reason);
+        }
+
         return CancelLine;
     }
 
@@ -537,7 +542,7 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
     {
         if (options.Method != Pop3LoginMethod.Any)
         {
-            return mechanism.Equals(options.RequiredMechanism, StringComparison.OrdinalIgnoreCase);
+            return options.Names(mechanism);
         }
 
         return PrefersBearerAlone(options)

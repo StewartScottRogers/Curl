@@ -44,10 +44,9 @@ public sealed class CurlCommandRunnerTransferEventTests
         string expectedStandardError =
             "*   Trying 127.0.0.1:18441..." + InfoEnd
             + "* Established connection to 127.0.0.1 (127.0.0.1 port 18441) from 127.0.0.1 port 55116 " + InfoEnd
-            + "* using HTTP/1.x" + InfoEnd
             + "> GET /f.txt HTTP/1.1" + HeaderEnd
             + "> Host: 127.0.0.1:18441" + HeaderEnd
-            + "> User-Agent: curl/8.23.0" + HeaderEnd
+            + "> User-Agent: curl/8.24.0" + HeaderEnd
             + "> Accept: */*" + HeaderEnd
             + "> " + HeaderEnd
             + "* Request completely sent off" + InfoEnd
@@ -115,10 +114,9 @@ public sealed class CurlCommandRunnerTransferEventTests
         string expectedStandardError =
             "11:54:11.571000 *   Trying 127.0.0.1:18441..." + InfoEnd
             + "11:54:11.572000 * Established connection to 127.0.0.1 (127.0.0.1 port 18441) from 127.0.0.1 port 55116 " + InfoEnd
-            + "11:54:11.572000 * using HTTP/1.x" + InfoEnd
             + "11:54:11.572000 > GET /f.txt HTTP/1.1" + HeaderEnd
             + "11:54:11.572000 > Host: 127.0.0.1:18441" + HeaderEnd
-            + "11:54:11.572000 > User-Agent: curl/8.23.0" + HeaderEnd
+            + "11:54:11.572000 > User-Agent: curl/8.24.0" + HeaderEnd
             + "11:54:11.572000 > Accept: */*" + HeaderEnd
             + "11:54:11.572000 > " + HeaderEnd
             + "11:54:11.572000 * Request completely sent off" + InfoEnd
@@ -401,11 +399,10 @@ public sealed class CurlCommandRunnerTransferEventTests
             + "* [MULTI] [CONNECTING] reduced to [0][TCP]" + InfoEnd
             + "* [MULTI] [CONNECTING] -> [PROTOCONNECT]" + InfoEnd
             + "* [MULTI] [PROTOCONNECT] -> [DO]" + InfoEnd
-            + "* using HTTP/1.x" + InfoEnd
             + "* [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0" + InfoEnd
             + "> GET /f.txt HTTP/1.1" + HeaderEnd
             + "> Host: 127.0.0.1:18441" + HeaderEnd
-            + "> User-Agent: curl/8.23.0" + HeaderEnd
+            + "> User-Agent: curl/8.24.0" + HeaderEnd
             + "> Accept: */*" + HeaderEnd
             + "> " + HeaderEnd
             + "* Request completely sent off" + InfoEnd
@@ -610,7 +607,6 @@ public sealed class CurlCommandRunnerTransferEventTests
         string expectedStart =
             "11:54:11.571000 [0-0] *   Trying 127.0.0.1:18442..." + InfoEnd
             + "11:54:11.572000 [0-0] * Established connection to 127.0.0.1 (127.0.0.1 port 18442) from 127.0.0.1 port 55117 " + InfoEnd
-            + "11:54:11.572000 [0-0] * using HTTP/1.x" + InfoEnd
             + "11:54:11.572000 [0-0] => Send header, 84 bytes (0x54)" + InfoEnd
             + "0000: GET /f.txt HTTP/1.1" + InfoEnd;
         Diagnostics.Assert("stdout starts with the stamped, marked dump", true, StandardOutputText.StartsWith(expectedStart, StringComparison.Ordinal));
@@ -626,10 +622,9 @@ public sealed class CurlCommandRunnerTransferEventTests
     private static string MeasuredVerboseLines(string ids) =>
         ids + "*   Trying 127.0.0.1:18441..." + InfoEnd
         + ids + "* Established connection to 127.0.0.1 (127.0.0.1 port 18441) from 127.0.0.1 port 55116 " + InfoEnd
-        + ids + "* using HTTP/1.x" + InfoEnd
         + ids + "> GET /f.txt HTTP/1.1" + HeaderEnd
         + ids + "> Host: 127.0.0.1:18441" + HeaderEnd
-        + ids + "> User-Agent: curl/8.23.0" + HeaderEnd
+        + ids + "> User-Agent: curl/8.24.0" + HeaderEnd
         + ids + "> Accept: */*" + HeaderEnd
         + ids + "> " + HeaderEnd
         + ids + "* Request completely sent off" + InfoEnd
@@ -667,11 +662,10 @@ public sealed class CurlCommandRunnerTransferEventTests
         string expectedStandardOutput =
             "11:54:11.571000 *   Trying 127.0.0.1:18442..." + InfoEnd
             + "11:54:11.572000 * Established connection to 127.0.0.1 (127.0.0.1 port 18442) from 127.0.0.1 port 55117 " + InfoEnd
-            + "11:54:11.572000 * using HTTP/1.x" + InfoEnd
             + "11:54:11.572000 => Send header, 84 bytes (0x54)" + InfoEnd
             + "0000: GET /f.txt HTTP/1.1" + InfoEnd
             + "0015: Host: 127.0.0.1:18442" + InfoEnd
-            + "002c: User-Agent: curl/8.23.0" + InfoEnd
+            + "002c: User-Agent: curl/8.24.0" + InfoEnd
             + "0045: Accept: */*" + InfoEnd
             + "0052: " + InfoEnd
             + "11:54:11.572000 * Request completely sent off" + InfoEnd
@@ -762,13 +756,12 @@ public sealed class CurlCommandRunnerTransferEventTests
     private static string MeasuredHexDump =>
         "*   Trying 127.0.0.1:18422..." + InfoEnd
         + "* Established connection to 127.0.0.1 (127.0.0.1 port 18422) from 127.0.0.1 port 51405 " + InfoEnd
-        + "* using HTTP/1.x" + InfoEnd
         + "=> Send header, 84 bytes (0x54)" + InfoEnd
         + "0000: 47 45 54 20 2f 66 2e 74 78 74 20 48 54 54 50 2f GET /f.txt HTTP/" + InfoEnd
         + "0010: 31 2e 31 0d 0a 48 6f 73 74 3a 20 31 32 37 2e 30 1.1..Host: 127.0" + InfoEnd
         + "0020: 2e 30 2e 31 3a 31 38 34 32 32 0d 0a 55 73 65 72 .0.1:18422..User" + InfoEnd
         + "0030: 2d 41 67 65 6e 74 3a 20 63 75 72 6c 2f 38 2e 32 -Agent: curl/8.2" + InfoEnd
-        + "0040: 33 2e 30 0d 0a 41 63 63 65 70 74 3a 20 2a 2f 2a 3.0..Accept: */*" + InfoEnd
+        + "0040: 34 2e 30 0d 0a 41 63 63 65 70 74 3a 20 2a 2f 2a 4.0..Accept: */*" + InfoEnd
         + "0050: 0d 0a 0d 0a                                     ...." + InfoEnd
         + "* Request completely sent off" + InfoEnd
         + "<= Recv header, 17 bytes (0x11)" + InfoEnd
@@ -805,9 +798,8 @@ public sealed class CurlCommandRunnerTransferEventTests
                 LocalEndPoint = new IPEndPoint(IPAddress.Loopback, localPort),
                 ConnectionNumber = 0,
             });
-            events.ReportInfo("using HTTP/1.x");
             events.ReportRequestHeader(Encoding.ASCII.GetBytes(
-                $"GET /f.txt HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n"));
+                $"GET /f.txt HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n"));
             events.ReportInfo("Request completely sent off");
             stampClock?.Set(574);
             events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.WireGuard.Configuration;
@@ -9,10 +8,8 @@ namespace Curl.Extension.WireGuard;
 
 /// <summary>The <c>--wireguard</c> connection hook: curl's connector is set aside for one that tunnels each connection through WireGuard.</summary>
 /// <param name="configuration">The wg-quick configuration <c>--wireguard</c> named.</param>
-/// <param name="opener">Opens the UDP socket to the peer.</param>
-/// <param name="timeProvider">The clock the handshake and TCP timers run on.</param>
-/// <param name="random">The randomness for the handshake.</param>
-internal sealed class WireGuardConnectionHook(WireGuardConfiguration configuration, IWireGuardUdpOpener opener, TimeProvider timeProvider, RandomNumberGenerator random) : IConnectionHook
+/// <param name="tunnels">The open tunnels, which every connection to the same peer shares (ADR-1862).</param>
+internal sealed class WireGuardConnectionHook(WireGuardConfiguration configuration, WireGuardSharedTunnels tunnels) : IConnectionHook
 {
     /// <inheritdoc />
     public ExtensionOption Option => WireGuardExtension.Option;
@@ -21,7 +18,7 @@ internal sealed class WireGuardConnectionHook(WireGuardConfiguration configurati
     public WireGuardConfiguration Configuration => configuration;
 
     /// <inheritdoc />
-    public IConnector ConnectorOver(IConnector curlConnector) => new WireGuardConnector(configuration, opener, timeProvider, random);
+    public IConnector ConnectorOver(IConnector curlConnector) => new WireGuardConnector(configuration, tunnels);
 
     /// <summary>Gives the connector that tunnels each connection and runs curl's TLS handshake through it for a TLS target (ADR-1055), offering what <paramref name="curlConnector" /> offers through ALPN.</summary>
     /// <param name="curlConnector">The connector curl would use; set aside but for its ALPN list.</param>
@@ -30,12 +27,12 @@ internal sealed class WireGuardConnectionHook(WireGuardConfiguration configurati
     public IConnector ConnectorOver(IConnector curlConnector, ITlsProvider curlTlsProvider)
     {
         ArgumentNullException.ThrowIfNull(curlConnector);
-        return new WireGuardConnector(configuration, opener, timeProvider, random, curlTlsProvider, curlConnector.HttpOverTlsApplicationProtocols, curlConnector);
+        return new WireGuardConnector(configuration, tunnels, curlTlsProvider, curlConnector.HttpOverTlsApplicationProtocols, curlConnector);
     }
 
-    /// <summary>Gives a datagram connector that opens each UDP socket inside its own tunnel, so nothing leaves outside it (ADR-1163).</summary>
+    /// <summary>Gives a datagram connector that opens each UDP socket inside the tunnel, so nothing leaves outside it (ADR-1163).</summary>
     /// <param name="curlDatagramConnector">The datagram connector curl would use; set aside.</param>
     /// <returns>The tunnel's datagram connector.</returns>
     public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) =>
-        new WireGuardDatagramConnector(configuration, opener, timeProvider, random, new WireGuardConnector(configuration, opener, timeProvider, random));
+        new WireGuardDatagramConnector(configuration, tunnels, new WireGuardConnector(configuration, tunnels));
 }

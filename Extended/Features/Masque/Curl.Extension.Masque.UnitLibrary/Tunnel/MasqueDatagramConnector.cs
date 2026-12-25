@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using Curl.Extension.Abstractions;
 using Curl.Extension.Masque.Wire;
 using Curl.Protocol.Abstractions;
 
@@ -58,7 +59,7 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
         var connected = await connector.ConnectAsync(new ConnectTarget(proxyUri.DnsSafeHost, proxyUri.Port, proxyUri.Scheme == Uri.UriSchemeHttps), cancellationToken).ConfigureAwait(false);
         if (connected.Connection is null)
         {
-            return DatagramOpenResult.Failed(connected.ExitCode, connected.ErrorMessage!);
+            return DatagramOpenResult.Failed(connected.ExitCode, ServerTextEscaping.EscapeControlCharacters(connected.ErrorMessage!));
         }
 
         var stream = new MasqueTunnelStream(connected.Connection);

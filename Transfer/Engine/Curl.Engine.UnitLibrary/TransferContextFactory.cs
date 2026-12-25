@@ -254,9 +254,11 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             ResumeUploadFromUnknownOffset = ResumesUploadFromUnknownOffset(transfer, upload),
             MaxFileSize = MaxFileSizeOf(transfer),
             Upload = CountedUpload(url, UploadOf(url, upload)),
+            UploadSizeIsDeclared = upload is { CanSeek: true },
             PostData = settings.PostData,
             PostWithoutData = settings.PostWithoutData,
             Credentials = lookedUpCredentials ?? CredentialsOrNtlmIdentityOf(authentication, url),
+            UserNameGivenEmpty = GivesEmptyUserName(lookedUpCredentials, authentication),
             TelnetOptions = protocol.Telnet.TelnetOptions,
             TftpBlockSize = BlockSizeOf(protocol.Tftp),
             TftpNoOptions = protocol.Tftp.NoOptions,
@@ -283,6 +285,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             PathAsIs = network.PathAsIs,
             ConnectTimeout = ConnectTimeoutOf(network),
             MaxTime = MaxTimeOf(transfer),
+            ReceiveBufferSize = transfer.BufferSize,
             OperationStarted = OperationStartedOf(maxTimeWatchdog),
             TimeCondition = TimeConditionOf(transfer),
             RemoteTime = transfer.FileTime,
@@ -339,6 +342,10 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
 
     private static NetworkCredential? CredentialsOrNtlmIdentityOf(EasyAuthenticationOptions authentication, CurlUrl url) =>
         CredentialsOf(authentication) ?? AuthorizationIdentityNtlmCredentialsOf(authentication, url);
+
+    // -u gives an empty user name and no netrc entry replaces it (curl 8.24.0, STD-604).
+    private static bool GivesEmptyUserName(NetworkCredential? lookedUpCredentials, EasyAuthenticationOptions authentication) =>
+        lookedUpCredentials is null && CredentialsOf(authentication) is { UserName.Length: 0 };
 
     private static bool FtpSslControlOnlyOf(EngineTransferSettings settings) => settings.FtpSslControlOnly && !settings.SslRequired;
 

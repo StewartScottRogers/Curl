@@ -184,10 +184,12 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     public async Task ConnectAsync_WithProxyAnyAuth_WhenNegotiateMakesNoToken_FailsWithThe407()
     {
-        // The authenticator's empty answer (ADR-0232) sends no second CONNECT through a tunnel.
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(
-            "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Negotiate\r\nContent-Length: 0\r\n\r\n"));
-        var tokens = new ScriptedTokenSource(new SecurityContextStep(SecurityContextStatus.NoCredentials, []));
+        // The authenticator's empty answer (ADR-0232) sends the CONNECT once more, bare; its 407 ends the tunnel (STD-563).
+        const string Refusal = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Negotiate\r\nContent-Length: 0\r\n\r\n";
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(Refusal + Refusal));
+        var tokens = new ScriptedTokenSource(
+            new SecurityContextStep(SecurityContextStatus.NoCredentials, []),
+            new SecurityContextStep(SecurityContextStatus.NoCredentials, []));
         var (connector, dialer) = CreateTokenConnector(HttpAuthSchemes.Any, tokens, matchesSspiBuild: false, connection);
 
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
@@ -195,9 +197,9 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(407, result.ProxyConnectResponseCode);
-        Assert.AreEqual(UnauthenticatedConnect, Encoding.Latin1.GetString([.. connection.Written]));
+        Assert.AreEqual(UnauthenticatedConnect + UnauthenticatedConnect, Encoding.Latin1.GetString([.. connection.Written]));
         Assert.HasCount(1, dialer.DialedEndPoints);
-        Assert.AreEqual(1, tokens.ContextsMade);
+        Assert.AreEqual(2, tokens.ContextsMade);
     }
 
     [TestMethod]
@@ -280,7 +282,7 @@ public sealed partial class TcpConnectorTests
 
     private static string TokenConnect(string proxyAuthorization) =>
         "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\nProxy-Authorization: " + proxyAuthorization
-        + "\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
+        + "\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
 
     // The proxy authenticator the composition builds, its NTLM and Negotiate contexts made by tokens.
     private static (TcpConnector Connector, FakeTcpDialer Dialer) CreateTokenConnector(

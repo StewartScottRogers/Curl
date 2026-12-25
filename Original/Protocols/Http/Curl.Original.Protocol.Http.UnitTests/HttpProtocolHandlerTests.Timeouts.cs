@@ -138,6 +138,8 @@ public sealed partial class HttpProtocolHandlerTests
         OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(() => transfer);
         TransferReport report = (TransferReport)cancelled.Data["Curl.Engine.TransferReport"]!;
         Assert.AreEqual(200, report.ResponseCode);
+        // curl 8.24.0 -Y: "* Operation too slow. ..." then this line (STD-578).
+        Assert.AreEqual("closing connection #0", cancelled.Data["Curl.Engine.ClosingConnectionLine"]);
     }
     [TestMethod]
     public async Task ExecuteAsync_ServerStallsPastMaxTime_ClosesTheConnectionRatherThanLeavingItIntact()
@@ -313,14 +315,14 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(1000, null, 1000)]
-    [DataRow(null, 500, 500)]
-    [DataRow(3000, 2000, 2000)]
-    [DataRow(null, null, 300000)]
-    [DataRow(0, null, 300000)]
-    public async Task ExecuteAsync_ConnectNeverCompletes_FailsWithExit28AtTheFirstLimit(int? connectTimeout, int? maxTime, int limit)
+    [DataRow(1000, null, 1000, "Connection timeout after 1000 ms")]
+    [DataRow(null, 500, 500, "Connection timed out after 500 milliseconds")]
+    [DataRow(3000, 2000, 2000, "Connection timed out after 2000 milliseconds")]
+    [DataRow(null, null, 300000, "Connection timeout after 300000 ms")]
+    [DataRow(0, null, 300000, "Connection timeout after 300000 ms")]
+    public async Task ExecuteAsync_ConnectNeverCompletes_FailsWithExit28AtTheFirstLimit(int? connectTimeout, int? maxTime, int limit, string expectedMessage)
     {
-        // curl --connect-timeout 1 http://10.255.255.1/: curl: (28) Connection timed out after 1015 milliseconds.
+        // curl --connect-timeout 1 http://10.255.255.1/: curl: (28) Connection timeout after 1020 ms (8.24.0, BL-6808).
         // curl -m 1 http://10.255.255.1/: curl: (28) Connection timed out after 1007 milliseconds.
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         StalledConnector connector = new();
@@ -345,9 +347,41 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await transfer;
 
         WriteResult(result);
-        Diagnostics.Assert("error text", $"Connection timed out after {limit} milliseconds", result.ErrorMessage);
+        Diagnostics.Assert("error text", expectedMessage, result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual($"Connection timed out after {limit} milliseconds", result.ErrorMessage);
+        Assert.AreEqual(expectedMessage, result.ErrorMessage);
+    }
+
+    [TestMethod]
+    [DataRow(1000, null, 1000)]
+    [DataRow(3000, 2000, 2000)]
+    public async Task ExecuteAsync_HandshakeOutlastsTheLimit_FailsWithExit28AndTheTimedOutAfterMillisecondsText(int connectTimeout, int? maxTime, int limit)
+    {
+        // curl 8.24.0 (Schannel) --connect-timeout 1 https://127.0.0.1:<port>/ against a server that accepts and never
+        // answers the ClientHello: curl: (28) Connection timed out after 1008 milliseconds (multi.c, BL-6861).
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        StalledConnector connector = new() { StallsInHandshake = true };
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("https://127.0.0.1:18861/"),
+            Output = new MemoryStream(),
+            TimeProvider = time,
+            ConnectTimeout = TimeSpan.FromMilliseconds(connectTimeout),
+            MaxTime = maxTime is { } max ? TimeSpan.FromMilliseconds(max) : null,
+        };
+        string expected = $"Connection timed out after {limit} milliseconds";
+        Diagnostics.Arrange("connect timeout ms", connectTimeout);
+        Diagnostics.Arrange("expected limit ms", limit);
+
+        Task<TransferResult> transfer = new HttpProtocolHandler(connector, new SilentAuthenticator()).ExecuteAsync(context).AsTask();
+        await connector.Started;
+        time.Advance(TimeSpan.FromMilliseconds(limit));
+        TransferResult result = await transfer;
+
+        WriteResult(result);
+        Diagnostics.Assert("error text", expected, result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(expected, result.ErrorMessage);
     }
 
     [TestMethod]

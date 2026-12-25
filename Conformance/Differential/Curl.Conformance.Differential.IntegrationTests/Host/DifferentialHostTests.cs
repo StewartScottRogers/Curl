@@ -2,7 +2,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.Host;
 
 /// <summary>
 /// Runs a small inline case list through Curl and the reference curl against the loopback
-/// server and writes the <c>### DIFF</c> report (ADR-0782). Inconclusive unless
+/// server and writes the <c>### DIFF</c> report (ADR-0782). Fails unless
 /// <c>CURL_DIFFERENTIAL_REFERENCE</c> names the reference binary.
 /// </summary>
 [TestClass]
@@ -21,8 +21,7 @@ public sealed class DifferentialHostTests
         var reference = DifferentialBinaries.FindReference();
         if (reference is null)
         {
-            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} does not name the reference curl 8.23.0 binary.");
-            return;
+            Assert.Fail($"{DifferentialBinaries.ReferenceVariable} is not set, so there is no real curl to compare Curl with; set it to the reference curl 8.24.0 binary.");
         }
 
         var root = Directory.CreateTempSubdirectory("difftest_").FullName;
@@ -38,6 +37,8 @@ public sealed class DifferentialHostTests
         TestContext.WriteLine($"Report: {reportPath}");
         TestContext.WriteLine(report);
         Assert.HasCount(2, outcomes);
+        var differing = outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Case.Name).ToList();
+        Assert.IsEmpty(differing, $"Curl differs from the reference curl in {differing.Count} case(s): {string.Join(", ", differing)}. See the report for each difference.");
     }
 
     private static DifferentialCase InlineCase(string name, params string[] arguments) =>

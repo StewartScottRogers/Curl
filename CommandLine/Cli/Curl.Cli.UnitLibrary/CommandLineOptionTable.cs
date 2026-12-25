@@ -112,7 +112,7 @@ public static partial class CommandLineOptionTable
         CommandLineOption.Value("user", 'u', AcceptingEmpty((options, user) => options.SetCredentials(user))),
         CommandLineOption.NegatableFlag("basic", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Basic, on)),
         CommandLineOption.NegatableFlag("digest", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Digest, on)),
-        CommandLineOption.NegatableFlag("ntlm", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Ntlm, on)),
+        CommandLineOption.NegatableFlag("ntlm", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Ntlm, on)).RefusedWithoutNtlm(alsoWhenTurnedOff: false),
         CommandLineOption.NegatableFlag("negotiate", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Negotiate, on)),
         CommandLineOption.Flag("anyauth", null, options => options.WantEveryAuthScheme()),
         CommandLineOption.Value("delegation", null, AcceptingEmpty(SetGssApiDelegation)),
@@ -143,7 +143,7 @@ public static partial class CommandLineOptionTable
         CommandLineOption.Value("proxy-user", 'U', AcceptingEmpty((options, user) => options.SetProxyCredentials(user))),
         CommandLineOption.NegatableFlag("proxy-basic", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Basic, on)),
         CommandLineOption.NegatableFlag("proxy-digest", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Digest, on)),
-        CommandLineOption.NegatableFlag("proxy-ntlm", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Ntlm, on)),
+        CommandLineOption.NegatableFlag("proxy-ntlm", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Ntlm, on)).RefusedWithoutNtlm(alsoWhenTurnedOff: true),
         CommandLineOption.NegatableFlag("proxy-negotiate", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Negotiate, on)),
         CommandLineOption.NegatableFlag("proxy-anyauth", null, (options, on) => options.WantEveryProxyAuthScheme(on)),
         CommandLineOption.Text("proxy-service-name", null, (options, service) => options.ProxyServiceName = service),
@@ -886,7 +886,7 @@ public static partial class CommandLineOptionTable
     /// per line, each saved under its remote name and never globbed, as curl 8.21.0's <c>parse_url</c> does (BL-1804). A
     /// line that is blank, or whose first non-blank character is <c>#</c>, is skipped, as curl's
     /// <c>my_get_line</c> skips it; a file that cannot be opened is refused with
-    /// <see cref="CommandLineRefusal.UrlFileUnreadable"/>.
+    /// <see cref="CommandLineRefusal.UrlFileUnreadable"/>, and one that opens but cannot be read names no URL (BL-7005).
     /// </summary>
     private static CommandLineRefusal? AddUrlsFromFile(CommandLineOptions options, string file, string spelledOption, IDataFileReader dataFileReader)
     {
@@ -895,7 +895,7 @@ public static partial class CommandLineOptionTable
         {
             contents = ReadStandardInputOrEmpty(dataFileReader);
         }
-        else if (!dataFileReader.TryReadFile(file, out contents))
+        else if (!dataFileReader.TryReadFile(file, out contents) && !dataFileReader.OpensButCannotBeRead(file))
         {
             return CommandLineRefusal.UrlFileUnreadable(spelledOption);
         }
@@ -963,8 +963,8 @@ public static partial class CommandLineOptionTable
     /// Encodes a <c>--data-urlencode</c> or <c>--url-query</c> value as curl 8.21.0 does. The value
     /// splits at its first <c>=</c>, or, when it holds none, at its first <c>@</c>. With neither, the
     /// whole value is the content. With <c>=</c>, the text after it is the content. With <c>@</c>, the
-    /// content is the bytes of the file named after it (standard input for <c>-</c>), and an empty
-    /// file makes the whole piece empty. The content is escaped by <see cref="UrlEncodedContent.Escape"/>
+    /// content is the bytes of the file named after it (standard input for <c>-</c>); an empty
+    /// file leaves the name and its <c>=</c> alone, as curl 8.24.0 does. The content is escaped by <see cref="UrlEncodedContent.Escape"/>
     /// and, when the text before the split is not empty, follows that text, unencoded, and a <c>=</c>.
     /// A file that cannot be read is refused with <see cref="CommandLineRefusal.DataFileUnreadable"/>.
     /// </summary>
@@ -989,8 +989,15 @@ public static partial class CommandLineOptionTable
             return null;
         }
 
-        CommandLineRefusal? refusal = ReadAtFile(options, value[(split + 1)..], spelledOption, dataFileReader, false, false, out byte[] contents);
-        encoded = contents.Length == 0 ? string.Empty : NameAndEscapedContent(name, contents);
+        string file = value[(split + 1)..];
+        if (file != "-" && dataFileReader.IsLongerThanIntMaxValue(file))
+        {
+            encoded = string.Empty;
+            return CommandLineRefusal.TooMuchDataToUrlEncode(spelledOption, options.ErrorsHidden);
+        }
+
+        CommandLineRefusal? refusal = ReadAtFile(options, file, spelledOption, dataFileReader, false, false, out byte[] contents);
+        encoded = NameAndEscapedContent(name, contents);
         return refusal;
     }
 
@@ -1078,29 +1085,36 @@ public static partial class CommandLineOptionTable
     /// <summary>
     /// Reads the file an <c>@file</c> value names, or standard input when <paramref name="file"/> is
     /// <c>-</c>, and refuses a file that cannot be read with <see cref="CommandLineRefusal.DataFileUnreadable"/>,
-    /// or with <see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/> for a directory that curl's Linux and
-    /// macOS builds open but cannot read (<see cref="IDataFileReader.OpensAsUnreadableDirectory"/>, CGR-069).
+    /// or with <see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/> for a directory or file that curl's Linux and
+    /// macOS builds open but cannot read (<see cref="IDataFileReader.OpensButCannotBeRead"/>, CGR-069).
     /// Standard input is read as curl's Windows build reads it in text mode when <paramref name="readsStandardInputAsText"/>
-    /// and the build is Windows (<see cref="WindowsTextModeInput"/>), and unchanged otherwise. A closed standard input
-    /// (<see cref="ClosedStandardInputStream"/>) reads as empty when <paramref name="readsClosedStandardInputAsEmpty"/>, as
-    /// curl 8.22.0's <c>fgets</c>-based reader for <c>-H @-</c> reads it, and is refused with
+    /// and the build is Windows (<see cref="WindowsTextModeInput"/>), and unchanged otherwise. Such a directory, and a closed standard input
+    /// (<see cref="ClosedStandardInputStream"/>), read as empty when <paramref name="readsUnreadableInputAsEmpty"/>, as
+    /// curl 8.24.0's <c>fgets</c>-based reader for <c>-H @dir</c> and <c>-H @-</c> reads them (BL-6909), and a closed standard input is refused with
     /// <see cref="CommandLineRefusal.StandardInputUnreadable"/> otherwise, as its <c>fread</c>-based <c>file2memory</c> refuses it (CGR-110).
     /// </summary>
-    private static CommandLineRefusal? ReadAtFile(CommandLineOptions options, string file, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsClosedStandardInputAsEmpty, out byte[] contents)
+    private static CommandLineRefusal? ReadAtFile(CommandLineOptions options, string file, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsUnreadableInputAsEmpty, out byte[] contents)
     {
         if (file == "-")
         {
-            return ReadStandardInputAtFile(options, spelledOption, dataFileReader, readsStandardInputAsText, readsClosedStandardInputAsEmpty, out contents);
+            return ReadStandardInputAtFile(options, spelledOption, dataFileReader, readsStandardInputAsText, readsUnreadableInputAsEmpty, out contents);
         }
 
-        return dataFileReader.TryReadFile(file, out contents)
-            ? null
-            : dataFileReader.OpensAsUnreadableDirectory(file)
-                ? CommandLineRefusal.DataFileOpenedButUnreadable(spelledOption)
-                : CommandLineRefusal.DataFileUnreadable(spelledOption, file, options.ErrorsHidden, WrappedMessage.TerminalColumns(options.ReadEnvironmentVariable("COLUMNS")));
+        if (dataFileReader.TryReadFile(file, out contents))
+        {
+            return null;
+        }
+
+        if (!dataFileReader.OpensButCannotBeRead(file))
+        {
+            return CommandLineRefusal.DataFileUnreadable(spelledOption, file, options.ErrorsHidden, WrappedMessage.TerminalColumns(options.ReadEnvironmentVariable("COLUMNS")));
+        }
+
+        contents = [];
+        return readsUnreadableInputAsEmpty ? null : CommandLineRefusal.DataFileOpenedButUnreadable(spelledOption);
     }
 
-    private static CommandLineRefusal? ReadStandardInputAtFile(CommandLineOptions options, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsClosedStandardInputAsEmpty, out byte[] contents)
+    private static CommandLineRefusal? ReadStandardInputAtFile(CommandLineOptions options, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsUnreadableInputAsEmpty, out byte[] contents)
     {
         try
         {
@@ -1110,7 +1124,7 @@ public static partial class CommandLineOptionTable
         catch (IOException)
         {
             contents = [];
-            return readsClosedStandardInputAsEmpty ? null : CommandLineRefusal.StandardInputUnreadable(spelledOption);
+            return readsUnreadableInputAsEmpty ? null : CommandLineRefusal.StandardInputUnreadable(spelledOption);
         }
     }
 
@@ -1280,8 +1294,8 @@ public static partial class CommandLineOptionTable
     /// any value but <c>default</c>, <c>1.0</c>, <c>1.1</c>, <c>1.2</c> and <c>1.3</c>, matched exactly and
     /// case-sensitively as curl 8.21.0 does (<c>1.4</c>, <c>abc</c>, <c>DEFAULT</c>, <c>1</c>, <c>1.2 </c> and an
     /// empty value are refused; measured 2026-09-28). A ceiling below the minimum already read is refused with
-    /// <see cref="CommandLineRefusal.MaximumTlsVersionBelowMinimum"/>, and so is <c>default</c> after any minimum,
-    /// as curl 8.21.0 counts <c>default</c> as lower than every version there (BL-502 Notes).
+    /// <see cref="CommandLineRefusal.MaximumTlsVersionBelowMinimum"/>. <c>default</c> sets no ceiling, so it is never
+    /// below a minimum: curl 8.24.0 compares only a ceiling that is set (BL-6844; curl 8.21.0 refused it).
     /// </summary>
     private static CommandLineRefusal? SetMaximumTlsVersion(CommandLineOptions options, string value, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader)
     {
@@ -1290,7 +1304,7 @@ public static partial class CommandLineOptionTable
             return CommandLineRefusal.BadlyUsedHere(spelledOption);
         }
 
-        if (options.MinimumTlsVersion is { } minimum && (maximum ?? SslProtocols.None) < minimum)
+        if (options.MinimumTlsVersion is { } minimum && maximum is { } ceiling && ceiling < minimum)
         {
             return CommandLineRefusal.MaximumTlsVersionBelowMinimum(spelledOption, options.ErrorsHidden);
         }

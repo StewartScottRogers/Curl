@@ -28,7 +28,7 @@ public sealed class RedirectLocationFileNameTests
     {
         Diagnostics.Arrange("line", line.ReplaceLineEndings("\\n"));
 
-        string? found = RedirectLocationFileName.Find(Encoding.ASCII.GetBytes(line));
+        string? found = RedirectLocationFileName.Find(Encoding.ASCII.GetBytes(line), Encoding.UTF8);
 
         Diagnostics.Assert("file name", expected, found ?? "(none)");
         Assert.AreEqual(expected, found);
@@ -36,13 +36,33 @@ public sealed class RedirectLocationFileNameTests
 
     [TestMethod]
     [DataRow("Content-Location: /x.txt\r\n")]
+    [DataRow("Loc\r\n")]
     public void Find_NotALocationLine_GivesNone(string line)
     {
         Diagnostics.Arrange("line", line.ReplaceLineEndings("\\n"));
 
-        string? found = RedirectLocationFileName.Find(Encoding.ASCII.GetBytes(line));
+        string? found = RedirectLocationFileName.Find(Encoding.ASCII.GetBytes(line), Encoding.UTF8);
 
         Diagnostics.Assert("file name", "(none)", found ?? "(none)");
         Assert.IsNull(found);
+    }
+
+    [TestMethod]
+    [DataRow(new byte[] { 0xC3, 0xA9, 0x74, 0xC3, 0xA9 }, new int[] { 0xE9, 0x74, 0xE9 })]
+    [DataRow(new byte[] { 0xE6, 0x97, 0xA5, 0xE6, 0x9C, 0xAC }, new int[] { 0x65E5, 0x672C })]
+    [DataRow(new byte[] { 0x61, 0x80, 0x9F }, new int[] { 0x61, 0xDC80, 0xDC9F })]
+    [DataRow(new byte[] { 0x63, 0x61, 0x66, 0xE9 }, new int[] { 0x63, 0x61, 0x66, 0xDCE9 })]
+    [DataRow(new byte[] { 0x61, 0xC2, 0xA0 }, new int[] { 0x61, 0xA0 })]
+    public void Find_NonAsciiName_KeepsItsBytes(byte[] name, int[] codeUnits)
+    {
+        string expected = string.Concat(codeUnits.Select(unit => (char)unit));
+        byte[] line = [.. "Location: /"u8, .. name, .. "\r\n"u8];
+        Diagnostics.Arrange("name bytes", Convert.ToHexString(name));
+
+        string? found = RedirectLocationFileName.Find(line, ContentDispositionFileName.FileNameEncoding);
+
+        Diagnostics.Assert("file name", expected, found ?? "(none)");
+        Assert.AreEqual(expected, found);
+        CollectionAssert.AreEqual(name, ContentDispositionFileName.FileNameEncoding.GetBytes(found!));
     }
 }

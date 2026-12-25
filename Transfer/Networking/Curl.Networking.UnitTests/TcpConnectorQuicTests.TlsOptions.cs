@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -80,13 +81,48 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.SslCertProblem, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCertProblem, result.ExitCode);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Problem with the local SSL certificate", result.ErrorMessage);
         Assert.IsEmpty(opener.Opened);
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WithACertFileThatDoesNotExistAndTwoAddresses_StopsAtTheFirstWithoutATryingLineForTheSecond()
+    [DataRow(false, CurlExitCode.SslCertProblem, DisplayName = "OpenSSL build: refused at security level 2, whatever --ciphers says")]
+    [DataRow(true, CurlExitCode.Ok, DisplayName = "Windows build, whose QUIC runs on LibreSSL: accepted")]
+    public async Task ConnectMultiplexedAsync_WithA1024BitCert_IsRefusedByTheOpenSslBuildAlone(bool matchesSchannelBuild, CurlExitCode expected)
     {
-        // A TLS setup failure fails every address alike, so the dial does not go on (AF-0827).
+        // curl 8.24.0 --http3-only --cert r1024.pem --ciphers DEFAULT@SECLEVEL=0 (OpenSSL 4.1.1): exit 58 with these -v lines (ADR-1734).
+        using var key = System.Security.Cryptography.RSA.Create(1024);
+        using var certificate = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=weak", key, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        var file = WriteFile("weak.pem", certificate.ExportCertificatePem() + "\n" + key.ExportPkcs8PrivateKeyPem());
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var events = new RecordingTransferEvents();
+        var options = new TlsClientOptions(Insecure: true, ClientCertificate: file, Ciphers: "DEFAULT@SECLEVEL=0");
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild), Target(events), writesErrorMessage: false);
+
+        ActEvents(events);
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        if (result.Connection is { } connection)
+        {
+            await connection.DisposeAsync();
+            return;
+        }
+
+        CollectionAssert.IsSubsetOf(
+            new[]
+            {
+                $"could not load PEM client certificate from {file}, OpenSSL error error:0A00018F:SSL routines::ee key too small, (no key found, wrong passphrase, or wrong file format?)",
+                "QUIC connect to 127.0.0.1 port 443 failed: Problem with the local SSL certificate",
+                "Failed to connect to quic.test:443 after 0 ms: Problem with the local SSL certificate",
+            },
+            events.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectMultiplexedAsync_WithACertFileThatDoesNotExistAndTwoAddresses_TriesBothAndWritesOneFailedToConnectLine()
+    {
+        // It fails at every address alike, and curl 8.24.0 tries them all the same (measured, BL-7283).
         var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
         var events = new RecordingTransferEvents();
         var options = new TlsClientOptions(Insecure: true, ClientCertificate: Escaped(Path.Combine(_certificateDirectory, "missing.pem")));
@@ -103,7 +139,8 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.SslCertProblem, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCertProblem, result.ExitCode);
-        Assert.IsFalse(events.Info.Contains("  Trying 127.0.0.2:443..."));
+        Assert.Contains("  Trying 127.0.0.2:443...", events.Info);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine));
     }
 
     [TestMethod]
@@ -149,14 +186,59 @@ public sealed partial class TcpConnectorQuicTests
         var options = new TlsClientOptions(Insecure: true, Tls13Ciphers: tls13Ciphers);
         Diagnostics.Arrange("tls13 ciphers", tls13Ciphers);
 
-        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: false), Target(events));
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: false, new FakeDnsResolver(IPAddress.Loopback, SecondAddress)), Target(events));
 
         Diagnostics.Assert("exit code", CurlExitCode.SslCipher, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCipher, result.ExitCode);
         // curl 8.23.0 (STD-428): the QUIC connection filter reports it, so only the verbose lines carry the OpenSSL wording.
         Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not use specified SSL cipher", result.ErrorMessage);
+        // curl 8.24.0 tries every address, though each is refused the same way (measured, BL-7283).
+        Assert.Contains("QUIC connect to 127.0.0.2 port 443 failed: Could not use specified SSL cipher", events.Info);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine));
         Assert.IsEmpty(opener.Opened);
         Assert.IsEmpty(events.TlsEvents);
+    }
+
+    [TestMethod]
+    [DataRow("B-571", false)]
+    [DataRow("X25519:secp160r1", true)]
+    public async Task ConnectMultiplexedAsync_InTheWindowsBuildWithACurveLibreSslCannotShare_FailsWithExit55AsCurlDoes(string curves, bool withCertificate)
+    {
+        // curl 8.24.0's Windows build, --http3-only (measured, BL-7330): the hello fails to be written, so nothing is sent.
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var events = new RecordingTransferEvents();
+        var options = new TlsClientOptions(Insecure: true, Curves: curves);
+        if (withCertificate)
+        {
+            options = options with
+            {
+                ClientCertificate = WriteFile("client.pem", s_clientCertificate.ExportCertificatePem()),
+                PrivateKey = WriteFile("key.pem", s_clientKey.ExportPkcs8PrivateKeyPem()),
+            };
+        }
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: true), Target(events));
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failed sending data to the peer", result.ErrorMessage);
+        Assert.Contains("ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", events.Info);
+        Assert.Contains("QUIC connect to 127.0.0.1 port 443 failed: Failed sending data to the peer", events.Info);
+        Assert.IsEmpty(opener.Opened);
+    }
+
+    [TestMethod]
+    public async Task ConnectMultiplexedAsync_InTheWindowsBuildWithAThirdCurveLibreSslCannotShare_OffersItAndConnects()
+    {
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var options = new TlsClientOptions(Insecure: true, Curves: "X25519:brainpoolP256r1:B-571");
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: true), Target());
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        await using var connection = result.Connection!;
+        var hello = opener.Opened.Single().Server!.Tls!.ClientHello!;
+        var groups = hello.Extensions.Single(extension => extension.Type == TlsExtensionType.SupportedGroups);
+        CollectionAssert.AreEqual(SupportedGroupsExtension.Encode([0x001d, 0x001a, 0x000e]).Data, groups.Data);
     }
 
     [TestMethod]
@@ -216,10 +298,21 @@ public sealed partial class TcpConnectorQuicTests
         CollectionAssert.AreEqual(
             QuicClientSettings.CreateLibreSslTlsSettings("quic.test").ExtensionOrder.ToArray(),
             hello.Extensions.Select(extension => extension.Type).ToArray());
+
+        // Measured with curl 8.24.0 on Windows (LibreSSL): the rsa_pss_pss schemes are offered too (BL-7260).
+        Assert.AreEqual("00180806080b060106030805080a050105030804080904010403", Convert.ToHexStringLower(Data(hello, TlsExtensionType.SignatureAlgorithms)));
+
+        // And so is X25519MLKEM768, first and with a key share of its own (BL-7322).
+        Assert.AreEqual("000a11ec001d001700180019", Convert.ToHexStringLower(Data(hello, TlsExtensionType.SupportedGroups)));
+        Assert.AreEqual("11ec:1216 001d:32", KeyShares(hello));
     }
 
     private void ActCipherSuites(QuicServerChannelOpener opener) =>
         Diagnostics.Act("offered cipher suites", string.Join(", ", opener.Opened.Single().Server!.Tls!.ClientHello!.CipherSuites.ToArray().Select(suite => $"0x{suite:x4}")));
+
+    // Each key share's group and length.
+    private static string KeyShares(ClientHello hello) =>
+        string.Join(' ', KeyShareExtension.DecodeClientShares(Data(hello, TlsExtensionType.KeyShare)).Value!.Select(share => $"{share.Group:x4}:{share.KeyExchange.Length}"));
 
     private static byte[] Data(ClientHello hello, TlsExtensionType type) => hello.Extensions.Single(extension => extension.Type == type).Data;
 

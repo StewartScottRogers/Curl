@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Original.Protocol.Tftp;
 
 /// <summary>
@@ -12,9 +14,9 @@ namespace Curl.Original.Protocol.Tftp;
 /// <remarks>
 /// curl reads an opcode as its state machine's event, so opcode 0 (its INIT event) and
 /// opcode 7 (its TIMEOUT event) before the server has answered re-send the request, and
-/// opcode 7 after re-sends the last packet as a timeout would. An ACK as a download's first
-/// reply turns it into a transmit and a DATA packet as an upload's first reply into a
-/// receive (<see cref="TftpHandOver" />).
+/// opcode 7 after re-sends the last packet as a timeout would. curl 8.24.0 ends an ACK as a
+/// download's first reply, and DATA during an upload, with <see cref="IllegalOperation" />
+/// (STD-576; 8.21.0 switched the transfer's direction instead).
 /// </remarks>
 internal static class TftpUnexpectedOpcode
 {
@@ -32,6 +34,16 @@ internal static class TftpUnexpectedOpcode
 
     /// <summary>The opcode curl reads as its INIT event.</summary>
     private const ushort InitEventOpcode = 0;
+
+    /// <summary>The ERROR code of RFC 1350's illegal TFTP operation.</summary>
+    private const ushort IllegalOperationErrorCode = 4;
+
+    /// <summary>
+    /// The exit 71 <c>TFTP: Illegal operation</c> curl ends a transfer with when the server
+    /// sends the packet that belongs to the other direction.
+    /// </summary>
+    /// <returns>The failed result.</returns>
+    internal static TransferResult IllegalOperation() => TftpErrorMapping.ToTransferResult(IllegalOperationErrorCode);
 
     /// <summary>
     /// Tells whether <c>tftp_receive_packet</c> notes <see cref="UnexpectedPacketMessage" />

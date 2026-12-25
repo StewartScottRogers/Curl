@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebSocketExtendedConnect.Http2;
 using Curl.Extension.WebSocketExtendedConnect.Http3;
@@ -9,7 +10,9 @@ namespace Curl.Extension.WebSocketExtendedConnect.Option;
 /// <summary>
 /// Opens a ws or wss transfer's WebSocket with extended CONNECT over HTTP/2 (<c>h2</c>, RFC 8441) or HTTP/3
 /// (<c>h3</c>, RFC 9220, wss only) on a connection from the host's connector, and runs it with
-/// <see cref="ExtendedConnectSession" />; any other transfer goes on unchanged.
+/// <see cref="ExtendedConnectSession" />; any other transfer goes on unchanged. The request carries the options' header
+/// fields and goes through the transfer's proxy; an option it cannot carry fails the transfer before anything is
+/// connected (<see cref="ExtendedConnectOptionFields" />, ADR-1812).
 /// </summary>
 /// <param name="version">The <c>--ws-extended-connect</c> argument: <c>h2</c> or <c>h3</c>.</param>
 /// <param name="randomSource">The source of each sent frame's mask.</param>
@@ -22,6 +25,11 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
         if (!secure && !context.Url.Scheme.Equals("ws", StringComparison.OrdinalIgnoreCase))
         {
             return next(context);
+        }
+
+        if (ExtendedConnectOptionFields.RefusalOf(context) is { } refusal)
+        {
+            return ValueTask.FromResult(TransferResult.Failure(CurlExitCode.FailedInit, refusal));
         }
 
         return version switch
@@ -38,7 +46,7 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
         ConnectResult connected = await connector.ConnectAsync(TargetOf(context, secure, "h2"), context.CancellationToken).ConfigureAwait(false);
         if (connected.Connection is not { } connection)
         {
-            return TransferResult.Failure(connected.ExitCode, connected.ErrorMessage!);
+            return TransferResult.Failure(connected.ExitCode, ServerTextEscaping.EscapeControlCharacters(connected.ErrorMessage!));
         }
 
         await using (connection.ConfigureAwait(false))
@@ -51,7 +59,7 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
             try
             {
                 Http2WebSocket webSocket = await Http2WebSocketClient.OpenAsync(
-                    new ConnectionStream(connection), SchemeOf(secure), PathOf(url), AuthorityOf(url), [], randomSource, context.CancellationToken).ConfigureAwait(false);
+                    new ConnectionStream(connection), SchemeOf(secure), PathOf(context), ExtendedConnectOptionFields.AuthorityOf(context), [], ExtendedConnectOptionFields.Of(context), randomSource, context.CancellationToken).ConfigureAwait(false);
                 return await ExtendedConnectSession.RunAsync(new Http2ExtendedConnectChannel(webSocket), context).ConfigureAwait(false);
             }
             catch (Http2WebSocketException failure)
@@ -63,28 +71,41 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
 
     private async Task<TransferResult> OpenOverHttp3Async(ITransferContext context, IConnector connector, bool secure)
     {
-        if (!secure)
+        if (Http3RefusalOf(context, secure) is { } refusal)
         {
-            return TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "--ws-extended-connect h3 needs a wss:// URL: HTTP/3 always runs over TLS");
+            return refusal;
         }
 
-        CurlUrl url = context.Url;
         MultiplexedConnectResult connected = await connector.ConnectMultiplexedAsync(TargetOf(context, secure, "h3"), context.CancellationToken).ConfigureAwait(false);
         if (connected.Connection is not { } connection)
         {
-            return TransferResult.Failure(connected.ExitCode, connected.ErrorMessage!);
+            return TransferResult.Failure(connected.ExitCode, ServerTextEscaping.EscapeControlCharacters(connected.ErrorMessage!));
         }
 
         try
         {
             Http3ExtendedConnectWebSocket webSocket = await Http3ExtendedConnectClient.OpenAsync(
-                connection, SchemeOf(secure), PathOf(url), AuthorityOf(url), [], randomSource, context.CancellationToken).ConfigureAwait(false);
+                connection, SchemeOf(secure), PathOf(context), ExtendedConnectOptionFields.AuthorityOf(context), [], ExtendedConnectOptionFields.Of(context), randomSource, context.CancellationToken).ConfigureAwait(false);
             return await RunAndDisposeAsync(webSocket, context).ConfigureAwait(false);
         }
         catch (Http3ExtendedConnectException failure)
         {
             return TransferResult.Failure(CurlExitCode.Http3, failure.Message);
         }
+    }
+
+    // Why h3 cannot open the WebSocket, before anything is connected. The connector takes no SOCKS proxy for QUIC and
+    // would connect directly, so one is refused here (ADR-1812).
+    private static TransferResult? Http3RefusalOf(ITransferContext context, bool secure)
+    {
+        if (!secure)
+        {
+            return TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "--ws-extended-connect h3 needs a wss:// URL: HTTP/3 always runs over TLS");
+        }
+
+        return context.Proxy is { Kind: not (ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https) }
+            ? TransferResult.Failure(CurlExitCode.Proxy, "--ws-extended-connect h3 cannot go through a SOCKS proxy: HTTP/3 reaches its server through an HTTP or HTTPS proxy only")
+            : null;
     }
 
     private static async Task<TransferResult> RunAndDisposeAsync(Http3ExtendedConnectWebSocket webSocket, ITransferContext context)
@@ -103,13 +124,14 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
             ApplicationProtocols = [applicationProtocol],
             PoolScheme = secure && applicationProtocol == "h2" ? "https" : null,
             IsNeverPooled = secure && applicationProtocol == "h2",
+            Proxy = context.Proxy,
+            SpeaksHttp = true,
             Events = context.Events,
             DiagnosticLog = context.DiagnosticLog,
         };
 
     private static string SchemeOf(bool secure) => secure ? "https" : "http";
 
-    private static string PathOf(CurlUrl url) => url.Query is { } query ? $"{url.AbsolutePath}?{query}" : url.AbsolutePath;
-
-    private static string AuthorityOf(CurlUrl url) => url.IsDefaultPort ? url.Host : $"{url.Host}:{url.Port}";
+    private static string PathOf(ITransferContext context) =>
+        context.Http?.RequestTarget ?? (context.Url.Query is { } query ? $"{context.Url.AbsolutePath}?{query}" : context.Url.AbsolutePath);
 }

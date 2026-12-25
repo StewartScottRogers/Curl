@@ -4,18 +4,21 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.Masque.Tunnel;
 
 /// <summary>
-/// Checks the <c>--masque</c> hook against RFC 9298 section 3 and RFC 9484 section 4: curl's stream connector is kept
-/// and reaches the proxy, and every datagram channel QUIC opens goes through the proxy's upgrade.
+/// Checks the <c>--masque</c> hook against RFC 9298 section 3 and RFC 9484 section 4: curl's stream connector
+/// reaches the proxy and nothing else (ADR-1813), and every datagram channel QUIC opens goes through the proxy's upgrade.
 /// </summary>
 [TestClass]
 public sealed class MasqueConnectionHookTests
 {
     [TestMethod]
-    public void ConnectorOver_KeepsCurlsConnector()
+    public async Task ConnectorOver_GivesTheTransferAConnectorThatNeverOpensTcp()
     {
-        var curlConnector = new RecordingConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "unused"));
+        var curlConnector = new RecordingConnector(ConnectResult.Connected(new ScriptedProxyConnection()));
 
-        Assert.AreSame(curlConnector, new MasqueConnectionHook(MasqueProxyBytes.UdpTemplate, MasqueTunnelKind.ConnectUdp).ConnectorOver(curlConnector));
+        ConnectResult result = await new MasqueConnectionHook(MasqueProxyBytes.UdpTemplate, MasqueTunnelKind.ConnectUdp).ConnectorOver(curlConnector).ConnectAsync(new ConnectTarget("quic.example", 443, true), CancellationToken.None);
+
+        Assert.IsNull(result.Connection);
+        Assert.IsNull(curlConnector.Target);
     }
 
     [TestMethod]

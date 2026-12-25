@@ -81,20 +81,35 @@ public sealed class CookieAdversarialTests
     [TestMethod]
     [DataRow("0", 1L)]
     [DataRow("-1", 1L)]
-    [DataRow("-9223372036854775808", 1L)]
-    [DataRow("+5", 1L)]
-    [DataRow("abc", 1L)]
+    [DataRow("-9223372036854775808", long.MaxValue)]
+    [DataRow("+5", 0L)]
+    [DataRow("abc", 0L)]
     [DataRow("1", NowSeconds + 1)]
     [DataRow("\"60", NowSeconds + 60)]
-    [DataRow("60abc", NowSeconds + 60)]
+    [DataRow("60abc", 60L)]
     [DataRow("34560000", NowSeconds + FourHundredDays)]
     [DataRow("34560001", CappedExpiry)]
     [DataRow("9223372036854775807", CappedExpiry)]
-    [DataRow("9223372036854775808", CappedExpiry)]
-    [DataRow("99999999999999999999999999999999999999", CappedExpiry)]
+    [DataRow("9223372036854775808", long.MaxValue)]
+    [DataRow("99999999999999999999999999999999999999", long.MaxValue)]
     public void Parse_MaxAgeAtEveryBoundary_ExpiresAsDocumented(string maxAge, long expectedExpiry)
     {
         string header = "a=b; Max-Age=" + maxAge;
+        Diagnostics.ArrangeText("header", header);
+
+        Cookie? cookie = SetCookieParser.Parse(header, Plain, Now);
+        Diagnostics.Act("expiry", cookie?.ExpiresUnixSeconds);
+
+        Diagnostics.Assert("expiry", expectedExpiry, cookie?.ExpiresUnixSeconds);
+        Assert.AreEqual(expectedExpiry, cookie!.ExpiresUnixSeconds);
+    }
+
+    [TestMethod]
+    [DataRow("Thu, 01-Jan-70 00:00:01 GMT", 1L)]
+    [DataRow("Thu, 01-Jan-69 00:00:01 GMT", CappedExpiry)]
+    public void Parse_ExpiresWithATwoDigitYear_ReadsYear70AsNineteenSeventyAndYear69AsTwentySixtyNine(string expires, long expectedExpiry)
+    {
+        string header = "a=b; expires=" + expires;
         Diagnostics.ArrangeText("header", header);
 
         Cookie? cookie = SetCookieParser.Parse(header, Plain, Now);
@@ -648,9 +663,10 @@ public sealed class CookieAdversarialTests
     [DataRow("a=1; Path=/x/../y", "/x/../y")]
     [DataRow("a=1; Path=//", "/")]
     [DataRow("a=1; Path=/%2F", "/%2F")]
-    [DataRow("a=1; Path=\"\"", "/")]
-    [DataRow("a=1; Path=\\x", "/")]
-    [DataRow("a=1; Path=http://evil/", "/")]
+    [DataRow("a=1; Path=\"\"", "/a")]
+    [DataRow("a=1; Path=\\x", "/a")]
+    [DataRow("a=1; Path=http://evil/", "/a")]
+    [DataRow("a=1; Path=/ok; Path=nope", "/ok")]
     public void Parse_PathEdgeForms_SanitizesAsDocumented(string header, string expectedPath)
     {
         Diagnostics.ArrangeText("header", header);

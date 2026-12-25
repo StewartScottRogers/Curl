@@ -352,17 +352,17 @@ public sealed class SmtpProtocolHandlerCommandTests
         Assert.AreEqual(Ehlo + "NOOP\r\n", run.Sent);
         Diagnostics.Diff("output", "250-a\r\n", run.Output);
         Assert.AreEqual("250-a\r\n", run.Output);
-        AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 250, 7);
+        AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 0, 7);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_OverlongReplyLine_FailsWithExit100WithoutQuit()
+    public async Task ExecuteAsync_OverlongReplyLine_FailsWithExit100AndQuits()
     {
         CommandRun run = await RunAsync(EhloReply + "250 " + new string('x', 70000) + "\r\n", new MailRequestOptions { CustomCommand = "NOOP" });
 
-        Diagnostics.Diff("sent", Ehlo + "NOOP\r\n", run.Sent);
-        Assert.AreEqual(Ehlo + "NOOP\r\n", run.Sent);
-        AssertResult(run.Result, CurlExitCode.TooLarge, "A value or data field grew larger than allowed", 250, 0);
+        Diagnostics.Diff("sent", Ehlo + "NOOP\r\n" + Quit, run.Sent);
+        Assert.AreEqual(Ehlo + "NOOP\r\n" + Quit, run.Sent);
+        AssertResult(run.Result, CurlExitCode.TooLarge, "A value or data field grew larger than allowed", 0, 0);
     }
 
     [TestMethod]

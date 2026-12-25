@@ -25,4 +25,14 @@ public sealed class MissingCloseNotifyExceptionTests
         Assert.AreEqual("schannel: server closed abruptly (missing close_notify)", exception.Message);
         Assert.IsInstanceOfType<IOException>(exception);
     }
+
+    [TestMethod]
+    public void ReceiveFailure_OfAMissingCloseNotify_IsItsMessageOnEveryPlatform()
+    {
+        var failure = new MissingCloseNotifyException("Unexpected TLS EOF (missing close_notify)");
+
+        Assert.AreEqual(failure.Message, CurlSocketErrorText.ReceiveFailure(failure));
+        Assert.AreEqual(failure.Message, CurlSocketErrorText.ReceiveFailure(failure, isWindows: true));
+        Assert.AreEqual(failure.Message, CurlSocketErrorText.ReceiveFailure(failure, isWindows: false));
+    }
 }

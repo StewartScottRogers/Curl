@@ -14,11 +14,11 @@ internal static partial class EngineComposition
         runsOnWindows ? LdapDialect.WinLdap : LdapDialect.OpenLdap;
 
     /// <summary>
-    /// Gives the SSH algorithms the platform's curl offers: the Schannel build's on Windows, the
-    /// OpenSSL build's elsewhere.
+    /// Gives the SSH algorithms every platform's curl offers: the OpenSSL-backed libssh2 build's. The
+    /// official curl 8.24.0 for Windows (<c>curl-8.24.0_1-win64-mingw</c>) links libssh2 against
+    /// OpenSSL, as the Linux and macOS builds do, so Windows no longer offers the WinCNG list
+    /// (BL-6889, STD-483).
     /// </summary>
-    /// <param name="runsOnWindows">Whether the run is on Windows.</param>
     /// <returns>The algorithm preferences.</returns>
-    internal static SshAlgorithmPreferences SshAlgorithmPreferencesFor(bool runsOnWindows) =>
-        runsOnWindows ? SshAlgorithmPreferences.WindowsReference : SshAlgorithmPreferences.OpenSslReference;
+    internal static SshAlgorithmPreferences SshAlgorithmPreferencesFor() => SshAlgorithmPreferences.OpenSslReference;
 }

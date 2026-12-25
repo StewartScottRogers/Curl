@@ -10,11 +10,14 @@ namespace Curl.Original.Protocol.Rtsp;
 /// <param name="Transport">The <c>Transport</c> value a <c>SETUP</c> sends, or <see langword="null" />.</param>
 /// <param name="Body">The body, or <see langword="null" /> for none.</param>
 /// <param name="IsToolTransfer">
-/// Whether this is the curl tool's transfer, which sends curl's default <c>User-Agent</c> and a
-/// <c>Range</c> on its <c>OPTIONS</c> as measured (BL-591, BL-1293).
+/// Whether this is the curl tool's transfer, which sends curl's default <c>User-Agent</c> (BL-591)
+/// and judges its reply against <c>-C</c> (<see cref="RtspResumeCheck" />, BL-7018).
 /// </param>
 internal sealed record RtspRequestPlan(RtspRequestKind Kind, string Target, string? Transport, byte[]? Body, bool IsToolTransfer)
 {
+    /// <summary>The exit 25 message for a request with a body while line-ending conversion is on.</summary>
+    internal const string CrlfUploadRefused = "Cannot do CRLF conversions on upload";
+
     /// <summary>The exit 43 message for a <c>SETUP</c> with no <c>Transport</c>, <c>lib/rtsp.c</c>'s text.</summary>
     internal const string SetupWithoutTransport = "Refusing to issue an RTSP SETUP without a Transport: header.";
 
@@ -30,10 +33,10 @@ internal sealed record RtspRequestPlan(RtspRequestKind Kind, string Target, stri
     internal string MethodName => MethodNames[(int)Kind - 1];
 
     /// <summary>
-    /// Gets a value indicating whether a <c>-r</c> or <c>-C</c> range is sent: always for the tool,
-    /// otherwise only on <c>PLAY</c>, <c>PAUSE</c> and <c>RECORD</c>, as <c>rtsp_setup_request</c> does.
+    /// Gets a value indicating whether a <c>-r</c> or <c>-C</c> range is sent: only on <c>PLAY</c>, <c>PAUSE</c> and
+    /// <c>RECORD</c>, as <c>rtsp_setup_request</c> does, so never on the curl tool's <c>OPTIONS</c> (curl 8.24.0, BL-7018).
     /// </summary>
-    internal bool SendsRange => IsToolTransfer || Kind is RtspRequestKind.Play or RtspRequestKind.Pause or RtspRequestKind.Record;
+    internal bool SendsRange => Kind is RtspRequestKind.Play or RtspRequestKind.Pause or RtspRequestKind.Record;
 
     /// <summary>
     /// Gets the <c>Content-Type</c> a body is sent with: <c>application/sdp</c> for <c>ANNOUNCE</c>,

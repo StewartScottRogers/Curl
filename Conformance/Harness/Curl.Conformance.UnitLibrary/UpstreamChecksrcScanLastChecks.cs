@@ -31,6 +31,7 @@ internal static class UpstreamChecksrcScanLastChecks
     private static readonly Regex CallAfterParen = Pattern($@"^(.*?\()({Word}+)({Space}*\()");
     private static readonly Regex MemberAccess = Pattern(@"(->|\.)$");
     private static readonly Regex Stderr = Pattern($@"^([^""-]*{NotWord})(stderr)[^""_]");
+    private static readonly Regex PrintfZMask = Pattern("^(.*\".*)%z[dux].*\"");
     private static readonly Regex PreprocessorStart = Pattern(@"^ *#");
     private static readonly Regex FopenCall = Pattern($@"^(.*{NotWord})(curlx_fopen|CURLX_FOPEN_LOW|curlx_freopen|CURLX_FREOPEN_LOW){Space}*\([^,]*, *""([^""]*)");
     private static readonly Regex CloseParenEnd = Pattern(@"\)\z");
@@ -84,6 +85,7 @@ internal static class UpstreamChecksrcScanLastChecks
         CheckSemicolonColonAndLabel(run, scan);
         CheckSafeFree(run, scan);
         CheckBannedFunctions(run, scan);
+        CheckPrintfZ(run, scan);
         CheckStderr(run, scan);
         CheckFopenMode(run, scan);
         CheckBracePosition(run, scan);
@@ -230,6 +232,15 @@ internal static class UpstreamChecksrcScanLastChecks
 
         call = CallAfterParen.Match(line);
         return call.Success && run.IsBanned(call.Groups[2].Value) ? call : null;
+    }
+
+    // PRINTFZ is an extended warning, checked only when .checksrc enables it: a %zd, %zu or %zx mask in a string.
+    private static void CheckPrintfZ(UpstreamChecksrcRun run, UpstreamChecksrcRun.FileScan scan)
+    {
+        if (run.IsEnabled("PRINTFZ"))
+        {
+            WarnAtGroup(run, scan, PrintfZMask, scan.Text, "PRINTFZ", 0, "use of %zd/%zu/%zx is banned (use %ld/%lu/%lx with cast instead)");
+        }
     }
 
     // STDERR is an extended warning, checked only when .checksrc enables it, and never on a preprocessor line.

@@ -28,7 +28,16 @@ internal sealed class RecordingDataFileReader(IDataFileReader inner) : IDataFile
     }
 
     /// <inheritdoc />
+    public bool OpensButCannotBeRead(string path) => inner.OpensButCannotBeRead(path);
+
+    /// <inheritdoc />
+    public bool IsLongerThanIntMaxValue(string path) => inner.IsLongerThanIntMaxValue(path);
+
+    /// <inheritdoc />
     public byte[] ReadStandardInput() => inner.ReadStandardInput();
+
+    /// <inheritdoc />
+    public byte[] ReadStandardInputUpTo(long maximumBytes) => inner.ReadStandardInputUpTo(maximumBytes);
 
     /// <inheritdoc />
     public bool TryReadModificationTime(string path, out DateTimeOffset modificationTime, out string? failureReason) =>

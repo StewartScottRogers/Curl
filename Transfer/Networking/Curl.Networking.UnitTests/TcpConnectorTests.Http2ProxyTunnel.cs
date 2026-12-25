@@ -52,7 +52,7 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual(1, headers.StreamId);
         Assert.IsFalse(headers.HasFlag(Http2FrameFlags.EndStream));
         CollectionAssert.AreEqual(
-            new[] { ":method: CONNECT", ":authority: example.test:443", "user-agent: curl/8.23.0" },
+            new[] { ":method: CONNECT", ":authority: example.test:443", "user-agent: curl/8.24.0" },
             new HpackDecoder().Decode(Http2FramePayloadParser.ParseHeaders(headers).Fragment.Span).Select(field => $"{field.Name}: {field.Value}").ToArray());
 
         var connection = result.Connection!;
@@ -89,18 +89,65 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhenAnH2ProxyBreaksOffMidFrame_DisposesItsConnectionAndRethrows()
+    public async Task ConnectAsync_WhenAnH2ProxyResetsTheConnectStream_FailsWithExit56OverAnOpenedTcpConnection()
     {
-        var truncated = ProxyFrames(StatusHeaders(1, "200"))[..^1];
-        var proxyTls = new ScriptedConnection(truncated);
+        // curl 8.24.0 prints "curl: (56) Failure when receiving data from the peer", with %{num_connects} 1 (measured, STD-523).
+        var proxyTls = new ScriptedConnection(ProxyFrames(Http2FrameFactory.CreateRstStream(1, Http2ErrorCode.RefusedStream)));
+        var events = new RecordingTransferEvents();
         var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(proxyTls, "h2"), proxyHttp2: true);
 
-        Diagnostics.Arrange("proxy", "h2 proxy whose reply breaks off mid frame");
-        var thrown = await Assert.ThrowsExactlyAsync<EndOfStreamException>(async () =>
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 443, UseTls: false) { Events = events, Proxy = HttpsProxy });
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("Failure when receiving data from the peer", result.ErrorMessage);
+        Assert.IsTrue(result.IsTcpConnectedBeforeFailure);
+        Assert.IsTrue(proxyTls.IsDisposed);
+        CollectionAssert.AreEqual(Http2TunnelPrefaceLines, events.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenAnH2ProxyAnswersWithoutAStatus_FailsWithExit56AndCurlsMessageAsAVerboseLine()
+    {
+        const string message = "process_pending_input: nghttp2_session_mem_recv() returned -902:The user callback function failed";
+        var headers = Http2FrameFactory.CreateHeaders(1, new HpackEncoder().Encode([new HeaderField("x-note", "b")]), isEndStream: false, isEndHeaders: true);
+        var events = new RecordingTransferEvents();
+        var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(new ScriptedConnection(ProxyFrames(headers)), "h2"), proxyHttp2: true);
+
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 443, UseTls: false) { Events = events, Proxy = HttpsProxy });
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(message, result.ErrorMessage);
+        CollectionAssert.AreEqual(Http2TunnelPrefaceLines.Append(message).ToArray(), events.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenTheConnectToAnH2ProxyIsCancelled_DisposesItsConnectionAndRethrows()
+    {
+        var proxyTls = new ScriptedConnection(ProxyFrames()) { ExceptionAfterScript = new OperationCanceledException() };
+        var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(proxyTls, "h2"), proxyHttp2: true);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 443, UseTls: false) { Proxy = HttpsProxy }));
 
-        Diagnostics.Act("exception", thrown.GetType().Name);
-        Diagnostics.Assert("proxy connection disposed", true, proxyTls.IsDisposed);
+        Assert.IsTrue(proxyTls.IsDisposed);
+    }
+
+    [TestMethod]
+    [DataRow(1, DisplayName = "part way through the reply")]
+    [DataRow(int.MaxValue, DisplayName = "before the reply")]
+    public async Task ConnectAsync_WhenAnH2ProxyClosesItsConnectionBeforeAWholeReply_FailsWithExit7(int missingBytes)
+    {
+        var reply = ProxyFrames(StatusHeaders(1, "200"));
+        var proxyTls = new ScriptedConnection(missingBytes == 1 ? reply[..^1] : ProxyFrames());
+        var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(proxyTls, "h2"), proxyHttp2: true);
+
+        var events = new RecordingTransferEvents();
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 443, UseTls: false) { Events = events, Proxy = HttpsProxy });
+
+        Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("proxy closed connection", events.Info[^1]);
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("proxy closed connection", result.ErrorMessage);
         Assert.IsTrue(proxyTls.IsDisposed);
     }
 
@@ -119,7 +166,7 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, tlsProvider.ReceivedApplicationProtocols.ToArray());
         CollectionAssert.AreEqual(
             ProxyResolvedAndTriedLines
-                .Concat(["CONNECT: 'http/1.1' negotiated", "allocate connect buffer", "Establishing HTTP proxy tunnel to example.test:80"])
+                .Concat(["CONNECT: 'http/1.1' negotiated", "Establishing HTTP proxy tunnel to example.test:80"])
                 .Concat(["CONNECT phase completed for HTTP proxy", "CONNECT tunnel established, response 200"])
                 .ToArray(),
             events.Info);
@@ -173,7 +220,7 @@ public sealed partial class TcpConnectorTests
             new FakeTcpDialer { DialOutcome = _ => new ScriptedConnection([]) },
             tlsProvider,
             new ManualTimeProvider(),
-            HttpProxyTunnelOptions.Default with { MatchesSchannelBuild = false, ProxyHttp2 = proxyHttp2 });
+            HttpProxyTunnelOptions.Default with { ProxyHttp2 = proxyHttp2 });
 
     /// <summary>A TLS provider whose one handshake returns <paramref name="secured" /> agreeing on <paramref name="agreedProtocol" />, recording the offer.</summary>
     private sealed class AlpnRecordingTlsProvider(IConnection secured, string agreedProtocol) : IHandshakeReportingTlsProvider

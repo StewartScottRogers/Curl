@@ -11,16 +11,23 @@ namespace Libcurl.UnitTests.Options.Authentication;
 public sealed class EasyAuthenticationOptionSettersTests
 {
     private bool srpWasBuiltIn;
+    private bool ntlmWasBuiltIn;
 
     [TestInitialize]
-    public void MakeSrpBuiltIn()
+    public void MakeSrpAndNtlmBuiltIn()
     {
         srpWasBuiltIn = EasyAuthenticationOptionSetters.SrpIsBuiltIn;
+        ntlmWasBuiltIn = EasyAuthenticationOptionSetters.NtlmIsBuiltIn;
         EasyAuthenticationOptionSetters.SrpIsBuiltIn = true;
+        EasyAuthenticationOptionSetters.NtlmIsBuiltIn = true;
     }
 
     [TestCleanup]
-    public void RestoreSrp() => EasyAuthenticationOptionSetters.SrpIsBuiltIn = srpWasBuiltIn;
+    public void RestoreSrpAndNtlm()
+    {
+        EasyAuthenticationOptionSetters.SrpIsBuiltIn = srpWasBuiltIn;
+        EasyAuthenticationOptionSetters.NtlmIsBuiltIn = ntlmWasBuiltIn;
+    }
 
     [TestMethod]
     public void SetOption_Netrc_TakesZeroToTwoAndRefusesTheRest()
@@ -86,6 +93,21 @@ public sealed class EasyAuthenticationOptionSettersTests
         Refused(CurlOption.Proxyauth, (long)int.MinValue - 1);
         AssertNotBuiltIn(CurlOption.Httpauth, HttpAuthenticationMethods.Only);
         AssertNotBuiltIn(CurlOption.Proxyauth, 1L << 31);
+    }
+
+    [TestMethod]
+    [DataRow(CurlOption.Httpauth)]
+    [DataRow(CurlOption.Proxyauth)]
+    public void SetOption_AuthWithoutNtlm_DropsCurlauthNtlmAndAnswersNotBuiltInWhenNothingElseIsLeft(CurlOption option)
+    {
+        EasyAuthenticationOptionSetters.NtlmIsBuiltIn = false;
+
+        AssertNotBuiltIn(option, HttpAuthenticationMethods.Ntlm);
+        AssertNotBuiltIn(option, HttpAuthenticationMethods.Ntlm | HttpAuthenticationMethods.Only);
+        Assert.AreEqual(HttpAuthenticationMethods.Basic, Method(option, SetOk(option, HttpAuthenticationMethods.Basic | HttpAuthenticationMethods.Ntlm)));
+        Assert.AreEqual(HttpAuthenticationMethods.Digest | HttpAuthenticationMethods.Negotiate, Method(option, SetOk(option, 8L | 2L | 4L)));
+        Assert.AreEqual(HttpAuthenticationMethods.None, Method(option, SetOk(option, 0)));
+        Assert.AreEqual(HttpAuthenticationMethods.Any & ~HttpAuthenticationMethods.Ntlm, Method(option, SetOk(option, -17L)));
     }
 
     [TestMethod]
@@ -213,4 +235,7 @@ public sealed class EasyAuthenticationOptionSettersTests
         Assert.AreEqual("value", read(options.Authentication), $"{option}");
         Assert.IsNull(read(Set(options, option, null).Authentication), $"{option} null");
     }
+
+    private static HttpAuthenticationMethods Method(CurlOption option, EasyAuthenticationOptions authentication) =>
+        option == CurlOption.Httpauth ? authentication.HttpAuthentication : authentication.ProxyAuthentication;
 }

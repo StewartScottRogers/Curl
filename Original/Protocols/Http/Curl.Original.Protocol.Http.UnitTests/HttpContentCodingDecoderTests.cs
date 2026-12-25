@@ -34,8 +34,9 @@ public sealed class HttpContentCodingDecoderTests
     /// <summary>
     /// Measured: <c>00 01 02 …</c> as gzip gives <c>incorrect header check</c>, and
     /// <c>1F 8B 07</c> gives <c>unknown compression method</c>. A zlib header naming method 7
-    /// (<c>77 09</c>) fails the same way, as zlib reports it. Corrupt data past a good header,
-    /// and corrupt Brotli (measured), give curl's generic exit 61 text (ADR-0031); raw deflate here is a dynamic block, since a reserved or broken stored first block gets zlib's own text (BL-1810).
+    /// (<c>77 09</c>) fails the same way, as zlib reports it. Corrupt data past a good header
+    /// gives curl's generic exit 61 text (ADR-0031); corrupt Brotli gives <c>Brotli stream ended
+    /// before completion</c> (measured with curl 8.24.0, Schannel build, GF-0152); raw deflate here is a dynamic block, since a reserved or broken stored first block gets zlib's own text (BL-1810).
     /// </summary>
     [TestMethod]
     [DataRow("gzip", "000102030405060708090A0B", "Error while processing content unencoding: incorrect header check", DisplayName = "gzip: not a gzip or zlib header")]
@@ -44,7 +45,8 @@ public sealed class HttpContentCodingDecoderTests
     [DataRow("deflate", "7709000000", "Error while processing content unencoding: unknown compression method", DisplayName = "deflate: zlib header with method 7")]
     [DataRow("gzip", "1F8B080000000000000AFFFFFFFF", "Error while processing content unencoding: invalid block type", DisplayName = "gzip: corrupt data")]
     [DataRow("deflate", "FDFFFFFF", "Error while processing content unencoding: too many length or distance symbols", DisplayName = "deflate: corrupt raw data")]
-    [DataRow("br", "FFFFFFFF", "Unrecognized or bad HTTP Content or Transfer-Encoding", DisplayName = "br: corrupt data")]
+    [DataRow("br", "FFFFFFFF", "Brotli stream ended before completion", DisplayName = "br: corrupt data (curl 8.24.0, GF-0152)")]
+    [DataRow("br", "009C05761B5D81A43C8BE9990683BF97203CABAA1E978FDF", "Brotli stream ended before completion", DisplayName = "br: upstream test315 body")]
     public void Decode_CorruptBody_ThrowsExit61WithTheMeasuredMessage(string coding, string encoded, string message)
     {
         Diagnostics.Arrange("coding", coding);
@@ -109,7 +111,7 @@ public sealed class HttpContentCodingDecoderTests
 
     /// <summary>
     /// Measured: the first 15 bytes of the gzip body alone make curl write <c>hell</c> and
-    /// exit 0; a body that ends before its stream does is not an error.
+    /// exit 0 (curl 8.21.0; 8.24.0 then fails it, see <see cref="Finish_BodyEndedBeforeItsStream_ThrowsExit61NamingTheCoding" />).
     /// </summary>
     [TestMethod]
     public void Decode_TruncatedGzip_DecodesWhatArrivedWithoutFailing()
@@ -315,7 +317,7 @@ public sealed class HttpContentCodingDecoderTests
 
     /// <summary>
     /// Measured (BL-861 Notes): the frame's first 15 bytes write <c>hello </c>, what its raw
-    /// block gave, and exit 0; a body that ends mid-frame is not an error.
+    /// block gave, and exit 0 (curl 8.21.0; 8.24.0 then fails it, see <see cref="Finish_BodyEndedBeforeItsStream_ThrowsExit61NamingTheCoding" />).
     /// </summary>
     [TestMethod]
     public void Decode_TruncatedZstdFrame_WritesWhatArrivedWithoutFailing()
@@ -404,6 +406,75 @@ public sealed class HttpContentCodingDecoderTests
         {
             CollectionAssert.AreEqual(Enumerable.Repeat((byte)'A', 40000).ToArray(), Decode("zstd", encoded, chunkSize), $"Chunk size {chunkSize}");
         }
+    }
+
+    /// <summary>
+    /// Measured with curl 8.24.0 (upstream test4271, test4272, test4273): a body that ends
+    /// after some encoded bytes arrived and before its stream finished is exit 61, naming its
+    /// coding, whatever the bytes are and however they were split (BL-6838).
+    /// </summary>
+    [TestMethod]
+    [DataRow("br", "414141", HttpTransferMessages.BrotliStreamEndedBeforeCompletion, DisplayName = "br: AAA")]
+    [DataRow("br", "0B0280", HttpTransferMessages.BrotliStreamEndedBeforeCompletion, DisplayName = "br: the head of hello")]
+    [DataRow("gzip", "41", HttpTransferMessages.GzipStreamEndedBeforeCompletion, DisplayName = "gzip: one byte held")]
+    [DataRow("gzip", "1F8B080000000000000ACB48CDC9C907", HttpTransferMessages.GzipStreamEndedBeforeCompletion, DisplayName = "gzip: no trailer")]
+    [DataRow("gzip", "1F8B080000000000000ACB48CDC9C9070086A6103605", HttpTransferMessages.GzipStreamEndedBeforeCompletion, DisplayName = "gzip: half a trailer")]
+    [DataRow("deflate", "41414141", HttpTransferMessages.DeflateStreamEndedBeforeCompletion, DisplayName = "deflate: AAAA")]
+    [DataRow("deflate", "789CCB48CDC9C9", HttpTransferMessages.DeflateStreamEndedBeforeCompletion, DisplayName = "deflate: zlib stream cut")]
+    [DataRow("deflate", "CB48CD", HttpTransferMessages.DeflateStreamEndedBeforeCompletion, DisplayName = "deflate: raw stream cut")]
+    [DataRow("zstd", "28B52FFD200B590000" + "68656C6C6F", HttpTransferMessages.ZstdStreamEndedBeforeCompletion, DisplayName = "zstd: hello, cut")]
+    [DataRow("zstd", ZstdHelloFrame + "28B52F", HttpTransferMessages.ZstdStreamEndedBeforeCompletion, DisplayName = "zstd: a second frame begun")]
+    public void Finish_BodyEndedBeforeItsStream_ThrowsExit61NamingTheCoding(string coding, string encoded, string message)
+    {
+        Diagnostics.Arrange("coding", coding);
+        Diagnostics.Arrange("encoded", encoded);
+        foreach (int chunkSize in ChunkSizes)
+        {
+            HttpTransferException thrown = Assert.ThrowsExactly<HttpTransferException>(
+                () => DecodeAndFinish(coding, HttpContentDecoderTests.Bytes(encoded), chunkSize));
+
+            Diagnostics.Assert($"message at chunk size {chunkSize}", message, thrown.Message);
+            Assert.AreEqual(CurlExitCode.BadContentEncoding, thrown.ExitCode, $"Chunk size {chunkSize}");
+            Assert.AreEqual(message, thrown.Message, $"Chunk size {chunkSize}");
+        }
+    }
+
+    /// <summary>
+    /// A body whose stream finished, and one that had no bytes at all, end without error
+    /// (an empty body stays exit 0, BL-6838).
+    /// </summary>
+    [TestMethod]
+    [DataRow("gzip", HttpContentDecoderTests.Gzip, DisplayName = "gzip")]
+    [DataRow("deflate", HttpContentDecoderTests.ZLib, DisplayName = "zlib")]
+    [DataRow("deflate", HttpContentDecoderTests.RawDeflate, DisplayName = "raw deflate")]
+    [DataRow("br", HttpContentDecoderTests.Brotli, DisplayName = "br")]
+    [DataRow("zstd", ZstdHelloFrame, DisplayName = "zstd")]
+    [DataRow("zstd", ZstdHelloFrame + ZstdHelloFrame, DisplayName = "zstd, two frames")]
+    [DataRow("gzip", "", DisplayName = "gzip: no bytes")]
+    [DataRow("deflate", "", DisplayName = "deflate: no bytes")]
+    [DataRow("br", "", DisplayName = "br: no bytes")]
+    [DataRow("zstd", "", DisplayName = "zstd: no bytes")]
+    public void Finish_BodyWhoseStreamFinishedOrWithNoBytes_Succeeds(string coding, string encoded)
+    {
+        Diagnostics.Arrange("coding", coding);
+        foreach (int chunkSize in ChunkSizes)
+        {
+            DecodeAndFinish(coding, HttpContentDecoderTests.Bytes(encoded), chunkSize);
+        }
+    }
+
+    private static void DecodeAndFinish(string coding, byte[] encoded, int chunkSize)
+    {
+        using HttpContentCodingDecoder decoder = new(CodingOf(coding));
+        for (int offset = 0; offset < encoded.Length; offset += chunkSize)
+        {
+            foreach (ReadOnlyMemory<byte> piece in decoder.Decode(encoded.AsMemory(offset, Math.Min(chunkSize, encoded.Length - offset))))
+            {
+                _ = piece.Length;
+            }
+        }
+
+        decoder.Finish();
     }
 
     private static byte[] Decode(string coding, byte[] encoded, int chunkSize)

@@ -17,6 +17,9 @@ internal interface IExtendedConnectChannel
     /// <returns>The runs, or <see langword="null" /> once the server has ended its side of the stream.</returns>
     Task<IReadOnlyList<WsFrameRun>?> ReceiveAsync(CancellationToken cancellationToken);
 
+    /// <summary>Gets whether the bytes received so far end inside a frame: some of its head or payload is still to come.</summary>
+    bool EndsInsideFrame { get; }
+
     /// <summary>Ends the client's side of the stream.</summary>
     /// <param name="cancellationToken">Cancels the close.</param>
     /// <returns>A task that completes when the stream's end is sent.</returns>

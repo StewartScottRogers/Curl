@@ -72,8 +72,8 @@
 // upstream-certificates (UpstreamCertificateFolder.Prepare), so the SFTP, SCP and TLS cases run
 // instead of skipping for a missing variable. That folder is deleted with the logs.
 //
-// Known limit: UpstreamCaseRunner.CurlVersion is a constant ("8.23.0" since BL-6188), so %VERSION in
-// a newer release's cases is substituted with it until the next retarget ADR moves it (ADR-1528).
+// Known limit: UpstreamCaseRunner.CurlVersion is a constant ("8.24.0" since BL-6741), so %VERSION in
+// a newer release's cases is substituted with it until the next retarget ADR moves it (ADR-1641).
 #:project ../../Conformance/Harness/Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj
 #:project ../../Conformance/SshServer/Curl.Conformance.SshServer.UnitLibrary/Curl.Conformance.SshServer.UnitLibrary.csproj
 #:project ../../Conformance/Http2Server/Curl.Conformance.Http2Server.UnitLibrary/Curl.Conformance.Http2Server.UnitLibrary.csproj
@@ -167,7 +167,7 @@ string certificateFolder = Path.Combine(Path.GetDirectoryName(outputPath)!, "ups
 string certificateDirectory = UpstreamCertificateFolder.Prepare(
     Path.Combine(Path.GetDirectoryName(testDataFolder.TrimEnd('\\', '/'))!, "certs"), certificateFolder, TimeProvider.System);
 UpstreamServers servers = new(
-    UpstreamSshServerFactory.Create(OperatingSystem.IsWindows()),
+    UpstreamSshServerFactory.Create(windowsBuildOfCurl: false), // Ed25519 keys on every platform: every platform's curl links the OpenSSL libssh2 (BL-6889, ADR-1663)
     new UpstreamHttp2Server(UpstreamHttp2ServerFactory.Create, UpstreamHttp2ServerFactory.CreateTls),
     new UpstreamHttp3Server((backend, certificate) => UpstreamHttp3ServerFactory.Create(
         backend,
@@ -331,6 +331,7 @@ static IReadOnlyDictionary<string, Func<UpstreamCurlInvocation, Func<UpstreamCur
         [UpstreamTest1488Script.ScriptName] = UpstreamTest1488Script.RunAsync,
         [UpstreamTest1544Script.ScriptName] = UpstreamTest1544Script.RunAsync,
         [UpstreamTest1707Script.ScriptName] = (invocation, runCurl) => new UpstreamTest1707Script(sourceTreeFolder).RunAsync(invocation, runCurl),
+        [UpstreamTest3772Script.ScriptName] = new UpstreamTest3772Script(TimeProvider.System).RunAsync,
         [UpstreamTest745Script.ScriptName] = UpstreamTest745Script.RunAsync,
         [UpstreamTest971Script.ScriptName] = UpstreamTest971Script.RunAsync,
     };
@@ -698,7 +699,7 @@ internal static class MeasuredLibTests
             createDispatcher: null,
             CurlEasyErrorText.Of,
             name => invocation.EnvironmentVariables.GetValueOrDefault(name),
-            new EngineDialing(new InMemoryServerTcpDialer(invocation.Connector), new StalledLookupDnsResolver(new LoopbackOnlyDnsResolver(), TimeProvider.System), invocation.DatagramConnector, invocation.ConnectionListener, UsesHandBuiltNtlm: true),
+            new EngineDialing(new InMemoryServerTcpDialer(invocation.Connector), new StalledLookupDnsResolver(new LoopbackOnlyDnsResolver(), TimeProvider.System), invocation.DatagramConnector, invocation.ConnectionListener, UsesHandBuiltNtlm: true, SuppliedSockets: invocation.SocketPairs),
             signingClock: SigningClockFor(invocation.EnvironmentVariables),
             webSocketRandomSource: WebSocketRandomSourceFor(invocation.EnvironmentVariables),
             standardInput: invocation.StandardInput,

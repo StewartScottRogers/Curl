@@ -1,3 +1,5 @@
+using Curl.Extension.Abstractions;
+
 namespace Curl.Extension.WebDavTools.Multistatus;
 
 /// <summary>The outcome of reading a <c>207 Multistatus</c> body: its entries, or why it was refused.</summary>
@@ -29,7 +31,8 @@ public sealed class WebDavMultistatusResult
 
     /// <summary>Returns the result of a body that was refused.</summary>
     /// <param name="kind">Why it was refused.</param>
-    /// <param name="failure">A description of why it was refused.</param>
+    /// <param name="failure">A description of why it was refused; its control characters are escaped.</param>
     /// <returns>A failed result.</returns>
-    public static WebDavMultistatusResult Refused(WebDavMultistatusFailureKind kind, string failure) => new(null, kind, failure);
+    public static WebDavMultistatusResult Refused(WebDavMultistatusFailureKind kind, string failure) =>
+        new(null, kind, ServerTextEscaping.EscapeControlCharacters(failure));
 }

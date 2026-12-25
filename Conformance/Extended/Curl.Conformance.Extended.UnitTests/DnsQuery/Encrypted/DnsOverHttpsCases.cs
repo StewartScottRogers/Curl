@@ -5,6 +5,7 @@ using System.Text;
 using Curl.Conformance.Extended.DnsQuery.Encrypted;
 using Curl.Conformance.Extended.DnsQuery.Reference;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.DnsQuery.Encrypted;
@@ -98,7 +99,7 @@ public sealed class DnsOverHttpsCases
             using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
             DohHttp2ReferenceServer server = new((_, _) => [new DnsReferenceReply { Answers = [DnsReferenceRecord.A(Name, 300, "192.0.2.1")] }], certificate);
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 InProcessCurl.RunAsync,
                 [ReferenceRoute.Tcp(443, server)],
                 ["-sS", "-k", "--dns-transport", "https", Url]);
@@ -121,7 +122,7 @@ public sealed class DnsOverHttpsCases
             using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
             DnsTlsRefusalServer server = new(certificate);
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 InProcessCurl.RunAsync,
                 [ReferenceRoute.Tcp(443, server)],
                 ["-sS", "--dns-transport", "https", Url]);
@@ -135,7 +136,7 @@ public sealed class DnsOverHttpsCases
     private static async Task<CurlRunResult> RunAsync(DohReferenceServer server)
     {
         using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
-        return await ExtendedConformanceHarness.RunAsync(
+        return await UnmovingClockRun.RunAsync(
             InProcessCurl.RunAsync,
             [ReferenceRoute.Tls(443, server, certificate)],
             ["-sS", "-k", "--dns-transport", "https", Url]);

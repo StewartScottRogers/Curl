@@ -71,13 +71,34 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WithCurvesTheClientCannotUse_FailsWithExit59BeforeOpeningAChannel()
+    public async Task ConnectMultiplexedAsync_InTheWindowsBuildWithTwoCurves_SendsAKeyShareForEach()
     {
+        // curl 8.24.0 for Windows (LibreSSL), --http3-only --curves P-256:X25519: both groups get a key share (measured, ADR-1923).
         var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
-        var options = new TlsClientOptions(Insecure: true, Curves: "no-such-curve");
+        var options = new TlsClientOptions(Insecure: true, Curves: "P-256:X25519");
         Diagnostics.Arrange("curves", options.Curves);
 
-        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: false), Target());
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: true), Target());
+
+        Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        await using var connection = result.Connection!;
+        var hello = opener.Opened.Single().Server!.Tls!.ClientHello!;
+        Assert.AreEqual("00040017001d", Convert.ToHexStringLower(Data(hello, TlsExtensionType.SupportedGroups)));
+        Assert.AreEqual("0017:65 001d:32", KeyShares(hello));
+    }
+
+    [TestMethod]
+    [DataRow(false, "no-such-curve", DisplayName = "OpenSSL build, an unknown name")]
+    [DataRow(true, "no-such-curve", DisplayName = "Windows build, an unknown name")]
+    [DataRow(true, "?no-such-curve", DisplayName = "Windows build, a prefix only OpenSSL reads")]
+    public async Task ConnectMultiplexedAsync_WithCurvesTheClientCannotUse_FailsWithExit59BeforeOpeningAChannel(bool matchesSchannelBuild, string curves)
+    {
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var options = new TlsClientOptions(Insecure: true, Curves: curves);
+        Diagnostics.Arrange("curves", options.Curves);
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild), Target());
 
         Diagnostics.Assert("exit code", CurlExitCode.SslCipher, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCipher, result.ExitCode);

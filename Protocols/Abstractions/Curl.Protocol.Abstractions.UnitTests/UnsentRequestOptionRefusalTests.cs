@@ -43,6 +43,20 @@ public sealed class UnsentRequestOptionRefusalTests
     public void RefusalOf_NoHttpOptions_IsNull() =>
         Assert.IsNull(UnsentRequestOptionRefusal.RefusalOf(Context(null)));
 
+    [TestMethod]
+    public void RefusalOf_AppendUpload_NamesAppendOption() =>
+        StringAssert.Contains(UnsentRequestOptionRefusal.RefusalOf(new TransferContext { Url = CurlUrl.Parse("s3://bkt/obj"), Output = new MemoryStream(), Upload = new MemoryStream(), Append = true }), "s3:// does not support -a/--append;");
+
+    [TestMethod]
+    public void RefusalOf_AppendWithoutUpload_IsNull() =>
+        Assert.IsNull(UnsentRequestOptionRefusal.RefusalOf(new TransferContext { Url = CurlUrl.Parse("s3://bkt/obj"), Output = new MemoryStream(), Append = true }));
+
+    [TestMethod]
+    public void RefusalOf_Compressed_NamesCompressedOption() =>
+        Assert.AreEqual(
+            "s3:// does not support --compressed; it writes the object's bytes as stored and decodes no Content-Encoding",
+            UnsentRequestOptionRefusal.RefusalOf(Context(new HttpRequestOptions { Compressed = true })));
+
     private static TransferContext Context(HttpRequestOptions? http, TimeCondition? timeCondition = null) =>
         new() { Url = CurlUrl.Parse("s3://bkt/obj"), Output = new MemoryStream(), Http = http, TimeCondition = timeCondition };
 }

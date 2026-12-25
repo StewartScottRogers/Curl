@@ -12,6 +12,7 @@ namespace Curl.Conformance;
 /// <list type="bullet">
 /// <item><c>exit((stat("FILE"))[9] != EPOCH)</c>: exits 1 unless FILE's modification time is EPOCH
 /// seconds (a missing file counts as 0, as Perl's undefined value does).</item>
+/// <item><c>exit((stat("FILE"))[9] == EPOCH)</c>: the opposite, exits 1 when FILE's modification time is EPOCH seconds.</item>
 /// <item><c>print 'TEXT' if('A' ne 'B');</c>: prints TEXT when A and B differ.</item>
 /// <item><c>print 'TEXT' if($^O eq 'X' || ...);</c>: prints TEXT when the given Perl OS name is one of them.</item>
 /// <item><c>if("HOST" !~ /PATTERN/) {print "TEXT"; exit(1)}</c>: prints TEXT and exits 1 when HOST does not match.</item>
@@ -44,6 +45,7 @@ internal static class UpstreamPerlOneLiner
     private static readonly (Regex Pattern, Func<Match, string, UpstreamPerlOneLinerResult> Run)[] Forms =
     [
         (Form(@"-e 'exit\(\(stat\(""(?<file>[^""]+)""\)\)\[9\] != (?<epoch>-?\d+)\)'"), (match, _) => ModificationTimeIs(match)),
+        (Form(@"-e 'exit\(\(stat\(""(?<file>[^""]+)""\)\)\[9\] == (?<epoch>-?\d+)\)'"), (match, _) => ModificationTimeIsNot(match)),
         (Form(@"-e ""print '(?<text>[^']*)' if\('(?<left>[^']*)' ne '(?<right>[^']*)'\);"""), (match, _) => PrintIfDifferent(match)),
         (Form(@"-e ""if\('(?<left>[^']*)' ne '(?<right>[^']*)'\) \{print '(?<text>[^']*)';\} else \{exec '(?<resolve>" + UpstreamResolveCheck.Program + @"(?: --ipv[46])? \S+)'; print '[^']*';\}"""), (match, _) => PrintIfDifferentElseResolve(match)),
         (Form(@"-e ""print '(?<text>[^']*)' if\((?<names>\$\^O eq '[^']+'(?: \|\| \$\^O eq '[^']+')*)\);"""), PrintIfOperatingSystem),
@@ -91,11 +93,15 @@ internal static class UpstreamPerlOneLiner
 
     private static Regex Form(string pattern) => new("^" + pattern + "$", RegexOptions.CultureInvariant, UpstreamRegex.MatchTimeout);
 
-    private static UpstreamPerlOneLinerResult ModificationTimeIs(Match match)
+    private static UpstreamPerlOneLinerResult ModificationTimeIs(Match match) => new(ModificationTimeMatches(match) ? 0 : 1, "");
+
+    private static UpstreamPerlOneLinerResult ModificationTimeIsNot(Match match) => new(ModificationTimeMatches(match) ? 1 : 0, "");
+
+    private static bool ModificationTimeMatches(Match match)
     {
         string file = match.Groups["file"].Value;
         long seconds = File.Exists(file) ? new DateTimeOffset(File.GetLastWriteTimeUtc(file)).ToUnixTimeSeconds() : 0;
-        return new(seconds == long.Parse(match.Groups["epoch"].Value) ? 0 : 1, "");
+        return seconds == long.Parse(match.Groups["epoch"].Value);
     }
 
     private static UpstreamPerlOneLinerResult PrintIfDifferent(Match match) =>

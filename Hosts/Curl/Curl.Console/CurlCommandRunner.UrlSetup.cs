@@ -43,7 +43,7 @@ internal sealed partial class CurlCommandRunner
             return (await RefuseQueryOnIpfsUrlAsync(options, transfer).ConfigureAwait(false), transfer.Url, string.Empty);
         }
 
-        if (!TryRewriteIpfsUrl(options, transfer.Url, out string givenUrl, out IpfsGatewayFailure? ipfsFailure))
+        if (!TryRewriteIpfsUrl(options, transfer.Url, transfer.UploadFile, out string givenUrl, out IpfsGatewayFailure? ipfsFailure))
         {
             return (await ReportIpfsGatewayFailureAsync(options, transfer, ipfsFailure).ConfigureAwait(false), givenUrl, string.Empty);
         }
@@ -100,6 +100,7 @@ internal sealed partial class CurlCommandRunner
 
         dispatch.LoadResolveEntries(eventsBeforeConnecting);
         TraceTransferStart(options, eventsBeforeConnecting);
+        ReportAppliedDefaultProtocol(options, givenUrl, eventsBeforeConnecting);
         if (await transferPerformer.LoadCookieFilesAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), transferUrl, fileSystem, standardInput, eventsBeforeConnecting).ConfigureAwait(false) is { } cookieFileFailure)
         {
             return (cookieFileFailure, transferUrl);
@@ -124,7 +125,16 @@ internal sealed partial class CurlCommandRunner
     /// <param name="transferUrl">The URL transferred, or that would have been.</param>
     /// <returns>A task that completes when the file is read.</returns>
     private Task OpenAltSvcCacheAsync(CommandLineOptions options, RunningTransferState state, string transferUrl) =>
-        transferPerformer.OpenAltSvcCacheAsync(state, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), transferUrl, fileSystem, diagnosticLog, altSvcUsesOverHttp);
+        transferPerformer.OpenAltSvcCacheAsync(state, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), transferUrl, fileSystem, diagnosticLog, altSvcUsesOverHttp, hstsClock);
+
+    // curl's -v line for a URL typed without a scheme that --proto-default gave one (STD-578).
+    private static void ReportAppliedDefaultProtocol(CommandLineOptions options, string givenUrl, ITransferEvents eventsBeforeConnecting)
+    {
+        if (options.DefaultProtocol is { } scheme && UrlSchemeGuesser.AddScheme(givenUrl, scheme) != givenUrl)
+        {
+            eventsBeforeConnecting.ReportInfo($"Applied default protocol '{scheme}'");
+        }
+    }
 
     /// <summary>
     /// Gives a URL typed without a scheme the <c>--proto-default</c> scheme or the one

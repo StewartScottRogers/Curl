@@ -7,7 +7,8 @@ namespace Curl.Cli;
 /// <see cref="CommandLineOptions"/>: <c>name=content</c>, <c>name@file</c> or <c>name@-</c> (standard input),
 /// optionally with a <c>[start-end]</c> or <c>[start-]</c> byte range after the name, and <c>%name</c> to
 /// import the environment variable <c>name</c>, which must be set unless <c>=</c> or <c>@</c> gives a
-/// default. An imported value is never cut to the byte range. A name that is empty or 128 bytes or longer,
+/// default; an imported value is cut to the byte range, as curl 8.24.0 does, and a range on
+/// <c>name@-</c> reads standard input only as far as its end, so the next <c>@-</c> carries on from there. A name that is empty or 128 bytes or longer,
 /// and a value that is neither of these forms, are skipped with a warning; a malformed or backwards range
 /// is refused, and so is a file that cannot be opened.
 /// </summary>
@@ -47,17 +48,30 @@ internal static class VariableDefinition
         }
 
         string? imported = imports ? options.ReadEnvironmentVariable(name) : null;
-        return ImportIsMissing(imports, imported, rest)
-            ? CommandLineRefusal.VariableExpansionFailure(spelledOption, $"Variable '{name}' import fail, not set", options.ErrorsHidden)
-            : ApplyAfterName(options, name, rest, imported, (value, spelledOption, pathExists, dataFileReader));
+        return ApplyAfterName(options, name, rest, (imports, imported), (value, spelledOption, pathExists, dataFileReader));
     }
 
     /// <summary>
-    /// Reports whether an import has nothing to set: <c>%name</c> alone, with no <c>=</c> or <c>@</c> default,
-    /// for an environment variable that is not set, which curl refuses.
+    /// Reads the byte range after the name, then refuses an import that is not set and has no default
+    /// after the range, sets the variable to the imported environment value cut to the range when there is
+    /// one, or else to what follows the range.
     /// </summary>
-    private static bool ImportIsMissing(bool imports, string? imported, string rest) =>
-        imports && imported is null && rest.Length == 0;
+    private static CommandLineRefusal? ApplyAfterName(CommandLineOptions options, string name, string rest, (bool Imports, string? Imported) import, (string Value, string SpelledOption, Func<string, bool> PathExists, IDataFileReader DataFileReader) source)
+    {
+        if (!VariableByteRange.TryRead(ref rest, out VariableByteRange range))
+        {
+            return CommandLineRefusal.VariableSyntaxError(source.SpelledOption);
+        }
+
+        if (import.Imports && import.Imported is null && rest.Length == 0)
+        {
+            return CommandLineRefusal.VariableExpansionFailure(source.SpelledOption, $"Variable '{name}' import fail, not set", options.ErrorsHidden);
+        }
+
+        return import.Imported is not null
+            ? Set(options, name, range.Cut(Encoding.UTF8.GetBytes(import.Imported)))
+            : ApplyContent(options, name, rest, range, source);
+    }
 
     /// <summary>
     /// Reads the name starting at <paramref name="nameStart"/>, or warns, as curl does, that its length
@@ -75,22 +89,6 @@ internal static class VariableDefinition
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Reads the byte range after the name, then sets the variable to the imported environment value when
-    /// there is one, or else to what follows the range.
-    /// </summary>
-    private static CommandLineRefusal? ApplyAfterName(CommandLineOptions options, string name, string rest, string? imported, (string Value, string SpelledOption, Func<string, bool> PathExists, IDataFileReader DataFileReader) source)
-    {
-        if (!VariableByteRange.TryRead(ref rest, out VariableByteRange range))
-        {
-            return CommandLineRefusal.VariableSyntaxError(source.SpelledOption);
-        }
-
-        return imported is not null
-            ? Set(options, name, Encoding.UTF8.GetBytes(imported))
-            : ApplyContent(options, name, rest, range, source);
     }
 
     /// <summary>Sets the variable from what follows its name and range: <c>@file</c>, <c>@-</c> or <c>=content</c>; skips it with a warning otherwise.</summary>
@@ -119,8 +117,17 @@ internal static class VariableDefinition
 
         return dataFileReader.TryReadFile(file, out byte[] contents)
             ? Set(options, name, range.Cut(contents))
-            : CommandLineRefusal.VariableFileUnreadable(spelledOption, file, OpenFailureReason(file, pathExists), options.ErrorsHidden);
+            : RefuseUnreadableFile(options, spelledOption, file, pathExists, dataFileReader);
     }
+
+    /// <summary>
+    /// A directory or file curl's Linux and macOS builds open but cannot read is refused without a <c>Failed to open</c>
+    /// line, as curl 8.24.0 refuses <c>--variable v@dir</c> (BL-6909); any other unreadable file prints it.
+    /// </summary>
+    private static CommandLineRefusal RefuseUnreadableFile(CommandLineOptions options, string spelledOption, string file, Func<string, bool> pathExists, IDataFileReader dataFileReader) =>
+        dataFileReader.OpensButCannotBeRead(file)
+            ? CommandLineRefusal.DataFileOpenedButUnreadable(spelledOption)
+            : CommandLineRefusal.VariableFileUnreadable(spelledOption, file, OpenFailureReason(file, pathExists), options.ErrorsHidden);
 
     /// <summary>
     /// Sets a <c>--variable name@-</c> from standard input, read in text mode by curl's Windows build
@@ -132,7 +139,7 @@ internal static class VariableDefinition
         byte[] contents;
         try
         {
-            contents = dataFileReader.ReadStandardInput();
+            contents = range.End == long.MaxValue ? dataFileReader.ReadStandardInput() : dataFileReader.ReadStandardInputUpTo(range.End + 1);
         }
         catch (IOException)
         {

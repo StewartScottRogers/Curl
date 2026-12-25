@@ -11,7 +11,8 @@ namespace Curl.Original.Protocol.Imap;
 /// The mailbox runs from after the leading <c>/</c> over every character RFC 5092 allows in
 /// a path (<c>bchar</c>), less one trailing <c>/</c>, and is percent-decoded; none is
 /// <see langword="null" />. Each parameter follows a <c>;</c>: its name runs to the
-/// <c>=</c>, its value over <c>bchar</c> characters, and both are percent-decoded. The names
+/// <c>=</c>, its value over <c>bchar</c> characters, and both are percent-decoded. A parameter with an
+/// empty value is ignored, its name unchecked, as curl 8.24.0 ignores one that ends the URL (STD-586). The names
 /// <c>UIDVALIDITY</c>, <c>UID</c>, <c>MAILINDEX</c>, <c>SECTION</c> and <c>PARTIAL</c> are
 /// matched in any case, and a value loses one trailing <c>/</c>. A parameter with no
 /// <c>=</c>, an unknown or repeated name, a decoded byte below 0x20, or anything left over
@@ -106,12 +107,16 @@ internal sealed record ImapUrlPath(
         }
 
         int end = BcharRunEnd(text, equals + 1);
-        string? name = Decode(text[start..equals]);
-        string? value = Decode(text[(equals + 1)..end]);
+        return end == equals + 1 || TryAddParameter(text[start..equals], text[(equals + 1)..end], parameters) ? end : -1;
+    }
+
+    /// <summary>Adds the decoded parameter; <see langword="false" /> when curl refuses it.</summary>
+    private static bool TryAddParameter(string encodedName, string encodedValue, Dictionary<string, string> parameters)
+    {
+        string? name = Decode(encodedName);
+        string? value = Decode(encodedValue);
         return name is not null && value is not null && KnownNames.Contains(name)
-            && parameters.TryAdd(name, WithoutTrailingSlash(value))
-                ? end
-                : -1;
+            && parameters.TryAdd(name, WithoutTrailingSlash(value));
     }
 
     private static string WithoutTrailingSlash(string text) => text.EndsWith('/') ? text[..^1] : text;

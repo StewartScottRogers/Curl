@@ -135,6 +135,25 @@ public sealed partial class HttpProtocolHandler
         /// </summary>
         internal long? RequestSent { get; set; }
 
+        private const long UploadBufferedByCurl = 131072;
+
+        /// <summary>
+        /// Builds the report of a transfer <c>-m</c> ended, counting what arrived and what an HTTP/2 or HTTP/3 stream
+        /// still held when it did (STD-571). curl has then taken no more than its 128 KiB of upload buffers,
+        /// the request head included (8.24.0 reports 131072 for <c>%{size_request}</c>).
+        /// </summary>
+        internal TransferReport ReportOfTimeout(HttpResponseBodyReader body)
+        {
+            TransferReport report = Report(body);
+            long held = Math.Max(0, Math.Min(upload.BytesHeldByStream, UploadBufferedByCurl - HeadSizeSent()));
+            return report with
+            {
+                DownloadSize = body.BytesArrived,
+                UploadSize = report.UploadSize + held,
+                RequestSize = report.RequestSize + held,
+            };
+        }
+
         /// <summary>
         /// Builds the report: what the connect and request told, their timings with the
         /// transfer's end taken now, and what the final head told once it was read. The request
@@ -170,12 +189,17 @@ public sealed partial class HttpProtocolHandler
                 ProxyConnectResponseCode = connect.ProxyConnectResponseCode,
                 UsedProxy = UsedProxy,
                 LocalEndPoint = connect.LocalEndPoint ?? connection.LocalEndPoint as IPEndPoint,
-                PeerCertificates = connect.PeerCertificates,
+                PeerCertificates = PeerCertificatesSoFar(),
                 RemoteEndPoint = connection.RemoteEndPoint as IPEndPoint,
                 Timings = TimingsNow(),
             };
-            return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
+            return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length + body.StreamTrailerByteCount, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
         }
+
+        // curl lists the certificates at a handshake, so a reused connection adds none: the transfer keeps
+        // what an earlier attempt's handshake listed, or has none (STD-529, ADR-1713).
+        private IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificatesSoFar() =>
+            connect.IsReused ? earlier?.PeerCertificates ?? [] : connect.PeerCertificates;
 
         private long RequestSizeSoFar() => earlier?.RequestSize ?? 0;
 

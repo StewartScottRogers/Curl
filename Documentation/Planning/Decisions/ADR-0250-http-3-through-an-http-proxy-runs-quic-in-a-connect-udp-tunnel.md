@@ -44,7 +44,7 @@ requests, replies and `-v` lines are in BL-942's Notes.
    `CONNECT`'s exit code and message, as 8.22.0 printed `CONNECT tunnel failed, response 403`.
 6. Left as they are, the simplest drop-in behaviour until measured otherwise: the
    CONNECT-UDP request sends only the pre-emptive `Proxy-Authorization` (a `407` is the
-   tunnel's exit 7, with no challenge answered); `--preproxy` is not used for the tunnel;
+   tunnel's exit 7, with no challenge answered); HTTP/3 behind `--preproxy` is refused (ADR-1720);
    an HTTPS proxy that negotiates `h2` still gets HTTP/1.1, since the proxy handshake offers
    only `http/1.1`, as for CONNECT (ADR-0190).
 

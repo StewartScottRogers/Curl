@@ -6,7 +6,8 @@ namespace Curl.Engine;
 /// <summary>
 /// Connects through <paramref name="connector" /> and records each connection it opens with
 /// <paramref name="recorder" />: the connect's <see cref="ConnectResult.LocalEndPoint" /> and
-/// the connection's <see cref="IConnection.RemoteEndPoint" /> (ADR-0119).
+/// the connection's <see cref="IConnection.RemoteEndPoint" /> (ADR-0119), and whether each
+/// connect's target names a proxy (BL-7050).
 /// </summary>
 /// <param name="connector">Opens the connections.</param>
 /// <param name="recorder">Remembers the first connection the transfer opens.</param>
@@ -26,6 +27,7 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
     /// <returns>The connect's result, unchanged.</returns>
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
+        recorder.RecordProxyOf(target);
         ConnectResult connect;
         try
         {
@@ -37,7 +39,9 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
             throw;
         }
 
-        if (!recorder.RecordFailedHandshake(connect) && connect.IsTcpConnectedBeforeFailure)
+        // A failure carrying a peer had its TCP connection open, so curl counts it whatever failed it: a client
+        // certificate that cannot be loaded and --cert-status included (measured with curl 8.24.0, STD-590).
+        if (!recorder.RecordFailedHandshake(connect) && (connect.IsTcpConnectedBeforeFailure || connect.RemoteEndPointBeforeFailure is not null))
         {
             recorder.RecordFailedAfterOpening(connect.LocalEndPointBeforeFailure, connect.RemoteEndPointBeforeFailure);
         }
@@ -77,6 +81,7 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
     /// <returns>The connect's result, unchanged.</returns>
     public async ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
+        recorder.RecordProxyOf(target);
         MultiplexedConnectResult connect = await connector.ConnectMultiplexedAsync(target, cancellationToken).ConfigureAwait(false);
         if (connect.Connection is { } connection)
         {
@@ -92,8 +97,11 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
     /// <param name="target">The UDP server's host and port, with the proxy to tunnel through.</param>
     /// <param name="cancellationToken">Cancels the tunnel's opening.</param>
     /// <returns>The wrapped connector's result, unchanged.</returns>
-    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken) =>
-        connector.OpenUdpTunnelAsync(target, cancellationToken);
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken)
+    {
+        recorder.RecordProxyOf(target);
+        return connector.OpenUdpTunnelAsync(target, cancellationToken);
+    }
 
     /// <summary>
     /// Opens the QUIC session through the wrapped connector, so its pool shares it, recording
@@ -108,6 +116,7 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
         Func<IMultiplexedConnection, IConnection> openSession,
         CancellationToken cancellationToken)
     {
+        recorder.RecordProxyOf(target);
         ConnectResult connect = await connector.ConnectMultiplexedSessionAsync(target, openSession, cancellationToken).ConfigureAwait(false);
         recorder.RecordProxyConnect(connect);
         if (connect.Connection is { } connection)

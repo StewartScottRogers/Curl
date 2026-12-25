@@ -42,6 +42,8 @@ Run from the repository root:
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the reproduction: (Select-String ADR-0122-*.md -SimpleMatch 'Could not find a known_hosts file').Count = 0. The code count = 0 as written (the flat paths Curl.Console etc. no longer exist) and 0 with the nested paths Hosts/Curl/Curl.Console, Transfer/Engine/Curl.Engine.UnitLibrary, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary. ADR-0122's Status and line 279 now say the exit-2 refusal 'is superseded by ADR-1536 ... a missing file now ends in the host-key check's exit 60'. The only remaining mention is the Context's record of the measured message (lines 89-90, split across a line break).
+
 ## Log
 
 - 2026-12-04: filed proposed.

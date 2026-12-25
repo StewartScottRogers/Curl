@@ -12,8 +12,9 @@ namespace Curl.Original.Protocol.Tftp;
 /// -TftpReply '&lt;step&gt;=PACKET &lt;hex&gt;'</c>): exit 71 for a download, and before the
 /// server has answered for an upload too; once an upload has been answered, <c>-v</c> lines
 /// and the upload carries on to its ACK. BL-1444 measured the opcodes curl reads as other
-/// events: 0 and 7 as the first reply re-send the request, 7 later is a timeout, and an ACK
-/// as a download's first reply or DATA as an upload's switches the transfer's direction.
+/// events: 0 and 7 as the first reply re-send the request, and 7 later is a timeout. curl
+/// 8.24.0 ends an ACK as a download's first reply, and DATA during an upload, with
+/// <c>TFTP: Illegal operation</c> (STD-576).
 /// </summary>
 [TestClass]
 public sealed class TftpUnexpectedOpcodeTests
@@ -41,8 +42,6 @@ public sealed class TftpUnexpectedOpcodeTests
     private static readonly IPEndPoint TransferEndPoint = new(IPAddress.Loopback, 50123);
 
     private static readonly string FullBlock = new('x', 512);
-
-    private static readonly (byte[]? Datagram, EndPoint Source) Silence = (null, TransferEndPoint);
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -209,62 +208,38 @@ public sealed class TftpUnexpectedOpcodeTests
     }
 
     /// <summary>
-    /// Measured (BL-1444): an ACK 0 as a download's first reply connects for transmit and
-    /// sends an empty DATA 1; the server's DATA 1 is noted as event 3, and with no ACK the
-    /// retries run out with exit 28 and that message.
+    /// Measured (curl 8.24.0, STD-576): an ACK as a download's first reply is exit 71
+    /// <c>TFTP: Illegal operation</c>, with no <c>-v</c> line of its own and nothing sent.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_DownloadWhoseFirstReplyIsAnAck_TransmitsAnEmptyBlockAndExits28WithTheTransmitInternalError()
+    public async Task ExecuteAsync_DownloadWhoseFirstReplyIsAnAck_Exits71IllegalOperationAndSendsNothing()
     {
         var events = new RecordingTransferEvents();
         var clock = new ManualTimeProvider();
-        var channel = Channel(
-            clock, Packet(4, 0), Data(1, FullBlock), Silence, Silence, Silence, Silence);
-        var context = Context(events, clock);
+        var channel = Channel(clock, Packet(4, 0), Data(1, "end"));
+
+        var result = await Run(channel, Context(events, clock), events);
+
+        AssertIllegalOperation(result);
+        CollectionAssert.AreEqual(new[] { Trying, Established, StartTimeouts, ShuttingDown }, events.Steps);
+        Assert.HasCount(1, channel.Sent);
+    }
+
+    /// <summary>Measured (curl 8.24.0): a DATA packet while an upload waits for ACK 1 is exit 71, with no <c>-v</c> line.</summary>
+    [TestMethod]
+    public async Task ExecuteAsync_UploadReceivingDataWhileWaitingForItsAck_Exits71IllegalOperation()
+    {
+        var events = new RecordingTransferEvents();
+        var clock = new ManualTimeProvider();
+        var channel = Channel(clock, Packet(4, 0), Data(1, "A"), Packet(4, 1));
+        var context = UploadContext(events, clock);
 
         var result = await Run(channel, context, events);
 
-        Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Diagnostics.Assert("error message", "tftp_tx: internal error, event: 3", result.ErrorMessage);
-        Assert.AreEqual("tftp_tx: internal error, event: 3", result.ErrorMessage);
-        Diagnostics.Assert("output length", 0, ((MemoryStream)context.Output).Length);
+        AssertIllegalOperation(result);
+        Assert.AreEqual(9, result.Report!.UploadSize);
+        CollectionAssert.AreEqual(new[] { TransmitTimeouts, ShuttingDown }, events.Steps.TakeLast(2).ToArray());
         Assert.AreEqual(0, ((MemoryStream)context.Output).Length);
-        var expectedSteps = new[]
-        {
-            Trying, Established, StartTimeouts, "Connected for transmit", TransmitTimeouts, "tftp_tx: internal error, event: 3",
-            "Timeout waiting for block 2 ACK. Retries = 1", "Timeout waiting for block 2 ACK. Retries = 2",
-            "Timeout waiting for block 2 ACK. Retries = 3", "Timeout waiting for block 2 ACK. Retries = 4", ShuttingDown,
-        };
-        Diagnostics.Assert("events", Steps(expectedSteps), Steps(events.Steps));
-        CollectionAssert.AreEqual(expectedSteps, events.Steps);
-        Diagnostics.Assert("datagrams sent", 5, channel.Sent.Count);
-        Assert.HasCount(5, channel.Sent);
-        foreach (var sent in channel.Sent.Skip(1))
-        {
-            Diagnostics.Diff("re-sent empty DATA 1", new byte[] { 0, 3, 0, 1 }, sent);
-            CollectionAssert.AreEqual(new byte[] { 0, 3, 0, 1 }, sent);
-        }
-    }
-
-    /// <summary>Measured: a DATA packet while an upload waits for ACK 1 is noted as event 3 and the upload completes.</summary>
-    [TestMethod]
-    public async Task ExecuteAsync_UploadReceivingDataWhileWaitingForItsAck_ReportsTheTransmitInternalErrorAndCompletes()
-    {
-        var events = new RecordingTransferEvents();
-        var clock = new ManualTimeProvider();
-        var channel = Channel(clock, Packet(4, 0), Packet(3, 1), Packet(4, 1));
-
-        var result = await Run(channel, UploadContext(events, clock), events);
-
-        Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        var expectedSteps = new[] { "tftp_tx: internal error, event: 3", ShuttingDown };
-        Diagnostics.Assert("last 2 events", Steps(expectedSteps), Steps(events.Steps.TakeLast(2)));
-        CollectionAssert.AreEqual(expectedSteps, events.Steps.TakeLast(2).ToArray());
-        Diagnostics.Assert("events contain the unexpected-packet line", false, events.Steps.Contains(UnexpectedPacket));
-        CollectionAssert.DoesNotContain(events.Steps, UnexpectedPacket);
-        Diagnostics.Assert("datagrams sent", 2, channel.Sent.Count);
         Assert.HasCount(2, channel.Sent);
     }
 
@@ -363,12 +338,11 @@ public sealed class TftpUnexpectedOpcodeTests
     }
 
     /// <summary>
-    /// Measured (BL-1444): a DATA packet as an upload's first reply connects for receive,
-    /// writes the block to the output and acknowledges it, and a short block ends the
-    /// transfer with exit 0.
+    /// Measured (curl 8.24.0): a DATA packet as an upload's first reply is exit 71
+    /// <c>TFTP: Illegal operation</c>, writing and sending nothing more.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_UploadWhoseFirstReplyIsData_ReceivesTheBlockAndCompletes()
+    public async Task ExecuteAsync_UploadWhoseFirstReplyIsData_Exits71IllegalOperationAndSendsNothing()
     {
         var events = new RecordingTransferEvents();
         var clock = new ManualTimeProvider();
@@ -377,40 +351,38 @@ public sealed class TftpUnexpectedOpcodeTests
 
         var result = await Run(channel, context, events);
 
-        Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        var output = Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray());
-        Diagnostics.Diff("output text", "A", output);
-        Assert.AreEqual("A", output);
-        var expectedSteps = new[] { Trying, Established, StartTimeouts, "<= A", "Connected for receive", ReceiveTimeouts, ShuttingDown };
-        Diagnostics.Assert("events", Steps(expectedSteps), Steps(events.Steps));
-        CollectionAssert.AreEqual(expectedSteps, events.Steps);
-        Diagnostics.Assert("datagrams sent", 2, channel.Sent.Count);
-        Assert.HasCount(2, channel.Sent);
-        Diagnostics.Diff("sent 1 is ACK 1", new byte[] { 0, 4, 0, 1 }, channel.Sent[1]);
-        CollectionAssert.AreEqual(new byte[] { 0, 4, 0, 1 }, channel.Sent[1]);
+        AssertIllegalOperation(result);
+        CollectionAssert.AreEqual(new[] { Trying, Established, StartTimeouts, ShuttingDown }, events.Steps);
+        Assert.AreEqual(0, ((MemoryStream)context.Output).Length);
+        Assert.HasCount(1, channel.Sent);
     }
 
     /// <summary>
-    /// An upload keeps its notes as curl does: once <c>tftp_tx: internal error, event: 3</c>
+    /// An upload keeps its notes as curl does: once <c>Internal error: Unexpected packet</c>
     /// is noted, an upload whose retries then run out ends with exit 28 and that message.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_UploadWhoseRetriesRunOutAfterAnUnexpectedData_Exits28WithTheTransmitInternalError()
+    public async Task ExecuteAsync_UploadWhoseRetriesRunOutAfterAnUnknownOpcode_Exits28WithTheUnexpectedPacketMessage()
     {
         var events = new RecordingTransferEvents();
         var clock = new ManualTimeProvider();
         var channel = Channel(
-            clock, Packet(4, 0), Packet(3, 1), Packet(7), Packet(7), Packet(7), Packet(7));
+            clock, Packet(4, 0), Packet(9), Packet(7), Packet(7), Packet(7), Packet(7));
 
         var result = await Run(channel, UploadContext(events, clock), events);
 
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Diagnostics.Assert("error message", "tftp_tx: internal error, event: 3", result.ErrorMessage);
-        Assert.AreEqual("tftp_tx: internal error, event: 3", result.ErrorMessage);
+        Diagnostics.Assert("error message", UnexpectedPacket, result.ErrorMessage);
+        Assert.AreEqual(UnexpectedPacket, result.ErrorMessage);
         Diagnostics.Assert("datagrams sent", 5, channel.Sent.Count);
         Assert.HasCount(5, channel.Sent);
+    }
+
+    private static void AssertIllegalOperation(TransferResult result)
+    {
+        Assert.AreEqual(CurlExitCode.TftpIllegal, result.ExitCode);
+        Assert.AreEqual("TFTP: Illegal operation", result.ErrorMessage);
     }
 
     private static TftpProtocolHandler Handler(IDatagramChannel channel) =>

@@ -21,6 +21,9 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
     private const string ServerAuthentication = "1.3.6.1.5.5.7.3.1";
     private const string UnsuitablePurpose = "SSL certificate OpenSSL verify result: unsuitable certificate purpose (26)";
 
+    // What Judge words the same refusal as: curl 8.24.0 refuses the chain inside the handshake (STD-471, BL-6880).
+    private const string UnsuitablePurposeInHandshake = "SSL certificate problem: unsuitable certificate purpose";
+
     private string _directory = null!;
 
     [TestInitialize]
@@ -34,35 +37,38 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
     public void DeleteDirectory() => Directory.Delete(_directory, recursive: true);
 
     [TestMethod]
-    [DataRow(ClientAuthentication)]
-    [DataRow(CodeSigning)]
-    public void VerifyPeer_CaDirectoryAnchorAndLeafWithoutServerAuthentication_IsExit60UnsuitablePurpose(string usage)
+    [DataRow(ClientAuthentication, false)]
+    [DataRow(CodeSigning, false)]
+    [DataRow(ClientAuthentication, true)]
+    [DataRow(CodeSigning, true)]
+    public void VerifyPeer_CaDirectoryAnchorAndLeafWithoutServerAuthentication_IsExit60UnsuitablePurpose(string usage, bool besideTheWindowsStores)
     {
         using var root = CreateRoot();
         using var leaf = CreateLeaf(root, usage);
 
-        var failure = VerifyWithDirectory(root, leaf);
+        var failure = VerifyWithDirectory(root, leaf, besideTheWindowsStores);
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
         Assert.AreEqual(UnsuitablePurpose, failure?.Message);
     }
 
     [TestMethod]
-    [DataRow(ClientAuthentication)]
-    [DataRow(CodeSigning)]
-    public void Judge_CaDirectoryAnchorAndLeafWithoutServerAuthentication_IsExit60UnsuitablePurpose(string usage)
+    [DataRow(ClientAuthentication, false)]
+    [DataRow(CodeSigning, false)]
+    [DataRow(ClientAuthentication, true)]
+    [DataRow(CodeSigning, true)]
+    public void Judge_CaDirectoryAnchorAndLeafWithoutServerAuthentication_IsExit60UnsuitablePurpose(string usage, bool besideTheWindowsStores)
     {
         using var root = CreateRoot();
         using var leaf = CreateLeaf(root, usage);
-        var verification = new ServerCertificateVerification(
-            new TlsClientOptions(CaCertificateDirectory: WriteDirectory(root)), false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var verification = Verification(new TlsClientOptions(CaCertificateDirectory: WriteDirectory(root)), besideTheWindowsStores);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
 
         var (_, failure) = verification.Judge(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors, null, []);
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual(UnsuitablePurpose, failure?.Message);
+        Assert.AreEqual(UnsuitablePurposeInHandshake, failure?.Message);
     }
 
     [TestMethod]
@@ -79,14 +85,16 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
     }
 
     [TestMethod]
-    [DataRow(ServerAuthentication)]
-    [DataRow(null)]
-    public void VerifyPeer_CaDirectoryAnchorAndLeafForServersOrWithoutUsage_Accepts(string? usage)
+    [DataRow(ServerAuthentication, false)]
+    [DataRow(null, false)]
+    [DataRow(ServerAuthentication, true)]
+    [DataRow(null, true)]
+    public void VerifyPeer_CaDirectoryAnchorAndLeafForServersOrWithoutUsage_Accepts(string? usage, bool besideTheWindowsStores)
     {
         using var root = CreateRoot();
         using var leaf = CreateLeaf(root, usage);
 
-        var failure = VerifyWithDirectory(root, leaf);
+        var failure = VerifyWithDirectory(root, leaf, besideTheWindowsStores);
 
         Assert.IsNull(failure);
     }
@@ -111,20 +119,19 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
     }
 
     [TestMethod]
-    public void VerifyPeer_CaDirectoryAnchorAndClientAuthenticationLeafForAnotherName_ReportsTheNameFirst()
+    public void VerifyPeer_CaDirectoryAnchorAndClientAuthenticationLeafForAnotherName_ReportsThePurposeBeforeTheName()
     {
         using var root = CreateRoot();
         using var leaf = CreateLeaf(root, ClientAuthentication);
         var verification = new ServerCertificateVerification(
             new TlsClientOptions(CaCertificateDirectory: WriteDirectory(root)), false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
 
         var failure = verification.VerifyPeer(
             SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch, chain, "other.test", anchors);
 
-        Assert.AreNotEqual(UnsuitablePurpose, failure?.Message);
-        Assert.IsNotNull(failure);
+        Assert.AreEqual(UnsuitablePurpose, failure?.Message);
     }
 
     [TestMethod]
@@ -134,8 +141,8 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
         using var leaf = CreateLeaf(root, ClientAuthentication);
         var verification = new ServerCertificateVerification(
             new TlsClientOptions(CaCertificateDirectory: WriteDirectory(root), Insecure: true, ChecksHostNameWhenInsecure: true), false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
 
         var failure = verification.VerifyPeer(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors);
 
@@ -155,21 +162,24 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
         Assert.AreNotEqual(UnsuitablePurpose, failure?.Message);
     }
 
-    private (CurlExitCode ExitCode, string Message)? VerifyWithDirectory(X509Certificate2 anchor, X509Certificate2 leaf) =>
-        Verify(new TlsClientOptions(CaCertificateDirectory: WriteDirectory(anchor)), leaf);
+    private (CurlExitCode ExitCode, string Message)? VerifyWithDirectory(X509Certificate2 anchor, X509Certificate2 leaf, bool besideTheWindowsStores = false) =>
+        Verify(new TlsClientOptions(CaCertificateDirectory: WriteDirectory(anchor)), leaf, besideTheWindowsStores);
 
-    private static (CurlExitCode ExitCode, string Message)? Verify(TlsClientOptions options, X509Certificate2 leaf)
+    private static (CurlExitCode ExitCode, string Message)? Verify(TlsClientOptions options, X509Certificate2 leaf, bool besideTheWindowsStores = false)
     {
-        var verification = new ServerCertificateVerification(options, false, TimeProvider.System);
-        var (_, anchors, _) = verification.ReadTrustAnchors();
-        using var chain = BuildSystemChain(leaf);
+        var verification = Verification(options, besideTheWindowsStores);
+        var (chainPolicy, anchors, _) = verification.ReadTrustAnchors();
+        using var chain = BuildChain(chainPolicy!, leaf);
         return verification.VerifyPeer(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors);
     }
 
-    private static X509Chain BuildSystemChain(X509Certificate2 leaf)
+    // Beside the Windows stores: a QUIC connect of the Windows build with --ca-native (ADR-1867), no revocation asked about.
+    private static ServerCertificateVerification Verification(TlsClientOptions options, bool besideTheWindowsStores) =>
+        new(options with { SkipRevocationCheck = besideTheWindowsStores }, false, TimeProvider.System) { TrustsOwnRootsBesideTheWindowsStores = besideTheWindowsStores };
+
+    private static X509Chain BuildChain(X509ChainPolicy chainPolicy, X509Certificate2 leaf)
     {
-        var chain = new X509Chain();
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        var chain = new X509Chain { ChainPolicy = chainPolicy };
         chain.Build(leaf);
         return chain;
     }

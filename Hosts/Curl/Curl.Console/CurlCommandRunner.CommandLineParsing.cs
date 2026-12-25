@@ -33,7 +33,15 @@ internal sealed partial class CurlCommandRunner
             actsAsCAresBuild: false,
             ParsedExtensionOptions,
             ExtensionsAreOn,
-            ExtensionListing.Schemes(EnvironmentVariables));
+            ExtensionListing.Schemes(EnvironmentVariables),
+            actsAsNtlmBuild: ParsesAsNtlmBuild);
+
+    /// <summary>
+    /// Whether the run reads the command line, and sets <c>CURLOPT_HTTPAUTH</c> and <c>CURLOPT_PROXYAUTH</c>, as a curl built with
+    /// NTLM does (ADR-1644): the runner's own choice when it was given one, otherwise whether extensions are on, because
+    /// <c>--ntlm</c> and <c>--proxy-ntlm</c> are the NTLM extension's under <c>CURL_EXTENSIONS</c>.
+    /// </summary>
+    private bool ParsesAsNtlmBuild => parsesAsNtlmBuild ?? ExtensionSwitch.AreOn(EnvironmentVariables);
 
     /// <summary>
     /// Gives <paramref name="arguments" /> with each extension expander's option and value replaced by the

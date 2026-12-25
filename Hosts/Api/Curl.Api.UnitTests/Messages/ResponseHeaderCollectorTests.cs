@@ -18,6 +18,16 @@ public sealed class ResponseHeaderCollectorTests
     }
 
     [TestMethod]
+    public void Take_AWholeHeadInOneWrite_TakesEachLine()
+    {
+        ResponseHeaderCollector collector = Collect("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: DPoP\r\nDPoP-Nonce: n\r\n\r\nX-Trailer: t\r\n", "");
+
+        Assert.AreEqual(401, collector.StatusCode);
+        CollectionAssert.AreEqual(new KeyValuePair<string, string>[] { new("WWW-Authenticate", "DPoP"), new("DPoP-Nonce", "n") }, collector.Headers.ToArray());
+        CollectionAssert.AreEqual(new KeyValuePair<string, string>[] { new("X-Trailer", "t") }, collector.Trailers.ToArray());
+    }
+
+    [TestMethod]
     public void Take_KeepsCasingOrderAndDuplicates()
     {
         ResponseHeaderCollector collector = Collect(

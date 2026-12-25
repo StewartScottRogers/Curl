@@ -455,6 +455,7 @@ public sealed class Pop3ProtocolHandlerLoginTests
 
     [TestMethod]
     [DataRow("AUTH=USER", DisplayName = "--login-options AUTH=USER")]
+    [DataRow("AUTH=NTLM", DisplayName = "--login-options AUTH=NTLM, which curl 8.24.0 no longer knows")]
     [DataRow("FOO=bar", DisplayName = "--login-options FOO=bar")]
     public async Task ExecuteAsync_LoginOptionsCurlRefuses_Exit3BeforeReadingOrSending(string loginOptions)
     {
@@ -478,16 +479,6 @@ public sealed class Pop3ProtocolHandlerLoginTests
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
     }
 
-    [TestMethod]
-    public async Task ExecuteAsync_CompleteNtlmExchange_LogsIn()
-    {
-        // BL-5014: Type-1, Type-2, Type-3, then +OK finishes the exchange.
-        var sasl = new ScriptedSaslAuthenticator(("NTLM", ["T1", "T3"]));
-        Pop3Run run = await RunAsync(Greeting + "+OK\r\nSASL NTLM\r\n.\r\n+ \r\n+ VDI=\r\n+OK Authenticated\r\n" + ListReply + Bye, sasl: sasl);
-
-        Assert.AreEqual(Capa + "AUTH NTLM\r\nVDE=\r\nVDM=\r\n" + List + Quit, run.Sent);
-        Assert.AreEqual(TransferResult.Success(ListedBytes), run.Result);
-    }
     [TestMethod]
     [DataRow("LOGIN", "u", "AUTH LOGIN dQ==\r\n", DisplayName = "BL-5477 STD-156: LOGIN --sasl-ir, +OK before the password prompt")]
     [DataRow("CRAM-MD5", null, "AUTH CRAM-MD5\r\n", DisplayName = "BL-5477 STD-156: CRAM-MD5 --sasl-ir, +OK before the challenge")]

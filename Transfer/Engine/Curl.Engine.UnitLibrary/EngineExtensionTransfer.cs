@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using Curl.Api.Options;
+using Curl.Core;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Engine;
@@ -11,4 +13,34 @@ namespace Curl.Engine;
 /// <param name="Options">The transfer's options.</param>
 /// <param name="Connector">The transfer's pooling connector, the one curl's own handlers connect through.</param>
 /// <param name="Listener">The transfer's loopback listener.</param>
-public sealed record EngineExtensionTransfer(EasyOptions Options, IConnector Connector, IConnectionListener Listener);
+public sealed record EngineExtensionTransfer(EasyOptions Options, IConnector Connector, IConnectionListener Listener)
+{
+    /// <summary>
+    /// Gets the selector that reads the proxy environment variables for the hooks' own requests: the engine's
+    /// (<see cref="ManagedEngineSharedState.ProxySelector" />), or by default one that reads none.
+    /// </summary>
+    internal ProxySelector ProxySelector { get; init; } = new(_ => null);
+
+    /// <summary>
+    /// Chooses the proxy for a hook's own request to <paramref name="endpoint" /> as the engine chooses one for a URL the
+    /// handle fetches (<see cref="TransferProxySelection" />, EXT-220, ADR-1662): <see cref="EasyOptions.Proxy" /> when set,
+    /// else the proxy variable of the endpoint's own scheme, with the handle's no-proxy list and proxy credential.
+    /// </summary>
+    /// <param name="endpoint">The endpoint, an absolute <c>http</c> or <c>https</c> URL.</param>
+    /// <param name="proxy">The proxy, or <see langword="null" /> to connect directly or on a failure.</param>
+    /// <param name="failure">Why the proxy text that applies cannot be used; <see langword="null" /> otherwise.</param>
+    /// <returns><see langword="true" /> unless the request must fail with <paramref name="failure" />.</returns>
+    public bool TrySelectEndpointProxy(Uri endpoint, out ProxyEndpoint? proxy, [NotNullWhen(false)] out TransferResult? failure)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        return TransferProxySelection.TrySelect(
+            ProxySelector,
+            Options.Proxy,
+            Options.Network.UnixSocketPath is not null,
+            ManagedEasyTransfer.ProxyCredentialsOf(Options.Authentication),
+            CurlUrl.Parse(endpoint.AbsoluteUri),
+            out proxy,
+            out failure,
+            percentDecodesProxyUser: false);
+    }
+}

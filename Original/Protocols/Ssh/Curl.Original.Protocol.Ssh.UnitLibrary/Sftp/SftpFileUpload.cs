@@ -1,4 +1,3 @@
-using System.Text;
 using Curl.Protocol.Abstractions;
 using Curl.Ssh;
 using Curl.Ssh.Transport;
@@ -42,11 +41,8 @@ internal sealed class SftpFileUpload(SshTransport transport, ITransferEvents eve
     internal SftpSessionSlot Sessions { get; init; } = new();
 
     // The failed first-open statuses after which --ftp-create-dirs makes the directories,
-    // and the MKDIR statuses it goes on past, as measured: no such file, failure and no
-    // such path; then OK, permission denied, failure and file already exists.
+    // as measured: no such file, failure and no such path.
     private static readonly uint[] StatusesThatCreateDirectories = [2, 4, 10];
-
-    private static readonly uint[] MakeDirectoryStatusesPassed = [SftpStatusCode.Ok, 3, 4, 11];
 
     /// <summary>
     /// Uploads <paramref name="upload" /> to the file at <paramref name="urlPath" />.
@@ -111,7 +107,7 @@ internal sealed class SftpFileUpload(SshTransport transport, ITransferEvents eve
                 Trace.Enter("SSH_SFTP_CLOSE");
                 result = await quotes.FinishAsync(session, handle, homeDirectory, result, cancellationToken).ConfigureAwait(false);
                 Trace.EndSftpDonePhase();
-                result = result with { Report = new TransferReport { UploadSize = result.BytesTransferred } };
+                result = result with { Report = new TransferReport { UploadSize = result.BytesTransferred, RequestSize = result.BytesTransferred } };
                 return SftpFileDownload.ReportingEntryPath(result, homeDirectory);
             },
             cancellationToken).ConfigureAwait(false);
@@ -179,26 +175,9 @@ internal sealed class SftpFileUpload(SshTransport transport, ITransferEvents eve
     // curl's "SFTP: creating directory" line, then the same open again.
     private async ValueTask<byte[]> CreateDirectoriesAndOpenAsync(SftpSession session, byte[] path, uint flags, UnixFileMode createFileMode, CancellationToken cancellationToken)
     {
-        for (int index = 1; index < path.Length; index++)
-        {
-            if (path[index] == (byte)'/')
-            {
-                await MakeDirectoryAsync(session, path[..index], cancellationToken).ConfigureAwait(false);
-            }
-        }
-
+        await new SftpMissingDirectories(events).CreateAsync(session, path, cancellationToken).ConfigureAwait(false);
         (byte[]? handle, uint status) = await session.OpenAsync(path, flags, createFileMode, cancellationToken).ConfigureAwait(false);
         return handle ?? throw SftpStatusFailures.CreateFailed(status);
-    }
-
-    private async ValueTask MakeDirectoryAsync(SftpSession session, byte[] directory, CancellationToken cancellationToken)
-    {
-        events.ReportInfo(SshInfoLines.CreatingDirectory(Encoding.UTF8.GetString(directory)));
-        uint status = await session.MakeDirectoryAsync(directory, cancellationToken).ConfigureAwait(false);
-        if (!MakeDirectoryStatusesPassed.Contains(status))
-        {
-            throw SftpStatusFailures.RequestFailed(status);
-        }
     }
 
     // One copy of the source's bytes to the open file, counting those the server acknowledged.

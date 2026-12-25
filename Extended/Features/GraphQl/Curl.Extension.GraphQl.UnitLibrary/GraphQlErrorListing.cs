@@ -1,10 +1,12 @@
 using System.Text.Json;
+using Curl.Extension.Abstractions;
 
 namespace Curl.Extension.GraphQl;
 
 /// <summary>
 /// Turns the <c>errors</c> of a GraphQL response (GraphQL over HTTP, "Response"; GraphQL, "Errors") into one
-/// readable line each, such as <c>GraphQL error: Unknown field (line 2, column 3) at path user.name</c>.
+/// readable line each, such as <c>GraphQL error: Unknown field (line 2, column 3) at path user.name</c>, with the
+/// server's control characters escaped (<see cref="ServerTextEscaping" />).
 /// </summary>
 internal static class GraphQlErrorListing
 {
@@ -32,7 +34,7 @@ internal static class GraphQlErrorListing
             : [];
 
     private static string LineOf(JsonElement error) =>
-        "GraphQL error: " + MessageOf(error) + LocationsOf(error) + PathOf(error);
+        ServerTextEscaping.EscapeControlCharacters("GraphQL error: " + MessageOf(error) + LocationsOf(error) + PathOf(error));
 
     private static string MessageOf(JsonElement error) =>
         error.TryGetProperty("message", out JsonElement message) && message.ValueKind == JsonValueKind.String

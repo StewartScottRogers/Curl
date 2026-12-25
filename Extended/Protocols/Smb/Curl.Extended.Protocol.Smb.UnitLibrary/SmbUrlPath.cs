@@ -15,6 +15,9 @@ internal sealed record SmbUrlPath(byte[] Share, byte[] FilePath)
 {
     private const byte FirstPrintable = 0x20;
 
+    /// <summary>Gets a value indicating whether the share or the file path is UTF-8 outside ASCII (ADR-1745).</summary>
+    public bool HasUnicodeNames => SmbUnicodeName.IsNeeded(Share) || SmbUnicodeName.IsNeeded(FilePath);
+
     /// <summary>
     /// Parses the URL's path, or gives curl's exit 3 message: <see cref="SmbMessages.UrlMalformat" />
     /// for a percent-encoded control character, <see cref="SmbMessages.MissingShare" /> when

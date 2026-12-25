@@ -99,4 +99,11 @@ public sealed class Http2WebSocketClientTests
         StringAssert.Contains(message, "reset the WebSocket's HTTP/2 stream with RefusedStream");
     }
 
+    [TestMethod]
+    public async Task OpenAsync_Non2xxStatusHoldingControlCharacters_NamesItEscaped()
+    {
+        var message = await OpenFailureAsync(ServerSettings(EnableConnectProtocol), Response("4\u001b\n"));
+
+        StringAssert.Contains(message, ":status 4\\x1B\\x0A, not 2xx");
+    }
 }

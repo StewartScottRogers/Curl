@@ -1,10 +1,11 @@
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Dane.Dnssec;
 using Curl.Extension.Dane.Wire;
 
 namespace Curl.Extension.Dane.Lookup;
 
 /// <summary>
-/// Looks up <c>_&lt;port&gt;._tcp.&lt;host&gt;</c>'s TLSA RRset (RFC 6698 section 3) and validates it itself, never
+/// Looks up <c>_&lt;port&gt;._tcp.&lt;host&gt;</c>'s or, for a UDP service, <c>_&lt;port&gt;._udp.&lt;host&gt;</c>'s TLSA RRset (RFC 6698 section 3) and validates it itself, never
 /// trusting the resolver's AD bit: from the trust anchors' root DNSKEY down, it asks for the DS RRset at each ancestor
 /// of the name and, where one exists, the child's DNSKEY RRset, checking each with <see cref="DelegationVerifier" />
 /// and <see cref="RrsigVerifier" />; then it checks the TLSA RRset, or the NSEC or NSEC3 proof of its absence, with
@@ -21,16 +22,25 @@ public sealed class TlsaLookup(DnssecQueryTransport transport, RrsigVerifier ver
 
     private const int NameError = 3;
 
-    /// <summary>Looks up and validates the TLSA RRset for a TCP service.</summary>
+    /// <summary>Gives the name of a service's TLSA RRset (RFC 6698 section 3).</summary>
     /// <param name="host">The server's host name.</param>
-    /// <param name="port">The server's TCP port.</param>
+    /// <param name="port">The server's port.</param>
+    /// <param name="transport">The transport protocol the service is named by.</param>
+    /// <returns>The name, such as <c>_853._udp.dns.example</c>.</returns>
+    public static string NameOf(string host, int port, ServerTransport transport) =>
+        $"_{port}.{(transport == ServerTransport.Udp ? "_udp" : "_tcp")}.{host}";
+
+    /// <summary>Looks up and validates a service's TLSA RRset.</summary>
+    /// <param name="host">The server's host name.</param>
+    /// <param name="port">The server's port.</param>
+    /// <param name="transport">The transport protocol the service is named by.</param>
     /// <param name="cancellationToken">Cancels the lookup.</param>
     /// <returns>What the lookup proved, with the records when they are secure.</returns>
     /// <exception cref="ArgumentException">A label of the TLSA name is empty or over 63 octets.</exception>
-    public async ValueTask<TlsaLookupResult> LookupAsync(string host, int port, CancellationToken cancellationToken)
+    public async ValueTask<TlsaLookupResult> LookupAsync(string host, int port, ServerTransport transport, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
-        DnsName name = LookupNames.FromText($"_{port}._tcp.{host}");
+        DnsName name = LookupNames.FromText(NameOf(host, port, transport));
         return await LookupNameAsync(name, MaximumAliases, cancellationToken).ConfigureAwait(false);
     }
 

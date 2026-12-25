@@ -70,6 +70,17 @@ public sealed class SmtpProtocolHandlerUploadTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_Upload_MeasuresTheSpeedOnlyWhileTheMessageIsSent()
+    {
+        // STD-485: curl applies --speed-limit to the data transfer, not to the waits for the replies to the commands or to the message.
+        var progress = new RecordingProgress();
+        await RunAsync(Accepting, new MemoryStream("one\r\n"u8.ToArray()), progress: progress);
+
+        Diagnostics.Act("phases", string.Join(", ", progress.Phases));
+        CollectionAssert.AreEqual(new[] { "control", "data", "control" }, progress.Phases);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_UploadFromStandardInput_ReportsProgressWithoutATotal()
     {
         // -T - with "hi\n.x\n" on standard input: size_upload 11, the meter's Total the bytes sent.
@@ -200,23 +211,23 @@ public sealed class SmtpProtocolHandlerUploadTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesInsteadOfAnsweringMail_IsExit56WithTheEhloCodeAndNoQuit()
+    public async Task ExecuteAsync_ServerClosesInsteadOfAnsweringMail_IsExit56WithResponseCodeZeroAndNoQuit()
     {
         SmtpRun run = await RunAsync(Greeting + EhloReply, Body("one\r\n"));
 
         Diagnostics.Diff("sent", "EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
         Assert.AreEqual("EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
-        AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 250, 0);
+        AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 0, 0);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_OverlongReplyToMail_IsExit100AndNoQuit()
+    public async Task ExecuteAsync_OverlongReplyToMail_IsExit100AndQuits()
     {
         SmtpRun run = await RunAsync(Greeting + EhloReply + "250 " + new string('x', 70000) + "\r\n", Body("one\r\n"));
 
-        Diagnostics.Diff("sent", "EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
-        Assert.AreEqual("EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
-        AssertResult(run.Result, CurlExitCode.TooLarge, "A value or data field grew larger than allowed", 250, 0);
+        Diagnostics.Diff("sent", "EHLO dom\r\nMAIL FROM:<a@b>\r\n" + Quit, run.Sent);
+        Assert.AreEqual("EHLO dom\r\nMAIL FROM:<a@b>\r\n" + Quit, run.Sent);
+        AssertResult(run.Result, CurlExitCode.TooLarge, "A value or data field grew larger than allowed", 0, 0);
     }
 
     [TestMethod]

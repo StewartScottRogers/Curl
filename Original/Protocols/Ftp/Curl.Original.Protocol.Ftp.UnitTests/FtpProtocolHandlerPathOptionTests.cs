@@ -42,13 +42,13 @@ public sealed class FtpProtocolHandlerPathOptionTests
     private const string LogInSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\n";
 
     /// <summary>What curl sent from <c>EPSV</c> through <c>QUIT</c> for a file <c>f.txt</c> in the current directory.</summary>
-    private const string RetrieveSent = "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n";
 
     /// <summary>The replies curl read from <c>EPSV</c> through <c>QUIT</c> for a three-byte file.</summary>
     private const string Retrieved = Epsv + TypeSet + Sized + Opened + Complete + Bye;
 
     /// <summary>What curl sent from <c>EPSV</c> through <c>QUIT</c> to upload <c>f.txt</c>.</summary>
-    private const string StoreSent = "EPSV\r\nTYPE I\r\nSTOR f.txt\r\nQUIT\r\n";
+    private const string StoreSent = "EPSV\r\nTYPE I\r\nSTOR f.txt\r\n";
 
     /// <summary>The replies curl read from <c>EPSV</c> through <c>QUIT</c> for an upload.</summary>
     private const string Stored = Epsv + TypeSet + Opened + Complete + Bye;
@@ -68,8 +68,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
             LoggedIn + Ok + "227 Entering Passive Mode (127,0,0,1,194,61)\r\n" + TypeSet + Sized + Opened + Complete + Bye,
             context => context.FtpDisableEpsv = true);
 
-        diagnostics.DiffSent(LogInSent + "CWD d\r\nPASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD d\r\nPASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD d\r\nPASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD d\r\nPASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
         diagnostics.Assert("data connection target", "127.0.0.1:49725", run.Connector.Targets[1]);
         Assert.AreEqual(new ConnectTarget("127.0.0.1", 49725, false) { TcpIoTrace = new TcpIoTraceLines("TCP-1", null, true) }, run.Connector.Targets[1]);
         diagnostics.Diff("output", "abc", run.OutputText);
@@ -78,7 +78,7 @@ public sealed class FtpProtocolHandlerPathOptionTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_DisableEpsvAndPasvRefused_QuitsWithExit13()
+    public async Task ExecuteAsync_DisableEpsvAndPasvRefused_EndsWithExit13()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("option", "--disable-epsv, PASV answered 500");
@@ -86,8 +86,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
         // curl --disable-epsv ftp://127.0.0.1:47361/f.txt, PASV answered 500 no
         FtpRun run = await RunAsync(diagnostics, "/f.txt", LoggedIn + "500 no\r\n" + Bye, context => context.FtpDisableEpsv = true);
 
-        diagnostics.DiffSent(LogInSent + "PASV\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "PASV\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "PASV\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "PASV\r\n", run.Sent);
         diagnostics.Assert("result", "FtpWeirdPasvReply", run.Result.ExitCode);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FtpWeirdPasvReply, "Bad PASV/EPSV response: 500"), run.Result);
     }
@@ -141,8 +141,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
                 context.FtpSkipPasvIp = false;
             });
 
-        diagnostics.DiffSent(LogInSent + "PASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "PASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "PASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "PASV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
         diagnostics.Assert("data connection target", "127.0.0.1:49731", run.Connector.Targets[1]);
         Assert.AreEqual(new ConnectTarget("127.0.0.1", 49731, false) { TcpIoTrace = new TcpIoTraceLines("TCP-1", null, true) }, run.Connector.Targets[1]);
         Assert.AreEqual(TransferResult.Success(3), run.Result);
@@ -212,7 +212,7 @@ public sealed class FtpProtocolHandlerPathOptionTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_SingleCwdRefused_QuitsWithExit9()
+    public async Task ExecuteAsync_SingleCwdRefused_EndsWithExit9()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("option", "--ftp-method singlecwd, CWD answered 550");
@@ -220,8 +220,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
         // curl --ftp-method singlecwd ftp://127.0.0.1:47361/a/b/f.txt, CWD answered 550
         FtpRun run = await RunAsync(diagnostics, "/a/b/f.txt", LoggedIn + NoSuchDirectory + Bye, SingleCwd);
 
-        diagnostics.DiffSent(LogInSent + "CWD a/b\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD a/b\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD a/b\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD a/b\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RemoteAccessDenied, "Server denied you to change to the given directory"), run.Result);
     }
 
@@ -234,8 +234,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
         // curl --ftp-method singlecwd ftp://127.0.0.1:47361/a/b/
         FtpRun run = await RunAsync(diagnostics, "/a/b/", LoggedIn + Ok + Epsv + TypeSet + Opened + Complete + Bye, SingleCwd);
 
-        diagnostics.DiffSent(LogInSent + "CWD a/b\r\nEPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD a/b\r\nEPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD a/b\r\nEPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD a/b\r\nEPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
         Assert.AreEqual("abc", run.OutputText);
     }
 
@@ -289,8 +289,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
         // curl ftp://127.0.0.1:47361//abs/, BL-446
         FtpRun run = await RunAsync(diagnostics, "//abs/", LoggedIn + Ok + Ok + Epsv + TypeSet + Opened + Complete + Bye, _ => { });
 
-        diagnostics.DiffSent(LogInSent + "CWD /\r\nCWD abs\r\nEPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD /\r\nCWD abs\r\nEPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD /\r\nCWD abs\r\nEPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD /\r\nCWD abs\r\nEPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
         Assert.AreEqual("abc", run.OutputText);
     }
 
@@ -306,8 +306,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
         // curl --ftp-method nocwd ftp://127.0.0.1:47361<path>
         FtpRun run = await RunAsync(diagnostics, path, LoggedIn + Retrieved, NoCwd);
 
-        diagnostics.DiffSent(LogInSent + $"EPSV\r\nTYPE I\r\nSIZE {name}\r\nRETR {name}\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + $"EPSV\r\nTYPE I\r\nSIZE {name}\r\nRETR {name}\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + $"EPSV\r\nTYPE I\r\nSIZE {name}\r\nRETR {name}\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + $"EPSV\r\nTYPE I\r\nSIZE {name}\r\nRETR {name}\r\n", run.Sent);
         Assert.AreEqual("abc", run.OutputText);
         Assert.AreEqual(TransferResult.Success(3), run.Result);
     }
@@ -325,8 +325,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
         // curl --ftp-method nocwd ftp://127.0.0.1:47361<path>
         FtpRun run = await RunAsync(diagnostics, path, LoggedIn + Epsv + TypeSet + Opened + Complete + Bye, NoCwd);
 
-        diagnostics.DiffSent(LogInSent + $"EPSV\r\nTYPE A\r\n{list}\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + $"EPSV\r\nTYPE A\r\n{list}\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + $"EPSV\r\nTYPE A\r\n{list}\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + $"EPSV\r\nTYPE A\r\n{list}\r\n", run.Sent);
         Assert.AreEqual("abc", run.OutputText);
     }
 
@@ -343,8 +343,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
             context.Upload = Hello();
         });
 
-        diagnostics.DiffSent(LogInSent + "EPSV\r\nTYPE I\r\nSTOR a/b/f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "EPSV\r\nTYPE I\r\nSTOR a/b/f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "EPSV\r\nTYPE I\r\nSTOR a/b/f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "EPSV\r\nTYPE I\r\nSTOR a/b/f.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", "hello", Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual("hello", Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(TransferResult.Success(5), run.Result);
@@ -369,8 +369,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
                 context.HeaderOutput = context.Output;
             });
 
-        diagnostics.DiffSent(LogInSent + "MDTM a/b/f.txt\r\nTYPE I\r\nSIZE a/b/f.txt\r\nREST 0\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "MDTM a/b/f.txt\r\nTYPE I\r\nSIZE a/b/f.txt\r\nREST 0\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "MDTM a/b/f.txt\r\nTYPE I\r\nSIZE a/b/f.txt\r\nREST 0\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "MDTM a/b/f.txt\r\nTYPE I\r\nSIZE a/b/f.txt\r\nREST 0\r\n", run.Sent);
         diagnostics.Diff("output", FtpDiagnostics.Escape("Last-Modified: Sun, 27 Sep 2026 12:34:56 GMT\r\nContent-Length: 3\r\nAccept-ranges: bytes\r\n"), FtpDiagnostics.Escape(run.OutputText));
         Assert.AreEqual("Last-Modified: Sun, 27 Sep 2026 12:34:56 GMT\r\nContent-Length: 3\r\nAccept-ranges: bytes\r\n", run.OutputText);
         Assert.AreEqual(TransferResult.Success(0) with { SourceLastWriteTimeUtc = run.Result.SourceLastWriteTimeUtc }, run.Result);
@@ -398,7 +398,7 @@ public sealed class FtpProtocolHandlerPathOptionTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_CreateDirsWithMkdRefused_TriesCwdAgainThenQuitsWithExit9()
+    public async Task ExecuteAsync_CreateDirsWithMkdRefused_TriesCwdAgainThenEndsWithExit9()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("option", "--ftp-create-dirs -T, every CWD and MKD answered 550");
@@ -411,13 +411,13 @@ public sealed class FtpProtocolHandlerPathOptionTests
             LoggedIn + NoSuchDirectory + "550 Permission denied\r\n" + NoSuchDirectory + Bye,
             CreateDirsUpload);
 
-        diagnostics.DiffSent(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RemoteAccessDenied, "Server denied you to change to the given directory"), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_CreateDirsWithMkdAcceptedButCwdStillRefused_QuitsWithExit9()
+    public async Task ExecuteAsync_CreateDirsWithMkdAcceptedButCwdStillRefused_EndsWithExit9()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("option", "--ftp-create-dirs -T, MKD answered 257 and both CWDs 550");
@@ -426,8 +426,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
         // and both CWDs 550
         FtpRun run = await RunAsync(diagnostics, "/a/f.txt", LoggedIn + NoSuchDirectory + Created + NoSuchDirectory + Bye, CreateDirsUpload);
 
-        diagnostics.DiffSent(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\n", run.Sent);
         diagnostics.Assert("exit code", CurlExitCode.RemoteAccessDenied, run.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.RemoteAccessDenied, run.Result.ExitCode);
     }
@@ -447,8 +447,8 @@ public sealed class FtpProtocolHandlerPathOptionTests
             LoggedIn + NoSuchDirectory + Refused + Ok + NoSuchDirectory + Refused + NoSuchDirectory + Bye,
             CreateDirsUpload);
 
-        diagnostics.DiffSent(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nCWD b\r\nMKD b\r\nCWD b\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nCWD b\r\nMKD b\r\nCWD b\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nCWD b\r\nMKD b\r\nCWD b\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD a\r\nMKD a\r\nCWD a\r\nCWD b\r\nMKD b\r\nCWD b\r\n", run.Sent);
         diagnostics.Assert("exit code", CurlExitCode.RemoteAccessDenied, run.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.RemoteAccessDenied, run.Result.ExitCode);
     }

@@ -154,8 +154,13 @@ public sealed class CurlCommandRunnerRemoteTimeTests
         Assert.AreEqual(SourceLastWriteTimeUtc.ToUnixTimeSeconds(), outputFiles.LastWriteTimesSet[0].LastWriteUnixSeconds);
     }
 
+    /// <summary>
+    /// curl 8.24.0 (<c>tool_operate: only apply --remote-time to opened output files</c>, upstream
+    /// test 3042): an unmet time condition opens nothing, so an existing <c>-o</c> file keeps its time.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
     [TestMethod]
-    public async Task RunAsync_RemoteTimeWithUnmetTimeConditionAndExistingOutputFile_StillSetsTheSourceTime()
+    public async Task RunAsync_RemoteTimeWithUnmetTimeConditionAndExistingOutputFile_LeavesTheFileTimeAlone()
     {
         RecordingProtocolHandler file = new("file", _ => ValueTask.FromResult(
             TransferResult.TimeConditionNotMet(SourceLastWriteTimeUtc)));
@@ -167,13 +172,38 @@ public sealed class CurlCommandRunnerRemoteTimeTests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Diagnostics.Assert("out.txt written", false, outputFiles.Written.ContainsKey("out.txt"));
-        Diagnostics.Assert("stamps", "out.txt=" + SourceLastWriteTimeUtc.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), StampsText);
+        Diagnostics.Assert("stamps", string.Empty, StampsText);
         Assert.AreEqual(0, exitCode);
         Assert.IsFalse(outputFiles.Written.ContainsKey("out.txt"));
-        Assert.HasCount(1, outputFiles.LastWriteTimesSet);
-        Assert.AreEqual(("out.txt", SourceLastWriteTimeUtc.ToUnixTimeSeconds(), false), outputFiles.LastWriteTimesSet[0]);
+        Assert.IsEmpty(outputFiles.LastWriteTimesSet);
     }
 
+    /// <summary>
+    /// curl 8.24.0 (upstream test 3041): a 304 answer carrying <c>Last-Modified</c> opens nothing,
+    /// so an existing <c>-o</c> file keeps its time and its content, and the exit code is 0.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [TestMethod]
+    public async Task RunAsync_RemoteTimeWithNotModifiedAnswerAndExistingOutputFile_LeavesTheFileTimeAlone()
+    {
+        RecordingProtocolHandler file = new("file", _ => ValueTask.FromResult(
+            TransferResult.Success(0) with
+            {
+                SourceLastWriteTimeUtc = SourceLastWriteTimeUtc,
+                Report = new TransferReport { ResponseCode = 304 },
+            }));
+        outputFiles.ExistingContent["out.txt"] = Encoding.ASCII.GetBytes("old");
+        Diagnostics.Arrange("handler", "304 Not Modified, carrying the source time");
+
+        int exitCode = await RunAsync(["-R", "-o", "out.txt", SourceUrl], file);
+
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("out.txt written", false, outputFiles.Written.ContainsKey("out.txt"));
+        Diagnostics.Assert("stamps", string.Empty, StampsText);
+        Assert.AreEqual(0, exitCode);
+        Assert.IsFalse(outputFiles.Written.ContainsKey("out.txt"));
+        Assert.IsEmpty(outputFiles.LastWriteTimesSet);
+    }
     /// <summary>
     /// curl 8.21.0, <c>curl -R -z "1 Jan 2030" -o out2.txt file:///Z:/tmp/src.txt</c> with no
     /// <c>out2.txt</c> and a source time of 2020-01-02 03:04:05.678 local: exit 0, and these

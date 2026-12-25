@@ -636,6 +636,7 @@ public sealed class ImapProtocolHandlerAuthenticationTests
 
     [TestMethod]
     [DataRow("AUTH=BOGUS", DisplayName = "opt-bogus")]
+    [DataRow("AUTH=NTLM", DisplayName = "opt-ntlm-dropped-by-8.24.0")]
     [DataRow("FOO=1", DisplayName = "opt-unknown-key")]
     [DataRow("AUTH=", DisplayName = "opt-empty-auth")]
     [DataRow(";AUTH=LOGIN", DisplayName = "leading ;")]

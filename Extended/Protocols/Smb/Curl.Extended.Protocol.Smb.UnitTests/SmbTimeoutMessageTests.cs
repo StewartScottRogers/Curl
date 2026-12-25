@@ -103,6 +103,7 @@ public sealed class SmbTimeoutMessageTests
             if (read == 0)
             {
                 await cancellation.CancelAsync();
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             return read;

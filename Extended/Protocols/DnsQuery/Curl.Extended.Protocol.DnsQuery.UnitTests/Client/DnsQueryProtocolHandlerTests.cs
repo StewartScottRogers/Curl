@@ -157,9 +157,39 @@ public sealed class DnsQueryProtocolHandlerTests
     public async Task ExecuteAsync_WithoutContext_Throws() =>
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await HandlerOver(new ScriptedDnsServer((_, _) => [], [])).ExecuteAsync(null!));
 
+    [TestMethod]
+    public async Task ExecuteAsync_OutputThatThrowsAnIOException_FailsWithExit23NamingTheByteCount()
+    {
+        TransferResult result = await HandlerOver(new ScriptedDnsServer((_, _) => [Answer], [])).ExecuteAsync(ContextOf("dns://192.0.2.53/example.com", new UnwritableStream()));
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        StringAssert.StartsWith(result.ErrorMessage, "Failure writing output to destination, passed ");
+        StringAssert.EndsWith(result.ErrorMessage, " returned 0");
+    }
+
+    private sealed class UnwritableStream : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new IOException("Could not create the output file.");
+    }
+
     private static DnsQueryProtocolHandler HandlerOver(ScriptedDnsServer server) =>
         new(new ProtocolHandlerServices(server, server, null!, null!), () => [], _ => [0x12, 0x34]);
 
     private static TransferContext ContextOf(string url, Stream output) =>
         new() { Url = CurlUrl.Parse(url), Output = output, TimeProvider = new ImmediateTimeProvider() };
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        var server = new ScriptedDnsServer((_, _) => [Answer], []);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("dns://192.0.2.53/example.com"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize, TimeProvider = new ImmediateTimeProvider() };
+
+        TransferResult result = await HandlerOver(server).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

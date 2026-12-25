@@ -173,7 +173,7 @@ public sealed class FtpProtocolHandlerDumpHeaderTests
             c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(0, 4), DumpHeaderOutput = dump });
         diagnostics.ActRun(run);
 
-        StringAssert.EndsWith(run.Sent, "ABOR\r\nQUIT\r\n", StringComparison.Ordinal);
+        StringAssert.EndsWith(run.Sent, "ABOR\r\n", StringComparison.Ordinal);
         diagnostics.Assert("result", TransferResult.Success(5), run.Result);
         Assert.AreEqual(TransferResult.Success(5), run.Result);
         diagnostics.Diff("dump header output", Sized, Text(dump));

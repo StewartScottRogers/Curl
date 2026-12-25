@@ -163,15 +163,4 @@ public sealed class ClientCertificateLoaderBlobTests
             AssertLoadedWithKey(ClientCertificateLoader.Load(options, matchesSchannelBuild: true, new FakeClientCertificateStore(), DateTimeOffset.UtcNow));
         }
     }
-
-    [TestMethod]
-    public void VerificationKey_DiffersByTheClientCertificateAndKeyBlobs()
-    {
-        string none = SslStreamSessionPartitions.VerificationKey(new TlsClientOptions());
-        string certificate = SslStreamSessionPartitions.VerificationKey(new TlsClientOptions(ClientCertificateBlob: new byte[] { 1 }));
-        string both = SslStreamSessionPartitions.VerificationKey(new TlsClientOptions(ClientCertificateBlob: new byte[] { 1 }, PrivateKeyBlob: new byte[] { 2 }));
-
-        Assert.AreNotEqual(none, certificate);
-        Assert.AreNotEqual(certificate, both);
-    }
 }

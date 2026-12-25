@@ -16,12 +16,12 @@ public static class CompressionDictionaryExtension
     public static ExtensionOption Option { get; } = new(
         "compression-dictionary",
         ExtensionOptionArgument.Value,
-        "Keep shared dictionaries in <dir>: store Use-As-Dictionary responses, advertise them and decode dcb and dcz bodies");
+        "Keep shared dictionaries in <dir> (https only): store Use-As-Dictionary responses, advertise them and decode dcb and dcz bodies");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "compression-dictionary",
-        "Stores shared dictionaries a server offers with Use-As-Dictionary and uses them to receive dcb (Brotli) and dcz (Zstandard) responses (RFC 9842).",
+        "Stores shared dictionaries a server offers with Use-As-Dictionary and uses them to receive dcb (Brotli) and dcz (Zstandard) responses, over https only, never over http (RFC 9842).",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc9842"));

@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.PrivacyPass.Http;
 using Curl.Extension.PrivacyPass.Tokens;
@@ -13,7 +14,8 @@ namespace Curl.Extension.PrivacyPass.Options;
 /// </summary>
 /// <remarks>
 /// The first response is held back, so the 401 that is answered never reaches the output; any other first response,
-/// including a 401 with no challenge this extension can answer, is written out as curl received it.
+/// including a 401 with no challenge this extension can answer, is written out as curl received it. The issuer's requests go
+/// through the proxy chosen for each one's own URL, as curl chooses one (ADR-1662, ADR-1691).
 /// </remarks>
 /// <param name="issuerUrl">The issuer's request URL or origin (discovered through its directory, RFC 9578 §4), or <see langword="null"/> when <c>--privacy-pass</c>'s value is not an absolute URL.</param>
 /// <param name="randomBytes">Gives cryptographically random octets.</param>
@@ -55,7 +57,7 @@ internal sealed class PrivacyPassTransferHook(Uri? issuerUrl, Func<int, byte[]> 
 
         try
         {
-            var client = new PrivacyPassHttpClient(services.Connector);
+            var client = new PrivacyPassHttpClient(services.Connector) { SelectProxy = services.EndpointProxySelectorFor(context), NoProxy = context.NoProxy };
             var requestUrl = await IssuerRequestUrlAsync(client, issuerUrl, challenge, context.CancellationToken);
             var issuance = new PrivacyPassIssuance(client, requestUrl, randomBytes);
             var authorization = await issuance.RedeemAsync(challenge, context.CancellationToken);
@@ -63,7 +65,7 @@ internal sealed class PrivacyPassTransferHook(Uri? issuerUrl, Func<int, byte[]> 
         }
         catch (PrivacyPassException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
     }
 
@@ -88,10 +90,16 @@ internal sealed class PrivacyPassTransferHook(Uri? issuerUrl, Func<int, byte[]> 
         }
 
         var directory = await PrivacyPassIssuerDirectory.FetchAsync(client, url, cancellationToken);
-        return directory.Lists(challenge.TokenKey)
+        var tokenType = challenge.Challenge.TokenType;
+        return directory.Lists(tokenType, challenge.TokenKey)
             ? directory.RequestUrl
-            : throw new PrivacyPassException(CurlExitCode.WeirdServerReply, "The PrivateToken challenge's token-key is not one the issuer directory lists.");
+            : throw new PrivacyPassException(CurlExitCode.WeirdServerReply, UnlistedKeyMessage(directory, tokenType));
     }
+
+    private static string UnlistedKeyMessage(PrivacyPassIssuerDirectory directory, int tokenType) =>
+        directory.ListsType(tokenType)
+            ? "The PrivateToken challenge's token-key is not one the issuer directory lists."
+            : $"The issuer directory lists no token key of token type 0x{tokenType:x4}, so no token was requested.";
 
     private static async Task WriteHeldBackAsync(MemoryStream held, Stream? output, ITransferContext context)
     {

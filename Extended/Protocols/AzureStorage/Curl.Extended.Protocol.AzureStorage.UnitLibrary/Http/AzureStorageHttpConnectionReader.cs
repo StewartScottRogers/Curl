@@ -72,6 +72,11 @@ internal sealed class AzureStorageHttpConnectionReader(IConnection connection)
             end = 0;
             throw new AzureStorageHttpException(AzureStorageHttpFailure.ReceiveFailed, failure.Message);
         }
+        catch (IOException)
+        {
+            end = 0;
+            throw new AzureStorageHttpException(AzureStorageHttpFailure.ReceiveFailed, "Recv failure: Connection was reset");
+        }
 
         return end > 0;
     }

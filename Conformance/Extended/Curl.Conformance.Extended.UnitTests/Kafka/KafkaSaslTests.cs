@@ -1,5 +1,6 @@
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Kafka;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Kafka.KafkaCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Kafka;
@@ -8,7 +9,7 @@ namespace Curl.Conformance.Extended.UnitTests.Kafka;
 [TestClass]
 public sealed class KafkaSaslTests
 {
-    private static readonly string[] Arguments = ["-sS", "-m", "10", "-u", "alice:secret", $"kafka://localhost/{Topic}/0"];
+    private static readonly string[] Arguments = ["-sS", "-u", "alice:secret", $"kafka://localhost/{Topic}/0"];
 
     private static KafkaReferenceBroker Broker(params string[] mechanisms) =>
         new(new KafkaSaslHandshakeApi(mechanisms), new KafkaSaslPlainAuthenticateApi("alice", "secret"), Metadata(1));
@@ -22,7 +23,7 @@ public sealed class KafkaSaslTests
         {
             KafkaReferenceBroker broker = Broker("SCRAM-SHA-256", "PLAIN");
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
 
             CollectionAssert.AreEqual(new short[] { 17, 36, 3, 1 }, broker.Requests.Select(request => request.ApiKey).ToArray());
             CollectionAssert.AreEqual(new short[] { 1, 0, 4, 4 }, broker.Requests.Select(request => request.ApiVersion).ToArray());
@@ -39,7 +40,7 @@ public sealed class KafkaSaslTests
         {
             KafkaReferenceBroker broker = Broker("GSSAPI");
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
 
             Assert.AreEqual(67, result.ExitCode);
             Assert.HasCount(1, broker.Requests);
@@ -53,7 +54,7 @@ public sealed class KafkaSaslTests
         {
             KafkaReferenceBroker broker = new(new KafkaSaslHandshakeApi("PLAIN"), new KafkaSaslPlainAuthenticateApi("alice", "other"), Metadata(1));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
 
             Assert.AreEqual(67, result.ExitCode);
             Assert.HasCount(2, broker.Requests);

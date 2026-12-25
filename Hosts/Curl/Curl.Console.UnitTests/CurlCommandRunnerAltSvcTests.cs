@@ -32,7 +32,7 @@ public sealed class CurlCommandRunnerAltSvcTests
 
     private const string OwnOriginEntry = $"h1 localhost 18443 h1 localhost 18443 {Future} 0 0";
 
-    private const string RequestHead = "User-Agent: curl/8.23.0\r\nAccept: */*\r\n";
+    private const string RequestHead = "User-Agent: curl/8.24.0\r\nAccept: */*\r\n";
 
     private static readonly DateTimeOffset Now = new(2026, 9, 29, 11, 5, 35, TimeSpan.Zero);
 
@@ -118,7 +118,6 @@ public sealed class CurlCommandRunnerAltSvcTests
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public async Task RunAsync_H2EntryThenH1Entry_UsesTheFirstWithoutAVersionOption()
     {
         string h2Entry = $"h1 localhost 18499 h2 localhost 18444 {Future} 0 0";

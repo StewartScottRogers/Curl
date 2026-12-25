@@ -37,7 +37,8 @@ public sealed partial class ManagedMultiTransferTests
         Assert.AreEqual(0, secondPerformsWhileHeld);
         Assert.AreEqual((CurlMultiCode.Ok, 1L), pendingWhileHeld);
         Assert.AreEqual((CurlMultiCode.Ok, 1L), runningWhileHeld);
-        Assert.AreEqual((CurlMultiCode.Ok, -1L), timeoutWhileHeld);
+        Assert.AreEqual(CurlMultiCode.Ok, timeoutWhileHeld.Item1);
+        Assert.IsTrue(timeoutWhileHeld.Item2 is > 0 and <= 300_000, "the held transfer's 300 second connect timeout is the handle's timeout: " + timeoutWhileHeld.Item2);
         Assert.AreEqual(1, second.PerformCount);
         Assert.AreEqual((CurlMultiCode.Ok, 0L), multi.GetInfo(CurlMultiInfo.TransfersPending));
     }
@@ -295,7 +296,7 @@ public sealed partial class ManagedMultiTransferTests
     }
 
     [TestMethod]
-    public async Task OfferPush_CallbackAnswersErrorOut_RefusesThePushAndEndsTheParentWithHttp2()
+    public async Task OfferPush_CallbackAnswersErrorOut_RefusesThePushAndEndsTheParentWithRecvError()
     {
         await using ManagedCurlEngine engine = new();
         await using ManagedMultiTransfer multi = (ManagedMultiTransfer)engine.CreateMulti();
@@ -311,7 +312,7 @@ public sealed partial class ManagedMultiTransferTests
         Assert.AreEqual(0, running);
         Assert.IsTrue(parent.PerformToken.IsCancellationRequested);
         Assert.IsTrue(multi.TryReadInfo(out CurlMultiMessage? message, out _));
-        Assert.AreEqual(new CurlMultiMessage(CurlMultiMessageType.Done, parent, CurlCode.Http2), message);
+        Assert.AreEqual(new CurlMultiMessage(CurlMultiMessageType.Done, parent, CurlCode.RecvError), message);
         CollectionAssert.AreEqual(new IEasyTransfer[] { parent }, multi.GetHandles().ToArray());
     }
 

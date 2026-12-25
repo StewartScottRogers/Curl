@@ -9,12 +9,12 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-15_0751
-closed: 2026-10-15_1657
-regression: false
+closed: 2026-12-16_1923
+regression: true
 items: [behaviour:test3036]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Protocol.Abstractions.UnitLibrary]
-task: BL-2328
-tasks: [BL-2328]
+task: BL-6831
+tasks: [BL-2328, BL-6831]
 ---
 # GF-0085 - The stderr of a -OJ --output-dir download whose directory is a regular file differs from curl's on Linux
 
@@ -52,9 +52,16 @@ Make Curl.Console's 'Warning: Failed to open the file <path>: <reason>' line (Ou
 - 2026-12-04_0119: 0 of 1 items are gaps.
 - 2026-12-06_1618: 0 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-16_1923: 1 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps.
+- 2026-12-18_1134: 0 of 1 items are gaps.
+- 2026-12-18_2049: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-10-15_0751: Opened by gap-behaviour.
 - 2026-10-15_0900: Filed BL-2328.
 - 2026-10-15_1657: Closed: run 2026-10-15_1657 measured every item as match or excluded on linux.
+- 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test3036 as gap again on linux.
+- 2026-12-16_2109: Filed BL-6831.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on linux.

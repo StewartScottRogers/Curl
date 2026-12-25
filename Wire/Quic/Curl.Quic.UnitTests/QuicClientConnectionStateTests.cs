@@ -38,7 +38,7 @@ public sealed class QuicClientConnectionStateTests
     }
 
     [TestMethod]
-    public void Start_CurlSettings_SendsCurlsClientHelloInOneCryptoFrameThenPadding()
+    public void Start_CurlSettingsWithoutMlKem_SendsTheClientHelloInOneCryptoFrameThenPadding()
     {
         Diagnostics.Arrange("original destination connection ID", HexOf(OriginalDestinationConnectionId));
         Diagnostics.Arrange("source connection ID", HexOf(SourceConnectionId));
@@ -301,11 +301,10 @@ public sealed class QuicClientConnectionStateTests
         };
         using QuicTestServer server = new() { EncodeTransportParameters = parameters => change(parameters).Encode() };
 
-        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.CouldntConnect);
+        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.RecvError);
 
-        Diagnostics.Act("failure message", client.Failure!.Message);
-        Diagnostics.Assert("message names the parameter", true, client.Failure.Message.Contains(parameter, StringComparison.Ordinal));
-        StringAssert.Contains(client.Failure!.Message, parameter);
+        Assert.AreEqual(string.Empty, client.Failure!.Message);
+        Assert.IsTrue(client.Failure.EndsWithFailedToConnect);
         client.Dispose();
     }
 
@@ -315,7 +314,7 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server transport parameters bytes", "01 05 (malformed)");
         using QuicTestServer server = new() { EncodeTransportParameters = _ => [0x01, 0x05] };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.CouldntConnect).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.TransportParameterError, CurlExitCode.RecvError).Dispose();
     }
 
     [TestMethod]
@@ -324,7 +323,7 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server version_information", "chosen version 2, available [2]");
         using QuicTestServer server = new() { EncodeTransportParameters = parameters => (parameters with { VersionInformation = new QuicVersionInformation(2, [2]) }).Encode() };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.VersionNegotiationError, CurlExitCode.CouldntConnect).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.VersionNegotiationError, CurlExitCode.RecvError).Dispose();
     }
 
     [TestMethod]
@@ -368,7 +367,7 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server transport parameters", "none (extension missing)");
         using QuicTestServer server = new() { EncodeTransportParameters = _ => null };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 109, CurlExitCode.SslConnectError).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 109, CurlExitCode.RecvError).Dispose();
     }
 
     [TestMethod]
@@ -377,22 +376,21 @@ public sealed class QuicClientConnectionStateTests
         Diagnostics.Arrange("server application protocol", "none");
         using QuicTestServer server = new() { ApplicationProtocol = null };
 
-        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 120, CurlExitCode.SslConnectError).Dispose();
+        AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + 120, CurlExitCode.PeerFailedVerification).Dispose();
     }
 
     [TestMethod]
-    public void Receive_TlsAlertFromTheClient_ClosesWithItsCryptoErrorAndExit35()
+    public void Receive_TlsAlertFromTheClient_ClosesWithItsCryptoErrorAndExit60()
     {
         Diagnostics.Arrange("server application protocol", "h2 (client offered h3, h3-29)");
         using QuicTestServer server = new() { ApplicationProtocol = "h2" };
 
-        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + (int)TlsAlertDescription.IllegalParameter, CurlExitCode.SslConnectError);
+        QuicClientConnectionState client = AssertClosesWith(Diagnostics, server, QuicTransportErrorCode.CryptoErrorBase + (int)TlsAlertDescription.IllegalParameter, CurlExitCode.PeerFailedVerification);
 
         Diagnostics.Act("TLS failure alert / message", FormattableString.Invariant($"{client.Failure!.TlsFailure!.Alert} / {client.Failure.Message}"));
         Diagnostics.Assert("TLS alert", TlsAlertDescription.IllegalParameter, client.Failure.TlsFailure.Alert);
         Assert.AreEqual(TlsAlertDescription.IllegalParameter, client.Failure!.TlsFailure!.Alert);
-        Diagnostics.Assert("message names the alert", true, client.Failure.Message.Contains("IllegalParameter", StringComparison.Ordinal));
-        StringAssert.Contains(client.Failure.Message, "IllegalParameter");
+        Assert.AreEqual(string.Empty, client.Failure.Message);
         client.Dispose();
     }
 
@@ -560,9 +558,9 @@ public sealed class QuicClientConnectionStateTests
     public void Start_ClientHelloLargerThanOnePacket_SendsTwoFullDatagrams()
     {
         Diagnostics.Arrange("extra ClientHello extension", "type 0x7a7a, 1100 bytes");
-        QuicClientSettings settings = QuicClientConnectionStateTest.CurlSettings with
+        QuicClientSettings settings = QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with
         {
-            Tls = QuicClientConnectionStateTest.CurlSettings.Tls with { FixedExtensions = [.. QuicClientConnectionStateTest.CurlSettings.Tls.FixedExtensions, new TlsExtension((TlsExtensionType)0x7a7a, new byte[1100])] },
+            Tls = QuicClientConnectionStateTest.CurlSettingsWithoutMlKem.Tls with { FixedExtensions = [.. QuicClientConnectionStateTest.CurlSettingsWithoutMlKem.Tls.FixedExtensions, new TlsExtension((TlsExtensionType)0x7a7a, new byte[1100])] },
         };
         using QuicTestServer server = new();
         using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(settings);
@@ -621,10 +619,10 @@ public sealed class QuicClientConnectionStateTests
         client.Start();
         Exception startTwice = Assert.ThrowsExactly<InvalidOperationException>(() => client.Start());
         Exception nullSettings = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(null!, random, verifier, TimeProvider.System));
-        Exception nullRandom = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings, null!, verifier, TimeProvider.System));
-        Exception idTooShort = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings with { ConnectionIdLength = 7 }, random, verifier, TimeProvider.System));
-        Exception idTooLong = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings with { ConnectionIdLength = 21 }, random, verifier, TimeProvider.System));
-        Exception nullTime = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettings, random, verifier, null!));
+        Exception nullRandom = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem, null!, verifier, TimeProvider.System));
+        Exception idTooShort = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { ConnectionIdLength = 7 }, random, verifier, TimeProvider.System));
+        Exception idTooLong = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { ConnectionIdLength = 21 }, random, verifier, TimeProvider.System));
+        Exception nullTime = Assert.ThrowsExactly<ArgumentNullException>(() => new QuicClientConnectionState(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem, random, verifier, null!));
 
         Exception[] caught = [receiveBeforeStart, timeoutBeforeStart, startTwice, nullSettings, nullRandom, idTooShort, idTooLong, nullTime];
         string actual = string.Join(", ", caught.Select(exception => exception.GetType().Name));
@@ -639,7 +637,7 @@ public sealed class QuicClientConnectionStateTests
     public void Start_TokenFromAnEarlierConnection_GoesInTheFirstInitial()
     {
         Diagnostics.Arrange("token from an earlier connection", "0707");
-        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { Token = new byte[] { 7, 7 } });
+        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { Token = new byte[] { 7, 7 } });
 
         byte[] datagram = client.Start().Single();
 
@@ -705,7 +703,7 @@ public sealed class QuicClientConnectionStateTests
     {
         Diagnostics.Arrange("congestion control", QuicCongestionControlAlgorithm.NewReno);
         using QuicTestServer server = new();
-        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { CongestionControl = QuicCongestionControlAlgorithm.NewReno });
+        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { CongestionControl = QuicCongestionControlAlgorithm.NewReno });
 
         using (Diagnostics.Phase("handshake"))
         {
@@ -884,5 +882,5 @@ public sealed class QuicClientConnectionStateTests
         return keys.Protect(new QuicLongHeaderPacket(type, QuicPacketCodec.Version1, destination, source, ReadOnlyMemory<byte>.Empty, 1, packetNumber, payload), packetNumber);
     }
 
-    private const string FirstInitialSha256 = "530afe73663df1785920663f9982fc1a0a655bdb7e5574ae2ac6eeb05ec0b8f9";
+    private const string FirstInitialSha256 = "caea7eeb73c5b39823fb9fc2e9feefd1c0022404228de80b047ed56613a96f3c";
 }

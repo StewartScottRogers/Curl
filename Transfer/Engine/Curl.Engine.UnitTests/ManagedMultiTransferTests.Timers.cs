@@ -76,7 +76,7 @@ public sealed partial class ManagedMultiTransferTests
     }
 
     [TestMethod]
-    public async Task GetTimeout_TransferWithTimeoutHeldPendingByConnectionLimit_IsMinusOne()
+    public async Task GetTimeout_TransferWithTimeoutHeldPendingByConnectionLimit_CountsDownFromTheFirstPerform()
     {
         TimerManualTimeProvider time = new();
         await using ManagedMultiTransfer multi = NewMulti(time);
@@ -86,7 +86,7 @@ public sealed partial class ManagedMultiTransferTests
         await multi.PerformAsync(CancellationToken.None);
         time.Advance(1200);
 
-        Assert.AreEqual((CurlMultiCode.Ok, -1L), multi.GetTimeout());
+        Assert.AreEqual((CurlMultiCode.Ok, 3800L), multi.GetTimeout());
     }
 
     [TestMethod]

@@ -87,13 +87,12 @@ public sealed class Http3SessionTests
         Diagnostics.Arrange("remote and local endpoints", string.Join(", ", remote, local));
         Http3Session session = new(new FakeMultiplexedConnection { RemoteEndPoint = remote, LocalEndPoint = local });
 
-        Diagnostics.Act("version name and using line", string.Join(", ", session.VersionName, session.UsingLine));
+        Diagnostics.Act("version name", session.VersionName);
         Diagnostics.Assert("is secure", true, session.IsSecure);
         Assert.IsTrue(session.IsSecure);
         Assert.AreEqual(remote, session.RemoteEndPoint);
         Assert.AreEqual(local, session.LocalEndPoint);
         Assert.AreEqual("HTTP/3", session.VersionName);
-        Assert.AreEqual("using HTTP/3", session.UsingLine);
         Assert.IsTrue(session.AcceptsNewStreams);
         await session.FlushAsync(CancellationToken.None);
         NotSupportedException readFailure = await Assert.ThrowsExactlyAsync<NotSupportedException>(async () => await session.ReadAsync(new byte[1], CancellationToken.None));

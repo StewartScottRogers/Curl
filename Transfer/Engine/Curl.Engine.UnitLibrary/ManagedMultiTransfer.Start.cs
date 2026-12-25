@@ -81,8 +81,13 @@ internal sealed partial class ManagedMultiTransfer
 
     private long RemainingMilliseconds(MultiEntry entry)
     {
+        if (entry.Done || entry.Perform is null)
+        {
+            return QueuedMillisecondsLeft(entry);
+        }
+
         TimeSpan limit = entry.Transfer.Options.Transfer.Timeout;
-        if (entry.Done || entry.Perform is null || limit <= TimeSpan.Zero)
+        if (limit <= TimeSpan.Zero)
         {
             return -1;
         }
@@ -90,5 +95,34 @@ internal sealed partial class ManagedMultiTransfer
         TimeSpan left = limit - timeProvider.GetElapsedTime(entry.StartTimestamp);
         return Math.Max(0, (long)Math.Ceiling(left.TotalMilliseconds));
     }
+
+    /// <summary>
+    /// The milliseconds a transfer a connection limit holds back has left before it fails with
+    /// <see cref="CurlCode.OperationTimedOut" />: the shorter of its connect timeout (curl's 300 seconds when none is
+    /// set) and its overall timeout, counted from when the handle first moved it on, as libcurl's setup state
+    /// arms them; -1 when it is not held back.
+    /// </summary>
+    private long QueuedMillisecondsLeft(MultiEntry entry)
+    {
+        if (entry.Done || entry.QueuedTimestamp is not { } queued)
+        {
+            return -1;
+        }
+
+        TimeSpan left = QueuedTimeLimit(entry) - timeProvider.GetElapsedTime(queued);
+        return Math.Max(0, (long)Math.Ceiling(left.TotalMilliseconds));
+    }
+
+    /// <summary>The shorter of a held-back transfer's connect timeout (curl's default when none is set) and its overall timeout (when one is set).</summary>
+    private static TimeSpan QueuedTimeLimit(MultiEntry entry)
+    {
+        TimeSpan limit = PositiveOrDefault(entry.Transfer.Options.Network.ConnectTimeout, TcpConnector.DefaultConnectTimeout);
+        TimeSpan overall = entry.Transfer.Options.Transfer.Timeout;
+        return overall > TimeSpan.Zero && overall < limit ? overall : limit;
+    }
+
+    private static TimeSpan PositiveOrDefault(TimeSpan value, TimeSpan fallback) => value > TimeSpan.Zero ? value : fallback;
+
+    private bool HasQueuedTooLong(MultiEntry entry) => QueuedMillisecondsLeft(entry) == 0;
 
 }

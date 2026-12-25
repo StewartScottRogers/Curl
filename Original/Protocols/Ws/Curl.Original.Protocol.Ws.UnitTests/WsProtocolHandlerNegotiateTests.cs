@@ -31,7 +31,7 @@ public sealed class WsProtocolHandlerNegotiateTests
     private const string Request =
         "GET / HTTP/1.1\r\n" +
         "Host: 127.0.0.1:47955\r\n" +
-        "User-Agent: curl/8.23.0\r\n" +
+        "User-Agent: curl/8.24.0\r\n" +
         "Accept: */*\r\n" +
         "Upgrade: websocket\r\n" +
         "Sec-WebSocket-Version: 13\r\n" +
@@ -136,8 +136,8 @@ public sealed class WsProtocolHandlerNegotiateTests
         ];
         diagnostics.Act("events", Show(events.Transcript));
         diagnostics.Act("challenges of the second call", string.Join(" | ", authenticator.Challenges[1]));
-        diagnostics.Assert("events 5 to 8", Show(expected), Show(events.Transcript[5..9]));
-        CollectionAssert.AreEqual(expected, events.Transcript[5..9]);
+        diagnostics.Assert("events 4 to 7", Show(expected), Show(events.Transcript[4..8]));
+        CollectionAssert.AreEqual(expected, events.Transcript[4..8]);
         CollectionAssert.AreEqual(new[] { "Basic realm=\"x\"", "negotiate" }, authenticator.Challenges[1].ToArray());
     }
 
@@ -217,14 +217,14 @@ public sealed class WsProtocolHandlerNegotiateTests
 
         (TransferResult result, RecordingTransferEvents events) = await RunAsync(NegotiateDenied, authenticator, credential: null);
 
-        string[] expected = ["* using HTTP/1.x", "* Server auth using Negotiate with user ''"];
+        string[] expected = ["* Server auth using Negotiate with user ''"];
         diagnostics.Act("events", Show(events.Transcript));
         diagnostics.Act("authenticator requests", authenticator.Requests.Count);
         diagnostics.Act("result", Describe(result));
-        diagnostics.Assert("first two events", Show(expected), Show(events.Transcript[..2]));
+        diagnostics.Assert("first event", Show(expected), Show(events.Transcript[..1]));
         diagnostics.Assert("authenticator requests", 1, authenticator.Requests.Count);
         diagnostics.Assert("error message", "Refused WebSocket upgrade: 401", result.ErrorMessage);
-        CollectionAssert.AreEqual(expected, events.Transcript[..2]);
+        CollectionAssert.AreEqual(expected, events.Transcript[..1]);
         Assert.HasCount(1, authenticator.Requests);
         Assert.AreEqual("Refused WebSocket upgrade: 401", result.ErrorMessage);
     }
@@ -327,7 +327,6 @@ public sealed class WsProtocolHandlerNegotiateTests
 
     private static string[] ExpectedRefusalTranscript(string failure, string user) =>
     [
-        "* using HTTP/1.x",
         "* " + failure,
         "* Server auth using Negotiate with user " + user,
         "> " + Request,

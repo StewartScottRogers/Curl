@@ -45,7 +45,7 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual(new IPEndPoint(TunnelProxyAddress, 3128), connection.RemoteEndPoint);
         Assert.AreEqual(
             "GET http://proxy.example:3128/.well-known/masque/udp/quic.test/443/ HTTP/1.1\r\n"
-                + "Host: proxy.example:3128\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Host: proxy.example:3128\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
                 + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
             proxy.RequestHead);
         Assert.AreEqual(0x00, proxy.Written[proxy.RequestHead.Length], "a DATAGRAM capsule follows the head");
@@ -76,7 +76,7 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Assert("Proxy-Authorization present", true, proxy.RequestHead.Contains("Proxy-Authorization: Basic dTpw\r\n", StringComparison.Ordinal));
         Assert.AreEqual(
             "GET http://proxy.example:3128/.well-known/masque/udp/%3A%3A1/8443/ HTTP/1.0\r\n"
-                + "Host: proxy.example:3128\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Host: proxy.example:3128\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
                 + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
             proxy.RequestHead);
     }
@@ -174,7 +174,8 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        StringAssert.StartsWith(result.ErrorMessage, "QUIC: recvfrom() unexpectedly returned -1");
+        StringAssert.StartsWith(result.ErrorMessage, "Failed to connect to ");
+        StringAssert.EndsWith(result.ErrorMessage, ": Failure when receiving data from the peer");
         Assert.IsTrue(proxy.IsDisposed);
     }
 
@@ -265,6 +266,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("isProxy of each handshake", "True", string.Join(",", tls.ReceivedIsProxy));
         CollectionAssert.AreEqual(new[] { true }, tls.ReceivedIsProxy);
+        Assert.AreEqual(new TlsSessionPeer("https-proxy", target.Proxy.Host, target.Proxy.Port), tls.ReceivedSessionPeers.Single());
     }
 
     [TestMethod]
@@ -300,8 +302,8 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1001 milliseconds", result.ErrorMessage);
-        CollectionAssert.Contains(events.Info, "Connection timed out after 1001 milliseconds");
+        Assert.AreEqual("Connection timeout after 1001 ms", result.ErrorMessage);
+        CollectionAssert.Contains(events.Info, "Connection timeout after 1001 ms");
     }
 
     [TestMethod]
@@ -321,7 +323,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
     }
 
     [TestMethod]

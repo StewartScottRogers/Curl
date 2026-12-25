@@ -124,6 +124,13 @@ internal sealed class Tls13RecordTestServer(Stream transport, Tls13TestServer se
         InstallReader(server.ClientApplicationTrafficSecret);
     }
 
+    /// <summary>Sends application data before the client's Finished has arrived, as a server that answers accepted early data at once does (RFC 8446 section 4.4.4).</summary>
+    public Task SendBeforeClientFinishedAsync(byte[] content)
+    {
+        InstallWriter(server.ServerApplicationTrafficSecret);
+        return SendAsync(TlsContentType.ApplicationData, content);
+    }
+
     /// <summary>Protects and sends content, or sends it in plaintext before the server has keys.</summary>
     public Task SendAsync(TlsContentType type, byte[] content) =>
         SendRawAsync(writer is null ? Plaintext(type, content) : writer.Protect(type, content));

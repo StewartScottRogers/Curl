@@ -39,6 +39,9 @@ internal sealed class SocketActionGatedConnection(IConnection inner, TransferSoc
     /// <inheritdoc />
     public bool HasPeerClosed => inner.HasPeerClosed;
 
+    /// <inheritdoc />
+    public bool HasInputPending => inner.HasInputPending;
+
     /// <summary>
     /// Waits for the readable signal, then reads; a read the connection cannot answer at once is marked as waiting for
     /// its data (<see cref="TransferSocketWait.BeginAwaitingData" />) until it does.
@@ -72,6 +75,14 @@ internal sealed class SocketActionGatedConnection(IConnection inner, TransferSoc
         await wait.WaitUntilWritableAsync(cancellationToken).ConfigureAwait(false);
         await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Does not wait for the writable signal: it asks the socket what it takes now, as <c>Curl_senddata</c> does
+    /// (BL-6872).
+    /// </remarks>
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+        inner.WriteWithoutBlockingAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);

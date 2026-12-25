@@ -40,7 +40,7 @@ public sealed class FtpProtocolHandlerTests
     private const string LoginSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\n";
 
     /// <summary>What curl 8.21.0 sent for <c>curl ftp://127.0.0.1:18321/file.txt</c>.</summary>
-    private const string DownloadSent = LoginSent + "EPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+    private const string DownloadSent = LoginSent + "EPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
 
 
     [TestMethod]
@@ -116,8 +116,8 @@ public sealed class FtpProtocolHandlerTests
         diagnostics.Act("connect targets", run.Connector.Targets.Count);
         diagnostics.Assert("connect target count", 2, run.Connector.Targets.Count);
         Assert.HasCount(2, run.Connector.Targets);
-        diagnostics.Assert("control target", new ConnectTarget("127.0.0.1", 18321, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0]);
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18321, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0]);
+        diagnostics.Assert("control target", new ConnectTarget("127.0.0.1", 18321, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0] with { AcceptsKeptSession = null });
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18321, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0] with { AcceptsKeptSession = null });
         diagnostics.Assert("data target", new ConnectTarget("127.0.0.1", 61744, false) { TcpIoTrace = new TcpIoTraceLines("TCP-1", null, true) }, run.Connector.Targets[1]);
         Assert.AreEqual(new ConnectTarget("127.0.0.1", 61744, false) { TcpIoTrace = new TcpIoTraceLines("TCP-1", null, true) }, run.Connector.Targets[1]);
         diagnostics.Assert("control disposed", true, run.Control.IsDisposed);
@@ -136,8 +136,8 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync("ftp://h/file.txt", replies, "x");
 
         diagnostics.ActRun(run);
-        diagnostics.Assert("control target", new ConnectTarget("h", 21, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0]);
-        Assert.AreEqual(new ConnectTarget("h", 21, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0]);
+        diagnostics.Assert("control target", new ConnectTarget("h", 21, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0] with { AcceptsKeptSession = null });
+        Assert.AreEqual(new ConnectTarget("h", 21, false) { PoolScheme = "ftp", TcpIoTrace = new TcpIoTraceLines("TCP", 900, false) }, run.Connector.Targets[0] with { AcceptsKeptSession = null });
         diagnostics.Assert("data target", new ConnectTarget("h", 61744, false) { TcpIoTrace = new TcpIoTraceLines("TCP-1", null, true) }, run.Connector.Targets[1]);
         Assert.AreEqual(new ConnectTarget("h", 61744, false) { TcpIoTrace = new TcpIoTraceLines("TCP-1", null, true) }, run.Connector.Targets[1]);
     }
@@ -277,7 +277,7 @@ public sealed class FtpProtocolHandlerTests
             "x");
 
         diagnostics.ActRun(run);
-        const string expectedSent = "USER anonymous\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+        const string expectedSent = "USER anonymous\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Assert("result", TransferResult.Success(1), run.Result);
@@ -297,7 +297,7 @@ public sealed class FtpProtocolHandlerTests
             "abc");
 
         diagnostics.ActRun(run);
-        const string expectedSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+        const string expectedSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Assert("result", TransferResult.Success(3), run.Result);
@@ -419,7 +419,7 @@ public sealed class FtpProtocolHandlerTests
             "x");
 
         diagnostics.ActRun(run);
-        const string expectedSent = "USER anonymous\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+        const string expectedSent = "USER anonymous\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Assert("success", true, run.Result.IsSuccess);
@@ -507,27 +507,6 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_OversizedReplyToQuit_StillSucceeds()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        string replies = LoggedIn + Epsv + TypeSet + "213 1\r\n" + Opening + Complete + "221 " + new string('x', 70000);
-        diagnostics.Arrange("url", Url);
-        diagnostics.Arrange("quit reply length", 70004);
-        diagnostics.Arrange("control replies length", replies.Length);
-
-        FtpRun run = await FtpRun.ExecuteAsync(
-            Url,
-            replies,
-            "x");
-
-        diagnostics.ActRun(run);
-        diagnostics.DiffSent(DownloadSent, run.Sent);
-        Assert.AreEqual(DownloadSent, run.Sent);
-        diagnostics.Assert("result", TransferResult.Success(1), run.Result);
-        Assert.AreEqual(TransferResult.Success(1), run.Result);
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_PwdRefused_CarriesOn()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
@@ -559,7 +538,7 @@ public sealed class FtpProtocolHandlerTests
             "abc");
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "CWD dir\r\nCWD sub\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "CWD dir\r\nCWD sub\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Diff("output", "abc", run.OutputText);
@@ -579,7 +558,7 @@ public sealed class FtpProtocolHandlerTests
             "x");
 
         diagnostics.ActRun(run);
-        byte[] expectedBytes = Encoding.Latin1.GetBytes(LoginSent + "CWD cafÃ©\r\nCWD a b%2x%\r\nEPSV\r\nTYPE I\r\nSIZE é.txt\r\nRETR é.txt\r\nQUIT\r\n");
+        byte[] expectedBytes = Encoding.Latin1.GetBytes(LoginSent + "CWD cafÃ©\r\nCWD a b%2x%\r\nEPSV\r\nTYPE I\r\nSIZE é.txt\r\nRETR é.txt\r\n");
         diagnostics.Diff("sent bytes", expectedBytes, run.SentBytes);
         CollectionAssert.AreEqual(
             expectedBytes,
@@ -587,7 +566,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_CwdRefused_QuitsAndFailsWithExit9()
+    public async Task ExecuteAsync_CwdRefused_FailsWithExit9()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + "550 nope\r\n" + Bye;
@@ -596,7 +575,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync("ftp://127.0.0.1:18321/dir/file.txt", replies);
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "CWD dir\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "CWD dir\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Failure(CurlExitCode.RemoteAccessDenied, "Server denied you to change to the given directory");
@@ -635,7 +614,7 @@ public sealed class FtpProtocolHandlerTests
             "abc");
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "EPSV\r\nPASV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "EPSV\r\nPASV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Assert("data target", new ConnectTarget("127.0.0.1", 62942, false) { TcpIoTrace = new TcpIoTraceLines("TCP-1", null, true) }, run.Connector.Targets[1]);
@@ -734,7 +713,7 @@ public sealed class FtpProtocolHandlerTests
     [DataRow("229 Entering Extended Passive Mode (||")]
     [DataRow("229 Entering Extended Passive Mode (|||")]
     [DataRow("229 Entering Extended Passive Mode (||||)")]
-    public async Task ExecuteAsync_EpsvReplyWithoutThreeDelimitersAndADigit_QuitsAndFailsWithExit13WeirdlyFormatted(string reply)
+    public async Task ExecuteAsync_EpsvReplyWithoutThreeDelimitersAndADigit_FailsWithExit13WeirdlyFormatted(string reply)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + reply + "\r\n" + Bye;
@@ -744,7 +723,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync(Url, replies);
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "EPSV\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "EPSV\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Failure(CurlExitCode.FtpWeirdPasvReply, "Weirdly formatted EPSV reply");
@@ -760,7 +739,7 @@ public sealed class FtpProtocolHandlerTests
     [DataRow("229 Entering Extended Passive Mode (|||4a000|)")]
     [DataRow("229 Entering Extended Passive Mode (|||40000")]
     [DataRow("229 Entering Extended Passive Mode (1112|)")]
-    public async Task ExecuteAsync_EpsvReplyWithAnUnreadablePort_QuitsAndFailsWithExit13IllegalPort(string reply)
+    public async Task ExecuteAsync_EpsvReplyWithAnUnreadablePort_FailsWithExit13IllegalPort(string reply)
     {
         // curl 8.21.0 -v, measured 2026-10-02 for (|||99999|) and (|||123x) (BL-1240).
         var diagnostics = TestDiagnostics.For(TestContext);
@@ -771,7 +750,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync(Url, replies);
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "EPSV\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "EPSV\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Failure(CurlExitCode.FtpWeirdPasvReply, "Illegal port number in EPSV reply");
@@ -803,7 +782,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EpsvAndPasvRefused_QuitsAndFailsWithExit13()
+    public async Task ExecuteAsync_EpsvAndPasvRefused_FailsWithExit13()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + "500 no\r\n500 no\r\n" + Bye;
@@ -812,7 +791,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync(Url, replies);
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "EPSV\r\nPASV\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "EPSV\r\nPASV\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Failure(CurlExitCode.FtpWeirdPasvReply, "Bad PASV/EPSV response: 500");
@@ -873,7 +852,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_TypeRefused_QuitsAndFailsWithExit17()
+    public async Task ExecuteAsync_TypeRefused_FailsWithExit17()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + Epsv + "500 no\r\n" + Bye;
@@ -882,7 +861,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync(Url, replies);
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "EPSV\r\nTYPE I\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "EPSV\r\nTYPE I\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Failure(CurlExitCode.FtpCouldntSetType, "Could not set desired mode");
@@ -891,7 +870,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Size550_QuitsAndFailsWithExit78()
+    public async Task ExecuteAsync_Size550_FailsWithExit78()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + Epsv + TypeSet + "550 no\r\n" + Bye;
@@ -900,7 +879,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync(Url, replies);
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "EPSV\r\nTYPE I\r\nSIZE file.txt\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "EPSV\r\nTYPE I\r\nSIZE file.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Failure(CurlExitCode.RemoteFileNotFound, "The file does not exist");
@@ -930,7 +909,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Retr550_QuitsAndFailsWithExit78()
+    public async Task ExecuteAsync_Retr550_FailsWithExit78()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + Epsv + TypeSet + "213 0\r\n550 No such file\r\n" + Bye;
@@ -947,7 +926,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Retr500_QuitsAndFailsWithExit19()
+    public async Task ExecuteAsync_Retr500_FailsWithExit19()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + Epsv + TypeSet + "213 0\r\n500 x\r\n" + Bye;
@@ -992,7 +971,7 @@ public sealed class FtpProtocolHandlerTests
             "drw a\r\n");
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "CWD dir\r\nEPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "CWD dir\r\nEPSV\r\nTYPE A\r\nLIST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Diff("output", FtpDiagnostics.Escape(FtpAsciiOutput.Of("drw a\r\n")), FtpDiagnostics.Escape(run.OutputText));
@@ -1002,7 +981,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_List450_QuitsAndSucceedsWithNothing()
+    public async Task ExecuteAsync_List450_SucceedsWithNothing()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + Epsv + TypeSet + "450 x\r\n" + Bye;
@@ -1011,7 +990,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync("ftp://127.0.0.1:18321/", replies);
 
         diagnostics.ActRun(run);
-        string expectedSent = LoginSent + "EPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n";
+        string expectedSent = LoginSent + "EPSV\r\nTYPE A\r\nLIST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Assert("result", TransferResult.Success(0), run.Result);
@@ -1019,7 +998,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_List550_QuitsAndFailsWithExit19()
+    public async Task ExecuteAsync_List550_FailsWithExit19()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + Epsv + TypeSet + "550 x\r\n" + Bye;
@@ -1034,7 +1013,7 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_TransferEndsWith451_QuitsAndFailsWithExit18()
+    public async Task ExecuteAsync_TransferEndsWith451_FailsWithExit18()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = LoggedIn + Epsv + TypeSet + "213 3\r\n" + Opening + "451 aborted\r\n" + Bye;
@@ -1332,24 +1311,5 @@ public sealed class FtpProtocolHandlerTests
             Url,
             new ScriptedConnection(Encoding.Latin1.GetBytes(LoggedIn + Epsv + TypeSet + "213 3\r\n" + Opening)),
             data);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_QuitCannotBeSent_StillSucceeds()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        string replies = LoggedIn + Epsv + TypeSet + "213 1\r\n" + Opening + Complete;
-        var control = new ScriptedConnection(Encoding.Latin1.GetBytes(replies)) { WritesBeforeFailure = 7 };
-        diagnostics.ArrangeFtp(Url, replies, "x");
-        diagnostics.Arrange("control writes before failure", 7);
-
-        FtpRun run = await FtpRun.ExecuteAsync(Url, control, new ScriptedConnection("x"u8.ToArray()));
-
-        diagnostics.ActRun(run);
-        string expectedSent = DownloadSent[..^"QUIT\r\n".Length];
-        diagnostics.DiffSent(expectedSent, run.Sent);
-        Assert.AreEqual(expectedSent, run.Sent);
-        diagnostics.Assert("result", TransferResult.Success(1), run.Result);
-        Assert.AreEqual(TransferResult.Success(1), run.Result);
     }
 }

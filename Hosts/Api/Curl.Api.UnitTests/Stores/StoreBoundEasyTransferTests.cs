@@ -71,6 +71,16 @@ public sealed class StoreBoundEasyTransferTests
     }
 
     [TestMethod]
+    public void IsAddedToMulti_ForwardsToTheWrappedHandle_AndIsFalseForAHandleThatDoesNotSayOtherwise()
+    {
+        using CurlStores stores = new(new StoreEngine());
+        StoreEasyTransfer inner = new() { IsAddedToMulti = true };
+
+        Assert.IsTrue(stores.Bind(inner).IsAddedToMulti);
+        Assert.IsFalse(((IEasyTransfer)new Curl.Api.Client.FakeEasyTransfer()).IsAddedToMulti);
+    }
+
+    [TestMethod]
     public async Task Duplicate_IsBoundToTheSameStores()
     {
         StoreEngine engine = new();

@@ -4,9 +4,12 @@ using Curl.Api.Options;
 using Curl.Cli;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Connection;
+using Curl.Extension.Abstractions.Resolution;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.Composition;
+using Curl.Extension.EncryptedDns;
 using Curl.Extension.NamedPipe;
 using Curl.Protocol.Abstractions;
 
@@ -67,6 +70,76 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.AreSame(handler, hooks.HandlerHooks!(handler));
         Assert.AreSame(connector, hooks.ConnectorOver!(connector, new UnusedTlsProvider()));
         Assert.AreSame(connector, hooks.CertificateCheckingConnectorOver!(connector));
+    }
+
+    [TestMethod]
+    public void HooksFor_CertificateCheckOption_HandsTheChecksToTheResolverHook()
+    {
+        UnusedResolver resolver = new();
+        CheckTakingResolverHook hook = new(resolver);
+        ExtensionHookActivation activation = new(
+            ExtensionTransferHookCatalogue.Entries,
+            ExtensionConnectionHookCatalogue.Entries,
+            [_ => hook],
+            ExtensionCertificateCheckHookCatalogue.Entries);
+
+        EngineExtensionHooks hooks = activation.HooksFor(Transfer(new Dictionary<string, string> { ["mldsa-verify"] = "" }));
+
+        Assert.AreSame(resolver, hooks.ResolverOver!(new UnusedResolver()));
+        Assert.AreEqual("mldsa-verify", hook.GivenChecks!.Hooks.Single().Option.Name);
+    }
+
+    // ADR-1703: what tells the engine that checks are active, and which.
+    [TestMethod]
+    public void HooksFor_CertificateCheckOptions_GivesTheEngineTheirNamesAndValues()
+    {
+        ExtensionHookActivation registered = ExtensionHookActivation.Registered;
+
+        EngineExtensionHooks hooks = registered.HooksFor(Transfer(new Dictionary<string, string> { ["mldsa-verify"] = "", ["dane"] = "192.0.2.53" }));
+
+        CollectionAssert.AreEquivalent(new[] { "--mldsa-verify", "", "--dane", "192.0.2.53" }, hooks.CertificateCheckOptions.ToArray());
+        Assert.IsNotNull(hooks.ResolverRefusalNamingDatagramConnectorOver);
+        Assert.IsEmpty(registered.HooksFor(Transfer(new Dictionary<string, string>())).CertificateCheckOptions);
+    }
+
+    // ADR-1828 (BL-7238): a check's own lookups go through the tunnel, or, for the DNS resolver's server, nowhere.
+    [TestMethod]
+    public async Task HooksFor_DaneBesideATunnel_LooksUpThroughTheTunnelAndNeverForTheResolversServer()
+    {
+        RefusingConnector tunnel = new();
+        ExtensionHookActivation activation = new([], [_ => new ConnectorReplacingHook(tunnel)], [], ExtensionCertificateCheckHookCatalogue.Entries);
+        EngineExtensionHooks hooks = activation.HooksFor(Transfer(new Dictionary<string, string> { ["dane"] = "192.0.2.53" }));
+        RefusingConnector curlConnector = new();
+        ConnectTarget server = new("example.test", 443, UseTls: true);
+
+        hooks.LendTunnelToCertificateChecks!(curlConnector, new UnusedTlsProvider(), new UnusedDatagramConnector());
+        ConnectResult resolversServer = await hooks.ResolverCertificateCheckingConnectorOver!(new ChainReportingConnector()).ConnectAsync(server, CancellationToken.None);
+        int askedForTheResolversServer = tunnel.Attempts;
+        ConnectResult transfersServer = await hooks.CertificateCheckingConnectorOver!(new ChainReportingConnector()).ConnectAsync(server, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, resolversServer.ExitCode);
+        Assert.AreEqual(0, askedForTheResolversServer);
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, transfersServer.ExitCode);
+        Assert.IsGreaterThan(0, tunnel.Attempts);
+        Assert.AreEqual(0, curlConnector.Attempts);
+        Assert.AreEqual(CurlExitCode.FtpPortFailed, hooks.FtpListenerOver!(new UnusedListener()).RefusalBeforeListening!.ExitCode);
+        CollectionAssert.AreEqual(new[] { "--dane", "192.0.2.53", hooks.ConnectionIdentity }, hooks.CertificateCheckOptions.ToArray());
+    }
+
+    // EXT-237 (ADR-1701): the handle's proxy reaches the resolver's own requests.
+    [TestMethod]
+    public void HooksFor_ProxyOption_LendsTheResolverHookTheProxyForEachUrl()
+    {
+        CheckTakingResolverHook hook = new(new UnusedResolver());
+        ExtensionHookActivation activation = new([], [], [_ => hook], []);
+        EasyOptions options = new() { Proxy = new() { Proxy = "socks5://127.0.0.1:1080", NoProxy = "exempt.example" } };
+
+        _ = activation.HooksFor(new EngineExtensionTransfer(options, new RefusingConnector(), new UnusedListener())).ResolverOver!(new UnusedResolver());
+
+        Assert.IsTrue(hook.GivenSelector!(new Uri("http://target.example/"), out ProxyEndpoint? proxy, out _));
+        Assert.AreEqual((ProxyKind.Socks5, 1080), (proxy!.Kind, proxy.Port));
+        Assert.IsTrue(hook.GivenSelector!(new Uri("http://exempt.example/"), out ProxyEndpoint? exempt, out _));
+        Assert.IsNull(exempt);
     }
 
     [TestMethod]
@@ -349,6 +422,30 @@ public sealed class CurlRequestExtensionOptionsTests
         public IConnector ConnectorOver(IConnector curlConnector) => connector;
     }
 
+    private sealed class CheckTakingResolverHook(IDnsResolver resolver) : IResolverHook
+    {
+        public ExtensionOption Option => EncryptedDnsExtension.DnsOverQuicOption;
+
+        public CertificateCheckHooks? GivenChecks { get; private set; }
+
+        public EndpointProxySelector? GivenSelector { get; private set; }
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services)
+        {
+            GivenChecks = services.CertificateChecks;
+            GivenSelector = services.SelectProxy;
+            return resolver;
+        }
+    }
+
+    private sealed class UnusedResolver : IDnsResolver
+    {
+        public ValueTask<IReadOnlyList<System.Net.IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class PlainExpander : Curl.Extension.Abstractions.Arguments.IArgumentExpander
     {
         public ExtensionOption Option { get; } = new("plain-expanded", ExtensionOptionArgument.Value, string.Empty);
@@ -360,6 +457,34 @@ public sealed class CurlRequestExtensionOptionsTests
     {
         public ValueTask<ListenResult> ListenAsync(ListenTarget target, CancellationToken cancellationToken) =>
             throw new AssertFailedException("The test's listener is never asked.");
+    }
+
+    private sealed class UnusedDatagramConnector : IDatagramConnector
+    {
+        public ValueTask<DatagramOpenResult> OpenAsync(string host, int port, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("The test's datagram connector is never asked.");
+    }
+
+    /// <summary>Reports a chain curl accepted for every connection.</summary>
+    private sealed class ChainReportingConnector : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(ConnectResult.Connected(new UnusedConnection(), null, peerCertificates: [new byte[] { 0x30, 0x01 }]));
+    }
+
+    private sealed class UnusedConnection : IConnection
+    {
+        public bool IsSecure => true;
+
+        public System.Net.EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => ValueTask.FromResult(0);
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class UnusedTlsProvider : ITlsProvider

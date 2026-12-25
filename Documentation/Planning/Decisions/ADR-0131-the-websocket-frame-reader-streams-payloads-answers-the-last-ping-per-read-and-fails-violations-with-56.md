@@ -85,3 +85,11 @@ curl wrote after its upgrade request. `a×126` is 126 bytes of `a`.
   buffering would lose those bytes.
 - **Answer every ping.** RFC 6455 allows answering only the latest, and curl 8.21.0 does exactly
   that within one read, so a pong per ping would send bytes curl does not.
+
+## Measured again on curl 8.24.0 (2026-12-24, BL-7196, fitness finding STD-624)
+
+- Two or ten pings sent in one write: one pong, for the last. Decision 2 stands.
+- Ten pings sent one byte at a time with 2 ms between bytes: ten pongs from curl 8.24.0 and from Curl, ten runs each.
+- The same with no gap between bytes (ten runs each, Windows): curl sent from 2 to 10 pongs and Curl (native AOT) from 1 to
+  10, fewer on average, because more bytes had arrived by the time its read woke. The count follows timing in both, so
+  Curl keeps the merging rule and does not answer every ping.

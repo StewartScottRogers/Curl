@@ -25,7 +25,7 @@ internal static class Tls12ClientHelloBuilder
     /// <summary>Returns the ClientHello with <paramref name="random" /> and <paramref name="sessionId" />, never padded.</summary>
     public static ClientHello BuildUnpadded(Tls12ClientSettings settings, byte[] random, byte[] sessionId)
     {
-        List<TlsExtension> extensions = [RenegotiationInfoExtension.Encode([])];
+        List<TlsExtension> extensions = [RenegotiationInfoExtension.Encode(settings.Renegotiated?.ClientVerifyData ?? [])];
         if (settings.ServerName is not null)
         {
             extensions.Add(ServerNameExtension.EncodeHostName(settings.ServerName));

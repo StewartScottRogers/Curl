@@ -79,6 +79,32 @@ public sealed class Http3ExtendedConnectWebSocketTests
     }
 
     [TestMethod]
+    public async Task SendFrameAsyncAndCloseAsync_ServerStoppedReadingWithNoError_SendNothingMore()
+    {
+        InMemoryMultiplexedConnection connection = new();
+        await using Http3ExtendedConnectWebSocket webSocket = await Http3ServerBytes.OpenAsync(connection);
+        connection.RequestStream.StopSendingWith = (long)Http3ErrorCode.NoError;
+        long writtenBefore = connection.RequestStream.Written.Length;
+
+        await webSocket.SendFrameAsync(WsOpcode.Pong, isFinal: true, ReadOnlyMemory<byte>.Empty, CancellationToken.None);
+        await webSocket.CloseAsync(CancellationToken.None);
+
+        // RFC 9114 section 4.1: H3_NO_ERROR asks for no more of the request; the response still stands.
+        Assert.AreEqual(writtenBefore, connection.RequestStream.Written.Length);
+    }
+
+    [TestMethod]
+    public async Task SendFrameAsyncAndCloseAsync_ServerStoppedReadingWithAnotherError_Fail()
+    {
+        InMemoryMultiplexedConnection connection = new();
+        await using Http3ExtendedConnectWebSocket webSocket = await Http3ServerBytes.OpenAsync(connection);
+        connection.RequestStream.StopSendingWith = (long)Http3ErrorCode.RequestCancelled;
+
+        await Assert.ThrowsExactlyAsync<MultiplexedStreamResetException>(async () => await webSocket.SendFrameAsync(WsOpcode.Pong, true, ReadOnlyMemory<byte>.Empty, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<MultiplexedStreamResetException>(async () => await webSocket.CloseAsync(CancellationToken.None));
+    }
+
+    [TestMethod]
     public async Task CloseAsync_Open_EndsTheStreamWithFin()
     {
         InMemoryMultiplexedConnection connection = new();

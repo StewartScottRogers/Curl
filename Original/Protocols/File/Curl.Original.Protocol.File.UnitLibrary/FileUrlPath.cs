@@ -393,18 +393,11 @@ public sealed record FileUrlPath
             return false;
         }
 
-        value = (byte)((HexValue(high) << 4) | HexValue(low));
+        ReadOnlySpan<char> pair = [high, low];
+        value = byte.Parse(pair, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
 
         return true;
     }
-
-    /// <summary>
-    /// Converts one hexadecimal digit to its value.
-    /// </summary>
-    /// <param name="digit">An ASCII hexadecimal digit in either case.</param>
-    /// <returns>The value zero to fifteen.</returns>
-    private static int HexValue(char digit) =>
-        char.IsAsciiDigit(digit) ? digit - '0' : ((digit | 0x20) - 'a') + 10;
 
     /// <summary>
     /// Appends the bytes gathered so far as text and empties the buffer.

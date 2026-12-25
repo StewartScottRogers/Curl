@@ -8,12 +8,12 @@ namespace Curl.Extension.HttpCache;
 internal static class CacheableRequest
 {
     /// <summary>
-    /// The target URI of a cacheable transfer; <see langword="null" /> when the transfer is not one. A transfer that reads a
-    /// <c>-b</c> cookie file is not one: the cookie engine chooses which of the file's cookies the request carries, out of
-    /// this hook's sight, so no key could tell one jar's session from another's (EXT-210, ADR-1614).
+    /// The target URI of a cacheable transfer; <see langword="null" /> when the transfer is not one. A transfer whose cookie
+    /// engine is on (a <c>-b</c> cookie file or a <c>-c</c> jar) is not one: the engine chooses which stored cookies the request carries, out of
+    /// this hook's sight, so no key could tell one session from another (EXT-210, EXT-289, ADR-1614, ADR-1811).
     /// </summary>
     public static Uri? TargetUriOf(ITransferContext context) =>
-        IsHttpScheme(context.Url) && context.Http is { } http && IsPlainGetWithoutCookieFile(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
+        IsHttpScheme(context.Url) && context.Http is { } http && IsPlainGetWithoutStoredCookies(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
             ? TargetUri(context.Url)
             : null;
 
@@ -106,8 +106,8 @@ internal static class CacheableRequest
     private static bool IsHttpScheme(CurlUrl url) =>
         url.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) || url.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsPlainGetWithoutCookieFile(HttpRequestOptions http) =>
-        http is { CustomMethod: null, Body: null, HasCookieFiles: false };
+    private static bool IsPlainGetWithoutStoredCookies(HttpRequestOptions http) =>
+        http is { CustomMethod: null, Body: null, HasCookieFiles: false, MaySendStoredCookies: false };
 
     private static bool SendsNoBody(ITransferContext context) =>
         context is { PostData: null, PostWithoutData: false, Upload: null };

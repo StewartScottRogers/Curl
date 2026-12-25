@@ -99,20 +99,19 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RetrOfAKnownSize_ReadsTheBytesStillExpectedAndNoFurther()
+    public async Task ExecuteAsync_RetrOfAWholeFile_ReadsItsDataToTheEnd()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
-        // curl -s -v --trace-config tcp ftp://127.0.0.1:P/a.txt: [TCP-1] recv(len=<bytes still
-        // expected>), and no read after the last byte (BL-1259 Notes).
+        // curl 8.24.0 reads a whole file until the server closes the data connection, whatever SIZE said (BL-7016).
         var data = new ScriptedConnection(Encoding.Latin1.GetBytes("hello "), Encoding.Latin1.GetBytes("ftp\r\n"));
         diagnostics.Arrange("data chunks", "hello |ftp\\r\\n");
 
         DataRun run = await RunAsync(diagnostics, "/file.txt", LoggedIn + Epsv + Retrieved, _ => { }, data);
 
         diagnostics.Act("read lengths", string.Join(",", data.ReadLengths));
-        diagnostics.Assert("read lengths", "11,5", string.Join(",", data.ReadLengths));
-        CollectionAssert.AreEqual(new[] { 11, 5 }, data.ReadLengths);
+        diagnostics.Assert("read lengths", "102400,102400,102400", string.Join(",", data.ReadLengths));
+        CollectionAssert.AreEqual(new[] { 102400, 102400, 102400 }, data.ReadLengths);
         DiffLines(diagnostics, "data received", ["hello ", "ftp\r\n", string.Empty], run.Events.DataReceived);
         CollectionAssert.AreEqual(new[] { "hello ", "ftp\r\n", string.Empty }, run.Events.DataReceived);
         diagnostics.Assert("result", TransferResult.Success(11), run.Result);
@@ -120,24 +119,21 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RetrSendingMoreThanSizeAnnounced_IsCutOffAtTheAnnouncedSize()
+    public async Task ExecuteAsync_RetrSendingMoreThanSizeAnnounced_WritesItAllAndFailsWith18()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
-        // Record-CurlExchange.ps1 -Ftp -FtpData hello -FtpReply 'SIZE=213 3': curl writes "hel",
-        // exit 0, after [TCP-1] recv(len=3) -> 0, 3 (BL-1259 Notes).
+        // Record-CurlExchange.ps1 -Ftp with SIZE=213 26 and 31 bytes: curl 8.24.0 writes all 31 and exits 18 (BL-7016).
         var data = new ScriptedConnection(Encoding.Latin1.GetBytes(File));
         diagnostics.Arrange("announced size", 3);
 
         DataRun run = await RunAsync(diagnostics, "/file.txt", LoggedIn + Epsv + "200 Type set\r\n213 3\r\n" + Opened + Complete + Bye, _ => { }, data);
 
-        diagnostics.Act("read lengths", string.Join(",", data.ReadLengths));
-        diagnostics.Assert("read lengths", "3", string.Join(",", data.ReadLengths));
-        CollectionAssert.AreEqual(new[] { 3 }, data.ReadLengths);
-        DiffLines(diagnostics, "data received", ["hel", string.Empty], run.Events.DataReceived);
-        CollectionAssert.AreEqual(new[] { "hel", string.Empty }, run.Events.DataReceived);
-        diagnostics.Assert("result", TransferResult.Success(3), run.Result);
-        Assert.AreEqual(TransferResult.Success(3), run.Result);
+        DiffLines(diagnostics, "data received", [File, string.Empty], run.Events.DataReceived);
+        CollectionAssert.AreEqual(new[] { File, string.Empty }, run.Events.DataReceived);
+        var expected = TransferResult.Failure(CurlExitCode.PartialFile, "transfer closed with -8 bytes remaining to read", 11);
+        diagnostics.Assert("result", expected, run.Result);
+        Assert.AreEqual(expected, run.Result);
     }
 
     [TestMethod]
@@ -172,7 +168,7 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
             "/file.txt",
             LoggedIn + "200 EPRT command successful\r\n" + Retrieved,
             context => context.FtpPort = "-",
-            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(accepted)));
+            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(accepted)) { ConnectsAfterTheReply = true });
 
         string[] expected =
         [
@@ -214,7 +210,7 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
             "/file.txt",
             LoggedIn + "200 EPRT command successful\r\n" + Retrieved,
             context => context.FtpPort = "-",
-            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes(File)))));
+            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes(File)))) { ConnectsAfterTheReply = true });
 
         string[] expected = ["Connection accepted from server", "Remembering we are in directory \"\""];
         string[] actual = run.Events.Info.Skip(7).Take(2).ToArray();
@@ -634,9 +630,12 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PostTransferQuoteRefused_ReportsNoLeftIntactLine()
+    public async Task ExecuteAsync_PostTransferQuoteRefused_ReportsTheQuoteTextThenTheLeftIntactLine()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
+
+        // curl 8.24.0 -sv -Q "-DELE nosuch" ftp://H/az.txt against vsftpd: "QUOT string not accepted: DELE nosuch", then
+        // "Connection #0 to host H left intact", before curl: (21) (STD-507); 8.22.0 was thought to print neither.
         diagnostics.Arrange("option", "-Q -NOOP");
 
         DataRun run = await RunAsync(
@@ -645,8 +644,10 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
             LoggedIn + Epsv + "200 Type set\r\n213 11\r\n" + Opened + Complete + "500 no\r\n" + Bye,
             context => context.QuoteCommands.Add("-NOOP"));
 
-        diagnostics.Assert("last transcript line", "< 500 no\r\n", run.Events.Transcript[^1]);
-        Assert.AreEqual("< 500 no\r\n", run.Events.Transcript[^1]);
+        string[] lastTwo = run.Events.Info.TakeLast(2).ToArray();
+        diagnostics.Assert("last two info lines", "QUOT string not accepted: NOOP", lastTwo[0]);
+        Assert.AreEqual("QUOT string not accepted: NOOP", lastTwo[0]);
+        Assert.AreEqual("Connection #0 to host 127.0.0.1:47931 left intact", lastTwo[1]);
         diagnostics.Assert("exit code", CurlExitCode.QuoteError, run.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.QuoteError, run.Result.ExitCode);
     }

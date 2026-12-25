@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Curl.Extension.Abstractions.Connection;
+using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.OpenTelemetry.Otlp;
 
@@ -8,7 +9,8 @@ namespace Curl.Extension.OpenTelemetry.Otlp;
 /// Sends an OTLP/HTTP export request (OTLP specification 1.5.0, "OTLP/HTTP"): one <c>POST</c> of the JSON body to the
 /// traces endpoint, used as given, over a connection curl's <see cref="IConnector" /> opens, with TLS for <c>https</c>
 /// that verifies the collector's certificate even when the transfer was given <c>-k</c> (EXT-191), and through the
-/// transfer's proxy unless its no-proxy list exempts the collector (EXT-202, ADR-1621).
+/// proxy curl's options choose for the collector's own URL unless the no-proxy list exempts it (EXT-202, ADR-1621,
+/// EXT-220, ADR-1662).
 /// A 2xx status is success ("Full Success"); any other answer, or none, is a failure, reported and never retried.
 /// The rest of the answer is read before the connection is closed, and nothing in it changes the outcome (BL-6740).
 /// </summary>
@@ -21,10 +23,11 @@ internal sealed class OtlpHttpExporter(IConnector connector)
     private static readonly TimeSpan AnswerRemainderTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets the proxy the transfer selected (<see cref="ITransferContext.Proxy" />), which the export goes through unless
-    /// <see cref="NoProxy" /> exempts the collector's host; <see langword="null" />, the default, to connect directly.
+    /// Gets what chooses the proxy for the collector's own URL (<see cref="TransferHookServices.EndpointProxySelectorFor" />:
+    /// <c>-x</c>, else the proxy variable of the endpoint's scheme, ADR-1662), which the export goes through unless
+    /// <see cref="NoProxy" /> exempts the collector's host; by default none, to connect directly.
     /// </summary>
-    internal ProxyEndpoint? Proxy { get; init; }
+    internal EndpointProxySelector SelectProxy { get; init; } = EndpointProxySelection.Always(null);
 
     /// <summary>Gets the transfer's no-proxy list (<see cref="ITransferContext.NoProxy" />), or <see langword="null" /> to exempt no host.</summary>
     internal string? NoProxy { get; init; }
@@ -45,8 +48,13 @@ internal sealed class OtlpHttpExporter(IConnector connector)
         }
 
         // The collector's trust never follows the transfer's -k, as curl keeps --doh-insecure and --proxy-insecure apart
-        // from it (EXT-191, ADR-1601); the export goes through the transfer's proxy (EXT-202, ADR-1621).
-        var route = ProxiedEndpointRoute.For(uri, Proxy, NoProxy);
+        // from it (EXT-191, ADR-1601); the export goes through the proxy chosen for its own URL (EXT-202, EXT-220, ADR-1621, ADR-1662).
+        if (!SelectProxy(uri, out var proxy, out var unusableProxy))
+        {
+            return $"could not choose a proxy for {uri.IdnHost}: {unusableProxy.ErrorMessage}";
+        }
+
+        var route = ProxiedEndpointRoute.For(uri, proxy, NoProxy);
         var connect = await connector.ConnectAsync(route.Target, cancellationToken);
         if (connect.Connection is not { } connection)
         {

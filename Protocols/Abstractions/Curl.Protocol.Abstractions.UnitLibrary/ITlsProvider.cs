@@ -16,6 +16,16 @@ namespace Curl.Protocol.Abstractions;
 public interface ITlsProvider
 {
     /// <summary>
+    /// Gives the provider whose trust <paramref name="target" /> asks for: one that checks the certificate whatever <c>-k</c>
+    /// says when <see cref="ConnectTarget.IgnoresInsecure" /> is set, and one that trusts the system store alone when
+    /// <see cref="ConnectTarget.TrustsSystemStoreOnly" /> is. A connector that runs the handshake itself, over a tunnel it
+    /// opened, asks for it before each target's handshake (ADR-1815).
+    /// </summary>
+    /// <param name="target">The target whose handshake is about to run.</param>
+    /// <returns>The provider for the target's handshake; this one unless it can change its trust and the target asks for that.</returns>
+    ITlsProvider TrustedFor(ConnectTarget target) => this;
+
+    /// <summary>
     /// Performs a client-side TLS handshake over an existing plaintext connection.
     /// </summary>
     /// <remarks>

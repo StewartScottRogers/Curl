@@ -42,6 +42,8 @@ Select-String -Path Curl.Conformance.Http3Server.UnitTests/Http3ServerConnection
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran Select-String -SimpleMatch 'Assert.IsNotNull(client.Failure)' on the nested Conformance/Http3Server Http3ServerConnectionTests.cs: 0 matches. The test now asserts NoApplicationProtocol, IsClosed, the error code and the message exactly.
+
 ## Log
 
 - 2026-12-04: filed proposed.

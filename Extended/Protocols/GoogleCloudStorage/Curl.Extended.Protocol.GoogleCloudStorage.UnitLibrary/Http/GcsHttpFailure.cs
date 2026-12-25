@@ -24,9 +24,15 @@ public enum GcsHttpFailure
     /// <summary>The request body stream ended before the length the request declared.</summary>
     RequestBodyTooShort,
 
-    /// <summary>A read found the TLS connection ended without the server's <c>close_notify</c>; the message is the platform curl build's text for it (ADR-0221, ADR-1194).</summary>
+    /// <summary>
+    /// A read failed (reset, aborted), or found the TLS connection ended without the server's <c>close_notify</c>, whose message is the platform
+    /// curl build's text for it (ADR-0221, ADR-1194): curl's exit 56.
+    /// </summary>
     ReceiveFailed,
 
     /// <summary>The connection closed before a <c>Content-Length</c> body arrived in full: curl's exit 18.</summary>
     BodyShort,
+
+    /// <summary>The connection failed while the request was being sent: curl's exit 55 <c>Send failure</c>.</summary>
+    SendFailed,
 }

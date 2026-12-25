@@ -121,7 +121,7 @@ public sealed partial class ManagedMultiTransferTests
     }
 
     [TestMethod]
-    public async Task Add_TimerCallbackReturnsMinusOne_AbortsAndTheTransferNeverStarts()
+    public async Task Add_TimerCallbackReturnsMinusOne_AbortsAndTheTransferIsLeftOut()
     {
         await using ManagedMultiTransfer multi = NewMulti(new TimerManualTimeProvider());
         multi.Options = new MultiOptions { Timer = _ => -1 };
@@ -134,9 +134,7 @@ public sealed partial class ManagedMultiTransferTests
         Assert.AreEqual(CurlMultiCode.AbortedByCallback, added);
         Assert.AreEqual(0, result.RunningTransfers);
         Assert.AreEqual(0, transfer.PerformCount);
-        Assert.IsTrue(multi.TryReadInfo(out CurlMultiMessage? message, out int remaining));
-        Assert.AreEqual(CurlCode.AbortedByCallback, message.Result);
-        Assert.AreEqual(0, remaining);
+        Assert.IsFalse(multi.TryReadInfo(out _, out _));
     }
 
     [TestMethod]

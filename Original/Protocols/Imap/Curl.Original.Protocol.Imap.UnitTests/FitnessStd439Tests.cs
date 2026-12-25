@@ -6,7 +6,7 @@ namespace Curl.Original.Protocol.Imap;
 
 /// <summary>
 /// STD-439: a server that stops answering the IMAP control connection ends the transfer after the server response
-/// timeout with exit 28 and <c>server response timeout</c>, and sends no <c>LOGOUT</c>, as curl's pingpong timeout does.
+/// timeout with exit 28 and <c>server response timeout</c>, then sends <c>LOGOUT</c> once logged in, as curl 8.24.0 does (STD-587).
 /// </summary>
 [TestClass]
 public sealed class FitnessStd439Tests
@@ -23,13 +23,33 @@ public sealed class FitnessStd439Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ListNeverAnswered_ExitsOperationTimedOutWithoutLogout()
+    public async Task ExecuteAsync_ListNeverAnswered_ExitsOperationTimedOutAfterLogout()
     {
         (TransferResult result, string sent) = await RunAsync(Opening, "imap://127.0.0.1:18439/");
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual("server response timeout", result.ErrorMessage);
-        Assert.DoesNotContain("LOGOUT", sent);
+        Assert.Contains("LOGOUT", sent);
+    }
+
+    /// <summary>STD-515: the one wait that says <c>Timeout was reached</c> is the <c>APPEND</c>'s completion.</summary>
+    [TestMethod]
+    public async Task ExecuteAsync_AppendCompletionNeverAnswered_ExitsTimeoutWasReachedAfterLogout()
+    {
+        var connection = new ScriptedConnection([Encoding.Latin1.GetBytes(Opening + "+ Ready for literal data\r\n")]) { HangsWhenExhausted = true };
+        var handler = new ImapProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider());
+
+        TransferResult result = await handler.ExecuteAsync(new TransferContext
+        {
+            Url = CurlUrl.Parse("imap://127.0.0.1:18439/INBOX"),
+            Output = Stream.Null,
+            Upload = new MemoryStream("x\r\n"u8.ToArray()),
+            TimeProvider = new ServerResponseExpiredClock(),
+        });
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual("Timeout was reached", result.ErrorMessage);
+        Assert.Contains("LOGOUT", Encoding.Latin1.GetString(connection.Sent));
     }
 
     [TestMethod]

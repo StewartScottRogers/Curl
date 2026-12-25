@@ -294,7 +294,7 @@ internal sealed partial class ServerCertificateVerification
     // curl's Schannel build, under --ssl-revoke-best-effort, masks CERT_TRUST_REVOCATION_STATUS_UNKNOWN
     // and CERT_TRUST_IS_OFFLINE_REVOCATION out of the chain's trust errors (measured, BL-490).
     private bool RevocationBestEffortTolerates(X509Chain? chain) =>
-        matchesSchannelBuild
+        (matchesSchannelBuild || TrustsOwnRootsBesideTheWindowsStores)
         && options.RevocationCheckBestEffort
         && chain is not null
         && HasOnlyUnavailableRevocationStatus(chain.ChainStatus);

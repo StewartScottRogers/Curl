@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace Curl.Extension.WireGuard.IpStack;
 
 /// <summary>The Internet checksum of RFC 1071: the ones' complement of the ones' complement sum of 16-bit words.</summary>
@@ -12,7 +14,7 @@ public static class InternetChecksum
         var index = 0;
         for (; index + 1 < data.Length; index += 2)
         {
-            sum += (uint)((data[index] << 8) | data[index + 1]);
+            sum += BinaryPrimitives.ReadUInt16BigEndian(data[index..]);
         }
 
         if (index < data.Length)

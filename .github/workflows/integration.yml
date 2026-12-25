@@ -104,15 +104,17 @@ jobs:
   integration:
     name: Integration tests (${{ matrix.os }})
     needs: tested-tree
-    # Not on the shift-end merge's pull request (head factory/merge-<stamp>, ADR-0814): its head
-    # commit's push run on work/dark-factory has run these tests, master's push run runs them on
-    # the merge commit, and three 15 to 25 minute jobs here only took runners from the next
-    # work/dark-factory CI run (BL-3512). Nor when tested-tree found the tree already tested.
-    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && !startsWith(github.head_ref, 'factory/merge-') }}
+    # Not on a pull request whose head branch is in this repository (ADR-0814, widened by
+    # ADR-1657): a push run runs these tests on its head commit (the head branch's own, or for
+    # the shift-end merge's pin, factory/merge-<stamp>, work/dark-factory's), master's push run
+    # runs them on the merge commit, and three 15 to 25 minute jobs here, a macOS one among
+    # them, only took runners from the next CI run (BL-3512, BL-6875). A pull request from a
+    # fork still runs them. Nor when tested-tree found the tree already tested.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && github.event.pull_request.head.repo.full_name != github.repository }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(vars.SKIP_MACOS_TESTS == 'true' && '["windows-latest","ubuntu-latest"]' || '["windows-latest","ubuntu-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 270
     steps:

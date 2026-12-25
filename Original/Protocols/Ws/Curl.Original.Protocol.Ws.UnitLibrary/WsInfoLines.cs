@@ -9,9 +9,6 @@ namespace Curl.Original.Protocol.Ws;
 /// </summary>
 internal static class WsInfoLines
 {
-    /// <summary>The line written once the connection is up, before the upgrade request.</summary>
-    internal const string UsingHttp1 = "using HTTP/1.x";
-
     /// <summary>The line written once the upgrade request has been sent.</summary>
     internal const string RequestSent = "Request completely sent off";
 

@@ -16,6 +16,8 @@ public sealed class FtpFileListParser
 {
     // MAX_FTPLIST_BUFFER is 10000 and curl's dynamic buffer keeps one byte of it for the NUL.
     private const int MaxEntryLength = 9999;
+    // curl 8.24.0's MAX_FTP_DIR_ENTRIES: the 100001st selected entry ends the parse with exit 87.
+    private const int MaxEntries = 100000;
     private const string ChainedLinkArrow = " -> ";
 
     private readonly Func<string, bool> selectsFileName;
@@ -49,6 +51,12 @@ public sealed class FtpFileListParser
     /// <see cref="CurlExitCode.OutOfMemory" />; <see langword="null" /> while it has not.
     /// </summary>
     public CurlExitCode? Failure { get; private set; }
+
+    /// <summary>
+    /// The verbose line curl prints when it ends the parse: set only when the 100001st selected
+    /// entry arrived (curl 8.24.0's <c>MAX_FTP_DIR_ENTRIES</c>); <see langword="null" /> otherwise.
+    /// </summary>
+    public string? FailureInfo { get; private set; }
 
     /// <summary>Reads the next chunk of the reply.</summary>
     /// <param name="chunk">The bytes, which may end part-way through an entry.</param>
@@ -94,9 +102,18 @@ public sealed class FtpFileListParser
         // A real file name cannot contain a slash, so curl 8.23.0 drops such an entry before it asks the match callback.
         bool selected = !entry.FileName.Contains('/') && selectsFileName(entry.FileName);
         bool chainedLink = entry.Target is not null && entry.Target.Contains(ChainedLinkArrow, StringComparison.Ordinal);
-        if (selected && !chainedLink)
+        if (!selected || chainedLink)
         {
-            entries.Add(entry);
+            return;
         }
+
+        if (entries.Count >= MaxEntries)
+        {
+            Failure = CurlExitCode.FtpBadFileList;
+            FailureInfo = "Reached maximum number of dir entries (100000)";
+            return;
+        }
+
+        entries.Add(entry);
     }
 }

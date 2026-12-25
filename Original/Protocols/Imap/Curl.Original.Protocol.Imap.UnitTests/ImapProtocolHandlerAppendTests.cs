@@ -211,7 +211,7 @@ public sealed class ImapProtocolHandlerAppendTests
         Diagnostics.Assert("sent contains LOGOUT", false, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
         Assert.IsFalse(run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result with { Report = null });
     }
 
     [TestMethod]
@@ -220,7 +220,7 @@ public sealed class ImapProtocolHandlerAppendTests
         AppendRun run = await RunAsync(Context(Host + "INBOX"), Opening + Continuation + Continuation);
 
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.WeirdServerReply, "Unexpected continuation response"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Unexpected continuation response"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Unexpected continuation response"), run.Result with { Report = null });
     }
 
     [TestMethod]
@@ -235,6 +235,16 @@ public sealed class ImapProtocolHandlerAppendTests
         Diagnostics.Assert("method", method, run.Result.Report?.Method);
         Assert.AreEqual(method, run.Result.Report?.Method);
         Assert.AreEqual(21L, run.Result.Report?.RequestSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_Upload_MeasuresTheSpeedOnlyWhileTheMessageIsSent()
+    {
+        // STD-485: curl applies --speed-limit to the data transfer, not to the wait for the APPEND's completion.
+        AppendRun run = await RunAsync(Context(Host + "INBOX"), Opening + Continuation + Appended + LogoutReply);
+
+        Diagnostics.Act("phases", string.Join(", ", run.Progress.Phases));
+        CollectionAssert.AreEqual(new[] { "control", "data", "control" }, run.Progress.Phases);
     }
 
     private static TransferContext Context(

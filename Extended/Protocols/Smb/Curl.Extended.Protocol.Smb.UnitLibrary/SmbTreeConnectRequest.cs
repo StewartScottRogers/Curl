@@ -6,7 +6,8 @@ namespace Curl.Extended.Protocol.Smb;
 /// <summary>
 /// The SMB_COM_TREE_CONNECT_ANDX request curl 8.21.0 sends once the session is set up
 /// (<c>smb_send_tree_connect</c>): four parameter words with no password, then
-/// <c>\\host\share</c> and the service <c>?????</c> (any), each ended by a NUL.
+/// <c>\\host\share</c> and the service <c>?????</c> (any), each ended by a NUL. A share
+/// outside ASCII goes to a server that takes Unicode as a UTF-16LE path (ADR-1745).
 /// </summary>
 internal static class SmbTreeConnectRequest
 {
@@ -31,11 +32,13 @@ internal static class SmbTreeConnectRequest
     /// <param name="hostName">The host name the transfer connected to.</param>
     /// <param name="share">The share's name, as decoded from the URL.</param>
     /// <param name="userId">The UID the session setup response assigned.</param>
+    /// <param name="serverTakesUnicode">Whether the negotiate response offered <c>CAP_UNICODE</c>.</param>
     /// <returns>The bytes to send, or <see langword="null" /> when they would not fit.</returns>
-    public static byte[]? Encode(string hostName, byte[] share, ushort userId)
+    public static byte[]? Encode(string hostName, byte[] share, ushort userId, bool serverTakesUnicode = false)
     {
-        byte[] host = Encoding.UTF8.GetBytes(hostName);
-        int byteCount = 2 + host.Length + 1 + share.Length + 1 + ServiceName.Length + 1;
+        bool unicode = serverTakesUnicode && SmbUnicodeName.IsNeeded(share);
+        byte[] path = EncodePath(hostName, share, unicode);
+        int byteCount = path.Length + ServiceName.Length + 1;
         if (byteCount > MaxByteCount)
         {
             return null;
@@ -45,14 +48,16 @@ internal static class SmbTreeConnectRequest
         body[0] = WordCount;
         body[1] = SmbMessageHeader.NoAndXCommand;
         BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(ByteCountOffset), (ushort)byteCount);
-        Span<byte> bytes = body.AsSpan(ParametersLength);
-        bytes[0] = (byte)'\\';
-        bytes[1] = (byte)'\\';
-        host.CopyTo(bytes[2..]);
-        int offset = 2 + host.Length;
-        bytes[offset] = (byte)'\\';
-        share.CopyTo(bytes[(offset + 1)..]);
-        ServiceName.CopyTo(bytes[(offset + 1 + share.Length + 1)..]);
-        return SmbMessageHeader.Frame(SmbMessageHeader.TreeConnectAndXCommand, userId, 0, body);
+        path.CopyTo(body.AsSpan(ParametersLength));
+        ServiceName.CopyTo(body.AsSpan(ParametersLength + path.Length));
+        return SmbMessageHeader.Frame(SmbMessageHeader.TreeConnectAndXCommand, userId, 0, body, unicode);
+    }
+
+    // \\host\share and its NUL; as UTF-16LE, after the byte that puts it on an even offset
+    // from the SMB header. The service name after it is never Unicode.
+    private static byte[] EncodePath(string hostName, byte[] share, bool unicode)
+    {
+        byte[] path = [(byte)'\\', (byte)'\\', .. Encoding.UTF8.GetBytes(hostName), (byte)'\\', .. share];
+        return unicode ? [0, .. SmbUnicodeName.ToUtf16(path), 0, 0] : [.. path, 0];
     }
 }

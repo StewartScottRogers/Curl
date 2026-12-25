@@ -2,6 +2,8 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Text;
 
+using Curl.Cryptography;
+
 namespace Curl.Networking;
 
 /// <summary>
@@ -9,14 +11,26 @@ namespace Curl.Networking;
 /// block, RFC 5958 section 3) to the <c>PrivateKeyInfo</c> it holds, for the keys
 /// <see cref="HandBuiltPrivateKeyReader" /> reads: the BCL decrypts PKCS #8 only into the RSA,
 /// EC and other key types it holds itself (ADR-0354). It takes PBES2 (RFC 8018 section 6.2)
-/// with PBKDF2 over HMAC-SHA-1, -256, -384 or -512 and AES-128, -192 or -256 or DES-EDE3 in
-/// CBC mode, which covers what <c>openssl pkcs8 -topk8</c> and <c>openssl genpkey</c> write.
+/// with PBKDF2 over HMAC-SHA-1, -256, -384 or -512 and a cipher of <see cref="Pbes2Cipher" />, which covers
+/// what <c>openssl pkcs8 -topk8</c> and <c>openssl genpkey</c> write, and PKCS#12's own SHA-1 schemes with three-key and two-key triple DES (RFC 7292 appendix C), which older tools write (ADR-1891).
+/// The schemes and ciphers of OpenSSL's legacy provider are refused, as curl's OpenSSL build refuses them, unless they are asked for,
+/// as its LibreSSL build takes them (<see cref="LegacyPasswordEncryption" />, ADR-1932).
 /// </summary>
 internal static class EncryptedPrivateKeyInfoDecryption
 {
-    private const string Pbes2Oid = "1.2.840.113549.1.5.13";
+    /// <summary>The PBES2 encryption scheme (RFC 8018 section 6.2), whose parameters name the cipher.</summary>
+    public const string Pbes2Oid = "1.2.840.113549.1.5.13";
 
     private const string Pbkdf2Oid = "1.2.840.113549.1.5.12";
+
+    private const int DesBlockLength = 8;
+
+    // pbeWithSHAAnd3-KeyTripleDES-CBC and pbeWithSHAAnd2-KeyTripleDES-CBC, with their key lengths in bytes.
+    private static readonly Dictionary<string, int> Pkcs12TripleDesKeyLengths = new()
+    {
+        ["1.2.840.113549.1.12.1.3"] = 24,
+        ["1.2.840.113549.1.12.1.4"] = 16,
+    };
 
     // RFC 8018 appendix B.1: the PRF is HMAC-SHA-1 when the parameters name none.
     private static readonly Dictionary<string, HashAlgorithmName> Prfs = new()
@@ -28,26 +42,19 @@ internal static class EncryptedPrivateKeyInfoDecryption
     };
 
     // Each CBC cipher's key length in bytes and its BCL implementation.
-    private static readonly Dictionary<string, (int KeyLength, Func<SymmetricAlgorithm> Create)> Ciphers = new()
-    {
-        ["2.16.840.1.101.3.4.1.2"] = (16, Aes.Create),
-        ["2.16.840.1.101.3.4.1.22"] = (24, Aes.Create),
-        ["2.16.840.1.101.3.4.1.42"] = (32, Aes.Create),
-        ["1.2.840.113549.3.7"] = (24, TripleDES.Create),
-    };
-
     /// <summary>Decrypts an <c>EncryptedPrivateKeyInfo</c> with the <c>--pass</c> passphrase.</summary>
     /// <param name="encryptedPrivateKeyInfo">The DER (or BER) of the <c>EncryptedPrivateKeyInfo</c>.</param>
-    /// <param name="passphrase">The passphrase, whose UTF-8 bytes are PBKDF2's password.</param>
+    /// <param name="passphrase">The passphrase, whose UTF-8 bytes are PBKDF2's password and whose UTF-16 ones PKCS#12's.</param>
+    /// <param name="withLegacySchemes">Whether to take the legacy schemes and ciphers too, as LibreSSL does.</param>
     /// <returns>The <c>PrivateKeyInfo</c> it holds.</returns>
     /// <exception cref="CryptographicException">
     /// The structure is malformed, its scheme is not one of the above, or the passphrase is wrong.
     /// </exception>
-    public static byte[] Decrypt(byte[] encryptedPrivateKeyInfo, string passphrase)
+    public static byte[] Decrypt(byte[] encryptedPrivateKeyInfo, string passphrase, bool withLegacySchemes = false)
     {
         try
         {
-            return DecryptPbes2(encryptedPrivateKeyInfo, Encoding.UTF8.GetBytes(passphrase));
+            return DecryptInfo(encryptedPrivateKeyInfo, passphrase, withLegacySchemes);
         }
         catch (Exception exception) when (exception is AsnContentException or KeyNotFoundException or ArgumentException)
         {
@@ -55,33 +62,64 @@ internal static class EncryptedPrivateKeyInfoDecryption
         }
     }
 
-    // EncryptedPrivateKeyInfo ::= SEQUENCE { encryptionAlgorithm AlgorithmIdentifier
-    // { PBES2, PBES2-params }, encryptedData OCTET STRING }.
-    private static byte[] DecryptPbes2(byte[] encryptedPrivateKeyInfo, byte[] password)
+    // EncryptedPrivateKeyInfo ::= SEQUENCE { encryptionAlgorithm AlgorithmIdentifier, encryptedData OCTET STRING }.
+    private static byte[] DecryptInfo(byte[] encryptedPrivateKeyInfo, string passphrase, bool withLegacySchemes)
     {
         var reader = new AsnReader(encryptedPrivateKeyInfo, AsnEncodingRules.BER);
         var info = reader.ReadSequence();
         reader.ThrowIfNotEmpty();
         var algorithm = info.ReadSequence();
-        RequireThat(algorithm.ReadObjectIdentifier() == Pbes2Oid, "The encryption scheme is not PBES2.");
+        var scheme = algorithm.ReadObjectIdentifier();
         var parameters = algorithm.ReadSequence();
         algorithm.ThrowIfNotEmpty();
         var encryptedData = info.ReadOctetString();
         info.ThrowIfNotEmpty();
+        return scheme == Pbes2Oid ? DecryptPbes2(parameters, encryptedData, Encoding.UTF8.GetBytes(passphrase), withLegacySchemes)
+            : withLegacySchemes && LegacyPasswordEncryption.IsKnown(scheme) ? DecryptLegacy(scheme, parameters, encryptedData, passphrase)
+            : DecryptPkcs12TripleDes(parameters, encryptedData, passphrase, Pkcs12TripleDesKeyLengths[scheme]);
+    }
 
-        var (salt, iterations, prf) = ReadPbkdf2(parameters.ReadSequence());
-        var encryption = parameters.ReadSequence();
+    // PBEParameter, which PBES1 and PKCS#12's schemes share: SEQUENCE { salt OCTET STRING, iterationCount INTEGER }.
+    private static byte[] DecryptLegacy(string scheme, AsnReader parameters, byte[] encryptedData, string passphrase)
+    {
+        var salt = parameters.ReadOctetString();
+        var iterations = ReadIterationCount(parameters);
         parameters.ThrowIfNotEmpty();
-        var (keyLength, create) = Ciphers[encryption.ReadObjectIdentifier()];
-        var iv = encryption.ReadOctetString();
-        encryption.ThrowIfNotEmpty();
+        return LegacyPasswordEncryption.Decrypt(scheme, salt, iterations, encryptedData, passphrase);
+    }
 
-        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, prf, keyLength);
-        CryptographicOperations.ZeroMemory(password);
-        using var cipher = create();
+    // pkcs-12PbeParams ::= SEQUENCE { salt OCTET STRING, iterations INTEGER }.
+    private static byte[] DecryptPkcs12TripleDes(AsnReader parameters, byte[] encryptedData, string passphrase, int keyLength)
+    {
+        var salt = parameters.ReadOctetString();
+        var iterations = ReadIterationCount(parameters);
+        parameters.ThrowIfNotEmpty();
+        var key = new byte[3 * DesBlockLength];
+        var iv = new byte[DesBlockLength];
+        Pkcs12KeyDerivation.DeriveWithSha1(passphrase, salt, iterations, Pkcs12KeyDerivation.EncryptionKey, key.AsSpan(0, keyLength));
+
+        // Two-key triple DES uses its first key again as the third; the BCL's CBC fails on Windows with only two.
+        key.AsSpan(0, key.Length - keyLength).CopyTo(key.AsSpan(keyLength));
+        Pkcs12KeyDerivation.DeriveWithSha1(passphrase, salt, iterations, Pkcs12KeyDerivation.InitializationVector, iv);
+        using var cipher = TripleDES.Create();
         cipher.Key = key;
         CryptographicOperations.ZeroMemory(key);
         return cipher.DecryptCbc(encryptedData, iv);
+    }
+
+    private static byte[] DecryptPbes2(AsnReader parameters, byte[] encryptedData, byte[] password, bool withLegacyCiphers)
+    {
+        var (salt, iterations, prf) = ReadPbkdf2(parameters.ReadSequence());
+        var encryption = parameters.ReadSequence();
+        parameters.ThrowIfNotEmpty();
+        try
+        {
+            return Pbes2Cipher.Decrypt(encryption, keyLength => Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, prf, keyLength), encryptedData, withLegacyCiphers);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(password);
+        }
     }
 
     // keyDerivationFunc AlgorithmIdentifier { PBKDF2, PBKDF2-params }, where PBKDF2-params ::=
@@ -93,7 +131,7 @@ internal static class EncryptedPrivateKeyInfoDecryption
         var pbkdf2 = derivation.ReadSequence();
         derivation.ThrowIfNotEmpty();
         var salt = pbkdf2.ReadOctetString();
-        RequireThat(pbkdf2.TryReadInt32(out var iterations) && iterations > 0, "The iteration count is not a positive 32-bit integer.");
+        var iterations = ReadIterationCount(pbkdf2);
         if (pbkdf2.HasData && pbkdf2.PeekTag().HasSameClassAndValue(Asn1Tag.Integer))
         {
             pbkdf2.ReadInteger();
@@ -102,6 +140,12 @@ internal static class EncryptedPrivateKeyInfoDecryption
         var prf = pbkdf2.HasData ? ReadPrf(pbkdf2.ReadSequence()) : HashAlgorithmName.SHA1;
         pbkdf2.ThrowIfNotEmpty();
         return (salt, iterations, prf);
+    }
+
+    private static int ReadIterationCount(AsnReader parameters)
+    {
+        RequireThat(parameters.TryReadInt32(out var iterations) && iterations > 0, "The iteration count is not a positive 32-bit integer.");
+        return iterations;
     }
 
     // The PRF's AlgorithmIdentifier carries NULL parameters or none.

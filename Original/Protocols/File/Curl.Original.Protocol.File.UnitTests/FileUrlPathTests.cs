@@ -152,6 +152,18 @@ public sealed class FileUrlPathTests
     }
 
     [TestMethod]
+    public void TryParse_MixedCaseHexadecimalEscapes_AreDecodedToTheSameBytes()
+    {
+        var url = CurlUrl.Parse("file:///tmp/a%41%6a%4B");
+
+        bool parsed = FileUrlPath.TryParse(url, out var path);
+
+        Assert.IsTrue(parsed);
+        Assert.IsNotNull(path);
+        Assert.AreEqual(NativePath("/tmp/aAjK"), path.OsPath);
+    }
+
+    [TestMethod]
     public void TryParse_NonHexadecimalEscape_IsLeftLiteral()
     {
         Diagnostics.Arrange("url", "file:///tmp/a%GGb");

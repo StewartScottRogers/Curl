@@ -281,8 +281,18 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     internal bool AnsweredWithFinal2xx => statusLineRead is { IsCompletedSuccessfully: true } && firstStatusCode is >= 200 and < 300;
 
     /// <summary>
-    /// Writes one piece of the body, unless a status of 300 or above arrives first: a write
-    /// still under way when it arrives is cancelled, as curl 8.21.0 stops sending there
+    /// Whether the server ended the connection, or TLS failed on it, before any byte of a response: nothing sent from
+    /// here on can be answered, and the read of the response reports why, as curl 8.24.0 does (measured, BL-7325 Notes).
+    /// </summary>
+    private bool EndedUnanswered =>
+        receivedLength == 0 && (statusLineRead!.IsCompletedSuccessfully || statusLineRead.Exception?.InnerException is MissingCloseNotifyException);
+
+    /// <summary>Whether no more of the body is sent: <see cref="StopsSending" />, or an HTTP/1.x connection that ended unanswered.</summary>
+    private bool StopsWriting => StopsSending || (!IsMultiplexedStream && EndedUnanswered);
+
+    /// <summary>
+    /// Writes one piece of the body, unless a status of 300 or above arrives first or the server ends the connection
+    /// unanswered: a write still under way then is cancelled, as curl 8.21.0 stops sending there
     /// (measured, BL-319 and BL-395 Notes). On a stream a write under way is left to end by
     /// itself, and counts as written (<see cref="Http2StreamConnection.IsUploadStopped" />,
     /// <see cref="Http3StreamConnection.IsUploadStopped" />).
@@ -291,13 +301,13 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>
     /// <see langword="true" /> when the piece was written; <see langword="false" /> when a
-    /// status of 300 or above arrived before it was.
+    /// status of 300 or above, or the connection's end, arrived before it was.
     /// </returns>
     /// <exception cref="HttpTransferException">The connection failed the write (exit 55).</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken" /> was cancelled.</exception>
     internal async ValueTask<bool> SendUnlessStoppedAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
     {
-        if (StopsSending)
+        if (StopsWriting)
         {
             return false;
         }
@@ -305,7 +315,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
         using CancellationTokenSource sending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task sent = HttpConnectionSend.WriteAsync(connection, bytes, sending.Token).AsTask();
         await Task.WhenAny(sent, statusLineRead!).ConfigureAwait(false);
-        if (!sent.IsCompleted && !IsMultiplexedStream && StopsSending)
+        if (!sent.IsCompleted && !IsMultiplexedStream && StopsWriting)
         {
             await sending.CancelAsync().ConfigureAwait(false);
         }

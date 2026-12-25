@@ -422,7 +422,7 @@ public sealed class Tls13ClientHandshakeFailureTests
 
     [TestMethod]
     public void AnEncryptedExtensionNotOfferedIsAnUnsupportedExtension() =>
-        AssertFlightFails(TlsAlertDescription.UnsupportedExtension, HandshakeType.EncryptedExtensions, new EncryptedExtensions([new TlsExtension(TlsExtensionType.EcPointFormats, [1, 0])]).Encode());
+        AssertFlightFails(TlsAlertDescription.UnsupportedExtension, HandshakeType.EncryptedExtensions, new EncryptedExtensions([new TlsExtension((TlsExtensionType)1, [1])]).Encode());
 
     [TestMethod]
     public void AMalformedApplicationProtocolIsADecodeError() =>

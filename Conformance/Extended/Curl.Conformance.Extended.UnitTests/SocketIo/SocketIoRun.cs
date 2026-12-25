@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.SocketIo;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.SocketIo;
@@ -19,7 +20,7 @@ internal static class SocketIoRun
         new([SocketIoStep.Open(), SocketIoStep.Receive, SocketIoStep.Packet("""40{"sid":"edwuqZDxbKbA5RgbAAAD"}"""), .. steps]);
 
     public static Task<CurlRunResult> RunAsync(SocketIoReferenceServer server, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-m", "30", .. arguments]);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(Port, server)], ["-sS", .. arguments]);
 
     public static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);
 

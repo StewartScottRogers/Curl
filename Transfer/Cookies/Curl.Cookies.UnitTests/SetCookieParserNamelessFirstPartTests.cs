@@ -5,7 +5,7 @@ namespace Curl.Cookies;
 
 /// <summary>
 /// Pins what <see cref="SetCookieParser"/> does with a first part that has no name, as curl 8.23.0 does (BL-6274).
-/// Measured on 2026-12-03 with the reference curl 8.23.0 (<c>Record-CurlExchange.ps1</c>, <c>curl -s -v</c>): the
+/// Measured on 2026-12-03 with the reference curl 8.24.0 (<c>Record-CurlExchange.ps1</c>, <c>curl -s -v</c>): the
 /// <c>Set-Cookie</c> headers <c>;a=b</c> and <c>;=x;a=b</c>, and the <c>-b</c> file lines <c>Set-Cookie: =v;</c>,
 /// <c>Set-Cookie: ;a=b</c> and <c>Set-Cookie: ;=x;a=b</c>, each print <c>* invalid cookie, dropped</c> and send no
 /// <c>Cookie</c> header. A file line without the <c>Set-Cookie:</c> prefix, <c>=v;</c>, is read as a Netscape line and prints nothing.

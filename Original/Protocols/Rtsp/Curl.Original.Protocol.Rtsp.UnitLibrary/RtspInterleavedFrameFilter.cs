@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Rtsp;
@@ -102,7 +103,7 @@ internal sealed class RtspInterleavedFrameFilter(IRtspInterleaveSink sink, Func<
             return 0;
         }
 
-        int length = FrameHeaderLength + ((received[2] << 8) | received[3]);
+        int length = FrameHeaderLength + BinaryPrimitives.ReadUInt16BigEndian(received[2..]);
         return received.Length < length ? 0 : length;
     }
 

@@ -17,7 +17,7 @@ namespace Curl.Tls;
 /// <see cref="ReceiveChangeCipherSpec" /> accepts the server's. Covers ECDHE (X25519, x448,
 /// the NIST curves and the brainpool curves), DHE with server-chosen parameters, RSA and anonymous key exchange
 /// over every <see cref="Tls12CipherSuite" />, the ServerKeyExchange signature, secure
-/// renegotiation's empty <c>renegotiation_info</c> (RFC 5746), the extended master secret
+/// renegotiation's <c>renegotiation_info</c> (RFC 5746), the extended master secret
 /// (RFC 7627), encrypt-then-MAC (RFC 7366), ALPN, SNI, <c>status_request</c> with the
 /// CertificateStatus handed to the verifier, resumption by session ID and by ticket (RFC
 /// 5077), and an optional client certificate; the server's chain goes to
@@ -26,9 +26,6 @@ namespace Curl.Tls;
 public sealed class Tls12ClientHandshake
 {
     private const int PreMasterSecretLength = 48;
-
-    // Below 1024 bits OpenSSL refuses the DHE group ("dh key too small") with handshake_failure.
-    private const int MinimumDhPrimeBits = 1024;
 
     // RFC 7627, RFC 7366, RFC 5077 and RFC 6066: the ServerHello echoes these with empty data.
     private static readonly TlsExtensionType[] EmptyEchoes =
@@ -39,7 +36,9 @@ public sealed class Tls12ClientHandshake
         TlsExtensionType.StatusRequest,
     ];
 
-    private static readonly string[] RsaKeyOids = [TlsSignatureScheme.RsaEncryptionOid];
+    // ECDHE_RSA and DHE_RSA suites also authenticate with an id-RSASSA-PSS certificate, which signs only rsa_pss_pss_*
+    // (RFC 8446 section 4.2.3) and cannot decrypt an RSA key exchange (measured with curl 8.24.0 on OpenSSL, STD-597).
+    private static readonly string[] RsaKeyOids = [TlsSignatureScheme.RsaEncryptionOid, TlsSignatureScheme.RsaSsaPssOid];
 
     // ECDHE_ECDSA suites authenticate with an ECDSA or an EdDSA certificate (RFC 8422 section 5.3).
     private static readonly string[] EcdsaKeyOids = [TlsSignatureScheme.EcPublicKeyOid, TlsSignatureScheme.Ed25519Oid, TlsSignatureScheme.Ed448Oid];
@@ -70,6 +69,11 @@ public sealed class Tls12ClientHandshake
     private Tls12NewSessionTicket? newTicket;
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
+    private bool clientCertificateChainRefused;
+    private bool clientKeyRequiresLongerSalt;
+    private bool dhePrimeTooSmall;
+    private bool messageRefusedByHeader;
+    private bool certificateLengthMismatched;
     private bool tls13Offered;
 
     /// <summary>Creates a handshake that has not started.</summary>
@@ -90,6 +94,9 @@ public sealed class Tls12ClientHandshake
 
     /// <summary>Gets a value indicating whether the handshake has completed.</summary>
     public bool IsComplete => state == State.Connected;
+
+    /// <summary>Gets a value indicating whether the server has sent part of a handshake message whose rest has not arrived.</summary>
+    public bool HoldsPartialMessage => received.Count > 0;
 
     /// <summary>Gets why the handshake failed, or <see langword="null" /> while it has not.</summary>
     public TlsHandshakeFailure? Failure { get; private set; }
@@ -156,7 +163,17 @@ public sealed class Tls12ClientHandshake
     /// <summary>Gets the session to resume later, once the handshake has completed.</summary>
     public Tls12Session? Session { get; private set; }
 
+    /// <summary>Gets the verify data of the client's Finished, once it is sent.</summary>
+    internal byte[] ClientVerifyData { get; private set; } = [];
+
+    /// <summary>Gets the verify data of the server's Finished, once it has been checked.</summary>
+    internal byte[] ServerVerifyData { get; private set; } = [];
+
     private TlsPrf Prf => CipherSuite!.PrfFor(Version!.Value);
+
+    /// <summary>Creates the handshake that renegotiates this completed one on the same connection.</summary>
+    /// <returns>A handshake that has not started.</returns>
+    internal Tls12ClientHandshake CreateRenegotiation() => new(settings.ForRenegotiationOf(this), random, verifier);
 
     /// <summary>Starts the handshake: builds the ClientHello.</summary>
     /// <returns>The ClientHello to send.</returns>
@@ -259,7 +276,7 @@ public sealed class Tls12ClientHandshake
     private static byte[]? FindExtension(IReadOnlyList<TlsExtension> extensions, TlsExtensionType type) =>
         extensions.FirstOrDefault(extension => extension.Type == type)?.Data;
 
-    private static TlsAlertDescription? CheckRenegotiationInfo(byte[]? data)
+    private TlsAlertDescription? CheckRenegotiationInfo(byte[]? data)
     {
         // RFC 5746 section 3.4: without the extension the server may be open to renegotiation
         // attacks, and OpenSSL, like this client, refuses it (no SSL_OP_LEGACY_SERVER_CONNECT).
@@ -274,8 +291,13 @@ public sealed class Tls12ClientHandshake
             return decoded.Alert;
         }
 
-        return decoded.Value.Length == 0 ? null : TlsAlertDescription.HandshakeFailure;
+        byte[] expected = settings.Renegotiated is { } renegotiated ? [.. renegotiated.ClientVerifyData, .. renegotiated.ServerVerifyData] : [];
+        return decoded.Value.AsSpan().SequenceEqual(expected) ? null : TlsAlertDescription.HandshakeFailure;
     }
+
+    /// <summary>OpenSSL refuses a renegotiation that drops the extended master secret ("inconsistent extms").</summary>
+    private TlsAlertDescription? CheckExtendedMasterSecretKept() =>
+        settings.Renegotiated is { ExtendedMasterSecret: true } && !ExtendedMasterSecret ? TlsAlertDescription.HandshakeFailure : null;
 
     private void RequireStarted()
     {
@@ -301,29 +323,38 @@ public sealed class Tls12ClientHandshake
 
     private bool TryReadMessage(out HandshakeMessage? message, out byte[] encoded)
     {
-        HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(received));
+        HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(received), RefusalOf);
         message = read.Message;
         encoded = [.. received.Take(read.BytesConsumed)];
         received.RemoveRange(0, read.BytesConsumed);
         if (read.Alert is { } alert)
         {
+            messageRefusedByHeader = true;
             Fail(alert);
         }
 
         return message is not null;
     }
 
+    /// <summary>Judges a message by its header, as OpenSSL does before it reads the body: whether its type may come now, then its length.</summary>
+    private TlsAlertDescription? RefusalOf(HandshakeType type, int length)
+    {
+        // RFC 5246 section 7.4.1.1: a HelloRequest is ignored while a handshake runs. OpenSSL takes one that has a body for a message out of place.
+        if (type == HandshakeType.HelloRequest)
+        {
+            return length == 0 ? null : TlsAlertDescription.UnexpectedMessage;
+        }
+
+        bool expected = state == State.WaitServerFlight ? CanFollow(StepOf(type)) : type == ExpectedType();
+        return expected ? HandshakeMessageLimits.RefusalInTls12Of(type, length) : TlsAlertDescription.UnexpectedMessage;
+    }
+
     private void ReceiveMessage(HandshakeMessage message, byte[] encoded, List<Tls12OutgoingMessage> output)
     {
-        // RFC 5246 section 7.4.1.1: a HelloRequest stays out of the transcript, and a client
-        // that never renegotiates ignores it.
+        // RFC 5246 section 7.4.1.1: a HelloRequest stays out of the transcript, and is ignored
+        // while a handshake runs.
         if (message.Type == HandshakeType.HelloRequest)
         {
-            if (message.Body.Length != 0)
-            {
-                Fail(TlsAlertDescription.DecodeError);
-            }
-
             return;
         }
 
@@ -344,11 +375,6 @@ public sealed class Tls12ClientHandshake
         if (state == State.WaitServerFlight)
         {
             return ReceiveServerFlightMessage(type, body, output);
-        }
-
-        if (type != ExpectedType())
-        {
-            return TlsAlertDescription.UnexpectedMessage;
         }
 
         return type switch
@@ -399,7 +425,7 @@ public sealed class Tls12ClientHandshake
     private TlsAlertDescription? CheckServerVersion(ServerHello hello)
     {
         TlsProtocolVersion version = (TlsProtocolVersion)hello.LegacyVersion;
-        if (version < settings.MinimumVersion || version > settings.MaximumVersion)
+        if (version < settings.MinimumVersion || version > settings.HighestAcceptedVersion)
         {
             serverChoseVersionBelowMinimum = version < settings.MinimumVersion;
             return TlsAlertDescription.ProtocolVersion;
@@ -442,9 +468,10 @@ public sealed class Tls12ClientHandshake
             return TlsAlertDescription.DecodeError;
         }
 
-        TlsAlertDescription? alert = CheckRenegotiationInfo(FindExtension(extensions, TlsExtensionType.RenegotiationInfo))
-            ?? ReadApplicationProtocol(FindExtension(extensions, TlsExtensionType.ApplicationLayerProtocolNegotiation));
         ExtendedMasterSecret = FindExtension(extensions, TlsExtensionType.ExtendedMasterSecret) is not null;
+        TlsAlertDescription? alert = CheckRenegotiationInfo(FindExtension(extensions, TlsExtensionType.RenegotiationInfo))
+            ?? CheckExtendedMasterSecretKept()
+            ?? ReadApplicationProtocol(FindExtension(extensions, TlsExtensionType.ApplicationLayerProtocolNegotiation));
         encryptThenMac = FindExtension(extensions, TlsExtensionType.EncryptThenMac) is not null;
         ticketExpected = FindExtension(extensions, TlsExtensionType.SessionTicket) is not null;
         statusExpected = FindExtension(extensions, TlsExtensionType.StatusRequest) is not null;
@@ -502,11 +529,6 @@ public sealed class Tls12ClientHandshake
     private TlsAlertDescription? ReceiveServerFlightMessage(HandshakeType type, byte[] body, List<Tls12OutgoingMessage> output)
     {
         Step step = StepOf(type);
-        if (!CanFollow(step))
-        {
-            return TlsAlertDescription.UnexpectedMessage;
-        }
-
         lastStep = step;
 
         // The chain goes to the verifier once any CertificateStatus has had its chance to arrive.
@@ -517,7 +539,7 @@ public sealed class Tls12ClientHandshake
             Step.CertificateStatus => ReceiveCertificateStatus(body),
             Step.ServerKeyExchange => ReceiveServerKeyExchange(body),
             Step.CertificateRequest => ReceiveCertificateRequest(body),
-            _ => ReceiveServerHelloDone(body, output),
+            _ => ReceiveServerHelloDone(output),
         };
     }
 
@@ -577,7 +599,18 @@ public sealed class Tls12ClientHandshake
             return TlsAlertDescription.DecodeError;
         }
 
+        if (decoded.Value.CertificateList.Any(CertificateDer.HasBytesAfterIt))
+        {
+            certificateLengthMismatched = true;
+            return TlsAlertDescription.DecodeError;
+        }
+
         ServerCertificates = decoded.Value.CertificateList;
+        return ReadServerKey();
+    }
+
+    private TlsAlertDescription? ReadServerKey()
+    {
         serverKey = TlsCertificatePublicKey.Read(ServerCertificates[0]);
         if (serverKey is null)
         {
@@ -703,8 +736,9 @@ public sealed class Tls12ClientHandshake
             return TlsAlertDescription.IllegalParameter;
         }
 
-        if (new BigInteger(group.Prime, isUnsigned: true, isBigEndian: true).GetBitLength() < MinimumDhPrimeBits)
+        if (new BigInteger(group.Prime, isUnsigned: true, isBigEndian: true).GetBitLength() < settings.MinimumDhPrimeBits)
         {
+            dhePrimeTooSmall = true;
             return TlsAlertDescription.HandshakeFailure;
         }
 
@@ -736,22 +770,26 @@ public sealed class Tls12ClientHandshake
         return decoded.Alert;
     }
 
-    private TlsAlertDescription? ReceiveServerHelloDone(byte[] body, List<Tls12OutgoingMessage> output)
+    private TlsAlertDescription? ReceiveServerHelloDone(List<Tls12OutgoingMessage> output)
     {
-        if (body.Length != 0)
-        {
-            return TlsAlertDescription.DecodeError;
-        }
-
         if (!PrepareRsaKeyExchange())
         {
             return TlsAlertDescription.BadCertificate;
         }
 
         ClientSignature? signature = certificateRequest is null ? null : SendClientCertificate(output);
+        if (clientCertificateChainRefused)
+        {
+            return TlsAlertDescription.InternalError;
+        }
+
         Send(new Tls12ClientKeyExchange(CipherSuite!.KeyExchange, clientExchangeKeys).Encode(), output);
         masterSecret = ComputeMasterSecret();
-        SendCertificateVerify(signature, output);
+        if (!TrySendCertificateVerify(signature, output))
+        {
+            return TlsAlertDescription.InternalError;
+        }
+
         InstallKeys();
         SendChangeCipherSpecAndFinished(output);
         AwaitServerFinish();
@@ -783,6 +821,11 @@ public sealed class Tls12ClientHandshake
             ? choose(certificateRequest!.CertificateAuthorities)
             : settings.ClientCertificate;
         ClientSignature? signature = certificate is null ? null : ChooseClientSignature(certificate.SigningKey);
+        if (signature is not null && certificate!.IsChainRefused)
+        {
+            clientCertificateChainRefused = true;
+            return null;
+        }
 
         // RFC 5246 section 7.4.6: with no suitable certificate the client sends an empty one and no CertificateVerify.
         Send(new Tls12CertificateMessage(signature is null ? [] : certificate!.CertificateChain).Encode(), output);
@@ -803,16 +846,25 @@ public sealed class Tls12ClientHandshake
         return scheme == 0 ? null : new ClientSignature(TlsSignatureScheme.FindTls12Rule(scheme)!, scheme);
     }
 
-    private void SendCertificateVerify(ClientSignature? signature, List<Tls12OutgoingMessage> output)
+    /// <summary>Sends the CertificateVerify that goes with a certificate, if one was sent; false, with nothing sent, when its key asks for a longer salt than TLS's.</summary>
+    private bool TrySendCertificateVerify(ClientSignature? signature, List<Tls12OutgoingMessage> output)
     {
         if (signature is null)
         {
-            return;
+            return true;
+        }
+
+        TlsSigningKey key = presentedCertificate!.SigningKey;
+        if (key.RequiresLongerSaltThan(signature.Rule))
+        {
+            clientKeyRequiresLongerSalt = true;
+            return false;
         }
 
         // RFC 5246 section 7.4.8: the signature covers every handshake message so far.
         byte[] content = [.. transcript];
-        Send(new Tls12CertificateVerify(signature.Scheme, presentedCertificate!.SigningKey.SignByRule(signature.Rule, content)).Encode(), output);
+        Send(new Tls12CertificateVerify(signature.Scheme, key.SignByRule(signature.Rule, content)).Encode(), output);
+        return true;
     }
 
     private byte[] ComputeMasterSecret()
@@ -836,8 +888,8 @@ public sealed class Tls12ClientHandshake
     private void SendChangeCipherSpecAndFinished(List<Tls12OutgoingMessage> output)
     {
         output.Add(Tls12OutgoingMessage.ChangeCipherSpec);
-        byte[] verifyData = Prf.ComputeClientVerifyData(masterSecret, Prf.HashHandshake(CollectionsMarshal.AsSpan(transcript)));
-        Send(new Finished(verifyData).Encode(), output);
+        ClientVerifyData = Prf.ComputeClientVerifyData(masterSecret, Prf.HashHandshake(CollectionsMarshal.AsSpan(transcript)));
+        Send(new Finished(ClientVerifyData).Encode(), output);
     }
 
     private TlsAlertDescription? ReceiveNewSessionTicket(byte[] body)
@@ -848,7 +900,8 @@ public sealed class Tls12ClientHandshake
             return decoded.Alert;
         }
 
-        newTicket = decoded.Value;
+        // RFC 5077 section 3.3: an empty ticket means the server gives none, so OpenSSL ignores it.
+        newTicket = decoded.Value.Ticket.Length > 0 ? decoded.Value : null;
         state = State.WaitChangeCipherSpec;
         return null;
     }
@@ -861,6 +914,7 @@ public sealed class Tls12ClientHandshake
             return TlsAlertDescription.DecryptError;
         }
 
+        ServerVerifyData = expected;
         transcript.AddRange(encoded);
         if (IsResumed)
         {
@@ -896,7 +950,7 @@ public sealed class Tls12ClientHandshake
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>

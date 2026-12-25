@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-20
+- Amended by: ADR-1869 (`--capath` without a CA file)
 - Task: BL-5642
 - Decided by Claude under Stewart's delegation.
 

@@ -891,6 +891,20 @@ public sealed class Http2ConnectionTests
     }
 
     [TestMethod]
+    public async Task WriteDataAsync_AfterThePeerResetTheStream_ThrowsTheReset()
+    {
+        var (connection, _) = Connect(CreateRstStream(1, Http2ErrorCode.Cancel));
+        var streamId = connection.OpenStream();
+        await connection.WriteHeadersAsync(streamId, new byte[] { 0x82 }, isEndStream: false, None);
+        await Assert.ThrowsExactlyAsync<Http2StreamResetException>(() => connection.ReadStreamFrameAsync(None));
+
+        var exception = await Assert.ThrowsExactlyAsync<Http2StreamResetException>(() => connection.WriteDataAsync(streamId, "x"u8.ToArray(), isEndStream: true, None));
+
+        Assert.AreEqual(streamId, exception.StreamId);
+        Assert.AreEqual(Http2ErrorCode.Cancel, exception.ErrorCode);
+    }
+
+    [TestMethod]
     public async Task ReadStreamFrameAsync_RstStreamOnAnOpenStream_ThrowsStreamResetWithoutGoAway()
     {
         var diagnostics = TestDiagnostics.For(TestContext);

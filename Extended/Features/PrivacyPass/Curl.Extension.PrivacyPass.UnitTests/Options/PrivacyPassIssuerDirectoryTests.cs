@@ -5,18 +5,19 @@ using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.PrivacyPass.Options;
 
-/// <summary>Pins reading an issuer directory (RFC 9578 §4): its request URL, its Blind RSA token keys, and every way it can fail.</summary>
+/// <summary>Pins reading an issuer directory (RFC 9578 §4): its request URL, its token keys, and every way it can fail.</summary>
 [TestClass]
 public sealed class PrivacyPassIssuerDirectoryTests
 {
     private static readonly Uri DirectoryUrl = new("https://issuer.example/.well-known/private-token-issuer-directory");
 
     [TestMethod]
-    public void Parse_RelativeRequestUriAndMixedKeys_ResolvesTheUrlAndKeepsOnlyBlindRsaKeys()
+    public void Parse_RelativeRequestUriAndMixedKeys_ResolvesTheUrlAndKeepsOnlyType1And2Keys()
     {
         var json = """
             {"issuer-request-uri": "/token-request", "token-keys": [
               {"token-type": 1, "token-key": "AQID"},
+              {"token-type": 3, "token-key": "CgsM"},
               {"token-type": 2, "token-key": "BAUG", "not-before": 1686913811},
               {"token-type": 2, "token-key": "BwgJ=="},
               {"token-type": 2, "token-key": "not base64url!"}]}
@@ -25,10 +26,12 @@ public sealed class PrivacyPassIssuerDirectoryTests
         var directory = PrivacyPassIssuerDirectory.Parse(Encoding.UTF8.GetBytes(json), DirectoryUrl)!;
 
         Assert.AreEqual(new Uri("https://issuer.example/token-request"), directory.RequestUrl);
-        Assert.HasCount(2, directory.TokenKeys);
-        Assert.IsTrue(directory.Lists([4, 5, 6]));
-        Assert.IsTrue(directory.Lists([7, 8, 9]));
-        Assert.IsFalse(directory.Lists([1, 2, 3]));
+        Assert.HasCount(3, directory.TokenKeys);
+        Assert.IsTrue(directory.Lists(1, [1, 2, 3]));
+        Assert.IsTrue(directory.Lists(2, [4, 5, 6]));
+        Assert.IsTrue(directory.Lists(2, [7, 8, 9]));
+        Assert.IsFalse(directory.Lists(2, [1, 2, 3]));
+        Assert.IsFalse(directory.ListsType(3));
     }
 
     [TestMethod]
@@ -39,7 +42,7 @@ public sealed class PrivacyPassIssuerDirectoryTests
         var directory = PrivacyPassIssuerDirectory.Parse(Encoding.UTF8.GetBytes(json), DirectoryUrl)!;
 
         Assert.AreEqual(new Uri("https://other.example/request"), directory.RequestUrl);
-        Assert.IsTrue(directory.Lists([]));
+        Assert.IsTrue(directory.Lists(2, []));
     }
 
     [TestMethod]

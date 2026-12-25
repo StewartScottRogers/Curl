@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Grpc;
@@ -59,41 +60,17 @@ public sealed partial class GrpcTimeoutCases
             string proto = Path.Combine(directory, "greeter.proto");
             await File.WriteAllTextAsync(proto, GrpcUnaryCases.Proto);
             GrpcReferenceServer server = new(new GrpcScriptedService(GrpcUnaryCases.MethodPath, GrpcReferenceReply.Ok([0x0A, 0x04, .. "hi x"u8])));
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            // Even -m 0.001 lets the call finish: the case reads only the grpc-timeout curl derives from -m, never the deadline expiring.
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 CurlRunner,
                 [ReferenceRoute.Tcp(GrpcUnaryCases.Port, server)],
-                ["-sS", .. timeoutArguments, "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{GrpcUnaryCases.Port}{GrpcUnaryCases.MethodPath}"],
-                timeProvider: new FrozenClock());
+                ["-sS", .. timeoutArguments, "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{GrpcUnaryCases.Port}{GrpcUnaryCases.MethodPath}"]);
             Assert.AreEqual(0, result.ExitCode, "the call succeeds");
             return server.Calls.Single();
         }
         finally
         {
             Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    // A clock that never moves and whose timers never fire, so even -m 0.001 lets the call finish: the case reads only the
-    // grpc-timeout curl derives from -m, never the deadline expiring.
-    private sealed class FrozenClock : TimeProvider
-    {
-        private static readonly DateTimeOffset Now = new(2026, 11, 2, 0, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow() => Now;
-
-        public override long GetTimestamp() => 0;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => new NeverFiringTimer();
-
-        private sealed class NeverFiringTimer : ITimer
-        {
-            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
-
-            public void Dispose()
-            {
-            }
-
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
     }
 }

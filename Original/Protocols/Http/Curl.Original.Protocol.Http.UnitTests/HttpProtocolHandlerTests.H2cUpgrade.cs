@@ -30,7 +30,7 @@ public sealed partial class HttpProtocolHandlerTests
     /// <summary>The SETTINGS INITIAL_WINDOW_SIZE 65536 curl sends before the first stream it opens after the upgrade (BL-970 Notes).</summary>
     private const string UpgradedStreamSettings = "000006040000000000000400010000";
 
-    /// <summary>curl's WINDOW_UPDATE growing stream 3 to 10 MiB from 65536 (the upgrade settings count as acknowledged), sent twice (BL-970 Notes, CGR-277 corrects the increment to 10420224).</summary>
+    /// <summary>curl's WINDOW_UPDATE growing stream 3 to 10 MiB from 65536 (the upgrade settings count as acknowledged), sent once since curl 8.24.0, twice before (BL-970 Notes, CGR-277 corrects the increment to 10420224).</summary>
     private const string Stream3WindowUpdate = "000004080000000003009F0000";
 
     /// <summary>The RST_STREAM with STREAM_CLOSED curl sends on stream 1 when it ignores that stream's body (BL-970 Notes).</summary>
@@ -249,14 +249,14 @@ public sealed partial class HttpProtocolHandlerTests
             Convert.ToHexString(Encoding.Latin1.GetBytes(UpgradeRequest.Replace("48717", "48973", StringComparison.Ordinal).Replace("GET / ", "GET /a ", StringComparison.Ordinal)))
                 + Http2Preface.ToUpperInvariant() + StreamOneWindowUpdates.ToUpperInvariant() + SettingsAcknowledgement + Stream1ClosedReset + UpgradedStreamSettings
                 + "00002D0105000000038286418B089D5C0B8170DC69E7DD6704022F611F0888BA34188A73DF59BF7A8825B650C3CB85E5C153032A2F2A"
-                + Stream3WindowUpdate + Stream3WindowUpdate
+                + Stream3WindowUpdate
                 + ClosingGoAway,
             Convert.ToHexString(connection.Written));
         Assert.AreEqual(
             Convert.ToHexString(Encoding.Latin1.GetBytes(UpgradeRequest.Replace("48717", "48973", StringComparison.Ordinal).Replace("GET / ", "GET /a ", StringComparison.Ordinal)))
                 + Http2Preface.ToUpperInvariant() + StreamOneWindowUpdates.ToUpperInvariant() + SettingsAcknowledgement + Stream1ClosedReset + UpgradedStreamSettings
                 + "00002D0105000000038286418B089D5C0B8170DC69E7DD6704022F611F0888BA34188A73DF59BF7A8825B650C3CB85E5C153032A2F2A"
-                + Stream3WindowUpdate + Stream3WindowUpdate
+                + Stream3WindowUpdate
                 + ClosingGoAway,
             Convert.ToHexString(connection.Written),
             "curl 8.18.0 (BL-970 Notes): stream 1's ignored body is reset with STREAM_CLOSED before the SETTINGS and the retry's HEADERS");
@@ -316,14 +316,14 @@ public sealed partial class HttpProtocolHandlerTests
             Convert.ToHexString(Encoding.Latin1.GetBytes(UpgradeRequest.Replace("48717", "48866", StringComparison.Ordinal).Replace("GET / ", "GET /a ", StringComparison.Ordinal)))
                 + Http2Preface.ToUpperInvariant() + StreamOneWindowUpdates.ToUpperInvariant() + SettingsAcknowledgement + UpgradedStreamSettings
                 + "0000220105000000038286418B089D5C0B8170DC69E79C7304022F627A8825B650C3CB85E5C153032A2F2A"
-                + Stream3WindowUpdate + Stream3WindowUpdate
+                + Stream3WindowUpdate
                 + ClosingGoAway,
             Convert.ToHexString(wire.Written));
         Assert.AreEqual(
             Convert.ToHexString(Encoding.Latin1.GetBytes(UpgradeRequest.Replace("48717", "48866", StringComparison.Ordinal).Replace("GET / ", "GET /a ", StringComparison.Ordinal)))
                 + Http2Preface.ToUpperInvariant() + StreamOneWindowUpdates.ToUpperInvariant() + SettingsAcknowledgement + UpgradedStreamSettings
                 + "0000220105000000038286418B089D5C0B8170DC69E79C7304022F627A8825B650C3CB85E5C153032A2F2A"
-                + Stream3WindowUpdate + Stream3WindowUpdate
+                + Stream3WindowUpdate
                 + ClosingGoAway,
             Convert.ToHexString(wire.Written),
             "curl 8.18.0 (BL-970 Notes): the SETTINGS INITIAL_WINDOW_SIZE 65536 goes out once, before stream 3's HEADERS");
@@ -450,7 +450,7 @@ public sealed partial class HttpProtocolHandlerTests
         return FramesAfterPreface(written[requestEnd..]);
     }
 
-    private static TransferContext UpgradeContext(string url, Stream output, Stream? headerOutput, ITransferEvents events) =>
+    private static TransferContext UpgradeContext(string url, Stream output, Stream? headerOutput, ITransferEvents events, bool noBody = false) =>
         new()
         {
             Url = CurlUrl.Parse(url),
@@ -458,5 +458,6 @@ public sealed partial class HttpProtocolHandlerTests
             HeaderOutput = headerOutput,
             Events = events,
             Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2, UserAgent = MeasuredUserAgent },
+            NoBody = noBody,
         };
 }

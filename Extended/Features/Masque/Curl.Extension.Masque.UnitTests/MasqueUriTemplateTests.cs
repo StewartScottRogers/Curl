@@ -85,4 +85,18 @@ public sealed class MasqueUriTemplateTests
         StringAssert.Contains(
             Assert.ThrowsExactly<MasqueException>(() => MasqueUriTemplate.ExpandConnectIp(UdpWellKnown, "*", "*")).Message,
             "unknown variable 'target_host'");
+
+    [TestMethod]
+    [DataRow("https://user:secret@example.org/{target_host}")]
+    [DataRow("https://user:secret@example.org/{target_host}/{target_port")]
+    [DataRow("ftp://user:secret@example.org/{target_host}/{target_port}")]
+    [DataRow("user:secret@example.org/{target_host}/{target_port}")]
+    [DataRow("https://user:se/c@secret@example org/{target_host}/{target_port}")]
+    public void ExpandConnectUdp_RefusedTemplateWithAPassword_DoesNotShowIt(string template)
+    {
+        var exception = Assert.ThrowsExactly<MasqueException>(() => MasqueUriTemplate.ExpandConnectUdp(template, "a.example", 53));
+
+        Assert.DoesNotContain("secret", exception.Message);
+        StringAssert.Contains(exception.Message, "example");
+    }
 }

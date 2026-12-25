@@ -1,15 +1,13 @@
 ---
 description: Show the state of the repository - branch, working tree, recent commits, and how it sits against the remote.
 ---
-Delegate to the `github-operator` subagent.
+Run this yourself, in one shell call; do not delegate it. It changes nothing in the working tree:
 
-Ask it to report, and nothing more - this command changes nothing:
+`git fetch --prune --quiet; git status --short --branch; git log --oneline -5; git remote get-url origin`
 
-1. Current branch, and which branch it tracks.
-2. `git status` - staged, unstaged and untracked, grouped, with paths.
+Report, briefly:
+
+1. The current branch, the branch it tracks, and how far ahead or behind it is.
+2. Staged, unstaged and untracked files, grouped, with paths.
 3. The last 5 commits, one line each.
-4. How far ahead or behind `origin` the branch is, after a `git fetch --prune`.
-5. Whether `origin` matches the repository named in `CLAUDE.md`, and say so plainly if it
-   does not.
-
-End with the Did / Result / Needs you block.
+4. Only if `origin` is not the repository named in `CLAUDE.md`, say so plainly.

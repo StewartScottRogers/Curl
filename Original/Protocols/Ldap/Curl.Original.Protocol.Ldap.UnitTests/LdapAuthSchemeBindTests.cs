@@ -7,8 +7,9 @@ using Curl.Testing;
 namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
-/// Pins the WinLDAP bind the handler makes for each auth mask (ADR-1246): <c>--ntlm</c>,
-/// <c>--negotiate</c> and <c>--digest</c> never send a simple bind with the password.
+/// Pins the WinLDAP bind the handler makes for each auth mask (ADR-1246): <c>--negotiate</c> and
+/// <c>--digest</c> never send a simple bind with the password, and a mask holding NTLM alone sends no NTLM
+/// bind, as curl 8.24.0's <c>ldap_win_bind_auth</c> has none (BL-6743).
 /// </summary>
 [TestClass]
 public sealed class LdapAuthSchemeBindTests
@@ -22,29 +23,21 @@ public sealed class LdapAuthSchemeBindTests
     private const string SearchDone3 = "30 0c 02 01 03 65 07 0a 01 00 04 00 04 00";
 
     /// <summary>The two rootDSE reads (ids 1 and 2) one <c>--digest</c> attempt makes before its bind, answered with no entry.</summary>
-    private static readonly string[] RootDseReads = [RootDseDone(1), RootDseDone(2)]; 
+    private static readonly string[] RootDseReads = [RootDseDone(1), RootDseDone(2)];
 
     private static NetworkCredential User => new("cn=u,dc=x", "secret");
 
     [TestMethod]
     [DataRow(HttpAuthSchemes.Ntlm)]
-    public async Task ExecuteAsync_NtlmRefused_SendsTheSicilyNegotiateAndNoPasswordThenFailsWith38(HttpAuthSchemes schemes)
+    [DataRow(HttpAuthSchemes.Ntlm | HttpAuthSchemes.Bearer)]
+    public async Task ExecuteAsync_NtlmOnlyInTheMask_SendsNoNtlmBindAndNoPasswordAndBindsAsTheLogonUser(HttpAuthSchemes schemes)
     {
-        (TransferResult result, byte[] sent) = await RunAsync(schemes, BindInvalidCredentials1);
+        (TransferResult result, byte[] sent) = await RunAsync(schemes);
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Invalid Credentials"), result);
-        Assert.IsTrue(sent.AsSpan().IndexOf("NTLMSSP\0"u8) > 0);
-        Assert.IsTrue(Contains(sent, [0x04, 0x04, (byte)'N', (byte)'T', (byte)'L', (byte)'M', 0x8a]));
-        Assert.IsFalse(Contains(sent, "secret"u8.ToArray()));
-        Assert.IsTrue(Contains(sent, Hex.Bytes("30 84 00 00 00 05 02 01 02 42 00")));
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_NtlmServerSendsAChallenge_FailsWith38LocalError()
-    {
-        (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Ntlm, BindSuccess1);
-
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Local Error"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Assert.IsTrue(Contains(sent, "supportedCapabilities"u8.ToArray()));
+        Assert.IsFalse(Contains(sent, "NTLMSSP\0"u8.ToArray()));
+        Assert.IsFalse(Contains(sent, [0x04, 0x04, (byte)'N', (byte)'T', (byte)'L', (byte)'M', 0x8a]));
         Assert.IsFalse(Contains(sent, "secret"u8.ToArray()));
     }
 

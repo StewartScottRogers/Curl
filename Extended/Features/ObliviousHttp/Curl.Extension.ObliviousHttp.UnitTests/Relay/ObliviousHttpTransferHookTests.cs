@@ -9,6 +9,8 @@ public sealed class ObliviousHttpTransferHookTests
 {
     private const string RelayUrl = "https://relay.example/ohttp";
 
+    private const string KeysUrl = "https://example.com/.well-known/ohttp-gateway";
+
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
@@ -17,7 +19,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new();
         TransferContext context = Context("https://example.com/hello.txt", new HttpRequestOptions { RequestTarget = "/private/account" }, "secret"u8.ToArray());
 
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         ITransferContext keys = servers.Sent[0];
         Assert.AreEqual(0, keys.PostData!.Value.Length);
@@ -29,12 +31,12 @@ public sealed class ObliviousHttpTransferHookTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_NoKeysOption_FetchesTheWellKnownGatewayKeysThenPostsTheEncapsulatedRequestToTheRelay()
+    public async Task ExecuteAsync_KeysUrl_FetchesTheKeysThenPostsTheEncapsulatedRequestToTheRelay()
     {
         FakeObliviousServers servers = new();
         TransferContext context = Context("https://example.com/hello.txt?x=1", new HttpRequestOptions { Headers = ["Accept: text/plain"] });
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         Assert.HasCount(2, servers.Sent);
         ITransferContext keys = servers.Sent[0];
@@ -141,7 +143,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new() { BinaryResponse = FakeObliviousServers.KnownLengthResponse(404, [], "gone") };
         TransferContext context = new() { Url = CurlUrl.Parse("https://example.com/r"), Output = new MemoryStream(), Http = new HttpRequestOptions(), PostWithoutData = true };
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         Assert.AreEqual("gone", Text(context.Output));
         Assert.AreEqual(404, result.Report!.ResponseCode);
@@ -155,7 +157,7 @@ public sealed class ObliviousHttpTransferHookTests
         TransferContext context = new() { Url = CurlUrl.Parse("ftp://example.com/f"), Output = new MemoryStream() };
         ITransferContext? sent = null;
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, given =>
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, given =>
         {
             sent = given;
             return ValueTask.FromResult(TransferResult.Success(0));
@@ -180,7 +182,7 @@ public sealed class ObliviousHttpTransferHookTests
 
         foreach (TransferContext context in contexts)
         {
-            TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, NeverCalled);
+            TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, NeverCalled);
 
             Assert.AreEqual(CurlExitCode.FailedInit, result.ExitCode);
             StringAssert.StartsWith(result.ErrorMessage, "--ohttp-relay cannot send ");
@@ -188,9 +190,9 @@ public sealed class ObliviousHttpTransferHookTests
     }
 
     [TestMethod]
-    [DataRow("http://[", null)]
+    [DataRow("http://[", KeysUrl)]
     [DataRow(RelayUrl, "https://[")]
-    public async Task ExecuteAsync_MalformedUrl_FailsWithExit3(string relay, string? keys)
+    public async Task ExecuteAsync_MalformedUrl_FailsWithExit3(string relay, string keys)
     {
         TransferResult result = await new ObliviousHttpTransferHook(relay, keys).ExecuteAsync(Context(), NeverCalled);
 
@@ -221,12 +223,13 @@ public sealed class ObliviousHttpTransferHookTests
     [DataRow(403, "message/ohttp-res", CurlExitCode.HttpReturnedError, "The Oblivious HTTP relay returned error: 403")]
     [DataRow(200, "text/html", CurlExitCode.WeirdServerReply, "The Oblivious HTTP relay answered with Content-Type text/html, not message/ohttp-res")]
     [DataRow(200, null, CurlExitCode.WeirdServerReply, "The Oblivious HTTP relay answered with Content-Type (none), not message/ohttp-res")]
+    [DataRow(200, "text/\u001b[2J", CurlExitCode.WeirdServerReply, "The Oblivious HTTP relay answered with Content-Type text/\\x1B[2J, not message/ohttp-res")]
     public async Task ExecuteAsync_RelayDoesNotAnswerWithAnEncapsulatedResponse_Fails(int status, string? contentType, CurlExitCode exitCode, string message)
     {
         FakeObliviousServers servers = new() { RelayStatus = status, RelayContentType = contentType };
         TransferContext context = Context();
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         Assert.AreEqual(exitCode, result.ExitCode);
         Assert.AreEqual(message, result.ErrorMessage);
@@ -238,7 +241,7 @@ public sealed class ObliviousHttpTransferHookTests
     {
         FakeObliviousServers servers = new() { RelayContentType = "Message/OHTTP-res; charset=binary" };
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(Context(), servers.Invoke);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), servers.Invoke);
 
         Assert.IsTrue(result.IsSuccess);
     }
@@ -248,15 +251,24 @@ public sealed class ObliviousHttpTransferHookTests
     {
         TransferResult refused = TransferResult.Failure(CurlExitCode.CouldntConnect, "Failed to connect");
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(Context(), _ => ValueTask.FromResult(refused));
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), _ => ValueTask.FromResult(refused));
 
         Assert.AreSame(refused, result);
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_AnUnreadableReplyQuotingControlCharacters_EscapesThem()
+    {
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), _ => throw new FormatException("bad \u001b\nfield"));
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual("Oblivious HTTP: bad \\x1B\\x0Afield", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_KeyFetchWithNoReport_FailsWithExit22()
     {
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(Context(), _ => ValueTask.FromResult(TransferResult.Success(0)));
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), _ => ValueTask.FromResult(TransferResult.Success(0)));
 
         Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual("The Oblivious HTTP gateway returned error: 0", result.ErrorMessage);
@@ -267,7 +279,7 @@ public sealed class ObliviousHttpTransferHookTests
     {
         FakeObliviousServers servers = new() { TamperWithResponse = true };
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(Context(), servers.Invoke);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), servers.Invoke);
 
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         StringAssert.StartsWith(result.ErrorMessage, "Oblivious HTTP: ");
@@ -278,7 +290,7 @@ public sealed class ObliviousHttpTransferHookTests
     [DataRow(new byte[] { 0, 3, 1, 0, 0x99 })]
     public async Task ExecuteAsync_KeyConfigurationUnusable_FailsWithExit8(byte[] keyList)
     {
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(Context(), async context =>
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), async context =>
         {
             await context.Output.WriteAsync(keyList);
             return TransferResult.Success(keyList.Length) with { Report = new TransferReport { ResponseCode = 200, ContentType = "application/ohttp-keys" } };
@@ -296,7 +308,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new() { BinaryResponse = FakeObliviousServers.KnownLengthResponse(status, [], "gone") };
         TransferContext context = Context(http: new HttpRequestOptions { Fail = fail });
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         Assert.AreEqual((CurlExitCode)exitCode, result.ExitCode);
         Assert.AreEqual(body, Text(context.Output));
@@ -309,7 +321,7 @@ public sealed class ObliviousHttpTransferHookTests
         HttpRequestOptions http = new() { Referer = "https://from/", CookieStrings = "a=b" };
         TransferContext context = Context("https://example.com/r", http, credentials: new System.Net.NetworkCredential("alice", "secret"));
 
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         byte[] expected = BinaryHttpRequestEncoder.EncodeKnownLength(new BinaryHttpRequest(
             "GET", "https", "example.com", "/r", [new("authorization", "Basic YWxpY2U6c2VjcmV0"), new("referer", "https://from/"), new("cookie", "a=b")], ReadOnlyMemory<byte>.Empty));
@@ -322,7 +334,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new();
         TransferContext context = Context("https://example.com/r", new HttpRequestOptions { BearerToken = "tok" }, credentials: new System.Net.NetworkCredential("a", "b"));
 
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         byte[] expected = BinaryHttpRequestEncoder.EncodeKnownLength(new BinaryHttpRequest(
             "GET", "https", "example.com", "/r", [new("authorization", "Bearer tok")], ReadOnlyMemory<byte>.Empty));
@@ -336,7 +348,7 @@ public sealed class ObliviousHttpTransferHookTests
     {
         TransferContext context = Context(http: new HttpRequestOptions { AuthSchemes = schemes }, credentials: new System.Net.NetworkCredential("a", "b"));
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, NeverCalled);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, NeverCalled);
 
         Assert.AreEqual(CurlExitCode.FailedInit, result.ExitCode);
         StringAssert.Contains(result.ErrorMessage, "--digest");
@@ -348,7 +360,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new();
         TransferContext context = Context(http: new HttpRequestOptions { BearerToken = "tok", AuthSchemes = HttpAuthSchemes.Bearer }, credentials: new System.Net.NetworkCredential("a", "b"));
 
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         AssertOpenedRequestFields(servers, new BinaryHttpField("authorization", "Bearer tok"));
     }
@@ -359,7 +371,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new();
         TransferContext context = Context(http: new HttpRequestOptions { AuthorizationHeaderWithheld = true }, credentials: new System.Net.NetworkCredential("a", "b"));
 
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         AssertOpenedRequestFields(servers);
     }
@@ -374,7 +386,7 @@ public sealed class ObliviousHttpTransferHookTests
         HttpRequestOptions http = new() { Headers = [line], Referer = "https://from/", CookieStrings = "a=b" };
         TransferContext context = Context(http: http, credentials: new System.Net.NetworkCredential("a", "b"));
 
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         BinaryHttpField[] others = [.. new BinaryHttpField[] { new("authorization", "Basic YTpi"), new("referer", "https://from/"), new("cookie", "a=b") }.Where(field => field.Name != name)];
         AssertOpenedRequestFields(servers, others);
@@ -394,7 +406,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new() { BinaryResponse = FakeObliviousServers.KnownLengthResponse(status, [], "gone") };
         TransferContext context = Context(http: new HttpRequestOptions { Fail = fail });
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         Assert.AreEqual((CurlExitCode)exitCode, result.ExitCode);
         Assert.AreEqual(body, Text(context.Output));
@@ -409,7 +421,7 @@ public sealed class ObliviousHttpTransferHookTests
         FakeObliviousServers servers = new();
         TransferContext context = Context(credentials: new System.Net.NetworkCredential("u", "pä"));
 
-        await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, servers.Invoke);
+        await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, servers.Invoke);
 
         AssertOpenedRequestFields(servers, new BinaryHttpField("authorization", "Basic " + base64));
     }
@@ -424,7 +436,7 @@ public sealed class ObliviousHttpTransferHookTests
     {
         TransferContext context = Context(http: new HttpRequestOptions { Compressed = compressed, HasCookieFiles = cookieFile });
 
-        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, null).ExecuteAsync(context, NeverCalled);
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(context, NeverCalled);
 
         Assert.AreEqual(CurlExitCode.FailedInit, result.ExitCode);
         StringAssert.EndsWith(result.ErrorMessage, refused);

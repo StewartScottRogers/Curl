@@ -29,11 +29,6 @@ public sealed partial class HttpProtocolHandler
         IConnection connection,
         TransferReport? earlier)
     {
-        if (RefusesAbsoluteFormHost(plan))
-        {
-            return AbsoluteFormTargetUnbuilt(plan, connect);
-        }
-
         if (HttpTimeConditionLimit.Refuses(plan.Context.TimeCondition, OperatingSystem.IsWindows()))
         {
             connection.MarkReusable();

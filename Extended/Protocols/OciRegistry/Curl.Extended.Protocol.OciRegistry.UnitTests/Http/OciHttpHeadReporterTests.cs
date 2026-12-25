@@ -23,6 +23,7 @@ public sealed class OciHttpHeadReporterTests
 
         TransferReport report = reporter.Report!;
         Assert.AreEqual(200, report.ResponseCode);
+        Assert.IsTrue(report.AnsweredOverHttp);
         Assert.AreEqual(new Version(1, 1), report.HttpVersion);
         Assert.AreEqual("application/octet-stream", report.ContentType);
         Assert.AreEqual(17 + 42 + 6 + 2, report.HeaderSize);

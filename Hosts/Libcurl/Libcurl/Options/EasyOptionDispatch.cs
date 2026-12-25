@@ -33,7 +33,20 @@ internal sealed class EasyOptionDispatch(IReadOnlyDictionary<CurlOption, EasyOpt
     /// <see cref="CurlCode.BadFunctionArgument"/> for a value of the wrong type or a string past <see cref="MaximumInputLength"/>,
     /// <see cref="CurlCode.NotBuiltIn"/> for an option no group sets yet, else the setter's answer.
     /// </returns>
-    internal CurlCode SetOption(ref EasyOptions options, CurlOption option, object? value)
+    internal CurlCode SetOption(ref EasyOptions options, CurlOption option, object? value) =>
+        SetOptionAsNtlmBuild(ref options, option, value, ntlmIsBuiltIn: false);
+
+    /// <summary>
+    /// Sets <paramref name="option"/> to <paramref name="value"/> on <paramref name="options"/>, as an NTLM build does when
+    /// <paramref name="ntlmIsBuiltIn"/>: <c>CURLOPT_HTTPAUTH</c> and <c>CURLOPT_PROXYAUTH</c> keep the <c>CURLAUTH_NTLM</c> bit.
+    /// The choice is made per call, so it never changes state another handle reads (ADR-1644).
+    /// </summary>
+    /// <param name="options">The handle's options, replaced by the changed copy on success.</param>
+    /// <param name="option">The option to set.</param>
+    /// <param name="value">The value to set it to.</param>
+    /// <param name="ntlmIsBuiltIn">Whether the two authentication-method options keep NTLM.</param>
+    /// <returns>As <see cref="SetOption"/>.</returns>
+    internal CurlCode SetOptionAsNtlmBuild(ref EasyOptions options, CurlOption option, object? value, bool ntlmIsBuiltIn)
     {
         var entry = CurlOptions.ById(option);
         if (entry is null || RemovedOptions.Contains(option))
@@ -46,8 +59,13 @@ internal sealed class EasyOptionDispatch(IReadOnlyDictionary<CurlOption, EasyOpt
             return CurlCode.BadFunctionArgument;
         }
 
-        return setters.TryGetValue(option, out var setter) ? setter(ref options, value) : CurlCode.NotBuiltIn;
+        return ntlmIsBuiltIn && EasyAuthenticationOptionSetters.TrySetMethodsOnNtlmBuild(ref options, option, value, out var methodsCode)
+            ? methodsCode
+            : SetThroughSetter(ref options, option, value);
     }
+
+    private CurlCode SetThroughSetter(ref EasyOptions options, CurlOption option, object? value) =>
+        setters.TryGetValue(option, out var setter) ? setter(ref options, value) : CurlCode.NotBuiltIn;
 
     /// <summary>Whether <paramref name="value"/> is of the wrong type for <paramref name="type"/>, or a string past <see cref="MaximumInputLength"/>.</summary>
     /// <param name="type">The option's type.</param>

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
+using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Protocol.Abstractions;
 using Curl.Quic;
 
@@ -238,10 +240,42 @@ public sealed class DnsOverQuicResolverTests
         Assert.IsEmpty(connector.Opens);
     }
 
-    private static DnsOverQuicResolver Resolver(FakeDatagramConnector connector) =>
-        new(connector, new QuicTestVerifier(), Server, TimeProvider.System);
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ResolveAsync_ACertificateCheckRefusesTheServer_ReturnsNoAddressesAndSendsNoQuery()
+    {
+        using QuicTestServer server = DoqServer();
+        DoqTestChannel channel = new(server) { Answer = Answering };
+        CheckHook hook = new("DANE: no TLSA record matches");
 
-    private static QuicTestServer DoqServer() => new()
+        IReadOnlyList<IPAddress> addresses = await CheckedResolver(channel, hook).ResolveAsync("example.com", CancellationToken.None);
+
+        Assert.IsEmpty(addresses);
+        Assert.IsEmpty(channel.Queries);
+        Assert.AreEqual(("dns.example", (int?)853, ServerTransport.Udp), hook.Given);
+    }
+
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ResolveAsync_EveryCertificateCheckLetsTheServerStand_ReturnsItsAddresses()
+    {
+        using QuicTestServer server = DoqServer();
+        DoqTestChannel channel = new(server) { Answer = Answering };
+        CheckHook hook = new(null);
+
+        IReadOnlyList<IPAddress> addresses = await CheckedResolver(channel, hook).ResolveAsync("example.com", CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { V6, V4 }, addresses.ToArray());
+        Assert.IsNotNull(hook.Given);
+    }
+
+    private static DnsOverQuicResolver Resolver(FakeDatagramConnector connector) =>
+        new(connector, new AcceptingTlsProvider(), Server, TimeProvider.System);
+
+    private static DnsOverQuicResolver CheckedResolver(DoqTestChannel channel, CheckHook hook) =>
+        new(new FakeDatagramConnector(channel), CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, [_ => hook]).TlsProviderOver(new AcceptingTlsProvider()), Server, TimeProvider.System);
+
+    internal static QuicTestServer DoqServer() => new()
     {
         ApplicationProtocol = DnsOverQuicResolver.ApplicationProtocol,
         ConfigureTransportParameters = parameters => parameters with
@@ -253,7 +287,7 @@ public sealed class DnsOverQuicResolverTests
     };
 
     // Answers each query with one record of the type it asked for, length-prefixed, then FIN.
-    private static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
+    internal static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
 
     private static QuicFrame[] AnswerFrames(ulong streamId, byte[] bytes) => [new QuicStreamFrame(streamId, 0, bytes, IsFin: true)];
 
@@ -285,5 +319,21 @@ public sealed class DnsOverQuicResolverTests
         BinaryPrimitives.WriteUInt16BigEndian(prefixed, (ushort)message.Length);
         message.CopyTo(prefixed, 2);
         return prefixed;
+    }
+
+    private sealed class CheckHook(string? refusal) : ICertificateCheckHook
+    {
+        public ExtensionOption Option { get; } = new("test-dane", ExtensionOptionArgument.None, "Test DANE");
+
+        public (string Host, int? Port, ServerTransport Transport)? Given { get; private set; }
+
+        public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("the transport was dropped");
+
+        public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, ServerTransport transport, CancellationToken cancellationToken)
+        {
+            Given = (host, port, transport);
+            return ValueTask.FromResult(refusal);
+        }
     }
 }

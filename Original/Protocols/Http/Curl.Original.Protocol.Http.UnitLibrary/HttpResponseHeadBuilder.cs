@@ -28,6 +28,8 @@ internal sealed class HttpResponseHeadBuilder
 
     private string? location;
 
+    private int headStatusCode;
+
     /// <summary>
     /// Gets the header added last to the current head, its continuation lines folded in; valid
     /// once <see cref="AddLine" />, <see cref="EndHead" /> or <see cref="EndHeadAtClose" /> has
@@ -55,14 +57,16 @@ internal sealed class HttpResponseHeadBuilder
     /// headers but keeping its bytes.
     /// </summary>
     /// <param name="statusLine">The status line.</param>
+    /// <param name="statusCode">The status code the status line carries.</param>
     /// <exception cref="HttpTransferException">
     /// The status line holds a NUL byte (exit 8, <c>NUL byte in header</c>), which curl 8.22.0
     /// refuses before writing it, as it refuses one in a header line (CGR-116, BL-3645); or the
     /// heads grew past <see cref="MaximumHeadSize" /> (exit 56).
     /// </exception>
-    internal void StartHead(HttpLine statusLine)
+    internal void StartHead(HttpLine statusLine, int statusCode)
     {
         RefuseNulByte(statusLine);
+        headStatusCode = statusCode;
         headers.Clear();
         Append(statusLine.Content, statusLine.Terminator);
     }
@@ -102,6 +106,9 @@ internal sealed class HttpResponseHeadBuilder
         pendingTerminator = line.Terminator;
         hasPendingHeader = true;
     }
+
+    /// <summary>Drops the header still waiting for a line that may fold into it, so it is not part of the head.</summary>
+    internal void DropPendingHeader() => hasPendingHeader = false;
 
     /// <summary>
     /// Ends the current head at its empty line.
@@ -181,12 +188,13 @@ internal sealed class HttpResponseHeadBuilder
     /// <summary>
     /// Keeps the first non-empty <c>Location</c> value of the exchange and refuses a later one
     /// that differs from it, as curl 8.21.0's <c>http_header_l</c> does for every status code;
-    /// an empty value, or an exact repeat, is ignored. The refusal carries the head bytes
+    /// an empty value, or an exact repeat, is ignored, and so is any value in a 1xx head, as 8.24.0
+    /// reads <c>Location</c> only from status 200 up (upstream test1816, BL-6839). The refusal carries the head bytes
     /// accepted before the refused line, which libcurl 8.22.0 has already written (test580).
     /// </summary>
     private void KeepLocation(HttpResponseHeader header)
     {
-        if (!header.Name.Equals("Location", StringComparison.OrdinalIgnoreCase) || header.Value.Length == 0)
+        if (!header.Name.Equals("Location", StringComparison.OrdinalIgnoreCase) || header.Value.Length == 0 || headStatusCode < 200)
         {
             return;
         }

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Protocol.Abstractions;
@@ -122,8 +123,14 @@ internal sealed class SslStreamConnection(
     /// <summary>Gets the plaintext connection's socket handle.</summary>
     public nint? SocketHandle => plaintext.SocketHandle;
 
+    /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => plaintext.TlsSessionPeer;
+
     /// <summary>Asks the plaintext connection TLS runs over whether the peer has closed it.</summary>
     public bool HasPeerClosed => plaintext.HasPeerClosed;
+
+    /// <summary>Asks the plaintext connection TLS runs over whether bytes are waiting on it.</summary>
+    public bool HasInputPending => plaintext.HasInputPending;
 
     /// <inheritdoc />
     /// <exception cref="MissingCloseNotifyException">
@@ -135,7 +142,7 @@ internal sealed class SslStreamConnection(
         int read;
         try
         {
-            read = await sslStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            read = await ReadRecordsAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException) when (transport.TransportEnded)
         {
@@ -159,6 +166,46 @@ internal sealed class SslStreamConnection(
         ReportShutdownAfterCloseNotify(read, buffer.IsEmpty, TicketRecords, TicketEvents);
         TicketRecords?.ReportCloseNotifyAlert(TicketEvents);
         return read;
+    }
+
+    // What a record after the last plaintext returned failed with; every later read fails with it.
+    private ExceptionDispatchInfo? _failureAfterPlaintext;
+
+    // Reads one record's plaintext, then that of each whole record received with it. SslStream would do so itself, but
+    // drops what it has decrypted when a later record fails, where curl writes it and then exits 56 (STD-530, ADR-1719).
+    private async ValueTask<int> ReadRecordsAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        _failureAfterPlaintext?.Throw();
+        transport.EndsReadsAtRecordEnds = true;
+        var read = await sslStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        return read == 0 ? 0 : read + await ReadHeldRecordsAsync(buffer[read..], cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<int> ReadHeldRecordsAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        var total = 0;
+        transport.ReadsHeldBytesOnly = true;
+        try
+        {
+            for (var read = 1; read > 0 && total < buffer.Length && transport.HoldsWholeApplicationDataRecord; total += read)
+            {
+                read = await sslStream.ReadAsync(buffer[total..], cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (NoHeldBytesException)
+        {
+            // The held records left carry no plaintext, as a TLS 1.3 session ticket does; the next read waits for more.
+        }
+        catch (IOException failure)
+        {
+            _failureAfterPlaintext = ExceptionDispatchInfo.Capture(failure);
+        }
+        finally
+        {
+            transport.ReadsHeldBytesOnly = false;
+        }
+
+        return total;
     }
 
     /// <summary>
@@ -230,9 +277,20 @@ internal sealed class SslStreamConnection(
         }
     }
 
+    private bool _isWriteUnfinished;
+
     /// <inheritdoc />
-    public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
-        sslStream.WriteAsync(buffer, cancellationToken);
+    /// <remarks>
+    /// A cancelled write returns at once, whatever <see cref="SslStream" /> does with the token: it waits without one
+    /// while it answers a TLS 1.3 post-handshake message, and <c>-m</c> must end that wait too (BL-7156, ADR-1807).
+    /// </remarks>
+    public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _isWriteUnfinished = true;
+        await sslStream.WriteAsync(buffer, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+        _isWriteUnfinished = false;
+    }
 
     /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) =>
@@ -272,7 +330,7 @@ internal sealed class SslStreamConnection(
                 TicketEvents.ReportInfo(SchannelCloseNotifyReceivedLine);
             }
 
-            return transport.HasReadAheadBytes ? new ReadAheadServedConnection(plaintext, transport) : plaintext;
+            return transport.MayHavePlaintextBeforeConnection ? new ReadAheadServedConnection(plaintext, transport) : plaintext;
         }
         catch (IOException)
         {
@@ -293,7 +351,8 @@ internal sealed class SslStreamConnection(
     /// <remarks>
     /// Sends <c>close_notify</c> first, as curl 8.18.0's OpenSSL build and curl 8.22.0's Schannel
     /// build both do when they close a connection (BL-3984, ADR-0959), unless TLS has already
-    /// ended or the server has closed the transport; a failure to send it is ignored, as curl's is.
+    /// ended, the server has closed the transport or a write was left unfinished, which <c>close_notify</c> could only
+    /// follow part of a record or wait behind (BL-7156); a failure to send it is ignored, as curl's is.
     /// </remarks>
     public async ValueTask DisposeAsync()
     {
@@ -319,7 +378,7 @@ internal sealed class SslStreamConnection(
 
     private async ValueTask SendCloseNotifyAsync()
     {
-        if (_tlsEnded || transport.TransportEnded)
+        if (_tlsEnded || _isWriteUnfinished || transport.TransportEnded)
         {
             return;
         }

@@ -1,5 +1,6 @@
 using Curl.Cli;
 using Curl.Core;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
 
@@ -9,13 +10,15 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Holds <paramref name="output" /> at the <c>--limit-rate</c> with a
     /// <see cref="RateLimitedStream" /> on the runner's clock; a rate of zero, like no rate,
-    /// sets no limit, as it does to curl.
+    /// sets no limit, as it does to curl. A <c>file</c> URL is never limited: curl 8.24.0 copies a
+    /// local file at full speed whatever the rate (STD-484, BL-6890).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
+    /// <param name="url">The URL being downloaded.</param>
     /// <param name="output">The attempt's body output.</param>
     /// <returns>The limited stream, or <paramref name="output" /> when there is no limit.</returns>
-    private Stream RateLimited(CommandLineOptions options, Stream output) =>
-        options.LimitRate is > 0 and long bytesPerSecond
+    private Stream RateLimited(CommandLineOptions options, CurlUrl url, Stream output) =>
+        options.LimitRate is > 0 and long bytesPerSecond && url.Scheme != "file"
             ? new RateLimitedStream(output, bytesPerSecond, timeProvider)
             : output;
 

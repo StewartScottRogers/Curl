@@ -63,7 +63,7 @@ internal static class UpstreamCaseScreening
     private const string Http3Server = "http/3";
 
     // The servers that read <servercmd> as ftpserver.pl does: the FTP stand-in, plain or behind TLS.
-    private static readonly string[] FtpServers = ["ftp", "ftp-ipv6", .. FtpsServerConnector.EmulatedServers];
+    internal static readonly string[] FtpServers = ["ftp", "ftp-ipv6", .. FtpsServerConnector.EmulatedServers];
 
     private static readonly Regex FtpDataConnectionCommand = new(@"^LPRT\b", RegexOptions.CultureInvariant | RegexOptions.Multiline);
 

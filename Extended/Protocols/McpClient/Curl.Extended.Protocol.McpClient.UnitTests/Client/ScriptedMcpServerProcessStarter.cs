@@ -9,10 +9,13 @@ internal sealed class ScriptedMcpServerProcessStarter(IMcpServerProcess? process
 
     public IReadOnlyList<string>? Arguments { get; private set; }
 
-    public IMcpServerProcess Start(string command, IReadOnlyList<string> arguments)
+    public bool PipedStandardError { get; private set; }
+
+    public IMcpServerProcess Start(string command, IReadOnlyList<string> arguments, bool pipesStandardError)
     {
         Command = command;
         Arguments = arguments;
+        PipedStandardError = pipesStandardError;
         return process ?? throw failure!;
     }
 }

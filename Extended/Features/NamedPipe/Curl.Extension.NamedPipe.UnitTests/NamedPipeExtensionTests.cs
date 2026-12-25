@@ -28,6 +28,7 @@ public sealed class NamedPipeExtensionTests
         await result.Connection!.DisposeAsync();
 
         Assert.AreSame(NamedPipeExtension.Option, hook.Option);
+        Assert.IsTrue(hook.ReachesOneEndpointOnly);
         Assert.AreEqual(new NamedPipeName(".", "docker_engine"), ((NamedPipeConnectionHook)hook).Name);
         CollectionAssert.AreEqual(new[] { new NamedPipeName(".", "docker_engine") }, opener.Opened);
         Assert.AreNotSame(CurlConnector, hook.ConnectorOver(CurlConnector));

@@ -1,6 +1,6 @@
 # ADR-0154 — The TLS 1.2 client handshake refuses legacy renegotiation, ignores HelloRequest and matches OpenSSL's alerts
 
-- **Status:** Accepted
+- **Status:** Accepted; point 3 amended by [ADR-1760](ADR-1760-the-hand-built-tls-1-2-client-renegotiates-at-a-hello-request.md): a HelloRequest after the handshake is renegotiated
 - **Date:** 2026-09-28
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-703.
@@ -27,6 +27,7 @@ make the same so a server sees the same client.
    renegotiates.
 4. **Small DHE groups.** The server chooses the prime. OpenSSL 3 at its default security
    level refuses a group under 1024 bits with `handshake_failure` ("dh key too small").
+   *Amended by [ADR-1783](ADR-1783-the-openssl-build-offers-only-what-reaches-the-security-level-ciphers-sets.md): the security level sets the limit, 2048 bits at the default.*
 5. **Resumption by ticket.** RFC 5077 section 3.4 lets the client send a session ID with
    its ticket so it can tell whether the server resumed.
 6. **CertificateStatus.** RFC 6066 lets a server that echoed `status_request` still omit

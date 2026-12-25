@@ -1,5 +1,6 @@
 using Curl.Extended.Protocol.Mqtt5.Client;
 using Curl.Extended.Protocol.Mqtt5.WebSocket;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Mqtt5;
@@ -22,6 +23,11 @@ public sealed class Mqtt5SchemeHandler(IConnector connector) : IProtocolHandler
     public ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, "mqtt5s") is { } refusal)
+        {
+            return ValueTask.FromResult(refusal);
+        }
+
         return string.Equals(context.Url.Scheme, WebSocketScheme, StringComparison.OrdinalIgnoreCase)
             ? new Mqtt5WebSocketProtocolHandler(connector).ExecuteAsync(context)
             : new Mqtt5ProtocolHandler(connector).ExecuteAsync(context);

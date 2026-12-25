@@ -8,11 +8,11 @@ internal sealed class ExtensionMcpServerProcessStarter(IExtensionProcessStarter 
 {
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">The server could not be started; the host starter's <see cref="IOException" /> is its inner exception.</exception>
-    public IMcpServerProcess Start(string command, IReadOnlyList<string> arguments)
+    public IMcpServerProcess Start(string command, IReadOnlyList<string> arguments, bool pipesStandardError)
     {
         try
         {
-            return new ExtensionMcpServerProcess(starter.Start(command, arguments));
+            return new ExtensionMcpServerProcess(pipesStandardError ? starter.StartWithStandardErrorPiped(command, arguments) : starter.Start(command, arguments));
         }
         catch (IOException failure)
         {
@@ -27,6 +27,8 @@ internal sealed class ExtensionMcpServerProcessStarter(IExtensionProcessStarter 
         public Stream StandardInput => process.StandardInput;
 
         public Stream StandardOutput => process.StandardOutput;
+
+        public Stream? StandardError => process.StandardError;
 
         public Task WaitForExitAsync(CancellationToken cancellationToken) => process.WaitForExitAsync(cancellationToken);
 

@@ -56,6 +56,7 @@ public sealed class SwsKeptAliveConnectionTests
         await connection.FlushAsync(TestContext.CancellationToken);
 
         Assert.IsFalse(connection.IsSecure);
+        Assert.IsFalse(connection.HasInputPending);
         Assert.AreEqual(result.Connection!.RemoteEndPoint, connection.RemoteEndPoint);
         Assert.AreEqual(result.Connection.LocalEndPoint, connection.LocalEndPoint);
     }

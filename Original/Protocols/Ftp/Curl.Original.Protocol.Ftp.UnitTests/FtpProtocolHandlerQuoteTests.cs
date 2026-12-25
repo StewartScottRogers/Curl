@@ -57,7 +57,7 @@ public sealed class FtpProtocolHandlerQuoteTests
         // curl -l ftp://127.0.0.1:47380/d/
         FtpRun run = await RunAsync(diagnostics, DirectoryUrl, LoggedIn + DirectoryChanged + Passive + Opened + Complete + Bye, ListOnly);
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("abc", run.OutputText);
@@ -71,20 +71,20 @@ public sealed class FtpProtocolHandlerQuoteTests
         // curl -l ftp://127.0.0.1:47380/d/f.txt
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + DirectoryChanged + Passive + Opened + Complete + Bye, ListOnly);
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("abc", run.OutputText);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ListOnlyRefusedWith550_QuitsWithExit19()
+    public async Task ExecuteAsync_ListOnlyRefusedWith550_EndsWithExit19()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl -l ftp://127.0.0.1:47380/d/, NLST answered 550 No files
         FtpRun run = await RunAsync(diagnostics, DirectoryUrl, LoggedIn + DirectoryChanged + Passive + "550 No files\r\n" + Bye, ListOnly);
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FtpCouldntRetrFile, "RETR response: 550"), run.Result);
@@ -97,7 +97,7 @@ public sealed class FtpProtocolHandlerQuoteTests
         // curl -l ftp://127.0.0.1:47380/d/, NLST answered 450 No files
         FtpRun run = await RunAsync(diagnostics, DirectoryUrl, LoggedIn + DirectoryChanged + Passive + "450 No files\r\n" + Bye, ListOnly);
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nNLST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(string.Empty, run.OutputText);
@@ -118,7 +118,7 @@ public sealed class FtpProtocolHandlerQuoteTests
                 context.FtpFileMethod = FtpFileMethod.NoCwd;
             });
 
-        var expectedSent = LogInSent + "EPSV\r\nTYPE A\r\nNLST a/b\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "EPSV\r\nTYPE A\r\nNLST a/b\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("abc", run.OutputText);
@@ -135,7 +135,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             context.Upload = Hello();
         });
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSTOR f.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSTOR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("hello", Encoding.Latin1.GetString(run.Data.Sent));
@@ -153,7 +153,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             Head(context);
         });
 
-        var expectedSent = LogInSent + "CWD d\r\n" + HeadSent + "QUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\n" + HeadSent;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(HeadLines, run.OutputText);
@@ -170,7 +170,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             Quotes("NOOP", "+SITE A", "-DELE f.txt", "*BOGUS"));
 
         var expectedSent =
-            LogInSent + "NOOP\r\nBOGUS\r\nCWD d\r\nEPSV\r\nTYPE I\r\nSITE A\r\nSIZE f.txt\r\nRETR f.txt\r\nDELE f.txt\r\nQUIT\r\n";
+            LogInSent + "NOOP\r\nBOGUS\r\nCWD d\r\nEPSV\r\nTYPE I\r\nSITE A\r\nSIZE f.txt\r\nRETR f.txt\r\nDELE f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("abc", run.OutputText);
@@ -204,7 +204,7 @@ public sealed class FtpProtocolHandlerQuoteTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PostTransferQuoteRefused_QuitsWithExit21AfterWritingTheFile()
+    public async Task ExecuteAsync_PostTransferQuoteRefused_EndsWithExit21AfterWritingTheFile()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl -Q "-BOGUS x" ftp://127.0.0.1:47380/d/f.txt
@@ -213,7 +213,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             LoggedIn + DirectoryChanged + Passive + Sized + Opened + Complete + NotImplemented + Bye,
             Quotes("-BOGUS x"));
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nBOGUS x\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nBOGUS x\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("abc", run.OutputText);
@@ -230,7 +230,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             LoggedIn + DirectoryChanged + Passive + Sized + Opened + Complete + NotImplemented + Bye,
             Quotes("-*BOGUS x"));
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nBOGUS x\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nBOGUS x\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(3), run.Result);
@@ -246,7 +246,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             LoggedIn + "350 Ready\r\n" + DirectoryChanged + Passive + Sized + Opened + Complete + Bye,
             Quotes("RNFR a"));
 
-        var expectedSent = LogInSent + "RNFR a\r\nCWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "RNFR a\r\nCWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(3), run.Result);
@@ -275,7 +275,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             LoggedIn + NotImplemented + DirectoryChanged + Passive + Sized + Opened + Complete + Bye,
             Quotes("*"));
 
-        var expectedSent = LogInSent + "\r\nCWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "\r\nCWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(3), run.Result);
@@ -291,7 +291,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             LoggedIn + NotImplemented + DirectoryChanged + Passive + NotImplemented + Sized + Opened + Complete + Bye,
             Quotes("+*BOGUS", "*-X"));
 
-        var expectedSent = LogInSent + "-X\r\nCWD d\r\nEPSV\r\nTYPE I\r\nBOGUS\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "-X\r\nCWD d\r\nEPSV\r\nTYPE I\r\nBOGUS\r\nSIZE f.txt\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(3), run.Result);
@@ -308,7 +308,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             context.QuoteCommands.AddRange(["NOOP", "+NOOP", "-NOOP"]);
         });
 
-        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\n" + HeadSent + "NOOP\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\n" + HeadSent + "NOOP\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(HeadLines, run.OutputText);
@@ -344,7 +344,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             context.QuoteCommands.AddRange(["NOOP", "+NOOP", "-NOOP"]);
         });
 
-        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\nNOOP\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\nNOOP\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -364,7 +364,7 @@ public sealed class FtpProtocolHandlerQuoteTests
                 context.QuoteCommands.AddRange(["NOOP", "+NOOP", "-NOOP"]);
             });
 
-        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\nSTOR f.txt\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\nSTOR f.txt\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("hello", Encoding.Latin1.GetString(run.Data.Sent));
@@ -386,14 +386,14 @@ public sealed class FtpProtocolHandlerQuoteTests
                 context.QuoteCommands.Add("+NOOP");
             });
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\nSIZE f.txt\r\nAPPE f.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\nSIZE f.txt\r\nAPPE f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("llo", Encoding.Latin1.GetString(run.Data.Sent));
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PostTransferQuoteWithAnUploadAlreadyWhole_IsSentBeforeQuit()
+    public async Task ExecuteAsync_PostTransferQuoteWithAnUploadAlreadyWhole_IsSentLast()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl -C 5 -Q -NOOP -T up.txt ftp://127.0.0.1:47380/d/f.txt
@@ -404,7 +404,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             context.QuoteCommands.Add("-NOOP");
         });
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -420,7 +420,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             LoggedIn + Ok + DirectoryChanged + Passive + Ok + Opened + Complete + Ok + Bye,
             Quotes("NOOP", "+NOOP", "-NOOP"));
 
-        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\nEPSV\r\nTYPE A\r\nNOOP\r\nLIST\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "NOOP\r\nCWD d\r\nEPSV\r\nTYPE A\r\nNOOP\r\nLIST\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("abc", run.OutputText);
@@ -434,7 +434,7 @@ public sealed class FtpProtocolHandlerQuoteTests
         // curl -Q -NOOP ftp://127.0.0.1:47380/d/, LIST answered 450 none
         FtpRun run = await RunAsync(diagnostics, DirectoryUrl, LoggedIn + DirectoryChanged + Passive + "450 none\r\n" + Ok + Bye, Quotes("-NOOP"));
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nLIST\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE A\r\nLIST\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -455,7 +455,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             },
             "bc");
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\nSIZE f.txt\r\nREST 1\r\nRETR f.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nNOOP\r\nSIZE f.txt\r\nREST 1\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("bc", run.OutputText);
@@ -463,7 +463,7 @@ public sealed class FtpProtocolHandlerQuoteTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PostTransferQuoteWithNothingLeftToResume_IsSentBeforeQuit()
+    public async Task ExecuteAsync_PostTransferQuoteWithNothingLeftToResume_IsSentLast()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl -C 3 -Q -NOOP ftp://127.0.0.1:47380/d/f.txt
@@ -473,7 +473,7 @@ public sealed class FtpProtocolHandlerQuoteTests
             context.QuoteCommands.Add("-NOOP");
         });
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -486,7 +486,7 @@ public sealed class FtpProtocolHandlerQuoteTests
         // curl -Q -NOOP ftp://127.0.0.1:47380/d/f.txt, RETR answered 550 No file
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + DirectoryChanged + Passive + Sized + "550 No file\r\n" + Bye, Quotes("-NOOP"));
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RemoteFileNotFound, "RETR response: 550"), run.Result);
@@ -507,7 +507,7 @@ public sealed class FtpProtocolHandlerQuoteTests
                 context.QuoteCommands.Add("-NOOP");
             });
 
-        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nABOR\r\nNOOP\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nABOR\r\nNOOP\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("a", run.OutputText);

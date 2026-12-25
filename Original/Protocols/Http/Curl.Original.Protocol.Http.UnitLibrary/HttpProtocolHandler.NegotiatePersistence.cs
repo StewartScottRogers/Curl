@@ -54,6 +54,16 @@ public sealed partial class HttpProtocolHandler
         return (plan, cleansUp);
     }
 
+    /// <summary>
+    /// Decides whether the connection is kept after the exchange: <paramref name="keepsAlive" /> says so, and
+    /// Negotiate did not fail on it after a token was sent (<see cref="HttpNegotiateConnectionState.ClosesConnection" />),
+    /// as curl 8.24.0's <c>http_auth_nego_fail</c> closes the connection then (STD-496).
+    /// </summary>
+    /// <param name="state">The connection's Negotiate state, or <see langword="null" /> for none.</param>
+    /// <param name="keepsAlive">What <see cref="KeepsAlive" /> says of the exchange.</param>
+    private static bool KeepsUnlessNegotiateClosed(HttpNegotiateConnectionState? state, bool keepsAlive) =>
+        keepsAlive && state?.ClosesConnection != true;
+
     /// <summary>Decides whether curl picks Negotiate for the request <paramref name="plan" /> sends (<see cref="HttpNegotiateInfoLines.PicksNegotiate" />).</summary>
     private static bool PicksNegotiate(HttpRequestPlan plan) =>
         HttpNegotiateInfoLines.PicksNegotiate(plan.AuthRequest, plan.Authorization, plan.AuthorizationAnswersChallenge);
@@ -130,7 +140,7 @@ public sealed partial class HttpProtocolHandler
         }
         else if (HttpNegotiateInfoLines.IsNegotiateChallenge(plan.AuthRequest, statusLine, header))
         {
-            ReadNegotiateChallenge(plan.Context.Events, state, header.Value);
+            ReadNegotiateChallenge(plan.Context.Events, state, HttpNegotiateConnectionState.NegotiateTokenIn(header.Value)!);
         }
     }
 
@@ -148,12 +158,13 @@ public sealed partial class HttpProtocolHandler
     /// <summary>
     /// Reads a 401's Negotiate challenge as curl 8.23.0's <c>Curl_input_negotiate</c> does: a bare
     /// <c>Negotiate</c> after a success restarts the exchange (<see cref="NegotiateAuthRestartedLine" />),
-    /// and one after a token was sent refuses it, which starts the connection over; otherwise the
+    /// and one after a token was sent refuses it, which fails the exchange and closes the connection as
+    /// curl 8.24.0's <c>http_auth_nego_fail</c> does (<see cref="HttpNegotiateConnectionState.FailAfterTokenSent" />); otherwise the
     /// challenge is <see cref="HttpNegotiateStage.Received" />, noting whether it carried a token.
     /// </summary>
-    private static void ReadNegotiateChallenge(ITransferEvents events, HttpNegotiateConnectionState state, string challenge)
+    private static void ReadNegotiateChallenge(ITransferEvents events, HttpNegotiateConnectionState state, string token)
     {
-        bool carriesToken = challenge[NegotiateScheme.Length..].Trim().Length > 0;
+        bool carriesToken = token.Length > 0;
         if (!carriesToken && state.Stage == HttpNegotiateStage.Succeeded)
         {
             events.ReportInfo(NegotiateAuthRestartedLine);
@@ -161,7 +172,7 @@ public sealed partial class HttpProtocolHandler
         }
         else if (!carriesToken && state.Stage != HttpNegotiateStage.None)
         {
-            state.Reset();
+            state.FailAfterTokenSent(events);
             return;
         }
 

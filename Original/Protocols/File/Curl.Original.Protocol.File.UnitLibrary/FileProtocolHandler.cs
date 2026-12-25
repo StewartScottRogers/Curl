@@ -36,8 +36,12 @@ namespace Curl.Original.Protocol.File;
 /// source is exit 37 (<see cref="CurlExitCode.FileCouldntReadFile" />) whatever the
 /// operating system said, never exit 78 or exit 9; a destination that will not open is
 /// exit 23 (<see cref="CurlExitCode.WriteError" />); a download source that fails to be
-/// read after the open ends the body there and exits 0, because curl treats the failed
-/// read as the end of the file; an upload source of known length that fails to be read
+/// read after the open is exit 26 (<see cref="CurlExitCode.ReadError" />), as curl 8.24.0
+/// reports it (curl 8.21.0 treated the failed read as the end of the file); a download whose
+/// source shrank after it was opened and ended short is exit 18
+/// (<see cref="CurlExitCode.PartialFile" />); a download still running when
+/// <see cref="ITransferContext.MaxTime" /> has passed after a chunk is exit 28
+/// (<see cref="CurlExitCode.OperationTimedOut" />); an upload source of known length that fails to be read
 /// is exit 26 (<see cref="CurlExitCode.ReadError" />), and one of unknown length - standard
 /// input - ends there with exit 0; an upload destination that fails to be written after
 /// the open is exit 55 (<see cref="CurlExitCode.SendError" />); a download offset past the end of the
@@ -48,10 +52,11 @@ namespace Curl.Original.Protocol.File;
 /// </para>
 /// <para>
 /// Three exit-36 cases are spelled out because each was measured rather than reasoned
-/// about. A <c>-C</c> offset past the end of the source fails; a suffix range fails only
-/// when it exceeds the length by more than one — <c>-r -11</c> on a ten-byte file is the
-/// whole file and exit 0, <c>-r -12</c> is exit 36 — and it fails with a different message
-/// (<c>Could not resume download</c>) from the <c>-C</c> case; and an upload resume offset
+/// about. A <c>-C</c> offset past the end of the source fails; a suffix range fails when it
+/// exceeds the length: <c>-r -10</c> on a ten-byte file is the whole file and exit 0,
+/// <c>-r -11</c> is exit 36 with <c>Offset (-11) was beyond file size (10)</c> (curl 8.24.0,
+/// BL-6768; curl 8.21.0 allowed one byte more and printed <c>Could not resume download</c>).
+/// It fails with a different message from the <c>-C</c> case; and an upload resume offset
 /// past the end of the upload source is not an error at all, curl 8.21.0 exiting 0 having
 /// written nothing. The two directions genuinely disagree upstream, so this handler
 /// disagrees with itself in the same way.
@@ -79,18 +84,21 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// The write size for a <c>file://</c> download body, which is curl's
     /// <c>CURL_MAX_WRITE_SIZE</c>. It is observable — it is the size of every write to
     /// the output but the last, and the <c>passed 16384</c> of an exit 23 message — so
-    /// each <see cref="DownloadReadSize" /> read is written in slices of this size.
+    /// each read, <see cref="DownloadReadSizeOf" /> bytes, is written in slices of this size.
     /// </summary>
     private const int ChunkSize = 16384;
 
     /// <summary>
-    /// The read size for a <c>file://</c> download body. curl 8.21.0 reads the source
-    /// 102399 bytes at a time and reports each read as one <c>&lt;= Recv data</c> block:
-    /// a 1000000-byte file traces nine blocks of 102399 bytes and one of 78409 (BL-936),
-    /// and a 300000-byte file unreadable from byte 150000 delivers 102399 bytes and exits 0
-    /// (BL-976).
+    /// The read size for a <c>file://</c> download body: one byte fewer than the receive
+    /// buffer, as curl's <c>file_read</c> reads. With the tool's 102400-byte buffer that is
+    /// 102399 bytes, and each read is one <c>&lt;= Recv data</c> block: a 1000000-byte file
+    /// traces nine blocks of 102399 bytes and one of 78409 (BL-936). <c>CURLOPT_BUFFERSIZE</c>
+    /// counts between 1024 bytes and 10 MB (BL-6768).
     /// </summary>
-    private const int DownloadReadSize = 102399;
+    /// <param name="context">The transfer being performed.</param>
+    /// <returns>The bytes one read asks for.</returns>
+    private static int DownloadReadSizeOf(ITransferContext context) =>
+        (int)Math.Clamp(context.ReceiveBufferSize, 1024, 10 * 1024 * 1024) - 1;
 
     /// <summary>
     /// The chunk size for a <c>file://</c> upload body. curl 8.21.0 reads a <c>-T</c>
@@ -100,6 +108,12 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// <c>only 65536/100000</c>.
     /// </summary>
     private const int UploadChunkSize = 65536;
+
+    /// <summary>
+    /// Gets a value indicating whether <c>-B</c> turns each LF of an upload into CRLF, as curl
+    /// does everywhere but on Windows (STD-577).
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
 
     /// <summary>
     /// The one scheme this handler serves. Checked against curl 8.21.0's
@@ -686,6 +700,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
             {
                 PseudoHeaders = headers,
                 DownloadSize = result.BytesTransferred,
+                ExpectedDownloadSize = result.Report?.ExpectedDownloadSize,
             },
         };
 
@@ -730,7 +745,31 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
                     FileTransferMessages.ResumeFailed));
         }
 
-        return CopyWindowAsync(context, source, length > 0 ? count : CountOfUnknownSize(context));
+        return CopyWindowReportingExpectedSizeAsync(context, source, count, length);
+    }
+
+    /// <summary>
+    /// Moves the window of a source and, when the source's size is known, reports the
+    /// window's length as the download's expected size, as curl 8.24.0's <c>file_do</c>
+    /// does once a range or resume offset has narrowed it (BL-6768).
+    /// </summary>
+    /// <param name="context">The transfer being performed.</param>
+    /// <param name="source">The opened source, already at the first byte to send.</param>
+    /// <param name="count">How many bytes the window holds.</param>
+    /// <param name="length">The length of the opened file.</param>
+    /// <returns>The outcome of the download.</returns>
+    private static async ValueTask<TransferResult> CopyWindowReportingExpectedSizeAsync(
+        ITransferContext context,
+        Stream source,
+        long count,
+        long length)
+    {
+        TransferResult copied = await CopyWindowAsync(context, source, length > 0 ? count : CountOfUnknownSize(context), length)
+            .ConfigureAwait(false);
+
+        return length > 0
+            ? copied with { Report = new TransferReport { ExpectedDownloadSize = count } }
+            : copied;
     }
 
     /// <summary>
@@ -753,15 +792,15 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     }
 
     /// <summary>
-    /// The number of bytes a range asks for regardless of the source's size: a suffix's
-    /// length, a bounded range's span, or zero for an open-ended <c>first-</c> range.
+    /// The number of bytes a range asks for regardless of the source's size: a bounded
+    /// range's span, or zero for an open-ended <c>first-</c> range. A suffix never reaches
+    /// here: a source of unknown size reads as zero long, and curl 8.24.0 refuses a suffix
+    /// longer than the file.
     /// </summary>
     /// <param name="range">The requested range.</param>
     /// <returns>The byte count asked for, or zero when the range names none.</returns>
     private static long RequestedByteCount(ByteRange range) =>
-        range.Kind == ByteRangeKind.Suffix
-            ? range.SuffixLength.GetValueOrDefault()
-            : range.LastBytePosition is { } last ? last - range.FirstBytePosition.GetValueOrDefault() + 1 : 0;
+        range.LastBytePosition is { } last ? last - range.FirstBytePosition.GetValueOrDefault() + 1 : 0;
 
     /// <summary>
     /// Moves <paramref name="count" /> bytes from the source's current position to the
@@ -770,29 +809,84 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// <param name="context">The transfer being performed.</param>
     /// <param name="source">The opened source, already at the first byte to send.</param>
     /// <param name="count">How many bytes to send.</param>
+    /// <param name="sourceLength">The source's length when it was opened.</param>
     /// <returns>The outcome of the download.</returns>
-    private static ValueTask<TransferResult> CopyWindowAsync(
+    private static async ValueTask<TransferResult> CopyWindowAsync(
         ITransferContext context,
         Stream source,
-        long count)
+        long count,
+        long sourceLength)
     {
-        return CopyAsync(
+        long startedAt = OperationStartedAt(context);
+        TransferResult copied = await CopyAsync(
             source,
             context.Output,
-            DownloadReadSize,
-            DownloadReadSize,
+            DownloadReadSizeOf(context),
+            DownloadReadSizeOf(context),
             ChunkSize,
             count,
             context.MaxFileSize is > 0 and long maxFileSize ? maxFileSize : long.MaxValue,
             chunk => context.Events.ReportDataReceived(chunk.Span),
             static chunk => chunk,
-            static (_, transferred) => TransferResult.Success(transferred),
+            static (_, transferred) => TransferResult.Failure(
+                CurlExitCode.ReadError,
+                FileTransferMessages.DownloadSourceReadFailed,
+                transferred),
             static (offered, accepted, transferred) => TransferResult.Failure(
                 CurlExitCode.WriteError,
                 FileTransferMessages.OutputWriteFailed(offered, accepted),
                 transferred),
-            context.CancellationToken);
+            transferred => TimeLimitPassed(context, startedAt)
+                ? TransferResult.Failure(CurlExitCode.OperationTimedOut, FileTransferMessages.FileTransferTimedOut, transferred)
+                : null,
+            context.CancellationToken).ConfigureAwait(false);
+
+        return FailWhenSourceEndedEarlyOnDownload(copied, source, sourceLength, count);
     }
+
+    /// <summary>
+    /// The <see cref="TimeProvider.GetTimestamp" /> value <c>-m</c>/<c>--max-time</c> counts from: the
+    /// operation's start when the caller gave one, else now.
+    /// </summary>
+    /// <param name="context">The transfer being performed.</param>
+    /// <returns>The timestamp.</returns>
+    private static long OperationStartedAt(ITransferContext context) =>
+        context.OperationStarted ?? context.TimeProvider.GetTimestamp();
+
+    /// <summary>
+    /// Tells whether <c>-m</c>/<c>--max-time</c> has run out, which curl 8.24.0's
+    /// <c>file_read</c> checks after every chunk it writes (BL-6768).
+    /// </summary>
+    /// <param name="context">The transfer being performed.</param>
+    /// <param name="startedAt">The <see cref="TimeProvider.GetTimestamp" /> value the operation began at.</param>
+    /// <returns><see langword="true" /> when a limit was given and has passed.</returns>
+    private static bool TimeLimitPassed(ITransferContext context, long startedAt) =>
+        context.MaxTime is { } limit
+        && limit > TimeSpan.Zero
+        && context.TimeProvider.GetElapsedTime(startedAt) >= limit;
+
+    /// <summary>
+    /// Turns a copy that ended before the window did, from a source that has shrunk since it
+    /// was opened, into exit 18, as curl 8.24.0's <c>file_check_eof</c> does (BL-6768). A
+    /// source whose size was unknown, or that cannot report its length now, is not checked.
+    /// </summary>
+    /// <param name="copied">The outcome of the copy.</param>
+    /// <param name="source">The opened source.</param>
+    /// <param name="sourceLength">The source's length when it was opened.</param>
+    /// <param name="count">How many bytes the window held.</param>
+    /// <returns>The copy outcome, or exit 18 when the source ended short and shrank.</returns>
+    private static TransferResult FailWhenSourceEndedEarlyOnDownload(
+        TransferResult copied,
+        Stream source,
+        long sourceLength,
+        long count) =>
+        copied.ExitCode == CurlExitCode.Ok
+        && sourceLength > 0
+        && copied.BytesTransferred < count
+        && source.CanSeek
+        && source.Length < sourceLength
+            ? TransferResult.Failure(CurlExitCode.PartialFile, FileTransferMessages.FileEndedBeforeExpectedSize, copied.BytesTransferred)
+            : copied;
 
     /// <summary>
     /// Moves the source to the first byte to send, when that is not its beginning.
@@ -904,13 +998,111 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
 
         Stream destination = opened.Content;
 
-        await using (destination.ConfigureAwait(false))
-        {
-            long skip = resumeFromDestinationSize
-                ? opened.Length
-                : context.ResumeFrom.GetValueOrDefault();
+        long skip = resumeFromDestinationSize
+            ? opened.Length
+            : context.ResumeFrom.GetValueOrDefault();
 
-            return await UploadIntoAsync(context, upload, destination, skip, needed).ConfigureAwait(false);
+        return await UploadThenCloseAsync(context, upload, destination, skip, needed).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Moves the upload, then closes the destination whatever happened, as curl 8.24.0's
+    /// <c>file_upload</c> does: a failed close is exit 23 unless the upload already failed
+    /// (BL-6768).
+    /// </summary>
+    /// <param name="context">The transfer being performed.</param>
+    /// <param name="upload">The stream to upload from.</param>
+    /// <param name="destination">The opened destination, which this method disposes.</param>
+    /// <param name="skip">The source bytes to skip.</param>
+    /// <param name="needed">The source length measured before the destination opened, or null when unknown.</param>
+    /// <returns>The outcome of the upload.</returns>
+    private async ValueTask<TransferResult> UploadThenCloseAsync(
+        ITransferContext context,
+        Stream upload,
+        Stream destination,
+        long skip,
+        long? needed)
+    {
+        TransferResult? uploaded = null;
+        Exception? uploadFailure = null;
+
+        try
+        {
+            uploaded = await UploadIntoAsync(context, upload, destination, skip, needed).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            uploadFailure = failure;
+        }
+
+        bool uploadSucceeded = uploaded?.ExitCode == CurlExitCode.Ok;
+        IOException? flushFailure = uploadSucceeded ? await FlushAsync(destination).ConfigureAwait(false) : null;
+        IOException? closeFailure = await CloseAsync(destination).ConfigureAwait(false);
+
+        if (uploadFailure is not null)
+        {
+            throw uploadFailure;
+        }
+
+        return ResultAfterClose(uploaded!, flushFailure, closeFailure);
+    }
+
+    /// <summary>
+    /// Judges a finished upload by how its destination flushed and closed. Curl writes each chunk at
+    /// once, so bytes a buffered destination could not take are a failed write (exit 55, nothing
+    /// sent), not a failed close (STD-504, BL-6914); only a failed close is exit 23.
+    /// </summary>
+    /// <param name="uploaded">The outcome of moving the bytes.</param>
+    /// <param name="flushFailure">The failure of the flush, or <see langword="null" />.</param>
+    /// <param name="closeFailure">The failure of the close, or <see langword="null" />.</param>
+    /// <returns>The outcome of the upload.</returns>
+    private static TransferResult ResultAfterClose(TransferResult uploaded, IOException? flushFailure, IOException? closeFailure)
+    {
+        if (flushFailure is not null)
+        {
+            return new TransferResult(CurlExitCode.SendError, 0, FileTransferMessages.DestinationWriteFailed);
+        }
+
+        return closeFailure is not null && uploaded.ExitCode == CurlExitCode.Ok
+            ? new TransferResult(CurlExitCode.WriteError, uploaded.BytesTransferred, FileTransferMessages.UploadCloseFailed)
+            : uploaded;
+    }
+
+    /// <summary>
+    /// Flushes the destination, which is where a buffered destination takes the bytes it could not write,
+    /// and reports the failure instead of throwing it.
+    /// </summary>
+    /// <param name="destination">The destination to flush.</param>
+    /// <returns>The failure of the flush, or <see langword="null" /> when it succeeded.</returns>
+    private static async ValueTask<IOException?> FlushAsync(Stream destination)
+    {
+        try
+        {
+            await destination.FlushAsync().ConfigureAwait(false);
+            return null;
+        }
+        catch (IOException failure)
+        {
+            return failure;
+        }
+    }
+
+    /// <summary>
+    /// Disposes the destination, which is where buffered bytes reach the file, and reports the
+    /// failure instead of throwing it.
+    /// </summary>
+    /// <param name="destination">The destination to close.</param>
+    /// <returns>The failure of the close, or <see langword="null" /> when it succeeded.</returns>
+    private static async ValueTask<IOException?> CloseAsync(Stream destination)
+    {
+        try
+        {
+            await destination.DisposeAsync().ConfigureAwait(false);
+            return null;
+        }
+        catch (IOException failure)
+        {
+            return failure;
         }
     }
 
@@ -936,13 +1128,15 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// </param>
     /// <param name="needed">The source length measured before the destination opened, or null when unknown.</param>
     /// <returns>The outcome of the upload.</returns>
-    private static async ValueTask<TransferResult> UploadIntoAsync(
+    private async ValueTask<TransferResult> UploadIntoAsync(
         ITransferContext context,
         Stream upload,
         Stream destination,
         long skip,
         long? needed)
     {
+        long startedAt = OperationStartedAt(context);
+
         // curl knows the length of a -T file and not of standard input, and only a known
         // length turns a failed read into exit 26; the curl tool reports a failed read as the
         // end of the file, so with no length to fall short of, the upload simply ends there.
@@ -962,7 +1156,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
         // only 131072/200000, with size_upload 131062, 61072 and 0.
         int firstChunkSize = UploadChunkSize - (int)(skip % UploadChunkSize);
 
-        Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> convertUploadChunk = CreateUploadChunkConverter(context);
+        Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> convertUploadChunk = CreateUploadChunkConverter(context, ConvertsAsciiUploads);
         long bytesRead = 0;
         Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> convertChunk = chunk =>
         {
@@ -992,6 +1186,9 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
                     CurlExitCode.SendError,
                     transferred,
                     FileTransferMessages.DestinationWriteFailed),
+                transferred => TimeLimitPassed(context, startedAt)
+                    ? TransferResult.Failure(CurlExitCode.OperationTimedOut, FileTransferMessages.FileTransferTimedOut, transferred)
+                    : null,
                 context.CancellationToken)
             .ConfigureAwait(false);
 
@@ -1032,14 +1229,15 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// Picks what each upload chunk goes through on its way to the destination.
     /// </summary>
     /// <param name="context">The transfer being performed.</param>
+    /// <param name="convertsAsciiUploads">Whether <c>-B</c> converts too, <see cref="ConvertsAsciiUploads" />.</param>
     /// <returns>
-    /// A fresh <c>--crlf</c> converter when <see cref="ITransferContext.ConvertLineEndings" />
-    /// is set, fresh per upload so the carriage return it remembers never leaks from one
+    /// A fresh converter when <see cref="ITransferContext.ConvertLineEndings" /> is set, or
+    /// <c>-B</c> where <paramref name="convertsAsciiUploads" />, fresh per upload so the carriage return it remembers never leaks from one
     /// transfer into the next (bytes skipped by <c>-C</c> are not seen by it); otherwise
     /// a pass-through.
     /// </returns>
-    private static Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> CreateUploadChunkConverter(ITransferContext context) =>
-        context.ConvertLineEndings
+    private static Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> CreateUploadChunkConverter(ITransferContext context, bool convertsAsciiUploads) =>
+        context.ConvertLineEndings || (context.UseAscii && convertsAsciiUploads)
             ? new CrlfUploadConverter(UploadChunkSize).Convert
             : static chunk => chunk;
 
@@ -1050,7 +1248,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// <param name="source">Where the bytes come from.</param>
     /// <param name="destination">Where they go.</param>
     /// <param name="chunkSize">
-    /// The most to read at once: <see cref="DownloadReadSize" /> for a download,
+    /// The most to read at once: <see cref="DownloadReadSizeOf" /> for a download,
     /// <see cref="UploadChunkSize" /> for an upload.
     /// </param>
     /// <param name="firstChunkSize">
@@ -1092,6 +1290,10 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// of its bytes the destination accepted before failing, and the bytes written before
     /// that write.
     /// </param>
+    /// <param name="endAfterWrite">
+    /// Told the bytes written so far after each chunk is written; a result it returns ends
+    /// the copy with that outcome, and null lets it go on.
+    /// </param>
     /// <param name="cancellationToken">Cancels the copy.</param>
     /// <returns>
     /// A success carrying the number of bytes written, which after a <c>--crlf</c>
@@ -1112,6 +1314,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
         Func<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> convertChunk,
         Func<long, long, TransferResult> reportReadFailure,
         Func<long, long, long, TransferResult> reportWriteFailure,
+        Func<long, TransferResult?> endAfterWrite,
         CancellationToken cancellationToken)
     {
         byte[] buffer = new byte[chunkSize];
@@ -1158,6 +1361,11 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
                     CurlExitCode.FilesizeExceeded,
                     transferred,
                     FileTransferMessages.MaxFileSizeExceeded(maxWritten, transferred));
+            }
+
+            if (endAfterWrite(transferred) is { } ended)
+            {
+                return ended;
             }
         }
 
@@ -1450,7 +1658,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
 
         return condition.Kind == TimeConditionKind.IfModifiedSince
             ? fileSeconds > conditionSeconds
-            : fileSeconds < conditionSeconds;
+            : fileSeconds <= conditionSeconds;
     }
 
     /// <summary>
@@ -1511,12 +1719,10 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// <param name="errorMessage">On failure, the exit 36 message to report.</param>
     /// <returns>
     /// <see langword="false" /> when the first byte position is strictly past the end of
-    /// the file, or when a suffix asks for more than one byte more than the file holds. A
-    /// suffix of exactly one byte more than the length is still the whole file, measured on
-    /// curl 8.21.0: <c>-r -11</c> of ten bytes succeeds and <c>-r -12</c> does not, and
-    /// <c>-r -7</c> of five bytes does not either, so the boundary is the length plus one
-    /// and not the length. That failure carries
-    /// <see cref="FileTransferMessages.CouldNotResumeDownload" />, a different string from
+    /// the file, or when a suffix asks for more than the file holds. A suffix of exactly
+    /// the length is still the whole file: curl 8.24.0 refuses <c>-r -11</c> of ten bytes,
+    /// where curl 8.21.0 let it through (BL-6768). That failure carries
+    /// <see cref="FileTransferMessages.OffsetBeyondFileSize" />, a different string from
     /// the <c>-C</c> and range-start failures.
     /// </returns>
     private static bool TryResolveRange(
@@ -1546,7 +1752,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
     /// <param name="count">On success, how many bytes to send from there.</param>
     /// <param name="errorMessage">On failure, the exit 36 message to report.</param>
     /// <returns>
-    /// <see langword="false" /> when more than one byte more than the file holds was asked for.
+    /// <see langword="false" /> when more bytes than the file holds were asked for.
     /// </returns>
     private static bool TryResolveSuffix(
         long suffixLength,
@@ -1559,9 +1765,9 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
         start = 0;
         count = 0;
 
-        if (suffixLength > length + 1)
+        if (suffixLength > length)
         {
-            errorMessage = FileTransferMessages.CouldNotResumeDownload;
+            errorMessage = FileTransferMessages.OffsetBeyondFileSize(suffixLength, length);
 
             return false;
         }

@@ -9,7 +9,7 @@ namespace Curl.Networking;
 /// <summary>
 /// Pins the lines each DoH sub-transfer of <see cref="DohDnsResolver" /> reports on its
 /// <see cref="DohDnsResolver.SubTransferEvents" /> (BL-1180): the queries run one after another, AAAA's
-/// lines whole before A's as curl 8.22.0 runs them (ADR-0380, BL-2973), each with curl's <c>using HTTP/1.x</c>,
+/// lines whole before A's as curl 8.22.0 runs them (ADR-0380, BL-2973), each with curl's
 /// POST head and body, <c>upload completely sent off</c>, answer head and body, <c>left intact</c> and
 /// for a query that succeeded curl 8.22.0's <c>DoH request complete, N to go</c> line (BL-2970, BL-2973),
 /// before the <c>[DoH] </c> prefix the console adds.
@@ -43,7 +43,6 @@ public sealed class DohDnsResolverSubTransferTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "> POST /dns-query HTTP/1.1\r\nHost: 127.0.0.1:47112\r\nAccept: */*\r\nContent-Type: application/dns-message\r\nContent-Length: 30\r\n\r\n",
                 "} 30",
                 "* upload completely sent off: 30 bytes",
@@ -52,7 +51,6 @@ public sealed class DohDnsResolverSubTransferTests
                 "< \r\n",
                 "{ 3",
                 "* Connection #1 to host 127.0.0.1:47112 left intact",
-                "* using HTTP/1.x",
                 "> POST /dns-query HTTP/1.1\r\nHost: 127.0.0.1:47112\r\nAccept: */*\r\nContent-Type: application/dns-message\r\nContent-Length: 30\r\n\r\n",
                 "} 30",
                 "* upload completely sent off: 30 bytes",
@@ -105,7 +103,6 @@ public sealed class DohDnsResolverSubTransferTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "> POST /dns-query HTTP/1.1\r\nHost: 127.0.0.1:47112\r\nAccept: */*\r\nContent-Type: application/dns-message\r\nContent-Length: 30\r\n\r\n",
                 "} 30",
                 "* upload completely sent off: 30 bytes",
@@ -130,11 +127,9 @@ public sealed class DohDnsResolverSubTransferTests
         WriteEventLinesAndLastLine(events, "* DoH request complete, 0 to go");
         string[] expectedInfo =
         [
-            "* using HTTP/1.x",
             "* upload completely sent off: 30 bytes",
             "* Connection #1 to host 127.0.0.1:47112 left intact",
             "* DoH request complete, 1 to go",
-            "* using HTTP/1.x",
             "* upload completely sent off: 30 bytes",
             "* Connection #2 to host 127.0.0.1:47112 left intact",
             "* DoH request complete, 0 to go",

@@ -24,7 +24,7 @@ minimum, and left the ceiling as it was. Measured on 2026-10-28 with Ubuntu's cu
 ## Decision
 
 `RefusesItsVersionRange` holds only when `--ciphers` does not end at `@SECLEVEL=0`, read by the same
-`LowersSecurityLevelToZero` ADR-0827's minimum uses (the last `@SECLEVEL=` command counts). With it,
+`OpenSslSecurityLevel` ADR-0827's minimum uses (the last applied `@SECLEVEL=` command counts, ADR-1684). With it,
 the OpenSSL build's hand-built client runs its TLS 1.0 or 1.1 handshake as the Schannel build does, and a
 server alerting the hello is reported through the usual alert text.
 

@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:run-47002744427:ci-red
 reproduction: none
-task: BL-6369
-tasks: BL-6369
+task: BL-6924
+tasks: BL-6369, BL-6924
 found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
@@ -41,6 +41,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 - Actual: Spell from 2026-12-03T00:39:24Z, 126.85 min, runId 47002744427; no log line or commit names the run; first filing 54 minutes after it ended.
 
 ## Re-audits
+
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | In this window, run 50418392123 was not filed, covered or green within 30 minutes (green after 152.7).
 
 ## Log
 

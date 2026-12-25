@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using Curl.Http2;
 using Curl.Http3;
@@ -15,7 +15,9 @@ namespace Curl.Original.Protocol.Http;
 /// ending the stream when the body's length is known. Reads give each response head as
 /// <see cref="Http2ResponseHead" /> formats it, <c>HTTP/3 200 \r\n</c>, then the body's
 /// <c>DATA</c>, then zero once the stream has ended; trailers are kept in
-/// <see cref="TrailerBytes" />.
+/// <see cref="TrailerBytes" />; <c>DATA</c> or another <c>HEADERS</c> after the trailers, and a 204 whose
+/// <c>content-length</c> is not <c>0</c>, fail with exit 56, and a 204's <c>content-length: 0</c> is left out of the
+/// head, as curl 8.24.0 does (BL-7014).
 /// </summary>
 /// <remarks>
 /// Failures are the ones curl 8.21.0's <c>cf-ngtcp2.c</c> reports (ADR-0144 section 7,
@@ -89,6 +91,8 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     private bool isEndedByReset;
 
     private bool isFinalHeadReceived;
+
+    private bool isTrailerSectionReceived;
 
     private bool isErrorStatusReceived;
 
@@ -536,8 +540,13 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     private void ReceiveHeaders(Http3HeadersFrame frame)
     {
         frameLog.FrameReceived("HEADERS", request!.StreamId, frame.EncodedFieldSection.Length);
-        IReadOnlyList<HeaderField> fields = Decode(frame);
-        int invalidIndex = Http2ResponseHead.IndexOfInvalidField(fields, isFinalHeadReceived);
+        if (isTrailerSectionReceived)
+        {
+            throw BrokenMessageFraming();
+        }
+
+        IReadOnlyList<HeaderField> fields = Http2ResponseHead.Http3FieldsKept(Decode(frame), isFinalHeadReceived);
+        int invalidIndex = Http2ResponseHead.IndexOfRejectedField(fields, isFinalHeadReceived);
         if (invalidIndex >= 0 || (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fields) is null))
         {
             RejectMalformedFields(fields, invalidIndex);
@@ -546,13 +555,24 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
 
         if (isFinalHeadReceived)
         {
-            trailers.Write(Http2ResponseHead.FormatTrailers(fields));
+            ReceiveTrailers(fields);
             return;
         }
 
+        ReceiveHead(fields);
+    }
+
+    private void ReceiveTrailers(IReadOnlyList<HeaderField> fields)
+    {
+        trailers.Write(Http2ResponseHead.FormatTrailers(fields));
+        isTrailerSectionReceived = true;
+    }
+
+    private void ReceiveHead(IReadOnlyList<HeaderField> fields)
+    {
         int statusCode = Http2ResponseHead.StatusOf(fields)!.Value;
 
-        received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, fields));
+        received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields)));
         trace.HeadReceived(request!.StreamId, statusCode);
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
@@ -572,7 +592,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         List<HeaderField> fieldsBefore = isFinalHeadReceived ? [] : fields.Take(invalidIndex >= 0 ? invalidIndex : fields.Count).ToList();
         if (Http2ResponseHead.StatusOf(fieldsBefore) is { } writtenStatusCode)
         {
-            byte[] head = Http2ResponseHead.Format(session.VersionName, writtenStatusCode, fieldsBefore);
+            byte[] head = Http2ResponseHead.Format(session.VersionName, writtenStatusCode, Http2ResponseHead.FieldsWritten(writtenStatusCode, fieldsBefore));
             received.Enqueue(head[..^2]);
         }
 
@@ -623,7 +643,8 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             throw ReadStreamFailed(Nghttp3ErrorName(Http3ErrorCode.FrameUnexpected));
         }
 
-        if (bodyBytesReceived + count > promisedBodyLength)
+        // DATA past the promised length, or after the trailers, breaks the message's framing.
+        if (isTrailerSectionReceived || bodyBytesReceived + count > promisedBodyLength)
         {
             throw BrokenMessageFraming();
         }

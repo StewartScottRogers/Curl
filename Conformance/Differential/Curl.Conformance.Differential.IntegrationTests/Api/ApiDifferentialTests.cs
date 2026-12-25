@@ -6,7 +6,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.Api;
 /// <summary>
 /// Replays <see cref="ApiDifferentialCases.All"/> through <c>Curl.Api</c> and, as the equivalent
 /// command lines, through the reference curl against the loopback server, and writes the
-/// <c>### DIFF</c> report (ADR-0790). Inconclusive unless <c>CURL_DIFFERENTIAL_REFERENCE</c> names
+/// <c>### DIFF</c> report (ADR-0790). Fails unless <c>CURL_DIFFERENTIAL_REFERENCE</c> names
 /// the reference binary; the report goes to <c>CURL_DIFFERENTIAL_REPORT</c> when it names a file,
 /// else to a temporary directory.
 /// </summary>
@@ -30,8 +30,7 @@ public sealed class ApiDifferentialTests
         var reference = DifferentialBinaries.FindReference();
         if (reference is null)
         {
-            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} does not name the reference curl 8.23.0 binary.");
-            return;
+            Assert.Fail($"{DifferentialBinaries.ReferenceVariable} is not set, so there is no real curl to compare Curl with; set it to the reference curl 8.24.0 binary.");
         }
 
         var root = Directory.CreateTempSubdirectory("difftest_api_").FullName;
@@ -46,5 +45,7 @@ public sealed class ApiDifferentialTests
         TestContext.WriteLine($"Report: {reportPath}");
         TestContext.WriteLine(report);
         Assert.HasCount(ApiDifferentialCases.All.Count, outcomes);
+        var differing = outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Case.Name).ToList();
+        Assert.IsEmpty(differing, $"Curl differs from the reference curl in {differing.Count} case(s): {string.Join(", ", differing)}. See the report for each difference.");
     }
 }

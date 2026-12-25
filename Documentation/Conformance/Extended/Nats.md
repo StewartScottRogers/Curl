@@ -33,7 +33,7 @@ Server-only statements and features curl does not use are `n/a`.
 | Nats:NATS-SUB-1 | MUST | SUB names the subject and a subscription ID unique on the connection. | NatsSubscribeCases.Subscribe_MsgPayloadsWithCrLf_AreWrittenWholeUntilTheServerCloses |
 | Nats:NATS-SUB-2 | MAY | A SUB subject holds wildcards. | NatsSubscribeCases.Subscribe_WildcardSubject_IsAllowed |
 | Nats:NATS-SUB-3 | MAY | SUB names a queue group. | n/a: curl subscribes without a queue group |
-| Nats:NATS-UNSUB-1 | MUST | UNSUB with max_msgs ends the subscription after that many messages; the client stops reading there. | NatsSubscribeCases.Subscribe_CountTwo_SendsUnsubWithMaxMsgsAndStopsAfterTwo |
+| Nats:NATS-UNSUB-1 | MUST | The client stops reading after the ?count'th published message and sends no UNSUB max_msgs limit, which the server would also count status messages towards (ADR-1777). | NatsSubscribeCases.Subscribe_CountTwo_SetsNoUnsubLimitAndStopsAfterTwo |
 | Nats:NATS-MSG-1 | MUST | MSG gives subject, subscription ID, an optional reply-to and the byte count. | NatsSubscribeCases.Subscribe_MsgPayloadsWithCrLf_AreWrittenWholeUntilTheServerCloses |
 | Nats:NATS-MSG-2 | MUST | A MSG payload is read by its byte count, CR LF inside it included, and is followed by CRLF. | NatsSubscribeCases.Subscribe_MsgPayloadsWithCrLf_AreWrittenWholeUntilTheServerCloses |
 | Nats:NATS-HMSG-1 | MUST | HMSG reaches only a client whose CONNECT set `headers`; one that did not treats HMSG as a protocol error. | NatsSubscribeCases.Subscribe_Hmsg_WritesThePayloadWithoutTheHeaders |

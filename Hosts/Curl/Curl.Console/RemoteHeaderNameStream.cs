@@ -15,9 +15,13 @@ namespace Curl.Console;
 /// Where the header lines go on to: the <c>-D</c> output, the output file for <c>-i</c> or
 /// <c>-I</c>, both, or <see langword="null" /> for nowhere.
 /// </param>
-/// <param name="pathOf">Turns the header's file name into the path to open: sanitized and put under <c>--output-dir</c>.</param>
+/// <param name="pathOf">
+/// Turns the header's file name into the path to open: sanitized and put under <c>--output-dir</c>;
+/// <see langword="null" /> when the name names no file (on Windows, one the sanitizing leaves empty), so the
+/// file keeps the name the URL gave it (BL-6893).
+/// </param>
 /// <param name="fileNameEncoding">
-/// The encoding the <c>Content-Disposition</c> name's bytes are read in; <see langword="null" />
+/// The encoding the <c>Content-Disposition</c> and <c>Location</c> names' bytes are read in; <see langword="null" />
 /// for the platform's, as <see cref="ContentDispositionFileName.FileNameEncoding" /> gives it (UTF-8
 /// that keeps each byte outside a valid sequence as that raw byte, on every platform; ADR-0977, ADR-1542).
 /// </param>
@@ -39,11 +43,14 @@ namespace Curl.Console;
 internal sealed class RemoteHeaderNameStream(
     DeferredOutputFileStream output,
     Stream? headerOutput,
-    Func<string, string> pathOf,
+    Func<string, string?> pathOf,
     System.Text.Encoding? fileNameEncoding = null) : Stream, IConnectReplyHeadMarking
 {
     /// <summary>The start of a status line.</summary>
     private static ReadOnlySpan<byte> StatusLinePrefix => "HTTP/"u8;
+
+    /// <summary>The encoding a header's name bytes are read in.</summary>
+    private System.Text.Encoding NameEncoding => fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding;
 
     /// <summary>The first digit of the latest status line's code (2 for 200); 0 before any status line.</summary>
     private int statusClass;
@@ -148,7 +155,7 @@ internal sealed class RemoteHeaderNameStream(
     {
         if (heldHead is null && (forwardsLineByLine || !line.Span.StartsWith(StatusLinePrefix)))
         {
-            await target.WriteAsync(line, cancellationToken).ConfigureAwait(false);
+            await output.WriteHeadThroughAsync(target, line, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -158,7 +165,7 @@ internal sealed class RemoteHeaderNameStream(
         {
             byte[] head = heldHead.ToArray();
             heldHead = null;
-            await target.WriteAsync(head, cancellationToken).ConfigureAwait(false);
+            await output.WriteHeadThroughAsync(target, head, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -216,7 +223,12 @@ internal sealed class RemoteHeaderNameStream(
             return;
         }
 
-        if (!await TryOpenAsync(pathOf(fileName), line.Length, cancellationToken).ConfigureAwait(false))
+        if (pathOf(fileName) is not { } path)
+        {
+            return;
+        }
+
+        if (!await TryOpenAsync(path, line.Length, cancellationToken).ConfigureAwait(false))
         {
             throw new IOException($"Could not create the output file {output.Path}.");
         }
@@ -230,31 +242,41 @@ internal sealed class RemoteHeaderNameStream(
     private string? ContentDispositionNameOf(byte[] line) =>
         output.NamedByContentDisposition || statusClass is not (2 or 3)
             ? null
-            : ContentDispositionFileName.Find(line, fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding);
+            : ContentDispositionFileName.Find(line, NameEncoding);
 
     /// <summary>
-    /// Renames the not yet opened output file, with or without <c>-L</c> (curl 8.23.0, STD-307), after a 3xx response's
-    /// <c>Location</c> line, unless a <c>Content-Disposition</c> already named it.
+    /// Names the output file, with or without <c>-L</c> (curl 8.23.0, STD-307), after a 3xx response's <c>Location</c>
+    /// line, unless a <c>Content-Disposition</c> already named it. A <c>Location</c> that names no file, such as
+    /// <c>/dir/</c>, leaves the name as it is; one that names a file when the output is already open, for a <c>-C</c>
+    /// resume or by an earlier <c>--retry</c> attempt, fails the transfer (curl 8.24.0, measured, BL-7153).
     /// </summary>
     /// <param name="line">One header line, its line feed included.</param>
-    /// <returns><see langword="true" /> when the line was a <c>Location</c> that renamed the file.</returns>
+    /// <returns><see langword="true" /> when the line was such a <c>Location</c>.</returns>
+    /// <exception cref="IOException">The output file is already open.</exception>
     private bool RenamesAfterLocation(byte[] line)
     {
-        if (output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line) is not { } redirected)
+        if (output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line, NameEncoding) is not { } redirected)
         {
             return false;
         }
 
-        if (redirected.Length == 0)
+        if (redirected.Length > 0 && pathOf(redirected) is { } path)
         {
-            output.RenameBeforeOpenToNothing();
-        }
-        else
-        {
-            output.RenameBeforeOpen(pathOf(redirected));
+            NameByLocation(path, line.Length);
         }
 
         return true;
+    }
+
+    private void NameByLocation(string path, int lineLength)
+    {
+        if (output.IsOpen)
+        {
+            output.FailOpen(null, lineLength);
+            throw new IOException($"Could not create the output file {path}.");
+        }
+
+        output.TakeRemoteName(path);
     }
 
     /// <summary>

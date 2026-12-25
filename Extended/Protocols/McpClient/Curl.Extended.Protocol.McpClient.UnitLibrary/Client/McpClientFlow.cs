@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Curl.Extended.Protocol.McpClient.StreamableHttp;
 using Curl.Extended.Protocol.McpClient.Wire;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.McpClient.Client;
@@ -26,6 +27,9 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
 
     /// <summary>Gets how many bytes have been written to the output.</summary>
     public long BytesWritten { get; private set; }
+
+    /// <summary>Gets a value indicating whether the <c>tools/call</c> request has been sent, so the <c>-d</c> body has left (EXT-224).</summary>
+    public bool ToolCallWasSent { get; private set; }
 
     /// <summary>
     /// Sends <c>initialize</c>, takes the server's protocol version for the session, and sends <c>notifications/initialized</c>.
@@ -54,7 +58,8 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
 
     /// <summary>
     /// Lists every tool, following <c>nextCursor</c> ("Utilities &gt; Pagination"), one line each: its name, then a tab and its
-    /// description with line breaks turned into spaces when it has one.
+    /// description with line breaks turned into spaces when it has one. Other control characters in either are escaped
+    /// (<see cref="ServerTextEscaping" />), so a tool is one line.
     /// A <c>nextCursor</c> the server already gave means the listing cannot end, so it ends with exit 8 naming the cursor.
     /// </summary>
     public async Task ListToolsAsync()
@@ -67,7 +72,7 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
             McpToolsListResult page = McpResponseReader.ReadToolsListResult(result);
             foreach (McpTool tool in page.Tools)
             {
-                await WriteLineAsync(tool.Description is null ? tool.Name : $"{tool.Name}\t{tool.Description.ReplaceLineEndings(" ")}").ConfigureAwait(false);
+                await WriteLineAsync(ToolLineOf(tool)).ConfigureAwait(false);
             }
 
             cursor = page.NextCursor;
@@ -79,16 +84,31 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
         while (cursor is not null);
     }
 
-    /// <summary>Calls the tool and writes each content item on its own line: a text item's text, any other item as its JSON.</summary>
+    private static string ToolLineOf(McpTool tool)
+    {
+        string name = ServerTextEscaping.EscapeControlCharacters(tool.Name);
+        return tool.Description is null ? name : name + "\t" + ServerTextEscaping.EscapeControlCharacters(tool.Description.ReplaceLineEndings(" "));
+    }
+
+    /// <summary>
+    /// Calls the tool and writes each content item on its own line: a text item's text, any other item as its JSON. A result
+    /// with no content items writes its <c>structuredContent</c> object, when it has one, as its JSON.
+    /// </summary>
     /// <param name="call">The tool and its arguments.</param>
     /// <returns><see langword="false"/> when the result has <c>isError</c> set (a tool execution error, "Error Handling").</returns>
     public async Task<bool> CallToolAsync(McpToolCall call)
     {
+        ToolCallWasSent = true;
         JsonElement response = await RequestAsync(writer.WriteCallTool(call.Name, call.ArgumentsJson)).ConfigureAwait(false);
         McpCallToolResult result = McpResponseReader.ReadCallToolResult(response);
         foreach (McpContent item in result.Content)
         {
             await WriteLineAsync(item.Text ?? item.Json).ConfigureAwait(false);
+        }
+
+        if (result.Content.Count == 0 && result.StructuredContentJson is { } structured)
+        {
+            await WriteLineAsync(structured).ConfigureAwait(false);
         }
 
         return !result.IsError;

@@ -82,7 +82,8 @@ public interface ISaslExchange
     /// <c>GSSAPI handshake failure (invalid security layer)</c>. A <see langword="null" />
     /// answer with a non-null reason means "write this line, then cancel as for an undecodable
     /// challenge"; a <see langword="null" /> answer with a <see langword="null" /> reason
-    /// still fails the transfer with exit 67. An implementation that does not override it
+    /// still fails the transfer with exit 67. An empty reason cancels without writing a line,
+    /// as curl does for a DIGEST-MD5 challenge it cannot use (BL-6892). An implementation that does not override it
     /// reports <see langword="null" />.
     /// </remarks>
     string? CancelReason => null;

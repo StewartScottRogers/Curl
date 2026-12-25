@@ -5,7 +5,7 @@ public sealed class CurlUrlHostTests
 {
     [TestMethod]
     [DataRow(true, "xn--ab-pia8903akua.test")]
-    [DataRow(false, "aa/cb.test")]
+    [DataRow(false, "a℀b.test")]
     public void ReadingHostAs_ChosenRule_DecidesHowTheHostIsRead_AndDisposeRestoresTheDefault(bool hostAsWindows1252, string expectedIdnHost)
     {
         string defaultIdnHost = ConvertAccountOfHost();

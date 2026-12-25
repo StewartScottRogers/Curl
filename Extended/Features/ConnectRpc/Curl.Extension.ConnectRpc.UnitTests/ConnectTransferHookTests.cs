@@ -90,6 +90,39 @@ public sealed class ConnectTransferHookTests
     }
 
     [TestMethod]
+    [DataRow(404, "{\"code\":\"not_found\"}")]
+    [DataRow(502, "<html>bad gateway</html>")]
+    public async Task ExecuteAsync_AStreamingCallAnsweredWithAnHttpError_WritesTheAnswerAsAUnaryCallDoes_EXT300(int status, string answer)
+    {
+        MemoryStream output = new();
+        TransferResult answered = TransferResult.Success(answer.Length) with { Report = new TransferReport { ResponseCode = status } };
+
+        TransferResult result = await new ConnectTransferHook("stream").ExecuteAsync(Context(output, new HttpRequestOptions()), async given =>
+        {
+            await given.Output.WriteAsync(Encoding.UTF8.GetBytes(answer));
+            return answered;
+        });
+
+        Assert.AreSame(answered, result);
+        Assert.AreEqual(answer, Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AStreamingCallAnsweredWith200_ReadsTheEnvelopes()
+    {
+        MemoryStream output = new();
+
+        TransferResult result = await new ConnectTransferHook("stream").ExecuteAsync(Context(output, new HttpRequestOptions()), async given =>
+        {
+            await given.Output.WriteAsync(ConnectStreamReplyTests.Framed((0, "{\"sum\":3}"), (2, "{}")));
+            return TransferResult.Success(24) with { Report = new TransferReport { ResponseCode = 200 } };
+        });
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual("{\"sum\":3}\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AResponseThatIsNotAConnectStream_FailsWithExit8()
     {
         MemoryStream output = new();

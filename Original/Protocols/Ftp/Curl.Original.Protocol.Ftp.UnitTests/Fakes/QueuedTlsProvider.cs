@@ -17,6 +17,8 @@ public sealed class QueuedTlsProvider(params ConnectResult[] results) : ITlsProv
     /// <summary>Gets the events each handshake was asked to report to, in order.</summary>
     public List<ITransferEvents> HandshakeEvents { get; } = [];
 
+    private readonly Lock gate = new();
+
     /// <summary>Gets or sets what runs as each handshake starts, to see what came before it.</summary>
     public Action BeforeEachHandshake { get; set; } = () => { };
 
@@ -42,8 +44,14 @@ public sealed class QueuedTlsProvider(params ConnectResult[] results) : ITlsProv
         ITransferEvents events,
         CancellationToken cancellationToken)
     {
-        SessionSources.Add(sessionSource);
-        return ResumesControlSession(sessionSource)
+        bool resumes;
+        lock (gate)
+        {
+            SessionSources.Add(sessionSource);
+            resumes = ResumesControlSession(sessionSource);
+        }
+
+        return resumes
             ? AnswerAsync(plaintext, targetHost, events, cancellationToken)
             : RefuseAsync(plaintext, targetHost);
     }
@@ -54,9 +62,17 @@ public sealed class QueuedTlsProvider(params ConnectResult[] results) : ITlsProv
         string targetHost,
         ITransferEvents events,
         CancellationToken cancellationToken) =>
-        RequiresSessionReuse && Handshakes.Count > 0
+        RequiresSessionReuse && HasHandshakes()
             ? RefuseAsync(plaintext, targetHost)
             : AnswerAsync(plaintext, targetHost, events, cancellationToken);
+
+    private bool HasHandshakes()
+    {
+        lock (gate)
+        {
+            return Handshakes.Count > 0;
+        }
+    }
 
     private bool ResumesControlSession(IConnection sessionSource) =>
         !RequiresSessionReuse
@@ -70,13 +86,21 @@ public sealed class QueuedTlsProvider(params ConnectResult[] results) : ITlsProv
         ITransferEvents events,
         CancellationToken cancellationToken)
     {
-        HandshakeEvents.Add(events);
+        lock (gate)
+        {
+            HandshakeEvents.Add(events);
+        }
+
         return AuthenticateAsClientAsync(plaintext, targetHost, cancellationToken);
     }
 
     private async ValueTask<ConnectResult> RefuseAsync(IConnection plaintext, string targetHost)
     {
-        Handshakes.Add((plaintext, targetHost));
+        lock (gate)
+        {
+            Handshakes.Add((plaintext, targetHost));
+        }
+
         await plaintext.DisposeAsync();
         return ConnectResult.Failed(CurlExitCode.SslConnectError, SessionReuseRequiredMessage);
     }
@@ -88,8 +112,13 @@ public sealed class QueuedTlsProvider(params ConnectResult[] results) : ITlsProv
         CancellationToken cancellationToken)
     {
         BeforeEachHandshake();
-        Handshakes.Add((plaintext, targetHost));
-        ConnectResult result = results[Handshakes.Count - 1];
+        ConnectResult result;
+        lock (gate)
+        {
+            Handshakes.Add((plaintext, targetHost));
+            result = results[Handshakes.Count - 1];
+        }
+
         if (result.Connection is null)
         {
             await plaintext.DisposeAsync();

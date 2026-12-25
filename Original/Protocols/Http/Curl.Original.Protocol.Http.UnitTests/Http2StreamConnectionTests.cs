@@ -62,7 +62,7 @@ public sealed class Http2StreamConnectionTests
     }
 
     [TestMethod]
-    public async Task AbandonResponseAsync_RequestEndedAndPeerClosesBeforeTheBodyEnds_FailsWithExit18AndSendsNoReset()
+    public async Task AbandonResponseAsync_RequestEndedAndPeerClosesBeforeAnyBody_FailsWithExit16AndSendsNoReset()
     {
         HpackEncoder server = new();
         byte[] scripted =
@@ -79,8 +79,8 @@ public sealed class Http2StreamConnectionTests
             async () => await stream.AbandonResponseAsync(CancellationToken.None));
 
         Diagnostics.Act("exit code", failure.ExitCode);
-        Diagnostics.Assert("exit code", CurlExitCode.PartialFile, failure.ExitCode);
-        Assert.AreEqual(CurlExitCode.PartialFile, failure.ExitCode);
+        Diagnostics.Assert("exit code", CurlExitCode.Http2, failure.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
         Assert.DoesNotContain(Stream1ClosedReset, Convert.ToHexString(connection.Written));
     }
 

@@ -499,7 +499,10 @@ function New-RecordedRecipe([hashtable] $Variables, [string[]] $CurlArgs, [strin
 
 # A loopback TLS server serving a certificate issued by a throwaway root whose PEM is
 # written to RootFile; Record-CurlExchange.ps1 makes the key with RSACng, so Windows only.
-function Get-TlsRecorderArgs([string] $RootFile) { return @('-Tls', '-TlsRootCertificateFile', $RootFile) }
+# The recorder waits 10 s for a TLS request, not its default 1 s: under Windows PowerShell 5.1 its
+# SslStream read stalled past 1 s on about 1 run in 10, so it recorded no request and closed the
+# connection, and the reference curl reported exit 56 (GF-0158, BL-6879). 100 of 100 runs passed at 10 s.
+function Get-TlsRecorderArgs([string] $RootFile) { return @('-Tls', '-TlsRootCertificateFile', $RootFile, '-RequestReadMilliseconds', '10000') }
 
 # A recipe's Run is called with its Arguments. It must not be a .GetNewClosure() block built
 # from the values: a closure is bound to a new module that cannot see this script's functions

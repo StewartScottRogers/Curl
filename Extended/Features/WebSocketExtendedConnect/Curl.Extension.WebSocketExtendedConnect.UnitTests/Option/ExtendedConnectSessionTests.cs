@@ -45,6 +45,8 @@ public sealed class ExtendedConnectSessionTests
 
         public bool IsClosed { get; private set; }
 
+        public bool EndsInsideFrame => false;
+
         public Task SendAsync(WsOpcode opcode, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
         {
             Sent.Add($"{opcode}:{System.Text.Encoding.Latin1.GetString(payload.Span)}");

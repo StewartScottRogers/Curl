@@ -8,7 +8,8 @@ namespace Curl.Extended.Protocol.Kafka.Client;
 /// <summary>
 /// The Kafka exchange over any byte transport (ADR-1076, ADR-1080, ADR-1082): SASL (PLAIN, SCRAM-SHA-256, SCRAM-SHA-512 or OAUTHBEARER) when the transfer has
 /// credentials, Metadata v4 to find the partition's leader, then
-/// Produce v3 of one record and its acknowledgement, or Fetch v4 from an offset, writing each record's value and a line
+/// Produce v3 of one record and its acknowledgement, or Fetch v4 from an offset (ListOffsets v1 for the earliest one when
+/// none is named and offset 0 is gone), writing each record's value and a line
 /// feed to the output and fetching again until the partition's high watermark. A topic or partition error, a malformed
 /// response or a wrong correlation id ends with exit 8. <c>leaderRetries</c> counts the leader retries the transfer has
 /// used, shared by every connection it opens (ADR-1377).
@@ -18,6 +19,7 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
     private static readonly byte[] RecordDelimiter = [(byte)'\n'];
 
     private const int LeaderRetries = 9;
+    private const short OffsetOutOfRange = 1;
     private const short UnknownTopicOrPartition = 3;
     private const short LeaderNotAvailable = 5;
     private const short NotLeaderOrFollower = 6;
@@ -35,7 +37,8 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
     /// Authenticates with <paramref name="mechanism"/> (ADR-1082, ADR-1317): SaslHandshake v1 naming it, then SaslAuthenticate
     /// v0 carrying the RFC 4616 PLAIN message, or the three SCRAM messages of RFC 5802 for SCRAM-SHA-256 and SCRAM-SHA-512. When
     /// the broker does not enable PLAIN but offers a SCRAM mechanism this gives the strongest one, for the caller to reconnect and
-    /// try; it gives <see langword="null"/> once authenticated. Any other refusal ends with exit 67 and the broker's message.
+    /// try, and gives SCRAM-SHA-256 when the broker refused the SCRAM-SHA-512 credentials but enables SCRAM-SHA-256 too (EXT-225); it
+    /// gives <see langword="null"/> once authenticated. Any other refusal ends with exit 67 and the broker's message.
     /// </summary>
     internal async ValueTask<string?> AuthenticateAsync(System.Net.NetworkCredential credentials, string mechanism)
     {
@@ -53,9 +56,21 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
             return null;
         }
 
-        await ScramAsync(credentials, mechanism).ConfigureAwait(false);
-        return null;
+        try
+        {
+            await ScramAsync(credentials, mechanism).ConfigureAwait(false);
+            return null;
+        }
+        catch (KafkaClientException refused) when (refused.ExitCode == CurlExitCode.LoginDenied && FallsBackToSha256(mechanism, handshake.Mechanisms))
+        {
+            return KafkaSaslMechanisms.ScramSha256;
+        }
     }
+
+    // Kafka stores SCRAM credentials per mechanism (KIP-84), so a user who has only SCRAM-SHA-256 credentials is refused by
+    // SCRAM-SHA-512 on a broker that enables both: the caller then reconnects and tries SCRAM-SHA-256 (EXT-225, BL-6905).
+    private static bool FallsBackToSha256(string refusedMechanism, IReadOnlyList<string> enabled) =>
+        refusedMechanism == KafkaSaslMechanisms.ScramSha512 && enabled.Contains(KafkaSaslMechanisms.ScramSha256, StringComparer.Ordinal);
 
     /// <summary>
     /// Authenticates with OAUTHBEARER (RFC 7628, KIP-255) for <c>--oauth2-bearer</c>: SaslHandshake v1 naming it, then SaslAuthenticate v0
@@ -70,7 +85,13 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
             throw new KafkaClientException(CurlExitCode.LoginDenied, KafkaSaslMessages.OAuthBearerNotEnabled(handshake.Mechanisms));
         }
 
-        await SendAuthenticateAsync(id => KafkaSaslRequests.AuthenticateOAuthBearer(id, token), KafkaSaslMechanisms.OAuthBearer).ConfigureAwait(false);
+        KafkaSaslAuthenticateResponse response = await SendAuthenticateAsync(id => KafkaSaslRequests.AuthenticateOAuthBearer(id, token), KafkaSaslMechanisms.OAuthBearer).ConfigureAwait(false);
+
+        // RFC 7628 3.2.2: a refused token is answered with a JSON challenge and no error code; success has no bytes.
+        if (!response.AuthBytes.IsEmpty)
+        {
+            throw new KafkaClientException(CurlExitCode.LoginDenied, KafkaSaslMessages.AuthenticationFailed(0, System.Text.Encoding.UTF8.GetString(response.AuthBytes.Span), KafkaSaslMechanisms.OAuthBearer));
+        }
     }
 
     private async ValueTask ScramAsync(System.Net.NetworkCredential credentials, string mechanism)
@@ -164,14 +185,31 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
         return null;
     }
 
-    /// <summary>Consumes the address's partition from its offset to the high watermark.</summary>
+    /// <summary>
+    /// Consumes the address's partition from its offset to the high watermark, or, when the address names no offset, from
+    /// offset 0, or from the earliest offset the broker still holds when the records before it were deleted. A broker that throttles the client answers a
+    /// Fetch with no partition (KIP-219): its throttle time is waited on the transfer's time provider and the same offset
+    /// fetched again, for as long as the transfer is not cancelled.
+    /// </summary>
     internal async ValueTask ConsumeAsync(KafkaAddress address)
     {
-        for (long offset = address.Offset; ;)
+        for (long offset = address.Offset ?? 0; ;)
         {
             long fetchOffset = offset;
             ReadOnlyMemory<byte> body = await ExchangeAsync("Fetch", id => KafkaRequests.Fetch(id, address.Topic, address.Partition, fetchOffset)).ConfigureAwait(false);
             KafkaPartitionResponse response = Decoded(() => KafkaResponses.ReadFetch(body));
+            if (response.ThrottleMilliseconds > 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(response.ThrottleMilliseconds), timeProvider, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (await EarliestOffsetPastDeletedRecordsAsync(address, response.ErrorCode, fetchOffset).ConfigureAwait(false) is long earliest)
+            {
+                offset = earliest;
+                continue;
+            }
+
             ThrowOnError(response.ErrorCode, address);
             KafkaRecordSet records = Decoded(() => KafkaRecordBatch.Decode(response.Records, fetchOffset));
             foreach (KafkaRecord record in records.Records)
@@ -186,6 +224,22 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
 
             offset = records.NextOffset;
         }
+    }
+
+    // Gives the offset to fetch instead of 0 when the URL named none and offset 0 has been deleted (retention or
+    // delete-records move the log start), else null. Only the first fetch moves: records deleted while consuming are
+    // never skipped silently (ADR-1885).
+    private async ValueTask<long?> EarliestOffsetPastDeletedRecordsAsync(KafkaAddress address, short fetchErrorCode, long fetchOffset)
+    {
+        if (fetchErrorCode != OffsetOutOfRange || address.Offset is not null || fetchOffset != 0)
+        {
+            return null;
+        }
+
+        ReadOnlyMemory<byte> body = await ExchangeAsync("ListOffsets", id => KafkaRequests.EarliestOffset(id, address.Topic, address.Partition)).ConfigureAwait(false);
+        KafkaPartitionResponse response = Decoded(() => KafkaResponses.ReadListOffsets(body));
+        ThrowOnError(response.ErrorCode, address);
+        return response.Offset > 0 ? response.Offset : null;
     }
 
     private static T Decoded<T>(Func<T> read)

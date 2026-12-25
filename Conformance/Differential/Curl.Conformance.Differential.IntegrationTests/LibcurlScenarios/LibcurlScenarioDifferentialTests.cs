@@ -6,7 +6,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.LibcurlScenarios;
 /// <summary>
 /// Replays the tester's Libcurl scenarios (<c>LibcurlScenarios/LibcurlScenarios.json</c>, a copy of
 /// <c>scen.json</c>) against Curl's Libcurl and the reference libcurl 8.22.0 and writes the
-/// <c>lib_diff.txt</c>-shaped report (ADR-0791). Inconclusive unless
+/// <c>lib_diff.txt</c>-shaped report (ADR-0791). Fails, naming the missing reference, unless
 /// <c>CURL_DIFFERENTIAL_REFERENCE_LIBCURL</c> names the reference library; the report goes to
 /// <c>CURL_DIFFERENTIAL_LIBCURL_REPORT</c> when it names a file, else to a temporary directory.
 /// </summary>
@@ -28,7 +28,7 @@ public sealed class LibcurlScenarioDifferentialTests
     {
         if (Environment.GetEnvironmentVariable(ReferenceLibraryVariable) is not { Length: > 0 } referencePath)
         {
-            Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.23.0 library.");
+            Assert.Fail($"The reference libcurl 8.24.0 library is missing: {ReferenceLibraryVariable} is not set, so Curl cannot be compared with real libcurl. Set it to the reference library file.");
             return;
         }
 

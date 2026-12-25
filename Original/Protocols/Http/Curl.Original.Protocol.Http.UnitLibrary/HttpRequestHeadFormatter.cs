@@ -44,7 +44,7 @@ internal static class HttpRequestHeadFormatter
     /// <summary>
     /// The <c>User-Agent</c> curl 8.21.0 sends when <c>-A</c> is not given.
     /// </summary>
-    internal const string DefaultUserAgent = "curl/8.23.0";
+    internal const string DefaultUserAgent = "curl/8.24.0";
 
     /// <summary>
     /// The <c>Accept-Encoding</c> value <c>--compressed</c> sends: curl 8.21.0's, the same
@@ -141,9 +141,9 @@ internal static class HttpRequestHeadFormatter
         framing = FramingOf(framing, options, customHeaders, noBody);
         StringBuilder head = new();
         AppendRequestLine(head, framing.Method, url, forwardProxy ? credentials ?? NoCredentials : null, options, rereadsUrl);
-        string? hostLine = FormatHostLine(url, options.FollowedToAnotherHost ? [] : customHeaders);
+        string? hostLine = FormatHostLine(url, options.FollowedToAnotherOrigin ? [] : customHeaders);
         AppendHostLine(head, hostLine);
-        AppendUnlessOverridden(head, proxyHeaders, "Proxy-Authorization", proxyAuthorization);
+        AppendProxyAuthorization(head, proxyHeaders, proxyAuthorization);
         AppendAuthorization(head, customHeaders, authorization, options);
         AppendUnlessOverridden(head, customHeaders, "Range", range);
         AppendUnlessOverridden(head, customHeaders, "Content-Range", framing.ContentRange);
@@ -351,11 +351,11 @@ internal static class HttpRequestHeadFormatter
     /// <summary>
     /// Gives the value of the first <c>-H</c> value naming <c>Host</c>, its name matched in any
     /// case, or <see langword="null" /> when none names it, the one that does sends no value, or
-    /// the request is a follow to another host (<see cref="HttpRequestOptions.FollowedToAnotherHost" />).
+    /// the request is a follow to another origin (<see cref="HttpRequestOptions.FollowedToAnotherOrigin" />).
     /// </summary>
     internal static string? CustomHostOf(HttpRequestOptions options)
     {
-        foreach (HttpCustomHeader header in options.FollowedToAnotherHost ? [] : CustomHeadersOf(options.Headers, options))
+        foreach (HttpCustomHeader header in options.FollowedToAnotherOrigin ? [] : CustomHeadersOf(options.Headers, options))
         {
             if (header.Names(HostName))
             {
@@ -423,8 +423,8 @@ internal static class HttpRequestHeadFormatter
     }
 
     /// <summary>
-    /// Appends the authenticator's <c>Authorization</c> value as curl 8.21.0 does: a Digest, NTLM
-    /// or Negotiate value always, before any <c>-H</c> one, and any other (Basic, Bearer,
+    /// Appends the authenticator's <c>Authorization</c> value as curl 8.21.0 does: a Digest or
+    /// NTLM value always, before any <c>-H</c> one, and any other (Basic, Bearer, Negotiate,
     /// <c>--aws-sigv4</c>) only when no <c>-H</c> value names <c>Authorization</c>, because
     /// libcurl's <c>output_auth_headers</c> checks the custom headers for Basic and Bearer alone
     /// (measured, BL-986 Notes). An <c>--httpsig-*</c> request's value is whole header lines,
@@ -451,10 +451,29 @@ internal static class HttpRequestHeadFormatter
 
     /// <summary>
     /// Tells whether curl sends an <c>Authorization</c> value even when an <c>-H</c> value names
-    /// <c>Authorization</c>: when its scheme is Digest, NTLM or Negotiate.
+    /// <c>Authorization</c>: when its scheme is Digest or NTLM.
     /// </summary>
     private static bool IsSentBesideAuthorizationHeader(string? authorization) =>
-        authorization?.Split(' ', 2)[0] is "Digest" or "NTLM" or "Negotiate";
+        authorization?.Split(' ', 2)[0] is "Digest" or "NTLM";
+
+    /// <summary>
+    /// Appends the authenticator's <c>Proxy-Authorization</c> value as curl 8.24.0 does: a Digest
+    /// value always, before any <c>--proxy-header</c> one, and any other only when no
+    /// <c>--proxy-header</c> value names <c>Proxy-Authorization</c>, because libcurl's
+    /// <c>output_auth_headers</c> checks the proxy headers for Basic and Negotiate alone
+    /// (measured, BL-6799 Notes).
+    /// </summary>
+    private static void AppendProxyAuthorization(StringBuilder head, HttpCustomHeader[] proxyHeaders, string? proxyAuthorization)
+    {
+        if (proxyAuthorization?.StartsWith("Digest ", StringComparison.Ordinal) == true)
+        {
+            AppendAlways(head, "Proxy-Authorization", proxyAuthorization);
+        }
+        else
+        {
+            AppendUnlessOverridden(head, proxyHeaders, "Proxy-Authorization", proxyAuthorization);
+        }
+    }
 
     private static void AppendUnlessOverridden(StringBuilder head, HttpCustomHeader[] customHeaders, string name, string? value)
     {

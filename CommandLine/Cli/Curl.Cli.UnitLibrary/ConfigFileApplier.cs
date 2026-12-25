@@ -12,7 +12,9 @@ namespace Curl.Cli;
 /// <c>--output=x y</c>) is refused as <c>had unsupported trailing garbage</c>; <c>--output=x</c>
 /// alone is accepted; an option not starting with <c>-</c> is a long name (<c>K file</c> is unknown,
 /// <c>-K file</c> nests); a nested file is read at most <see cref="CommandLineRefusal.MaximumConfigFileDepth"/>
-/// deep, counting the command line's; and every refusal is reported through
+/// deep, counting the command line's; a directory or file that curl's Linux and macOS builds open but cannot read
+/// (<see cref="IDataFileReader.OpensButCannotBeRead"/>) is an empty file, as curl 8.24.0 reads it
+/// (BL-6909); and every refusal is reported through
 /// <see cref="CommandLineRefusal.ConfigFileOptionRefused"/> by each file it passes through.
 /// </remarks>
 internal static class ConfigFileApplier
@@ -43,6 +45,11 @@ internal static class ConfigFileApplier
         else if (dataFileReader.TryReadFile(path, out contents))
         {
             shownName = path;
+        }
+        else if (dataFileReader.OpensButCannotBeRead(path))
+        {
+            shownName = path;
+            contents = [];
         }
         else
         {

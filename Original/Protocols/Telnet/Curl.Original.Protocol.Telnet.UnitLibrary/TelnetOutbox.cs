@@ -27,6 +27,12 @@ internal sealed class TelnetOutbox(ITransferEvents events, bool runsOnWindows)
     private int readsWithDataWritten;
 
     /// <summary>
+    /// Gets the bytes of option-negotiation replies the connection took, which curl counts in
+    /// <c>%{size_request}</c> with the upload (STD-506).
+    /// </summary>
+    public long ReplyBytesSent { get; private set; }
+
+    /// <summary>
     /// Tells whether a connection read that fails now is a receive failure. On Linux and
     /// macOS every failed read is one (BL-5918, ADR-1382). On Windows a read is one when it
     /// struck the option negotiation, as the session lost what the server sent: a reply
@@ -113,6 +119,10 @@ internal sealed class TelnetOutbox(ITransferEvents events, bool runsOnWindows)
             {
                 writeFailed = true;
                 events.ReportInfo(step.DescribeFailure!(failure));
+            }
+            else
+            {
+                ReplyBytesSent += reply.Length;
             }
         }
     }

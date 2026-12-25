@@ -46,7 +46,8 @@ internal static class SaslDigestMd5
     /// <returns>
     /// The response; <see langword="null" /> when the challenge has no <c>nonce</c>, no
     /// <c>qop</c> offering <c>auth</c>, or an <c>algorithm</c> other than <c>md5-sess</c>
-    /// exactly, which curl cancels and fails with exit 67.
+    /// exactly, which curl cancels with <c>*</c>, going on to the next mechanism
+    /// (<see cref="SaslAuthenticator" />, BL-6892).
     /// </returns>
     /// <remarks>
     /// The challenge is read as <c>key=value</c> directives separated by a comma, blanks
@@ -56,7 +57,9 @@ internal static class SaslDigestMd5
     /// that does not fit curl's buffer counts as absent: <c>nonce</c> over 63 characters,
     /// <c>realm</c> over 127, <c>algorithm</c> and <c>qop</c> over 63. A missing
     /// <c>realm</c> is sent empty. The user name, realm, nonce and digest URI are hashed as they are and sent
-    /// with each double quote and backslash escaped (upstream cases 907 and 2967).
+    /// with each double quote and backslash escaped and each control character written as
+    /// <c>%</c> and two hexadecimal digits, as curl 8.24.0's <c>auth_digest_string_quoted</c>
+    /// does (upstream cases 907 and 2967; <see cref="DigestQuoting.Quote" />).
     /// </remarks>
     internal static byte[]? AnswerAsCurl(byte[] challenge, Encoding credentialEncoding, string user, string password, string digestUri, string clientNonce)
     {
@@ -74,8 +77,8 @@ internal static class SaslDigestMd5
         return Concatenate(
             credentialEncoding,
             "username=\"",
-            Quoted(user),
-            $"\",realm=\"{Quoted(realm)}\",nonce=\"{Quoted(nonce)}\",cnonce=\"{clientNonce}\",nc=\"{NonceCount}\",digest-uri=\"{Quoted(digestUri)}\",response={response},qop=auth");
+            DigestQuoting.Quote(user),
+            $"\",realm=\"{DigestQuoting.Quote(realm)}\",nonce=\"{DigestQuoting.Quote(nonce)}\",cnonce=\"{clientNonce}\",nc=\"{NonceCount}\",digest-uri=\"{DigestQuoting.Quote(digestUri)}\",response={response},qop=auth");
     }
 
     /// <summary>
@@ -94,15 +97,55 @@ internal static class SaslDigestMd5
     /// <param name="digestUri">The <c>service/host</c> principal name.</param>
     /// <param name="clientNonce">The client nonce.</param>
     /// <returns>
-    /// The response, which ends <c>,charset=utf-8</c> when the challenge gives that charset;
+    /// The response, with a double quote and a backslash in the user name and realm escaped by a backslash and hashed as given (BL-6814), which ends <c>,charset=utf-8</c> when the challenge gives that charset;
     /// <see langword="null" /> when the challenge is not a list of <c>key=value</c>
     /// directives, repeats <c>nonce</c>, <c>algorithm</c> or <c>charset</c>, has no
-    /// <c>nonce</c> or an empty one, an <c>algorithm</c> other than <c>md5-sess</c> in any
+    /// <c>nonce</c> or an empty one, a DEL (0x7f) in the user name or domain, an <c>algorithm</c> other than <c>md5-sess</c> in any
     /// case, or a <c>qop</c> without <c>auth</c>. SSPI fails those with exit 94, not 67,
     /// which <see cref="SaslAuthenticator" /> throws as a
     /// <see cref="Curl.Protocol.Abstractions.SaslAuthenticationFailedException" /> (BL-781).
     /// </returns>
     internal static byte[]? AnswerAsSspi(byte[] challenge, Encoding credentialEncoding, string userWithDomain, string password, string digestUri, string clientNonce)
+        => userWithDomain.Contains('\u007f') ? null : AnswerAsSspiWithoutDelete(challenge, credentialEncoding, userWithDomain, password, digestUri, clientNonce);
+
+    private const string IllegalMessageStatus = "SEC_E_ILLEGAL_MESSAGE (0x80090326) - This error usually occurs when a fatal SSL/TLS alert is received (e.g. handshake failed). More detail may be available in the Windows System event log.";
+
+    private const string InvalidTokenStatus = "SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
+
+    private const string QopNotSupportedStatus = "SEC_E_QOP_NOT_SUPPORTED (0x8009030a) - The per-message Quality of Protection is not supported by the security package";
+
+    /// <summary>
+    /// Gets the SSPI status, as curl words it, of a challenge or user name <see cref="AnswerAsSspi" /> refuses,
+    /// measured with curl 8.24.0 (STD-589): <c>SEC_E_ILLEGAL_MESSAGE</c> for a challenge that is not a list of
+    /// directives, or ends in <c>=</c>; <c>SEC_E_QOP_NOT_SUPPORTED</c> for one whose <c>algorithm</c> or
+    /// <c>qop</c> it cannot use, whatever its nonce; <c>SEC_E_INVALID_TOKEN</c> otherwise, a challenge that
+    /// starts with a comma and a DEL in the user name included.
+    /// </summary>
+    /// <param name="challenge">The decoded challenge.</param>
+    /// <param name="userWithDomain">The user name as given to curl.</param>
+    /// <returns>The status's name, code and message.</returns>
+    internal static string SspiRefusalStatusOf(byte[] challenge, string userWithDomain)
+    {
+        string text = ChallengeText(challenge);
+        if (userWithDomain.Contains('\u007f') || text.TrimStart(' ', '\t').StartsWith(','))
+        {
+            return InvalidTokenStatus;
+        }
+
+        return SspiDirectives(text) is { } directives && !text.EndsWith('=')
+            ? SspiStatusOfReadableChallenge(directives)
+            : IllegalMessageStatus;
+    }
+
+    private static string SspiStatusOfReadableChallenge(ILookup<string, string> directives) =>
+        IsMd5Session(directives["algorithm"].FirstOrDefault()) && SspiOffersAuth(directives["qop"].LastOrDefault())
+            ? InvalidTokenStatus
+            : QopNotSupportedStatus;
+
+    private static bool IsMd5Session(string? algorithm) => string.Equals(algorithm, "md5-sess", StringComparison.OrdinalIgnoreCase);
+
+    // Windows SSPI answers a DEL (0x7f) anywhere in the user name or domain with a failure.
+    private static byte[]? AnswerAsSspiWithoutDelete(byte[] challenge, Encoding credentialEncoding, string userWithDomain, string password, string digestUri, string clientNonce)
     {
         if (ReadAsSspi(ChallengeText(challenge)) is not var (nonce, isUtf8))
         {
@@ -115,8 +158,8 @@ internal static class SaslDigestMd5
         return Concatenate(
             encoding,
             "username=\"",
-            user,
-            $"\",realm=\"{domain}\",nonce=\"{nonce}\",digest-uri=\"{digestUri}\",cnonce=\"{clientNonce}\",nc={NonceCount},response={response},qop=auth"
+            DigestQuoting.QuoteAsSspi(user),
+            $"\",realm=\"{DigestQuoting.QuoteAsSspi(domain)}\",nonce=\"{nonce}\",digest-uri=\"{digestUri}\",cnonce=\"{clientNonce}\",nc={NonceCount},response={response},qop=auth"
                 + (isUtf8 ? ",charset=utf-8" : string.Empty));
     }
 
@@ -130,7 +173,7 @@ internal static class SaslDigestMd5
         }
 
         string nonce = directives["nonce"].SingleOrDefault(string.Empty);
-        bool isMd5Session = string.Equals(directives["algorithm"].SingleOrDefault(), "md5-sess", StringComparison.OrdinalIgnoreCase);
+        bool isMd5Session = IsMd5Session(directives["algorithm"].SingleOrDefault());
         bool isUtf8 = string.Equals(directives["charset"].SingleOrDefault(), "utf-8", StringComparison.OrdinalIgnoreCase);
         return nonce.Length > 0 && isMd5Session && SspiOffersAuth(directives["qop"].LastOrDefault()) ? (nonce, isUtf8) : null;
     }
@@ -185,10 +228,6 @@ internal static class SaslDigestMd5
         directive.Groups["quoted"] is { Success: true } quoted
             ? QuotedPair.Replace(quoted.Value, "$1")
             : directive.Groups["plain"].Value;
-
-    // A value as curl's own build writes it between quotes: each double quote and backslash
-    // escaped with a backslash.
-    private static string Quoted(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     // Whether the comma-separated qop list holds "auth", in any case.
     private static bool OffersAuth(string? qopOptions) =>

@@ -7,15 +7,12 @@ namespace Curl.Original.Protocol.Ftp;
 
 /// <summary>
 /// Pins how an <c>ftp://</c> transfer ends when <c>--connect-timeout</c> or <c>-m</c> runs out
-/// (BL-512), on a <see cref="SteppingTimeProvider" /> so no second is real. Measured on
-/// 2026-09-28 with curl 8.21.0 (mingw, Schannel) through <c>Record-CurlExchange.ps1 -Ftp</c>
-/// (BL-512 Notes): <c>--connect-timeout 1</c> against a server that sent no greeting, or no
-/// reply to <c>USER</c>, ended with exit 28 and <c>Operation timed out after 1011 milliseconds
-/// with 0 bytes received</c>, since curl holds every state before <c>DO</c> to the connect
-/// timeout; a stall after <c>PWD</c> is not held to it. <c>-m</c> belongs to the runner
-/// (ADR-0117), so the handler reports the transfer started once the control connection is up,
-/// which gives the runner's message its <c>Operation timed out</c> wording, and lets the
-/// transfer's cancellation out.
+/// (BL-512), on a <see cref="SteppingTimeProvider" /> so no second is real. Measured on 2026-12-23 with curl 8.24.0
+/// through <c>Record-CurlExchange.ps1 -Ftp</c> (BL-7052): <c>--connect-timeout 1</c> against a server that sent no
+/// greeting, or no reply to <c>USER</c>, ended with exit 28 and <c>server response timeout</c>; a stall after
+/// <c>PWD</c> is not held to it. <c>-m</c> belongs to the runner (ADR-0117), so the handler reports the transfer
+/// started once it has logged in, which gives the runner's message its <c>Connection timed out</c> wording before
+/// that, and lets the transfer's cancellation out.
 /// </summary>
 [TestClass]
 public sealed class FtpProtocolHandlerTimeLimitTests
@@ -33,10 +30,10 @@ public sealed class FtpProtocolHandlerTimeLimitTests
     private readonly SteppingTimeProvider clock = new();
 
     [TestMethod]
-    public async Task ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28AndCurlsOperationMessage()
+    public async Task ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28ServerResponseTimeout()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("test", "ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28AndCurlsOperationMessage");
+        diagnostics.Arrange("test", "ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28ServerResponseTimeout");
 
         // curl -m 1 / --connect-timeout 1 ftp://127.0.0.1:47903/f.txt, GREETING=STALL.
         var control = new StallingConnection();
@@ -48,7 +45,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.OperationTimedOut, "Operation timed out after 1000 milliseconds with 0 bytes received"),
+            TransferResult.Failure(CurlExitCode.OperationTimedOut, "server response timeout"),
             (await run) with { Report = null });
         Assert.AreEqual(string.Empty, Encoding.Latin1.GetString(control.Sent));
     }
@@ -70,7 +67,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.OperationTimedOut, "Operation timed out after 1000 milliseconds with 0 bytes received"),
+            TransferResult.Failure(CurlExitCode.OperationTimedOut, "server response timeout"),
             result with { Report = null });
         Assert.AreEqual(220, result.Report!.ResponseCode);
         Assert.AreEqual("USER anonymous\r\n", Encoding.Latin1.GetString(control.Sent));
@@ -111,7 +108,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         Assert.IsFalse(run.IsCompleted);
         clock.Advance(OneSecond);
 
-        Assert.AreEqual("Operation timed out after 300000 milliseconds with 0 bytes received", (await run).ErrorMessage);
+        Assert.AreEqual("server response timeout", (await run).ErrorMessage);
     }
 
     [TestMethod]
@@ -128,7 +125,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual("Operation timed out after 300000 milliseconds with 0 bytes received", (await run).ErrorMessage);
+        Assert.AreEqual("server response timeout", (await run).ErrorMessage);
     }
 
     [TestMethod]
@@ -148,7 +145,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         Assert.IsFalse(run.IsCompleted);
         clock.Advance(TimeSpan.FromMilliseconds(600));
 
-        Assert.AreEqual("Operation timed out after 1000 milliseconds with 0 bytes received", (await run).ErrorMessage);
+        Assert.AreEqual("server response timeout", (await run).ErrorMessage);
     }
 
     [TestMethod]
@@ -167,7 +164,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual("Operation timed out after 2000 milliseconds with 0 bytes received", (await run).ErrorMessage);
+        Assert.AreEqual("server response timeout", (await run).ErrorMessage);
     }
 
     [TestMethod]
@@ -213,12 +210,12 @@ public sealed class FtpProtocolHandlerTimeLimitTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ControlConnected_ReportsTheTransferStartedBeforeTheGreeting()
+    public async Task ExecuteAsync_ControlConnected_DoesNotReportTheTransferStartedBeforeTheLogin()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("test", "ExecuteAsync_ControlConnected_ReportsTheTransferStartedBeforeTheGreeting");
+        diagnostics.Arrange("test", "ExecuteAsync_ControlConnected_DoesNotReportTheTransferStartedBeforeTheLogin");
 
-        // curl draws its progress meter, and -m's message says "Operation", from the TCP connect on.
+        // curl 8.24.0 draws no progress meter, and -m's message says "Connection", until it has logged in (BL-7052).
         var progress = new RecordingProgress();
         var control = new StallingConnection();
         Task<TransferResult> run = StartAsync(new QueuedConnector(ConnectResult.Connected(control)), OneSecond, progress, CancellationToken.None);
@@ -226,7 +223,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.IsTrue(progress.Started);
+        Assert.IsFalse(progress.Started);
         clock.Advance(OneSecond);
         await run;
     }
@@ -333,12 +330,13 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         Assert.IsTrue(waitingForTheReply);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FtpAcceptTimeout, "Accept timeout occurred while waiting server connect"), result with { Report = null });
         Assert.AreEqual(ActiveUploadSent, Encoding.Latin1.GetString(control.Sent));
-        CollectionAssert.IsSubsetOf(new[] { "FTP response timeout", "control connection looks dead" }, events.Info);
-        Assert.AreEqual("control connection looks dead", events.Info[^1]);
+        CollectionAssert.AreEqual(
+            new[] { "FTP response timeout", "control connection looks dead", "shutting down connection #0" },
+            events.Info.TakeLast(3).ToArray());
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ActiveStorAnsweredAfterTheAcceptTimeout_EndsWithExit12AfterQuit()
+    public async Task ExecuteAsync_ActiveStorAnsweredAfterTheAcceptTimeout_EndsWithExit12()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("test", "ExecuteAsync_ActiveStorAnsweredAfterTheAcceptTimeout_EndsWithExit12AfterQuit");
@@ -358,7 +356,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         diagnostics.Act("result", result with { Report = null });
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FtpAcceptTimeout, "Accept timeout occurred while waiting server connect"), result with { Report = null });
-        Assert.AreEqual(ActiveUploadSent + "QUIT\r\n", Encoding.Latin1.GetString(control.Sent));
+        Assert.AreEqual(ActiveUploadSent, Encoding.Latin1.GetString(control.Sent));
         CollectionAssert.DoesNotContain(events.Info, "control connection looks dead");
     }
 

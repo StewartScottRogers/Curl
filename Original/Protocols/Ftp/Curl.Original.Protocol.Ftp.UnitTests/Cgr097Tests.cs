@@ -1,4 +1,5 @@
 using Curl.Original.Protocol.Ftp.Fakes;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Ftp;
 
@@ -35,6 +36,8 @@ public sealed class Cgr097Tests
         FtpRun run = await FtpRun.ExecuteAsync(Url, Passive + sizeReply + "\r\n" + Opened, File, adjust: context => MutableContext.Build(context, mutable => mutable.Events = events));
 
         CollectionAssert.Contains(events.Info.ToList(), $"Getting file with size: {expected}");
-        Assert.AreEqual(expected < 0 ? File : File[..(int)expected], run.OutputText);
+        // curl 8.24.0 writes the whole file and fails with 18 when the size was another one (BL-7016).
+        Assert.AreEqual(expected < 0 || expected == File.Length ? CurlExitCode.Ok : CurlExitCode.PartialFile, run.Result.ExitCode);
+        Assert.AreEqual(File, run.OutputText);
     }
 }

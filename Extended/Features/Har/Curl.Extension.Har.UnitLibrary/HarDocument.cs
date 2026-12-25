@@ -18,6 +18,8 @@ internal static class HarDocument
 
     private static readonly HashSet<string> UrlHeaderNames = new(["Location", "Content-Location", "Referer"], StringComparer.OrdinalIgnoreCase);
 
+    private static readonly HashSet<string> CookieHeaderNames = new(["Cookie", "Set-Cookie", "Set-Cookie2"], StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Writes the archive of <paramref name="exchanges" />, in the order given, as indented UTF-8 JSON.</summary>
     /// <param name="exchanges">The transfers, one entry each.</param>
     /// <returns>The archive's bytes.</returns>
@@ -80,13 +82,23 @@ internal static class HarDocument
         {
             json.WriteStartObject("postData");
             json.WriteString("mimeType", body.ContentType);
-            json.WriteString("text", Encoding.UTF8.GetString(body.Content.Span));
+            json.WriteString("text", PostTextOf(exchange.RequestHeaders, body));
             json.WriteEndObject();
         }
 
         json.WriteNumber("headersSize", -1);
         json.WriteNumber("bodySize", exchange.PostData?.Content.Length ?? 0);
         json.WriteEndObject();
+    }
+
+    /// <summary>The <c>-d</c> body as text, its credential fields redacted when it is sent as a form (ADR-1747).</summary>
+    private static string PostTextOf(IReadOnlyList<KeyValuePair<string, string>> requestHeaders, BytesBody body)
+    {
+        var text = Encoding.UTF8.GetString(body.Content.Span);
+        var contentType = FieldValueOf(requestHeaders, "Content-Type") ?? body.ContentType;
+        return contentType.StartsWith("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase)
+            ? CredentialQueryRedactor.RedactedInForm(text)
+            : text;
     }
 
     private static void WriteResponse(Utf8JsonWriter json, HarExchange exchange, TransferReport? report)
@@ -179,13 +191,20 @@ internal static class HarDocument
 
     private static string Decode(string text) => Uri.UnescapeDataString(text.Replace('+', ' '));
 
-    /// <summary>Puts <see cref="HarTransferHook.RedactedUserInfo" /> in place of the user information in a <c>Location</c>, <c>Content-Location</c> or <c>Referer</c> field, which hold URLs; any other field is returned unchanged.</summary>
+    /// <summary>
+    /// Redacts each field: user information and credential parameters in the URLs of its value, and the whole value of a
+    /// cookie field or one whose name is a credential's, such as <c>Authorization</c> or <c>X-Api-Key</c> (ADR-1747).
+    /// </summary>
     private static KeyValuePair<string, string>[] RedactedHeaders(IEnumerable<KeyValuePair<string, string>> headers) =>
         [.. headers.Select(RedactedHeader)];
 
     private static KeyValuePair<string, string> RedactedHeader(KeyValuePair<string, string> header) =>
         UrlHeaderNames.Contains(header.Key) ? new(header.Key, HarTransferHook.Redacted(header.Value))
-        : new(header.Key, RedactedInEachUrl(header.Value));
+        : IsSecretField(header.Key) ? new(header.Key, CredentialQueryRedactor.RedactedValue)
+        : new(header.Key, CredentialQueryRedactor.RedactedInText(RedactedInEachUrl(header.Value)));
+
+    private static bool IsSecretField(string name) =>
+        CookieHeaderNames.Contains(name) || CredentialQueryRedactor.IsCredentialName(name);
 
     /// <summary>Puts <see cref="HarTransferHook.RedactedUserInfo" /> in place of the user information of every absolute URL in <paramref name="value" />, a <c>Link</c> or <c>Refresh</c> value.</summary>
     private static string RedactedInEachUrl(string value)

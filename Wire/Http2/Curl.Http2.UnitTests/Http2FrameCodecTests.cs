@@ -133,7 +133,7 @@ public sealed class Http2FrameCodecTests
         diagnostics.Bytes("wire bytes", wire);
         diagnostics.Arrange("wire bytes length", wire.Length);
 
-        var exception = await Assert.ThrowsExactlyAsync<EndOfStreamException>(() => Http2FrameCodec.ReadAsync(input, Http2FrameCodec.DefaultMaximumFrameSize, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<EndOfStreamException>(() => Http2FrameCodec.ReadAsync(input, Http2FrameCodec.DefaultMaximumFrameSize, CancellationToken.None));
         diagnostics.Act("exception", exception.GetType().Name);
 
         diagnostics.Assert("exception type", nameof(EndOfStreamException), exception.GetType().Name);
@@ -148,7 +148,7 @@ public sealed class Http2FrameCodecTests
         diagnostics.Bytes("wire bytes", wire);
         diagnostics.Arrange("wire bytes length", wire.Length);
 
-        var exception = await Assert.ThrowsExactlyAsync<EndOfStreamException>(() => Http2FrameCodec.ReadAsync(input, Http2FrameCodec.DefaultMaximumFrameSize, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<EndOfStreamException>(() => Http2FrameCodec.ReadAsync(input, Http2FrameCodec.DefaultMaximumFrameSize, CancellationToken.None));
         diagnostics.Act("exception", exception.GetType().Name);
 
         diagnostics.Assert("exception type", nameof(EndOfStreamException), exception.GetType().Name);

@@ -4,6 +4,7 @@
 - Date: 2026-10-30
 - Task: BL-4355
 - Decided by Claude under Stewart's delegation
+- Amended by [ADR-1862](ADR-1862-wireguard-connections-to-one-peer-share-one-tunnel.md) (2026-12-24, BL-7254): each channel is a port of the tunnel every connection to that peer shares, and `WireGuardTunnelLifetime` is gone.
 
 ## Context
 

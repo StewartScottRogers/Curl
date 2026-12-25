@@ -150,7 +150,7 @@ internal sealed partial class ManagedEasyTransfer
     private static bool IsRtsp(CurlUrl url) => url.Scheme.Equals("rtsp", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The upload source of a <see cref="Api.Options.Behaviour.EasyTransferOptions.Upload" /> transfer: the read callback, or
+    /// The upload source of a <see cref="Api.Options.Behaviour.EasyTransferOptions.Upload" /> transfer, or of a <c>telnet</c> one with a read callback even without <c>CURLOPT_UPLOAD</c> (curl 8.24.0's <c>telnet_do</c> reads it whenever one is set, upstream test1695): the read callback, or
     /// nothing to read when none is set, as the engine has no standard input of its own; the host hands
     /// standard input or a <c>-T</c> file over as a read callback (ADR-0542). With a seek callback too, the
     /// upload is a <see cref="SeekingCallbackReadStream" />, which a resend rewinds through it (BL-2417).
@@ -160,8 +160,8 @@ internal sealed partial class ManagedEasyTransfer
     /// <param name="pauseGate">The pause state a read callback's pause waits on, or <see langword="null" /> when the transfer cannot pause.</param>
     /// <returns>The upload stream, or <see langword="null" /> when the transfer uploads nothing.</returns>
     private Stream? UploadOf(EasyOptions options, CurlUrl url, EasyPauseGate? pauseGate) =>
-        options.Transfer.Upload
-            ? options.Callbacks.Read is { } read ? CallbackUploadOf(read, options.Callbacks, pauseGate, WebSocketConnection.UploadFrames, DeclaredUploadLengthOf(options, url)) : Stream.Null
+        options.Transfer.Upload || (IsScheme(url, "telnet") && options.Callbacks.Read is not null)
+            ? options.Callbacks.Read is { } read ? CallbackUploadOf(read, options.Callbacks, pauseGate, WebSocketConnection.UploadFrames, DeclaredUploadLengthOf(options, url), IsScheme(url, "telnet")) : Stream.Null
             : null;
 
     /// <summary>
@@ -182,14 +182,14 @@ internal sealed partial class ManagedEasyTransfer
     /// <returns><see langword="true" /> when it is.</returns>
     private static bool IsScheme(CurlUrl url, string scheme) => string.Equals(url.Scheme, scheme, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether a read-callback upload to <paramref name="url" /> is held to its declared length: <c>http</c>, <c>https</c>, <c>smb</c>, <c>smbs</c>, <c>imap</c>, <c>imaps</c> and <c>scp</c> ones (SCP sends the size in its file header, so it needs it up front).</summary>
+    /// <summary>Whether a read-callback upload to <paramref name="url" /> is held to its declared length: <c>http</c>, <c>https</c>, <c>smb</c>, <c>smbs</c>, <c>imap</c>, <c>imaps</c>, <c>smtp</c>, <c>smtps</c> and <c>scp</c> ones (SCP sends the size in its file header, so it needs it up front; SMTP sees through it an upload that dot-stuffing cannot grow, BL-6772).</summary>
     /// <param name="url">The URL.</param>
     /// <returns><see langword="true" /> when it is.</returns>
     private static bool HoldsUploadToDeclaredLength(CurlUrl url) =>
         DeclaredLengthSchemes.Contains(url.Scheme);
 
     /// <summary>The schemes whose read-callback upload is held to <c>CURLOPT_INFILESIZE</c>.</summary>
-    private static readonly HashSet<string> DeclaredLengthSchemes = new(["http", "https", "smb", "smbs", "imap", "imaps", "scp"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> DeclaredLengthSchemes = new(["http", "https", "smb", "smbs", "imap", "imaps", "smtp", "smtps", "scp"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The read callback's upload stream: one the seek callback rewinds when one is set, else one the ioctl callback rewinds (BL-2607), carrying the trailer
@@ -200,13 +200,14 @@ internal sealed partial class ManagedEasyTransfer
     /// <param name="pauseGate">The pause state a read callback's pause waits on, or <see langword="null" />.</param>
     /// <param name="uploadFrames">The frames a WebSocket upload goes out in (<see cref="ManagedEasyWebSocket.UploadFrames" />), or <see langword="null" /> for a POST body.</param>
     /// <param name="declaredLength">The length the upload is held to (<see cref="CallbackReadStream.DeclaredLength" />), or <see langword="null" />.</param>
+    /// <param name="abortFailsTransfer">Whether an abort fails the read as <see cref="CallbackReadStream.AbortFailsTransfer" /> says.</param>
     /// <returns>The upload stream.</returns>
-    private static CallbackReadStream CallbackUploadOf(ReadCallback read, EasyCallbackOptions callbacks, EasyPauseGate? pauseGate, WsUploadFrames? uploadFrames = null, long? declaredLength = null) =>
+    private static CallbackReadStream CallbackUploadOf(ReadCallback read, EasyCallbackOptions callbacks, EasyPauseGate? pauseGate, WsUploadFrames? uploadFrames = null, long? declaredLength = null, bool abortFailsTransfer = false) =>
         (callbacks.Seek, callbacks.Ioctl) switch
         {
-            ({ } seek, _) => new SeekingCallbackReadStream(read, seek, pauseGate) { Trailer = callbacks.Trailer, UploadFrames = uploadFrames, DeclaredLength = declaredLength },
-            (null, { } ioctl) => new IoctlRewoundCallbackReadStream(read, ioctl, pauseGate) { Trailer = callbacks.Trailer, UploadFrames = uploadFrames, DeclaredLength = declaredLength },
-            _ => new CallbackReadStream(read, pauseGate) { Trailer = callbacks.Trailer, UploadFrames = uploadFrames, DeclaredLength = declaredLength },
+            ({ } seek, _) => new SeekingCallbackReadStream(read, seek, pauseGate) { Trailer = callbacks.Trailer, UploadFrames = uploadFrames, DeclaredLength = declaredLength, AbortFailsTransfer = abortFailsTransfer },
+            (null, { } ioctl) => new IoctlRewoundCallbackReadStream(read, ioctl, pauseGate) { Trailer = callbacks.Trailer, UploadFrames = uploadFrames, DeclaredLength = declaredLength, AbortFailsTransfer = abortFailsTransfer },
+            _ => new CallbackReadStream(read, pauseGate) { Trailer = callbacks.Trailer, UploadFrames = uploadFrames, DeclaredLength = declaredLength, AbortFailsTransfer = abortFailsTransfer },
         };
 
     /// <summary>

@@ -26,7 +26,7 @@ public sealed class CurlCommandRunnerFormTests
         "POST / HTTP/1.1\r\n"
         + "Host: 127.0.0.1:18233\r\n"
         + "Authorization: Basic dTpw\r\n"
-        + "User-Agent: curl/8.23.0\r\n"
+        + "User-Agent: curl/8.24.0\r\n"
         + "Accept: */*\r\n"
         + "Content-Length: 313\r\n"
         + "Content-Type: multipart/form-data; boundary=" + Boundary + "\r\n"
@@ -263,7 +263,7 @@ public sealed class CurlCommandRunnerFormTests
         Assert.AreEqual(
             "POST / HTTP/1.1\r\n"
             + "Host: 127.0.0.1:18233\r\n"
-            + "User-Agent: curl/8.23.0\r\n"
+            + "User-Agent: curl/8.24.0\r\n"
             + "Accept: */*\r\n"
             + "Content-Length: 187\r\n"
             + "Content-Type: multipart/form-data; boundary=" + Boundary + "\r\n"
@@ -275,6 +275,20 @@ public sealed class CurlCommandRunnerFormTests
             + "aGk=\r\n"
             + "--" + Boundary + "--\r\n",
             Encoding.Latin1.GetString(server.Written));
+    }
+
+    /// <summary>Measured with curl 8.24.0 (STD-590, BL-7058): the transfer is never performed, so it has no scheme, number or connection.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RunAsync_FormUnknownEncoder_WritesOutAsATransferNeverPerformed(bool parallel)
+    {
+        string[] arguments = ["-s", "-o", "out.txt", "-e", "http://r/", "-w", "[%{scheme}][%{conn_id}][%{xfer_id}][%{referer}][%{method}][%{filename_effective}]", "-F", "t=hi;encoder=bogus", Url];
+
+        int exitCode = await RunAsync(parallel ? ["-Z", .. arguments] : arguments);
+
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual("[][-1][-1][][GET][out.txt]", Encoding.UTF8.GetString(standardOutput.ToArray()));
     }
 
     /// <summary>Measured on 2026-09-27 with curl 8.21.0 (mingw, Schannel): <c>curl -sS -F "t=hi;encoder=bogus" http://127.0.0.1:1/</c>.</summary>
@@ -314,7 +328,7 @@ public sealed class CurlCommandRunnerFormTests
             "request",
             "POST / HTTP/1.1\r\n"
             + "Host: 127.0.0.1:18233\r\n"
-            + "User-Agent: curl/8.23.0\r\n"
+            + "User-Agent: curl/8.24.0\r\n"
             + "Accept: */*\r\n"
             + "Content-Length: 173\r\n"
             + "Content-Type: multipart/form-data; boundary=" + boundary + "\r\n"
@@ -330,7 +344,7 @@ public sealed class CurlCommandRunnerFormTests
         Assert.AreEqual(
             "POST / HTTP/1.1\r\n"
             + "Host: 127.0.0.1:18233\r\n"
-            + "User-Agent: curl/8.23.0\r\n"
+            + "User-Agent: curl/8.24.0\r\n"
             + "Accept: */*\r\n"
             + "Content-Length: 173\r\n"
             + "Content-Type: multipart/form-data; boundary=" + boundary + "\r\n"
@@ -345,8 +359,8 @@ public sealed class CurlCommandRunnerFormTests
 
     /// <summary>
     /// curl 8.21.0 sends piped standard input to the first URL of <c>-F "a=&lt;-" URL1 URL2</c>
-    /// and nothing to the second, which it declares with the first body's length and fails
-    /// with exit 26 before sending (BL-311 Context; ADR-0958, which amends ADR-0062).
+    /// and none of it to the second, which it declares with the first body's length, sends up to
+    /// where the input would start and fails with exit 26, as curl 8.24.0 does (BL-7204, ADR-1901).
     /// </summary>
     [TestMethod]
     public async Task RunAsync_FormContentFromStandardInputOnTwoUrls_SendsTheInputOnceThenFailsTheSecond()
@@ -361,14 +375,12 @@ public sealed class CurlCommandRunnerFormTests
 
         string written = Encoding.Latin1.GetString(twoResponses.Written);
         Diagnostics.Assert("exit code", 26, exitCode);
-        Diagnostics.Diff(
-            "request tail",
-            "Content-Length: 159\r\n" + FormBody(SentBoundary(written), "hello\nworld"),
-            written[written.IndexOf("Content-Length", StringComparison.Ordinal)..]);
+        string[] requests = written.Split("POST ", StringSplitOptions.RemoveEmptyEntries);
         Assert.AreEqual(26, exitCode);
-        Assert.AreEqual(
-            "Content-Length: 159\r\n" + FormBody(SentBoundary(written), "hello\nworld"),
-            written[written.IndexOf("Content-Length", StringComparison.Ordinal)..]);
+        Assert.HasCount(2, requests);
+        Assert.EndsWith("Content-Length: 159\r\n" + FormBody(SentBoundary(requests[0]), "hello\nworld"), requests[0]);
+        Assert.Contains("Content-Length: 159\r\n", requests[1]);
+        Assert.EndsWith("Content-Disposition: form-data; name=\"a\"\r\n\r\n", requests[1]);
     }
 
     private static string FormBody(string boundary, string content) =>
@@ -412,7 +424,7 @@ public sealed class CurlCommandRunnerFormTests
     private static string MeasuredRedirectRequest(string path) =>
         $"POST {path} HTTP/1.1\r\n"
         + "Host: 127.0.0.1:18298\r\n"
-        + "User-Agent: curl/8.23.0\r\n"
+        + "User-Agent: curl/8.24.0\r\n"
         + "Accept: */*\r\n"
         + "Content-Length: 297\r\n"
         + "Content-Type: multipart/form-data; boundary=" + RedirectBoundary + "\r\n"

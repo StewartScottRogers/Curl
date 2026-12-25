@@ -37,14 +37,14 @@ public sealed class NatsSubscribeCases
 
     [TestMethod]
     [SpecRequirement("Nats:NATS-UNSUB-1")]
-    public async Task Subscribe_CountTwo_SendsUnsubWithMaxMsgsAndStopsAfterTwo()
+    public async Task Subscribe_CountTwo_SetsNoUnsubLimitAndStopsAfterTwo()
     {
         CurlRunResult result = await NatsRun.RunAsync(
             [ScriptStep.Send("INFO {}\r\n"), ScriptStep.ReceiveUntil("PING\r\n"), ScriptStep.Send("PONG\r\nMSG t 1 1\r\na\r\nMSG t 1 1\r\nb\r\nMSG t 1 1\r\nc\r\n")],
             "nats://localhost/t?count=2");
 
         NatsRun.AssertExit(result, 0, string.Empty, "a\nb\n");
-        Assert.AreEqual(NatsRun.PlainConnect + "SUB t 1\r\nUNSUB 1 2\r\nPING\r\n", NatsRun.ClientText(result));
+        Assert.AreEqual(NatsRun.PlainConnect + "SUB t 1\r\nPING\r\n", NatsRun.ClientText(result));
     }
 
     [TestMethod]

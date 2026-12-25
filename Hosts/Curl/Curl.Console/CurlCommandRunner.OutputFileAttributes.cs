@@ -41,7 +41,8 @@ internal sealed partial class CurlCommandRunner
         DeferredOutputFileStream output,
         CurlUrl url,
         TransferResult completed) =>
-        options.ExtendedAttributes && completed.IsSuccess && output.OpenedForTheTransfer && extendedAttributeWriter is { } writer
+        options.ExtendedAttributes && completed.IsSuccess && output.OpenedForTheTransfer && !DiscardsToWindowsNullDevice(output.Path)
+            && extendedAttributeWriter is { } writer
             ? WriteExtendedAttributesAsync(options, writer, output.Path, url, completed)
             : Task.CompletedTask;
 
@@ -121,6 +122,10 @@ internal sealed partial class CurlCommandRunner
         > WindowsMaximumFileTimeUnixSeconds => (WindowsMaximumFileTimeUnixSeconds, FileTimeCappedToMaximumWarning),
         _ => (unixSeconds, null),
     };
+
+    /// <summary>Whether <paramref name="outputFile" /> is the Windows null device, on which curl stores nothing (STD-561).</summary>
+    private bool DiscardsToWindowsNullDevice(string outputFile) =>
+        runsOnWindows && WindowsNullDevice.IsNamedBy(outputFile, Directory.Exists);
 
     /// <summary>
     /// Stores <c>--xattr</c>'s attributes on <paramref name="outputFile" /> after a successful

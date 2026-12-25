@@ -128,6 +128,23 @@ public sealed class DatagramOpenResultTests
     }
 
     [TestMethod]
+    public void WithErrorMessage_OnFailed_ChangesOnlyTheMessage()
+    {
+        var failed = DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "unresolved")
+            .WithConnectionNumber(4)
+            .WithUnresolvedDestination("b.invalid", 70, isNegativeDnsCacheEntry: true);
+
+        var renamed = failed.WithErrorMessage("unresolved, and why");
+
+        Assert.AreEqual("unresolved, and why", renamed.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.CouldntResolveHost, renamed.ExitCode);
+        Assert.IsNull(renamed.Channel);
+        Assert.AreEqual(4L, renamed.ConnectionNumber);
+        Assert.AreEqual(("b.invalid", 70, true), (renamed.UnresolvedHost, renamed.UnresolvedPort, renamed.IsNegativeDnsCacheEntry));
+        Assert.AreSame(failed.Resolution, renamed.Resolution);
+    }
+
+    [TestMethod]
     public void WithUnresolvedDestination_KeepsTheFailureAndSurvivesNumbering()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

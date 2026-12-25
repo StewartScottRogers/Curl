@@ -42,9 +42,9 @@ public sealed class ICookieStoreTests
 
     private sealed class FixedCookieStore : ICookieStore
     {
-        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) => "j=k";
+        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) => "j=k";
 
-        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events) =>
+        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
             storedFromResponse;
     }
 }

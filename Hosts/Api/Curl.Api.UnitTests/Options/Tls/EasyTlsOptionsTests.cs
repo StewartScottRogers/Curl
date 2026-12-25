@@ -30,6 +30,7 @@ public sealed class EasyTlsOptionsTests
         Assert.IsFalse(Defaults.VerifyStatus);
         Assert.IsFalse(Defaults.GatherCertificateInfo);
         Assert.IsTrue(Defaults.SessionIdCache);
+        Assert.IsFalse(Defaults.ResumesOnlyFtpControlSession);
         Assert.IsFalse(Defaults.FalseStart);
     }
 
@@ -62,6 +63,7 @@ public sealed class EasyTlsOptionsTests
         AssertChangesOnly(Defaults with { EllipticCurves = "X25519" }, o => o with { EllipticCurves = null });
         AssertChangesOnly(Defaults with { SignatureAlgorithms = "ECDSA+SHA256" }, o => o with { SignatureAlgorithms = null });
         AssertChangesOnly(Defaults with { SessionIdCache = false }, o => o with { SessionIdCache = true });
+        AssertChangesOnly(Defaults with { ResumesOnlyFtpControlSession = true }, o => o with { ResumesOnlyFtpControlSession = false });
         AssertChangesOnly(Defaults with { FalseStart = true }, o => o with { FalseStart = false });
         AssertChangesOnly(Defaults with { EncryptedClientHello = "grease" }, o => o with { EncryptedClientHello = null });
         AssertChangesOnly(Defaults with { EncryptedClientHelloPublicName = "public.example" }, o => o with { EncryptedClientHelloPublicName = null });

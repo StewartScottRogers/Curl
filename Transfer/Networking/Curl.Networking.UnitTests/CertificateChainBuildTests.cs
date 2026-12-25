@@ -17,6 +17,9 @@ public sealed class CertificateChainBuildTests
 
     private const string UnspecifiedRefusal = "SSL certificate OpenSSL verify result: unspecified certificate verification error (1)";
 
+    // What Judge words the same refusal as: curl 8.24.0 refuses the chain inside the handshake (STD-471, BL-6880).
+    private const string UnspecifiedRefusalInHandshake = "SSL certificate problem: unspecified certificate verification error";
+
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
@@ -76,7 +79,7 @@ public sealed class CertificateChainBuildTests
             SslPolicyErrors.RemoteCertificateChainErrors, chain, "unspecified.test", [], null, [new byte[] { 1 }]);
 
         Assert.AreEqual(1L, observed.VerifyResult);
-        Assert.AreEqual((CurlExitCode.PeerFailedVerification, UnspecifiedRefusal), failure);
+        Assert.AreEqual((CurlExitCode.PeerFailedVerification, UnspecifiedRefusalInHandshake), failure);
     }
 
     private static ServerCertificateVerification OpenSslVerification() =>

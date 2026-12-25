@@ -21,6 +21,10 @@ namespace Curl.Networking;
 /// Chooses the local address each UDP socket binds and gives its ports (<c>--interface</c>, <c>--local-port</c>,
 /// BL-1025), or <see langword="null" /> to bind any address on an ephemeral port.
 /// </param>
+/// <param name="IsConnectLimitMaxTime">
+/// Whether <paramref name="ConnectTimeout" /> is a <c>-m</c> that runs out before <c>--connect-timeout</c>, which
+/// decides the text of the exit 28 message (BL-6808).
+/// </param>
 internal sealed record QuicDialRequest(
     ConnectTarget Target,
     string DestinationHost,
@@ -30,4 +34,12 @@ internal sealed record QuicDialRequest(
     long NameResolved,
     TimeSpan? ConnectTimeout,
     long ConnectionNumber,
-    LocalBindingAddressChooser? LocalBinding = null);
+    LocalBindingAddressChooser? LocalBinding = null,
+    bool IsConnectLimitMaxTime = false)
+{
+    /// <summary>Gets what this attempt shares with the others racing it; a dial of one channel has its own.</summary>
+    public QuicRaceReport Race { get; init; } = new(1);
+
+    /// <summary>Gets how long after one address is dialled the next is dialled beside it (<c>--happy-eyeballs-timeout-ms</c>).</summary>
+    public TimeSpan HappyEyeballsTimeout { get; init; } = TcpConnector.DefaultHappyEyeballsTimeout;
+}

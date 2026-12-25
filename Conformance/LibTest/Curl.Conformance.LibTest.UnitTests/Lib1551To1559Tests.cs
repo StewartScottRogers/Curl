@@ -30,7 +30,7 @@ public sealed class Lib1551To1559Tests
         Assert.AreEqual(LibTestErrorCodes.Multi, run.Steps.Result);
         await Lib1555.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
         await Lib1556.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
-        await Lib1558.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        await Lib1558.TestAsync(run.Context, run.Steps, library, clock, CancellationToken.None);
         await Lib1559.TestAsync(run.Context, run.Steps, library);
 
         Assert.AreEqual(LibTestErrorCodes.EasyInit, run.Steps.Result);
@@ -382,32 +382,169 @@ public sealed class Lib1551To1559Tests
     }
 
     [TestMethod]
-    public async Task Lib1558_WritesTheBodyAndTheProtocolInHex()
+    public void Lib1558_WithoutATimeProvider_Throws() =>
+        Assert.AreEqual("timeProvider", Assert.ThrowsExactly<ArgumentNullException>(() => new Lib1558(null!)).ParamName);
+
+    [TestMethod]
+    public async Task Lib1558_FetchesEachRangeThenTimesOutThenEndsShortOfItsSize_WritesWhatUpstreamWrites()
     {
+        string file = TempFile("hello\n");
+        var ranges = new List<string?>();
+        int performs = 0;
         var engine = new FakeCurlEngine
         {
-            Info = new TransferInfo { Protocol = 0x400 },
-            Performing = o => { _ = o.Callbacks.Write!("hello\n"u8); return CurlCode.Ok; },
+            Info = new TransferInfo { Protocol = 0x400, ContentLengthDownload = 4 },
+            Performing = o =>
+            {
+                ranges.Add(o.Transfer.Range);
+                switch (++performs)
+                {
+                    case 1:
+                    case 2:
+                        _ = o.Callbacks.Write!("llo\n"u8);
+                        return CurlCode.Ok;
+                    case 3:
+                        Assert.AreEqual(1L, o.Callbacks.Write!("x"u8));
+                        Assert.AreEqual(WriteCallbackResult.Error, o.Callbacks.Write!("x"u8));
+                        Assert.AreEqual(TimeSpan.FromMilliseconds(100), o.Transfer.Timeout);
+                        return CurlCode.OperationTimedOut;
+                    default:
+                        Assert.AreEqual(TimeSpan.Zero, o.Transfer.Timeout);
+                        Assert.AreEqual(6L + Lib1558.AppendedByteCount, new FileInfo(file).Length);
+                        Assert.AreEqual(6L, o.Callbacks.Header!("a: b\r\n"u8));
+                        Assert.AreEqual(0L, new FileInfo(file).Length);
+                        return CurlCode.PartialFile;
+                }
+            },
         };
-        var run = new PortRun(engine, 1558, "file:///dir/data1558");
+        var run = new PortRun(engine, 1558, "file:///dir/data1558", file);
 
-        LibTestResult result = await new Lib1558().RunAsync(run.Context, CancellationToken.None);
+        try
+        {
+            LibTestResult result = await new Lib1558(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
 
-        Assert.AreEqual(0, result.ExitCode);
-        Assert.AreEqual("lib1558", new Lib1558().ProgramName);
-        Assert.AreEqual("hello\nProtocol: 400\n", run.OutputText);
+            Assert.AreEqual(0, result.ExitCode);
+            Assert.AreEqual("lib1558", new Lib1558(TimeProvider.System).ProgramName);
+            Assert.AreEqual("llo\nRange 2-99: 4\nllo\nRange 6-99: 4\nProtocol: 400\n", run.OutputText);
+            Assert.AreEqual(string.Empty, run.Error.ToString());
+            CollectionAssert.AreEqual(new string?[] { "2-99", "6-99", null, null }, ranges);
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
     }
 
     [TestMethod]
-    public async Task Lib1558_OnAFailingPerform_WritesItAndReturnsItsCode()
+    public async Task Lib1558_OnAFailingRangePerform_WritesItAndReturnsItsCode()
     {
         var run = new PortRun(new FakeCurlEngine { PerformResult = CurlCode.ReadError }, 1558, "file:///dir/data1558");
 
-        LibTestResult result = await new Lib1558().RunAsync(run.Context, CancellationToken.None);
+        LibTestResult result = await new Lib1558(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
 
         Assert.AreEqual((int)CurlCode.ReadError, result.ExitCode);
         StringAssert.StartsWith(run.Error.ToString(), "curl_easy_perform() returned 26 (");
         Assert.AreEqual(string.Empty, run.OutputText);
+    }
+
+    [TestMethod]
+    public async Task Lib1558_WhenTheFileCannotBeAppendedTo_ReturnsTheFailureCode()
+    {
+        var run = new PortRun(new FakeCurlEngine(), 1558, "file:///dir/data1558", Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "missing", "data"));
+
+        LibTestResult result = await new Lib1558(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual((int)LibTestErrorCodes.Failure, result.ExitCode);
+        StringAssert.Contains(run.OutputText, "Protocol: 0\n");
+    }
+
+    [TestMethod]
+    public async Task Lib1558_WhenTheTimeoutTransferEndsOtherwise_WritesItsLineAndReturnsTheFailureCode()
+    {
+        string file = TempFile(string.Empty);
+        try
+        {
+            var run = new PortRun(new FakeCurlEngine(), 1558, "file:///dir/data1558", file);
+
+            LibTestResult result = await new Lib1558(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+            Assert.AreEqual((int)LibTestErrorCodes.Failure, result.ExitCode);
+            Assert.AreEqual("file timeout returned 0, expected TIMEDOUT\n", run.Error.ToString());
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
+    }
+
+    [TestMethod]
+    public async Task Lib1558_WhenThePrematureEndTransferEndsOtherwise_WritesItsLineAndReturnsTheFailureCode()
+    {
+        string file = TempFile(string.Empty);
+        int performs = 0;
+        var engine = new FakeCurlEngine { Performing = _ => ++performs == 3 ? CurlCode.OperationTimedOut : CurlCode.Ok };
+        try
+        {
+            var run = new PortRun(engine, 1558, "file:///dir/data1558", file);
+
+            LibTestResult result = await new Lib1558(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+            Assert.AreEqual((int)LibTestErrorCodes.Failure, result.ExitCode);
+            Assert.AreEqual("premature EOF returned 0, expected PARTIAL_FILE\n", run.Error.ToString());
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
+    }
+
+    [TestMethod]
+    public async Task Lib1558_TruncatingHeaderCallbackOnAnUnwritableFile_ReturnsTheWriteError()
+    {
+        string file = TempFile(string.Empty);
+        long headerResult = 0;
+        int performs = 0;
+        var engine = new FakeCurlEngine
+        {
+            Performing = o =>
+            {
+                if (++performs == 3)
+                {
+                    return CurlCode.OperationTimedOut;
+                }
+
+                if (performs == 4)
+                {
+                    System.IO.File.Delete(file);
+                    Directory.CreateDirectory(file);
+                    headerResult = o.Callbacks.Header!("a: b\r\n"u8);
+                    Directory.Delete(file);
+                    return CurlCode.PartialFile;
+                }
+
+                return CurlCode.Ok;
+            },
+        };
+        try
+        {
+            var run = new PortRun(engine, 1558, "file:///dir/data1558", file);
+
+            LibTestResult result = await new Lib1558(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+            Assert.AreEqual(0, result.ExitCode);
+            Assert.AreEqual(WriteCallbackResult.Error, headerResult);
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
+    }
+
+    private static string TempFile(string content)
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        System.IO.File.WriteAllText(path, content);
+        return path;
     }
 
     [TestMethod]

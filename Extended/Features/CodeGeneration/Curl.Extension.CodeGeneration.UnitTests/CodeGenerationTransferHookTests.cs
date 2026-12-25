@@ -63,7 +63,67 @@ public sealed class CodeGenerationTransferHookTests
         Assert.AreEqual("Failed to open " + directory + " to write code", log.Messages.Single());
     }
 
+    [TestMethod]
+    public void CreateOptions_WithoutOwnerOnlyMode_CreatesAWriteOnlyFile_Ext221()
+    {
+        var options = new CodeGenerationTransferHook([], setsOwnerOnlyMode: false).CreateOptions();
+
+        Assert.AreEqual(FileMode.Create, options.Mode);
+        Assert.AreEqual(FileAccess.Write, options.Access);
+        Assert.IsNull(options.UnixCreateMode);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void CreateOptions_OwnerOnlyModeOnWindows_ReachesTheUnixFileMode_Ext221()
+    {
+        var hook = new CodeGenerationTransferHook([], setsOwnerOnlyMode: true);
+
+        Assert.ThrowsExactly<PlatformNotSupportedException>(() => hook.CreateOptions());
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task ExecuteAsync_OffWindows_CreatesBothFiles0600_Ext221()
+    {
+        var csharp = Path.Combine(directory, "out.cs");
+        var powershell = Path.Combine(directory, "out.ps1");
+        var hook = new CodeGenerationTransferHook([new CodeFile(csharp, CSharpProgram.For), new CodeFile(powershell, PowerShellScript.For)]);
+
+        await hook.ExecuteAsync(Context("http://h/"), _ => ValueTask.FromResult(new TransferResult(CurlExitCode.Ok, 0)));
+
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(csharp));
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(powershell));
+    }
+
     private static TransferContext Context(string url) => new() { Url = CurlUrl.Parse(url), Output = Stream.Null };
+
+    [TestMethod]
+    public async Task ExecuteAsync_CodeFilesAlreadyThere_RestrictsEachToItsOwnerBeforeWritingIt_Ext221()
+    {
+        var folder = Directory.CreateTempSubdirectory("curl-codegen-");
+        try
+        {
+            var csharp = Path.Combine(folder.FullName, "a.cs");
+            var powershell = Path.Combine(folder.FullName, "a.ps1");
+            await File.WriteAllTextAsync(csharp, "old");
+            await File.WriteAllTextAsync(powershell, "old");
+            List<(string Name, long Length)> restricted = [];
+            var hook = new CodeGenerationTransferHook(
+                [new CodeFile(csharp, CSharpProgram.For), new CodeFile(powershell, PowerShellScript.For)],
+                setsOwnerOnlyMode: false,
+                stream => restricted.Add((((FileStream)stream).Name, stream.Length)));
+
+            await hook.ExecuteAsync(Context("https://example.test/"), _ => ValueTask.FromResult(TransferResult.Success(0)));
+
+            CollectionAssert.AreEqual(new[] { (csharp, 0L), (powershell, 0L) }, restricted);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
 
     private sealed class RecordingLog : IDiagnosticLog
     {

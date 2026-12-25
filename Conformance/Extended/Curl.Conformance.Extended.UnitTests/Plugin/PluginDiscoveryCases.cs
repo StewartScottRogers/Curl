@@ -129,7 +129,7 @@ public sealed class PluginDiscoveryCases
         directory.Add(ProgramFileName(scheme));
         PluginReferenceHelperStarter starter = new(PathOf(directory.FullName), PluginReferenceHelper.Answering(["get"], "ok", "helper"));
 
-        CurlRunResult result = await RunAsync(starter, null, "-m", "30", url);
+        CurlRunResult result = await RunAsync(starter, null, url);
 
         Assert.AreEqual(0, starter.Starts.Count);
         Assert.AreNotEqual("helper", Text(result.StandardOutput));

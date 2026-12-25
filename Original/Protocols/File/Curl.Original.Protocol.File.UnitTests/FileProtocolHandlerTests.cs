@@ -43,11 +43,12 @@ public sealed class FileProtocolHandlerTests
 
     /// <summary>
     /// The exit 36 message for a suffix range asking for more trailing bytes than the file
-    /// can bear. curl 8.21.0 prints this and not <see cref="ResumeFailedMessage" /> for
+    /// can bear. curl 8.24.0 prints this and not <see cref="ResumeFailedMessage" /> for
     /// that one case, so every exit 36 test below asserts which of the two it got and that
     /// it did not get the other: collapsing them would be invisible otherwise.
     /// </summary>
-    private const string CouldNotResumeDownloadMessage = "Could not resume download";
+    private static string CouldNotResumeDownloadMessage(long suffixLength, long fileLength) =>
+        FileTransferMessages.OffsetBeyondFileSize(suffixLength, fileLength);
 
     /// <summary>
     /// The exit 55 message for an upload destination that opened and then failed to be
@@ -976,12 +977,11 @@ public sealed class FileProtocolHandlerTests
         CollectionAssert.AreEqual(new[] { 20, 22, 46, 2 }, headerOutput.WriteLengths.ToArray());
     }
 
-    // curl 8.21.0 treats a download read that fails after the open as the end of the file:
-    // with the source under another process's byte-range lock it exits 0 with what it had.
-    // Re-measured in BL-976: a 300000-byte file locked at bytes 150000-150999 delivers the
-    // first 102399-byte read and exits 0.
+    // curl 8.24.0 (BL-6768) reports a download read that fails after the open as exit 26,
+    // where curl 8.21.0 treated it as the end of the file: a 300000-byte file locked at bytes
+    // 150000-150999 delivers the first 102399-byte read (BL-976) and then fails.
     [TestMethod]
-    public async Task ExecuteAsync_SourceReadFailsMidBody_EndsTheBodyThereAndSucceeds()
+    public async Task ExecuteAsync_SourceReadFailsMidBody_DeliversWhatItHadAndReportsReadError()
     {
         const int DownloadReadSize = 102399;
         var fileSystem = new FakeFileSystem();
@@ -997,8 +997,8 @@ public sealed class FileProtocolHandlerTests
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Act("bytes transferred", result.BytesTransferred);
         Diagnostics.Assert("bytes transferred", (long)DownloadReadSize, result.BytesTransferred);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.IsNull(result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.ReadError, result.ExitCode);
+        Assert.AreEqual(FileTransferMessages.DownloadSourceReadFailed, result.ErrorMessage);
         Assert.AreEqual((long)DownloadReadSize, result.BytesTransferred);
         CollectionAssert.AreEqual(content[..DownloadReadSize], output.ToArray());
     }
@@ -1502,7 +1502,7 @@ public sealed class FileProtocolHandlerTests
     // cancellation. A download read failure ends the body, so it stays a returned exit 0
     // rather than becoming a thrown exception.
     [TestMethod]
-    public async Task ExecuteAsync_SourceThrowsTaskCanceledWithAnUncancelledToken_EndsTheBodyAndSucceeds()
+    public async Task ExecuteAsync_SourceThrowsTaskCanceledWithAnUncancelledToken_ReportsReadError()
     {
         var fileSystem = new FakeFileSystem();
         byte[] content = Content;
@@ -1526,7 +1526,7 @@ public sealed class FileProtocolHandlerTests
         Diagnostics.Arrange("source read", "throws TaskCanceledException, token untouched");
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Assert("bytes transferred", 0L, result.BytesTransferred);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.ReadError, result.ExitCode);
         Assert.AreEqual(0L, result.BytesTransferred);
     }
 
@@ -2325,7 +2325,7 @@ public sealed class FileProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_IfUnmodifiedSinceEqualToFileTime_TransfersNothing()
+    public async Task ExecuteAsync_IfUnmodifiedSinceEqualToFileTime_TransfersTheBody()
     {
         var output = new ChunkRecordingStream();
         var headers = new ChunkRecordingStream();
@@ -2339,10 +2339,9 @@ public sealed class FileProtocolHandlerTests
         Diagnostics.Arrange("time condition", "if unmodified since, date equal to file time");
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Act("output length", output.ToArray().Length);
-        Diagnostics.Assert("bytes transferred", 0L, result.BytesTransferred);
-        Assert.IsEmpty(output.ToArray());
-        Assert.IsEmpty(headers.WriteLengths);
-        Assert.AreEqual(0L, result.BytesTransferred);
+        Diagnostics.Assert("bytes transferred", (long)output.ToArray().Length, result.BytesTransferred);
+        Assert.IsNotEmpty(output.ToArray());
+        Assert.AreEqual((long)output.ToArray().Length, result.BytesTransferred);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
     }
 
@@ -2652,10 +2651,10 @@ public sealed class FileProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
     }
 
-    // And -r -11 of ten bytes is also the whole file and also exit 0: the cutoff is one
-    // byte more than the length, not the length. Measured, not reasoned about.
+    // curl 8.24.0 (BL-6768) refuses -r -11 of ten bytes too: the cutoff is the length, where
+    // curl 8.21.0 let one byte more through.
     [TestMethod]
-    public async Task ExecuteAsync_SuffixRangeOneBeyondTheLength_WritesTheWholeFile()
+    public async Task ExecuteAsync_SuffixRangeOneBeyondTheLength_ReportsOffsetBeyondFileSize()
     {
         var fileSystem = new FakeFileSystem();
         byte[] content = Content;
@@ -2671,17 +2670,13 @@ public sealed class FileProtocolHandlerTests
 
         var result = await handler.ExecuteAsync(context);
 
-        Diagnostics.Arrange("range", "suffix of 11 of 10 bytes");
-        Diagnostics.Act("exit code", result.ExitCode);
-        Diagnostics.Diff("output", content, output.ToArray());
-        Diagnostics.Assert("bytes transferred", (long)content.Length, result.BytesTransferred);
-        CollectionAssert.AreEqual(content, output.ToArray());
-        Assert.AreEqual((long)content.Length, result.BytesTransferred);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.BadDownloadResume, result.ExitCode);
+        Assert.AreEqual(CouldNotResumeDownloadMessage(11, 10), result.ErrorMessage);
+        Assert.IsEmpty(output.WriteLengths);
     }
 
-    // -r -12 of ten bytes is where it breaks, and it breaks with a different line from
-    // every other exit 36 the handler can report.
+    // -r -12 of ten bytes fails the same way, with a different line from every other exit 36
+    // the handler can report.
     [TestMethod]
     public async Task ExecuteAsync_SuffixRangeTwoBeyondTheLength_ReportsCouldNotResumeDownload()
     {
@@ -2701,9 +2696,9 @@ public sealed class FileProtocolHandlerTests
         Diagnostics.Arrange("range", "suffix of 12 of 10 bytes");
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Act("error message", result.ErrorMessage);
-        Diagnostics.Assert("error message", CouldNotResumeDownloadMessage, result.ErrorMessage);
+        Diagnostics.Assert("error message", CouldNotResumeDownloadMessage(12, 10), result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.BadDownloadResume, result.ExitCode);
-        Assert.AreEqual(CouldNotResumeDownloadMessage, result.ErrorMessage);
+        Assert.AreEqual(CouldNotResumeDownloadMessage(12, 10), result.ErrorMessage);
         Assert.AreNotEqual(ResumeFailedMessage, result.ErrorMessage);
     }
 
@@ -2731,14 +2726,12 @@ public sealed class FileProtocolHandlerTests
         Diagnostics.Assert("error message", ResumeFailedMessage, result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.BadDownloadResume, result.ExitCode);
         Assert.AreEqual(ResumeFailedMessage, result.ErrorMessage);
-        Assert.AreNotEqual(CouldNotResumeDownloadMessage, result.ErrorMessage);
+        Assert.AreNotEqual(CouldNotResumeDownloadMessage(12, 10), result.ErrorMessage);
     }
 
-    // Inference from the length-plus-one rule rather than a measurement: -r -1 of an empty
-    // file was not run against curl 8.21.0. If it is ever measured and disagrees, the rule
-    // is what is wrong, not this test.
+    // curl 8.24.0's file_do compares the suffix with st_size, 0 here, so even -r -1 fails.
     [TestMethod]
-    public async Task ExecuteAsync_SuffixRangeOfOneOnAnEmptyFile_SucceedsWithNoBytes()
+    public async Task ExecuteAsync_SuffixRangeOfOneOnAnEmptyFile_ReportsOffsetBeyondFileSize()
     {
         var fileSystem = new FakeFileSystem();
         fileSystem.AddFile(OsPath, []);
@@ -2753,16 +2746,12 @@ public sealed class FileProtocolHandlerTests
 
         var result = await handler.ExecuteAsync(context);
 
-        Diagnostics.Arrange("range", "suffix of 1 of an empty file");
-        Diagnostics.Act("exit code", result.ExitCode);
-        Diagnostics.Act("write lengths", string.Join(",", output.WriteLengths));
-        Diagnostics.Assert("bytes transferred", 0L, result.BytesTransferred);
+        Assert.AreEqual(CurlExitCode.BadDownloadResume, result.ExitCode);
+        Assert.AreEqual(CouldNotResumeDownloadMessage(1, 0), result.ErrorMessage);
         Assert.IsEmpty(output.WriteLengths);
-        Assert.AreEqual(0L, result.BytesTransferred);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
     }
 
-    // Also inference from the same rule, and not measured.
+    // The same rule with a longer suffix.
     [TestMethod]
     public async Task ExecuteAsync_SuffixRangeOfTwoOnAnEmptyFile_ReportsCouldNotResumeDownload()
     {
@@ -2781,9 +2770,9 @@ public sealed class FileProtocolHandlerTests
         Diagnostics.Arrange("range", "suffix of 2 of an empty file");
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Act("error message", result.ErrorMessage);
-        Diagnostics.Assert("error message", CouldNotResumeDownloadMessage, result.ErrorMessage);
+        Diagnostics.Assert("error message", CouldNotResumeDownloadMessage(2, 0), result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.BadDownloadResume, result.ExitCode);
-        Assert.AreEqual(CouldNotResumeDownloadMessage, result.ErrorMessage);
+        Assert.AreEqual(CouldNotResumeDownloadMessage(2, 0), result.ErrorMessage);
         Assert.AreNotEqual(ResumeFailedMessage, result.ErrorMessage);
     }
 

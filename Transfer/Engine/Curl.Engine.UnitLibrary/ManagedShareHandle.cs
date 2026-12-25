@@ -87,7 +87,7 @@ internal sealed class ManagedShareHandle(TimeProvider timeProvider) : IShareHand
 
     /// <summary>
     /// <c>curl_share_cleanup</c>: refuses with <see cref="CurlShareCode.InUse" /> while a transfer is attached, without
-    /// calling the lock callbacks (upstream test506), else, under the <see cref="CurlLockData.Share" /> lock, starts
+    /// calling the lock callbacks (upstream test506), else, as curl 8.24.0 does, without calling them either, starts
     /// closing the shared connections, the kept <c>--doh-url</c> ones too, and frees the handle, so every later call
     /// answers <see cref="CurlShareCode.Invalid" />.
     /// </summary>
@@ -99,7 +99,7 @@ internal sealed class ManagedShareHandle(TimeProvider timeProvider) : IShareHand
         {
             code = cleanedUp ? CurlShareCode.Invalid
                 : attachedTransfers > 0 ? CurlShareCode.InUse
-                : LockForCleanup();
+                : CurlShareCode.Ok;
             cleanedUp |= code == CurlShareCode.Ok;
         }
 
@@ -231,17 +231,6 @@ internal sealed class ManagedShareHandle(TimeProvider timeProvider) : IShareHand
         {
             _ = Locked(transfer, CurlLockData.Dns, () => true);
         }
-    }
-
-    /// <summary>
-    /// The locks <see cref="Cleanup" /> takes, as curl 8.22.0's <c>curl_share_cleanup</c> does: <see cref="CurlLockData.Share" />,
-    /// then <see cref="CurlLockData.Connect" /> while connections are shared, as the pool is destroyed (upstream test1554).
-    /// </summary>
-    /// <returns><see cref="CurlShareCode.Ok" />.</returns>
-    private CurlShareCode LockForCleanup()
-    {
-        CurlShareCode code = UnderShareLock(null, () => CurlShareCode.Ok);
-        return sharedKinds.Contains(CurlLockData.Connect) ? Locked(null, CurlLockData.Connect, () => code) : code;
     }
 
     /// <summary>
@@ -449,13 +438,13 @@ internal sealed class ManagedShareHandle(TimeProvider timeProvider) : IShareHand
     /// <param name="transfer">The transfer the callbacks are told of.</param>
     private sealed class LockedCookieStore(ICookieStore inner, ManagedShareHandle share, IEasyTransfer transfer) : ICookieStore
     {
-        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetCookieHeader(url, secure, now, events));
+        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetCookieHeader(url, secure, now, events, usedProxy));
 
-        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetStoredCookieHeader(url, secure, now, events));
+        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetStoredCookieHeader(url, secure, now, events, usedProxy));
 
-        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events) =>
-            share.Locked(transfer, CurlLockData.Cookie, () => inner.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events));
+        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            share.Locked(transfer, CurlLockData.Cookie, () => inner.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events, usedProxy));
     }
 }

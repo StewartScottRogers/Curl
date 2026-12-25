@@ -38,11 +38,26 @@ public sealed class OciBearerChallengeParserTests
     }
 
     [TestMethod]
+    [DataRow("Basic realm=\"r\", Bearer realm=\"https://r.example/token\",service=\"reg\"", DisplayName = "Basic first")]
+    [DataRow("Negotiate, Basic realm=\"a, Bearer b\", Bearer realm=\"https://r.example/token\",service=\"reg\"", DisplayName = "Quoted comma before")]
+    [DataRow("Basic YWI6Y2Q=,, Bearer realm=\"https://r.example/token\",service=\"reg\"", DisplayName = "token68 before")]
+    [DataRow("Bearer realm=\"https://r.example/token\",service=\"reg\", Basic realm=\"r\", scope=\"other\"", DisplayName = "Basic after")]
+    [DataRow("Bearer realm=\"https://r.example/token\",service=\"reg\", Negotiate", DisplayName = "Bare scheme after")]
+    public void Parse_BearerAmongOtherChallenges_ReadsOnlyItsParameters(string value)
+    {
+        var challenge = OciBearerChallengeParser.Parse(value);
+
+        Assert.AreEqual(new OciBearerChallenge("https://r.example/token", "reg", null), challenge);
+    }
+
+    [TestMethod]
     [DataRow(null, DisplayName = "No field")]
     [DataRow("", DisplayName = "Empty")]
     [DataRow("Basic realm=\"Registry\"", DisplayName = "Basic scheme")]
     [DataRow("Bearerrealm=\"x\"", DisplayName = "Scheme runs into the parameter")]
     [DataRow("Bearer", DisplayName = "No parameters")]
+    [DataRow("Bearer, Basic realm=\"x\"", DisplayName = "Bearer without parameters before Basic")]
+    [DataRow("Basic realm=\"x, Bearer realm=y", DisplayName = "Unclosed quoted string before")]
     [DataRow("Bearer service=\"reg\"", DisplayName = "No realm")]
     [DataRow("Bearer realm", DisplayName = "Parameter without =")]
     [DataRow("Bearer =x", DisplayName = "Parameter without a name")]

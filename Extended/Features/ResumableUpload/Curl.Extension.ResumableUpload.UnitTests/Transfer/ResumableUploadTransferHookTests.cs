@@ -19,7 +19,7 @@ public sealed class ResumableUploadTransferHookTests
     private static readonly Answer TusOptions = Response(204, "", "Tus-Resumable: 1.0.0", "Tus-Version: 1.0.0,0.2.2", "Tus-Extension: creation,expiration");
     private static readonly Answer TusCreated = Response(201, "", "Location: /files/24e5", "Tus-Resumable: 1.0.0");
     private static readonly Answer TusPatched = Response(204, "", "Tus-Resumable: 1.0.0", "Upload-Offset: 5");
-    private static readonly Answer PlainOptions = Response(200, "", "Allow: GET, PUT");
+    private static readonly Answer IetfOptions = Response(200, "", "Allow: GET, PUT", "Upload-Limit: min-size=0");
     private static readonly Answer IetfCreated = Response(201, "", "Location: /uploads/7");
     private static readonly Answer IetfAppended = Response(200, "done", "Content-Length: 4");
 
@@ -91,11 +91,62 @@ public sealed class ResumableUploadTransferHookTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ExecuteAsync_AppendAnswers409_RetrievesTheOffsetAgainAndAppendsFromIt(bool tus)
+    {
+        // EXT-233: tus 1.0 "PATCH" and the draft's "Upload Append" answer a mismatched offset with 409; the server may
+        // have stored more of a broken append since its offset was retrieved.
+        var next = new ScriptedNext(
+            tus ? TusOptions : IetfOptions, tus ? TusCreated : IetfCreated, Failure(CurlExitCode.RecvError),
+            Response(204, "", "Upload-Offset: 2"), Response(409), Response(204, "", "Upload-Offset: 3"), tus ? TusPatched : IetfAppended);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("HEAD", next.Sent[5].Method);
+        Assert.AreEqual("lo", next.Sent[6].Upload);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_Append409WithNoResumptionLeft_EndsWithHttpReturnedErrorAndSaysTheUploadIsIncomplete()
+    {
+        var next = new ScriptedNext(TusOptions, TusCreated, Response(409, "mismatch"));
+        var context = Context("http://up.example.com/files");
+
+        var result = await new ResumableUploadTransferHook(maxResumptions: 0).ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("The upload is incomplete: the server answered PATCH with 409.", result.ErrorMessage);
+        Assert.AreEqual(409, result.Report!.ResponseCode);
+        Assert.AreEqual("mismatch", Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+    }
+
+    [TestMethod]
+    [DataRow(false, 500, "PATCH")]
+    [DataRow(true, 404, "HEAD")]
+    [DataRow(false, 307, "PATCH")]
+    public async Task ExecuteAsync_AppendOrOffsetRetrievalRefused_NeverExitsZero(bool broken, int status, string method)
+    {
+        // EXT-233, ADR-1685: an upload resource exists and does not hold the whole upload.
+        Answer[] script = broken
+            ? [IetfOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(status)]
+            : [IetfOptions, IetfCreated, Response(status)];
+        var next = new ScriptedNext(script);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual($"The upload is incomplete: the server answered {method} with {status}.", result.ErrorMessage);
+        Assert.HasCount(script.Length, next.Sent);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_IetfServer_CreatesWithUploadCompleteFalseAndWritesTheLastResponse()
     {
         // draft-ietf-httpbis-resumable-upload "Upload Creation" and "Upload Append"; -H lines follow the flow's fields,
         // except one naming a flow field or Content-Length.
-        var next = new ScriptedNext(PlainOptions, IetfCreated, IetfAppended);
+        var next = new ScriptedNext(IetfOptions, IetfCreated, IetfAppended);
         var headerOutput = new MemoryStream();
         var dumpHeaderOutput = new MemoryStream();
         var context = Context(
@@ -125,7 +176,7 @@ public sealed class ResumableUploadTransferHookTests
     {
         // EXT-129: curl's handler sends a request with a body as an empty --digest or --ntlm probe and again after a 2xx,
         // which would create a second upload resource. A request with no body, chunked by -H included, is sent once.
-        var next = new ScriptedNext(tus ? TusOptions : PlainOptions, tus ? TusCreated : IetfCreated, tus ? TusPatched : IetfAppended);
+        var next = new ScriptedNext(tus ? TusOptions : IetfOptions, tus ? TusCreated : IetfCreated, tus ? TusPatched : IetfAppended);
         var http = new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Digest, Headers = ["transfer-encoding: chunked"] };
 
         await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files", http: http), next.SendAsync);
@@ -142,7 +193,7 @@ public sealed class ResumableUploadTransferHookTests
     {
         // ADR-1440: curl's handler may send an append's header fields first with no content for --digest or --ntlm, and a
         // server that asks for no authentication would complete an upload whose probe said Upload-Complete: ?1.
-        var next = new ScriptedNext(PlainOptions, IetfCreated, IetfAppended);
+        var next = new ScriptedNext(IetfOptions, IetfCreated, IetfAppended);
         var http = new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Digest, Headers = ["X-A: 1", "upload-complete: ?1"] };
 
         await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files", http: http), next.SendAsync);
@@ -172,7 +223,7 @@ public sealed class ResumableUploadTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_OptionsWithoutTusCreation_UsesTheIetfDraftWithCurlsMethod()
     {
-        var next = new ScriptedNext(Response(204, "", "Tus-Version: 1.0.0", "Tus-Extension: termination"), IetfCreated, IetfAppended);
+        var next = new ScriptedNext(Response(204, "", "Tus-Version: 1.0.0", "Tus-Extension: termination", "Upload-Limit: min-size=0"), IetfCreated, IetfAppended);
 
         await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files", http: new HttpRequestOptions { CustomMethod = "POST" }), next.SendAsync);
 
@@ -180,10 +231,29 @@ public sealed class ResumableUploadTransferHookTests
     }
 
     [TestMethod]
+    [DataRow(200, "Allow: GET, PUT")]
+    [DataRow(200, "Upload-Limit: not a dictionary!")]
+    [DataRow(405, "Upload-Limit: min-size=0")]
+    public async Task ExecuteAsync_OptionsShowNoResumableUploadSupport_UploadsLikeCurlsHandlerAndSendsNoCreationThatCouldEmptyTheResource(int status, string header)
+    {
+        // EXT-215: the draft's creation has no body, so a plain PUT server would empty the existing resource and store nothing.
+        var next = new ScriptedNext(Response(status, "", header), Response(201, "stored"));
+        var context = Context("http://up.example.com/keep.txt", headerOutput: new MemoryStream());
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
+
+        Assert.HasCount(2, next.Sent);
+        Assert.AreEqual("OPTIONS", next.Sent[0].Method);
+        Assert.AreSame(context, next.Sent[1].Context);
+        Assert.AreEqual("hello", next.Sent[1].Upload);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_LocationOnAnotherOrigin_DropsCredentialsButKeepsOtherFields()
     {
         // Curl drops Authorization, Cookie and Proxy-Authorization on a cross-origin redirect, and so does the upload.
-        var next = new ScriptedNext(PlainOptions, Response(201, "", "Location: https://store.example.net/u/1"), IetfAppended);
+        var next = new ScriptedNext(IetfOptions, Response(201, "", "Location: https://store.example.net/u/1"), IetfAppended);
         var http = new HttpRequestOptions { Headers = ["Authorization: Bearer t", "cookie: a=b", "Proxy-Authorization: Basic x", "X-Trace: 1"], BearerToken = "t", UserAgent = "agent" };
         var credentials = new NetworkCredential("user", "secret");
 
@@ -210,7 +280,7 @@ public sealed class ResumableUploadTransferHookTests
 
         foreach (var upload in new Stream[] { unseekable, partlyRead })
         {
-            var next = new ScriptedNext(PlainOptions, IetfCreated, IetfAppended);
+            var next = new ScriptedNext(IetfOptions, IetfCreated, IetfAppended);
             await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files", upload: upload), next.SendAsync);
             Assert.AreEqual("hello", next.Sent[2].Upload);
         }
@@ -221,7 +291,7 @@ public sealed class ResumableUploadTransferHookTests
     {
         // BL-5967, ADR-1401: past the memory limit the upload goes to a spool file, so no length is too long for it.
         var spool = new MemoryStream();
-        var next = new ScriptedNext(PlainOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(204, "", "Upload-Offset: 2"), IetfAppended);
+        var next = new ScriptedNext(IetfOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(204, "", "Upload-Offset: 2"), IetfAppended);
         var upload = new UnseekableUpload(Encoding.ASCII.GetBytes("hello"));
 
         var result = await new ResumableUploadTransferHook(memoryLimit: 4, createSpoolFile: () => spool)
@@ -237,7 +307,7 @@ public sealed class ResumableUploadTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_UnseekableUploadPastTheBufferWithoutASpoolFactory_IsUploadedThroughATemporaryFile()
     {
-        var next = new ScriptedNext(PlainOptions, IetfCreated, IetfAppended);
+        var next = new ScriptedNext(IetfOptions, IetfCreated, IetfAppended);
         var upload = new UnseekableUpload(Encoding.ASCII.GetBytes("hello"));
 
         var result = await new ResumableUploadTransferHook(memoryLimit: 0)
@@ -250,7 +320,7 @@ public sealed class ResumableUploadTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_SpoolFileThatCannotBeCreated_EndsWithWriteErrorAfterOnlyTheOptions()
     {
-        var next = new ScriptedNext(PlainOptions);
+        var next = new ScriptedNext(IetfOptions);
         var upload = new UnseekableUpload(Encoding.ASCII.GetBytes("hello"));
 
         var result = await new ResumableUploadTransferHook(memoryLimit: 0, createSpoolFile: () => throw new IOException("disk full"))
@@ -259,6 +329,23 @@ public sealed class ResumableUploadTransferHookTests
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
         Assert.AreEqual("Failed writing the upload to a temporary file: disk full", result.ErrorMessage);
         Assert.HasCount(1, next.Sent);
+    }
+
+    [TestMethod]
+    [DataRow(CurlExitCode.GotNothing)]
+    [DataRow(CurlExitCode.RecvError)]
+    public async Task ExecuteAsync_OptionsConnectionBroken_UploadsLikeCurlsHandler(CurlExitCode broken)
+    {
+        // EXT-260, ADR-1658: a server that drops OPTIONS shows no resumable upload support.
+        var next = new ScriptedNext(Failure(broken), Response(201, "stored"));
+        var context = Context("http://up.example.com/keep.txt", headerOutput: new MemoryStream());
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(2, next.Sent);
+        Assert.AreSame(context, next.Sent[1].Context);
+        Assert.AreEqual("hello", next.Sent[1].Upload);
     }
 
     [TestMethod]
@@ -276,7 +363,7 @@ public sealed class ResumableUploadTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_BrokenWithNoResumptionLeft_EndsWithTheBreaksExitCode()
     {
-        var next = new ScriptedNext(PlainOptions, IetfCreated, Failure(CurlExitCode.RecvError, message: null));
+        var next = new ScriptedNext(IetfOptions, IetfCreated, Failure(CurlExitCode.RecvError, message: null));
 
         var result = await new ResumableUploadTransferHook(maxResumptions: 0).ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
 
@@ -289,7 +376,7 @@ public sealed class ResumableUploadTransferHookTests
     [DataRow("X-Other: 1")]
     public async Task ExecuteAsync_OffsetRetrievalWithoutAnOffsetInTheUpload_EndsWithWeirdServerReply(string field)
     {
-        var next = new ScriptedNext(PlainOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(204, "", field));
+        var next = new ScriptedNext(IetfOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(204, "", field));
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
 
@@ -299,7 +386,7 @@ public sealed class ResumableUploadTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_OffsetRetrievalAnswers404WithFail_EndsWithHttpReturnedErrorAndWritesNothing()
     {
-        var next = new ScriptedNext(PlainOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(404, "gone"));
+        var next = new ScriptedNext(IetfOptions, IetfCreated, Failure(CurlExitCode.RecvError), Response(404, "gone"));
         var context = Context("http://up.example.com/files", http: new HttpRequestOptions { Fail = HttpFailMode.Fail }, headerOutput: new MemoryStream());
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
@@ -312,13 +399,40 @@ public sealed class ResumableUploadTransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_CreationRefusedWithFailWithBody_WritesTheBodyAndEndsWithHttpReturnedError()
     {
-        var next = new ScriptedNext(PlainOptions, Response(403, "no"));
+        var next = new ScriptedNext(IetfOptions, Response(403, "no"));
         var context = Context("http://up.example.com/files", http: new HttpRequestOptions { Fail = HttpFailMode.FailWithBody });
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
 
         Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual("no", Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+        Assert.HasCount(2, next.Sent);
+    }
+
+    [TestMethod]
+    [DataRow(403, HttpFailMode.None)]
+    [DataRow(413, HttpFailMode.None)]
+    [DataRow(500, HttpFailMode.None)]
+    [DataRow(403, HttpFailMode.Fail)]
+    [DataRow(413, HttpFailMode.Fail)]
+    [DataRow(500, HttpFailMode.Fail)]
+    [DataRow(403, HttpFailMode.FailWithBody)]
+    [DataRow(413, HttpFailMode.FailWithBody)]
+    [DataRow(500, HttpFailMode.FailWithBody)]
+    public async Task ExecuteAsync_CreationRefused_EndsWithHttpReturnedErrorWithAndWithoutFail(int status, HttpFailMode fail)
+    {
+        // BL-7077, ADR-1743: nothing was uploaded.
+        var next = new ScriptedNext(IetfOptions, Response(status, "no"));
+        var context = Context("http://up.example.com/files", http: new HttpRequestOptions { Fail = fail });
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual(
+            fail == HttpFailMode.None ? $"The upload is incomplete: the server answered PUT with {status}." : $"The requested URL returned error: {status}",
+            result.ErrorMessage);
+        Assert.AreEqual(fail == HttpFailMode.Fail ? string.Empty : "no", Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+        Assert.AreEqual(0, result.Report!.UploadSize); // EXT-260: no upload byte was sent.
         Assert.HasCount(2, next.Sent);
     }
 
@@ -397,28 +511,29 @@ public sealed class ResumableUploadTransferHookTests
     [DataRow(true)]
     public async Task ExecuteAsync_RedirectNotToFollow_IsTheCreationsAnswer(bool following)
     {
-        // Without -L any 3xx, and with -L one naming no target, is an answer like any other.
+        // Without -L any 3xx, and with -L one naming no target, is a refused creation (ADR-1743).
         Answer redirect = following ? Response(307) : Response(307, "", "Location: /tus");
-        var next = new ScriptedNext(redirect, redirect);
+        var next = new ScriptedNext(IetfOptions, redirect);
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(
             Context("http://up.example.com/files", http: following ? Following : null), next.SendAsync);
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual(307, result.Report!.ResponseCode);
         Assert.IsNull(result.Report.RedirectUrl);
+        Assert.AreEqual(0, result.Report.UploadSize);
         Assert.HasCount(2, next.Sent);
     }
 
     [TestMethod]
     public async Task ExecuteAsync_ResultsWithoutAReport_AreTakenAsNoStatusAndEndTheUpload()
     {
-        // A transfer that reports no response (status 0) offers no tus, and its creation is no success.
-        var next = new ScriptedNext(Response(0), Response(0));
+        // A creation that reports no response (status 0) is no success.
+        var next = new ScriptedNext(IetfOptions, Response(0));
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual(0, result.Report!.ResponseCode);
         Assert.HasCount(2, next.Sent);
     }
@@ -429,7 +544,7 @@ public sealed class ResumableUploadTransferHookTests
     public async Task ExecuteAsync_CreationAnsweredWithoutLocation_FailsAndSendsNoBody(bool tus)
     {
         // EXT-045, ADR-1103: no upload resource, so no upload bytes are sent.
-        var next = new ScriptedNext(tus ? TusOptions : PlainOptions, Response(200, "ok"));
+        var next = new ScriptedNext(tus ? TusOptions : IetfOptions, Response(200, "ok"));
 
         var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files"), next.SendAsync);
 

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-28
+- **Amended by:** ADR-1823 (a response more than four days old is expired)
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-705.
 

@@ -173,6 +173,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
         if (HasControlByte(context.Credentials?.UserName) || HasControlByte(context.Credentials?.Password))
         {
             // curl 8.22.0 refuses such credentials before it connects, so no command is sent (BL-2177).
+            context.Events.ReportInfo(SmtpSessionMessages.CredentialsHaveControlCode);
             return TransferResult.Failure(CurlExitCode.BadFunctionArgument, SmtpSessionMessages.CredentialsHaveControlCode);
         }
 
@@ -196,6 +197,8 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             Events = connectEvents,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = url.Scheme,
+            // The pool keys sessions by PoolScheme, so the one it asks about is this protocol's own.
+            AcceptsKeptSession = session => ((SmtpKeptConnection)session).Serves(SmtpKeptConnection.LoginKeyOf(context)),
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         string loginKey = SmtpKeptConnection.LoginKeyOf(context);
@@ -208,6 +211,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
         long connectEnded = context.TimeProvider.GetTimestamp();
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         await using (connection.ConfigureAwait(false))
         {
             var channel = new SmtpControlChannel(
@@ -220,57 +224,69 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
             // curl reads the login options and decodes the path once connected, so malformed
             // ones still cost a connect (CGR-104).
-            (TransferResult result, long? connectPhaseEnded, long? upgradeHandshakeEnded) = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.Options)
+            (TransferResult result, long? connectPhaseEnded, long? upgradeHandshakeEnded) = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.DecodedOptions)
                 && SmtpEhloDomain.Read(url, localHostName) is { } domain
-                ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context)).ConfigureAwait(false)
-                : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl), null, null);
+                ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context), connected.ConnectionNumber).ConfigureAwait(false)
+                : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl) with { IsErrorMessageEchoed = true }, null, null);
             ReportConnectionEnd(context.Events, result, channel, target, connected.ConnectionNumber);
             return StampTimings(WithColonReplyLines(result, channel), context, started, connected, connectEnded, connectPhaseEnded, upgradeHandshakeEnded);
         }
     }
 
     /// <summary>
-    /// Writes the lines curl 8.21.0's <c>-v</c> ends an SMTP transfer with (BL-546): a failure's
-    /// message, but for <c>Login denied</c>, which curl only makes <c>curl: (67)</c> of (BL-1061),
-    /// and <c>Failed sending data to the peer</c>, which no <c>failf</c> writes (BL-1243),
-    /// then <c>shutting down connection #N</c> when <c>QUIT</c> was sent and
-    /// <c>closing connection #N</c> when it was not; a success ends with
-    /// <c>Connection #N to host H:P left intact</c>, and so does a message refused after
-    /// <c>DATA</c> (<c>Weird server reply</c>), which curl fails with no <c>failf</c> and whose
-    /// connection it keeps (measured, BL-1297). The <c>--trace-config smtp</c> end lines come
-    /// just before the connection's line, after the failure's message (measured, BL-1163).
+    /// Writes the lines curl's <c>-v</c> ends an SMTP transfer with (BL-546): a failure's message, but for those
+    /// curl writes no line for (<see cref="MessagesWithoutAFailureLine" />), then, once the message is sent or on
+    /// success, <c>Connection #N to host H:P left intact</c>; otherwise <c>shutting down connection #N</c> when
+    /// <c>QUIT</c> was sent or an open session lost its connection, and <c>closing connection #N</c> else, measured
+    /// with curl 8.24.0 (STD-589). The <c>--trace-config smtp</c> end lines come just before the connection's
+    /// line, after the failure's message (measured, BL-1163).
     /// </summary>
     private static void ReportConnectionEnd(ITransferEvents events, TransferResult result, SmtpControlChannel channel, ConnectTarget target, long connectionNumber)
     {
-        if (LeavesConnectionIntact(result))
-        {
-            channel.Trace.Ended(result.ExitCode);
-            events.ReportInfo(SmtpConnectionInfoLines.LeftIntact(connectionNumber, target.Host, target.Port));
-            return;
-        }
-
-        if (WritesFailureLine(result))
+        if (result.ExitCode != CurlExitCode.Ok && WritesFailureLine(result))
         {
             events.ReportInfo(result.ErrorMessage!);
         }
 
         channel.Trace.Ended(result.ExitCode);
-        events.ReportInfo(channel.QuitSent ? SmtpConnectionInfoLines.ShuttingDown(connectionNumber) : SmtpConnectionInfoLines.Closing(connectionNumber));
+        events.ReportInfo(ConnectionEndLine(result, channel, target, connectionNumber));
+    }
+
+    private static string ConnectionEndLine(TransferResult result, SmtpControlChannel channel, ConnectTarget target, long connectionNumber)
+    {
+        if (result.ExitCode == CurlExitCode.Ok || channel.MessageSent)
+        {
+            return SmtpConnectionInfoLines.LeftIntact(connectionNumber, target.Host, target.Port);
+        }
+
+        return IsShutDown(result, channel) ? SmtpConnectionInfoLines.ShuttingDown(connectionNumber) : SmtpConnectionInfoLines.Closing(connectionNumber);
     }
 
     /// <summary>
-    /// True for a success and for a message refused after <c>DATA</c>, whose connection curl
-    /// 8.21.0 keeps (BL-1297).
+    /// Whether curl calls the failed connection's end a shut down: <c>QUIT</c> was sent, or an open session lost
+    /// its connection while awaiting a reply (STD-589).
     /// </summary>
-    private static bool LeavesConnectionIntact(TransferResult result)
-        => result.ExitCode == CurlExitCode.Ok || result.ErrorMessage == SmtpSessionMessages.WeirdServerReply;
-
+    private static bool IsShutDown(TransferResult result, SmtpControlChannel channel)
+        => channel.QuitSent || (channel.IsSessionOpen && result.ExitCode == CurlExitCode.RecvError);
     /// <summary>
     /// False for <c>Login denied</c> and <c>Failed sending data to the peer</c>, which curl
     /// writes no <c>-v</c> line for (BL-1061, BL-1243).
     /// </summary>
     private static bool WritesFailureLine(TransferResult result)
-        => !result.IsErrorMessageEchoed && result.ErrorMessage is not (SmtpSessionMessages.LoginDenied or SmtpSessionMessages.SendFailed);
+        => !result.IsErrorMessageEchoed && !MessagesWithoutAFailureLine.Contains(result.ErrorMessage);
+
+    /// <summary>The messages of the failures curl 8.24.0 writes no <c>-v</c> line of its own for (STD-589).</summary>
+    private static readonly string[] MessagesWithoutAFailureLine =
+    [
+        SmtpSessionMessages.LoginDenied,
+        SmtpSessionMessages.SendFailed,
+        SmtpSessionMessages.ReplyLineTooLarge,
+        SmtpSessionMessages.WeirdServerReply,
+        TimeoutWasReached,
+    ];
+
+    /// <summary>curl's words for <c>-m</c> passing while a completion is awaited, which no <c>failf</c> writes.</summary>
+    private const string TimeoutWasReached = "Timeout was reached";
 
     /// <summary>
     /// Whether <c>-f</c> fails the transfer when a proxy refuses the connection's CONNECT, as
@@ -298,7 +314,12 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
         }
 
-        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
+        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage)
+        {
+            IsConnectionRefused = connected.IsConnectionRefused,
+            // A refused certificate's chain is still %{certs} (STD-529, ADR-1713).
+            Report = connected.PeerCertificates.Count > 0 ? new TransferReport { PeerCertificates = connected.PeerCertificates } : null,
+        };
     }
 
     /// <summary>
@@ -340,7 +361,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             : new SmtpKeptConnection(connected.Connection!, loginKey, context.TimeProvider);
 
     private async ValueTask<(TransferResult Result, long? ConnectPhaseEnded, long? UpgradeHandshakeEnded)> RunSessionAsync(
-        SmtpControlChannel channel, ITransferContext context, SmtpConnectPhaseLimit connectPhase, string domain, bool implicitTls, ConnectionOpenedEvent? opened, SmtpKeptConnection kept)
+        SmtpControlChannel channel, ITransferContext context, SmtpConnectPhaseLimit connectPhase, string domain, bool implicitTls, ConnectionOpenedEvent? opened, SmtpKeptConnection kept, long connectionNumber)
     {
         var session = new SmtpSession(channel, tlsProvider, saslAuthenticator, context, domain, implicitTls, commandLineText, opened, kept, connectPhase);
         await using (session.ConfigureAwait(false))
@@ -353,8 +374,15 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             catch (OperationCanceledException cancelled)
             {
                 // -m passing during a wait ends the transfer with exit 28; the engine takes this report off the
-                // exception so %{response_code} keeps the last reply's code, as curl does (STD-469).
-                cancelled.Data[CancelledReportDataKey] = new TransferReport { ResponseCode = channel.LastReplyCode };
+                // exception so %{response_code} is 000, or 354 once DATA was accepted, as curl 8.24.0 reports it (STD-514).
+                cancelled.Data[CancelledReportDataKey] = new TransferReport
+                {
+                    ResponseCode = channel.ReplyCodeKeptByTimeout,
+                    UploadSize = channel.MessageBytesSent,
+                    RequestSize = channel.MessageBytesSent,
+                };
+                // The engine writes this after its own line, as curl does (STD-578).
+                cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}");
                 throw;
             }
 
@@ -387,6 +415,6 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
         long completed = context.TimeProvider.GetTimestamp();
         var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, connectPhaseEnded, upgradeHandshakeEnded, completed);
-        return result with { Report = result.Report! with { Timings = timings, PeerCertificates = result.Report.PeerCertificates.Count > 0 ? result.Report.PeerCertificates : connected.PeerCertificates } };
+        return result with { Report = result.Report! with { Timings = timings, PeerCertificates = result.Report.PeerCertificates.Count > 0 ? result.Report.PeerCertificates : connected.IsReused ? [] : connected.PeerCertificates } };
     }
 }

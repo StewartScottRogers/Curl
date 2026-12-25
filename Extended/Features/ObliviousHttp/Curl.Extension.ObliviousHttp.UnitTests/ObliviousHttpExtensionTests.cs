@@ -9,9 +9,18 @@ namespace Curl.Extension.ObliviousHttp;
 public sealed class ObliviousHttpExtensionTests
 {
     [TestMethod]
-    public void HookFor_RelayGiven_GivesTheHook()
+    public void HookFor_RelayWithoutKeys_ThrowsSoTheTargetIsNeverContactedDirectly()
     {
-        Assert.IsInstanceOfType<ObliviousHttpTransferHook>(ObliviousHttpExtension.HookFor(Given(ObliviousHttpExtension.RelayOption)));
+        var failure = Assert.ThrowsExactly<ArgumentException>(() => ObliviousHttpExtension.HookFor(Given(ObliviousHttpExtension.RelayOption)));
+
+        Assert.Contains("--ohttp-relay needs --ohttp-keys", failure.Message);
+    }
+
+    [TestMethod]
+    public void Help_SaysTheRelayNeedsTheKeysAndThatAKeysUrlIsFetchedDirectly()
+    {
+        StringAssert.Contains(ObliviousHttpExtension.RelayOption.Help, "needs --ohttp-keys");
+        StringAssert.Contains(ObliviousHttpExtension.KeysOption.Help, "that server sees the client's address");
     }
 
     [TestMethod]
@@ -52,7 +61,8 @@ public sealed class ObliviousHttpExtensionTests
     [TestMethod]
     public void Composition_ActivatesTheHookOnlyWhenTheRelayIsGiven()
     {
-        Assert.IsTrue(TransferHooks.ActivatedBy(Given(ObliviousHttpExtension.RelayOption), ExtensionTransferHookCatalogue.Entries).Hooks.OfType<ObliviousHttpTransferHook>().Any());
+        var both = new ExtensionOptionValues(new Dictionary<string, string> { [ObliviousHttpExtension.RelayOption.Name] = "https://relay.example/r", [ObliviousHttpExtension.KeysOption.Name] = "keys.bin" });
+        Assert.IsTrue(TransferHooks.ActivatedBy(both, ExtensionTransferHookCatalogue.Entries).Hooks.OfType<ObliviousHttpTransferHook>().Any());
         Assert.IsFalse(TransferHooks.ActivatedBy(ExtensionOptionValues.None, ExtensionTransferHookCatalogue.Entries).Hooks.OfType<ObliviousHttpTransferHook>().Any());
     }
 

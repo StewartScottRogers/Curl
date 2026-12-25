@@ -68,7 +68,8 @@ internal sealed partial class ManagedMultiTransfer
     /// <see cref="MultiOptions.Push" /> is set or <paramref name="pushed" /> is in a multi handle already;
     /// otherwise the callback decides. <see cref="CurlPushResult.Ok" /> adds <paramref name="pushed" />,
     /// which starts on the next perform as an added transfer does; <see cref="CurlPushResult.ErrorOut" />
-    /// refuses it and ends <paramref name="parent" /> with <see cref="CurlCode.Http2" /> on the next perform;
+    /// refuses it (RST_STREAM CANCEL) and ends <paramref name="parent" /> with <see cref="CurlCode.RecvError" />
+    /// on the next perform, as curl 8.24.0 does (a51ead94687e; 8.22.0 and 8.23.0 let the parent succeed);
     /// any other answer refuses it, as libcurl treats every answer but <c>CURL_PUSH_OK</c>.
     /// </summary>
     /// <param name="parent">The transfer the server pushed on.</param>
@@ -86,7 +87,7 @@ internal sealed partial class ManagedMultiTransfer
         CurlPushResult answer = callback(parent, pushed, headers);
         if (answer == CurlPushResult.ErrorOut)
         {
-            parentEntry.ForcedResult = CurlCode.Http2;
+            parentEntry.ForcedResult = CurlCode.RecvError;
             return answer;
         }
 

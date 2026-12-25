@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Curl.Api.Options.Tls;
 using Curl.Networking;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -42,11 +43,12 @@ internal static class TlsClientOptionsMapping
     /// <see cref="SslOptions.EarlyData" />, <see cref="SslOptions.AutoClientCert" /> and
     /// <see cref="SslOptions.AllowBeast" />); and the record's <see cref="EasyTlsOptions.EllipticCurves" />,
     /// <see cref="EasyTlsOptions.SignatureAlgorithms" />, the three Encrypted Client Hello members,
-    /// <see cref="EasyTlsOptions.Engine" />, <see cref="EasyTlsOptions.VerifyStatus" /> and
+    /// <see cref="EasyTlsOptions.Engine" />, <see cref="EasyTlsOptions.VerifyStatus" />,
+    /// <see cref="EasyTlsOptions.ResumesOnlyFtpControlSession" /> and
     /// <see cref="EasyTlsOptions.SessionIdCache" /> negated as <see cref="TlsClientOptions.NoSessionId" />.
     /// <see cref="SslOptions.NativeCa" /> (<c>--ca-native</c>) maps to nothing: without <c>--cacert</c>
     /// the provider already verifies against the operating system's store, and with it curl 8.21.0
-    /// still verifies against the file on both builds (measured, ADR-0124). The record's
+    /// still verifies against the file on both builds (measured, ADR-0124); only <see cref="ForQuic" /> passes it on. The record's
     /// <see cref="TlsPeerOptions.Certificate" /> and <see cref="TlsPeerOptions.KeyPassword" /> arrive
     /// already split from <c>-E</c> (ADR-0514), so they are copied as they are; an encrypted PEM key given
     /// without one is asked for on the terminal, <see cref="TerminalPemPassPhrasePrompt.Instance" /> (ADR-0948).
@@ -54,6 +56,7 @@ internal static class TlsClientOptionsMapping
     /// <param name="tls">The option group's TLS options.</param>
     /// <param name="useAlpn">Whether ALPN is offered: <see langword="false" /> under <c>--no-alpn</c>, which is not on the TLS record (ADR-0514).</param>
     /// <param name="sslSessionsFile">The <c>--ssl-sessions</c> file, the tool's own and not on the TLS record (ADR-0514), or <see langword="null" />.</param>
+    /// <param name="httpVersion">The option group's HTTP version, which decides whether the Schannel build checks <c>--cert-status</c> (<see cref="WithStatusCheckedUnderHttp3" />).</param>
     /// <param name="readEnvironmentVariable">
     /// Reads the run's environment for <c>SSLKEYLOGFILE</c> (<see cref="KeyLogFileFromEnvironment" />): the
     /// conformance harness's in-process run gives its case's <c>&lt;setenv&gt;</c> here (BL-2716);
@@ -61,10 +64,10 @@ internal static class TlsClientOptionsMapping
     /// </param>
     /// <returns>The target's TLS settings.</returns>
     /// <param name="tracesHandshakeMessages">Whether <c>-v</c> or <c>--trace</c> prints the transfer, so the OpenSSL build traces its handshake messages (<see cref="TlsClientOptions.TracesHandshakeMessages" />, ADR-0985, BL-4047).</param>
-    internal static TlsClientOptions Of(EasyTlsOptions tls, bool useAlpn, string? sslSessionsFile, Func<string, string?>? readEnvironmentVariable = null, bool tracesHandshakeMessages = false)
+    internal static TlsClientOptions Of(EasyTlsOptions tls, bool useAlpn, string? sslSessionsFile, HttpVersion httpVersion, Func<string, string?>? readEnvironmentVariable = null, bool tracesHandshakeMessages = false)
     {
         TlsPeerOptions origin = tls.Origin;
-        return new(
+        TlsClientOptions options = new(
             !origin.VerifyPeer,
             ToTlsVersion(origin.SslVersion),
             origin.CertificateAuthorityFile,
@@ -100,7 +103,9 @@ internal static class TlsClientOptionsMapping
             TerminalPemPassPhrasePrompt.Instance,
             tracesHandshakeMessages,
             origin.CertificateBlob,
-            origin.KeyBlob);
+            origin.KeyBlob,
+            tls.ResumesOnlyFtpControlSession);
+        return WithStatusCheckedUnderHttp3(options, tls.VerifyStatus, httpVersion, OperatingSystem.IsWindows());
     }
 
     /// <summary>
@@ -110,7 +115,7 @@ internal static class TlsClientOptionsMapping
     /// types and pass phrase, cipher lists, pinned public key, revocation list, minimum version
     /// (<c>--proxy-tlsv1</c>) and its <see cref="SslOptions.AutoClientCert" /> and
     /// <see cref="SslOptions.AllowBeast" /> bits; <see cref="EasyTlsOptions.SessionIdCache" /> negated as
-    /// <see cref="TlsClientOptions.NoSessionId" />, as for the target (BL-713); and
+    /// <see cref="TlsClientOptions.NoSessionId" />, and <see cref="EasyTlsOptions.ResumesOnlyFtpControlSession" />, as for the target (BL-713, ADR-1690); and
     /// <paramref name="useAlpn" />, since curl 8.21.0 offers no ALPN to the proxy under <c>--no-alpn</c>
     /// (measured, ADR-0190, BL-871). <c>--proxy-ca-native</c> maps to nothing, as <c>--ca-native</c> does
     /// (ADR-0124); every other setting is its default. Neither the target's minimum nor <c>--tls-max</c>
@@ -147,7 +152,8 @@ internal static class TlsClientOptionsMapping
             ChecksHostNameWhenInsecure: ChecksHostNameWhenInsecure(proxy),
             CaCertificateBlob: proxy.CertificateAuthorityBlob,
             PemPassPhrasePrompt: TerminalPemPassPhrasePrompt.Instance,
-            TracesHandshakeMessages: tracesHandshakeMessages);
+            TracesHandshakeMessages: tracesHandshakeMessages,
+            ResumesOnlyFtpControlSession: tls.ResumesOnlyFtpControlSession);
     }
 
     /// <summary>
@@ -159,7 +165,7 @@ internal static class TlsClientOptionsMapping
     internal static bool ChecksHostNameWhenInsecure(TlsPeerOptions peer) => !peer.VerifyPeer && peer.VerifyHost;
 
     /// <summary>
-    /// Whether the stapled certificate status is asked for and checked: <c>--cert-status</c>
+    /// Whether the stapled certificate status is asked for and checked over TCP when HTTP/3 is not asked for: <c>--cert-status</c>
     /// (<c>CURLOPT_SSL_VERIFYSTATUS</c>) on the OpenSSL build only. curl 8.22.0's Schannel build
     /// ignores it, a server stapling no OCSP response completing the transfer (measured, ADR-0795).
     /// </summary>
@@ -167,6 +173,47 @@ internal static class TlsClientOptionsMapping
     /// <param name="matchesSchannelBuild">Whether the platform's curl is the Schannel build (Windows).</param>
     /// <returns><see langword="true" /> when <paramref name="verifyStatus" /> is set outside the Schannel build.</returns>
     internal static bool RequiresCertificateStatus(bool verifyStatus, bool matchesSchannelBuild) => verifyStatus && !matchesSchannelBuild;
+
+    /// <summary>
+    /// Has the Schannel build check <c>--cert-status</c> over TCP too when the group asks for HTTP/3, so a transfer whose QUIC
+    /// is blocked is held to the check it would have met over QUIC, and <c>--doh-cert-status</c> on the DoH server's connections,
+    /// which are always TCP. Only curl's LibreSSL build has <c>--http3</c> on Windows, and it
+    /// checks the status on the connection it falls back to and on the DoH server's (measured with curl 8.24.0, ADR-1822, ADR-1840). As over QUIC, the stapled
+    /// status then answers for a <c>--cacert</c> chain's revocation in place of Schannel's online check, which that build has not.
+    /// </summary>
+    /// <param name="overTcp">The settings without the check.</param>
+    /// <param name="verifyStatus"><see cref="EasyTlsOptions.VerifyStatus" />, or <see cref="EasyTlsOptions.DohVerifyStatus" /> for the DoH server.</param>
+    /// <param name="httpVersion">The option group's HTTP version.</param>
+    /// <param name="matchesSchannelBuild">Whether the platform's curl is the Schannel build (Windows).</param>
+    /// <returns><paramref name="overTcp" />, asking for the status under <c>--http3</c> and <c>--http3-only</c> on the Schannel build.</returns>
+    internal static TlsClientOptions WithStatusCheckedUnderHttp3(TlsClientOptions overTcp, bool verifyStatus, HttpVersion httpVersion, bool matchesSchannelBuild) =>
+        verifyStatus && matchesSchannelBuild && httpVersion is HttpVersion.Http3 or HttpVersion.Http3Only
+            ? overTcp with
+            {
+                RequireCertificateStatus = true,
+                SkipRevocationCheck = overTcp.SkipRevocationCheck || overTcp.CaCertificateFile is not null || overTcp.CaCertificateBlob is not null,
+            }
+            : overTcp;
+
+    /// <summary>
+    /// Gives the target's TLS settings to a QUIC connect. curl's Windows build runs QUIC on LibreSSL, so <c>--cert-status</c> is
+    /// checked there although Schannel ignores it over TCP (measured with curl 8.24.0, ADR-1795), and <c>--ca-native</c> decides
+    /// whether <c>--capath</c> replaces the Windows stores (ADR-1796). It also takes the CA file and directory from the environment,
+    /// which Schannel does not (ADR-1896).
+    /// </summary>
+    /// <param name="overTcp">The settings <see cref="Of" /> gave.</param>
+    /// <param name="tls">The option group's TLS options.</param>
+    /// <param name="caFile">The CA file to trust over QUIC alone when <paramref name="overTcp" /> names none, or <see langword="null" />.</param>
+    /// <param name="caDirectory">The CA directory to trust over QUIC alone when <paramref name="overTcp" /> names none, or <see langword="null" />.</param>
+    /// <returns>The settings, asking for the certificate status whenever <see cref="EasyTlsOptions.VerifyStatus" /> is set, and naming <see cref="SslOptions.NativeCa" />.</returns>
+    internal static TlsClientOptions ForQuic(TlsClientOptions overTcp, EasyTlsOptions tls, string? caFile = null, string? caDirectory = null) =>
+        overTcp with
+        {
+            RequireCertificateStatus = tls.VerifyStatus,
+            UsesNativeCaStore = tls.Origin.SslOptions.HasFlag(SslOptions.NativeCa),
+            CaCertificateFile = overTcp.CaCertificateFile ?? caFile,
+            CaCertificateDirectory = overTcp.CaCertificateDirectory ?? caDirectory,
+        };
 
     /// <summary>Says whether <paramref name="options" /> name a CA file, a CA directory or a CA blob to trust (<c>--cacert</c>, <c>--capath</c>), in place of the system store alone (BL-6393).</summary>
     /// <param name="options">The origin's TLS options.</param>
@@ -181,30 +228,34 @@ internal static class TlsClientOptionsMapping
     /// the two DoH options themselves. <c>-k</c> and <c>--cert-status</c> never reach it (measured).
     /// </summary>
     /// <param name="tls">The option group's TLS options.</param>
+    /// <param name="httpVersion">The option group's HTTP version, which decides whether the Schannel build checks <c>--doh-cert-status</c> (<see cref="WithStatusCheckedUnderHttp3" />).</param>
+    /// <param name="matchesSchannelBuild">Whether the platform's curl is the Schannel build (Windows).</param>
     /// <returns>
     /// <see cref="EasyTlsOptions.DohVerifyPeer" /> negated as <see cref="TlsClientOptions.Insecure" />,
-    /// <see cref="EasyTlsOptions.DohVerifyStatus" /> as <see cref="TlsClientOptions.RequireCertificateStatus" /> outside the
-    /// Schannel build, which ignores <c>--doh-cert-status</c> as it does <c>--cert-status</c> (measured, CGR-154, ADR-0795),
+    /// <see cref="EasyTlsOptions.DohVerifyStatus" /> as <see cref="TlsClientOptions.RequireCertificateStatus" />, which the
+    /// Schannel build ignores as it does <c>--cert-status</c> (measured, CGR-154, ADR-0795) unless the group asks for HTTP/3 (ADR-1840),
     /// and the origin's CA file and directory, revocation list, <see cref="SslOptions.NoRevoke" />,
     /// <see cref="SslOptions.RevokeBestEffort" /> and <see cref="SslOptions.AutoClientCert" />, and
-    /// <see cref="EasyTlsOptions.EllipticCurves" />, verbatim; every other setting is its default, so ALPN
+    /// <see cref="EasyTlsOptions.EllipticCurves" /> and <see cref="EasyTlsOptions.ResumesOnlyFtpControlSession" /> (ADR-1703), verbatim; every other setting is its default, so ALPN
     /// offers <c>http/1.1</c> only.
     /// </returns>
-    internal static TlsClientOptions DohOf(EasyTlsOptions tls)
+    internal static TlsClientOptions DohOf(EasyTlsOptions tls, HttpVersion httpVersion, bool matchesSchannelBuild)
     {
         TlsPeerOptions origin = tls.Origin;
-        return new(
+        TlsClientOptions options = new(
             Insecure: !tls.DohVerifyPeer,
             CaCertificateFile: origin.CertificateAuthorityFile,
             CaCertificateDirectory: origin.CertificateAuthorityPath,
             SkipRevocationCheck: origin.SslOptions.HasFlag(SslOptions.NoRevoke),
             RevocationCheckBestEffort: origin.SslOptions.HasFlag(SslOptions.RevokeBestEffort),
             Curves: tls.EllipticCurves,
-            RequireCertificateStatus: RequiresCertificateStatus(tls.DohVerifyStatus, OperatingSystem.IsWindows()),
+            RequireCertificateStatus: RequiresCertificateStatus(tls.DohVerifyStatus, matchesSchannelBuild),
             AutoClientCertificate: origin.SslOptions.HasFlag(SslOptions.AutoClientCert),
             CertificateRevocationListFile: origin.RevocationListFile,
             KeyLogFile: KeyLogFile(null),
-            CaCertificateBlob: origin.CertificateAuthorityBlob);
+            CaCertificateBlob: origin.CertificateAuthorityBlob,
+            ResumesOnlyFtpControlSession: tls.ResumesOnlyFtpControlSession);
+        return WithStatusCheckedUnderHttp3(options, tls.DohVerifyStatus, httpVersion, matchesSchannelBuild);
     }
 
     /// <summary>Maps a lowest TLS version from the record onto the one the TLS provider applies.</summary>

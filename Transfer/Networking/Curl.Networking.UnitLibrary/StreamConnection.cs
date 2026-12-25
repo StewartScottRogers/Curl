@@ -40,6 +40,12 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     public nint? SocketHandle => _stream is NetworkStream network ? network.Socket.Handle : null;
 
     /// <summary>
+    /// Gets the server the connection was opened for: <see langword="null" /> from a dialer, which knows only the address,
+    /// and set by a test that hands the connection to a TLS provider without a connector.
+    /// </summary>
+    public TlsSessionPeer? TlsSessionPeer { get; init; }
+
+    /// <summary>
     /// Gets whether a read failing with <see cref="SocketError.ConnectionAborted" /> is reported as
     /// <see cref="SocketError.ConnectionReset" />: <see langword="true" /> on Windows, set by tests on any
     /// platform (ADR-0419, BL-1450).
@@ -80,6 +86,14 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     /// </remarks>
     public bool HasPeerClosed => HasPeerClosedSocketUnder(_stream);
 
+    /// <inheritdoc />
+    /// <remarks>Asks the socket under a <see cref="NetworkStream" /> whether it has bytes to read.</remarks>
+    public bool HasInputPending => HasInputPendingSocketUnder(_stream);
+
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static bool HasInputPendingSocketUnder(Stream stream) =>
+        stream is NetworkStream network && network.Socket.Available > 0;
+
     [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
     private static bool HasPeerClosedSocketUnder(Stream stream) =>
         stream is NetworkStream network && network.Socket.Poll(0, SelectMode.SelectRead) && network.Socket.Available == 0;
@@ -101,11 +115,38 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     {
         try
         {
-            return socket.Poll(0, SelectMode.SelectRead) && socket.Receive(new byte[1], SocketFlags.Peek) == 0;
+            return socket.Poll(0, SelectMode.SelectRead) && PeeksEnd(socket);
         }
         catch (SocketException)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether a one-byte peek finds the peer's FIN next. It never waits: the read the connection keeps
+    /// pending can take the bytes that made the socket readable before the peek runs, and a waiting peek then
+    /// blocks the write, and the peer waiting for that write, for good (BL-7156, ADR-1807).
+    /// </summary>
+    /// <param name="socket">The connection's socket.</param>
+    /// <returns><see langword="true" /> when the FIN is next, <see langword="false" /> when bytes, a reset or nothing is.</returns>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    internal static bool PeeksEnd(Socket socket) =>
+        ReceiveWithoutWaiting(socket, new byte[1], SocketFlags.Peek, out SocketError error) == 0 && error is SocketError.Success;
+
+    // Puts the socket in non-blocking mode for the one receive and back, as NonBlockingSocketSend does for a send.
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static int ReceiveWithoutWaiting(Socket socket, byte[] buffer, SocketFlags flags, out SocketError error)
+    {
+        bool wasBlocking = socket.Blocking;
+        socket.Blocking = false;
+        try
+        {
+            return socket.Receive(buffer, 0, buffer.Length, flags, out error);
+        }
+        finally
+        {
+            socket.Blocking = wasBlocking;
         }
     }
 
@@ -161,6 +202,30 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
         new(_stream.FlushAsync(cancellationToken));
 
     /// <summary>
+    /// Gets what <see cref="WriteWithoutBlockingAsync" /> runs on the stream: how many bytes the socket under a
+    /// <see cref="NetworkStream" /> took without waiting, or <see langword="null" /> for a stream with no socket;
+    /// tests set it (BL-6872).
+    /// </summary>
+    internal Func<Stream, ReadOnlyMemory<byte>, int?> SendWithoutBlocking { get; init; } = NonBlockingSocketSend.SendWhatTheSocketTakes;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Sends what the socket's send buffer takes now, 0 when it is full (ADR-1656). A stream with no socket under it
+    /// takes the whole buffer, waiting, as the interface's default does.
+    /// </remarks>
+    public async ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        if (SendWithoutBlocking(_stream, buffer) is { } taken)
+        {
+            return taken;
+        }
+
+        await WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+        return buffer.Length;
+    }
+
+    /// <summary>
     /// Gets the send-side shutdown <see cref="ShutDownSendingAsync" /> runs on the stream.
     /// Production discards the bytes the socket under a <see cref="NetworkStream" /> has received
     /// but not read, then shuts its send side down; tests set it (BL-3179).
@@ -189,7 +254,7 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
         try
         {
             byte[] discard = new byte[4096];
-            while (network.Socket.Available > 0 && network.Socket.Receive(discard) > 0)
+            while (network.Socket.Available > 0 && ReceiveWithoutWaiting(network.Socket, discard, SocketFlags.None, out _) > 0)
             {
             }
 

@@ -51,8 +51,18 @@ public sealed class CookieStore : ICookieStore
     private readonly Lock storeLock = new();
 
     /// <summary>
+    /// The cookies a response or <c>CURLOPT_COOKIELIST</c> set, by reference: curl's <c>livecookie</c>, which a cookie
+    /// read from a file never replaces. Read and changed under <see cref="storeLock"/>.
+    /// </summary>
+    private readonly HashSet<Cookie> liveCookies = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>When the last <c>Set-Cookie</c> header was received, in Unix seconds; <see cref="Cookies"/> leaves out what had expired by then.</summary>
+    private long receivedAtUnixSeconds;
+
+    /// <summary>
     /// A copy of the stored cookies, oldest first, taken at the call. A cookie that replaced a namesake sits
-    /// where the namesake was.
+    /// where the namesake was. A cookie that had expired when the last <c>Set-Cookie</c> header was received is left
+    /// out, though the store still holds it until it next removes expired cookies.
     /// </summary>
     public IReadOnlyList<Cookie> Cookies
     {
@@ -60,7 +70,7 @@ public sealed class CookieStore : ICookieStore
         {
             lock (storeLock)
             {
-                return [.. cookies];
+                return [.. cookies.Where(cookie => !HasExpired(cookie, receivedAtUnixSeconds))];
             }
         }
     }
@@ -93,17 +103,18 @@ public sealed class CookieStore : ICookieStore
     /// <summary>
     /// Builds the <c>Cookie</c> header value as <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset)"/>
     /// does, reporting to <paramref name="events"/> the <c>-v</c> lines
-    /// <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset, IReadOnlyList{string}, ITransferEvents)"/>
+    /// <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset, IReadOnlyList{string}, ITransferEvents, bool)"/>
     /// reports when a limit cuts the header short.
     /// </summary>
     /// <param name="url">The request URL.</param>
     /// <param name="secure">Whether the request goes over TLS.</param>
     /// <param name="now">The time that decides which stored cookies have expired.</param>
     /// <param name="events">Where the <c>-v</c> lines are reported.</param>
+    /// <param name="usedProxy">Whether the request goes through a proxy, which stops a loopback host counting as secure (curl 8.24.0, BL-6762).</param>
     /// <returns>The header value, or <see langword="null"/> when there is nothing to send.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="url"/> or <paramref name="events"/> is <see langword="null"/>.</exception>
-    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-        GetCookieHeader(url, secure, now, cookieStrings, events);
+    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+        GetCookieHeader(url, secure, now, cookieStrings, events, usedProxy);
 
     /// <summary>
     /// Builds the <c>Cookie</c> header value as <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset)"/>
@@ -135,16 +146,17 @@ public sealed class CookieStore : ICookieStore
     /// <param name="now">The time that decides which stored cookies have expired.</param>
     /// <param name="cookieStrings">The strings sent after the stored cookies, verbatim, in order.</param>
     /// <param name="events">Where the <c>-v</c> lines are reported, outside the store's lock.</param>
+    /// <param name="usedProxy">Whether the request goes through a proxy, which stops a loopback host counting as secure (curl 8.24.0, BL-6762).</param>
     /// <returns>The header value, or <see langword="null"/> when there is nothing to send.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="url"/>, <paramref name="cookieStrings"/> or <paramref name="events"/> is <see langword="null"/>.</exception>
-    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, IReadOnlyList<string> cookieStrings, ITransferEvents events)
+    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, IReadOnlyList<string> cookieStrings, ITransferEvents events, bool usedProxy = false)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(cookieStrings);
         ArgumentNullException.ThrowIfNull(events);
 
         string host = CookieOrigin.HostOf(url);
-        bool secureContext = secure || CookieOrigin.IsLoopback(host);
+        bool secureContext = secure || (!usedProxy && CookieOrigin.IsLoopback(host));
         string path = url.AbsolutePath;
         StringBuilder header = new();
         List<string> verboseLines;
@@ -232,7 +244,8 @@ public sealed class CookieStore : ICookieStore
     /// <summary>Loads a Netscape cookie file (<c>-b</c> naming a file) as curl does.</summary>
     /// <remarks>
     /// Each cookie <see cref="NetscapeCookieFile.Read(TextReader, DateTimeOffset)"/> accepts is stored in file order, replacing a
-    /// namesake in its place as a received cookie does, except that under <c>-j</c>
+    /// namesake in its place as a received cookie does, except that a namesake a response or <c>CURLOPT_COOKIELIST</c>
+    /// set is kept (ADR-1732), and that under <c>-j</c>
     /// (<paramref name="discardSessionCookies"/>) a session cookie is skipped. Cookies that have expired by
     /// <paramref name="now"/> are then removed. A cookie whose domain is a public suffix is dropped first, reporting curl's
     /// <c>cookie '&lt;name&gt;' dropped, domain '[file]' must not set cookies for '&lt;domain&gt;'</c> line (BL-2165).
@@ -264,7 +277,7 @@ public sealed class CookieStore : ICookieStore
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="reader"/> or <paramref name="events"/> is <see langword="null"/>.</exception>
     public bool LoadCookieFile(TextReader reader, bool discardSessionCookies, DateTimeOffset now, ITransferEvents events) =>
-        LoadCookieFile(reader, discardSessionCookies, now, events, dropsCookiesWithoutDomain: false);
+        LoadCookieFile(reader, discardSessionCookies, now, events, isLive: false);
 
     /// <summary>
     /// Adds one <c>CURLOPT_COOKIELIST</c> item that is a cookie line. As curl 8.22.0 does (CGR-259), a <c>Set-Cookie:</c>
@@ -279,36 +292,47 @@ public sealed class CookieStore : ICookieStore
         ArgumentNullException.ThrowIfNull(line);
 
         using StringReader reader = new(line);
-        LoadCookieFile(reader, discardSessionCookies: false, now, events, dropsCookiesWithoutDomain: true);
+        LoadCookieFile(reader, discardSessionCookies: false, now, events, isLive: true);
     }
 
-    private bool LoadCookieFile(TextReader reader, bool discardSessionCookies, DateTimeOffset now, ITransferEvents events, bool dropsCookiesWithoutDomain)
+    private bool LoadCookieFile(TextReader reader, bool discardSessionCookies, DateTimeOffset now, ITransferEvents events, bool isLive)
     {
         List<Cookie> accepted = [];
         IReadOnlyList<Cookie> read = NetscapeCookieFile.Read(reader, now, events, out bool isLineTooLong);
-        foreach (Cookie cookie in read.Where(cookie => (!discardSessionCookies || !cookie.IsSessionCookie) && !(dropsCookiesWithoutDomain && string.IsNullOrEmpty(cookie.Domain))))
+        foreach (Cookie cookie in read.Where(cookie => (!discardSessionCookies || !cookie.IsSessionCookie) && !(isLive && string.IsNullOrEmpty(cookie.Domain))))
         {
-            if (IsSetOnPublicSuffix(cookie))
+            if (AsReadFromACookieFile(cookie, events) is { } kept)
             {
-                events.ReportInfo($"cookie '{cookie.Name}' dropped, domain '[file]' must not set cookies for '{cookie.Domain}'");
-            }
-            else
-            {
-                accepted.Add(cookie);
+                accepted.Add(kept);
             }
         }
 
         lock (storeLock)
         {
-            foreach (Cookie cookie in accepted)
-            {
-                Store(cookie);
-            }
+            accepted.ForEach(cookie => StoreLoaded(cookie, isLive));
 
             RemoveExpired(now);
         }
 
         return !isLineTooLong;
+    }
+
+    /// <summary>
+    /// Stores a cookie read from a file or a <c>CURLOPT_COOKIELIST</c> line (<paramref name="isLive"/>); one from a file
+    /// is dropped when a live namesake is stored. Called under <see cref="storeLock"/>.
+    /// </summary>
+    private void StoreLoaded(Cookie cookie, bool isLive)
+    {
+        if (isLive)
+        {
+            liveCookies.Add(cookie);
+        }
+        else if (HasLiveNamesake(cookie))
+        {
+            return;
+        }
+
+        Store(cookie);
     }
 
     /// <summary>
@@ -447,7 +471,7 @@ public sealed class CookieStore : ICookieStore
     /// <summary>
     /// Stores the cookies from every <c>Set-Cookie</c> header of one response to a request for
     /// <paramref name="url"/>, in order, as successive
-    /// <see cref="StoreFromResponse(CurlUrl, string, int, DateTimeOffset, ITransferEvents)"/> calls
+    /// <see cref="StoreFromResponse(CurlUrl, string, int, DateTimeOffset, ITransferEvents, bool)"/> calls
     /// counting from 0.
     /// </summary>
     /// <param name="url">The URL of the request the response answered.</param>
@@ -483,20 +507,22 @@ public sealed class CookieStore : ICookieStore
     /// </para>
     /// <para>
     /// Once <see cref="MostCookiesStoredPerResponse"/> cookies have been stored or replaced from the
-    /// response, the rest of its headers are ignored. A cookie that arrived already expired replaces its namesake and is then
-    /// removed with every other expired cookie, so it deletes the namesake.
+    /// response, the rest of its headers are ignored. A cookie that arrived already expired replaces its namesake and stays until the
+    /// store next removes expired cookies (before the next received cookie, when a <c>Cookie</c> header is built, when the
+    /// jar is written, and after a file is loaded), so it deletes the namesake, and a file loaded meanwhile cannot put
+    /// the namesake back (ADR-1732).
     /// </para>
     /// <para>
     /// Each cookie stored is reported to <paramref name="events"/> as curl 8.21.0's <c>-v</c> line,
     /// <c>Added cookie n="v" for domain d, path p, expire e</c> (<c>Replaced</c> for one that replaced a
     /// namesake), and so is each one this store drops by the Public Suffix List or to protect a
     /// <c>Secure</c> cookie. A header <see cref="SetCookieParser"/> refuses is reported with the line
-    /// <see cref="SetCookieParser.Parse(string, CurlUrl, DateTimeOffset, out string?)"/> gives, or not at all
+    /// <see cref="SetCookieParser.Parse(string, CurlUrl, DateTimeOffset, out string?, bool)"/> gives, or not at all
     /// where curl prints nothing; one past the limit is not reported.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="url"/>, <paramref name="setCookieHeader"/> or <paramref name="events"/> is <see langword="null"/>.</exception>
-    public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events)
+    public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(setCookieHeader);
@@ -507,18 +533,18 @@ public sealed class CookieStore : ICookieStore
             return storedFromResponse;
         }
 
-        Cookie? cookie = ParseReportingRefusal(setCookieHeader, url, now, events);
+        Cookie? cookie = ParseReportingRefusal(setCookieHeader, url, now, usedProxy, events);
         string host = CookieOrigin.HostOf(url);
-        bool secureOrigin = CookieOrigin.IsSecure(url);
+        bool secureOrigin = CookieOrigin.IsSecure(url, usedProxy);
         ReceivedCookieOutcome? outcome = null;
         lock (storeLock)
         {
+            receivedAtUnixSeconds = now.ToUnixTimeSeconds();
             if (cookie is not null)
             {
+                RemoveExpired(now);
                 outcome = StoreReceived(cookie, host, secureOrigin);
             }
-
-            RemoveExpired(now);
         }
 
         if (outcome is not { } reported)
@@ -548,6 +574,7 @@ public sealed class CookieStore : ICookieStore
             return new ReceivedCookieOutcome(IsStored: false, refusal);
         }
 
+        liveCookies.Add(cookie);
         string action = Store(cookie) ? "Replaced" : "Added";
         return new ReceivedCookieOutcome(
             IsStored: true,
@@ -555,9 +582,9 @@ public sealed class CookieStore : ICookieStore
     }
 
     /// <summary>Reads <paramref name="header"/> with <see cref="SetCookieParser"/>, reporting the <c>-v</c> line curl prints when it refuses it.</summary>
-    private static Cookie? ParseReportingRefusal(string header, CurlUrl url, DateTimeOffset now, ITransferEvents events)
+    private static Cookie? ParseReportingRefusal(string header, CurlUrl url, DateTimeOffset now, bool usedProxy, ITransferEvents events)
     {
-        Cookie? cookie = SetCookieParser.Parse(header, url, now, out string? refusal);
+        Cookie? cookie = SetCookieParser.Parse(header, url, now, out string? refusal, usedProxy);
         if (refusal is not null)
         {
             events.ReportInfo(refusal);
@@ -584,14 +611,32 @@ public sealed class CookieStore : ICookieStore
     }
 
     /// <summary>
-    /// Whether curl 8.22.0 drops <paramref name="cookie"/>, read from a <c>-b</c> file, for its domain: one with a
-    /// domain that is not an IP address (<c>Curl_host_is_ipnum</c>, so a bracketed <c>[::1]</c> is not one) and that
-    /// <see cref="PublicSuffixList.IsCookieFileDomainAcceptable"/> refuses (upstream test409, BL-2165).
+    /// <paramref name="cookie"/>, read from a <c>-b</c> file, as curl 8.24.0 stores it for its domain (ADR-1872).
+    /// A domain that is not an IP address (<c>Curl_host_is_ipnum</c>, so a bracketed <c>[::1]</c> is not one) and is a
+    /// public suffix, such as <c>co.uk</c> or <c>intranet</c>, makes the cookie host-only; one too long is dropped with
+    /// curl's <c>-v</c> line, and an empty one is dropped with none.
     /// </summary>
-    private static bool IsSetOnPublicSuffix(Cookie cookie) =>
-        cookie.Domain is { } domain
-        && !IsIpAddressLiteral(domain)
-        && !PublicSuffixList.Embedded.IsCookieFileDomainAcceptable(domain, cookie.IncludesSubdomains);
+    /// <returns>The cookie to store, or <see langword="null"/> when it is dropped.</returns>
+    private static Cookie? AsReadFromACookieFile(Cookie cookie, ITransferEvents events)
+    {
+        if (cookie.Domain is not { } domain || IsIpAddressLiteral(domain))
+        {
+            return cookie;
+        }
+
+        if (domain.Length == 0)
+        {
+            return null;
+        }
+
+        if (PublicSuffixList.IsTooLongForACookie(domain))
+        {
+            events.ReportInfo($"cookie '{cookie.Name}' dropped, domain '[file]' must not set cookies for '{domain}'");
+            return null;
+        }
+
+        return PublicSuffixList.Embedded.IsPublicSuffixDomain(domain) ? cookie with { IncludesSubdomains = false } : cookie;
+    }
 
     /// <summary>
     /// <c>Curl_host_is_ipnum</c>: a dotted-quad IPv4 address or an unbracketed IPv6 address, as <c>inet_pton</c>
@@ -616,6 +661,13 @@ public sealed class CookieStore : ICookieStore
         cookies[namesake] = cookie;
         return true;
     }
+
+    /// <summary>
+    /// curl's preference for a "live" cookie (one a response or <c>CURLOPT_COOKIELIST</c> set) over its namesake read
+    /// from a file later, an expired one not yet removed included (ADR-1732).
+    /// </summary>
+    private bool HasLiveNamesake(Cookie cookie) =>
+        cookies.Exists(stored => liveCookies.Contains(stored) && IsNamesake(stored, cookie));
 
     /// <summary>curl's <c>replace_existing</c>: the same name, domain, host-only flag and path.</summary>
     private static bool IsNamesake(Cookie stored, Cookie cookie) =>
@@ -654,8 +706,11 @@ public sealed class CookieStore : ICookieStore
     private void RemoveExpired(DateTimeOffset now)
     {
         long nowUnixSeconds = now.ToUnixTimeSeconds();
-        cookies.RemoveAll(cookie => !cookie.IsSessionCookie && cookie.ExpiresUnixSeconds < nowUnixSeconds);
+        cookies.RemoveAll(cookie => HasExpired(cookie, nowUnixSeconds));
     }
+
+    private static bool HasExpired(Cookie cookie, long nowUnixSeconds) =>
+        !cookie.IsSessionCookie && cookie.ExpiresUnixSeconds < nowUnixSeconds;
 
     /// <summary>
     /// curl's domain test in <c>Curl_cookie_getlist</c>; a cookie without a domain goes only to a host that

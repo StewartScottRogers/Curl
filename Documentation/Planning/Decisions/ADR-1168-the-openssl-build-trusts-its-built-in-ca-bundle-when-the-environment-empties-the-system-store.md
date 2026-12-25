@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-30
+- Amended by: ADR-1869 (`--capath` without a CA file)
 - Decided by Claude under Stewart's delegation
 - Task: BL-4383 (measured by BL-4380)
 

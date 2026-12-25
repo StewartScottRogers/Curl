@@ -52,18 +52,21 @@ public static class SetCookieParser
     /// origin that is not secure (not <c>https</c>, <c>wss</c>, <c>localhost</c>, <c>127.0.0.1</c> or
     /// <c>::1</c>) refuses the cookie.</item>
     /// <item><c>Path</c>, <c>Domain</c>, <c>Max-Age</c> and <c>Expires</c> count only with <c>=</c>
-    /// and a value that is not empty; the last <c>Path</c> wins, and every <c>Domain</c> must match.</item>
-    /// <item><c>Path</c> loses one leading quote and then one trailing one, becomes <c>/</c> when it
-    /// does not start with <c>/</c>, and loses one trailing <c>/</c> unless it is <c>/</c>. Without one,
-    /// the path is the request path up to its last <c>/</c>, or <c>/</c>.</item>
+    /// and a value that is not empty; the last <c>Path</c> that is read wins, and every <c>Domain</c> must match.</item>
+    /// <item><c>Path</c> is read only when it starts with <c>/</c> or a quote and <c>/</c> (curl 8.24.0, BL-6761);
+    /// any other is ignored. A path read loses one leading quote and then one trailing one, and loses one
+    /// trailing <c>/</c> unless it is <c>/</c>. Without one, the path is the request path up to its last
+    /// <c>/</c>, or <c>/</c>.</item>
     /// <item><c>Domain</c> loses one leading dot and must then be the request host or a parent of it,
     /// compared case-insensitively, or the cookie is refused; for an IP-address host it must be the
     /// address itself and the cookie stays host-only.</item>
-    /// <item><c>Max-Age</c> is read as leading digits after an optional quote, and always wins over
-    /// <c>Expires</c>; no digits, or <c>0</c>, means already expired, and too many means the cap.</item>
-    /// <item><c>Expires</c> counts only when no <c>Max-Age</c> or earlier date was read and it is
-    /// shorter than 80 characters; a text <see cref="CurlDateParser"/> refuses is ignored, and a date
-    /// at or before the epoch means already expired.</item>
+    /// <item><c>Max-Age</c> is an optional quote, an optional <c>-</c>, digits and an optional closing quote,
+    /// and then always wins over <c>Expires</c>; a negative number or <c>0</c> means already expired, and
+    /// too many means the cap. Text that is not a number is ignored, and so is a number followed by
+    /// anything else, which then wins over nothing (curl 8.24.0, BL-6761).</item>
+    /// <item><c>Expires</c> counts only when no <c>Max-Age</c> was read and it is shorter than 80
+    /// characters; the last one that <see cref="CurlDateParser"/> reads wins, one it refuses is ignored,
+    /// and a date at or before the epoch means already expired (curl 8.24.0, BL-6761).</item>
     /// <item>Any other attribute is ignored.</item>
     /// </list>
     /// <para>
@@ -98,10 +101,8 @@ public static class SetCookieParser
     /// <item><c>invalid octets in value, cookie dropped</c>: a tab or other control character inside a part's trimmed value.</item>
     /// <item><c>invalid cookie, dropped</c>: the first part has no <c>=</c>, or an empty name.</item>
     /// <item><c>skipped cookie because not 'secure'</c>: <c>Secure</c> from an origin that is not secure.</item>
-    /// <item><c>skipped cookie with bad tailmatch domain: </c> and the rest of the header from the
-    /// <c>Domain</c> value that failed to match, its leading blanks and one leading dot left out, then the
-    /// line's CR LF, which curl's <c>%s</c> prints too (BL-1298). A header line received with a bare LF
-    /// would print only LF in curl; the header value no longer says which ending it had.</item>
+    /// <item><c>skipped cookie with bad tailmatch domain: </c> and the <c>Domain</c> value that failed to match, its leading blanks and one leading dot left out
+    /// and nothing after it, with no line end of its own (curl 8.24.0, BL-6798).</item>
     /// <item><c>oversized cookie dropped, name/val </c><i>n</i><c> + </c><i>v</i><c> bytes</c>: the trimmed
     /// name's <i>n</i> and value's <i>v</i> characters are more than <see cref="LongestNameAndValue"/> together
     /// (measured on curl 8.21.0, 2026-10-02, BL-1225: a 4000-byte name and a 97-byte value print
@@ -120,14 +121,15 @@ public static class SetCookieParser
     /// The <c>-v</c> line, without curl's <c>* </c>, when curl drops the cookie with one; otherwise
     /// <see langword="null"/>.
     /// </param>
+    /// <param name="usedProxy"><see langword="true"/> when the request was sent through a proxy, which makes a loopback host not secure (curl 8.24.0, BL-6762).</param>
     /// <returns>The cookie; <see langword="null"/> when curl drops it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="headerValue"/> or <paramref name="requestUrl"/> is <see langword="null"/>.</exception>
-    public static Cookie? Parse(string headerValue, CurlUrl requestUrl, DateTimeOffset now, out string? refusal)
+    public static Cookie? Parse(string headerValue, CurlUrl requestUrl, DateTimeOffset now, out string? refusal, bool usedProxy = false)
     {
         ArgumentNullException.ThrowIfNull(headerValue);
         ArgumentNullException.ThrowIfNull(requestUrl);
 
-        return ParseFor(headerValue, requestUrl, now, out refusal);
+        return ParseFor(headerValue, requestUrl, now, usedProxy, out refusal);
     }
 
     /// <summary>
@@ -138,7 +140,7 @@ public static class SetCookieParser
     /// The rules are <see cref="Parse(string, CurlUrl, DateTimeOffset)"/>'s, except where they need the request: <c>Secure</c> is always
     /// accepted; any <c>Domain</c> is accepted, loses one leading dot and includes subdomains, even an IP
     /// address; without one the domain is empty, and the cookie is sent to every host and never written
-    /// to the jar; without a <c>Path</c> the path is empty, which sorts before <c>/</c> and matches every path.
+    /// to the jar; without a <c>Path</c> the path is <c>/</c> (curl 8.24.0, BL-6761).
     /// </remarks>
     /// <param name="headerValue">Everything after the <c>Set-Cookie:</c> prefix and the blanks that follow it, without the line ending.</param>
     /// <param name="now">The time the file is read, which <c>Max-Age</c> counts from and the 400-day cap applies to.</param>
@@ -152,7 +154,7 @@ public static class SetCookieParser
     /// (BL-461).
     /// </summary>
     /// <remarks>
-    /// The lines are <see cref="Parse(string, CurlUrl, DateTimeOffset, out string?)"/>'s for the invalid octets
+    /// The lines are <see cref="Parse(string, CurlUrl, DateTimeOffset, out string?, bool)"/>'s for the invalid octets
     /// and for a first part with no <c>=</c> or no name, which curl 8.23.0 drops as <c>invalid cookie, dropped</c>
     /// (BL-6274); <c>Secure</c> and <c>Domain</c> never refuse a cookie file line.
     /// </remarks>
@@ -168,10 +170,10 @@ public static class SetCookieParser
     {
         ArgumentNullException.ThrowIfNull(headerValue);
 
-        return ParseFor(headerValue, requestUrl: null, now, out refusal);
+        return ParseFor(headerValue, requestUrl: null, now, usedProxy: false, out refusal);
     }
 
-    private static Cookie? ParseFor(string headerValue, CurlUrl? requestUrl, DateTimeOffset now, out string? refusal)
+    private static Cookie? ParseFor(string headerValue, CurlUrl? requestUrl, DateTimeOffset now, bool usedProxy, out string? refusal)
     {
         refusal = null;
         if (headerValue.Length > LongestHeaderValue)
@@ -179,7 +181,7 @@ public static class SetCookieParser
             return null;
         }
 
-        CookieUnderConstruction cookie = new(headerValue, requestUrl, now.ToUnixTimeSeconds());
+        CookieUnderConstruction cookie = new(requestUrl, now.ToUnixTimeSeconds(), usedProxy);
         if (!TryReadParts(headerValue, cookie))
         {
             refusal = cookie.Refusal;
@@ -266,47 +268,41 @@ public static class SetCookieParser
         position = nameEnd;
         if (!hasEquals)
         {
-            return new HeaderPart(name, hasEquals: false, string.Empty, nameEnd);
+            return new HeaderPart(name, hasEquals: false, string.Empty);
         }
 
-        string value = ReadValue(text, ref position, out int valueStart);
-        return new HeaderPart(name, hasEquals: true, value, valueStart);
+        string value = ReadValue(text, ref position);
+        return new HeaderPart(name, hasEquals: true, value);
     }
 
     /// <summary>
-    /// Reads from just after the <c>=</c> at <paramref name="position"/> up to the next <c>;</c>, trimmed;
-    /// <paramref name="valueStart"/> is where the trimmed value starts in <paramref name="text"/>.
+    /// Reads from just after the <c>=</c> at <paramref name="position"/> up to the next <c>;</c>, trimmed.
     /// </summary>
-    private static string ReadValue(string text, ref int position, out int valueStart)
+    private static string ReadValue(string text, ref int position)
     {
         int untrimmedStart = position + 1;
         int valueEnd = text.IndexOf(';', untrimmedStart);
         position = valueEnd < 0 ? text.Length : valueEnd;
-        string withoutLeadingBlanks = text[untrimmedStart..position].TrimStart(' ', '\t');
-        valueStart = position - withoutLeadingBlanks.Length;
-        return withoutLeadingBlanks.TrimEnd(' ', '\t');
+        return text[untrimmedStart..position].Trim(' ', '\t');
     }
 
     /// <summary>
-    /// One <c>;</c>-separated part: its trimmed name, whether <c>=</c> followed it, its trimmed value, and
-    /// where that value starts in the header.
+    /// One <c>;</c>-separated part: its trimmed name, whether <c>=</c> followed it, and its trimmed value.
     /// </summary>
-    private readonly struct HeaderPart(string name, bool hasEquals, string value, int valueStart)
+    private readonly struct HeaderPart(string name, bool hasEquals, string value)
     {
         public string Name { get; } = name;
 
         public bool HasEquals { get; } = hasEquals;
 
         public string Value { get; } = value;
-
-        public int ValueStart { get; } = valueStart;
     }
 
     /// <summary>
-    /// The fields read so far from <paramref name="headerValue"/>, as curl fills its <c>struct Cookie</c> while it
+    /// The fields read so far from a header, as curl fills its <c>struct Cookie</c> while it
     /// parses; <paramref name="requestUrl"/> is <see langword="null"/> for a line of a cookie file.
     /// </summary>
-    private sealed class CookieUnderConstruction(string headerValue, CurlUrl? requestUrl, long nowUnixSeconds)
+    private sealed class CookieUnderConstruction(CurlUrl? requestUrl, long nowUnixSeconds, bool usedProxy)
     {
         private readonly string? host = requestUrl is null ? null : CookieOrigin.HostOf(requestUrl);
 
@@ -327,6 +323,8 @@ public static class SetCookieParser
         private bool isHttpOnly;
 
         private long expiresUnixSeconds;
+
+        private bool hasMaxAge;
 
         /// <summary>The <c>-v</c> line curl prints for the refusal; <see langword="null"/> when it prints none.</summary>
         public string? Refusal { get; private set; }
@@ -386,7 +384,7 @@ public static class SetCookieParser
             if (flag.Equals("secure", StringComparison.OrdinalIgnoreCase))
             {
                 isSecure = true;
-                return requestUrl is null || CookieOrigin.IsSecure(requestUrl) || Refuse("skipped cookie because not 'secure'");
+                return requestUrl is null || CookieOrigin.IsSecure(requestUrl, usedProxy) || Refuse("skipped cookie because not 'secure'");
             }
 
             isHttpOnly |= flag.Equals("httponly", StringComparison.OrdinalIgnoreCase);
@@ -398,15 +396,15 @@ public static class SetCookieParser
             switch (attribute)
             {
                 case "path":
-                    path = CookieFieldRules.SanitizePath(part.Value);
+                    path = CookieFieldRules.StartsWithSlash(part.Value) ? CookieFieldRules.SanitizePath(part.Value) : path;
                     return true;
                 case "domain":
                     return TrySetDomain(part);
                 case "max-age":
-                    expiresUnixSeconds = ExpiryFromMaxAge(part.Value);
+                    ApplyMaxAge(part.Value);
                     return true;
                 case "expires":
-                    SetExpiryFromExpires(part.Value);
+                    ApplyExpires(part.Value);
                     return true;
                 default:
                     return true;
@@ -434,47 +432,86 @@ public static class SetCookieParser
             bool matches = hostIsIpAddress ? string.Equals(candidate, host, StringComparison.Ordinal) : CookieOrigin.IsDomainOrSubdomain(candidate, host);
             domain = candidate;
             includesSubdomains = !hostIsIpAddress;
-            return matches || Refuse($"skipped cookie with bad tailmatch domain: {headerValue[(part.ValueStart + dotLength)..]}\r\n");
+            return matches || Refuse($"skipped cookie with bad tailmatch domain: {candidate}");
         }
 
-        private long ExpiryFromMaxAge(string attributeValue)
+        /// <summary>
+        /// curl 8.24.0's <c>parse_maxage</c>: an optional quote, an optional <c>-</c> and digits, then an optional
+        /// closing quote and nothing else. A negative or zero number means already expired, a number too large
+        /// means the largest expiry. Text with no digits clears the expiry read so far and is otherwise ignored;
+        /// a number followed by anything else, or too large to read, leaves that number as the raw expiry
+        /// without counting as a <c>Max-Age</c>, which a later <c>Expires</c> may still replace (upstream test31).
+        /// </summary>
+        private void ApplyMaxAge(string attributeValue)
         {
-            string unquoted = attributeValue.StartsWith('"') ? attributeValue[1..] : attributeValue;
-            string digits = new([.. unquoted.TakeWhile(char.IsAsciiDigit)]);
-            if (digits.Length == 0)
-            {
-                return AlreadyExpired;
-            }
-
-            if (!long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds))
-            {
-                return long.MaxValue;
-            }
-
-            return seconds == 0 ? AlreadyExpired : AddCapped(seconds);
-        }
-
-        private long AddCapped(long seconds) => long.MaxValue - nowUnixSeconds < seconds ? long.MaxValue : nowUnixSeconds + seconds;
-
-        private void SetExpiryFromExpires(string attributeValue)
-        {
-            if (expiresUnixSeconds != 0 || attributeValue.Length >= ShortestIgnoredExpires || !CurlDateParser.TryParse(attributeValue, out long seconds))
+            expiresUnixSeconds = ReadMaxAgeNumber(attributeValue, out bool isNegative, out bool isWholeValue);
+            if (!isWholeValue)
             {
                 return;
             }
 
-            expiresUnixSeconds = seconds <= 0 ? AlreadyExpired : seconds;
+            hasMaxAge = true;
+            expiresUnixSeconds = CapExpiry(isNegative || expiresUnixSeconds == 0 ? AlreadyExpired : AddCapped(expiresUnixSeconds));
         }
 
+        /// <summary>
+        /// Reads the number of <paramref name="attributeValue"/> as curl's <c>curlx_str_number</c> does: 0 when it has
+        /// no digits, <see cref="long.MaxValue"/> when they overflow, else the digits' value.
+        /// <paramref name="isWholeValue"/> is whether nothing but an optional closing quote follows them.
+        /// </summary>
+        private static long ReadMaxAgeNumber(string attributeValue, out bool isNegative, out bool isWholeValue)
+        {
+            bool isQuoted = attributeValue.StartsWith('"');
+            string unquoted = isQuoted ? attributeValue[1..] : attributeValue;
+            isNegative = unquoted.StartsWith('-');
+            string unsigned = isNegative ? unquoted[1..] : unquoted;
+            int digitCount = LeadingDigitCount(unsigned);
+            isWholeValue = false;
+            if (!long.TryParse(unsigned.AsSpan(0, digitCount), NumberStyles.None, CultureInfo.InvariantCulture, out long seconds))
+            {
+                return digitCount == 0 ? 0 : long.MaxValue;
+            }
+
+            isWholeValue = EndsAfterOptionalClosingQuote(unsigned[digitCount..], isQuoted);
+            return seconds;
+        }
+        private static int LeadingDigitCount(string text)
+        {
+            int firstNonDigit = text.AsSpan().IndexOfAnyExceptInRange('0', '9');
+            return firstNonDigit < 0 ? text.Length : firstNonDigit;
+        }
+
+        private static bool EndsAfterOptionalClosingQuote(string rest, bool isQuoted) =>
+            rest.Length == 0 || (isQuoted && rest == "\"");
+        private long AddCapped(long seconds) => long.MaxValue - nowUnixSeconds < seconds ? long.MaxValue : nowUnixSeconds + seconds;
+
+        /// <summary>
+        /// curl 8.24.0's <c>parse_expires</c>: a <c>Max-Age</c> wins, otherwise the last date that reads wins, and
+        /// a date that does not read leaves the expiry as it was.
+        /// </summary>
+        private void ApplyExpires(string attributeValue)
+        {
+            if (hasMaxAge || attributeValue.Length >= ShortestIgnoredExpires)
+            {
+                return;
+            }
+
+            if (CurlDateParser.TryParse(attributeValue, out long seconds))
+            {
+                expiresUnixSeconds = seconds <= 0 ? AlreadyExpired : seconds;
+            }
+
+            expiresUnixSeconds = CapExpiry(expiresUnixSeconds);
+        }
         public Cookie? Finish()
         {
-            string finalPath = path ?? (requestUrl is null ? string.Empty : DefaultPath(requestUrl.AbsolutePath));
+            string finalPath = path ?? (requestUrl is null ? "/" : DefaultPath(requestUrl.AbsolutePath));
             if (!CookieFieldRules.SatisfiesNamePrefix(name, isSecure, finalPath, includesSubdomains))
             {
                 return null;
             }
 
-            return new Cookie(name, value, domain ?? host, includesSubdomains, finalPath, isSecure, isHttpOnly, CapExpiry(expiresUnixSeconds));
+            return new Cookie(name, value, domain ?? host, includesSubdomains, finalPath, isSecure, isHttpOnly, expiresUnixSeconds);
         }
 
         /// <summary>The request path up to, not including, its last <c>/</c>; <c>/</c> when that leaves nothing.</summary>

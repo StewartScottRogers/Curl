@@ -227,6 +227,15 @@ internal sealed class SshTransferException(CurlExitCode exitCode, string message
         ScpUploadFailed("SCP requires a known file size for upload");
 
     /// <summary>
+    /// Creates the failure curl 8.24.0 reports when a non-empty SCP upload is asked to
+    /// convert line endings (<c>--crlf</c>): exit 25 and <c>SCP cannot do CRLF conversions on
+    /// upload</c>, before any channel is opened and after the unknown-size check (BL-6845).
+    /// </summary>
+    /// <returns>The exception.</returns>
+    internal static SshTransferException ScpUploadCannotConvertLineEndings() =>
+        ScpUploadFailed("SCP cannot do CRLF conversions on upload");
+
+    /// <summary>
     /// Creates the failure curl 8.21.0 reports when libssh2 cannot start an SCP upload:
     /// exit 25, to which curl maps every libssh2 failure there, and libssh2's message, such
     /// as <c>failed to send file</c>, measured 2026-09-29 (BL-577, ADR-0258).

@@ -1,9 +1,12 @@
+using Curl.Extension.Abstractions;
+
 namespace Curl.Extension.GrpcWeb;
 
 /// <summary>
 /// Checks a gRPC-Web call's <c>grpc-status</c>, from the trailers frame or, in a trailers-only response, the response
 /// headers (PROTOCOL-WEB.md, "Message framing"). Status 0, OK, leaves the transfer as it is; any other fails it with
-/// exit 22 and the status and its percent-decoded <c>grpc-message</c>; none at all fails it with exit 8.
+/// exit 22 and the status and its percent-decoded <c>grpc-message</c>,
+/// control characters escaped; none at all fails it with exit 8.
 /// </summary>
 internal static class GrpcWebStatus
 {
@@ -28,7 +31,7 @@ internal static class GrpcWebStatus
         string text = message is null
             ? $"--grpc-web: the call failed with grpc-status {status}"
             : $"--grpc-web: the call failed with grpc-status {status}: {Uri.UnescapeDataString(message)}";
-        return Failure(CurlExitCode.HttpReturnedError, text, result);
+        return Failure(CurlExitCode.HttpReturnedError, ServerTextEscaping.EscapeControlCharacters(text), result);
     }
 
     private static string? ValueOf(IReadOnlyList<KeyValuePair<string, string>> fields, string name) =>

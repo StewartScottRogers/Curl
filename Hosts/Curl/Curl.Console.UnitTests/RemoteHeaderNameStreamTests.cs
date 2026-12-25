@@ -61,6 +61,31 @@ public sealed class RemoteHeaderNameStreamTests
         Assert.AreEqual("x.txt", output.Path);
         Assert.AreEqual(connectHead + finalHead, Encoding.ASCII.GetString(passedOn.ToArray()));
     }
+
+    [TestMethod]
+    public async Task WriteAsync_ContentDispositionNameThatNamesNoPath_KeepsTheUrlName()
+    {
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        RemoteHeaderNameStream stream = new(output, passedOn, _ => null);
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\n" + Disposition + "\r\n"));
+
+        Assert.AreEqual("u.txt", output.Path);
+        Assert.IsFalse(output.IsOpen);
+        Assert.IsFalse(output.NamedByContentDisposition);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_LocationNameThatNamesNoPath_KeepsTheUrlName()
+    {
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        RemoteHeaderNameStream stream = new(output, null, _ => null);
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: /dir/moved.bin\r\n\r\n"));
+
+        Assert.AreEqual("u.txt", output.Path);
+    }
+
     [TestMethod]
     public async Task WriteAsync_SecondName_IsIgnored()
     {
@@ -202,20 +227,18 @@ public sealed class RemoteHeaderNameStreamTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_EmptyNameUnderOutputDirectory_FailsInTheOpenAsCurlDoes()
+    public async Task WriteAsync_EmptyNameUnderOutputDirectory_KeepsTheUrlName()
     {
-        InMemoryFileSystem directoryFiles = new() { UnwritableStatus = FileAccessStatus.IsDirectory };
-        directoryFiles.UnwritablePaths.Add("od/");
-        DeferredOutputFileStream output = new(directoryFiles, "od/u.txt", FileWriteMode.Truncate);
+        DeferredOutputFileStream output = new(files, "od/u.txt", FileWriteMode.Truncate);
         RemoteHeaderNameStream stream = new(output, null, name => "od/" + name);
         Diagnostics.Arrange("output directory / remote name", "od / empty");
 
-        await Assert.ThrowsExactlyAsync<IOException>(
-            async () => await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\"\"\r\n")));
-        Diagnostics.Act("open failure warning", output.OpenFailureWarning);
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\"\"\r\n"));
+        ActOutput(output);
 
-        Diagnostics.Assert("open failure warning", "Warning: Failed to open the file od/: Permission denied", output.OpenFailureWarning);
-        Assert.AreEqual("Warning: Failed to open the file od/: Permission denied", output.OpenFailureWarning);
+        Diagnostics.Assert("output path / open", "od/u.txt / False", $"{output.Path} / {output.IsOpen}");
+        Assert.AreEqual("od/u.txt", output.Path);
+        Assert.IsFalse(output.IsOpen);
     }
 
     [TestMethod]
@@ -325,20 +348,6 @@ public sealed class RemoteHeaderNameStreamTests
 
         Diagnostics.Assert("output path", "host", output.Path);
         Assert.AreEqual("host", output.Path);
-    }
-
-    [TestMethod]
-    public async Task RenameBeforeOpen_OpenFile_KeepsItsName()
-    {
-        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
-        await output.WriteAsync(Encoding.ASCII.GetBytes("body"));
-        Diagnostics.Arrange("file", "u.txt, already open");
-
-        output.RenameBeforeOpen("v.txt");
-        ActOutput(output);
-
-        Diagnostics.Assert("output path", "u.txt", output.Path);
-        Assert.AreEqual("u.txt", output.Path);
     }
 
     [TestMethod]

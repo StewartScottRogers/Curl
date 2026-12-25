@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Core.Multipart;
 
@@ -24,6 +25,8 @@ internal sealed class ConcatenatedReadStream : Stream
     private readonly bool[] files;
 
     private readonly long?[] callbackLengths;
+
+    private readonly long?[] fileLengths;
 
     private readonly long[] segmentReads;
 
@@ -71,10 +74,85 @@ internal sealed class ConcatenatedReadStream : Stream
     {
         this.segments = segments;
         starts = allowsSeeking ? StartsWhenEverySegmentSeeks(segments) : null;
-        files = MarkSegments(segments.Count, fileSegments ?? []);
         readsOncePerFill = ReadOnceMarks(segments.Count, callbackSegments, fileSegments);
         this.callbackLengths = LengthsByIndex(segments.Count, callbackLengths ?? new Dictionary<int, long>());
         segmentReads = new long[segments.Count];
+        files = MarkSegments(segments.Count, fileSegments ?? []);
+        fileLengths = DeclaredFileLengths(segments, fileSegments ?? []);
+    }
+
+    /// <summary>
+    /// The size each seeking file segment declared when the stream was made, by index, as a part's <c>datasize</c> is
+    /// taken once when the file is added: a read stops there and a file that ended before it is a read error, as
+    /// curl 8.24.0's <c>read_part_content</c> does (BL-6822).
+    /// </summary>
+    private static long?[] DeclaredFileLengths(IReadOnlyList<Stream> segments, IReadOnlyCollection<int> fileSegments)
+    {
+        long?[] declared = new long?[segments.Count];
+        foreach (int index in fileSegments.Where(index => segments[index].CanSeek))
+        {
+            declared[index] = segments[index].Length - segments[index].Position;
+        }
+
+        return declared;
+    }
+
+    /// <summary>
+    /// Reads the segment at <see cref="current" /> into <paramref name="buffer" />, no further than a file's declared
+    /// size, and throws when a file with a declared size ends before it.
+    /// </summary>
+    private int ReadCurrent(Span<byte> buffer)
+    {
+        Span<byte> limited = LimitedToDeclaredSize(buffer);
+        int read;
+        try
+        {
+            read = segments[current].Read(limited);
+        }
+        catch (IOException failure) when (FailsAsAFileReadError(failure))
+        {
+            throw new RequestBodyReadFailedException(MultipartFormBodyBuilder.ReadFailedMessage);
+        }
+
+        ThrowWhenFileEndedEarly(read, limited.Length);
+        return read;
+    }
+
+    /// <summary>Async twin of <see cref="ReadCurrent" />.</summary>
+    private async ValueTask<int> ReadCurrentAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        Memory<byte> limited = buffer[..LimitedToDeclaredSize(buffer.Span).Length];
+        int read;
+        try
+        {
+            read = await segments[current].ReadAsync(limited, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException failure) when (FailsAsAFileReadError(failure))
+        {
+            throw new RequestBodyReadFailedException(MultipartFormBodyBuilder.ReadFailedMessage);
+        }
+
+        ThrowWhenFileEndedEarly(read, limited.Length);
+        return read;
+    }
+
+    /// <summary>The start of <paramref name="buffer" /> that the current segment may fill: a file's remaining declared size at most.</summary>
+    private Span<byte> LimitedToDeclaredSize(Span<byte> buffer) =>
+        DeclaredLength(current) is { } declared ? buffer[..(int)Math.Min(buffer.Length, declared - segmentReads[current])] : buffer;
+
+    /// <summary>The size the segment at <paramref name="index" /> declared, a file's or a callback part's, or <see langword="null" /> when it has none (BL-6827).</summary>
+    private long? DeclaredLength(int index) => fileLengths[index] ?? callbackLengths[index];
+
+    /// <summary>Whether <paramref name="failure" /> came from a file segment and is not yet a read failure the transfer reports (curl's <c>READ_ERROR</c> for a failed <c>fread</c>).</summary>
+    private bool FailsAsAFileReadError(IOException failure) => files[current] && failure is not RequestBodyReadFailedException;
+
+    /// <summary>Throws when the current file or callback segment gave nothing although it has declared bytes left.</summary>
+    private void ThrowWhenFileEndedEarly(int read, int asked)
+    {
+        if (read == 0 && asked > 0 && DeclaredLength(current) is not null && !StoppedFilling(read))
+        {
+            throw new RequestBodyReadFailedException("A part ended before its declared size.");
+        }
     }
 
     /// <summary>One flag per segment read at most once per fill; none is set when no segment is a callback.</summary>
@@ -110,14 +188,18 @@ internal sealed class ConcatenatedReadStream : Stream
     }
 
     /// <summary>Whether the segment at <paramref name="index" /> is a file that seeks and stands at its end.</summary>
-    private bool IsFileAtItsEnd(int index) => files[index] && segments[index].CanSeek && segments[index].Position >= segments[index].Length;
+    private bool IsFileAtItsEnd(int index) => fileLengths[index] is { } declared && segmentReads[index] >= declared;
 
     /// <summary>
     /// Whether the segment at <paramref name="index" /> is known to have nothing left without being read: a file at
-    /// its end, a callback segment that gave its known size, or an encoded segment whose data has ended.
+    /// its end, a callback segment that gave its known size, or an encoded or named pipe segment whose data has ended.
     /// </summary>
     private bool IsAtItsEnd(int index) =>
-        IsFileAtItsEnd(index) || segmentReads[index] >= (callbackLengths[index] ?? long.MaxValue) || segments[index] is EncodedReadStream { IsAtItsEnd: true };
+        IsFileAtItsEnd(index) || segmentReads[index] >= (callbackLengths[index] ?? long.MaxValue) || HasDataEnded(segments[index]);
+
+    /// <summary>Whether <paramref name="segment" /> is an encoded or named pipe stream that has found its data's end.</summary>
+    private static bool HasDataEnded(Stream segment) =>
+        segment is EncodedReadStream { IsAtItsEnd: true } or FillingPipeReadStream { IsAtItsEnd: true };
 
     /// <summary>Whether reading the segment at <paramref name="index" /> counts as a fill's one callback or file read.</summary>
     private static bool CountsAsTheRead(bool[] readsOnce, int index, bool atItsEnd) => readsOnce[index] && !atItsEnd;
@@ -199,7 +281,7 @@ internal sealed class ConcatenatedReadStream : Stream
             int read;
             try
             {
-                read = segments[current].Read(buffer[filled..]);
+                read = ReadCurrent(buffer[filled..]);
             }
             catch (Exception failure) when (filled > 0)
             {
@@ -256,7 +338,7 @@ internal sealed class ConcatenatedReadStream : Stream
             int read;
             try
             {
-                read = await segments[current].ReadAsync(buffer[filled..], cancellationToken).ConfigureAwait(false);
+                read = await ReadCurrentAsync(buffer[filled..], cancellationToken).ConfigureAwait(false);
             }
             catch (Exception failure) when (filled > 0)
             {

@@ -17,15 +17,16 @@ public sealed partial class TcpConnector
             await WriteHaproxyLineAsync(header, dialed, target.Events, cancellationToken).ConfigureAwait(false);
         }
 
+        var sessionPeer = TlsSessionPeerOf(target, dialed);
         if (!target.UseTls)
         {
-            return OpenedInPlaintext(dialed, target, timings, proxyConnectResponseCode);
+            return OpenedInPlaintext(dialed, target, timings, proxyConnectResponseCode).WithTlsSessionPeer(sessionPeer);
         }
 
         ConnectResult secured;
         try
         {
-            secured = await AuthenticateTracingRecordsAsync(dialed, target, writesSslFilterAdded, cancellationToken).ConfigureAwait(false);
+            secured = await AuthenticateTracingRecordsAsync(dialed, target, sessionPeer, writesSslFilterAdded, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException canceled)
         {
@@ -58,15 +59,15 @@ public sealed partial class TcpConnector
             dialed,
             target.Events);
         WriteSslQueryAlpnLines(target, secured.ApplicationProtocol);
-        return opened;
+        return opened.WithTlsSessionPeer(sessionPeer);
     }
 
     // Runs the target's handshake over the dialled connection, traced as TLS records when
     // TlsRecordTraceFor says so, the trace moving to the application data's lines once it succeeds.
-    private async ValueTask<ConnectResult> AuthenticateTracingRecordsAsync(DialedSocket dialed, ConnectTarget target, bool writesSslFilterAdded, CancellationToken cancellationToken)
+    private async ValueTask<ConnectResult> AuthenticateTracingRecordsAsync(DialedSocket dialed, ConnectTarget target, TlsSessionPeer sessionPeer, bool writesSslFilterAdded, CancellationToken cancellationToken)
     {
         var recordTrace = TlsRecordTraceFor(dialed.Connection, dialed.TracesTcpFilter, target);
-        var secured = await AuthenticateTargetAsync(recordTrace ?? dialed.Connection, target, writesSslFilterAdded, cancellationToken).ConfigureAwait(false);
+        var secured = await AuthenticateTargetAsync(recordTrace ?? dialed.Connection, target, sessionPeer, writesSslFilterAdded, cancellationToken).ConfigureAwait(false);
         if (secured.Connection is not null)
         {
             recordTrace?.Lines = TcpIoTraceConnection.HttpsApplicationDataLines;
@@ -93,6 +94,7 @@ public sealed partial class TcpConnector
     private async ValueTask<ConnectResult> AuthenticateTargetAsync(
         IConnection plaintext,
         ConnectTarget target,
+        TlsSessionPeer sessionPeer,
         bool writesSslFilterAdded,
         CancellationToken cancellationToken)
     {
@@ -103,7 +105,7 @@ public sealed partial class TcpConnector
 
         var sslTrace = SslTraceFor(target);
         sslTrace.ReportConnecting(target.Events);
-        var secured = await AuthenticateTargetAsync(plaintext, target, cancellationToken).ConfigureAwait(false);
+        var secured = await AuthenticateTargetAsync(plaintext, target, sessionPeer, cancellationToken).ConfigureAwait(false);
         sslTrace.ReportFinished(target.Events, secured);
         return secured;
     }
@@ -111,12 +113,14 @@ public sealed partial class TcpConnector
     private ValueTask<ConnectResult> AuthenticateTargetAsync(
         IConnection plaintext,
         ConnectTarget target,
+        TlsSessionPeer sessionPeer,
         CancellationToken cancellationToken) =>
         AuthenticateAsync(
             TrustedAs(target, target.IsForwardProxy ? _proxyTlsProvider : tlsProvider),
             plaintext,
             target.TlsServerName ?? target.Host,
             target,
+            sessionPeer,
             target.IsForwardProxy,
             ApplicationProtocolsFor(target, HttpOverTlsApplicationProtocols),
             cancellationToken);
@@ -167,16 +171,17 @@ public sealed partial class TcpConnector
         IConnection plaintext,
         string host,
         ConnectTarget target,
+        TlsSessionPeer sessionPeer,
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
         CancellationToken cancellationToken)
     {
         if (provider is not ITlsProviderWithHandBuiltRedial redialing)
         {
-            return await AuthenticateOnceAsync(provider, plaintext, host, target, isProxy, applicationProtocols, cancellationToken).ConfigureAwait(false);
+            return await AuthenticateOnceAsync(provider, plaintext, host, target, sessionPeer, isProxy, applicationProtocols, cancellationToken).ConfigureAwait(false);
         }
 
-        var secured = await AuthenticateOnceAsync(redialing.ProviderFor(host), plaintext, host, target, isProxy, applicationProtocols, cancellationToken).ConfigureAwait(false);
+        var secured = await AuthenticateOnceAsync(redialing.ProviderFor(host), plaintext, host, target, sessionPeer, isProxy, applicationProtocols, cancellationToken).ConfigureAwait(false);
         return redialing.AsksForRedial(secured) ? throw new HandBuiltRedialRequiredException(isProxy) : secured;
     }
 
@@ -191,6 +196,7 @@ public sealed partial class TcpConnector
         IConnection plaintext,
         string host,
         ConnectTarget target,
+        TlsSessionPeer sessionPeer,
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
         CancellationToken cancellationToken)
@@ -208,7 +214,7 @@ public sealed partial class TcpConnector
         }
 
         var capturing = log.IsEnabled(DiagnosticLogLevel.Warning) ? new HandshakeCapturingTransferEvents(target.Events) : null;
-        var secured = await reportingProvider.AuthenticateAsClientAsync(plaintext, host, capturing ?? target.Events, isProxy, applicationProtocols, target.DiagnosticLog, cancellationToken).ConfigureAwait(false);
+        var secured = await reportingProvider.AuthenticateAsClientAsync(plaintext, host, capturing ?? target.Events, isProxy, applicationProtocols, target.DiagnosticLog, sessionPeer, cancellationToken).ConfigureAwait(false);
         if (!LoggedFailure(log, secured))
         {
             LogReportedHandshake(log, host, reportingProvider, capturing, secured);

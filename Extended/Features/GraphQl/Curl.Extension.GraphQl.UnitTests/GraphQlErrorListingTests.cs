@@ -36,5 +36,13 @@ public sealed class GraphQlErrorListingTests
         Assert.IsEmpty(LinesOf("<html>"));
     }
 
+    [TestMethod]
+    public void LinesOf_ControlCharactersFromTheServer_AreEscaped()
+    {
+        IReadOnlyList<string> lines = LinesOf("{\"errors\":[{\"message\":\"\\u001b[31mred\\nfake\",\"path\":[\"a\\rb\"]}]}");
+
+        CollectionAssert.AreEqual(new[] { "GraphQL error: \\x1B[31mred\\x0Afake at path a\\x0Db" }, lines.ToArray());
+    }
+
     private static IReadOnlyList<string> LinesOf(string body) => GraphQlErrorListing.LinesOf(Encoding.UTF8.GetBytes(body));
 }

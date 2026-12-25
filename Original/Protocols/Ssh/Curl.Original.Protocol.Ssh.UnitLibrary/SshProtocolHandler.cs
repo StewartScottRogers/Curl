@@ -70,9 +70,8 @@ public sealed class SshProtocolHandler : IProtocolHandler
     /// <param name="connector">Supplies the connection to the URL's host and port.</param>
     /// <param name="fileSystem">Where the known-hosts file and the user's key files are opened.</param>
     /// <param name="preferences">
-    /// The algorithms offered: <see cref="SshAlgorithmPreferences.WindowsReference" /> on
-    /// Windows and <see cref="SshAlgorithmPreferences.OpenSslReference" /> elsewhere, as the
-    /// platform's curl offers them.
+    /// The algorithms offered: <see cref="SshAlgorithmPreferences.OpenSslReference" /> on every
+    /// platform, as the official curl builds offer them.
     /// </param>
     /// <param name="credentialEncoding">
     /// How the user name, password and <c>--pass</c> become bytes: ADR-0022's
@@ -162,6 +161,15 @@ public sealed class SshProtocolHandler : IProtocolHandler
         return clock.Stamp(await ConnectAndRunSessionAsync(context, target, connectPhase).ConfigureAwait(false));
     }
 
+    // curl 8.24.0 names a --pubkey file just before the --key file (STD-577, BL-7054).
+    private static void ReportPublicKeyFile(ITransferContext context)
+    {
+        if (context.Ssh?.PublicKeyPath is { } path)
+        {
+            context.Events.ReportInfo(SshInfoLines.PublicKeyFile(path));
+        }
+    }
+
     // Connects, then runs the session the connection already holds, or a new one.
     private async ValueTask<TransferResult> ConnectAndRunSessionAsync(ITransferContext context, SshSessionTarget target, SshConnectPhaseLimit connectPhase)
     {
@@ -172,8 +180,11 @@ public sealed class SshProtocolHandler : IProtocolHandler
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = context.Url.Scheme,
         };
+        // curl 8.24.0 names the --key file as the connection is set up, before it connects (STD-511, BL-6914).
+        ReportPublicKeyFile(context);
+        context.Events.ReportInfo(SshInfoLines.PrivateKeyFile(context.Ssh?.PrivateKeyPath ?? string.Empty));
         string loginKey = SshKeptSession.LoginKeyOf(context);
-        ConnectResult connect = await ConnectServingAsync(connectTarget, loginKey, context.CancellationToken).ConfigureAwait(false);
+        ConnectResult connect = await ConnectServingAsync(connectTarget, loginKey, SshKeptSession.HostKeyCallbacksOf(context), context.CancellationToken).ConfigureAwait(false);
         target.Clock.Connect = connect.Timings;
         if (connect.Connection is not { } connection)
         {
@@ -236,14 +247,14 @@ public sealed class SshProtocolHandler : IProtocolHandler
         result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred };
 
     /// <summary>
-    /// Connects, and closes a reused connection whose session another login authenticated and
+    /// Connects, and closes a reused connection whose session another login or host key setting set up and
     /// connects again, as curl reuses an SSH connection only for the same user, password and
-    /// key files (ADR-0865).
+    /// key files (ADR-0865); Curl also requires the same host key settings (ADR-1873).
     /// </summary>
-    private async ValueTask<ConnectResult> ConnectServingAsync(ConnectTarget target, string loginKey, CancellationToken cancellationToken)
+    private async ValueTask<ConnectResult> ConnectServingAsync(ConnectTarget target, string loginKey, (object? Acceptance, object? Decision) callbacks, CancellationToken cancellationToken)
     {
         ConnectResult connected = await connector.ConnectAsync(target, cancellationToken).ConfigureAwait(false);
-        while (connected is { IsReused: true, Connection: { } connection } && !(connection.Session is SshKeptSession kept && kept.Serves(loginKey)))
+        while (connected is { IsReused: true, Connection: { } connection } && !HoldsASessionServing(connection, loginKey, callbacks))
         {
             await connection.DisposeAsync().ConfigureAwait(false);
             connected = await connector.ConnectAsync(target, cancellationToken).ConfigureAwait(false);
@@ -251,6 +262,9 @@ public sealed class SshProtocolHandler : IProtocolHandler
 
         return connected;
     }
+
+    private static bool HoldsASessionServing(IConnection connection, string loginKey, (object? Acceptance, object? Decision) callbacks) =>
+        connection.Session is SshKeptSession kept && kept.Serves(loginKey) && kept.HostKeyCallbacks.Equals(callbacks);
 
     // A reused session's transfer: no handshake, no authentication and, over SFTP, the
     // session and home directory the connection already holds, as curl 8.22.0 reuses it
@@ -264,8 +278,35 @@ public sealed class SshProtocolHandler : IProtocolHandler
 
     private static readonly TimeSpan ShutDownTimeout = TimeSpan.FromSeconds(5);
 
+    // The failures curl 8.24.0 meets before any file byte moves, after which it reuses the
+    // connection for the next URL (measured, BL-7192). A broken connection is none of them.
+    private static readonly CurlExitCode[] ExitCodesCurlKeepsTheConnectionAfter =
+    [
+        CurlExitCode.RemoteFileNotFound,
+        CurlExitCode.RemoteAccessDenied,
+        CurlExitCode.QuoteError,
+        CurlExitCode.UploadFailed,
+        CurlExitCode.RangeError,
+        CurlExitCode.BadDownloadResume,
+        CurlExitCode.RemoteDiskFull,
+        CurlExitCode.RemoteFileExists,
+    ];
+
+    /// <summary>
+    /// Tells whether curl 8.24.0 keeps the connection for the next URL after this outcome: a
+    /// success, a failure it meets before any file byte moves, and exit 79 with a message of its
+    /// own, such as an upload to a directory. It closes it after a failure while the bytes move
+    /// (exits 18, 23, 63 and <c>Error in the SSH layer</c>).
+    /// </summary>
+    /// <param name="result">The transfer's outcome.</param>
+    /// <returns><see langword="true" /> when the connection is kept.</returns>
+    internal static bool KeepsConnection(TransferResult result) =>
+        result.IsSuccess
+        || ExitCodesCurlKeepsTheConnectionAfter.Contains(result.ExitCode)
+        || (result.ExitCode == CurlExitCode.Ssh && result.ErrorMessage != SshTransferException.SshLayerErrorMessage);
+
     // Runs the transfer, then leaves the session on the connection for the run's connection
-    // cache after a success, and otherwise closes the SFTP channel and ends the session with
+    // cache when curl keeps the connection (KeepsConnection), and otherwise closes the SFTP channel and ends the session with
     // DISCONNECT, as it ends when the connection cannot be kept (ADR-0865).
     // Not an await in a finally: the compiler's rethrow for one tests whether the captured
     // object is an Exception, a branch no C# code can take the other way (BL-1357).
@@ -282,7 +323,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
             failure = ExceptionDispatchInfo.Capture(exception);
         }
 
-        if (result is { IsSuccess: true } && connection.TryHoldSession(session))
+        if (result is not null && KeepsConnection(result) && connection.TryHoldSession(session))
         {
             connection.MarkReusable();
             return result;
@@ -334,7 +375,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
         }
     }
 
-    // libssh2.c ssh_connect's lines: the backend, the user, and, through an HTTPS proxy
+    // libssh2.c ssh_connect's lines: the backend (curl 8.24.0 prints no user line) and, through an HTTPS proxy
     // only, that libssh2 sends through the proxy's TLS tunnel (BL-1124).
     private void ReportSessionStart(ITransferContext context)
     {
@@ -344,7 +385,6 @@ public sealed class SshProtocolHandler : IProtocolHandler
             events.ReportInfo(SshInfoLines.CryptographyBackend(backend));
         }
 
-        events.ReportInfo(SshInfoLines.User(context.Credentials?.UserName ?? string.Empty));
         if (context.Proxy?.Kind == ProxyKind.Https)
         {
             events.ReportInfo(SshInfoLines.UsingHttpsProxy);
@@ -378,7 +418,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
         SshSessionConnection sessionConnection = new(connection);
         SshTransport transport = new(sessionConnection, offered, SshAlgorithmCatalogue.Implemented, randomSource, ephemeralKeySource, log.Transport);
         SshKeyExchangeResult keys = await ExchangeKeysAsync(context, transport, log, connectPhase).ConfigureAwait(false);
-        SshKeptSession session = new(transport, sessionConnection, new SftpSessionSlot(keepsSession: true), loginKey);
+        SshKeptSession session = new(transport, sessionConnection, new SftpSessionSlot(keepsSession: true), loginKey) { HostKeyCallbacks = SshKeptSession.HostKeyCallbacksOf(context) };
         return await TransferAndKeepOrDisconnectAsync(context, connection, session, () => AuthenticateAndTransferAsync(context, target, session, keys.HostKey, trace, connectPhase)).ConfigureAwait(false);
     }
 
@@ -520,10 +560,10 @@ public sealed class SshProtocolHandler : IProtocolHandler
     }
 
     // An upload is sent (ADR-0258); otherwise the file is downloaded (ADR-0225).
-    private static async ValueTask<TransferResult> TransferOverScpAsync(ITransferContext context, SshTransport transport, Stream output, SshStateTrace trace) =>
+    private static ValueTask<TransferResult> TransferOverScpAsync(ITransferContext context, SshTransport transport, Stream output, SshStateTrace trace) =>
         context.Upload is { } upload
-            ? await new ScpFileUpload(transport, context.Events) { Trace = trace, ConvertLineEndings = context.ConvertLineEndings }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken).ConfigureAwait(false)
-            : await new ScpFileDownload(transport) { Trace = trace, NoBody = context.NoBody }.DownloadAsync(context.Url.AbsolutePath, output, context.Progress, context.CancellationToken, context.MaxFileSize).ConfigureAwait(false);
+            ? new ScpFileUpload(transport, context.Events) { Trace = trace, ConvertLineEndings = context.ConvertLineEndings || context.UseAscii }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken)
+            : new ScpFileDownload(transport) { Trace = trace, NoBody = context.NoBody }.DownloadAsync(context.Url.AbsolutePath, output, context.Progress, context.CancellationToken, context.MaxFileSize);
 
     // An upload is sent (ADR-0244); otherwise a path ending with a slash is listed and any
     // other is downloaded (ADR-0241). Each runs the -Q commands around it (ADR-0247), with
@@ -534,11 +574,11 @@ public sealed class SshProtocolHandler : IProtocolHandler
         SftpQuoteCommands quotes = SftpQuoteCommands.From(context, OperatingSystem.IsWindows(), trace);
         if (context.Upload is { } upload)
         {
-            return await new SftpFileUpload(transport, context.Events) { Trace = trace, Sessions = sftp }.UploadAsync(urlPath, SftpUploadOptions.From(context), upload, context.Progress, context.CancellationToken, quotes).ConfigureAwait(false);
+            return await new SftpFileUpload(transport, context.Events) { Trace = trace, Sessions = sftp }.UploadAsync(urlPath, SftpUploadOptions.From(context, !OperatingSystem.IsWindows()), upload, context.Progress, context.CancellationToken, quotes).ConfigureAwait(false);
         }
 
         return SftpRemotePath.NamesDirectory(urlPath)
-            ? await new SftpDirectoryListing(transport) { Trace = trace, Sessions = sftp }.ListAsync(urlPath, context.ListOnly, context.NoBody, output, context.Progress, context.CancellationToken, quotes, context.MaxFileSize).ConfigureAwait(false)
+            ? await new SftpDirectoryListing(transport) { Trace = trace, Sessions = sftp, CreateDirectories = context.FtpCreateDirectories, Events = context.Events }.ListAsync(urlPath, context.ListOnly, context.NoBody, output, context.Progress, context.CancellationToken, quotes, context.MaxFileSize).ConfigureAwait(false)
             : await new SftpFileDownload(transport) { Trace = trace, NoBody = context.NoBody, Sessions = sftp }.DownloadAsync(urlPath, context.CreateFileMode, output, context.Progress, context.CancellationToken, quotes, context.Range, context.ResumeFrom, context.MaxFileSize, context.RangeText).ConfigureAwait(false);
     }
 

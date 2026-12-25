@@ -178,6 +178,8 @@ public sealed class TlsSessionFileLinesTests
     [TestMethod]
     public void CreateTlsProvider_WithSessionsAndTheOption_IsTheHandBuiltProvider()
     {
+        // Without an option, only the Schannel build runs on SslStream (ADR-1878).
+        Type plainProvider = OperatingSystem.IsWindows() ? typeof(SslStreamTlsProvider) : typeof(HandBuiltTlsProvider);
         var sessions = new TlsSessionCache(TimeProvider.System);
         Diagnostics.Arrange("cases", "sessions file, curves, sessions file without a cache, no options, no session id");
 
@@ -191,12 +193,12 @@ public sealed class TlsSessionFileLinesTests
 
         Diagnostics.Assert(
             "providers",
-            "HandBuiltTlsProvider, HandBuiltTlsProvider, HandBuiltTlsProvider, SslStreamTlsProvider, HandBuiltTlsProvider",
+            $"HandBuiltTlsProvider, HandBuiltTlsProvider, HandBuiltTlsProvider, {plainProvider.Name}, HandBuiltTlsProvider",
             providers);
         Assert.IsInstanceOfType<HandBuiltTlsProvider>(withFile);
         Assert.IsInstanceOfType<HandBuiltTlsProvider>(withCurves);
         Assert.IsInstanceOfType<HandBuiltTlsProvider>(withFileNoCache);
-        Assert.IsInstanceOfType<SslStreamTlsProvider>(plain);
+        Assert.IsInstanceOfType(plain, plainProvider);
         Assert.IsInstanceOfType<HandBuiltTlsProvider>(noSessionId);
     }
 

@@ -78,7 +78,7 @@ internal static class HttpConnectionSend
     // peer's alert) reads once for the alert still waiting: curl 8.23.0's OpenSSL build fails such a
     // request with it, exit 56 (BL-6474 Notes, as the CONNECT's write in BL-6444); with no alert, or
     // for any other failure, it stays the exit 55 send failure.
-    private static async ValueTask<HttpTransferException> SendFailedOrPendingAlertAsync(IConnection connection, IOException exception, CancellationToken cancellationToken)
+    internal static async ValueTask<HttpTransferException> SendFailedOrPendingAlertAsync(IConnection connection, IOException exception, CancellationToken cancellationToken)
     {
         if (connection.IsSecure && connection is not IHttpStreamConnection && exception is not DeferredTlsHandshakeFailedException && CurlSocketErrorText.SendFailure(exception) is not null)
         {
@@ -100,9 +100,12 @@ internal static class HttpConnectionSend
     }
 
     // A TLS handshake deferred to the first write (--tls-earlydata, BL-1105) fails as the
-    // connect would have; any other failed write is exit 55.
-    private static HttpTransferException SendFailed(IOException exception) =>
-        exception is DeferredTlsHandshakeFailedException handshake
-            ? new(handshake.ExitCode, handshake.Message)
-            : new(CurlExitCode.SendError, HttpTransferMessages.SendFailure(exception));
+    // connect would have, and a proxy's end of an HTTP/2 tunnel as the receive that met it,
+    // exit 56 (STD-523); any other failed write is exit 55.
+    private static HttpTransferException SendFailed(IOException exception) => exception switch
+    {
+        DeferredTlsHandshakeFailedException handshake => new(handshake.ExitCode, handshake.Message),
+        HttpProxyTunnelEndedException => HttpTransferException.OfReceiveFailure(exception),
+        _ => new(CurlExitCode.SendError, HttpTransferMessages.SendFailure(exception)),
+    };
 }

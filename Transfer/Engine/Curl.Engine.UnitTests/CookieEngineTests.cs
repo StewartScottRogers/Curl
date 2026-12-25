@@ -201,7 +201,7 @@ public sealed class CookieEngineTests
     }
 
     [TestMethod]
-    public async Task LoadCookieFilesAsync_SecondCallAfterALineTooLong_LoadsNothingAndReturnsTrue()
+    public async Task LoadCookieFilesAsync_SecondCallAfterALineTooLong_ReadsTheFileAgainAndFailsAgain()
     {
         ReadOnlyFileSystem fileSystem = new();
         fileSystem.ExistingContent["jar.txt"] = Encoding.Latin1.GetBytes(LongCookieLine(NetscapeCookieFile.LongestLine + 1) + "\n");
@@ -212,9 +212,35 @@ public sealed class CookieEngineTests
         bool second = await cookies.LoadCookieFilesAsync(fileSystem, Stream.Null, Now, NoTransferEvents.Instance);
         Diagnostics.Act("first, second", $"{first}, {second}");
 
-        Diagnostics.Assert("first, second", "False, True", $"{first}, {second}");
+        Diagnostics.Assert("first, second", "False, False", $"{first}, {second}");
         Assert.IsFalse(first);
-        Assert.IsTrue(second);
+        Assert.IsFalse(second);
+    }
+
+    [TestMethod]
+    [DataRow("s=1; path=/", "s=1", DisplayName = "replaced by a response")]
+    [DataRow("s=1; path=/; max-age=0", "<null>", DisplayName = "deleted by a response")]
+    public async Task LoadCookieFilesAsync_NextGroupNamesTheFileAgain_KeepsWhatTheResponseSet(string setCookie, string expected)
+    {
+        // -b file A --next -b file B (STD-533, BL-7006).
+        ReadOnlyFileSystem fileSystem = new();
+        fileSystem.ExistingContent["jar.txt"] = Encoding.Latin1.GetBytes("127.0.0.1\tFALSE\t/\tFALSE\t0\ts\told\n");
+        Diagnostics.Arrange("Set-Cookie", setCookie);
+        CookieStore runCookies = new();
+        EasyHttpOptions http = new() { CookieFiles = ["jar.txt"] };
+        CookieEngine firstGroup = CookieEngine.FromHttpOptions(http, runCookies)!;
+        CookieEngine secondGroup = CookieEngine.FromHttpOptions(http, runCookies)!;
+
+        await firstGroup.LoadCookieFilesAsync(fileSystem, Stream.Null, Now, NoTransferEvents.Instance);
+        string? first = firstGroup.HandlerStore.GetCookieHeader(CurlUrl.Parse(Url), false, Now, NoTransferEvents.Instance);
+        firstGroup.HandlerStore.StoreFromResponse(CurlUrl.Parse(Url), setCookie, 0, Now, NoTransferEvents.Instance);
+        await secondGroup.LoadCookieFilesAsync(fileSystem, Stream.Null, Now, NoTransferEvents.Instance);
+        string? second = secondGroup.HandlerStore.GetCookieHeader(CurlUrl.Parse(Url), false, Now, NoTransferEvents.Instance);
+        Diagnostics.Act("first, second", $"{first}, {second ?? "<null>"}");
+
+        Diagnostics.Assert("second cookie header", expected, second ?? "<null>");
+        Assert.AreEqual("s=old", first);
+        Assert.AreEqual(expected, second ?? "<null>");
     }
 
     [TestMethod]

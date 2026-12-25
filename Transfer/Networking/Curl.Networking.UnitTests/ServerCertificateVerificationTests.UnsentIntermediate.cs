@@ -106,6 +106,7 @@ public sealed class ServerCertificateVerificationUnsentIntermediateTests
         using var otherRoot = CreateCa("CN=Other Root", null, 3);
         using var leafKey = RSA.Create(2048);
         var leafRequest = new CertificateRequest("CN=capath.test", leafKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        leafRequest.CertificateExtensions.Add(TestCertificateNames.ForDnsName("capath.test"));
         using var leaf = leafRequest.Create(intermediate, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(10), [4]);
 
         // What SslStream built: the intermediate came from the CurrentUser CA store, the root is untrusted.
@@ -156,6 +157,7 @@ public sealed class ServerCertificateVerificationUnsentIntermediateTests
 
         using var leafKey = RSA.Create(2048);
         var leafRequest = new CertificateRequest("CN=unsent.test", leafKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        leafRequest.CertificateExtensions.Add(TestCertificateNames.ForDnsName("unsent.test"));
         using var leaf = leafRequest.Create(intermediate, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(10), [2]);
 
         using var chain = new X509Chain();

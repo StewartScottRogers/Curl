@@ -39,9 +39,12 @@ public static class CacheValidation
     /// <summary>
     /// Whether a 304 response with <paramref name="notModifiedHeaders"/> selects <paramref name="stored"/>:
     /// its <c>ETag</c> matches the stored one by weak comparison when it has one, else its
-    /// <c>Last-Modified</c> is the stored one, else neither response has a validator.
+    /// <c>Last-Modified</c> is the stored one. A 304 with neither (RFC 9110 §15.4.5 requires no <c>Last-Modified</c> in it)
+    /// selects it too, because it answers a request made conditional on that one response (ADR-1683), unless
+    /// <paramref name="requestHasOwnCondition"/> and the stored response has a validator: the 304 may then answer the
+    /// request's own condition.
     /// </summary>
-    public static bool SelectsStoredResponse(StoredResponse stored, IReadOnlyList<KeyValuePair<string, string>> notModifiedHeaders)
+    public static bool SelectsStoredResponse(StoredResponse stored, IReadOnlyList<KeyValuePair<string, string>> notModifiedHeaders, bool requestHasOwnCondition = false)
     {
         var storedEntityTag = HttpHeaderValues.FindFirst(stored.Headers, "ETag");
         var storedLastModified = HttpHeaderValues.FindFirst(stored.Headers, "Last-Modified");
@@ -57,7 +60,7 @@ public static class CacheValidation
             return string.Equals(lastModified, storedLastModified, StringComparison.Ordinal);
         }
 
-        return storedEntityTag is null && storedLastModified is null;
+        return !requestHasOwnCondition || (storedEntityTag is null && storedLastModified is null);
     }
 
     /// <summary>

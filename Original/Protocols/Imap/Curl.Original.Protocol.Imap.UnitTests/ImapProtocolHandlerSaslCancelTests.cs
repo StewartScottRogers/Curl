@@ -120,6 +120,21 @@ public sealed class ImapProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
+    [DataRow("+ =\r\n", DisplayName = "text starting =")]
+    [DataRow("+ =x\r\n", DisplayName = "text starting = and more")]
+    public async Task ExecuteAsync_CramMd5ChallengeStartingWithEquals_IsCancelled(string challenge)
+    {
+        var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, [Latin1("r")]));
+
+        ImapRun run = await RunAsync(Caps("AUTH=CRAM-MD5 LOGINDISABLED") + challenge + "A002 BAD cancelled\r\n", sasl);
+
+        Diagnostics.Diff("sent", Capability + "A002 AUTHENTICATE CRAM-MD5\r\n*\r\n", run.Sent);
+        Assert.AreEqual(Capability + "A002 AUTHENTICATE CRAM-MD5\r\n*\r\n", run.Sent);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), run.Result);
+        Assert.IsEmpty(sasl.Challenges);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_CancelledThenTheNextMechanismRefused_FailsWithLoginDenied()
     {
         var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, []), ("PLAIN", PlainMessage, []));
@@ -146,22 +161,6 @@ public sealed class ImapProtocolHandlerSaslCancelTests
         Assert.AreEqual(Capability + "A002 AUTHENTICATE CRAM-MD5\r\n*\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), run.Result);
         Assert.AreEqual(1, sasl.ChoicesMade);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_NtlmTypeTwoNotBase64_IsCancelled()
-    {
-        // NTLM's Type 1 answers the first +; the Type 2 after it is the challenge NTLM reads.
-        var sasl = new RankedSaslAuthenticator(("NTLM", Latin1("T1"), []), ("PLAIN", PlainMessage, []));
-
-        ImapRun run = await RunAsync(
-            Caps("AUTH=NTLM AUTH=PLAIN") + "+ \r\n" + NotBase64 + "A002 BAD cancelled\r\n+ \r\nA003 OK done\r\n" + ListAndLogout("A004", "A005"), sasl);
-
-        Diagnostics.Assert("sent starts with", true, run.Sent.StartsWith(Capability + "A002 AUTHENTICATE NTLM\r\nVDE=\r\n*\r\nA003 AUTHENTICATE PLAIN\r\n", StringComparison.Ordinal));
-        Diagnostics.Assert("result", TransferResult.Success(0), run.Result);
-        StringAssert.StartsWith(run.Sent, Capability + "A002 AUTHENTICATE NTLM\r\nVDE=\r\n*\r\nA003 AUTHENTICATE PLAIN\r\n");
-        Assert.AreEqual(TransferResult.Success(0), run.Result);
-        Assert.IsEmpty(sasl.Challenges);
     }
 
     [TestMethod]
@@ -197,10 +196,9 @@ public sealed class ImapProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
-    [DataRow("+ =\r\n", DisplayName = "text starting =")]
-    [DataRow("+ =x\r\n", DisplayName = "text starting = and more")]
     [DataRow("+ \r\n", DisplayName = "empty text")]
-    public async Task ExecuteAsync_CramMd5ChallengeEmptyOrStartingEquals_IsHandedOverEmpty(string challenge)
+    [DataRow("+\r\n", DisplayName = "no text")]
+    public async Task ExecuteAsync_CramMd5ChallengeEmpty_IsHandedOverEmpty(string challenge)
     {
         var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, [Latin1("r")]));
 
@@ -282,6 +280,27 @@ public sealed class ImapProtocolHandlerSaslCancelTests
         Assert.AreEqual(TransferResult.Success(0), run.Result);
         CollectionAssert.Contains(events.Info, SecurityLayerFailure);
         CollectionAssert.AreEqual(new[] { "PLAIN" }, sasl.Offers[1]);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ExchangeGivesAnEmptyCancelReason_CancelsWithoutWritingALineAndStartsTheNextMechanism()
+    {
+        // BL-6892: a DIGEST-MD5 challenge curl cannot use is cancelled with * and no -v line.
+        var sasl = new RankedSaslAuthenticator(("GSSAPI", Latin1("G"), []), ("PLAIN", PlainMessage, []));
+        sasl.CancelReasons["GSSAPI"] = string.Empty;
+        var events = new RecordingTransferEvents();
+
+        ImapRun run = await RunAsync(
+            Caps("AUTH=GSSAPI AUTH=PLAIN") + "+ \r\n+ AAAA\r\nA002 BAD cancelled\r\n+ \r\nA003 OK done\r\n" + ListAndLogout("A004", "A005"),
+            sasl,
+            events);
+
+        Diagnostics.Diff("sent", Capability + "A002 AUTHENTICATE GSSAPI\r\nRw==\r\n*\r\nA003 AUTHENTICATE PLAIN\r\nAHVzZXIAc2VjcmV0\r\nA004 LIST \"\" *\r\nA005 LOGOUT\r\n", run.Sent);
+        Assert.AreEqual(
+            Capability + "A002 AUTHENTICATE GSSAPI\r\nRw==\r\n*\r\nA003 AUTHENTICATE PLAIN\r\nAHVzZXIAc2VjcmV0\r\nA004 LIST \"\" *\r\nA005 LOGOUT\r\n",
+            run.Sent);
+        CollectionAssert.DoesNotContain(events.Transcript, "* ");
+        CollectionAssert.DoesNotContain(events.Info, string.Empty);
     }
 
     [TestMethod]

@@ -76,7 +76,7 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The wrapping events, or <paramref name="recorded" /> without a trace.</returns>
     private ITransferEvents WithOutputFileFailureEvents(CommandLineOptions options, ITransferEvents recorded, RunningTransferState state) =>
         options.Trace != TraceKind.None
-            ? new OutputFileOpenFailureTransferEvents(recorded, state, options.Silent ? null : eventStandardError)
+            ? new OutputFileOpenFailureTransferEvents(recorded, state, options.Silent ? null : eventStandardError, terminalColumns)
             : recorded;
 
     /// <summary>

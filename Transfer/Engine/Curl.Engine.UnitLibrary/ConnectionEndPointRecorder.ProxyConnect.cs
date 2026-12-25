@@ -45,6 +45,23 @@ internal sealed partial class ConnectionEndPointRecorder
         }
     }
 
+    /// <summary>
+    /// Records whether a connect of the transfer goes through a proxy, forwarded or tunnelled, before it is attempted:
+    /// curl 8.24.0 reports <c>%{proxy_used}</c> 1 for every scheme whose transfer was set to use one, also when the
+    /// proxy or the tunnel failed (measured, BL-7050).
+    /// </summary>
+    /// <param name="target">Where the transfer is about to connect.</param>
+    internal void RecordProxyOf(ConnectTarget target) => Counts.UsedProxy |= target.Proxy is not null || target.ForwardProxy is not null;
+
+    /// <summary>
+    /// Sets <see cref="TransferReport.UsedProxy" /> on <paramref name="result" />'s report when a connect went through a
+    /// proxy and the handler did not say so, building a report as <see cref="ReportOn" /> does when the handler returned none.
+    /// </summary>
+    private TransferResult WithUsedProxy(TransferResult result) =>
+        !Counts.UsedProxy || result.Report is { UsedProxy: true }
+            ? result
+            : result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { UsedProxy = true } };
+
     /// <summary>Forgets the recorded CONNECT replies.</summary>
     private void ClearProxyConnect(bool followingRedirect)
     {

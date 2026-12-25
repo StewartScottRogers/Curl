@@ -51,6 +51,14 @@ public sealed partial class TcpConnector
     private static bool AsksForUdpTunnel(ConnectTarget target) =>
         target.IsForwardProxy && target.ConnectFailureDestination is not null;
 
+    // curl's closing line of a connect that dialled the destination (or the forward proxy) itself, whatever ended it.
+    private static string FailedToConnectDirectly(ConnectTarget target, ConnectDestination destination, long elapsedMilliseconds, string reason)
+    {
+        var via = destination.IsMapped ? $" via {destination.Host}:{destination.Port}" : string.Empty;
+        var overProxy = target.IsForwardProxy ? $" over proxy {target.Host}" : string.Empty;
+        return $"Failed to connect to {NamedInConnectFailure(target)}{via}{overProxy} after {elapsedMilliseconds} ms: {reason}";
+    }
+
     private async ValueTask<ConnectResult> ResolveAndDialDirectlyAsync(
         ConnectTarget target,
         ConnectDestination destination,
@@ -68,16 +76,13 @@ public sealed partial class TcpConnector
         var (dialed, lastDialError, lastBindFailure) = await DialFirstReachableAsync(addresses, destination.Port, destination.Host, target, cancellationToken, trace).ConfigureAwait(false);
         if (dialed is null)
         {
-            var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(nameResolved).TotalMilliseconds;
-            var via = destination.IsMapped ? $" via {destination.Host}:{destination.Port}" : string.Empty;
-            var overProxy = target.IsForwardProxy ? $" over proxy {target.Host}" : string.Empty;
-            var failureNames = NamedInConnectFailure(target);
+            var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(target.RaceStarted ?? nameResolved).TotalMilliseconds;
             return DialFailure(
                 target.Events,
                 lastDialError,
                 lastBindFailure,
                 new ConnectTimings(started, nameResolved, null, null),
-                $"Failed to connect to {failureNames}{via}{overProxy} after {elapsedMilliseconds} ms: {DialFailureText(lastBindFailure)}");
+                FailedToConnectDirectly(target, destination, elapsedMilliseconds, DialFailureText(lastBindFailure)));
         }
 
         var timings = new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null);

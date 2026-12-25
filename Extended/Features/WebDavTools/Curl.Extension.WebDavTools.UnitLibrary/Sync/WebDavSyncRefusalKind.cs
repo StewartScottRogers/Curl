@@ -11,4 +11,9 @@ public enum WebDavSyncRefusalKind
 
     /// <summary>The name under the collection is empty or holds a character no file name may hold on any platform.</summary>
     InvalidFileName,
+
+    /// <summary>
+    /// The name differs only by case from an earlier member's, and the local file system would hold one file for both.
+    /// </summary>
+    NameDiffersOnlyByCase,
 }

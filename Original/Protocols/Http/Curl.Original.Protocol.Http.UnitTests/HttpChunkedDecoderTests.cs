@@ -33,7 +33,7 @@ public sealed class HttpChunkedDecoderTests
     [DataRow("5\nhello\r\n0\n\r\n", "hello", DisplayName = "Mixed line endings")]
     [DataRow("5\r\nhello\r\r\n0\r\n\r\n", "hello", DisplayName = "Two carriage returns after the data")]
     [DataRow("A\r\nhelloworld\r\n0\r\n\r\n", "helloworld", DisplayName = "Upper-case hex")]
-    [DataRow("00000000000000005\r\nhello\r\n0\r\n\r\n", "hello", DisplayName = "Seventeen digits with leading zeros (curl 8.23.0)")]
+    [DataRow("00000000000000005\r\nhello\r\n0\r\n\r\n", "hello", DisplayName = "Seventeen digits with leading zeros (curl 8.24.0)")]
     [DataRow("5\r\nhello\r\n0\r\n\r\nGARBAGE", "hello", DisplayName = "Bytes after the body ignored")]
     public async Task CopyAsync_ChunkedBody_WritesTheDecodedData(string body, string decoded)
     {

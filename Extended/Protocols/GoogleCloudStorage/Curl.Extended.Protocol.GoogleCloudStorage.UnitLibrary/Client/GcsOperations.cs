@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Curl.Extended.Protocol.GoogleCloudStorage.Http;
 using Curl.Extended.Protocol.GoogleCloudStorage.Xml;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
@@ -53,7 +54,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
         do
         {
             GcsObjectListing listing = await client.ExchangeAsync("GET", GcsEndpoint.PathOf(bucket, string.Empty), ListQuery(prefix, urlQuery, continuationToken), null, ReadListingAsync);
-            byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => name + "\n")));
+            byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => ServerTextEscaping.EscapeListedName(name) + "\n")));
             await output.WriteAsync(lines, cancellationToken);
             written += lines.Length;
             progress.ReportDownloaded(written, null);
@@ -65,12 +66,14 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
 
     /// <summary>Uploads <paramref name="upload"/> as the object <paramref name="objectName"/> in one PUT Object, read whole first so its SHA-256 can be signed.</summary>
     /// <param name="objectName">The object name.</param>
-    /// <param name="urlQuery">The URL's query parameters (<c>?generation=N</c> is a precondition), sent with the request and signed.</param>
+    /// <param name="urlQuery">The URL's query parameters (<c>?acl</c> writes the object's access control list), sent with the request and signed.</param>
     /// <param name="upload">The bytes to upload.</param>
     /// <param name="progress">Told the bytes sent once the object is uploaded, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
+    /// <exception cref="GcsTransferException">Exit 4, before any request, when the XML API defines no such query for a PUT to an object (ADR-1820).</exception>
     internal async Task<long> UploadAsync(string objectName, IReadOnlyList<KeyValuePair<string, string>> urlQuery, Stream upload, ITransferProgress progress)
     {
+        GcsUploadQueryRefusal.RefuseUnknownUploadQuery(urlQuery);
         using MemoryStream buffered = new();
         await upload.CopyToAsync(buffered, cancellationToken);
         byte[] body = buffered.ToArray();
@@ -122,6 +125,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
     private async Task<long> CopyAsync(GcsHttpResponse response, Stream output, ITransferProgress progress, bool wholeObject)
     {
         List<DeclaredContentDigest> declared = wholeObject && !IsDecompressed(response) ? StorageDownloadVerification.DeclaredBy(response.FindHeader, false) : [];
+        WholeResultTransfer.RefuseDeclaredLength(output, response.FindHeader("Content-Length"));
         (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, declared, downloaded => progress.ReportDownloaded(downloaded, null), cancellationToken);
         return contradicted is null ? copied : throw new GcsTransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash Cloud Storage declared in {contradicted}.");
     }

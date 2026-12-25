@@ -9,4 +9,8 @@
     <ProjectReference Include="..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Extension.Abstractions.UnitTests" />
+  </ItemGroup>
+
 </Project>

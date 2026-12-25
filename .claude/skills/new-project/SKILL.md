@@ -34,7 +34,8 @@ one area folder. There is no `src/` and no `tests/` — do not create them.
 8. Strip any `Version` attributes and settings duplicated by `Directory.Build.props` /
    `Directory.Packages.props` at the root.
 9. Add `<Folder>/Curl.<Area>.UnitLibrary/CLAUDE.md` with a short purpose statement and any
-   project-specific rules.
+   project-specific rules, at most 8,192 characters (the build checks it). Describe how the code
+   works in `Internals.md` beside it, if it needs describing.
 10. Leave ahead-of-time compilation alone. `Directory.Build.props` sets
     `IsAotCompatible` for every project that is not `*.UnitTests` or `*.IntegrationTests`, and its
     `VerifyAotCompatibility` target fails the build if a project overrides it, so a new

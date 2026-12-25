@@ -5,6 +5,9 @@ using Curl.Extension.EncryptedDns.Wire;
 using Curl.Protocol.Abstractions;
 using Curl.Quic;
 using Curl.Tls;
+using DnsLookupFailure = Curl.Networking.DnsLookupFailure;
+using DnsResolution = Curl.Networking.DnsResolution;
+using IDnsResolverWithFailureReason = Curl.Networking.IDnsResolverWithFailureReason;
 
 namespace Curl.Extension.EncryptedDns.DnsOverQuic;
 
@@ -16,10 +19,10 @@ namespace Curl.Extension.EncryptedDns.DnsOverQuic;
 /// connection with DOQ_PROTOCOL_ERROR; otherwise it closes with DOQ_NO_ERROR (sections 4.3 and 4.5).
 /// </summary>
 /// <param name="connector">Opens the UDP datagram channel to the server.</param>
-/// <param name="verifier">Checks the certificate chain the server presents.</param>
+/// <param name="tlsProvider">Judges the certificate chain the server presents, and puts it to the option group's certificate checks when it carries them (ADR-1695).</param>
 /// <param name="server">The server to ask.</param>
 /// <param name="timeProvider">Times the QUIC handshake, loss recovery and idle timeout.</param>
-public sealed class DnsOverQuicResolver(IDatagramConnector connector, IServerCertificateVerifier verifier, DnsOverQuicServer server, TimeProvider timeProvider) : IDnsResolver
+public sealed class DnsOverQuicResolver(IDatagramConnector connector, ITlsProvider tlsProvider, DnsOverQuicServer server, TimeProvider timeProvider) : IDnsResolverWithFailureReason
 {
     /// <summary>The ALPN token RFC 9250 section 4.1.1 assigns to DNS over QUIC.</summary>
     public const string ApplicationProtocol = "doq";
@@ -46,19 +49,32 @@ public sealed class DnsOverQuicResolver(IDatagramConnector connector, IServerCer
     /// <param name="cancellationToken">Cancels the lookup.</param>
     /// <returns>
     /// The AAAA answer's addresses, then the A answer's; none when the name cannot be encoded, the channel or
-    /// handshake fails, the connection fails, or an answer breaks the protocol.
+    /// handshake fails, a certificate check refuses the server, the connection fails, or an answer breaks the protocol.
     /// </returns>
-    public async ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken) =>
+        (await ResolveWithFailureReasonAsync(host, cancellationToken).ConfigureAwait(false)).Addresses;
+
+    /// <summary>
+    /// Resolves <paramref name="host" /> as <see cref="ResolveAsync" /> does, saying when the server's certificate was not
+    /// trusted (ADR-1810).
+    /// </summary>
+    /// <param name="host">The host name or literal address to resolve.</param>
+    /// <param name="cancellationToken">Cancels the lookup.</param>
+    /// <returns>
+    /// The addresses, or none with <see cref="DnsLookupFailure.DnsOverQuicCertificateNotTrusted" />; any other failure gives none
+    /// and no reason.
+    /// </returns>
+    public async ValueTask<DnsResolution> ResolveWithFailureReasonAsync(string host, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
 
         if (IPAddress.TryParse(host.Trim('[', ']'), out IPAddress? literal))
         {
-            return [literal];
+            return Unexplained([literal]);
         }
 
         byte[][]? queries = EncodeQueries(host);
-        return queries is null ? [] : await AskServerAsync(queries, cancellationToken).ConfigureAwait(false);
+        return queries is null ? Unexplained([]) : await AskServerAsync(queries, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Returns the QUIC client settings for <paramref name="server" />: OpenSSL's hello offering only <c>doq</c>.</summary>
@@ -90,39 +106,47 @@ public sealed class DnsOverQuicResolver(IDatagramConnector connector, IServerCer
         return prefixed;
     }
 
-    private async ValueTask<IReadOnlyList<IPAddress>> AskServerAsync(byte[][] queries, CancellationToken cancellationToken)
+    private static DnsResolution Unexplained(IReadOnlyList<IPAddress> addresses) => new(addresses, DnsLookupFailure.None);
+
+    private async ValueTask<DnsResolution> AskServerAsync(byte[][] queries, CancellationToken cancellationToken)
     {
         DatagramOpenResult opened = await connector.OpenAsync(server.Host, server.Port, cancellationToken).ConfigureAwait(false);
         if (opened.Channel is not { } channel)
         {
-            return [];
+            return Unexplained([]);
         }
 
+        TlsProviderCertificateVerifier verifier = new(tlsProvider, server.AuthenticationName);
         QuicClientConnectionState state = new(CreateQuicSettings(server), SystemTlsRandomSource.Instance, verifier, timeProvider);
         if (!await HandshakeSucceedsAsync(state, channel, cancellationToken).ConfigureAwait(false))
         {
             state.Dispose();
             await channel.DisposeAsync().ConfigureAwait(false);
-            return [];
+            return new DnsResolution([], verifier.LookupFailure);
         }
 
         await using QuicConnection connection = new(state, channel, timeProvider);
         try
         {
-            return await ExchangeAsync(connection, queries, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<IPAddress> addresses = await verifier.RefusalOfChecksAsync(server.Port, cancellationToken).ConfigureAwait(false) is null
+                ? await ExchangeAsync(connection, queries, cancellationToken).ConfigureAwait(false)
+                : [];
+            return Unexplained(addresses);
         }
         catch (IOException)
         {
-            return [];
+            return Unexplained([]);
         }
     }
 
-    // False when the handshake fails or the channel reports the server's port unreachable (an ICMP refusal surfaces
-    // as a SocketException), so an unreachable resolver ends as a lookup that found nothing: curl's exit 6.
+    // Connects the channel first, so Linux and macOS report an ICMP port unreachable as Windows does and the channel can
+    // move to the server's next address (BL-7165). False when the handshake fails or every address refuses (a refusal
+    // surfaces as a SocketException), so an unreachable resolver ends as a lookup that found nothing: curl's exit 6.
     private async ValueTask<bool> HandshakeSucceedsAsync(QuicClientConnectionState state, IDatagramChannel channel, CancellationToken cancellationToken)
     {
         try
         {
+            channel.ConnectToServer();
             return await new QuicClientConnector(timeProvider).RunHandshakeAsync(state, channel, null, cancellationToken).ConfigureAwait(false) is null;
         }
         catch (SocketException)

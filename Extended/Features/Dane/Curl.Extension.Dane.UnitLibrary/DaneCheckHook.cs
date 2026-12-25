@@ -13,14 +13,24 @@ namespace Curl.Extension.Dane;
 /// with no usable records and a server named by an IP address leave the chain to curl's own verification.
 /// </summary>
 /// <param name="resolver">The <c>--dane</c> value naming the recursive resolver.</param>
-/// <param name="lookupThrough">Builds the lookup that queries a resolver.</param>
-internal sealed class DaneCheckHook(string resolver, Func<DaneResolverAddress, TlsaLookup> lookupThrough) : ICertificateCheckHook
+/// <param name="timeProvider">The clock the certificates that issued the server's are checked against.</param>
+/// <param name="lookupThrough">Builds the lookup that queries a resolver, through the tunnel when one is given.</param>
+internal sealed class DaneCheckHook(string resolver, TimeProvider timeProvider, Func<DaneResolverAddress, CertificateCheckTunnel?, TlsaLookup> lookupThrough) : ICertificateCheckHook
 {
+    private CertificateCheckTunnel? _tunnel;
+
     /// <inheritdoc />
     public ExtensionOption Option => DaneExtension.Option;
 
     /// <inheritdoc />
-    public async ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken)
+    public void LookUpThrough(CertificateCheckTunnel tunnel) => _tunnel = tunnel;
+
+    /// <inheritdoc />
+    public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
+        RefusalOfAsync(peerCertificates, host, port, ServerTransport.Tcp, cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, ServerTransport transport, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(peerCertificates);
         ArgumentNullException.ThrowIfNull(host);
@@ -34,30 +44,30 @@ internal sealed class DaneCheckHook(string resolver, Func<DaneResolverAddress, T
             return null;
         }
 
-        if (port is not { } tcpPort)
+        if (port is not { } serverPort)
         {
             return $"DANE: the port of the connection to {host} is unknown, so its TLSA records cannot be looked up";
         }
 
-        string name = $"_{tcpPort}._tcp.{host}";
+        string name = TlsaLookup.NameOf(host, serverPort, transport);
         TlsaLookupResult result;
         try
         {
-            result = await lookupThrough(address).LookupAsync(host, tcpPort, cancellationToken).ConfigureAwait(false);
+            result = await lookupThrough(address, _tunnel).LookupAsync(host, serverPort, transport, cancellationToken).ConfigureAwait(false);
         }
         catch (ArgumentException)
         {
             return $"DANE: {name} is not a DNS name, so its TLSA records cannot be looked up";
         }
 
-        return RefusalOf(result, peerCertificates, name);
+        return RefusalOf(result, peerCertificates, host, name);
     }
 
-    private string? RefusalOf(TlsaLookupResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string name)
+    private string? RefusalOf(TlsaLookupResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, string name)
     {
         if (result.Status == TlsaLookupStatus.Secure)
         {
-            return TlsaCertificateMatcher.Match([.. peerCertificates.Select(certificate => certificate.ToArray())], result.Records) == TlsaMatchResult.NoMatch
+            return TlsaCertificateMatcher.Match([.. peerCertificates.Select(certificate => certificate.ToArray())], result.Records, host, timeProvider.GetUtcNow()) == TlsaMatchResult.NoMatch
                 ? $"DANE: no TLSA record of {name} matches the server's certificate chain"
                 : null;
         }

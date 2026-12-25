@@ -13,7 +13,7 @@ namespace Curl.Console;
 /// <remarks>
 /// Curl has no multi state machine, so each group of lines is tied to the line or event of the transfer
 /// that curl writes next to it: the connection's <c>[SETUP]</c>, <c>[DNS]</c>, <c>[HAPPY-EYEBALLS]</c> and
-/// <c>[TCP]</c> lines, <c>Trying</c>, the connection opened event, <c>using HTTP/</c>, <c>Request
+/// <c>[TCP]</c> lines, <c>Trying</c>, the connection opened event, the first HTTP/2 or HTTP/3 stream's <c>OPENED</c> line (or, over HTTP/1, the request), <c>Request
 /// completely sent off</c>, the first response header, and the connection's <c>left intact</c> or
 /// <c>shutting down connection</c> line. A group whose line never comes is written before the next group
 /// that does, so curl's order holds whichever other components are traced. The <c>[PGRS-*] added</c>
@@ -45,7 +45,10 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     public const string DefaultSocketDescriptor = "3";
 
     private const string TcpConnectedPrefix = "[TCP] connected on fd=";
-    private const string UsingHttpPrefix = "using HTTP/";
+
+    // The first stream of a new HTTP/2 and of a new HTTP/3 connection; curl writes its [DO] lines before it (BL-7335).
+    private const string Http2FirstStreamPrefix = "[HTTP/2] [1] OPENED";
+    private const string Http3FirstStreamPrefix = "[HTTP/3] [0] OPENED";
     private const string ConnectionPrefix = "Connection #";
     private const string LeftIntactSuffix = " left intact";
     private const string ShuttingDownPrefix = "shutting down connection #";
@@ -135,8 +138,8 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
             new(["  Trying "], None),
             new([TcpConnectedPrefix], ConnectPolledLines),
             new([ConnectionOpenedAnchor], ConnectedLines, Fixed("[MULTI] [CONNECTING] connected [0][DNS][SETUP][HAPPY-EYEBALLS][TCP]")),
-            new(["[TCP] query ALPN", UsingHttpPrefix], Fixed("[MULTI] [CONNECTING] reduced to [0][TCP]", "[MULTI] [CONNECTING] -> [PROTOCONNECT]", "[MULTI] [PROTOCONNECT] -> [DO]")),
-            new([UsingHttpPrefix], None, Fixed("[MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0")),
+            new(["[TCP] query ALPN", Http2FirstStreamPrefix, Http3FirstStreamPrefix], Fixed("[MULTI] [CONNECTING] reduced to [0][TCP]", "[MULTI] [CONNECTING] -> [PROTOCONNECT]", "[MULTI] [PROTOCONNECT] -> [DO]")),
+            new([Http2FirstStreamPrefix, Http3FirstStreamPrefix], Fixed("[MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0")),
             new(["Request completely sent off"], None, RequestSentLines),
             new([ResponseHeaderAnchor], ResponsePolledLines, ResponseStartedLines),
             new([ClientWriterTraceEvents.DoneLine, ClientReaderResetTraceEvents.ResetLine, TransferEndAnchor], Fixed("[MULTI] [PERFORMING] -> [DONE]", "[MULTI] [DONE] multi_done: status: 0 prem: 0 done: 0")),
@@ -230,7 +233,16 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     public void ReportTlsEarlyData(long bytes) => inner.ReportTlsEarlyData(bytes);
 
     /// <inheritdoc />
-    public void ReportRequestHeader(ReadOnlySpan<byte> bytes) => inner.ReportRequestHeader(bytes);
+    public void ReportRequestHeader(ReadOnlySpan<byte> bytes)
+    {
+        // An HTTP/1 transfer has no stream line, so the request is what ends its connect groups.
+        if (next < RequestSentMilestone)
+        {
+            Write(Advance(Http2FirstStreamPrefix));
+        }
+
+        inner.ReportRequestHeader(bytes);
+    }
 
     /// <inheritdoc />
     public void ReportResponseHeader(ReadOnlySpan<byte> bytes)

@@ -119,7 +119,9 @@ public sealed class DpopWithRequestChangingHooksTests
             ? new Reply(200, keyConfigurations, [new("Content-Type", "application/ohttp-keys")])
             : Reply.Of(500, string.Empty));
 
-        var result = await RunAsync(server, "https://origin.example/r", "ohttp-relay", "https://relay.example/relay");
+        var values = new Dictionary<string, string> { ["ohttp-relay"] = "https://relay.example/relay", ["ohttp-keys"] = "https://origin.example/ohttp-keys" };
+
+        var result = await RunAsync(server, "https://origin.example/r", values);
 
         Assert.HasCount(2, server.Requests, result.ErrorMessage);
         CollectionAssert.AreEqual(new[] { "origin.example", "relay.example" }, server.Requests.Select(request => request.Url.Host).ToArray());

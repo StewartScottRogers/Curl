@@ -32,8 +32,8 @@ internal static partial class EngineComposition
     /// connector over its TCP connector's <see cref="TcpConnector.ForFtpDataConnections" />, so
     /// they share the pool's numbering and the connector's DNS cache and <c>--resolve</c>, but
     /// take only a matching <c>--connect-to</c> host, keeping the reply's port, as curl 8.21.0 does
-    /// (upstream test713, BL-1976), and only <c>-m</c> or the system's own connect timeout ends
-    /// one, as curl 8.21.0 does not hold it to <c>--connect-timeout</c> (measured, ADR-0286, BL-797).
+    /// (upstream test713, BL-1976), and the connector holds one to no limit of its own: the FTP
+    /// handler cancels it once <c>--connect-timeout</c> has passed, as curl 8.24.0 does (ADR-1738).
     /// </summary>
     /// <param name="transports">The option group's connectors.</param>
     /// <returns>The connector.</returns>

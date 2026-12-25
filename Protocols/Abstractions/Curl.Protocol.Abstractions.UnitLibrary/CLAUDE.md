@@ -4,7 +4,8 @@ Phase 1.
 
 Contracts every other project depends on. Depends on nothing itself. Besides the contracts it
 holds `CurlDateParser`, the one port of libcurl's `parsedate`, shared by `-z` in `Curl.Cli` and
-cookie `Expires` in `Curl.Cookies` (ADR-0074).
+cookie `Expires` in `Curl.Cookies` (ADR-0074), and
+`ConnectionLeftIntactLine`, the `-v` line every protocol writes for a connection left open.
 
 Never construct a `Socket`, `SslStream` or `HttpClient` here. Take `IConnection`
 so the tests in the matching `.UnitTests` project can drive this code from a
@@ -46,3 +47,17 @@ A request body's stream that throws a plain `IOException` has reached its end, a
 a failed file read. Only `RequestBodyReadFailedException` fails the send: the handler stops
 with exit 26 and the exception's message. `Curl.Core`'s `EncodedReadStream` throws it with
 `read error getting mime data` at a byte a multipart encoder refuses (ADR-0093).
+
+## Acknowledge a message only after a confirming flush (ADR-1688)
+
+A handler that tells a server to drop a message calls
+`OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync` on the output after writing the body,
+and acknowledges only when it returns; an ordinary write and flush can hide a loss. A stream put
+around a transfer's output forwards `FlushAsync`; one that itself hides or buffers a failed write
+throws from a flush made while `OutputDeliveryConfirmation.IsRequested`.
+
+## Declare bytes that cannot be fetched again (ADR-1692)
+
+A handler whose repeat cannot get the same bytes, such as a subscribed message, calls
+`UnrepeatableOutput.FlushDeclaringUnrepeatableAsync` on the output after writing them and before
+acknowledging them; `--retry` then keeps them in the `-o` file. curl's own protocols never call it.

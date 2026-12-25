@@ -1,4 +1,5 @@
 using System.Text;
+using Curl.Extension.Abstractions;
 
 namespace Curl.Extension.GrpcWeb;
 
@@ -26,7 +27,7 @@ internal static class GrpcWebTrailers
             int colon = field.IndexOf(':', StringComparison.Ordinal);
             if (colon < 0)
             {
-                throw new FormatException($"--grpc-web: the reply's trailer line \"{field}\" has no colon (PROTOCOL-WEB.md, Message framing)");
+                throw new FormatException($"--grpc-web: the reply's trailer line \"{ServerTextEscaping.EscapeControlCharacters(field)}\" has no colon (PROTOCOL-WEB.md, Message framing)");
             }
 
             fields.Add(new(field[..colon].Trim().ToLowerInvariant(), field[(colon + 1)..].Trim()));

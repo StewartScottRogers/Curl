@@ -52,7 +52,7 @@ public sealed class Mqtt5ProtocolHandler : IProtocolHandler
         ArgumentNullException.ThrowIfNull(context);
         try
         {
-            return await TransferAsync(context, Mqtt5UrlTopic.Decode(context.Url)).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, Mqtt5UrlTopic.Decode(context.Url), output)).ConfigureAwait(false);
         }
         catch (Mqtt5ClientException failure)
         {
@@ -100,7 +100,7 @@ public sealed class Mqtt5ProtocolHandler : IProtocolHandler
         return body.ToArray();
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string topic)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string topic, Stream output)
     {
         ConnectResult connect = await connector.ConnectAsync(TargetOf(context), context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
@@ -111,7 +111,7 @@ public sealed class Mqtt5ProtocolHandler : IProtocolHandler
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new Mqtt5ClientFlow(connection, context.Output, context.Progress, context.TimeProvider, context.CancellationToken);
+            var flow = new Mqtt5ClientFlow(connection, output, context.Progress, context.TimeProvider, context.CancellationToken);
             try
             {
                 await flow.RunAsync(ConnectFor(ClientIdentifierPrefix + clientIdentifierSuffixSource(), context.Credentials), topic, await PublishPayloadAsync(context).ConfigureAwait(false)).ConfigureAwait(false);

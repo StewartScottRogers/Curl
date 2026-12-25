@@ -155,6 +155,7 @@ public sealed class TcpIoTraceConnectionTests
         Assert.AreSame(inner.HeldSession, connection.Session);
         Assert.IsTrue(connection.IsSharedWithAnotherTransfer);
         Assert.IsTrue(connection.HasPeerClosed);
+        Assert.IsTrue(connection.HasInputPending);
         Assert.IsTrue(held);
         Assert.AreSame(inner, cleared);
         CollectionAssert.AreEqual(new[] { "flush", "reusable", "hold", "clear True", "dispose" }, inner.Calls);
@@ -184,6 +185,8 @@ public sealed class TcpIoTraceConnectionTests
         public bool IsSharedWithAnotherTransfer => true;
 
         public bool HasPeerClosed => true;
+
+        public bool HasInputPending => true;
 
         public void Answer(int count) => _read.SetResult(count);
 

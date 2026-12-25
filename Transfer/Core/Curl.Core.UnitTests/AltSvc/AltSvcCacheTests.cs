@@ -75,7 +75,6 @@ public sealed class AltSvcCacheTests
             + "h1 localhost 18443 h2 x.example 443 \"20300101 00:00:00\" 0 0\n");
         var expected = Header
             + "h1 other.example 443 h2 x.example 443 \"20300101 00:00:00\" 0 0\r\n"
-            + "h2 localhost 18443 h2 x.example 443 \"20300101 00:00:00\" 0 0\r\n"
             + "h1 localhost 18444 h2 x.example 443 \"20300101 00:00:00\" 0 0\r\n";
 
         Apply(cache, "clear", AltSvcAlpn.H1, "localhost", 18443);
@@ -233,7 +232,7 @@ public sealed class AltSvcCacheTests
     }
 
     [TestMethod]
-    public void ApplyHeader_MaxAgePastTheLastRepresentableSecond_ExpiresAtIt()
+    public void ApplyHeader_MaxAgePastTwoYears_ExpiresTwoYearsFromNow()
     {
         AltSvcCache cache = CacheAt(2026, 9, 29, 5, 22, 25);
 
@@ -241,8 +240,9 @@ public sealed class AltSvcCacheTests
 
         var expires = cache.Entries[0].Expires.ToUnixTimeSeconds();
         Diagnostics.Act("expires (unix seconds)", expires);
-        Diagnostics.Assert("expires (unix seconds)", DateTimeOffset.MaxValue.ToUnixTimeSeconds(), expires);
-        Assert.AreEqual(DateTimeOffset.MaxValue.ToUnixTimeSeconds(), expires);
+        var expected = new DateTimeOffset(2026, 9, 29, 5, 22, 25, TimeSpan.Zero).ToUnixTimeSeconds() + AltSvcHeaderParser.MaximumMaxAgeSeconds;
+        Diagnostics.Assert("expires (unix seconds)", expected, expires);
+        Assert.AreEqual(expected, expires);
     }
 
     [TestMethod]
@@ -375,8 +375,10 @@ public sealed class AltSvcCacheTests
     public void FindForOrigin_OnlyADisallowedVersionsEntry_FallsThroughToTheNextVersion()
     {
         AltSvcCache cache = CacheAt(2026, 9, 29, 5, 21, 46);
-        Apply(cache, "h3=\":2\"", AltSvcAlpn.H2, "example.com", 443);
-        Apply(cache, "h2=\":1\"", AltSvcAlpn.H1, "example.com", 443);
+        Read(
+            cache,
+            "h2 example.com 443 h3 example.com 2 \"20300101 00:00:00\" 0 0\n"
+            + "h1 example.com 443 h2 example.com 1 \"20300101 00:00:00\" 0 0\n");
         Diagnostics.Arrange("versions", "h2, h1");
         Diagnostics.Arrange("allowed", "h1, h2");
 

@@ -18,4 +18,15 @@ public interface IExtensionProcessStarter
     /// <returns>The running program.</returns>
     /// <exception cref="IOException">The program could not be started.</exception>
     IExtensionProcess Start(string program, IReadOnlyList<string> arguments);
+
+    /// <summary>
+    /// Starts <paramref name="program" /> as <see cref="Start" /> does, but with its standard error piped to Curl too
+    /// (<see cref="IExtensionProcess.StandardError" />), for a run whose <c>--stderr</c> redirected it. A host that
+    /// cannot pipe it leaves it where <see cref="Start" /> does, which is what this does by default.
+    /// </summary>
+    /// <param name="program">The program's name or path.</param>
+    /// <param name="arguments">Its arguments, each passed as it is.</param>
+    /// <returns>The running program.</returns>
+    /// <exception cref="IOException">The program could not be started.</exception>
+    IExtensionProcess StartWithStandardErrorPiped(string program, IReadOnlyList<string> arguments) => Start(program, arguments);
 }

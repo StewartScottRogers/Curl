@@ -6,15 +6,18 @@ namespace Curl.Tls;
 /// The TLS 1.3 record layer over a caller's byte stream (RFC 8446 section 5): it reads
 /// whole records off the transport, holds the read protection and one write protection
 /// per encryption level as the handshake installs them, writes plaintext and protected
-/// records, and rolls the application keys on KeyUpdate. Writes are serialised, so a
-/// KeyUpdate answered from a read cannot interleave with an application write.
+/// records, and rolls the application keys on KeyUpdate. Writes are serialised. A KeyUpdate the
+/// server asked for goes out with the next application data, as OpenSSL sends it, so a read never
+/// waits for a write the server is holding up (BL-7302).
 /// </summary>
 internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake handshake, Action<byte[]> postHandshakeFlightSent) : IDisposable
 {
     private readonly Dictionary<TlsEncryptionLevel, Tls13RecordProtection> writers = [];
     private readonly SemaphoreSlim writeLock = new(1, 1);
+    private readonly TlsRecordReader records = new(transport);
     private Tls13RecordProtection? reader;
     private byte[] readSecret = [];
+    private volatile bool owesKeyUpdate;
 
     /// <summary>Gets the level of the read protection in force: <see cref="TlsEncryptionLevel.Initial" /> while records arrive in plaintext.</summary>
     public TlsEncryptionLevel ReadLevel { get; private set; } = TlsEncryptionLevel.Initial;
@@ -46,29 +49,22 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     /// <summary>
     /// Reads one whole record, header included. Returns <see langword="null" /> when the
     /// transport ends, at a record boundary or inside a record; a header announcing more
-    /// than a protected record may hold is <c>record_overflow</c>.
+    /// than a protected record may hold is <c>record_overflow</c>. A cancelled read loses nothing.
     /// </summary>
     /// <exception cref="TlsAlertException">The record is too long.</exception>
-    public async Task<byte[]?> ReceiveAsync(CancellationToken cancellationToken)
-    {
-        byte[] header = new byte[Tls13RecordProtection.RecordHeaderLength];
-        if (await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false) < header.Length)
-        {
-            return null;
-        }
+    public Task<byte[]?> ReceiveAsync(CancellationToken cancellationToken) => records.ReadAsync(ThrowIfHeaderRefused, cancellationToken);
 
+    private static void ThrowIfHeaderRefused(byte[] header)
+    {
         TlsRecordHeader.ThrowIfMalformed(header);
-        int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
-        if (length > Tls13RecordProtection.MaximumCiphertextLength)
+        if (BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3)) > Tls13RecordProtection.MaximumCiphertextLength)
         {
             throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false) { IsUnacceptableRecord = true };
         }
-
-        byte[] record = new byte[header.Length + length];
-        header.CopyTo(record, 0);
-        int read = await transport.ReadAtLeastAsync(record.AsMemory(header.Length), length, false, cancellationToken).ConfigureAwait(false);
-        return read < length ? null : record;
     }
+
+    /// <summary>Gets a value indicating whether the last <see cref="ReceiveAsync" /> ended with the transport closed inside a record.</summary>
+    public bool EndedInsideRecord => records.EndedInsideRecord;
 
     /// <summary>Removes the read protection from a protected record.</summary>
     /// <exception cref="TlsAlertException">The record fails its checks; the exception carries the alert to send.</exception>
@@ -92,8 +88,24 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         CancellationToken cancellationToken)
     {
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await SendUnderLockAsync(level, contentType, content, plaintextRecordVersion, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task SendUnderLockAsync(
+        TlsEncryptionLevel level,
+        TlsContentType contentType,
+        ReadOnlyMemory<byte> content,
+        ushort plaintextRecordVersion,
+        CancellationToken cancellationToken)
+    {
         try
         {
+            if (owesKeyUpdate && contentType == TlsContentType.ApplicationData)
+            {
+                owesKeyUpdate = false;
+                await SendKeyUpdateUnderLockAsync(false, cancellationToken).ConfigureAwait(false);
+            }
+
             byte[] records = level == TlsEncryptionLevel.Initial
                 ? PlaintextRecords(contentType, content.Span, plaintextRecordVersion)
                 : writers[level].Protect(contentType, content.Span);
@@ -108,14 +120,20 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     /// <summary>
     /// Sends <paramref name="alert" /> at <see cref="WriteLevel" />: <c>close_notify</c> as a
     /// warning, every other alert as fatal. A transport that fails meanwhile is ignored,
-    /// since the alert is the last thing sent.
+    /// since the alert is the last thing sent. A fatal alert is not sent while another write is under way: the server may
+    /// be reading nothing, and OpenSSL drops it then too (BL-7325).
     /// </summary>
     public async Task SendAlertAsync(TlsAlertDescription alert, CancellationToken cancellationToken)
     {
-        byte level = alert == TlsAlertDescription.CloseNotify ? (byte)1 : (byte)2;
+        bool closes = alert == TlsAlertDescription.CloseNotify;
+        if (!await writeLock.WaitAsync(closes ? Timeout.Infinite : 0, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
-            await SendAsync(WriteLevel, TlsContentType.Alert, new byte[] { level, (byte)alert }, Tls13RecordProtection.LegacyRecordVersion, cancellationToken).ConfigureAwait(false);
+            await SendUnderLockAsync(WriteLevel, TlsContentType.Alert, new byte[] { closes ? (byte)1 : (byte)2, (byte)alert }, Tls13RecordProtection.LegacyRecordVersion, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
@@ -128,6 +146,12 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         Install(new Tls13TrafficSecret(TlsEncryptionLevel.Application, TlsTrafficDirection.Read, handshake.CipherSuite!.KeySchedule.DeriveNextApplicationTrafficSecret(readSecret)));
 
     /// <summary>
+    /// Notes that the server asked for a KeyUpdate back. One goes out before the next application data
+    /// (RFC 8446 section 4.6.3), however often it was asked for until then.
+    /// </summary>
+    public void OweKeyUpdate() => owesKeyUpdate = true;
+
+    /// <summary>
     /// Sends a KeyUpdate under the current application write keys, then moves them to the
     /// next application traffic secret, with no other write in between.
     /// </summary>
@@ -135,14 +159,10 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     /// <param name="cancellationToken">Cancels the write.</param>
     public async Task SendKeyUpdateAsync(bool requestUpdate, CancellationToken cancellationToken)
     {
-        byte[] keyUpdate = new HandshakeMessage(HandshakeType.KeyUpdate, [requestUpdate ? (byte)1 : (byte)0]).Encode();
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await WriteAsync(writers[TlsEncryptionLevel.Application].Protect(TlsContentType.Handshake, keyUpdate), cancellationToken).ConfigureAwait(false);
-            byte[] next = handshake.AdvanceClientApplicationTrafficSecret();
-            writers[TlsEncryptionLevel.Application].Dispose();
-            Install(new Tls13TrafficSecret(TlsEncryptionLevel.Application, TlsTrafficDirection.Write, next));
+            await SendKeyUpdateUnderLockAsync(requestUpdate, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -179,9 +199,6 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         }
     }
 
-    /// <summary>Flushes the transport.</summary>
-    public Task FlushAsync(CancellationToken cancellationToken) => transport.FlushAsync(cancellationToken);
-
     /// <summary>Zeroes the keys; the transport stays open for its owner.</summary>
     public void Dispose()
     {
@@ -194,6 +211,15 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         writeLock.Dispose();
     }
 
+    private static byte[] RecordHeader(TlsContentType contentType, ushort recordVersion, int length)
+    {
+        byte[] header = new byte[5];
+        header[0] = (byte)contentType;
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(1), recordVersion);
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(3), (ushort)length);
+        return header;
+    }
+
     private static byte[] PlaintextRecords(TlsContentType contentType, ReadOnlySpan<byte> content, ushort recordVersion)
     {
         List<byte> records = [];
@@ -201,13 +227,22 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         do
         {
             int length = Math.Min(Tls13RecordProtection.MaximumPlaintextLength, content.Length - offset);
-            records.AddRange([(byte)contentType, (byte)(recordVersion >> 8), (byte)recordVersion, (byte)(length >> 8), (byte)length]);
+            records.AddRange(RecordHeader(contentType, recordVersion, length));
             records.AddRange(content.Slice(offset, length));
             offset += length;
         }
         while (offset < content.Length);
 
         return [.. records];
+    }
+
+    private async Task SendKeyUpdateUnderLockAsync(bool requestUpdate, CancellationToken cancellationToken)
+    {
+        byte[] keyUpdate = new HandshakeMessage(HandshakeType.KeyUpdate, [requestUpdate ? (byte)1 : (byte)0]).Encode();
+        await WriteAsync(writers[TlsEncryptionLevel.Application].Protect(TlsContentType.Handshake, keyUpdate), cancellationToken).ConfigureAwait(false);
+        byte[] next = handshake.AdvanceClientApplicationTrafficSecret();
+        writers[TlsEncryptionLevel.Application].Dispose();
+        Install(new Tls13TrafficSecret(TlsEncryptionLevel.Application, TlsTrafficDirection.Write, next));
     }
 
     private async Task WriteAsync(byte[] records, CancellationToken cancellationToken)

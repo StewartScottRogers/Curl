@@ -19,7 +19,7 @@ internal static class ScriptedServerFrames
     internal static Http2Frame ServerData(byte[] bytes, bool isEndStream = false) => Http2FrameFactory.CreateData(StreamId, bytes, isEndStream);
 
     internal static Task<Http2WebSocket> OpenAsync(ScriptedServerStream stream) =>
-        Http2WebSocketClient.OpenAsync(stream, "https", "/chat", "example.com", ["chat"], new FixedRandomSource(), CancellationToken.None);
+        Http2WebSocketClient.OpenAsync(stream, "https", "/chat", "example.com", ["chat"], [], new FixedRandomSource(), CancellationToken.None);
 
     internal static async Task<string> OpenFailureAsync(params Http2Frame[] serverFrames)
     {

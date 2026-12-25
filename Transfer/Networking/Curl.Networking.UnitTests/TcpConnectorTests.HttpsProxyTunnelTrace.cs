@@ -169,7 +169,7 @@ public sealed partial class TcpConnectorTests
             new FakeTcpDialer { DialOutcome = _ => new FakeConnection() },
             new FakeTlsProvider(),
             new ManualTimeProvider(),
-            HttpProxyTunnelOptions.Default with { MatchesSchannelBuild = true },
+            HttpProxyTunnelOptions.Default,
             proxyTlsProvider: proxyTlsProvider)
         {
             TracesHttpProxyFilter = tracesHttpProxy,

@@ -79,6 +79,18 @@ public sealed class EncryptedPrivateKeyInfoDecryptionTests
         CollectionAssert.AreEqual(PrivateKeyInfo, decrypted);
     }
 
+    // Written by OpenSSL 3.5.5: openssl pkcs8 -topk8 -v1 PBE-SHA1-3DES and -v1 PBE-SHA1-2DES, over an Ed25519 key whose seed is the bytes 01 to 20.
+    [TestMethod]
+    [DataRow("MFgwHAYKKoZIhvcNAQwBAzAOBAi5GjEGbC+4AgICCAAEOP8ZD6iBHNSkFAMrae0p9769QOJN4idn6BMlL4YOlIJWfJ2+hsC6hvDWhxpdhQTsFyIRKvfKDQ8u", DisplayName = "three-key triple DES")]
+    [DataRow("MFgwHAYKKoZIhvcNAQwBBDAOBAjjhgYMQct6hwICCAAEOJ+2Bb+FZ0ycuIAxmtagTV8Mqs89IY6zcyXZZIhpDe5uk5nx+x7amvW+3g47ihw51iWj26W32AQM", DisplayName = "two-key triple DES")]
+    public void Decrypt_OfAKeyUnderPkcs12sOwnScheme_GivesItsPrivateKeyInfo(string encrypted)
+    {
+        var decrypted = EncryptedPrivateKeyInfoDecryption.Decrypt(Convert.FromBase64String(encrypted), Passphrase);
+
+        Assert.AreEqual(
+            "302E020100300506032B6570042204200102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F20", Convert.ToHexString(decrypted));
+    }
+
     [TestMethod]
     public void Decrypt_WithAWrongPassphrase_Throws()
     {

@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Dane.Dnssec;
 using Curl.Extension.Dane.Wire;
 
@@ -266,7 +267,7 @@ public sealed class TlsaLookupTests
     {
         TlsaLookup lookup = new SignedTree().Lookup();
 
-        await Assert.ThrowsExactlyAsync<ArgumentException>(async () => await lookup.LookupAsync(new string('a', 64) + ".test", 443, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(async () => await lookup.LookupAsync(new string('a', 64) + ".test", 443, ServerTransport.Tcp, CancellationToken.None));
     }
 
     private static DnsResourceRecord Alias(string owner, string target) =>

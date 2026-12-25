@@ -19,7 +19,7 @@ public sealed class CurlCommandRunnerCookieTests
 {
     private const string Url = "http://127.0.0.1:18231/";
 
-    private const string Head = "Host: 127.0.0.1:18231\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n";
+    private const string Head = "Host: 127.0.0.1:18231\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n";
 
     private const string SetsCookie = "HTTP/1.1 200 OK\r\nSet-Cookie: got=g1\r\nContent-Length: 0\r\n\r\n";
 
@@ -94,11 +94,11 @@ public sealed class CurlCommandRunnerCookieTests
             "request starts with the expected cookie header",
             true,
             Latin1(server.Written).StartsWith(
-                $"GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n{expectedCookieHeader}\r\n",
+                $"GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n{expectedCookieHeader}\r\n",
                 StringComparison.Ordinal));
         Assert.AreEqual(0, exitCode);
         Assert.StartsWith(
-            $"GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n{expectedCookieHeader}\r\n",
+            $"GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n{expectedCookieHeader}\r\n",
             Latin1(server.Written));
     }
 
@@ -121,11 +121,11 @@ public sealed class CurlCommandRunnerCookieTests
             "request starts with standard input then the HTTP request",
             true,
             Latin1(server.Written).StartsWith(
-                StandardInputCookies + "GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n",
+                StandardInputCookies + "GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n",
                 StringComparison.Ordinal));
         Assert.AreEqual(0, exitCode);
         Assert.StartsWith(
-            StandardInputCookies + "GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n",
+            StandardInputCookies + "GET /x HTTP/1.1\r\nHost: 127.0.0.1:18316\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n",
             Latin1(server.Written));
     }
 
@@ -148,12 +148,12 @@ public sealed class CurlCommandRunnerCookieTests
             "stderr starts with the refusal lines",
             true,
             Latin1(standardError.ToArray()).StartsWith(
-                "* invalid octets in value, cookie dropped\r\n* invalid cookie, dropped\r\n* using HTTP/1.x\r\n",
+                "* invalid octets in value, cookie dropped\r\n* invalid cookie, dropped\r\n",
                 StringComparison.Ordinal));
         Diagnostics.Diff("request bytes", $"GET / HTTP/1.1\r\n{Head}Cookie: s=v\r\n\r\n", Latin1(server.Written));
         Assert.AreEqual(0, exitCode);
         Assert.StartsWith(
-            "* invalid octets in value, cookie dropped\r\n* invalid cookie, dropped\r\n* using HTTP/1.x\r\n",
+            "* invalid octets in value, cookie dropped\r\n* invalid cookie, dropped\r\n",
             Latin1(standardError.ToArray()));
         Assert.AreEqual($"GET / HTTP/1.1\r\n{Head}Cookie: s=v\r\n\r\n", Latin1(server.Written));
     }
@@ -182,13 +182,13 @@ public sealed class CurlCommandRunnerCookieTests
             "stderr has the max-cookies line before the request",
             true,
             Latin1(standardError.ToArray()).Contains(
-                "* using HTTP/1.x\r\n* Included max number of cookies (150) in request!\r\n> GET / HTTP/1.1\r\r\n",
+                "* Included max number of cookies (150) in request!\r\n> GET / HTTP/1.1\r\r\n",
                 StringComparison.Ordinal));
         Diagnostics.Assert("cookies sent", 150, SentCookies(server).Length);
         Assert.AreEqual(0, exitCode);
         StringAssert.Contains(
             Latin1(standardError.ToArray()),
-            "* using HTTP/1.x\r\n* Included max number of cookies (150) in request!\r\n> GET / HTTP/1.1\r\r\n");
+            "* Included max number of cookies (150) in request!\r\n> GET / HTTP/1.1\r\r\n");
         Assert.HasCount(150, SentCookies(server));
     }
 
@@ -196,7 +196,7 @@ public sealed class CurlCommandRunnerCookieTests
     /// Measured 2026-10-01 with <c>curl -s -v -b big.txt http://127.0.0.1:&lt;port&gt;/</c>, <c>big.txt</c>
     /// holding the cookies <c>aaa</c>, <c>bb</c> and <c>c</c> of 4000 characters each for the host: curl
     /// 8.21.0 sends <c>aaa</c> and <c>bb</c>, leaves <c>c</c> out because the header would pass 8183
-    /// characters, and prints the line between <c>* using HTTP/1.x</c> and <c>&gt; GET</c> (BL-1136 Notes).
+    /// characters, and prints the line between the connect lines and <c>&gt; GET</c> (BL-1136 Notes).
     /// </summary>
     [TestMethod]
     public async Task RunAsync_VerboseCookieFileLongerThanTheLongestCookieHeader_PrintsCurlsRestrictedLineBeforeTheRequest()
@@ -213,13 +213,13 @@ public sealed class CurlCommandRunnerCookieTests
             "stderr has the restricted line before the request",
             true,
             Latin1(standardError.ToArray()).Contains(
-                "* using HTTP/1.x\r\n* Restricted outgoing cookies due to header size, 'c' not sent\r\n> GET / HTTP/1.1\r\r\n",
+                "* Restricted outgoing cookies due to header size, 'c' not sent\r\n> GET / HTTP/1.1\r\r\n",
                 StringComparison.Ordinal));
         Diagnostics.Assert("cookies sent", string.Join("; ", $"aaa={value}", $"bb={value}"), string.Join("; ", SentCookies(server)));
         Assert.AreEqual(0, exitCode);
         StringAssert.Contains(
             Latin1(standardError.ToArray()),
-            "* using HTTP/1.x\r\n* Restricted outgoing cookies due to header size, 'c' not sent\r\n> GET / HTTP/1.1\r\r\n");
+            "* Restricted outgoing cookies due to header size, 'c' not sent\r\n> GET / HTTP/1.1\r\r\n");
         CollectionAssert.AreEqual(new[] { $"aaa={value}", $"bb={value}" }, SentCookies(server));
     }
 
@@ -243,11 +243,11 @@ public sealed class CurlCommandRunnerCookieTests
             "stderr starts with the warning",
             true,
             Latin1(standardError.ToArray()).StartsWith(
-                "* WARNING: failed to open cookie file \"sub\\missing.txt\"\r\n* using HTTP/1.x\r\n",
+                "* WARNING: failed to open cookie file \"sub\\missing.txt\"\r\n",
                 StringComparison.Ordinal));
         Assert.AreEqual(0, exitCode);
         Assert.StartsWith(
-            "* WARNING: failed to open cookie file \"sub\\missing.txt\"\r\n* using HTTP/1.x\r\n",
+            "* WARNING: failed to open cookie file \"sub\\missing.txt\"\r\n",
             Latin1(standardError.ToArray()));
     }
 

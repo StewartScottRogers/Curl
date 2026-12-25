@@ -51,4 +51,16 @@ public sealed class TlsAlertException : IOException
     /// Schannel never receives such a handshake.
     /// </summary>
     public bool IsUnacceptableRecord { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client sent the alert because a record's header named a major version other than 3,
+    /// as an HTTP reply to a ClientHello does. OpenSSL words that as <c>wrong version number</c> and traces no alert.
+    /// </summary>
+    public bool IsRecordOfAnotherMajorVersion { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client sent the alert because of a handshake message's header: with <c>unexpected_message</c>
+    /// for a type that may not come now, with <c>illegal_parameter</c> for a body longer than OpenSSL accepts of its type.
+    /// </summary>
+    public bool IsMessageRefusedByHeader { get; init; }
 }

@@ -227,10 +227,10 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    [DataRow(true, new[] { "CONNECT: no ALPN negotiated" }, DisplayName = "Schannel build")]
-    [DataRow(false, new[] { "CONNECT: no ALPN negotiated", "allocate connect buffer" }, DisplayName = "OpenSSL build")]
-    public async Task ConnectAsync_ThroughAProxy_ReportsTryingTheProxyAndTheConnectionOpenedToIt(bool matchesSchannelBuild, string[] beforeEstablishing)
+    public async Task ConnectAsync_ThroughAProxy_ReportsTryingTheProxyAndTheConnectionOpenedToIt()
     {
+        // curl 8.24.0 writes no "allocate connect buffer" line in either build (BL-6907, STD-492).
+        string[] beforeEstablishing = ["CONNECT: no ALPN negotiated"];
         var events = new RecordingTransferEvents();
         var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 Connection established\r\n\r\n"));
         var dialer = new FakeTcpDialer { DialOutcome = _ => proxyConnection };
@@ -239,13 +239,11 @@ public sealed partial class TcpConnectorTests
             dialer,
             new FakeTlsProvider(),
             new ManualTimeProvider(),
-            HttpProxyTunnelOptions.Default with { MatchesSchannelBuild = matchesSchannelBuild });
+            HttpProxyTunnelOptions.Default);
 
-        Diagnostics.Arrange("matches Schannel build", matchesSchannelBuild);
         await ConnectLoggedAsync(connector, PlainTarget with { Events = events });
 
-        // curl -v -p -x http://127.0.0.1:18964 http://example.test/ (8.21.0 Schannel; 8.18.0 OpenSSL
-        // and 8.21.0's source for the OpenSSL build, BL-964 Notes).
+        // curl -v -p -x http://127.0.0.1:18964 http://example.test/ (8.24.0 in curlimages/curl, BL-6907).
         Diagnostics.Assert("info line count", 4 + beforeEstablishing.Length + 3, events.Info.Count);
         CollectionAssert.AreEqual(
             new[] { "Host proxy.example:3128 was resolved.", "IPv6: (none)", "IPv4: 192.0.2.10", "  Trying 192.0.2.10:3128..." }

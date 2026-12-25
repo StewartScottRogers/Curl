@@ -14,12 +14,13 @@ public sealed class TlsClientRoutingTests
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
+    private const string OpenSslBehaviourReason = "the OpenSSL build renegotiates and resumes sessions as OpenSSL does, which SslStream does not";
+
     public static IEnumerable<object[]> PlainOptionSets =>
     [
         [new TlsClientOptions()],
         [new TlsClientOptions(Insecure: true)],
         [new TlsClientOptions(CaCertificateFile: "ca.pem", CaCertificateDirectory: "certs", SkipRevocationCheck: true)],
-        [new TlsClientOptions(ClientCertificate: "client.p12", Passphrase: "secret")],
         [new TlsClientOptions(Tls13Ciphers: "TLS_AES_128_GCM_SHA256")],
         [new TlsClientOptions(SkipRevocationCheck: true, RevocationCheckBestEffort: true, UseAlpn: false)],
         [new TlsClientOptions(MinimumVersion: TlsVersion.Tls12)],
@@ -123,17 +124,16 @@ public sealed class TlsClientRoutingTests
     [DataRow(TlsVersion.Tls10, TlsClientRoute.HandBuilt)]
     [DataRow(TlsVersion.SystemDefault, TlsClientRoute.SslStream)]
     [DataRow(TlsVersion.Tls12, TlsClientRoute.SslStream)]
-    public void Choose_WithSslAllowBeast_IsTheHandBuiltClientOnlyWhenTheRangeReachesTls10(TlsVersion minimum, TlsClientRoute expected)
+    public void ChooseInBuild_WithSslAllowBeastInTheSchannelBuild_IsTheHandBuiltClientOnlyWhenTheRangeReachesTls10(TlsVersion minimum, TlsClientRoute expected)
     {
         var options = new TlsClientOptions(MinimumVersion: minimum, AllowBeast: true);
         Diagnostics.Arrange("options", options);
 
-        var actual = TlsClientRouting.Choose(options);
+        var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild: true);
 
         Diagnostics.Act("route", actual);
         Diagnostics.Assert("route", expected, actual);
-
-        Assert.AreEqual(expected, TlsClientRouting.Choose(new TlsClientOptions(MinimumVersion: minimum, AllowBeast: true)));
+        Assert.AreEqual(expected, actual);
     }
 
     // ADR-0360's row (BL-1143): a TLS 1.0 or 1.1 minimum, alone or under a modern ceiling, since an
@@ -195,32 +195,55 @@ public sealed class TlsClientRoutingTests
     [DataRow("false")]
     [DataRow("bogus")]
     [DataRow(null)]
-    public void Choose_WithEchOff_IsSslStream(string? mode)
+    public void ChooseInBuild_WithEchOffInTheSchannelBuild_IsSslStream(string? mode)
     {
         var options = new TlsClientOptions(Ech: mode);
         Diagnostics.Arrange("options", options);
 
-        var actual = TlsClientRouting.Choose(options);
+        var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild: true);
 
         Diagnostics.Act("route", actual);
         Diagnostics.Assert("route", TlsClientRoute.SslStream, actual);
-
-        Assert.AreEqual(TlsClientRoute.SslStream, TlsClientRouting.Choose(new TlsClientOptions(Ech: mode)));
+        Assert.AreEqual(TlsClientRoute.SslStream, actual);
     }
 
     [TestMethod]
     [DynamicData(nameof(PlainOptionSets))]
-    public void Choose_WithAPlainOptionSet_IsSslStream(TlsClientOptions options)
+    public void ChooseInBuild_WithAPlainOptionSetInTheSchannelBuild_IsSslStream(TlsClientOptions options)
     {
         Diagnostics.Arrange("options", options);
 
-        var actual = TlsClientRouting.Choose(options);
+        var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild: true);
 
         Diagnostics.Act("route", actual);
         Diagnostics.Assert("route", TlsClientRoute.SslStream, actual);
-
-        Assert.AreEqual(TlsClientRoute.SslStream, TlsClientRouting.Choose(options));
+        Assert.AreEqual(TlsClientRoute.SslStream, actual);
     }
+
+    // BL-7274, ADR-1878: SslStream on Linux fails a renegotiation curl 8.24.0 completes, so no OpenSSL-build connection runs on it.
+    [TestMethod]
+    [DynamicData(nameof(PlainOptionSets))]
+    public void ChooseInBuild_WithAPlainOptionSetInTheOpenSslBuild_IsTheHandBuiltClient(TlsClientOptions options)
+    {
+        Diagnostics.Arrange("options", options);
+
+        var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild: false);
+
+        Diagnostics.Act("route", actual);
+        Diagnostics.Assert("route", TlsClientRoute.HandBuilt, actual);
+        Assert.AreEqual(TlsClientRoute.HandBuilt, actual);
+        Assert.AreEqual(OpenSslBehaviourReason, TlsClientRouting.ReasonInBuild(options, matchesSchannelBuild: false));
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void Choose_WithPlainOptionsOnWindows_IsSslStream() =>
+        Assert.AreEqual(TlsClientRoute.SslStream, TlsClientRouting.Choose(new TlsClientOptions()));
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void Choose_WithPlainOptionsOffWindows_IsTheHandBuiltClient() =>
+        Assert.AreEqual(TlsClientRoute.HandBuilt, TlsClientRouting.Choose(new TlsClientOptions()));
 
     [TestMethod]
     [DynamicData(nameof(LegacyVersionOptionSets))]
@@ -270,6 +293,7 @@ public sealed class TlsClientRoutingTests
         [new TlsClientOptions(SslSessionsFile: "sessions.txt"), "--ssl-sessions imports and exports sessions"],
         [new TlsClientOptions(Ech: "grease"), "--ech offers Encrypted Client Hello"],
         [new TlsClientOptions(NoSessionId: true), "--no-sessionid turns off the session cache"],
+        [new TlsClientOptions(ResumesOnlyFtpControlSession: true), "a certificate check lets no session but an FTP control connection's be resumed"],
         [new TlsClientOptions(AllowBeast: true, MinimumVersion: TlsVersion.Tls10), "--ssl-allow-beast with a TLS 1.0 minimum turns off the CBC split"],
         [new TlsClientOptions(AllowEarlyData: true), "--tls-earlydata sends 0-RTT early data"],
         [new TlsClientOptions(MinimumVersion: TlsVersion.Tls11), "--tlsv1.0 or --tlsv1.1 lets the versions reach below TLS 1.2"],
@@ -291,24 +315,38 @@ public sealed class TlsClientRoutingTests
     }
 
     [TestMethod]
+    [DataRow(true, TlsClientRoute.SslStream)]
+    [DataRow(false, TlsClientRoute.HandBuilt)]
+    public void ChooseInBuild_WithAClientCertificate_IsSslStreamOnlyInTheSchannelBuild(bool matchesSchannelBuild, TlsClientRoute expected)
+    {
+        var options = new TlsClientOptions(ClientCertificate: "client.p12", Passphrase: "secret");
+        Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
+
+        var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild);
+
+        Diagnostics.Act("route", actual);
+        Diagnostics.Assert("route", expected, actual);
+        Assert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
     [DynamicData(nameof(PlainOptionSets))]
-    public void Reason_WithAPlainOptionSet_IsNull(TlsClientOptions options)
+    public void ReasonInBuild_WithAPlainOptionSetInTheSchannelBuild_IsNull(TlsClientOptions options)
     {
         Diagnostics.Arrange("options", options);
 
-        var actual = TlsClientRouting.Reason(options);
+        var actual = TlsClientRouting.ReasonInBuild(options, matchesSchannelBuild: true);
 
         Diagnostics.Act("reason", actual ?? "null");
         Diagnostics.Assert("reason", "null", actual ?? "null");
-
-        Assert.IsNull(TlsClientRouting.Reason(options));
+        Assert.IsNull(actual);
     }
 
     // ADR-1245 (BL-4964): a Schannel --ciphers list runs on the hand-built client, which filters the suites.
     [TestMethod]
     [DataRow(true, "CALG_AES_128", "the Schannel build offers only the cipher suites the --ciphers algorithm list allows")]
     [DataRow(true, null, null)]
-    [DataRow(false, "CALG_AES_128", null)]
+    [DataRow(false, "CALG_AES_128", OpenSslBehaviourReason)]
     public void ReasonInBuild_WhenCiphersAreListed_NamesTheAlgorithmListInTheSchannelBuildOnly(bool matchesSchannelBuild, string? ciphers, string? expected)
     {
         var options = new TlsClientOptions(Ciphers: ciphers);
@@ -318,12 +356,20 @@ public sealed class TlsClientRoutingTests
         Assert.AreEqual(expected, actual);
     }
 
+    // BL-7075, ADR-1783: SslStream keeps the operating system's level, so any other one runs on the hand-built client.
+    [TestMethod]
+    [DataRow(false, "DEFAULT@SECLEVEL=2", OpenSslBehaviourReason)]
+    [DataRow(false, "DEFAULT@SECLEVEL=3", "--ciphers sets a security level, which SslStream does not hold the handshake to")]
+    [DataRow(false, "DEFAULT@SECLEVEL=0", "--ciphers sets a security level, which SslStream does not hold the handshake to")]
+    public void ReasonInBuild_WhenCiphersSetASecurityLevel_NamesItInTheOpenSslBuild(bool matchesSchannelBuild, string ciphers, string? expected) =>
+        Assert.AreEqual(expected, TlsClientRouting.ReasonInBuild(new TlsClientOptions(Ciphers: ciphers), matchesSchannelBuild));
+
     // ADR-0985 (BL-4010): the OpenSSL build's traced handshake messages run on the hand-built
     // client, which reports them; the Schannel build traces none, so its route stays SslStream.
     [TestMethod]
     [DataRow(false, true, "the OpenSSL build traces the handshake messages, which SslStream does not show")]
     [DataRow(true, true, null)]
-    [DataRow(false, false, null)]
+    [DataRow(false, false, OpenSslBehaviourReason)]
     public void ReasonInBuild_WhenTheHandshakeMessagesAreTraced_NamesTheTraceInTheOpenSslBuildOnly(bool matchesSchannelBuild, bool tracesHandshakeMessages, string? expected)
     {
         var options = new TlsClientOptions(TracesHandshakeMessages: tracesHandshakeMessages);
@@ -335,6 +381,29 @@ public sealed class TlsClientRoutingTests
         Diagnostics.Act("reason", actual ?? "null");
         Diagnostics.Assert("reason", expected ?? "null", actual ?? "null");
 
+        Assert.AreEqual(expected, actual);
+    }
+
+    // STD-471 (BL-6880): curl 8.24.0's OpenSSL build refuses an unverified server before it sends the client certificate,
+    // which SslStream on Linux sends first, so an OpenSSL-build connection with --cert runs on the
+    // hand-built client; under -k too, because SslStream leaves out the intermediates of the --cert file (STD-518, BL-6974).
+    [TestMethod]
+    [DataRow(false, "cli.pem", false, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
+    [DataRow(false, null, true, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
+    [DataRow(false, "cli.pem", false, true, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
+    [DataRow(false, null, false, false, OpenSslBehaviourReason)]
+    [DataRow(true, "cli.pem", false, false, null)]
+    public void ReasonInBuild_WithAClientCertificate_RunsAnOpenSslBuildConnectionByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
+    {
+        var options = new TlsClientOptions(ClientCertificate: clientCertificate, ClientCertificateBlob: hasBlob ? new ReadOnlyMemory<byte>([1]) : (ReadOnlyMemory<byte>?)null, Insecure: insecure);
+        Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
+        Diagnostics.Arrange("client certificate", clientCertificate ?? (hasBlob ? "(blob)" : "none"));
+        Diagnostics.Arrange("insecure", insecure);
+
+        var actual = TlsClientRouting.ReasonInBuild(options, matchesSchannelBuild);
+
+        Diagnostics.Act("reason", actual ?? "null");
+        Diagnostics.Assert("reason", expected ?? "null", actual ?? "null");
         Assert.AreEqual(expected, actual);
     }
 

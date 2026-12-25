@@ -277,34 +277,42 @@ public sealed class CommandLineConfigFileTests
     }
 
     /// <summary>
-    /// <c>printf '\n# c\n  bogus = 1\n'</c>: the option runs from the start of the line, so it is empty
-    /// and <c>bogus</c> is its parameter, and the line is numbered 1 because blank and comment lines are
-    /// not counted.
+    /// <c>printf '\n# c\n  bogus = 1\n'</c> (curl 8.24.0, BL-6765): the indent is skipped so <c>bogus</c> is the
+    /// option, and the line is numbered 3 because blank and comment lines are counted.
     /// </summary>
     [TestMethod]
-    public void Parse_ConfigFileIndentedOption_IsTheEmptyOptionOnLineOne()
+    public void Parse_ConfigFileIndentedOption_IsTheOptionOnItsTrueLineNumber()
     {
         CommandLineParseResult result = Parse(["-K", "c.cfg"], ("c.cfg", "\n# c\n  bogus = 1\n"));
 
         TestDiagnostics.For(TestContext).Assert("Refusal.ExitCode", CurlExitCode.FailedInit, result.Refusal?.ExitCode);
         Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
+        Assert.AreEqual(0, result.WarningLines.Count);
         CollectionAssert.AreEqual(
             new[]
             {
-                "Warning: c.cfg:1 Option '' uses argument with unquoted whitespace. This may ",
-                "Warning: cause side-effects. Consider double quotes.",
-            },
-            result.WarningLines.ToArray());
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "curl: c.cfg:1 config file option '' is unknown",
+                "curl: c.cfg:3 config file option 'bogus' is unknown",
                 "curl: option -K: found an unknown config option",
                 TryHelp,
             },
             result.Refusal.StandardErrorLines.ToArray());
     }
 
+    /// <summary>A line of only a CR, a VT or a form feed is skipped, and counted, and a tab-indented CRLF line is read (curl 8.24.0, BL-6765).</summary>
+    [TestMethod]
+    public void Parse_ConfigFileWhiteSpaceOnlyLines_AreSkippedAndCounted()
+    {
+        CommandLineParseResult result = Parse(["-K", "w.cfg"], ("w.cfg", "\r\n\v\n\f\r\n\t bogus\r\n"));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "curl: w.cfg:4 config file option 'bogus' is unknown",
+                "curl: option -K: found an unknown config option",
+                TryHelp,
+            },
+            result.Refusal!.StandardErrorLines.ToArray());
+    }
     [TestMethod]
     [DataRow("-")]
     [DataRow("--")]

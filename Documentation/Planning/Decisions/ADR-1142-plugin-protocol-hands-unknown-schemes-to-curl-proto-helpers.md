@@ -33,6 +33,8 @@ like it, so the specification is git's remote-helper model (gitremote-helpers, g
   helper writes one capability per line and an empty line. Curl knows `get` and `put`. A capability starting
   with `*` is mandatory: one Curl does not know ends the transfer with exit 1
   (`curl-proto-demo requires the unknown capability connect`), as git aborts on one.
+- **Whole resources only** (EXT-293, BL-7185): `-r`, and `-C` other than from offset 0, fail with exit 4 before the
+  helper runs, since no command asks for part of a resource.
 - **Commands** ("Commands", adapted from `fetch` and `push`): a transfer with neither `-T` nor `-d` writes
   `get <url>`; one with an upload writes `put <url>` and then the `-T` file or the `-d` data. Curl then
   closes the helper's input, the end of the command stream. A helper lacking the capability the transfer

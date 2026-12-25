@@ -9,12 +9,17 @@ namespace Curl.Extended.Protocol.AzureStorage.Client;
 /// <summary>
 /// What an <c>abfs[s]://filesystem@account/path</c> URL does (ADR-1105), each as the Data Lake Storage Gen2 REST API names
 /// it: Path Read, Path Create then a Path Update append per block and a Path Update flush, and Path List of one directory,
-/// following the <c>x-ms-continuation</c> header to the last page.
+/// following the <c>x-ms-continuation</c> header to the last page. An upload always creates the file anew, so one whose
+/// URL query selects a sub-resource or another copy of the file is refused with exit 4 (ADR-1700).
 /// </summary>
 /// <param name="client">Sends each request.</param>
 /// <param name="blockSize">The most bytes each append sends.</param>
-internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blockSize)
+/// <param name="scheme">The URL's scheme, <c>abfs</c> or <c>abfss</c>, for a refusal's message.</param>
+internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blockSize, string scheme)
 {
+    // The query parameters that make a request act on something other than the file's own content.
+    private static readonly string[] NotTheFileSelectors = ["comp", "restype", "action", "resource", "snapshot", "versionid"];
+
     /// <summary>Downloads, uploads or lists what <paramref name="endpoint"/> names.</summary>
     /// <param name="endpoint">The URL's endpoint, whose path is <c>/filesystem/path</c>.</param>
     /// <param name="upload">The bytes to upload, or <see langword="null"/> to download or list.</param>
@@ -53,6 +58,11 @@ internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blo
 
     private async Task<long> UploadAsync(AzureStorageEndpoint endpoint, Stream upload)
     {
+        if (AzureStorageClient.SelectorIn(endpoint.Query, NotTheFileSelectors) is { } selector)
+        {
+            throw new AzureStorageTransferException(CurlExitCode.NotBuiltIn, $"{scheme}:// does not support ?{selector} on an upload, which creates the file anew");
+        }
+
         await client.ExchangeAsync("PUT", AzureStorageClient.Operation(endpoint, endpoint.Path, "resource=file"), [], [], _ => Task.FromResult(0));
         long position = 0;
         for (byte[] block = await client.ReadBlockAsync(upload, blockSize); block.Length > 0; block = await client.ReadBlockAsync(upload, blockSize))

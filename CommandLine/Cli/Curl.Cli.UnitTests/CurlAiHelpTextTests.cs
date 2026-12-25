@@ -24,11 +24,11 @@ public sealed class CurlAiHelpTextTests
     {
         string index = WrittenMarkdown(subject);
 
-        AssertHas("starts with the title", index.StartsWith("# curl --ai-help\n\nThis `curl` is curl 8.23.0 reimplemented in C#", StringComparison.Ordinal));
+        AssertHas("starts with the title", index.StartsWith("# curl --ai-help\n\nThis `curl` is curl 8.24.0 reimplemented in C#", StringComparison.Ordinal));
         AssertContains("\n## Categories\n", index);
         AssertContains("\n## Most-used options\n", index);
         AssertHas("ends with the run line", index.EndsWith("Run `curl --ai-help <category>` for one category's options in full, or `curl --ai-help all` for every option, the exit codes and the `--write-out` variables.\n", StringComparison.Ordinal));
-        Assert.StartsWith("# curl --ai-help\n\nThis `curl` is curl 8.23.0 reimplemented in C#", index);
+        Assert.StartsWith("# curl --ai-help\n\nThis `curl` is curl 8.24.0 reimplemented in C#", index);
         Assert.Contains("\n## Categories\n", index);
         Assert.Contains("\n## Most-used options\n", index);
         Assert.EndsWith("Run `curl --ai-help <category>` for one category's options in full, or `curl --ai-help all` for every option, the exit codes and the `--write-out` variables.\n", index);
@@ -114,8 +114,8 @@ public sealed class CurlAiHelpTextTests
     [DataRow("ai-help", "- Argument: `<category>`")]
     [DataRow("verbose", "- Short form: `-v`")]
     [DataRow("verbose", "- Argument: none")]
-    [DataRow("cacert", "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows none of the three is read, as curl's Schannel build reads none.")]
-    [DataRow("capath", "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows none of the three is read, as curl's Schannel build reads none.")]
+    [DataRow("cacert", "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows only for HTTP/3 connections (`--http3`, `--http3-only`), as over TCP curl's Schannel build reads none of the three.")]
+    [DataRow("capath", "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows only for HTTP/3 connections (`--http3`, `--http3-only`), as over TCP curl's Schannel build reads none of the three.")]
     public void TryGetMarkdown_OptionSection_CarriesTheFact(string longName, string factLine)
     {
         string section = WrittenOptionSection(WrittenAllMarkdown(), longName);

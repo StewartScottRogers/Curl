@@ -13,10 +13,15 @@ public sealed class QueuedConnector(params ConnectResult[] results) : IConnector
     /// <summary>Gets every target asked for, in order.</summary>
     public List<ConnectTarget> Targets { get; } = [];
 
+    private readonly Lock gate = new();
+
     /// <inheritdoc />
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
-        Targets.Add(target);
-        return ValueTask.FromResult(results[Targets.Count - 1]);
+        lock (gate)
+        {
+            Targets.Add(target);
+            return ValueTask.FromResult(results[Targets.Count - 1]);
+        }
     }
 }

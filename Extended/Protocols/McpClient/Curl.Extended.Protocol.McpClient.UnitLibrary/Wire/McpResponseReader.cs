@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace Curl.Extended.Protocol.McpClient.Wire;
@@ -43,6 +44,20 @@ public static class McpResponseReader
     }
 
     /// <summary>
+    /// Writes the answer to a server's <c>ping</c> ("Utilities &gt; Ping"), an empty result carrying the request's id as it
+    /// was sent, or gives <see langword="null"/> for any other message, including a <c>ping</c> without a string or number id.
+    /// </summary>
+    /// <param name="message">A message <see cref="ReadResponse"/> has accepted as a JSON-RPC 2.0 object.</param>
+    public static byte[]? WritePingAnswer(ReadOnlySpan<byte> message)
+    {
+        using var document = ParseMessage(message);
+        var root = document.RootElement;
+        return IsPing(root) && root.TryGetProperty("id", out var id) && id.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            ? Encoding.UTF8.GetBytes("{\"jsonrpc\":\"2.0\",\"id\":" + id.GetRawText() + ",\"result\":{}}")
+            : null;
+    }
+
+    /// <summary>
     /// Reads an InitializeResult's <c>protocolVersion</c> ("Lifecycle &gt; Version Negotiation") and whether its
     /// <c>capabilities</c> declare <c>tools</c> ("Lifecycle &gt; Capability Negotiation"); a missing or malformed
     /// <c>capabilities</c> declares nothing.
@@ -70,7 +85,7 @@ public static class McpResponseReader
         return new McpToolsListResult(tools, OptionalString(listResult, "nextCursor"));
     }
 
-    /// <summary>Reads a CallToolResult's content and <c>isError</c> ("Server Features &gt; Tools &gt; Tool Result").</summary>
+    /// <summary>Reads a CallToolResult's content, <c>structuredContent</c> and <c>isError</c> ("Server Features &gt; Tools &gt; Tool Result").</summary>
     /// <exception cref="McpWireFormatException">The result or one of its content items is not the shape the specification requires.</exception>
     public static McpCallToolResult ReadCallToolResult(JsonElement result)
     {
@@ -84,7 +99,10 @@ public static class McpResponseReader
             content.Add(new McpContent(type, text, item.GetRawText()));
         }
 
-        return new McpCallToolResult(content, ReadIsError(callResult));
+        var structured = callResult.TryGetProperty("structuredContent", out var value)
+            ? RequireObject(value, "The structuredContent").GetRawText()
+            : null;
+        return new McpCallToolResult(content, ReadIsError(callResult), structured);
     }
 
     private static JsonDocument ParseMessage(ReadOnlySpan<byte> message)
@@ -105,6 +123,11 @@ public static class McpResponseReader
         && id.ValueKind == JsonValueKind.Number
         && id.TryGetInt64(out var number)
         && number == awaitedId;
+
+    private static bool IsPing(JsonElement message) =>
+        message.TryGetProperty("method", out var method)
+        && method.ValueKind == JsonValueKind.String
+        && method.ValueEquals("ping");
 
     private static McpError ReadError(JsonElement error)
     {

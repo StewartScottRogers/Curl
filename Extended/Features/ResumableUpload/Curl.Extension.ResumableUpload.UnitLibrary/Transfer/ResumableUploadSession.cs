@@ -31,12 +31,16 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
         CurlExitCode.PartialFile,
     ];
 
-    /// <summary>Sends one request and reads its final response whole.</summary>
+    /// <summary>
+    /// Sends one request and reads its final response whole. A request with content is not sent again by curl's handler
+    /// when its reused connection dies: the server may hold some of it, so only a retrieved offset may follow (ADR-1685).
+    /// </summary>
     /// <param name="method">The request method.</param>
     /// <param name="uri">Where the request goes.</param>
     /// <param name="headers">The flow's header fields; <c>-H</c>'s follow, except one naming a flow field or <c>Content-Length</c>, and, on a request without a body, <c>Transfer-Encoding</c>.</param>
     /// <param name="body">The whole upload, seekable, or <see langword="null" /> for a request without a body.</param>
     /// <param name="offset">Where in <paramref name="body" /> the request's content starts.</param>
+    /// <param name="end">Where in <paramref name="body" /> the request's content ends; <see langword="null" /> for its end.</param>
     /// <param name="probeHeaders">The flow's header fields for the empty authentication probe curl's handler may send before the content, <c>-H</c>'s following as for <paramref name="headers" />; <see langword="null" /> to probe with <paramref name="headers" />.</param>
     /// <returns>The request and its final response.</returns>
     /// <exception cref="ResumableUploadTransferException">The transfer failed; a connection that broke or answered nothing can be resumed.</exception>
@@ -46,11 +50,12 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
         IReadOnlyList<KeyValuePair<string, string>> headers,
         Stream? body = null,
         long offset = 0,
-        IReadOnlyList<KeyValuePair<string, string>>? probeHeaders = null)
+        IReadOnlyList<KeyValuePair<string, string>>? probeHeaders = null,
+        long? end = null)
     {
         var output = new MemoryStream();
         var head = new MemoryStream();
-        var content = body is null ? null : RemainderOf(body, offset);
+        var content = body is null ? null : ContentOf(body, offset, end);
         var result = await next(RequestFor(method, uri, headers, probeHeaders, content, output, head));
         if (result.ExitCode != CurlExitCode.Ok)
         {
@@ -61,19 +66,20 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
     }
 
     /// <summary>
-    /// The request's content: <paramref name="body" /> from <paramref name="offset" />. A body that cannot move there - a
+    /// The request's content: <paramref name="body" /> from <paramref name="offset" /> to <paramref name="end" />. A body that cannot move there - a
     /// library caller's read callback rewound only by <c>CURLOPT_IOCTLFUNCTION</c>, or whose seek callback fails - ends
     /// the upload with exit 65 and the body's own message, as libcurl's <c>CURLE_SEND_FAIL_REWIND</c> does (BL-6731).
     /// </summary>
     /// <param name="body">The whole upload.</param>
     /// <param name="offset">Where the content starts.</param>
+    /// <param name="end">Where the content ends; <see langword="null" /> for the body's end.</param>
     /// <returns>The content.</returns>
     /// <exception cref="ResumableUploadTransferException">The body could not move to <paramref name="offset" />.</exception>
-    private static UploadRemainderStream RemainderOf(Stream body, long offset)
+    private static UploadRemainderStream ContentOf(Stream body, long offset, long? end)
     {
         try
         {
-            return new UploadRemainderStream(body, offset);
+            return new UploadRemainderStream(body, offset, end);
         }
         catch (IOException exception)
         {
@@ -124,6 +130,7 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
             Body = null,
             RequestTarget = null,
             Fail = HttpFailMode.None,
+            ResendsOnDeadReusedConnection = !hasContent,
             BearerToken = sameOrigin ? http.BearerToken : null,
             SendsCookieStrings = sameOrigin && http.SendsCookieStrings,
         };

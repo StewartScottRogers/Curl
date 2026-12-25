@@ -66,6 +66,68 @@ public sealed class ParallelProgressMeterTests
     }
 
     [TestMethod]
+    public void DrawFinal_ResumedRetriesKeepingBytes_CountsTheWholeFileOnce()
+    {
+        Diagnostics.Arrange("transfer", "26 bytes of which 5 and then 6 were kept by two retried attempts, the last attempt receiving 15 (upstream case 3040); each attempt reports only what its own response still has to send (26, 21 and 15 bytes)");
+        using ParallelProgressMeter meter = NewMeter();
+        ParallelTransferProgress transfer = meter.AddTransfer();
+        transfer.MarkLive();
+        transfer.ReportDownloaded(5, 26);
+        transfer.ResetForRetry(5);
+        transfer.ReportDownloaded(6, 21);
+        transfer.ResetForRetry(6);
+        transfer.ReportDownloaded(15, 15);
+        transfer.End();
+
+        meter.DrawFinal();
+        string finalLine = written.ToString().TrimEnd('\r', '\n').Split('\r')[^1];
+        Diagnostics.Act("final line", Neutral(finalLine));
+
+        Diagnostics.Assert("first columns of the final line", "100 --     26     0     1     0", finalLine[.."100 --     26     0     1     0".Length]);
+        Assert.AreEqual(26L, transfer.Downloaded);
+        Assert.AreEqual(11L, transfer.RetainedDownloaded);
+        StringAssert.StartsWith(finalLine, "100 --     26     0     1     0");
+    }
+
+    [TestMethod]
+    public void ReportDownloaded_AfterKeptBytes_AddsThemToAKnownTotalOnly()
+    {
+        Diagnostics.Arrange("transfer", "11 bytes kept by earlier attempts, then an attempt whose response still has 15 bytes to send (upstream case 3040)");
+        using ParallelProgressMeter meter = NewMeter();
+        ParallelTransferProgress transfer = meter.AddTransfer();
+        transfer.ResetForRetry(11);
+
+        transfer.ReportDownloaded(4, 15);
+        long knownTotal = transfer.DownloadTotal;
+        transfer.ReportDownloaded(4, 0);
+        long zeroTotal = transfer.DownloadTotal;
+        transfer.ReportDownloaded(4, null);
+
+        Diagnostics.Act("totals", $"{knownTotal} {zeroTotal} {transfer.DownloadTotal}");
+        Assert.AreEqual(26L, knownTotal);
+        Assert.AreEqual(0L, zeroTotal);
+        Assert.AreEqual(0L, transfer.DownloadTotal);
+    }
+
+    [TestMethod]
+    public void ResetForRetry_BetweenAttempts_ForgetsTheAttemptsSizesButKeepsTheKeptBytes()
+    {
+        Diagnostics.Arrange("transfer", "an attempt that received 8 of 20 bytes and 4 of a 10 byte upload, 5 of them kept");
+        using ParallelProgressMeter meter = NewMeter();
+        ParallelTransferProgress transfer = meter.AddTransfer();
+        transfer.ReportDownloaded(8, 20);
+        transfer.ReportUploaded(4, 10);
+
+        transfer.ResetForRetry(5);
+
+        Diagnostics.Assert("downloaded", 5L, transfer.Downloaded);
+        Assert.AreEqual(5L, transfer.Downloaded);
+        Assert.AreEqual(0L, transfer.DownloadTotal);
+        Assert.AreEqual(0L, transfer.Uploaded);
+        Assert.AreEqual(0L, transfer.UploadTotal);
+    }
+
+    [TestMethod]
     public void DrawIfDue_TransferBindingItsInterface_DrawsNothingUntilItEnds()
     {
         Diagnostics.Arrange("transfer", "one binding --interface for 2.7 s, then failing without reporting itself started");

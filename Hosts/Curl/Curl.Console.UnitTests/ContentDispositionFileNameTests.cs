@@ -74,7 +74,6 @@ public sealed class ContentDispositionFileNameTests
     [DataRow("attachment; filename=\ttab.txt\r\n", "tab.txt")]
     [DataRow("attachment; filename= x.txt ; y=1\r\n", "x.txt")]
     [DataRow("attachment; filename=\" q.txt \"\r\n", " q.txt ")]
-    [DataRow("attachment; filename=   \r\n", "")]
     public void Find_BlanksAroundTheValue_AreSkippedExceptInsideQuotes(string header, string expected)
     {
         string line = "Content-Disposition: " + header;
@@ -166,7 +165,7 @@ public sealed class ContentDispositionFileNameTests
     }
 
     [TestMethod]
-    public void Find_EmptyQuotedName_GivesTheEmptyName()
+    public void Find_EmptyQuotedName_GivesNull()
     {
         string line = "Content-Disposition: attachment; filename=\"\"\r\n";
         Diagnostics.Arrange("header line", Escaped(line));
@@ -174,12 +173,12 @@ public sealed class ContentDispositionFileNameTests
         string? name = Find(line);
 
         Diagnostics.Act("file name", name);
-        Diagnostics.Assert("file name", string.Empty, name);
-        Assert.AreEqual(string.Empty, Find(line));
+        Diagnostics.Assert("file name", null, name);
+        Assert.IsNull(Find(line));
     }
 
     [TestMethod]
-    public void Find_EmptyValueAtLineEnd_GivesTheEmptyName()
+    public void Find_EmptyValueAtLineEnd_GivesNull()
     {
         string line = "Content-Disposition: attachment; filename=";
         Diagnostics.Arrange("header line", Escaped(line));
@@ -187,8 +186,39 @@ public sealed class ContentDispositionFileNameTests
         string? name = Find(line);
 
         Diagnostics.Act("file name", name);
-        Diagnostics.Assert("file name", string.Empty, name);
-        Assert.AreEqual(string.Empty, Find(line));
+        Diagnostics.Assert("file name", null, name);
+        Assert.IsNull(Find(line));
+    }
+
+    [TestMethod]
+    [DataRow("attachment; filename=   \r\n")]
+    [DataRow("attachment; filename=\".\"\r\n")]
+    [DataRow("attachment; filename=\"..\"\r\n")]
+    [DataRow("attachment; filename=\"dir/.\"\r\n")]
+    [DataRow("attachment; filename=\"dir\\..\"\r\n")]
+    public void Find_BlankDotOrDotDotName_GivesNull(string header)
+    {
+        string line = "Content-Disposition: " + header;
+        Diagnostics.Arrange("header line", Escaped(line));
+
+        string? name = Find(line);
+
+        Diagnostics.Act("file name", name);
+        Diagnostics.Assert("file name", null, name);
+        Assert.IsNull(name);
+    }
+
+    [TestMethod]
+    public void Find_NameStartingWithADot_GivesTheName()
+    {
+        string line = "Content-Disposition: attachment; filename=\".hidden\"\r\n";
+        Diagnostics.Arrange("header line", Escaped(line));
+
+        string? name = Find(line);
+
+        Diagnostics.Act("file name", name);
+        Diagnostics.Assert("file name", ".hidden", name);
+        Assert.AreEqual(".hidden", name);
     }
 
     [TestMethod]

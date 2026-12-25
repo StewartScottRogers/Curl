@@ -61,6 +61,33 @@ public static class PeerCertificateText
         return tlsBackend == TlsBackend.OpenSsl ? OpenSslPeerCertificateText.Format(certificate) : Format(certificate);
     }
 
+    /// <summary>
+    /// Prints one certificate as curl's Schannel build echoes it to <c>-v</c> when certificate info is on:
+    /// each record as <c>   label: value</c>, the PEM record spanning lines (BL-6912, STD-495).
+    /// </summary>
+    /// <param name="certificate">The certificate's DER encoding.</param>
+    /// <returns>One info line per record; empty when curl could not read the certificate.</returns>
+    public static IReadOnlyList<string> FormatInfoLines(ReadOnlyMemory<byte> certificate)
+    {
+        var text = Format(certificate);
+        if (text.Length == 0)
+        {
+            return [];
+        }
+
+        // %{certs} ends with the PEM block, which curl's -v echo labels Cert; it is the only record that spans lines.
+        var pemStart = text.LastIndexOf("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal);
+        var lines = new List<string>();
+        foreach (var record in text[..pemStart].Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var colon = record.IndexOf(':', StringComparison.Ordinal);
+            lines.Add($"   {record[..colon]}: {record[(colon + 1)..]}");
+        }
+
+        lines.Add("   Cert: " + text[pemStart..]);
+        return lines;
+    }
+
     private static string Format(byte[] der, X509CertificateFields fields)
     {
         var text = new StringBuilder();

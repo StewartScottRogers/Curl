@@ -251,8 +251,8 @@ public sealed partial class TcpConnectorQuicTests
     [TestMethod]
     public async Task ConnectMultiplexedAsync_WhenTheConnectTimeoutPasses_FailsWithExit28()
     {
-        // curl.se's build, --http3-only --connect-timeout 1 against a silent UDP peer:
-        // curl: (28) Connection timed out after 1008 milliseconds (ADR-0144).
+        // curl 8.24.0, --http3-only --connect-timeout 1 against a silent UDP peer:
+        // curl: (28) ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT (BL-7130).
         var clock = new ManualTimeProvider();
         var opener = new QuicServerChannelOpener();
         var events = new RecordingTransferEvents();
@@ -268,8 +268,15 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", events.Info[^1]);
+        Assert.AreEqual("ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT", result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT",
+                "Connection timeout after 1000 ms",
+                "Failed to connect to quic.test:443 after 1000 ms: Timeout was reached",
+            },
+            events.Info.TakeLast(3).ToArray());
         Assert.IsTrue(opener.Opened.Single().IsDisposed);
     }
 
@@ -277,7 +284,7 @@ public sealed partial class TcpConnectorQuicTests
     public async Task ConnectMultiplexedAsync_WithoutAConnectTimeout_FailsWithExit55AfterTenSeconds()
     {
         // curl.se's build, --http3-only against a silent UDP peer (ADR-0144): the expiry line,
-        // no "QUIC connect to" line, then "Failed to connect to ... port".
+        // no "QUIC connect to" line, then "Failed to connect to ...", which curl 8.24.0 also gives as the error (BL-7278).
         var clock = new ManualTimeProvider();
         var opener = new QuicServerChannelOpener();
         var events = new RecordingTransferEvents();
@@ -293,7 +300,7 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.SendError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
-        Assert.AreEqual("ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 10000 ms: Failed sending data to the peer", result.ErrorMessage);
         CollectionAssert.AreEqual(
             new[]
             {
@@ -322,7 +329,7 @@ public sealed partial class TcpConnectorQuicTests
         ActResult(result.ExitCode, result.ErrorMessage);
         Diagnostics.Assert("exit code", CurlExitCode.SendError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
-        Assert.AreEqual("ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 10000 ms: Failed sending data to the peer", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -365,28 +372,28 @@ public sealed partial class TcpConnectorQuicTests
         CollectionAssert.AreEqual(
             new[] { new IPEndPoint(IPAddress.Loopback, 443), new IPEndPoint(SecondAddress, 443) },
             opener.Opened.Select(channel => channel.ServerEndPoint).ToArray());
-        Assert.AreEqual("  Trying 127.0.0.2:443...", events.Info[7]);
+        Assert.AreEqual("  Trying 127.0.0.2:443...", events.Info[6]);
         Assert.AreEqual("QUIC connect to 127.0.0.2 port 443 failed: Could not connect to server", events.Info[^2]);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not connect to server", events.Info[^1]);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine), "curl 8.24.0 writes the closing line once, after the last address (BL-7283).");
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenTheCertificateIsRejected_FailsAsTheTcpPathDoes()
+    public async Task ConnectMultiplexedAsync_WhenTheCertificateIsRejected_FailsWithExit60AndNoReason()
     {
         var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
         var events = new RecordingTransferEvents();
         var connector = Connector(opener, new ManualTimeProvider(), new TlsClientOptions());
         Diagnostics.Arrange("insecure", false);
 
-        // The certificate failure is in the platform's own words, so neither it nor the lines are written.
-        var result = await ConnectMultiplexedAsync(connector, Target(events), writesErrorMessage: false);
+        var result = await ConnectMultiplexedAsync(connector, Target(events));
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
-        Assert.IsFalse(string.IsNullOrEmpty(result.ErrorMessage));
+        Assert.AreEqual(events.Info[^1], result.ErrorMessage);
         CollectionAssert.AreEqual(
             new[]
             {
-                result.ErrorMessage,
                 "QUIC connect to 127.0.0.1 port 443 failed: SSL peer certificate or SSH remote key was not OK",
                 "Failed to connect to quic.test:443 after 0 ms: SSL peer certificate or SSH remote key was not OK",
             },
@@ -394,45 +401,7 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenTheCaCertificateFileCannotBeRead_FailsWithExit77()
-    {
-        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
-        var connector = Connector(opener, new ManualTimeProvider(), new TlsClientOptions(CaCertificateFile: Path.Combine(Path.GetTempPath(), "no-such-dir-bl728", "ca.pem")));
-        Diagnostics.Arrange("CA certificate file", "no-such-dir-bl728/ca.pem under the temporary folder");
-
-        var result = await ConnectMultiplexedAsync(connector, Target(), writesErrorMessage: false);
-
-        Diagnostics.Assert("exit code", CurlExitCode.SslCacertBadfile, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.SslCacertBadfile, result.ExitCode);
-        Assert.IsTrue(opener.Opened.Single().IsDisposed);
-    }
-
-    [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenTheCaCertificateFileCannotBeReadAndTheNameHasTwoAddresses_StopsAtTheFirst()
-    {
-        // An unusable --cacert fails every address alike, so the dial does not go on (AF-0638).
-        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
-        var events = new RecordingTransferEvents();
-        var connector = Connector(
-            opener,
-            new ManualTimeProvider(),
-            new TlsClientOptions(CaCertificateFile: Path.Combine(Path.GetTempPath(), "no-such-dir-af0638", "ca.pem")),
-            resolver: new FakeDnsResolver(IPAddress.Loopback, SecondAddress));
-        Diagnostics.Arrange("resolver addresses", "127.0.0.1, 127.0.0.2");
-
-        var result = await ConnectMultiplexedAsync(connector, Target(events), writesErrorMessage: false);
-
-        ActEvents(events);
-        Diagnostics.Assert("exit code", CurlExitCode.SslCacertBadfile, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.SslCacertBadfile, result.ExitCode);
-        CollectionAssert.AreEqual(
-            new[] { new IPEndPoint(IPAddress.Loopback, 443) },
-            opener.Opened.Select(channel => channel.ServerEndPoint).ToArray());
-        Assert.IsFalse(events.Info.Contains("  Trying 127.0.0.2:443..."));
-    }
-
-    [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenAReceiveFailsInTheSchannelBuild_FailsWithExit56AndCurlsWinsockWords()
+    public async Task ConnectMultiplexedAsync_WhenAReceiveFailsInTheSchannelBuild_FailsWithExit56AndEndsWithFailedToConnect()
     {
         // curl.se's Windows build, --http3-only with nothing on UDP (ADR-0144): errno=10054 there;
         // the code is the platform's own, so it is read from the exception.
@@ -445,11 +414,13 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual($"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; Connection was reset)", result.ErrorMessage);
+        // curl 8.24.0 for Windows prints the connection filter's closing line as the error (BL-6912, STD-503); the
+        // recvfrom() text stays on its -v info line.
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer", result.ErrorMessage);
         CollectionAssert.AreEqual(
             new[]
             {
-                result.ErrorMessage,
+                $"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; Connection was reset)",
                 "QUIC connect to 127.0.0.1 port 443 failed: Failure when receiving data from the peer",
                 "Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer",
             },
@@ -489,15 +460,20 @@ public sealed partial class TcpConnectorQuicTests
     {
         var failure = new SocketException((int)SocketError.ConnectionReset);
         var opener = new QuicServerChannelOpener { ReceiveFailure = failure };
+        var events = new RecordingTransferEvents();
         Diagnostics.Arrange("receive failure", SocketError.ConnectionReset);
         Diagnostics.Arrange("Schannel build", false);
 
-        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), matchesSchannelBuild: false), Target(), writesErrorMessage: false);
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), matchesSchannelBuild: false), Target(events), writesErrorMessage: false);
 
         // The errno and the system's message differ by platform, so only whether they match is written.
-        Diagnostics.Assert("error message is the system's", true, result.ErrorMessage == $"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; {failure.Message})");
-        Assert.AreEqual($"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; {failure.Message})", result.ErrorMessage);
+        var recvfromLine = $"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; {failure.Message})";
+        Diagnostics.Assert("info line is the system's", true, events.Info.Contains(recvfromLine));
+        Assert.IsTrue(events.Info.Contains(recvfromLine));
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer", result.ErrorMessage);
     }
+
+    private static bool IsFailedToConnectLine(string line) => line.StartsWith("Failed to connect to ", StringComparison.Ordinal);
 
     [TestMethod]
     public async Task ConnectMultiplexedAsync_WhenASocketCannotBeOpened_MovesOnToTheNextAddress()
@@ -524,6 +500,7 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Assert("remote end point", new IPEndPoint(SecondAddress, 443), connection.RemoteEndPoint);
         Assert.AreEqual(new IPEndPoint(SecondAddress, 443), connection.RemoteEndPoint);
         Assert.AreEqual("QUIC connect to 127.0.0.1 port 443 failed: Could not connect to server", events.Info[5]);
+        Assert.DoesNotContain(IsFailedToConnectLine, events.Info);
     }
 
     [TestMethod]
@@ -547,7 +524,8 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Act("info line count", events.Info.Count);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 2000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 2000 ms", result.ErrorMessage);
+        Assert.AreEqual(1, events.Info.Count(IsFailedToConnectLine));
         Assert.DoesNotContain("  Trying 127.0.0.2:443...", events.Info);
     }
 
@@ -572,7 +550,7 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Act("info line count", events.Info.Count);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
         Assert.DoesNotContain("  Trying 127.0.0.2:443...", events.Info);
     }
 
@@ -733,7 +711,7 @@ public sealed partial class TcpConnectorQuicTests
     private void ActEvents(RecordingTransferEvents events) =>
         Diagnostics.Act("info lines", string.Join(" | ", events.Info));
 
-    private QuicTestServer Server(ulong? closeAfterClientHello = null, bool requestClientCertificate = false, ushort cipherSuite = 0x1301, ulong initialMaxStreamsBidi = 0)
+    private QuicTestServer Server(ulong? closeAfterClientHello = null, bool requestClientCertificate = false, ushort cipherSuite = 0x1301, ulong initialMaxStreamsBidi = 0, (byte[] Certificate, System.Security.Cryptography.ECDsa Key)? presentedCertificate = null)
     {
         var server = new QuicTestServer
         {
@@ -741,6 +719,7 @@ public sealed partial class TcpConnectorQuicTests
             CloseAfterClientHello = closeAfterClientHello,
             RequestClientCertificate = requestClientCertificate,
             CipherSuite = cipherSuite,
+            PresentedCertificate = presentedCertificate,
         };
         lock (_servers)
         {

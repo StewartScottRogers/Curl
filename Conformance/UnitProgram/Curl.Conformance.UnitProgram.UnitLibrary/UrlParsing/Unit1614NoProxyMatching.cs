@@ -4,11 +4,11 @@ using Curl.Core;
 namespace Curl.Conformance.UnitProgram.UrlParsing;
 
 /// <summary>
-/// The port of curl 8.22.0's <c>tests/unit/unit1614.c</c>: <c>cidr4_match</c>, <c>cidr6_match</c> and
+/// The port of curl 8.24.0's <c>tests/unit/unit1614.c</c>: <c>cidr4_match</c>, <c>cidr6_match</c> and
 /// <c>proxy_check_noproxy</c>, here <see cref="NoProxyMatcher.Matches"/>. Curl has no separate CIDR
 /// function, so the <c>list4</c> and <c>list6</c> rows ask whether the address is exempt under the one entry
 /// <c>network/bits</c>, which is how <c>proxy_check_noproxy</c> reaches <c>cidr4_match</c> and
-/// <c>cidr6_match</c> (<c>/0</c> compares the whole address, as <c>bits == 0</c> does there). Every row of
+/// <c>cidr6_match</c> (a <c>bits</c> of -1 is an entry with no <c>/bits</c> and compares the whole address; <c>/0</c> matches every address). Every row of
 /// <c>list4</c>, <c>list6</c> and <c>list</c> (the <c>USE_IPV6</c> rows included) is checked in the C
 /// program's order; a row that disagrees writes the C program's line, and any such row makes the one
 /// <c>fail_if(err, "errors")</c> failure.
@@ -22,6 +22,7 @@ public sealed class Unit1614NoProxyMatching(Func<string, string?, bool> matches)
         ("192.160.0.1", "192.160.0.1", 33, false),
         ("192.160.0.1", "192.160.0.1", 32, true),
         ("192.160.0.1", "192.160.0.1", 0, true),
+        ("192.160.0.1", "192.160.0.1", -1, true),
         ("192.160.0.1", "192.160.0.1", 24, true),
         ("192.160.0.1", "192.160.0.1", 26, true),
         ("192.160.0.1", "192.160.0.1", 20, true),
@@ -30,7 +31,13 @@ public sealed class Unit1614NoProxyMatching(Func<string, string?, bool> matches)
         ("192.160.0.1", "192.160.0.1", 8, true),
         ("192.160.0.1", "10.0.0.1", 8, false),
         ("192.160.0.1", "10.0.0.1", 32, false),
-        ("192.160.0.1", "10.0.0.1", 0, false),
+        ("192.160.0.1", "10.0.0.1", -1, false),
+        ("192.160.0.1", "10.0.0.1", 0, true),
+        ("192.160.0.1", "0.0.0.0", 0, true),
+        ("0.0.0.1", "0.0.0.0", 0, true),
+        ("127.0.0.1", "0.0.0.0", 0, true),
+        ("0.0.0.1", "0.0.0.0", -1, false),
+        ("127.0.0.1", "0.0.0.0", -1, false),
 
         // list6
         ("::1", "::1", 0, true),
@@ -38,6 +45,9 @@ public sealed class Unit1614NoProxyMatching(Func<string, string?, bool> matches)
         ("::1", "0:0::1", 128, true),
         ("::1", "0:0::1", 129, false),
         ("fe80::ab47:4396:55c9:8474", "fe80::ab47:4396:55c9:8474", 64, true),
+        ("fe80::ab47:4396:55c9:8474", "::", 0, true),
+        ("::1", "::", 0, true),
+        ("::1", "::", -1, false),
     ];
 
     private static readonly (string Host, string NoProxy, bool Match)[] NoProxyRows =
@@ -139,7 +149,7 @@ public sealed class Unit1614NoProxyMatching(Func<string, string?, bool> matches)
         int errors = 0;
         foreach ((string address, string network, int bits, bool match) in CidrRows)
         {
-            errors += CountMismatch(matches(address, $"{network}/{bits}"), match, $"{address} in {network}/{bits}", standardError);
+            errors += CountMismatch(matches(address, bits < 0 ? network : $"{network}/{bits}"), match, $"{address} in {network}/{bits}", standardError);
         }
 
         foreach ((string host, string noProxy, bool match) in NoProxyRows)

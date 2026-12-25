@@ -13,6 +13,8 @@ public sealed class CertificateCheckHooksTests
 
     private static readonly ConnectTarget Target = new("example.com", 443, UseTls: true);
 
+    private static readonly ConnectTarget PlaintextTarget = new("example.com", 80, UseTls: false);
+
     [TestMethod]
     public void ActivatedBy_WithNoExtensionOptionGiven_GivesCurlsConnectorAndTlsProviderBack()
     {
@@ -135,18 +137,62 @@ public sealed class CertificateCheckHooksTests
         ConnectResult plain = ConnectResult.Connected(new TrackedConnection());
         ExampleHook refusing = new(Dane, "refused");
 
-        ConnectResult result = await HooksOf(refusing).ConnectorOver(new FixedConnector(plain)).ConnectAsync(Target, CancellationToken.None);
+        ConnectResult result = await HooksOf(refusing).ConnectorOver(new FixedConnector(plain)).ConnectAsync(PlaintextTarget, CancellationToken.None);
 
         Assert.AreSame(plain, result);
         Assert.IsNull(refusing.GivenChain);
     }
 
     [TestMethod]
-    public async Task ConnectorOver_WithAReusedConnection_ChecksNothingAgain()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ConnectorOver_WithATlsConnectReportingNoCertificate_StillChecksItAsAHandshake(bool isReused)
     {
+        ExampleHook dane = new(Dane, "refused");
+        ConnectResult resumed = ConnectResult.Connected(new TrackedConnection(), null, isReused: isReused);
+
+        ConnectResult result = await HooksOf(dane).ConnectorOver(new FixedConnector(resumed)).ConnectAsync(Target, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        Assert.IsEmpty(dane.GivenChain!);
+    }
+
+    [TestMethod]
+    public async Task ConnectorOver_WithAReuseOfAConnectionItsChecksAccepted_ChecksNothingAgain()
+    {
+        ExampleHook dane = new(Dane, null);
+        CertificateCheckHooks hooks = HooksOf(dane);
+        await hooks.ConnectorOver(new FixedConnector(ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain))).ConnectAsync(Target, CancellationToken.None);
         ConnectResult reused = ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain, isReused: true);
 
-        ConnectResult result = await HooksOf(new ExampleHook(Dane, "refused")).ConnectorOver(new FixedConnector(reused)).ConnectAsync(Target, CancellationToken.None);
+        ConnectResult result = await hooks.ConnectorOver(new FixedConnector(reused)).ConnectAsync(Target, CancellationToken.None);
+
+        Assert.AreSame(reused, result);
+        Assert.AreEqual(1, dane.CheckCount);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ConnectorOver_WithAReuseOfAConnectionOpenedWithoutItsChecks_ChecksItsChain(bool overQuic)
+    {
+        TrackedConnection connection = new();
+        IConnector checking = HooksOf(new ExampleHook(Dane, "refused")).ConnectorOver(new FixedConnector(ConnectResult.Connected(connection, null, peerCertificates: Chain, isReused: true)));
+
+        ConnectResult result = overQuic
+            ? await checking.ConnectMultiplexedSessionAsync(Target, _ => new TrackedConnection(), CancellationToken.None)
+            : await checking.ConnectAsync(Target, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        Assert.IsTrue(connection.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task ConnectorOver_WithAReuseOfAConnectionWithoutTls_ChecksNothing()
+    {
+        ConnectResult reused = ConnectResult.Connected(new TrackedConnection(), null, isReused: true);
+
+        ConnectResult result = await HooksOf(new ExampleHook(Dane, "refused")).ConnectorOver(new FixedConnector(reused)).ConnectAsync(PlaintextTarget, CancellationToken.None);
 
         Assert.AreSame(reused, result);
     }
@@ -162,7 +208,51 @@ public sealed class CertificateCheckHooksTests
     }
 
     [TestMethod]
-    public async Task ConnectorOver_ForAMultiplexedConnect_GivesCurlsResultBack()
+    public async Task ConnectorOver_ForAMultiplexedSessionReportingNoCertificate_StillChecksItAsAHandshake()
+    {
+        ExampleHook dane = new(Dane, "refused");
+        IConnector checking = HooksOf(dane).ConnectorOver(new FixedConnector(ConnectResult.Connected(new TrackedConnection())));
+
+        ConnectResult result = await checking.ConnectMultiplexedSessionAsync(Target, _ => new TrackedConnection(), CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        Assert.IsEmpty(dane.GivenChain!);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ConnectorOver_WithAHookRefusingAMultiplexedConnect_FailsWithExit60AndDisposesTheConnection(bool reportsItsChain)
+    {
+        TrackedMultiplexedConnection quic = new();
+        ExampleHook dane = new(Dane, "refused");
+        MultiplexedConnectResult connected = MultiplexedConnectResult.Connected(quic, null, reportsItsChain ? Chain : null);
+
+        MultiplexedConnectResult result = await HooksOf(dane).ConnectorOver(new FixedConnector(ConnectResult.Connected(new TrackedConnection()), connected)).ConnectMultiplexedAsync(Target, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        Assert.AreEqual("refused", result.ErrorMessage);
+        Assert.IsNull(result.Connection);
+        Assert.IsTrue(quic.IsDisposed);
+        Assert.HasCount(reportsItsChain ? 2 : 0, dane.GivenChain!);
+        Assert.AreEqual("example.com", dane.GivenHost);
+        Assert.AreEqual(443, dane.GivenPort);
+    }
+
+    [TestMethod]
+    public async Task ConnectorOver_WithAHookLettingAMultiplexedConnectStand_GivesCurlsResultBack()
+    {
+        TrackedMultiplexedConnection quic = new();
+        MultiplexedConnectResult connected = MultiplexedConnectResult.Connected(quic, null, Chain);
+
+        MultiplexedConnectResult result = await HooksOf(new ExampleHook(Dane, null)).ConnectorOver(new FixedConnector(ConnectResult.Connected(new TrackedConnection()), connected)).ConnectMultiplexedAsync(Target, CancellationToken.None);
+
+        Assert.AreSame(connected, result);
+        Assert.IsFalse(quic.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task ConnectorOver_ForAFailedMultiplexedConnect_GivesCurlsResultBack()
     {
         MultiplexedConnectResult failed = MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, "no QUIC");
 
@@ -233,6 +323,53 @@ public sealed class CertificateCheckHooksTests
     }
 
     [TestMethod]
+    public async Task TlsProviderOver_UpgradingAKeptOpenViewOfAConnectionTheCheckingConnectorOpened_GivesTheCheckThatConnectsPort()
+    {
+        TrackedConnection plaintext = new();
+        ExampleHook dane = new(Dane, null);
+        CertificateCheckHooks hooks = HooksOf(dane);
+        await hooks.ConnectorOver(new FixedConnector(ConnectResult.Connected(plaintext))).ConnectAsync(new ConnectTarget("ldap.example.com", 1389, UseTls: false), CancellationToken.None);
+
+        await hooks.TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain))).AuthenticateAsClientAsync(new KeptOpenConnection(plaintext), "ldap.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(1389, dane.GivenPort);
+    }
+
+    [TestMethod]
+    public async Task TlsProviderOver_FtpDataConnection_GivesTheCheckTheControlConnectionsPortAndChain()
+    {
+        TrackedConnection plaintextControl = new();
+        TrackedConnection securedControl = new();
+        ExampleHook dane = new(Dane, null);
+        CertificateCheckHooks hooks = HooksOf(dane);
+        await hooks.ConnectorOver(new FixedConnector(ConnectResult.Connected(plaintextControl))).ConnectAsync(new ConnectTarget("ftp.example.com", 2121, UseTls: false), CancellationToken.None);
+
+        await hooks.TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(securedControl, null, peerCertificates: Chain)))
+            .AuthenticateAsClientResumingSessionOfAsync(plaintextControl, plaintextControl, "ftp.example.com", NoTransferEvents.Instance, CancellationToken.None);
+        int? controlPort = dane.GivenPort;
+        ConnectResult data = await hooks.TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain)))
+            .AuthenticateAsClientResumingSessionOfAsync(new TrackedConnection(), securedControl, "ftp.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(2121, controlPort);
+        Assert.AreEqual(2121, dane.GivenPort);
+        Assert.AreEqual(2, dane.CheckCount);
+        Assert.AreSame(Chain, dane.GivenChain);
+        Assert.IsNotNull(data.Connection);
+    }
+
+    [TestMethod]
+    public async Task TlsProviderOver_FtpDataConnectionOfAControlConnectionOnAnUnknownPort_GivesTheCheckNoPort()
+    {
+        ExampleHook dane = new(Dane, null);
+
+        await HooksOf(dane).TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain)))
+            .AuthenticateAsClientResumingSessionOfAsync(new TrackedConnection(), new TrackedConnection(), "ftp.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(1, dane.CheckCount);
+        Assert.IsNull(dane.GivenPort);
+    }
+
+    [TestMethod]
     public async Task TlsProviderOver_WithEvents_ChecksTheUpgradeAndKeepsAnAcceptedOne()
     {
         ConnectResult accepted = ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain);
@@ -242,6 +379,19 @@ public sealed class CertificateCheckHooksTests
 
         Assert.AreSame(accepted, result);
         Assert.IsTrue(curls.GivenEvents);
+    }
+
+    [TestMethod]
+    public async Task TlsProviderOver_WithEventsAndAnUpgradeReportingNoCertificate_StillChecksItAsAHandshake()
+    {
+        TrackedConnection connection = new();
+        ExampleHook dane = new(Dane, "refused");
+
+        ConnectResult result = await HooksOf(dane).TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(connection))).AuthenticateAsClientAsync(new TrackedConnection(), "mail.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        Assert.IsTrue(connection.IsDisposed);
+        Assert.IsEmpty(dane.GivenChain!);
     }
 
     [TestMethod]
@@ -282,6 +432,8 @@ public sealed class CertificateCheckHooksTests
 
         public int? GivenPort { get; private set; }
 
+        public int CheckCount { get; private set; }
+
         public static Func<ExtensionOptionValues, ICertificateCheckHook?> ActivatedBy(ExtensionOption option, ExampleHook hook) =>
             values => values.IsGiven(option) ? hook : null;
 
@@ -290,6 +442,7 @@ public sealed class CertificateCheckHooksTests
             GivenChain = peerCertificates;
             GivenHost = host;
             GivenPort = port;
+            CheckCount++;
             return ValueTask.FromResult(refusal);
         }
     }
@@ -333,6 +486,31 @@ public sealed class CertificateCheckHooksTests
         {
             GivenApplicationProtocols = applicationProtocols;
             return AuthenticateAsClientAsync(plaintext, targetHost, events, cancellationToken);
+        }
+    }
+
+    private sealed class TrackedMultiplexedConnection : IMultiplexedConnection
+    {
+        public bool IsDisposed { get; private set; }
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public EndPoint? LocalEndPoint => null;
+
+        public string ApplicationProtocol => "h3";
+
+        public ValueTask<IMultiplexedStream> OpenBidirectionalStreamAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<IMultiplexedStream> OpenUnidirectionalStreamAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<IMultiplexedStream> AcceptUnidirectionalStreamAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask CloseAsync(long applicationErrorCode, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask DisposeAsync()
+        {
+            IsDisposed = true;
+            return ValueTask.CompletedTask;
         }
     }
 

@@ -6,8 +6,8 @@ namespace Curl.Engine;
 /// <summary>
 /// Checks that a connect that failed to resolve or timed out, which leaves no report, is given its elapsed
 /// total time and no connection, as curl 8.22.0 reports <c>%{time_total}</c> and <c>%{num_connects}</c> (BL-6041),
-/// and that a failed connect of curl's own non-HTTP schemes stamps <c>%{time_pretransfer}</c>,
-/// <c>%{time_posttransfer}</c> and <c>%{time_starttransfer}</c> at the end (BL-6097), and that a failed TLS
+/// and that a failed connect leaves <c>%{time_pretransfer}</c>,
+/// <c>%{time_posttransfer}</c> and <c>%{time_starttransfer}</c> unstamped as curl 8.24.0 does (BL-6841, ADR-1651), and that a failed TLS
 /// handshake also reports its connect's timings and one connection (BL-6100).
 /// </summary>
 [TestClass]
@@ -27,7 +27,7 @@ public sealed class EndPointReportingProtocolHandlerConnectFailureTimingTests
         TransferTimings timings = result.Report!.Timings!;
         Assert.AreEqual(7, timings.Completed - timings.Started);
         Assert.IsNull(timings.Connect);
-        AssertStampedAtTheEnd(timings);
+        AssertNoPhases(timings);
         Assert.AreEqual(0, result.Report.ConnectionCount);
         Assert.AreEqual(0, result.Report.UploadSize);
         Assert.AreEqual(exitCode, result.ExitCode);
@@ -49,17 +49,17 @@ public sealed class EndPointReportingProtocolHandlerConnectFailureTimingTests
     [DataRow("wss", CurlExitCode.CouldntConnect)]
     [DataRow("wss", CurlExitCode.OperationTimedOut)]
     [DataRow("tftp", CurlExitCode.CouldntResolveHost)]
-    public async Task ExecuteAsync_ConnectFailsWithAReport_StampsPretransferPosttransferAndStarttransferAtTheEnd(string scheme, CurlExitCode exitCode)
+    public async Task ExecuteAsync_ConnectFailsWithAReport_LeavesPretransferPosttransferAndStarttransferUnstamped(string scheme, CurlExitCode exitCode)
     {
         TransferResult result = await FailAfterSevenTicksAsync(scheme, exitCode, new TransferReport());
 
-        AssertStampedAtTheEnd(result.Report!.Timings!);
+        AssertNoPhases(result.Report!.Timings!);
     }
 
     [TestMethod]
     [DataRow("ftp", CurlExitCode.CouldntConnect)]
     [DataRow("wss", CurlExitCode.OperationTimedOut)]
-    public async Task ExecuteAsync_ConnectCancelledByTheWatchdog_CarriesPretransferAndStarttransferAtTheEnd(string scheme, CurlExitCode exitCode)
+    public async Task ExecuteAsync_ConnectCancelledByTheWatchdog_LeavesPretransferPosttransferAndStarttransferUnstamped(string scheme, CurlExitCode exitCode)
     {
         ManualTimeProvider time = new();
         EndPointReportingProtocolHandler handler = new(
@@ -73,7 +73,7 @@ public sealed class EndPointReportingProtocolHandlerConnectFailureTimingTests
         OperationCanceledException cancelled = await Assert.ThrowsExactlyAsync<OperationCanceledException>(
             async () => await handler.ExecuteAsync(ContextOf(scheme, time)));
 
-        AssertStampedAtTheEnd(EndPointReportingProtocolHandler.ReportCarriedBy(cancelled)!.Timings!);
+        AssertNoPhases(EndPointReportingProtocolHandler.ReportCarriedBy(cancelled)!.Timings!);
     }
 
     [TestMethod]
@@ -111,6 +111,8 @@ public sealed class EndPointReportingProtocolHandlerConnectFailureTimingTests
     [DataRow("wss", CurlExitCode.PeerFailedVerification)]
     [DataRow("ftps", CurlExitCode.SslConnectError)]
     [DataRow("ftps", CurlExitCode.PeerFailedVerification)]
+    [DataRow("ftps", CurlExitCode.SslPinnedPubKeyNotMatch)]
+    [DataRow("stomps", CurlExitCode.SslPinnedPubKeyNotMatch)]
     public async Task ExecuteAsync_TlsHandshakeFails_ReportsTheConnectTimingsTheElapsedTimesAndOneConnection(string scheme, CurlExitCode exitCode)
     {
         TransferResult result = await FailToConnectAfterSevenTicksAsync(scheme, exitCode, connected: true);
@@ -120,7 +122,7 @@ public sealed class EndPointReportingProtocolHandlerConnectFailureTimingTests
         Assert.AreEqual(2, timings.Connect!.NameResolved - timings.Started);
         Assert.AreEqual(3, timings.Connect.Connected - timings.Started);
         Assert.IsNull(timings.Connect.TlsHandshakeCompleted);
-        AssertStampedAtTheEnd(timings);
+        AssertNoPhases(timings);
         Assert.AreEqual(1, result.Report.ConnectionCount);
         Assert.IsNull(result.Report.RemoteEndPoint);
         Assert.IsNull(result.Report.LocalEndPoint);
@@ -187,13 +189,6 @@ public sealed class EndPointReportingProtocolHandlerConnectFailureTimingTests
     {
         public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
             ValueTask.FromResult(result);
-    }
-
-    private static void AssertStampedAtTheEnd(TransferTimings timings)
-    {
-        Assert.AreEqual(timings.Completed, timings.RequestReady);
-        Assert.AreEqual(timings.Completed, timings.RequestSent);
-        Assert.AreEqual(timings.Completed, timings.FirstByteReceived);
     }
 
     private static void AssertNoPhases(TransferTimings timings)

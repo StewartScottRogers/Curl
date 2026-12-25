@@ -85,8 +85,8 @@ internal static class UpstreamCaseVerification
             return null;
         }
 
-        Regex[] strips = UpstreamTestPartBodies.Lines(testCase.Find("verify", "strip"))
-            .Select(line => UpstreamRegex.TryCreate(line, RegexOptions.None, stripMatchTimeout)).OfType<Regex>().ToArray();
+        Regex[] strips = [.. UpstreamTestPartBodies.Lines(testCase.Find("verify", "strip"))
+            .Select(line => UpstreamRegex.TryCreate(line, RegexOptions.None, stripMatchTimeout)).OfType<Regex>()];
         byte[] expected = Strip(Expected(part), strips, []);
         byte[] actual = Strip(received, strips, Substitutions(testCase, "strippart"));
         return UpstreamFirstDifference.Describe($"<verify><{partName}>", expected, actual);

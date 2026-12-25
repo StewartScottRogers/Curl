@@ -236,10 +236,11 @@ internal static class ProtobufJsonScalars
         }
 
         // Standard or URL-safe base64, padded or not.
-        var text = element.GetString()!.Replace('-', '+').Replace('_', '/');
-        text = text.PadRight((text.Length + 3) / 4 * 4, '=');
-        var buffer = new byte[text.Length / 4 * 3];
-        var valid = Convert.TryFromBase64String(text, buffer, out var written);
+        // The BCL decodes only the URL-safe alphabet and no padding, so move the text into that form first.
+        var text = element.GetString()!.Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var buffer = new byte[System.Buffers.Text.Base64Url.GetMaxDecodedLength(text.Length)];
+        var status = System.Buffers.Text.Base64Url.DecodeFromChars(text, buffer, out _, out var written);
+        var valid = status == System.Buffers.OperationStatus.Done;
         value = valid ? buffer[..written] : null;
         return valid ? ProtobufJsonError.None : ProtobufJsonError.InvalidValue;
     }

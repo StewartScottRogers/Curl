@@ -15,7 +15,7 @@
 #  It performs these steps, each a no-op if already satisfied:
 #
 #      [1/8] Ensure git            (installs via the system package manager)
-#      [2/8] Ensure Node.js / npm  (installs via the system package manager)
+#      [2/8] Ensure Node.js / npm  (installs, repairs or updates it)
 #      [3/8] Ensure Claude Code    (installs/updates via npm)
 #      [4/8] Ensure ByteRover MCP  (installs/updates brv, registers it with Claude)
 #      [5/8] Ensure herdr          (installs/updates the terminal multiplexer)
@@ -37,9 +37,10 @@
 #
 #  REQUIREMENTS ON A BARE MACHINE
 #  ------------------------------
-#  * One of brew, apt-get, dnf, yum, pacman, zypper or apk installs git and
-#    Node.js when they are absent; the Linux ones run through sudo.
-#  * curl or wget downloads the herdr installer.
+#  * One of brew, apt-get, dnf, yum, pacman, zypper or apk installs git when it is
+#    absent, and Node.js when nodejs.org's own build cannot be used; the Linux
+#    ones run through sudo.
+#  * curl or wget downloads Node.js and the herdr installer.
 #  * The repo is public, so cloning needs no credentials.
 #  * Claude Code will ask you to sign in on first run -- that cannot be baked in.
 #
@@ -68,6 +69,14 @@ set -u
 # script lives, not the caller's current directory.
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SELF_DIR" || exit 1
+
+# Pull this repository's changes first (Messages/README.md), then start this file again, because the pull may
+# have replaced it. This never stops the launch.
+if [ -z "${MESSAGES_PULLED:-}" ] && [ -f Messages/messages.sh ] && command -v git >/dev/null 2>&1; then
+    sh Messages/messages.sh pull || true
+    MESSAGES_PULLED=1 exec bash "./$(basename "${BASH_SOURCE[0]}")" "$@"
+fi
+unset MESSAGES_PULLED
 
 die() {
     echo
@@ -122,8 +131,8 @@ pkg_install() {
 }
 
 fetch_to_stdout() {
-    if command -v curl >/dev/null 2>&1; then curl -fsSL "$1"
-    elif command -v wget >/dev/null 2>&1; then wget -qO- "$1"
+    if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 20 "$1"
+    elif command -v wget >/dev/null 2>&1; then wget -qO- -T 20 "$1"
     else return 1
     fi
 }
@@ -142,21 +151,177 @@ fi
 
 
 # -----------------------------------------------------------------------------
-#  [2/8]  Ensure Node.js / npm  (needed to install Claude Code)
+#  [2/8]  Ensure Node.js / npm, and update it  (needed to install Claude Code)
 # -----------------------------------------------------------------------------
-echo "[2/8] Checking for Node.js / npm ..."
-if ! command -v npm >/dev/null 2>&1 || ! command -v node >/dev/null 2>&1; then
-    echo "      Node.js not found - installing via ${PKG:-a package manager} ..."
-    [ -n "$PKG" ] || die "no supported package manager found, so Node.js cannot be auto-installed. Install Node.js LTS from nodejs.org, then retry."
-    case "$PKG" in
-        brew)    brew install node ;;
-        apt-get) pkg_install nodejs nodejs && $SUDO apt-get install -y npm ;;
-        pacman)  $SUDO pacman -Sy --noconfirm nodejs npm ;;
-        apk)     $SUDO apk add nodejs npm ;;
-        *)       pkg_install nodejs nodejs && pkg_install npm npm ;;
+#  Node counts as present only when node AND npm both run, so a broken or
+#  half-removed install is repaired rather than trusted.
+#
+#      missing -> brew when there is one, else the LTS release from nodejs.org
+#                 into NODE_PRIVATE_DIR (sudo only when a library it needs is
+#                 missing), else the package manager
+#      older than the newest LTS -> brew upgrade when brew owns it, else the
+#                 nodejs.org copy, used ahead of the system's own, because the
+#                 Linux package managers stay on older releases
+#      offline, or the update failed -> the installed version is kept
+#      a Node.js from nvm, fnm, volta and the like -> left to that tool
+#
+#  Only when nothing gives a working Node.js does the script stop. A program that
+#  is running on an older copy keeps running: Unix lets its files be replaced.
+NODE_PRIVATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/hrdrClaudeNative/nodejs"
+NODE_DIR=""          # the folder holding the chosen node
+NODE_VERSION=""      # its version, such as v26.15.1
+NODE_NEWEST=""       # the newest LTS for this machine; empty when unknown
+NODE_PLATFORM=""     # as in nodejs.org's file names, such as linux-x64
+
+# version_at_least <vA.B.C> <vA.B.C>: true when the first is the second or later.
+version_at_least() {
+    awk -v a="${1#v}" -v b="${2#v}" 'BEGIN {
+        split(a, x, "."); split(b, y, ".")
+        for (i = 1; i <= 3; i++) { if (x[i] + 0 != y[i] + 0) exit !(x[i] + 0 > y[i] + 0) }
+        exit 0 }'
+}
+
+# Whether the chosen Node.js belongs to a version manager rather than to the
+# system, to brew or to this script.
+node_is_tool_managed() {
+    case "$NODE_DIR" in
+        "$NODE_PRIVATE_DIR"/*) return 1 ;;
+        "$HOME"/*|*fnm*|*nvm*|*volta*|*asdf*|*mise*) return 0 ;;
+        *) return 1 ;;
     esac
-    command -v npm >/dev/null 2>&1 || die "npm could not be installed or located. Install Node.js LTS from nodejs.org, then retry."
+}
+
+# Set NODE_DIR and NODE_VERSION to a Node.js that works: the one on PATH when a
+# version manager provides it, otherwise the newest of the places searched.
+find_node() {
+    NODE_DIR=""; NODE_VERSION=""
+    local dir version on_path
+    on_path="$(command -v node 2>/dev/null || true)"
+    for dir in "${on_path:+$(dirname "$on_path")}" "$NODE_PRIVATE_DIR/bin" /opt/homebrew/bin /usr/local/bin /usr/bin; do
+        [ -n "$dir" ] && [ -x "$dir/node" ] || continue
+        # A link this script made in ~/.local/bin stands for its own copy.
+        [ "$dir/node" -ef "$NODE_PRIVATE_DIR/bin/node" ] && dir="$NODE_PRIVATE_DIR/bin"
+        version="$("$dir/node" --version 2>/dev/null)" || continue
+        PATH="$dir:$PATH" npm --version >/dev/null 2>&1 || continue
+        if [ -z "$NODE_DIR" ] || ! version_at_least "$NODE_VERSION" "$version"; then
+            NODE_DIR="$dir"; NODE_VERSION="$version"
+        fi
+        if node_is_tool_managed; then return; fi
+    done
+}
+
+# Set NODE_PLATFORM and NODE_NEWEST from nodejs.org's release list.
+find_newest_node_lts() {
+    local os arch key
+    case "$(uname -s)" in Linux) os=linux ;; Darwin) os=darwin ;; *) return 1 ;; esac
+    case "$(uname -m)" in x86_64|amd64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; ppc64le) arch=ppc64le ;; s390x) arch=s390x ;; *) return 1 ;; esac
+    NODE_PLATFORM="$os-$arch"
+    if [ "$os" = linux ] && ls /lib/ld-musl-* >/dev/null 2>&1; then NODE_PLATFORM="$NODE_PLATFORM-musl"; fi
+    key="$NODE_PLATFORM"
+    [ "$os" = darwin ] && key="osx-$arch-tar"
+    NODE_NEWEST="$(fetch_to_stdout https://nodejs.org/dist/index.tab 2>/dev/null | awk -F '\t' -v key="$key" '
+        NR == 1 { for (i = 1; i <= NF; i++) column[$i] = i; next }
+        !found && $column["lts"] != "-" && index("," $column["files"] ",", "," key ",") { print $column["version"]; found = 1 }')"
+    [ -n "$NODE_NEWEST" ]
+}
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{ print $1 }'
+    elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{ print $1 }'
+    else openssl dgst -sha256 "$1" 2>/dev/null | awk '{ print $NF }'
+    fi
+}
+
+# Whether the unpacked node at <path> runs. A bare Linux system may lack the small
+# C++ libraries it needs (libatomic above all), so they are installed when it fails.
+downloaded_node_runs() {
+    "$1" --version >/dev/null 2>&1 && return 0
+    echo "      installing the libraries Node.js needs via ${PKG:-a package manager} ..."
+    case "$PKG" in
+        apt-get) pkg_install libatomic1 libatomic1 && $SUDO apt-get install -y libstdc++6 ;;
+        dnf|yum) pkg_install libatomic libatomic && pkg_install libstdc++ libstdc++ ;;
+        zypper)  pkg_install libatomic1 libatomic1 && pkg_install libstdc++6 libstdc++6 ;;
+        pacman)  pkg_install gcc-libs gcc-libs ;;
+        apk)     pkg_install libatomic libatomic && pkg_install libstdc++ libstdc++ ;;
+        *)       return 1 ;;
+    esac >/dev/null 2>&1
+    "$1" --version >/dev/null 2>&1
+}
+
+# Put the newest LTS from nodejs.org in NODE_PRIVATE_DIR, for this user only. The
+# archive's SHA-256 must match nodejs.org's SHASUMS256.txt, and the old copy is
+# replaced only once the new one is unpacked and runs. npm's global folder is set
+# to ~/.local, so an update never removes Claude Code, and node, npm and npx are
+# linked in ~/.local/bin for later shells unless something else is there.
+download_node() {
+    local name="node-$NODE_NEWEST-$NODE_PLATFORM" site="https://nodejs.org/dist/$NODE_NEWEST"
+    local new="$NODE_PRIVATE_DIR.new" old="$NODE_PRIVATE_DIR.old" expected tool link
+    [ -n "$NODE_NEWEST" ] || return 1
+    echo "      downloading Node.js $NODE_NEWEST from nodejs.org ..."
+    rm -rf "$new" "$old"
+    mkdir -p "$new" "$HOME/.local/bin" || return 1
+    expected="$(fetch_to_stdout "$site/SHASUMS256.txt" | awk -v file="$name.tar.gz" '$2 == file { print $1 }')"
+    if ! fetch_to_stdout "$site/$name.tar.gz" >"$new/node.tar.gz"; then
+        echo "      the download failed"
+    elif [ -z "$expected" ] || [ "$(sha256_of "$new/node.tar.gz")" != "$expected" ]; then
+        echo "      the download does not match its published checksum"
+    elif ! tar -xzf "$new/node.tar.gz" -C "$new"; then
+        echo "      the download could not be unpacked"
+    elif ! downloaded_node_runs "$new/$name/bin/node"; then
+        echo "      the nodejs.org build does not run on this system"
+    else
+        echo 'prefix=${HOME}/.local' >"$new/$name/lib/node_modules/npm/npmrc"
+        [ -e "$NODE_PRIVATE_DIR" ] && mv "$NODE_PRIVATE_DIR" "$old"
+        if mv "$new/$name" "$NODE_PRIVATE_DIR"; then
+            rm -rf "$new" "$old"
+            for tool in node npm npx; do
+                link="$HOME/.local/bin/$tool"
+                if [ ! -e "$link" ] && [ ! -L "$link" ]; then ln -s "$NODE_PRIVATE_DIR/bin/$tool" "$link"; fi
+            done
+            return 0
+        fi
+        [ -e "$old" ] && mv "$old" "$NODE_PRIVATE_DIR"
+    fi
+    rm -rf "$new"
+    return 1
+}
+
+node_is_current() { [ -n "$NODE_DIR" ] && version_at_least "$NODE_VERSION" "$NODE_NEWEST"; }
+
+echo "[2/8] Checking for Node.js / npm ..."
+find_node
+if [ -z "$NODE_DIR" ]; then
+    echo "      Node.js not found - installing ..."
+    if [ "$PKG" = brew ]; then brew install node; find_node; fi
+    if [ -z "$NODE_DIR" ] && find_newest_node_lts && download_node; then find_node; fi
+    if [ -z "$NODE_DIR" ] && [ "$PKG" != brew ]; then
+        case "$PKG" in
+            "")      ;;
+            apt-get) pkg_install nodejs nodejs && $SUDO apt-get install -y npm ;;
+            pacman)  $SUDO pacman -Sy --noconfirm nodejs npm ;;
+            apk)     $SUDO apk add nodejs npm ;;
+            *)       pkg_install nodejs nodejs && pkg_install npm npm ;;
+        esac
+        find_node
+    fi
+    [ -n "$NODE_DIR" ] || die "Node.js could not be installed, downloaded or located. Check your network connection, or install Node.js LTS from nodejs.org, then retry."
+elif ! node_is_tool_managed; then
+    if ! find_newest_node_lts; then
+        echo "      could not ask nodejs.org for the newest version - keeping the installed Node.js"
+    elif ! node_is_current; then
+        echo "      updating Node.js $NODE_VERSION ..."
+        if [ "$PKG" = brew ] && [ "$NODE_DIR" = "$(brew --prefix)/bin" ]; then brew upgrade node; find_node; fi
+        if ! node_is_current; then
+            download_node || echo "      keeping Node.js $NODE_VERSION"
+            find_node
+        fi
+    fi
 fi
+
+# Put the Node just checked FIRST on THIS session's PATH; the herdr server started
+# later inherits it, so its panes use the same one.
+export PATH="$NODE_DIR:$PATH"
+echo "      using Node.js $NODE_VERSION from \"$NODE_DIR\""
 
 # npm's global prefix is often root-owned on Linux (/usr). Rather than run npm
 # under sudo, install global packages into ~/.local when the prefix is not
@@ -274,6 +439,9 @@ if [ "$REPO_DIR" = "$DEFAULT_REPO_DIR" ]; then
     fi
 fi
 [ -e "$REPO_DIR/.git" ] || die "no repo checkout found at $REPO_DIR."
+
+#  List the messages from the linked repositories (Messages/README.md). This never stops the launch.
+[ ! -f "$REPO_DIR/Messages/messages.sh" ] || sh "$REPO_DIR/Messages/messages.sh" check || true
 
 
 # -----------------------------------------------------------------------------

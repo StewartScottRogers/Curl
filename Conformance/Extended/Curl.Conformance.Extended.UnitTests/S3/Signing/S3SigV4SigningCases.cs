@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.S3;
 using Curl.Conformance.Extended.S3.Signing;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.S3.Signing;
@@ -33,7 +34,7 @@ public sealed class S3SigV4SigningCases
     }
 
     private static Task<CurlRunResult> RunAsync(S3ReferenceEndpoint endpoint, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string>? environment = null) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tls(443, endpoint, Certificate)], ["-sS", "-k", "-m", "60", .. arguments], environment, Clock);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tls(443, endpoint, Certificate)], ["-sS", "-k", .. arguments], environment, Clock);
 
     private static Task<CurlRunResult> RunSignedAsync(S3ReferenceEndpoint endpoint, params string[] arguments) =>
         RunAsync(endpoint, ["--user", AccessKeyId + ":" + SecretAccessKey, .. arguments]);

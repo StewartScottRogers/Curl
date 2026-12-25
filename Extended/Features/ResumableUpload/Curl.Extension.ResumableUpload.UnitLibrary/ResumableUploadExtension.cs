@@ -7,7 +7,8 @@ namespace Curl.Extension.ResumableUpload;
 
 /// <summary>
 /// The <c>--resumable-upload</c> extension (ADR-1151): uploads an http or https transfer's <c>-T</c> body by tus 1.0
-/// when the server offers it, otherwise by draft-ietf-httpbis-resumable-upload, resuming after a broken connection.
+/// when the server offers it, by draft-ietf-httpbis-resumable-upload when it states an <c>Upload-Limit</c>, resuming after a
+/// broken connection, and plainly as curl does otherwise.
 /// <c>Curl.Extension.Composition</c> registers its option, description and transfer hook.
 /// </summary>
 public static class ResumableUploadExtension
@@ -16,12 +17,12 @@ public static class ResumableUploadExtension
     public static ExtensionOption Option { get; } = new(
         "resumable-upload",
         ExtensionOptionArgument.None,
-        "Upload -T's body resumably: tus 1.0 when the server offers it, otherwise the IETF resumable upload draft");
+        "Upload -T's body resumably: tus 1.0 or the IETF resumable upload draft when the server offers one, else plainly");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "resumable-upload",
-        "Uploads an HTTP -T body resumably, by tus 1.0 when the server's OPTIONS offers it and otherwise by draft-ietf-httpbis-resumable-upload, resuming from the server's offset after a broken connection.",
+        "Uploads an HTTP -T body resumably, by tus 1.0 when the server's OPTIONS offers it and by draft-ietf-httpbis-resumable-upload when it states an Upload-Limit, resuming from the server's offset after a broken connection; a server offering neither gets the plain -T upload.",
         [],
         [Option],
         new Uri("https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/"));

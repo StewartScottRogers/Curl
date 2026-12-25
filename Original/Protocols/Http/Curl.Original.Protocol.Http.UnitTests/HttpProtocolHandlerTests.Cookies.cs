@@ -25,7 +25,7 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_CookieStoreGivesAValue_SendsItBeforeTheCustomHeaders()
     {
-        const string expected = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18082\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nCookie: j=k\r\nCookie: c=d\r\n\r\n";
+        const string expected = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18082\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\nCookie: j=k\r\nCookie: c=d\r\n\r\n";
         foreach (int chunkSize in ChunkSizes)
         {
             ScriptedConnection connection = Connection(EmptyOkHead, chunkSize, expected);
@@ -52,7 +52,7 @@ public sealed partial class HttpProtocolHandlerTests
     public async Task ExecuteAsync_SendsCookieStringsOff_AsksForTheStoredCookiesAlone()
     {
         // A followed redirect to another origin sends only stored cookies (upstream test2015, BL-1846).
-        const string expected = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18082\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nCookie: j=k\r\n\r\n";
+        const string expected = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18082\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\nCookie: j=k\r\n\r\n";
         ScriptedConnection connection = Connection(EmptyOkHead, 65536, expected);
         ScriptedCookieStore store = new("j=k");
         Diagnostics.Arrange("url, sends cookie strings", $"{CookieUrl}, false");
@@ -70,7 +70,7 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_CookieStoreGivesNull_SendsNoCookieHeader()
     {
-        const string expected = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18082\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+        const string expected = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18082\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
         ScriptedConnection connection = Connection(EmptyOkHead, 65536, expected);
         ScriptedCookieStore store = new();
         Diagnostics.Arrange("url, store cookie", $"{CookieUrl}, (none)");
@@ -98,6 +98,29 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual((CurlUrl.Parse("https://example.com/p"), true, CookieTime, NoTransferEvents.Instance), store.Requests.Single());
     }
 
+    /// <summary>
+    /// curl 8.24.0 does not count a loopback host as a secure context for a request sent through a proxy
+    /// (BL-6762, test392, test382), so the store is told the request used one, for the <c>Cookie</c> lookup
+    /// and for each <c>Set-Cookie</c>.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ExecuteAsync_ProxyOrNot_TellsTheStoreWhetherTheRequestUsedAProxy(bool throughProxy)
+    {
+        const string head = "HTTP/1.1 200 OK\r\nSet-Cookie: a=1; secure\r\nContent-Length: 2\r\n\r\nok";
+        ScriptedCookieStore store = new();
+        HttpRequestOptions options = new() { ForwardProxy = throughProxy ? new ProxyEndpoint(ProxyKind.Http, "127.0.0.1", 18183, null) : null };
+        Diagnostics.Arrange("through proxy", throughProxy.ToString());
+
+        TransferResult result = await CookieHandler(QueueConnector.For(Connection(head, 65536)), store)
+            .ExecuteAsync(CookieContext("http://localhost/392", options));
+
+        WriteResult(result);
+        Diagnostics.Assert("lookup told", throughProxy.ToString(), string.Join(",", store.RequestsUsedProxy));
+        CollectionAssert.AreEqual(new[] { throughProxy }, store.RequestsUsedProxy);
+        CollectionAssert.AreEqual(new[] { throughProxy }, store.ResponsesUsedProxy);
+    }
     /// <summary>
     /// curl 8.21.0 prints its cookie-limit lines while it builds the request (<c>lib/cookie.c</c>,
     /// <c>lib/http.c</c>, BL-1108), so the store gets the transfer's events and a line it reports
@@ -346,17 +369,16 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     /// <summary>
-    /// Measured (BL-468 Notes): curl 8.21.0 stores a cookie a 1xx head sets, reporting it before
-    /// its header line, and counts it toward the request's cookies.
+    /// Measured on curl 8.24.0 (STD-620): a cookie a 1xx head sets is neither stored nor reported, where
+    /// curl 8.21.0 stored it (BL-468); the header line is still written.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_InformationalHeadSetsACookie_StoresItBeforeItsHeaderLine()
+    public async Task ExecuteAsync_InformationalHeadSetsACookie_WritesItsHeaderLineAndDoesNotStoreIt()
     {
         const string head = "HTTP/1.1 100 Continue\r\nSet-Cookie: z=9\r\n\r\nHTTP/1.1 200 OK\r\nSet-Cookie: y=8\r\nContent-Length: 0\r\n\r\n";
         string[] expected =
         [
             "< HTTP/1.1 100 Continue\r\n",
-            "* Added z=9",
             "< Set-Cookie: z=9\r\n",
             "< \r\n",
             "< HTTP/1.1 200 OK\r\n",
@@ -377,8 +399,8 @@ public sealed partial class HttpProtocolHandlerTests
         WriteEvents("head events", HeadEvents(events));
         WriteExpectedLines("head events", expected, HeadEvents(events));
         CollectionAssert.AreEqual(expected, HeadEvents(events));
-        Diagnostics.Assert("stored from response", "0 | 1", string.Join(" | ", store.Responses.Select(call => call.StoredFromResponse)));
-        CollectionAssert.AreEqual(new[] { 0, 1 }, store.Responses.Select(call => call.StoredFromResponse).ToArray());
+        Diagnostics.Assert("stored from response", "0", string.Join(" | ", store.Responses.Select(call => call.StoredFromResponse)));
+        CollectionAssert.AreEqual(new[] { 0 }, store.Responses.Select(call => call.StoredFromResponse).ToArray());
     }
 
     /// <summary>
@@ -457,8 +479,8 @@ public sealed partial class HttpProtocolHandlerTests
     public async Task ExecuteAsync_ChallengeSetsCookies_StoresThemAndAsksAgainForTheRetry()
     {
         const string challengeHead = "HTTP/1.1 401 Unauthorized\r\nSet-Cookie: s=1\r\nSet-Cookie: t=2\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\n\r\n";
-        const string first = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18083\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nCookie: j=k\r\n\r\n";
-        const string retry = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18083\r\nAuthorization: Basic dTpw\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nCookie: t=2; s=1; j=k\r\n\r\n";
+        const string first = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18083\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\nCookie: j=k\r\n\r\n";
+        const string retry = "GET / HTTP/1.1\r\nHost: 127.0.0.1:18083\r\nAuthorization: Basic dTpw\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\nCookie: t=2; s=1; j=k\r\n\r\n";
         foreach (int chunkSize in ChunkSizes)
         {
             TurnTakingConnection connection = new(chunkSize, challengeHead, EmptyOkHead);

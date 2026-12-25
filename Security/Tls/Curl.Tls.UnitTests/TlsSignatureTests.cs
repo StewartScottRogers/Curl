@@ -109,6 +109,17 @@ public sealed class TlsSignatureTests
     }
 
     [TestMethod]
+    public void AnRsaPssKeyRestrictedToAHashSignsOnlyThatHashsScheme()
+    {
+        using RSA rsa = RSA.Create(2048);
+        RsaTlsSigningKey key = new(rsa, certifiedAsPss: true, new RsaPssKeyRestriction(HashAlgorithmName.SHA384, HashAlgorithmName.SHA384, 48));
+
+        Assert.IsTrue(key.CanSign(TlsSignatureScheme.RsaPssPssSha384));
+        Assert.IsFalse(key.CanSign(TlsSignatureScheme.RsaPssPssSha256));
+        Assert.IsFalse(key.CanSign(TlsSignatureScheme.RsaPssRsaeSha384));
+    }
+
+    [TestMethod]
     public void AnEcdsaKeySignsOnlyItsCurvesScheme()
     {
         using ECDsa ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP384);

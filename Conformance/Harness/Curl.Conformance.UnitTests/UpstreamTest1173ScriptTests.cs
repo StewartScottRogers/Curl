@@ -75,6 +75,17 @@ public sealed class UpstreamTest1173ScriptTests
     }
 
     [TestMethod]
+    public void Scan_TrailingTabAndLowerCaseHeading_AreSeenDespiteTheLiteralChecksBeforeThePatterns()
+    {
+        string[] page = [".sh description", "call curl_easy_init\t"];
+
+        (int exitCode, string error) = Scan(("misc.3", page));
+
+        Assert.AreEqual(2, exitCode, error);
+        Assert.AreEqual("d/misc.3:2 unrefed curl call: curl_easy_init\nd/misc.3:2 trailing whitespace\n", error);
+    }
+
+    [TestMethod]
     public void Scan_SynopsisAndSeeAlso_ReportsFormatAndSeparators()
     {
         string[] page =

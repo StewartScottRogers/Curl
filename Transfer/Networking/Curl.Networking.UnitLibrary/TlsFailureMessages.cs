@@ -109,12 +109,12 @@ internal static class TlsFailureMessages
 
     /// <summary>
     /// The OpenSSL build's exit 56 message for a read that finds the connection ended
-    /// without <c>close_notify</c>: <c>SSL_read</c>'s error string, which curl prefixes
-    /// with the OpenSSL version of the Linux reference build, 3.5.5 (CGR-292)
-    /// (BL-819; ADR-0221).
+    /// without <c>close_notify</c>: curl 8.24.0 words it itself, where curl 8.23.0 printed
+    /// <c>SSL_read</c>'s error string for an unexpected end of file (STD-502, measured with
+    /// <c>curlimages/curl:8.24.0</c> for an HTTP/1.1 body cut short and for a server that read the
+    /// request and closed; BL-819, ADR-0221).
     /// </summary>
-    internal const string OpenSslMissingCloseNotify =
-        "OpenSSL SSL_read: OpenSSL/3.5.5: " + OpenSslUnexpectedEof + ", errno 0";
+    internal const string OpenSslMissingCloseNotify = "Unexpected TLS EOF (missing close_notify)";
 
     /// <summary>
     /// The exit 56 message of the build being matched for a read that finds the connection
@@ -131,8 +131,6 @@ internal static class TlsFailureMessages
     // none presented is certificate_required, one presented is unknown_ca (the measured pair).
     private const string OpenSslCertificateRequiredAlert = "error:0A00045C:SSL routines::tlsv13 alert certificate required";
 
-    // SslStream reports the alert record a server sends after the handshake as either status.
-    private const int SecEDecryptFailure = unchecked((int)0x80090330);
 
     private const string OpenSslUnknownCaAlert = "error:0A000418:SSL routines::tlsv1 alert unknown ca";
 
@@ -197,12 +195,13 @@ internal static class TlsFailureMessages
     /// <summary>Gets the Schannel build's exit 56 text for a receive the server's reset aborted.</summary>
     internal static string SchannelAbortedReadFailure => "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted];
 
-    // DecryptMessage's status as curl prints a failed read; SslStream reports the alert it decrypted as
-    // either of two statuses, both ILLEGAL_MESSAGE to curl, whose own text replaces the system's.
+    // DecryptMessage's status as curl prints a failed read: the alert Schannel decrypted is ILLEGAL_MESSAGE, whose own text
+    // replaces the system's; a record it could not decrypt, garbage or oversized, is DECRYPT_FAILURE with the system's text
+    // (STD-497, measured with curl 8.23.0 against an application data record of 32 and of 0x4801 bytes).
     private static string SchannelStatusReadFailure(Win32Exception status)
     {
         var code = status.NativeErrorCode;
-        return code is SecEIllegalMessage or SecEDecryptFailure
+        return code is SecEIllegalMessage
             ? SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal)
             : $"schannel: failed to read data from server: {SecurityStatusNames.GetValueOrDefault(code, "Unknown error")} (0x{code:x8}) - {status.Message}";
     }
@@ -220,9 +219,48 @@ internal static class TlsFailureMessages
             return null;
         }
 
-        var alert = presentedClientCertificate ? OpenSslUnknownCaAlert : OpenSslCertificateRequiredAlert;
-        return $"OpenSSL SSL_read: OpenSSL/3.5.5: {alert}, errno 0";
+        var reason = OpenSslErrorStringIn(failure) is { } named
+            ? OpenSslReadError(named)
+            : presentedClientCertificate ? OpenSslUnknownCaAlert : OpenSslCertificateRequiredAlert;
+        return OpenSslReadFailureOf(reason);
     }
+
+    // The error string OpenSSL gave, as .NET on Linux carries it in the exception chain: a record that fails to decrypt is
+    // OpenSSL's own "decryption failed or bad record mac", which curl prints as it stands (STD-497). Without one, the
+    // alert is guessed from the client certificate, the measured pair.
+    private static string? OpenSslErrorStringIn(Exception failure)
+    {
+        for (Exception? current = failure; current is not null; current = current.InnerException)
+        {
+            if (current.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal))
+            {
+                return current.Message;
+            }
+        }
+
+        return null;
+    }
+
+    // .NET's OpenSSL refuses an oversized record with "packet length too long"; curl's OpenSSL refuses an encrypted one,
+    // which every record is once the handshake is over, with "encrypted length too long" (STD-497, measured).
+    private static string OpenSslReadError(string openSslError) =>
+        openSslError.StartsWith(OpenSslPacketLengthTooLongCode, StringComparison.Ordinal) ? OpenSslEncryptedLengthTooLong : openSslError;
+
+    private const string OpenSslPacketLengthTooLongCode = "error:0A0000C6:";
+
+    private const string OpenSslEncryptedLengthTooLong = "error:0A000096:SSL routines::encrypted length too long";
+
+    // Before the handshake is over every record is in the clear, and an oversized one is "data length too long" (STD-497, measured).
+    private const string OpenSslDataLengthTooLong = "error:0A000092:SSL routines::data length too long";
+
+    // What the OpenSSL build reports when the first record is an SSLv2-format header, which is no handshake message it expects (STD-497, measured).
+    private const string OpenSslUnexpectedMessage = "error:0A0000F4:SSL routines::unexpected message";
+
+    // What the OpenSSL build reports when the server's close_notify ends the handshake: OpenSSL has no error on its queue (STD-497, measured).
+    private const string OpenSslEmptyErrorQueue = "error:00000000:lib(0)::reason(0)";
+
+    // How .NET on Linux words the handshake that ended on the server's close_notify.
+    private const string OpenSslZeroReturnNamed = "SSL_ERROR_ZERO_RETURN";
     // The SEC_E_* and SEC_I_* names curl's Schannel build prints for a security status; any other is
     // "Unknown error", as curl's own table falls back to. A warning close_notify during the handshake
     // is SEC_I_CONTEXT_EXPIRED (STD-340, measured with curl 8.23.0).
@@ -247,6 +285,7 @@ internal static class TlsFailureMessages
         [unchecked((int)0x80090328)] = "SEC_E_CERT_EXPIRED",
         [unchecked((int)0x80090330)] = "SEC_E_DECRYPT_FAILURE",
         [unchecked((int)0x80090331)] = "SEC_E_ALGORITHM_MISMATCH",
+        [unchecked((int)0x80092010)] = "CRYPT_E_REVOKED",
     }.ToFrozenDictionary();
 
     // A socket error during the handshake is curl's "Recv failure: " and the error as each
@@ -291,6 +330,14 @@ internal static class TlsFailureMessages
         [OpenSslVerifyResult.InvalidCaCertificate] = "invalid CA certificate",
     }.ToFrozenDictionary();
 
+    // OpenSSL's X509_verify_cert_error_string for each security level refusal, measured with curl 8.24.0 (STD-519, BL-6975).
+    private static readonly FrozenDictionary<long, string> OpenSslSecurityLevelErrorTexts = new Dictionary<long, string>
+    {
+        [OpenSslVerifyResult.ServerKeyTooWeak] = "EE certificate key too weak",
+        [OpenSslVerifyResult.IssuerKeyTooWeak] = "CA certificate key too weak",
+        [OpenSslVerifyResult.SignatureDigestTooWeak] = "CA signature digest algorithm too weak",
+    }.ToFrozenDictionary();
+
     private const int SecEIllegalMessage = unchecked((int)0x80090326);
 
     private const int SecEUntrustedRoot = unchecked((int)0x80090325);
@@ -320,19 +367,21 @@ internal static class TlsFailureMessages
 
     // OpenSSL 3's reason strings for an alert, each its reason code 1000 plus the alert
     // (ssl/ssl_err.c): handshake_failure (ADR-0140), protocol_version (BL-502) and
-    // unknown_psk_identity (BL-712, an SRP server that does not know the user) measured.
+    // unknown_psk_identity (BL-712, an SRP server that does not know the user) measured. curl 8.24.0's
+    // OpenSSL 3.5.10 words the SSLv3 alerts (10 to 47) "ssl/tls alert ...", not "sslv3 alert ..." as the
+    // OpenSSL 3.5.5 of curl 8.18.0 did; measured by sending every alert to curl 8.24.0 (STD-434, BL-6911).
     private static readonly FrozenDictionary<TlsAlertDescription, string> OpenSslAlertReasons = new Dictionary<TlsAlertDescription, string>
     {
-        [TlsAlertDescription.UnexpectedMessage] = "sslv3 alert unexpected message",
-        [TlsAlertDescription.BadRecordMac] = "sslv3 alert bad record mac",
+        [TlsAlertDescription.UnexpectedMessage] = "ssl/tls alert unexpected message",
+        [TlsAlertDescription.BadRecordMac] = "ssl/tls alert bad record mac",
         [TlsAlertDescription.RecordOverflow] = "tlsv1 alert record overflow",
         [TlsAlertDescription.HandshakeFailure] = "ssl/tls alert handshake failure",
         [TlsAlertDescription.BadCertificate] = "ssl/tls alert bad certificate",
-        [TlsAlertDescription.UnsupportedCertificate] = "sslv3 alert unsupported certificate",
-        [TlsAlertDescription.CertificateRevoked] = "sslv3 alert certificate revoked",
-        [TlsAlertDescription.CertificateExpired] = "sslv3 alert certificate expired",
-        [TlsAlertDescription.CertificateUnknown] = "sslv3 alert certificate unknown",
-        [TlsAlertDescription.IllegalParameter] = "sslv3 alert illegal parameter",
+        [TlsAlertDescription.UnsupportedCertificate] = "ssl/tls alert unsupported certificate",
+        [TlsAlertDescription.CertificateRevoked] = "ssl/tls alert certificate revoked",
+        [TlsAlertDescription.CertificateExpired] = "ssl/tls alert certificate expired",
+        [TlsAlertDescription.CertificateUnknown] = "ssl/tls alert certificate unknown",
+        [TlsAlertDescription.IllegalParameter] = "ssl/tls alert illegal parameter",
         [TlsAlertDescription.UnknownCa] = "tlsv1 alert unknown ca",
         [TlsAlertDescription.AccessDenied] = "tlsv1 alert access denied",
         [TlsAlertDescription.DecodeError] = "tlsv1 alert decode error",
@@ -366,6 +415,39 @@ internal static class TlsFailureMessages
         var text = OpenSslAlertReasons.GetValueOrDefault(alert, $"reason({reason})");
         return $"OpenSSL SSL_read: OpenSSL/3.5.5: error:{0x0A000000 | reason:X8}:SSL routines::{text}, errno 0";
     }
+
+    /// <summary>
+    /// The OpenSSL build's exit 56 message for a record the client itself refused after the
+    /// handshake, by the alert it sends for it, or <see langword="null" /> for an alert whose text
+    /// is unmeasured (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-497).
+    /// </summary>
+    /// <param name="alert">The alert the client sends.</param>
+    /// <returns>The message curl prints, or <see langword="null" />.</returns>
+    internal static string? OpenSslHandBuiltRecordReadFailure(TlsAlertDescription alert) => alert switch
+    {
+        TlsAlertDescription.BadRecordMac => OpenSslReadFailureOf("error:0A000119:SSL routines::decryption failed or bad record mac"),
+        TlsAlertDescription.RecordOverflow => OpenSslReadFailureOf(OpenSslEncryptedLengthTooLong),
+        _ => null,
+    };
+
+    /// <summary>
+    /// The OpenSSL build's exit 56 message for what the client itself refused after the handshake: a record, as
+    /// <see cref="OpenSslHandBuiltRecordReadFailure" /> words it, or a handshake message its header shows to be out of place
+    /// or too long (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7327).
+    /// </summary>
+    /// <param name="refusal">The alert the client sent, and why.</param>
+    /// <returns>The message curl prints, or <see langword="null" /> when it is unmeasured.</returns>
+    internal static string? OpenSslHandBuiltRefusalReadFailure(TlsAlertException refusal)
+    {
+        if (!refusal.IsMessageRefusedByHeader)
+        {
+            return OpenSslHandBuiltRecordReadFailure(refusal.Alert);
+        }
+
+        return OpenSslReadFailureOf(refusal.Alert == TlsAlertDescription.IllegalParameter ? OpenSslExcessiveMessageSize : OpenSslUnexpectedMessage);
+    }
+
+    private static string OpenSslReadFailureOf(string reason) => $"OpenSSL SSL_read: OpenSSL/3.5.5: {reason}, errno 0";
 
     /// <summary>
     /// The Schannel build's message for exit 35 when the hand-built client's handshake fails
@@ -485,28 +567,155 @@ internal static class TlsFailureMessages
     /// The OpenSSL build's message for exit 35 when the hand-built client's handshake fails
     /// for a reason other than verification: the server closing is OpenSSL's unexpected-EOF
     /// error string, a <c>protocol_version</c> alert the client sent is OpenSSL's
-    /// <c>unsupported protocol</c>, and any other alert is OpenSSL's error string for it, reason code 1000 plus the
-    /// alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL prints a reason it
-    /// has no string for.
+    /// <c>unsupported protocol</c>, a record naming a major version other than 3 (an HTTP reply on a TLS port) is
+    /// <c>wrong version number</c>, an <c>unexpected_message</c> or <c>decode_error</c> alert the client sent is the local
+    /// reason OpenSSL gave for it (<c>unexpected message</c>, <c>length mismatch</c>), as is one for a message or certificate of the wrong
+    /// length (<c>excessive message size</c>, <c>cert length mismatch</c>), and any other alert is OpenSSL's
+    /// error string for it, reason code 1000 plus the alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL
+    /// prints a reason it has no string for. A server's <c>certificate_expired</c> and <c>certificate_required</c> alerts
+    /// have the lines <see cref="OpenSslSslConnectError" /> gives them.
     /// </summary>
     /// <param name="failure">Why the hand-built handshake failed.</param>
     /// <returns>The message curl prints.</returns>
     public static string OpenSslHandBuiltHandshakeFailure(TlsHandshakeFailure failure)
     {
-        if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
+        if (OpenSslLocalFailureError(failure) is { } localError)
         {
-            return $"TLS connect error: {OpenSslUnexpectedEof}";
-        }
-
-        if (failure is { Origin: TlsHandshakeFailureOrigin.AlertSent, Alert: TlsAlertDescription.ProtocolVersion })
-        {
-            return $"TLS connect error: {OpenSslUnsupportedProtocol}";
+            return $"TLS connect error: {localError}";
         }
 
         var reason = 1000 + (int)failure.Alert;
         var text = OpenSslAlertReasons.GetValueOrDefault(failure.Alert, $"reason({reason})");
-        return $"TLS connect error: error:{0x0A000000 | reason:X8}:SSL routines::{text}";
+        var error = $"error:{0x0A000000 | reason:X8}:SSL routines::{text}";
+        return failure.Origin == TlsHandshakeFailureOrigin.AlertReceived ? OpenSslHandshakeErrorLine(error) : $"TLS connect error: {error}";
     }
+
+    /// <summary>
+    /// The OpenSSL build's exit 60 message for a server's <c>certificate_expired</c> alert: curl 8.24.0 (OpenSSL 3.5.10)
+    /// reads that alert as a failed verification, where every other certificate alert but
+    /// <c>certificate_required</c> is exit 35 (measured, BL-6971).
+    /// </summary>
+    internal const string OpenSslCertificateVerificationFailed = "SSL certificate verification failed";
+
+    /// <summary>
+    /// The exit code of the OpenSSL build's failed hand-built handshake: <see cref="CurlExitCode.PeerFailedVerification" />
+    /// for a server's <c>certificate_expired</c> alert, <see cref="CurlExitCode.SslClientCert" /> for its
+    /// <c>certificate_required</c> alert, <see cref="CurlExitCode.SslConnectError" /> for every other failure.
+    /// </summary>
+    /// <param name="failure">Why the hand-built handshake failed.</param>
+    /// <returns>The exit code that goes with <see cref="OpenSslHandBuiltHandshakeFailure" />'s message.</returns>
+    public static CurlExitCode OpenSslHandBuiltHandshakeExitCode(TlsHandshakeFailure failure) =>
+        OpenSslExitCodeOf(OpenSslHandBuiltHandshakeFailure(failure));
+
+    // The reason codes of the two received alerts curl's OpenSSL build reads apart, 1000 plus alerts 45 and 116. The code is
+    // matched, not the wording: OpenSSL 3.0 says "sslv3 alert certificate expired" where 3.5 says "ssl/tls alert ...".
+    private const string OpenSslCertificateExpiredAlertCode = "error:0A000415:";
+
+    private const string OpenSslCertificateRequiredAlertCode = "error:0A00045C:";
+
+    private const string OpenSslClientCertificateProblemPrefix = "TLS cert problem: ";
+
+    // The line curl 8.24.0 prints for the error OpenSSL queued during the handshake (STD-526, BL-6997, measured).
+    private static string OpenSslHandshakeErrorLine(string openSslError) =>
+        openSslError.StartsWith(OpenSslCertificateExpiredAlertCode, StringComparison.Ordinal) ? OpenSslCertificateVerificationFailed
+        : openSslError.StartsWith(OpenSslCertificateRequiredAlertCode, StringComparison.Ordinal) ? $"{OpenSslClientCertificateProblemPrefix}{openSslError}"
+        : $"TLS connect error: {openSslError}";
+
+    private static CurlExitCode OpenSslExitCodeOf(string message) =>
+        message == OpenSslCertificateVerificationFailed ? CurlExitCode.PeerFailedVerification
+        : message.StartsWith(OpenSslClientCertificateProblemPrefix, StringComparison.Ordinal) ? CurlExitCode.SslClientCert
+        : CurlExitCode.SslConnectError;
+
+    // The error OpenSSL queues for a failure it found itself, as opposed to the text of an alert the server sent
+    // (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-434, BL-6911): an HTTP reply to the ClientHello is a wrong version
+    // number, a record the client cannot accept is an unexpected message, and a ServerHello it cannot decode is a length mismatch.
+    private static string? OpenSslLocalFailureError(TlsHandshakeFailure failure)
+    {
+        if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
+        {
+            return OpenSslUnexpectedEof;
+        }
+
+        if (failure.ReceivedRecordOfAnotherMajorVersion)
+        {
+            return OpenSslWrongVersionNumber;
+        }
+
+        if (failure.UndecodableOcspResponse is { } response)
+        {
+            return OpenSslUndecodableOcspResponse(response);
+        }
+
+        return OpenSslRefusedMessageError(failure) ?? OpenSslUnusableKeyError(failure) ?? OpenSslErrorOfAlert(failure);
+    }
+
+    // The error for an extension in a message it does not belong in, for a certificate followed by other bytes, or for a message
+    // refused by the length its header names (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7282, BL-7327).
+    private static string? OpenSslRefusedMessageError(TlsHandshakeFailure failure)
+    {
+        if (failure.ExtensionMisplaced)
+        {
+            return OpenSslBadExtension;
+        }
+
+        if (failure.CertificateLengthMismatched)
+        {
+            return OpenSslCertificateLengthMismatch;
+        }
+
+        return failure is { MessageRefusedByHeader: true, Alert: TlsAlertDescription.IllegalParameter } ? OpenSslExcessiveMessageSize : null;
+    }
+
+    private const string OpenSslExcessiveMessageSize = "error:0A000098:SSL routines::excessive message size";
+
+    private const string OpenSslCertificateLengthMismatch = "error:0A000087:SSL routines::cert length mismatch";
+
+    // The error for a key the handshake could not go on with: the client certificate's issuer's, its own, or the server's DHE one.
+    private static string? OpenSslUnusableKeyError(TlsHandshakeFailure failure)
+    {
+        if (failure.ClientCertificateChainRefused)
+        {
+            return OpenSslIssuerKeyTooSmall;
+        }
+
+        if (failure.ClientKeyRequiresLongerSalt)
+        {
+            return OpenSslPssSaltTooSmall;
+        }
+
+        return failure.DhePrimeTooSmall ? OpenSslDhKeyTooSmall : null;
+    }
+
+    // The error OpenSSL queues for the alert itself: its own for one the client sent, and none at all for a
+    // close_notify the server sent in the middle of the handshake (STD-497). Any other received alert is null here.
+    private static string? OpenSslErrorOfAlert(TlsHandshakeFailure failure) => failure.Origin switch
+    {
+        TlsHandshakeFailureOrigin.AlertSent => OpenSslErrorsOfAlertsSent.GetValueOrDefault(failure.Alert),
+        _ => failure.Alert == TlsAlertDescription.CloseNotify ? OpenSslEmptyErrorQueue : null,
+    };
+
+    // The error OpenSSL queues when the client sends the alert, not the text of the alert as a server sends it.
+    private static readonly FrozenDictionary<TlsAlertDescription, string> OpenSslErrorsOfAlertsSent = new Dictionary<TlsAlertDescription, string>
+    {
+        [TlsAlertDescription.ProtocolVersion] = OpenSslUnsupportedProtocol,
+        [TlsAlertDescription.UnexpectedMessage] = OpenSslUnexpectedMessage,
+        [TlsAlertDescription.RecordOverflow] = OpenSslDataLengthTooLong,
+        [TlsAlertDescription.DecodeError] = OpenSslLengthMismatch,
+        [TlsAlertDescription.UnsupportedExtension] = OpenSslUnsolicitedExtension,
+    }.ToFrozenDictionary();
+
+    // An extension the server sent unasked, a staple included, measured with curl 8.24.0 (ADR-1895).
+    private const string OpenSslUnsolicitedExtension = "error:0A0000D9:SSL routines::unsolicited extension";
+
+    private const string OpenSslBadExtension = "error:0A00006E:SSL routines::bad extension";
+
+    private const string OpenSslBadPacket = "error:0A0000F0:SSL routines::bad packet";
+
+    // A staple OpenSSL cannot decode: what is wrong with its lengths, else that it is no OCSPResponse (measured with curl 8.24.0, ADR-1895).
+    private static string OpenSslUndecodableOcspResponse(byte[] response) =>
+        response.Length == 0 ? OpenSslBadPacket : DerFramingError.Of(response, out _) ?? OpenSslWrongTag;
+
+    private const string OpenSslLengthMismatch = "error:0A00009F:SSL routines::length mismatch";
 
     /// <summary>
     /// The Schannel build's message for exit 60: the server certificate or its host name
@@ -585,9 +794,9 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     /// <remarks>
     /// curl checks the name first, so a name mismatch is reported even when the chain also
-    /// failed (BL-150, measured). A certificate with DNS or IP subjectAltName entries is
-    /// matched against those alone, and the message names the kind of target; one without
-    /// is matched against its common name, and refused outright when that name holds a NUL.
+    /// failed (BL-150, measured). Since curl 8.24.0 a certificate is matched against its DNS
+    /// or IP subjectAltName entries alone, never its common name, and the message names the
+    /// kind of target (BL-6745).
     /// </remarks>
     public static string OpenSslPeerFailedVerification(SslPolicyErrors errors, X509Chain? chain, string targetHost)
     {
@@ -597,20 +806,8 @@ internal static class TlsFailureMessages
             return $"SSL certificate OpenSSL verify result: {OpenSslVerifyError(chain)}";
         }
 
-        var certificate = chain!.ChainElements[0].Certificate;
-        if (OpenSslCommonNameRefusal.MatchedCommonNameHoldsANul(certificate))
-        {
-            return "SSL: illegal cert name field";
-        }
-
         var shownHost = IsBracketedByCurl(targetHost) ? $"[{targetHost}]" : targetHost;
-        if (HasDnsOrIpAlternativeNames(certificate))
-        {
-            return $"SSL: no alternative certificate subject name matches target {DescribeTarget(targetHost)} '{shownHost}'";
-        }
-
-        var subjectName = certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
-        return $"SSL: certificate subject name '{subjectName}' does not match target hostname '{shownHost}'";
+        return $"SSL: no alternative certificate subject name matches target {DescribeTarget(targetHost)} '{shownHost}'";
     }
 
     /// <summary>
@@ -680,7 +877,7 @@ internal static class TlsFailureMessages
         var securityStatus = FindInnerException<Win32Exception>(exception);
         if (securityStatus is null)
         {
-            return NamedAlertLine(exception) ?? SchannelHandshakeNotReceived;
+            return NamedAlertLine(exception) ?? RevokedStatusLine(exception) ?? SchannelHandshakeNotReceived;
         }
 
         return securityStatus.NativeErrorCode == SecEIllegalMessage
@@ -705,6 +902,25 @@ internal static class TlsFailureMessages
     }
 
     private const string ReceivedAlertNamePrefix = "TLS alert: '";
+
+    // The status CRYPT_E_REVOKED as a signed decimal, the form System.Net.InternalException's message ends with.
+    private const string CryptERevokedNamedByInternalException = " -2146885616";
+
+    // SslStream hands a server's certificate_revoked alert over, on some handshakes, as an internal exception that holds only the
+    // status Schannel returned for it, CRYPT_E_REVOKED, as the last word of its message: no Win32Exception, no alert name and
+    // no HResult of its own (STD-444, measured with a server that sent the alert after the ClientHello).
+    private static string? RevokedStatusLine(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current.Message.EndsWith(CryptERevokedNamedByInternalException, StringComparison.Ordinal))
+            {
+                return SchannelReceivedAlertStatuses.FatalAlertLine(TlsAlertDescription.CertificateRevoked);
+            }
+        }
+
+        return null;
+    }
 
     // curl's schannel_error: UNTRUSTED_ROOT and WRONG_PRINCIPAL each have a line of their own
     // (both exit 60, STD-282); ILLEGAL_MESSAGE never gets here, SchannelStatusOrAlertFailure words it; every other status
@@ -778,6 +994,8 @@ internal static class TlsFailureMessages
     /// exception, a bare <see cref="IOException" /> innermost, which is how
     /// <see cref="SslStream" /> reports the server closing mid-handshake, is OpenSSL's
     /// unexpected-EOF error string; any other innermost exception's message stands in for one.
+    /// The error string of a received <c>certificate_expired</c> alert is <c>SSL certificate verification failed</c>
+    /// instead, and that of a <c>certificate_required</c> alert follows <c>TLS cert problem: </c> (STD-526).
     /// </returns>
     public static string OpenSslSslConnectError(Exception exception)
     {
@@ -786,17 +1004,17 @@ internal static class TlsFailureMessages
             return recvFailure;
         }
 
-        if (IsMalformedFrame(exception))
+        if (OpenSslMalformedRecordError(exception) is { } malformedRecord)
         {
-            return $"TLS connect error: {OpenSslWrongVersionNumber}";
+            return $"TLS connect error: {malformedRecord}";
         }
 
         var innermost = exception;
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal))
+            if (OpenSslNamedError(current) is { } named)
             {
-                return $"TLS connect error: {current.Message}";
+                return OpenSslHandshakeErrorLine(named);
             }
 
             innermost = current;
@@ -806,6 +1024,31 @@ internal static class TlsFailureMessages
             ? $"TLS connect error: {OpenSslUnexpectedEof}"
             : $"TLS connect error: {innermost.Message}";
     }
+
+    /// <summary>
+    /// The exit code of a failed OpenSSL-build handshake <see cref="SslStream" /> ran, as
+    /// <see cref="OpenSslHandBuiltHandshakeExitCode" /> gives it for the hand-built client.
+    /// </summary>
+    /// <param name="exception">What the handshake threw.</param>
+    /// <returns>The exit code that goes with <see cref="OpenSslSslConnectError" />'s message.</returns>
+    public static CurlExitCode OpenSslSslConnectExitCode(Exception exception) => OpenSslExitCodeOf(OpenSslSslConnectError(exception));
+
+    // The first record the server sent was no record the handshake can use: an SSLv2-format header, one declaring more than a
+    // record may hold, or any other bytes SslStream names a malformed frame (STD-497, BL-1950).
+    private static string? OpenSslMalformedRecordError(Exception exception) =>
+        exception is ServerSslv2RecordException ? OpenSslUnexpectedMessage
+        : exception is ServerRecordTooLongException ? OpenSslDataLengthTooLong
+        : IsMalformedFrame(exception) ? OpenSslWrongVersionNumber
+        : null;
+
+    // The error string an exception of the handshake's chain carries, as curl prints it. .NET's OpenSSL words an oversized
+    // record "packet length too long", where curl's says "data length too long"; the server's close_notify is an empty error queue,
+    // and so is a proxy that closed the HTTP/2 tunnel under the handshake (STD-523, measured with curl 8.24.0).
+    private static string? OpenSslNamedError(Exception exception) =>
+        exception.Message.StartsWith(OpenSslPacketLengthTooLongCode, StringComparison.Ordinal) ? OpenSslDataLengthTooLong
+        : exception.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal) ? exception.Message
+        : exception is HttpProxyTunnelEndedException || exception.Message.Contains(OpenSslZeroReturnNamed, StringComparison.Ordinal) ? OpenSslEmptyErrorQueue
+        : null;
 
     /// <summary>
     /// The Schannel build's message for exit 77: the <c>--cacert</c> file could not be
@@ -847,6 +1090,16 @@ internal static class TlsFailureMessages
         $"error adding trust anchors from file: {caCertificateFile}";
 
     /// <summary>
+    /// The reason curl's Windows build gives under <c>-v</c> when a QUIC connect cannot use the <c>--cacert</c> file, exit 77 (measured
+    /// with curl 8.24.0 on LibreSSL, ADR-1796).
+    /// </summary>
+    /// <param name="caCertificateFile">The path given to <c>--cacert</c>.</param>
+    /// <param name="caCertificateDirectory">The path given to <c>--capath</c>, or <see langword="null" />.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslCaCertificateFileUnusable(string caCertificateFile, string? caCertificateDirectory) =>
+        $"error adding trust anchors from locations:  CAfile: {caCertificateFile} CApath: {caCertificateDirectory ?? "none"}";
+
+    /// <summary>
     /// The OpenSSL build's message for exit 82: the <c>--crlfile</c> could not be read, or
     /// holds no PEM certificate revocation list, or one that does not decode (measured with
     /// curl 8.18.0's OpenSSL build for garbage, an empty file, a DER list and a directory, BL-609).
@@ -864,6 +1117,14 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string OpenSslRevocationListRefusal(long verifyResult) =>
         $"SSL certificate OpenSSL verify result: {OpenSslRevocationListErrorTexts[verifyResult]} ({verifyResult})";
+
+    /// <summary>
+    /// OpenSSL's text for a chain with a key or signature below the security level, e.g.
+    /// <c>EE certificate key too weak</c> (STD-519, BL-6975).
+    /// </summary>
+    /// <param name="verifyResult">The refusal's <see cref="OpenSslVerifyResult" /> code, 66, 67 or 68.</param>
+    /// <returns>The text, without the code.</returns>
+    internal static string OpenSslSecurityLevelError(long verifyResult) => OpenSslSecurityLevelErrorTexts[verifyResult];
 
     /// <summary>
     /// The Schannel build's message for exit 58 when the <c>--cert</c> file cannot be opened:
@@ -1002,8 +1263,14 @@ internal static class TlsFailureMessages
         $"could not load PEM client certificate from {clientCertificateFile}, OpenSSL error {openSslError}, (no key found, wrong passphrase, or wrong file format?)";
 
     /// <summary>
+    /// The OpenSSL API builds' message for exit 58: the private key is of another type than the
+    /// certificate's (measured with curl 8.24.0, ADR-1892).
+    /// </summary>
+    public const string OpenSslPrivateKeyOfAnotherType = "Private key does not match the certificate public key";
+
+    /// <summary>
     /// The OpenSSL build's message for exit 43: the private key file is missing, holds no
-    /// key, holds one that does not match the certificate, or is encrypted and the
+    /// key, holds another key of the certificate's type, or is encrypted and the
     /// passphrase does not open it.
     /// </summary>
     /// <param name="privateKeyFile">The <c>--key</c> file, or the certificate file without one.</param>
@@ -1074,6 +1341,153 @@ internal static class TlsFailureMessages
     /// </summary>
     public const string OpenSslPkcs12PassphraseBad =
         "could not parse PKCS12 file, check password, OpenSSL error error:11800071:PKCS12 routines::mac verify failure";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when the passphrase opens the <c>--cert-type P12</c> file but its contents are
+    /// encrypted by RC2 or another scheme of OpenSSL's legacy provider (BL-7305, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12EncryptionUnsupported =
+        "could not parse PKCS12 file, check password, OpenSSL error error:0308010C:digital envelope routines::unsupported";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when a <c>--cert-type P12</c> file without a MAC, or whose PBMAC1 the passphrase
+    /// gives, holds something the passphrase does not decrypt (BL-7306, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12NotDecrypted =
+        "could not parse PKCS12 file, check password, OpenSSL error error:1C800064:Provider routines::bad decrypt";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when a <c>--cert-type P12</c> file without a MAC is under a cipher without padding, which
+    /// the wrong passphrase decrypts to no ASN.1 (BL-7315, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12ContentsMalformed = $"could not parse PKCS12 file, check password, OpenSSL error {OpenSslWrongTag}";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 names no key length, one outside 20 to 64 bytes or a
+    /// salt that is not given (BL-7306, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12NotParsed =
+        "could not parse PKCS12 file, check password, OpenSSL error error:11800072:PKCS12 routines::parse error";
+
+    /// <summary>The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 derives its key by something other than PBKDF2 (BL-7306, measured with curl 8.24.0).</summary>
+    public const string OpenSslPkcs12MacDerivationUnknown =
+        "could not parse PKCS12 file, check password, OpenSSL error error:11880106:PKCS12 routines::passed invalid argument";
+
+    /// <summary>The OpenSSL build's message for exit 58 when the parameters of a PKCS#12 file's PBMAC1 are malformed (BL-7306, measured with curl 8.24.0 and a field too many).</summary>
+    public const string OpenSslPkcs12MacParametersMalformed =
+        "could not parse PKCS12 file, check password, OpenSSL error error:06800094:asn1 encoding routines::sequence length mismatch";
+
+    /// <summary>The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 names no iteration (BL-7306, measured with curl 8.24.0).</summary>
+    public const string OpenSslPkcs12MacIterationsInvalid =
+        "could not parse PKCS12 file, check password, OpenSSL error error:1C80007B:Provider routines::invalid iteration count";
+
+    /// <summary>The OpenSSL build's message for exit 58 when a PKCS#12 file's PBMAC1 names a negative iteration count (BL-7306, measured with curl 8.24.0).</summary>
+    public const string OpenSslPkcs12MacIterationsNegative =
+        "could not parse PKCS12 file, check password, OpenSSL error error:0780007D:common libcrypto routines::param unsigned integer negative value unsupported";
+
+    /// <summary>OpenSSL's error string for a PEM block with no END line, or one that names another label.</summary>
+    public const string OpenSslBadEndLine = "error:04800066:PEM routines::bad end line";
+
+    /// <summary>OpenSSL's error string for a PEM certificate with a header, which a blank line after some of its base64 makes of it.</summary>
+    public const string OpenSslNotProcType = "error:0480006B:PEM routines::not proc type";
+
+    /// <summary>OpenSSL's error string for a PEM block whose contents are not base64.</summary>
+    public const string OpenSslBadBase64Decode = "error:04800064:PEM routines::bad base64 decode";
+
+    /// <summary>What OpenSSL's error string is when it queued no error, as for a PEM block with no contents.</summary>
+    public const string OpenSslNoError = "error:00000000:lib(0)::reason(0)";
+
+    /// <summary>OpenSSL's error string for DER whose tag and length octets are cut short.</summary>
+    public const string OpenSslHeaderTooLong = "error:0680007B:asn1 encoding routines::header too long";
+
+    /// <summary>OpenSSL's error string for a DER element longer than what holds it.</summary>
+    public const string OpenSslTooLong = "error:0680009B:asn1 encoding routines::too long";
+
+    /// <summary>OpenSSL's error string for an empty DER SEQUENCE.</summary>
+    public const string OpenSslFieldMissing = "error:06800079:asn1 encoding routines::field missing";
+
+    /// <summary>OpenSSL's error string for two zero octets where a DER element should start.</summary>
+    public const string OpenSslUnexpectedEndOfContents = "error:0680009F:asn1 encoding routines::unexpected eoc";
+
+    /// <summary>OpenSSL's error string for a <c>--cert</c> certificate whose own key is below the security level.</summary>
+    public const string OpenSslClientKeyTooSmall = "error:0A00018F:SSL routines::ee key too small";
+
+    /// <summary>OpenSSL's error string for a certificate sent after the client's own whose key is below the security level.</summary>
+    public const string OpenSslIssuerKeyTooSmall = "error:0A00018D:SSL routines::ca key too small";
+
+    /// <summary>OpenSSL's error string for a client key whose RSASSA-PSS parameters ask for a longer salt than TLS signs with (BL-7258, measured).</summary>
+    public const string OpenSslPssSaltTooSmall = "error:1C8000AC:Provider routines::pss saltlen too small";
+
+    /// <summary>OpenSSL's error string for a server's DHE prime below the security level.</summary>
+    public const string OpenSslDhKeyTooSmall = "error:0A00018A:SSL routines::dh key too small";
+
+    /// <summary>
+    /// The OpenSSL build's message for exit 58 when the <c>--cert-type P12</c> file opens but its certificate's key is below the
+    /// security level (measured with curl 8.24.0, ADR-1734).
+    /// </summary>
+    public const string OpenSslPkcs12ClientKeyTooSmall = $"could not load PKCS12 client certificate, OpenSSL error {OpenSslClientKeyTooSmall}";
+
+    /// <summary>
+    /// The OpenSSL build's message for a <c>--cert-type P12</c> file that holds no private key, or no certificate of it (BL-7257 and
+    /// BL-7305, measured with curl 8.24.0).
+    /// </summary>
+    public const string OpenSslPkcs12ClientCertificateMissing =
+        "could not load PKCS12 client certificate, OpenSSL error error:0A0C0102:SSL routines::passed a null parameter";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file has no MAC (BL-7316, measured with curl 8.24.0, as the five after it).</summary>
+    public const string LibreSslPkcs12MacAbsent =
+        "could not parse PKCS12 file, check password, LibreSSL error error:23FFF06C:PKCS12 routines:CRYPTO_internal:mac absent";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file's MAC is PBMAC1.</summary>
+    public const string LibreSslPkcs12MacUnknown =
+        "could not parse PKCS12 file, check password, LibreSSL error error:23FFF076:PKCS12 routines:CRYPTO_internal:unknown digest algorithm";
+
+    /// <summary>The LibreSSL build's message for exit 58 when the passphrase, or its absence, does not open the <c>--cert-type P12</c> file.</summary>
+    public const string LibreSslPkcs12PassphraseBad =
+        "could not parse PKCS12 file, check password, LibreSSL error error:23FFF071:PKCS12 routines:CRYPTO_internal:mac verify failure";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file is under a cipher LibreSSL does not have.</summary>
+    public const string LibreSslPkcs12CipherUnsupported =
+        "could not parse PKCS12 file, check password, LibreSSL error error:06FFF06B:digital envelope routines:CRYPTO_internal:unsupported cipher";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file is under SM4 in CTR mode.</summary>
+    public const string LibreSslPkcs12CipherParameterError =
+        "could not parse PKCS12 file, check password, LibreSSL error error:06FFF07A:digital envelope routines:CRYPTO_internal:cipher parameter error";
+
+    /// <summary>The LibreSSL build's message for exit 58 when a <c>--cert-type P12</c> file holds no private key, or no certificate of it.</summary>
+    public const string LibreSslPkcs12ClientCertificateMissing =
+        "could not load PKCS12 client certificate, LibreSSL error error:14FFF043:SSL routines:(UNKNOWN)SSL_internal:passed a null parameter";
+
+    /// <summary>LibreSSL's error string for a client certificate with a key of a type it knows but does not sign with in TLS (measured with curl 8.24.0, BL-7308).</summary>
+    public const string LibreSslUnknownCertificateType = "error:14FFF0F7:SSL routines:(UNKNOWN)SSL_internal:unknown certificate type";
+
+    /// <summary>LibreSSL's error string for a certificate with a key of an algorithm it does not know (measured with curl 8.24.0, BL-7308).</summary>
+    public const string LibreSslUnsupportedAlgorithm = "error:06FFF09C:digital envelope routines:CRYPTO_internal:unsupported algorithm";
+
+    /// <summary>The LibreSSL build's message for exit 58: the PEM <c>--cert</c> file did not load.</summary>
+    /// <param name="clientCertificateFile">The certificate file, as split from <c>--cert</c>.</param>
+    /// <param name="libreSslError">LibreSSL's error string.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslClientCertificateNotLoaded(string clientCertificateFile, string libreSslError) =>
+        $"could not load PEM client certificate from {clientCertificateFile}, LibreSSL error {libreSslError}, (no key found, wrong passphrase, or wrong file format?)";
+
+    /// <summary>The LibreSSL build's message for exit 58: the <c>--cert-type DER</c> file did not load.</summary>
+    /// <param name="clientCertificateFile">The certificate file, as split from <c>--cert</c>.</param>
+    /// <param name="libreSslError">LibreSSL's error string.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslDerClientCertificateNotLoaded(string clientCertificateFile, string libreSslError) =>
+        $"could not load ASN1 client certificate from {clientCertificateFile}, LibreSSL error {libreSslError}, (no key found, wrong passphrase, or wrong file format?)";
+
+    /// <summary>
+    /// The LibreSSL build's message for exit 58: the <c>--cert-type P12</c> file's certificate has a key LibreSSL does not sign with. It
+    /// reads the key first, so one it does not know ends the reading of the file.
+    /// </summary>
+    /// <param name="libreSslError"><see cref="LibreSslUnknownCertificateType" /> or <see cref="LibreSslUnsupportedAlgorithm" />.</param>
+    /// <returns>The message curl prints.</returns>
+    public static string LibreSslPkcs12ClientCertificateRefused(string libreSslError) =>
+        libreSslError == LibreSslUnsupportedAlgorithm
+            ? $"could not parse PKCS12 file, check password, LibreSSL error {libreSslError}"
+            : $"could not load PKCS12 client certificate, LibreSSL error {libreSslError}";
 
     /// <summary>
     /// The OpenSSL build's message for exit 43: <c>--cert-type</c> names no type it knows.
@@ -1289,17 +1703,15 @@ internal static class TlsFailureMessages
     private static X509SubjectAlternativeNameExtension? FindAlternativeNames(X509Certificate2 certificate) =>
         certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>().FirstOrDefault();
 
-    // curl's OpenSSL build falls back to the common name only when the subjectAltName
-    // extension holds no DNS name and no IP address.
-    private static bool HasDnsOrIpAlternativeNames(X509Certificate2 certificate)
-    {
-        var alternativeNames = FindAlternativeNames(certificate);
-        return alternativeNames is not null
-            && (alternativeNames.EnumerateDnsNames().Any() || alternativeNames.EnumerateIPAddresses().Any());
-    }
-
+    // The message of the failed read that ended the handshake: the proxy's end of the HTTP/2 tunnel it ran in (STD-523),
+    // or a socket error.
     private static string? RecvFailure(Exception exception, FrozenDictionary<SocketError, string> socketErrorTexts)
     {
+        if (FindInnerException<HttpProxyTunnelEndedException>(exception) is { } tunnelEnd)
+        {
+            return tunnelEnd.CurlMessage;
+        }
+
         var socketError = FindInnerException<SocketException>(exception);
         return socketError is null
             ? null

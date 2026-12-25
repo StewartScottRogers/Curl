@@ -211,7 +211,7 @@ internal static class CurlUrlHost
             return CurlUrlRejection.BadHostname;
         }
 
-        string? converted = Ascii.IsValid(decoded) ? decoded : (localeRejectsNonAsciiName ? null : ToPunycode(nameToConvert));
+        string? converted = Ascii.IsValid(decoded) ? decoded : (localeRejectsNonAsciiName ? null : ToUsablePunycode(nameToConvert));
         if (converted is null && refuseUnconvertibleName)
         {
             return CurlUrlRejection.IdnConversionFailed;
@@ -221,6 +221,34 @@ internal static class CurlUrlHost
         idnHost = converted ?? decoded;
 
         return CurlUrlRejection.None;
+    }
+
+    /// <summary>
+    /// Whether the host IDNA converted is still a usable host name, as curl 8.24.0's
+    /// <c>Curl_hostname_check</c> runs on the <c>Curl_idn_decode</c> result: no character rejected in a
+    /// name or at or below a space and no two trailing dots (a lone dot cannot get here: a name of only dots is refused earlier). UTS #46 maps the
+    /// full-width <c>＠</c> to <c>@</c> and <c>℀</c> to <c>a/c</c>, so <c>prefix＠suffix</c> converts to
+    /// <c>prefix@suffix</c>, which curl refuses (GF-0156, upstream test 2952).
+    /// </summary>
+    internal static bool IsAllowedAfterIdnConversion(string converted)
+    {
+        foreach (char character in converted)
+        {
+            if (IsRejectedInName(character))
+            {
+                return false;
+            }
+        }
+
+        return !converted.EndsWith("..", StringComparison.Ordinal);
+    }
+
+    /// <summary>The punycode of <paramref name="name" /> (<see cref="ToPunycode" />) when it is still a usable host name (<see cref="IsAllowedAfterIdnConversion" />), else <see langword="null" />.</summary>
+    private static string? ToUsablePunycode(string name)
+    {
+        string? converted = ToPunycode(name);
+
+        return converted is not null && IsAllowedAfterIdnConversion(converted) ? converted : null;
     }
 
     private static bool IsUsableName(string decoded) =>
@@ -358,8 +386,8 @@ internal static class CurlUrlHost
     /// <summary>
     /// Converts one label as libidn2 does for curl 8.22.0 (CGR-059): an empty label stays empty
     /// (<c>ü..example</c> is <c>xn--tda..example</c>); a label that starts or ends with a hyphen,
-    /// or has two at its third and fourth characters without being an <c>xn--</c> label, is refused
-    /// (<c>-ü</c>, <c>ab--c</c>), ASCII or not; bidirectional text is not checked
+    /// or has two at its third and fourth characters without being an ASCII <c>xn--</c> label, is refused
+    /// (<c>-ü</c>, <c>ab--c</c>, <c>xn--ü</c>); bidirectional text is not checked
     /// (<c>aא</c> is <c>xn--a-0hc</c>); and a label with a lone surrogate (a byte that is not
     /// UTF-8), a control character (<c>U+0090</c>, upstream test 1034), the replacement character
     /// <c>U+FFFD</c>, which UTS #46 disallows (test 1034's bytes as a config file off Windows reads
@@ -398,7 +426,10 @@ internal static class CurlUrlHost
     private static bool HasMisplacedHyphen(string label) =>
         label.StartsWith('-')
         || label.EndsWith('-')
-        || (label.Length > 3 && label.AsSpan(2, 2) is "--" && !label.StartsWith("xn--", StringComparison.OrdinalIgnoreCase));
+        || (label.Length > 3 && label.AsSpan(2, 2) is "--" && !IsAsciiXnLabel(label));
+
+    private static bool IsAsciiXnLabel(string label) =>
+        label.StartsWith("xn--", StringComparison.OrdinalIgnoreCase) && Ascii.IsValid(label);
 
     private static string? EncodeLabel(string label)
     {

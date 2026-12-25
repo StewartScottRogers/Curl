@@ -202,7 +202,6 @@ public sealed partial class HttpProtocolHandlerTests
     /// </summary>
     private static string[] ExpectedAuthRetryEvents(string scheme, string challenge) =>
     [
-        "* using HTTP/1.x",
         $"* Server auth using {scheme} with user 'u'",
         "> GET /a HTTP/1.1",
         "* Request completely sent off",

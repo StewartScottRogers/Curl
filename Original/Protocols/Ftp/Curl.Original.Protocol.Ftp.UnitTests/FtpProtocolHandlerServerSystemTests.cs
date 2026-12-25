@@ -28,7 +28,7 @@ public sealed class FtpProtocolHandlerServerSystemTests
 
     private const string Login = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\n";
 
-    private const string DownloadCommands = "EPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+    private const string DownloadCommands = "EPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
 
     [TestMethod]
     [DataRow("502 Command not implemented", DisplayName = "SYST refused (measured)")]

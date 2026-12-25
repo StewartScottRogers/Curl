@@ -8,6 +8,7 @@ internal sealed class InMemoryMultiplexedStream(long streamId) : IMultiplexedStr
 {
     private readonly Channel<byte[]> inbound = Channel.CreateUnbounded<byte[]>();
     private ReadOnlyMemory<byte> pending;
+    private int writes;
 
     public long StreamId => streamId;
 
@@ -16,6 +17,9 @@ internal sealed class InMemoryMultiplexedStream(long streamId) : IMultiplexedStr
     public bool IsWriteEnded { get; private set; }
 
     public long? AbortedWith { get; private set; }
+
+    /// <summary>When set, every write after the first fails as the server's STOP_SENDING with this error code would.</summary>
+    public long? StopSendingWith { get; set; }
 
     public InMemoryMultiplexedStream Receive(params byte[] bytes)
     {
@@ -51,6 +55,11 @@ internal sealed class InMemoryMultiplexedStream(long streamId) : IMultiplexedStr
 
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, bool endStream, CancellationToken cancellationToken)
     {
+        if (writes++ > 0 && StopSendingWith is { } errorCode)
+        {
+            return ValueTask.FromException(new MultiplexedStreamResetException(errorCode, "stop sending"));
+        }
+
         Written.Write(buffer.Span);
         IsWriteEnded |= endStream;
         return ValueTask.CompletedTask;

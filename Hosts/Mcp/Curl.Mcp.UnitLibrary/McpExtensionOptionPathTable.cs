@@ -18,8 +18,8 @@ public static class McpExtensionOptionPathTable
     {
         "cache-dir", "compression-dictionary", "dpop", "graphql", "graphql-variables", "grpc-proto", "har",
         "http-file", "oauth2-token-cache", "ohttp-keys", "openapi", "powershell", "csharp",
-        "record", "replay", "require-sct", "sigstore-bundle", "sigstore-root", "webdav-sync",
-        "wireguard", "zsync", "zsync-seed",
+        "record", "replay", "require-sct", "sigstore-bundle", "sigstore-key", "sigstore-root", "sigstore-trusted-root",
+        "webdav-sync", "wireguard", "zsync", "zsync-seed",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>Options whose value names no local path: a host, URL, name, number, token or other literal.</summary>

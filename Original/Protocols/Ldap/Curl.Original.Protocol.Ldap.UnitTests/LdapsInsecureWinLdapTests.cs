@@ -5,9 +5,9 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
-/// Pins BL-5285: over <c>ldaps</c> with <c>-u</c>, WinLDAP checks the certificate against the
-/// Windows store itself, so a connection the system store does not trust ends the bind with
-/// curl's own exit 60 (BL-5461) whatever <c>-k</c> says.
+/// Pins BL-5285 and BL-5461: over <c>ldaps</c> with <c>-u</c>, the WinLDAP build's connect trusts
+/// only the Windows store, and a handshake the connector refuses ends the transfer with curl's own
+/// exit 60, not the bind's <c>Server Down</c>. <c>-k</c> is the connector's to honour (ADR-0992).
 /// </summary>
 [TestClass]
 public sealed class LdapsInsecureWinLdapTests

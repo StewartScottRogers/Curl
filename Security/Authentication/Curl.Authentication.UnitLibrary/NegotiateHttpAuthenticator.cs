@@ -112,14 +112,37 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
             return null;
         }
 
-        string? token = HttpChallengeSchemes.NegotiateTokenOf(challenges);
-        if (ReportsAnEmptyChallengeMessage(token, request.Events) || DecodeBase64(token) is not { Length: > 0 } incomingToken)
+        if (ReadAcceptorsToken(request, HttpChallengeSchemes.NegotiateTokenOf(challenges)) is not { } incomingToken)
         {
             context.Dispose();
             return null;
         }
 
-        return await StepAsync(context, incomingToken, request.Events, cancellationToken).ConfigureAwait(false);
+        return await StepAsync(context, incomingToken, request.Events, cancellationToken, request.NegotiateConnection).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads the acceptor's token from the challenge's <paramref name="token" /> text. A challenge with none, a bare
+    /// <c>Negotiate</c> after a token was sent, gives <see langword="null" /> and is failed, and the connection closed, by
+    /// the HTTP handler as it reads the header. A token that is the empty message or does not decode fails the exchange
+    /// here, as curl 8.24.0's <c>Curl_input_negotiate</c> fails when decoding the challenge fails
+    /// (<see cref="HttpNegotiateConnectionState.FailAfterTokenSent" />), and gives <see langword="null" />.
+    /// </summary>
+    private static byte[]? ReadAcceptorsToken(HttpAuthRequest request, string? token)
+    {
+        if (string.IsNullOrEmpty(token))
+        {
+            return null;
+        }
+
+        byte[]? incomingToken = ReportsAnEmptyChallengeMessage(token, request.Events) ? null : DecodeBase64(token);
+        if (incomingToken is { Length: > 0 })
+        {
+            return incomingToken;
+        }
+
+        request.NegotiateConnection?.FailAfterTokenSent(request.Events);
+        return null;
     }
 
     /// <summary>
@@ -193,11 +216,11 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
         return true;
     }
 
-    private static byte[]? DecodeBase64(string? text)
+    private static byte[]? DecodeBase64(string text)
     {
         try
         {
-            return text is null ? null : Convert.FromBase64String(text);
+            return Convert.FromBase64String(text);
         }
         catch (FormatException)
         {
@@ -210,7 +233,7 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
     /// header value from its token, keeping the context for the next leg when it needs one
     /// and disposing of it otherwise; a failure is reported to <paramref name="events" />.
     /// </summary>
-    private async ValueTask<string?> StepAsync(ISecurityContext context, ReadOnlyMemory<byte> incomingToken, ITransferEvents events, CancellationToken cancellationToken)
+    private async ValueTask<string?> StepAsync(ISecurityContext context, ReadOnlyMemory<byte> incomingToken, ITransferEvents events, CancellationToken cancellationToken, HttpNegotiateConnectionState? connectionAfterToken = null)
     {
         SecurityContextStep step;
         try
@@ -223,11 +246,10 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
             throw;
         }
 
-        ReportFailure(step, events);
+        ReportFailure(step, events, connectionAfterToken);
         LogRound(step);
-        string? header = step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed && step.Token.Length != 0
-            ? SchemePrefix + Convert.ToBase64String(step.Token)
-            : null;
+        string? header = HeaderValueOf(step);
+        FailWhenNoTokenAnswers(step, events, connectionAfterToken);
         if (header is not null && step.Status == SecurityContextStatus.ContinueNeeded)
         {
             KeepForTheNextLeg(header, context);
@@ -239,6 +261,12 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
 
         return header;
     }
+
+    /// <summary>Gets the <c>Negotiate</c> header value for the token a step made, or <see langword="null" /> when it went on or completed with none, or failed.</summary>
+    private static string? HeaderValueOf(SecurityContextStep step) =>
+        step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed && step.Token.Length != 0
+            ? SchemePrefix + Convert.ToBase64String(step.Token)
+            : null;
 
     /// <summary>
     /// Logs, at <c>verbose</c>, that a step left the context needing another round (one whose
@@ -258,14 +286,33 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
 
     /// <summary>
     /// Reports the platform curl's failure line to <paramref name="events" /> when
-    /// <paramref name="step" /> failed; does nothing for a step that went on or completed.
+    /// <paramref name="step" /> failed, and then fails <paramref name="connectionAfterToken" /> when the step came after a
+    /// token was sent (<see cref="HttpNegotiateConnectionState.FailAfterTokenSent" />); does nothing for a step that
+    /// went on or completed.
     /// </summary>
-    private void ReportFailure(SecurityContextStep step, ITransferEvents events)
+    private void ReportFailure(SecurityContextStep step, ITransferEvents events, HttpNegotiateConnectionState? connectionAfterToken = null)
     {
-        if (step.Status is not (SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed))
+        if (step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed)
         {
-            log.NegotiateContextFailed(step.Status);
-            events.ReportInfo(NegotiateFailureLines.For(step.Status, wordsFailuresAsSspi, step.MechanismMessage));
+            return;
+        }
+
+        log.NegotiateContextFailed(step.Status);
+        events.ReportInfo(NegotiateFailureLines.For(step.Status, wordsFailuresAsSspi, step.MechanismMessage));
+        connectionAfterToken?.FailAfterTokenSent(events);
+    }
+
+    /// <summary>
+    /// Fails <paramref name="connectionAfterToken" /> when a step after a token was sent went on or completed with no
+    /// token, as curl 8.24.0 does on its GSS-API build (<c>lib/vauth/spnego_gssapi.c</c> returns <c>CURLE_AUTH_ERROR</c>):
+    /// a 401 that carries the acceptor's final token closes the connection (BL-7076, upstream test4702). Its SSPI build,
+    /// which was not measured, takes another path there; Curl closes on every platform (ADR-1757).
+    /// </summary>
+    private static void FailWhenNoTokenAnswers(SecurityContextStep step, ITransferEvents events, HttpNegotiateConnectionState? connectionAfterToken)
+    {
+        if (step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed && step.Token.Length == 0)
+        {
+            connectionAfterToken?.FailAfterTokenSent(events);
         }
     }
 

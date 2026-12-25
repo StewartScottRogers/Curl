@@ -12,8 +12,8 @@ namespace Curl.Networking;
 /// <c>407</c>'s <c>Proxy-Authenticate</c> line, when the CONNECT sent a Basic or Digest value,
 /// <c>&lt;scheme&gt; authentication problem, ignoring.</c> once for each challenge offering that
 /// scheme. After a <c>2xx</c> come <c>CONNECT phase completed for HTTP proxy</c> and
-/// <c>CONNECT tunnel established, response &lt;code&gt;</c>, and the OpenSSL build writes
-/// <c>allocate connect buffer</c> before a proxy connection's first CONNECT (BL-964, ADR-0342).
+/// <c>CONNECT tunnel established, response &lt;code&gt;</c> (curl 8.24.0 writes no
+/// <c>allocate connect buffer</c> line in either build, BL-6907).
 /// A non-<c>2xx</c> chunked reply adds <c>CONNECT responded chunked</c> after its
 /// <c>Transfer-Encoding</c> line, and a discarded chunked body <c>Ignore chunked response-body</c>
 /// and how it ended (BL-1144); a discarded <c>Content-Length</c> body that is not empty
@@ -29,12 +29,6 @@ internal static class ConnectTunnelVerboseLines
     /// through a plain HTTP proxy, and through an HTTPS proxy that selected no protocol (BL-872, BL-1145).
     /// </summary>
     internal const string NoAlpnNegotiated = "CONNECT: no ALPN negotiated";
-
-    /// <summary>
-    /// The line curl's OpenSSL build writes once per proxy connection, before its first CONNECT's
-    /// lines; the Schannel build writes none (measured, BL-964 Notes).
-    /// </summary>
-    internal const string AllocateConnectBuffer = "allocate connect buffer";
 
     /// <summary>The line curl writes after a <c>407</c>'s head, before it discards the chunked body (BL-1144 Notes).</summary>
     internal const string IgnoreChunkedBody = "Ignore chunked response-body";
@@ -70,20 +64,6 @@ internal static class ConnectTunnelVerboseLines
         if (failure != HttpProxyTunnelChunkedBody.ReceiveFailureMessage)
         {
             events.ReportInfo(failure ?? ChunkReadingDone);
-        }
-    }
-
-    /// <summary>
-    /// Reports the line curl writes once a proxy connection is ready for its first CONNECT:
-    /// <see cref="AllocateConnectBuffer" /> in the OpenSSL build, nothing in the Schannel build.
-    /// </summary>
-    /// <param name="events">Where the line goes.</param>
-    /// <param name="matchesSchannelBuild">Whether the lines are the Schannel build's.</param>
-    internal static void ReportNewProxyConnection(ITransferEvents events, bool matchesSchannelBuild)
-    {
-        if (!matchesSchannelBuild)
-        {
-            events.ReportInfo(AllocateConnectBuffer);
         }
     }
 
@@ -131,11 +111,14 @@ internal static class ConnectTunnelVerboseLines
     /// <see langword="true" /> when the reply marks the Digest nonce stale, which curl answers
     /// again without a problem line (BL-864 Notes).
     /// </param>
-    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale = false) =>
-        ReportReplyHead(events, head, statusCode, authorization, digestNonceIsStale, forConnectUdp: false);
+    /// <param name="afterNegotiateChallenge">
+    /// Runs once, after the first <c>Proxy-Authenticate</c> line offering Negotiate, to write what Negotiate said of it.
+    /// </param>
+    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale = false, Action? afterNegotiateChallenge = null) =>
+        ReportReplyHead(events, head, statusCode, authorization, digestNonceIsStale, forConnectUdp: false, afterNegotiateChallenge);
 
     /// <summary>
-    /// Reports the reply head as <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool)" />
+    /// Reports the reply head as <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool, Action?)" />
     /// does, and after each <c>Content-Length</c> or <c>Transfer-Encoding</c> line of a reply whose
     /// status ignores them (<see cref="HttpProxyTunnel.IgnoresBodyFields" />) curl 8.21.0's
     /// <c>Ignoring &lt;field&gt; in CONNECT &lt;code&gt; response</c>, <c>CONNECT-UDP</c> when
@@ -147,7 +130,8 @@ internal static class ConnectTunnelVerboseLines
     /// <param name="authorization">The <c>Proxy-Authorization</c> value the request sent, or <see langword="null" />.</param>
     /// <param name="digestNonceIsStale"><see langword="true" /> when the reply marks the Digest nonce stale.</param>
     /// <param name="forConnectUdp"><see langword="true" /> for a reply to CONNECT-UDP.</param>
-    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale, bool forConnectUdp)
+    /// <param name="afterNegotiateChallenge">Runs once, after the first <c>Proxy-Authenticate</c> line offering Negotiate.</param>
+    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale, bool forConnectUdp, Action? afterNegotiateChallenge = null)
     {
         var refusedScheme = statusCode == 407 ? RefusedScheme(authorization, digestNonceIsStale) : null;
         var ignoredFieldLine = HttpProxyTunnel.IgnoresBodyFields(statusCode, forConnectUdp)
@@ -156,7 +140,9 @@ internal static class ConnectTunnelVerboseLines
         while (!head.IsEmpty)
         {
             var (unfolded, end) = UnfoldFirstLine(head);
-            ReportReplyLine(events, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded), refusedScheme, ignoredFieldLine);
+            var line = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded);
+            ReportReplyLine(events, line, refusedScheme, ignoredFieldLine);
+            afterNegotiateChallenge = RunAfterNegotiateChallenge(line, afterNegotiateChallenge);
             head = head[end..];
         }
     }
@@ -235,9 +221,9 @@ internal static class ConnectTunnelVerboseLines
     /// <param name="reply">The reply read.</param>
     internal static void ReportReplyFailure(ITransferEvents events, HttpProxyTunnelReply reply)
     {
-        if (!reply.RefusedFirstLine.IsEmpty)
+        if (!reply.RefusedLine.IsEmpty)
         {
-            events.ReportResponseHeader(reply.RefusedFirstLine.Span);
+            events.ReportResponseHeader(reply.RefusedLine.Span);
         }
 
         if (reply.FailureMessage is { } failureMessage)
@@ -263,6 +249,22 @@ internal static class ConnectTunnelVerboseLines
         }
     }
 
+    // Runs report after a Proxy-Authenticate line offering Negotiate, once, and gives what is left to run.
+    private static Action? RunAfterNegotiateChallenge(ReadOnlySpan<byte> line, Action? report)
+    {
+        const string FieldName = "Proxy-Authenticate:";
+        var text = Encoding.Latin1.GetString(line);
+        if (report is null
+            || !text.StartsWith(FieldName, StringComparison.OrdinalIgnoreCase)
+            || HttpNegotiateConnectionState.NegotiateTokenIn(text[FieldName.Length..]) is null)
+        {
+            return report;
+        }
+
+        report();
+        return null;
+    }
+
     // The Ignoring line after a Content-Length or Transfer-Encoding line, the name compared
     // without regard to case as curl's checkprefix does; nothing after any other line.
     private static void ReportIgnoredField(ITransferEvents events, ReadOnlySpan<byte> line, string ignoredFieldLine)
@@ -278,11 +280,11 @@ internal static class ConnectTunnelVerboseLines
     }
 
     /// <summary>
-    /// Whether a reply draws the <c>&lt;scheme&gt; authentication problem, ignoring.</c> line
-    /// <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool)" />
-    /// writes: a <c>407</c> to a CONNECT that sent <paramref name="authorization" /> with a
-    /// scheme curl gives up on, whose <c>Proxy-Authenticate</c> offers that scheme (curl's
-    /// <c>authproblem</c>, STD-227).
+    /// Whether an unanswered reply draws curl's <c>authproblem</c>, the <c>&lt;scheme&gt; authentication problem,
+    /// ignoring.</c> line (STD-227): a <c>407</c> to a CONNECT that sent <paramref name="authorization" /> with Basic or
+    /// Digest and whose <c>Proxy-Authenticate</c> offers that scheme, whose line
+    /// <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool, Action?)" /> writes; or one that
+    /// sent NTLM and is offered a bare <c>NTLM</c>, whose line the authenticator writes (ADR-1718).
     /// </summary>
     /// <param name="statusCode">The reply's status code.</param>
     /// <param name="proxyAuthenticate">The reply's <c>Proxy-Authenticate</c> values.</param>
@@ -290,8 +292,17 @@ internal static class ConnectTunnelVerboseLines
     /// <returns><see langword="true" /> when the problem line is drawn.</returns>
     internal static bool DrawsAuthenticationProblem(int statusCode, IReadOnlyList<string> proxyAuthenticate, string? authorization) =>
         statusCode == 407
-            && RefusedScheme(authorization, DigestStaleChallenge.IsOfferedIn(proxyAuthenticate)) is { } scheme
+            && (OffersRefusedScheme(proxyAuthenticate, authorization) || RefusesSentNtlm(proxyAuthenticate, authorization));
+
+    private static bool OffersRefusedScheme(IReadOnlyList<string> proxyAuthenticate, string? authorization) =>
+        RefusedScheme(authorization, DigestStaleChallenge.IsOfferedIn(proxyAuthenticate)) is { } scheme
             && proxyAuthenticate.Any(value => value.Split(',').Any(challenge => Offers(challenge.Trim(), scheme)));
+
+    // A bare NTLM challenge, one with no Type 2 message, to a CONNECT that sent an NTLM value.
+    private static bool RefusesSentNtlm(IReadOnlyList<string> proxyAuthenticate, string? authorization) =>
+        authorization is not null
+            && SchemeOf(authorization) == "NTLM"
+            && proxyAuthenticate.Any(value => value.Split(',').Any(challenge => challenge.Trim().Equals("NTLM", StringComparison.OrdinalIgnoreCase)));
 
     private static void ReportProblemLines(ITransferEvents events, string line, string scheme)
     {
@@ -311,19 +322,29 @@ internal static class ConnectTunnelVerboseLines
     }
 
     /// <summary>
-    /// The scheme curl names before a CONNECT: Digest for a first CONNECT with Digest the one
-    /// scheme allowed and a user, which sends no value yet; else the scheme the value starts with
-    /// when it is Basic, Digest or NTLM; else none.
+    /// The scheme curl names before a CONNECT: Digest or Negotiate for a first CONNECT with it the one
+    /// scheme allowed and a user, which sends no value yet (or whose context made no token); else the scheme the value starts with
+    /// when it is Basic, Digest, NTLM or Negotiate; else none.
     /// </summary>
     private static string? PickedScheme(HttpAuthRequest request, string? authorization, bool answersChallenge) =>
-        authorization is null
-            ? PicksDigestBeforeAnyValue(request, answersChallenge) ? "Digest" : null
-            : NamedScheme(SchemeOf(authorization));
+        authorization switch
+        {
+            null => NamedBeforeAnyValue(request, answersChallenge),
+            // The empty answer of a Negotiate context that made no token is still Negotiate's (STD-563).
+            "" => "Negotiate",
+            _ => NamedScheme(SchemeOf(authorization)),
+        };
+
+    // curl names Digest or Negotiate before a first CONNECT with no value, when it is the one scheme allowed and -U is given.
+    private static string? NamedBeforeAnyValue(HttpAuthRequest request, bool answersChallenge) =>
+        PicksDigestBeforeAnyValue(request, answersChallenge)
+            ? "Digest"
+            : !answersChallenge && request.AllowedSchemes == HttpAuthSchemes.Negotiate && request.Credential is not null ? "Negotiate" : null;
 
     private static bool PicksDigestBeforeAnyValue(HttpAuthRequest request, bool answersChallenge) =>
         !answersChallenge && request.AllowedSchemes == HttpAuthSchemes.Digest && request.Credential is not null;
 
-    private static string? NamedScheme(string scheme) => scheme is "Basic" or "Digest" or "NTLM" ? scheme : null;
+    private static string? NamedScheme(string scheme) => scheme is "Basic" or "Digest" or "NTLM" or "Negotiate" ? scheme : null;
 
     /// <summary>
     /// The scheme a sent value starts with when a <c>407</c> to it is given up on: Basic, or

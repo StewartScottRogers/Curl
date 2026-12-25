@@ -3,6 +3,7 @@ using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Resolution;
 using Curl.Extension.Composition;
+using Curl.Extension.WireGuard.Tunnel;
 using Curl.Extension.WireGuard.UnitTests.Tunnel;
 
 namespace Curl.Extension.WireGuard.UnitTests;
@@ -15,7 +16,7 @@ public sealed class WireGuardExtensionTests
     public void Activate_WithoutTheOption_GivesNoHook()
     {
         Assert.IsNull(WireGuardExtension.Activate(ExtensionOptionValues.None));
-        Assert.IsNull(WireGuardExtension.Activate(ExtensionOptionValues.None, _ => throw new AssertFailedException("nothing to read"), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
+        Assert.IsNull(WireGuardExtension.Activate(ExtensionOptionValues.None, _ => throw new AssertFailedException("nothing to read"), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create())));
     }
 
     [TestMethod]
@@ -32,13 +33,13 @@ public sealed class WireGuardExtensionTests
     {
         Assert.IsNull(WireGuardExtension.ActivateResolver(ExtensionOptionValues.None));
         Assert.IsNull(WireGuardExtension.ActivateResolver(ExtensionOptionValues.None));
-        Assert.IsNull(WireGuardExtension.ActivateResolver(ExtensionOptionValues.None, _ => throw new AssertFailedException("nothing to read"), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
+        Assert.IsNull(WireGuardExtension.ActivateResolver(ExtensionOptionValues.None, _ => throw new AssertFailedException("nothing to read"), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create())));
     }
 
     [TestMethod]
     public void ActivateResolver_WithAConfiguration_GivesTheTunnelsResolverHook()
     {
-        IResolverHook? hook = WireGuardExtension.ActivateResolver(ValuesOf("wg0.conf"), _ => TunnelTestPeer.ConfigurationText(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        IResolverHook? hook = WireGuardExtension.ActivateResolver(ValuesOf("wg0.conf"), _ => TunnelTestPeer.ConfigurationText(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
         Assert.AreSame(WireGuardExtension.Option, Assert.IsInstanceOfType<WireGuardResolverHook>(hook).Option);
     }
@@ -73,8 +74,20 @@ public sealed class WireGuardExtensionTests
     }
 
     [TestMethod]
+    public void Activate_WithAPreProxy_IsTheCommandLineErrorForBothHooks()
+    {
+        ExtensionOptionValues values = new(new Dictionary<string, string> { ["wireguard"] = "wg0.conf" }, connectionOverrides: new ExtensionConnectionOverrides([], [], "socks5://192.0.2.7:1080"));
+
+        ArgumentException connection = Assert.ThrowsExactly<ArgumentException>(() => WireGuardExtension.Activate(values));
+        ArgumentException resolver = Assert.ThrowsExactly<ArgumentException>(() => WireGuardExtension.ActivateResolver(values));
+
+        Assert.StartsWith("--wireguard cannot be combined with --preproxy", connection.Message);
+        Assert.StartsWith("--wireguard cannot be combined with --preproxy", resolver.Message);
+    }
+
+    [TestMethod]
     public void Activate_NullValues_Throws() =>
-        Assert.ThrowsExactly<ArgumentNullException>(() => WireGuardExtension.Activate(null!, _ => string.Empty, new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => WireGuardExtension.Activate(null!, _ => string.Empty, new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create())));
 
     [TestMethod]
     public void CommandLineOptions_WithExtensionsOff_LeaveWireGuardOut_SoTheParserRefusesItAsUnknown() =>
@@ -121,7 +134,7 @@ public sealed class WireGuardExtensionTests
     }
 
     private static IConnectionHook? Activate(Func<string, string> readFile) =>
-        WireGuardExtension.Activate(ValuesOf("wg0.conf"), readFile, new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardExtension.Activate(ValuesOf("wg0.conf"), readFile, new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
     private static ExtensionOptionValues ValuesOf(string path) => new(new Dictionary<string, string> { ["wireguard"] = path });
 }

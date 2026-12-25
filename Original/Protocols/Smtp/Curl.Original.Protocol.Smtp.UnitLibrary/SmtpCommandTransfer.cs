@@ -31,8 +31,11 @@ namespace Curl.Original.Protocol.Smtp;
 /// it is cut at the limit and the commands end with exit 63, <c>Exceeded the maximum allowed
 /// file size (N) with N bytes</c>; no further recipient is tried and <c>QUIT</c> is still
 /// sent (BL-1386).</item>
+/// <item>A reply the output refuses, as when <c>-o</c> names a file that cannot be created, is
+/// exit 23 and ends the connection with no further command and no <c>QUIT</c>, as curl 8.24.0
+/// does (STD-547).</item>
 /// <item>The server closing before a reply is complete is exit 56, a reply line of 65536
-/// bytes exit 100, neither with <c>QUIT</c>; a reply line holding a NUL byte is exit 8 with <c>QUIT</c> once the connect phase is over (curl 8.23.0, STD-415).</item>
+/// bytes exit 100 with <c>QUIT</c>, as are the server response timeout (STD-587) and a reply line holding a NUL byte, exit 8 (STD-415).</item>
 /// <item>Every result carries the bytes written as <see cref="TransferResult.BytesTransferred" />
 /// and the last command reply's code as <see cref="TransferReport.ResponseCode" />;
 /// <c>QUIT</c>'s reply changes neither.</item>
@@ -66,19 +69,32 @@ internal sealed class SmtpCommandTransfer(
                 channel.Trace.DoingDone();
             }
 
-            await channel.QuitOrKeepAsync(result.ExitCode == CurlExitCode.Ok).ConfigureAwait(false);
+            // A reply the output refused ends the connection with no QUIT, as curl 8.24.0 does (STD-547).
+            if (result.ExitCode != CurlExitCode.WriteError)
+            {
+                await channel.QuitOrKeepAsync(result.ExitCode == CurlExitCode.Ok).ConfigureAwait(false);
+            }
         }
         catch (SmtpReplyMissingException missing)
         {
+            responseCode = channel.IsReplyUnfinished ? 0 : responseCode;
             result = TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
+        }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            responseCode = 0;
+            await channel.QuitAfterFailureAsync().ConfigureAwait(false);
+            result = TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message);
         }
         catch (SmtpNulByteInReplyException)
         {
-            await channel.QuitAfterNulByteAsync().ConfigureAwait(false);
+            await channel.QuitAfterFailureAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
         }
         catch (InvalidDataException)
         {
+            responseCode = 0;
+            await channel.QuitAfterFailureAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.TooLarge, SmtpSessionMessages.ReplyLineTooLarge);
         }
         catch (SmtpSendFailedException failure)
@@ -102,6 +118,10 @@ internal sealed class SmtpCommandTransfer(
         catch (SmtpMaxFileSizeExceededException exceeded)
         {
             return TransferResult.Failure(CurlExitCode.FilesizeExceeded, exceeded.Message);
+        }
+        catch (SmtpOutputWriteFailedException failure)
+        {
+            return TransferResult.Failure(CurlExitCode.WriteError, failure.Message);
         }
     }
 
@@ -232,8 +252,16 @@ internal sealed class SmtpCommandTransfer(
             bytes = bytes[..(int)(limit!.Value - written)];
         }
 
-        await context.Output.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
         context.Events.ReportDataReceived(bytes);
+        try
+        {
+            await context.Output.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            throw new SmtpOutputWriteFailedException(bytes.Length, exception);
+        }
+
         written += bytes.Length;
         context.Progress.ReportDownloaded(written, null);
         if (exceeds)

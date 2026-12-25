@@ -23,6 +23,11 @@ namespace Curl.Console;
 /// and not a <c>-J</c> one.
 /// </param>
 /// <param name="lastNumberedName">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default.</param>
+/// <param name="numbersPastDirectories">
+/// Whether <c>--no-clobber</c> takes a directory for a taken name, as Linux and macOS curl does, whose exclusive
+/// create of a directory fails with <c>EEXIST</c>; <see langword="false" />, the default, as on Windows, where it
+/// fails with <c>EACCES</c> and curl gives up (STD-535, BL-7008).
+/// </param>
 /// <param name="refusesEscapedByteNames">Whether a name holding an escaped byte is refused without a warning, as on Windows, where argument bytes are never escaped; <see langword="false" />, the default.</param>
 /// <param name="openUnderRawBytes">
 /// Opens a name holding an argument byte that is not valid UTF-8 under its raw bytes
@@ -58,7 +63,7 @@ namespace Curl.Console;
 /// curl's <c>fwrite</c> does (BL-1675).
 /// </para>
 /// </remarks>
-internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber, bool refusesEscapedByteNames = false) : Stream
+internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber, bool refusesEscapedByteNames = false, bool numbersPastDirectories = false) : Stream
 {
     /// <summary>
     /// The mode a newly created <c>-o</c> file receives on a POSIX system, before the umask:
@@ -94,7 +99,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
 
     /// <summary>
     /// How the next open treats existing content: the constructor's write mode, until
-    /// <see cref="TryOpenUnderNameAsync" /> switches it for a <c>-J</c> name.
+    /// <see cref="TakeRemoteName" /> switches it for a <c>-J</c> name.
     /// </summary>
     private FileWriteMode openMode = writeMode;
 
@@ -106,9 +111,23 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     private long? failedWriteLength;
 
     /// <summary>
-    /// Whether a <c>Location</c> header left the file with no name (see <see cref="RenameBeforeOpenToNothing" />), so the first write fails.
+    /// The <c>-i</c> or <c>-I</c> head lines of a <c>-J</c> transfer that arrived before the file was opened, or
+    /// <see langword="null" /> for none (<see cref="WriteHeadThroughAsync" />).
     /// </summary>
-    private bool locationNamedNothing;
+    private MemoryStream? heldHead;
+
+    /// <summary>Whether what is being written is a head for <see cref="heldHead" />, not the body.</summary>
+    private bool holdsHead;
+
+    /// <summary>
+    /// Gets a value indicating whether an attempt that succeeded without a body could not create its empty file.
+    /// </summary>
+    internal bool EmptyFileCreationFailed { get; private set; }
+
+    /// <summary>
+    /// Whether a flush after a write failed, so bytes a write accepted may never reach the file.
+    /// </summary>
+    private bool lostWrittenBytes;
 
     /// <summary>
     /// The file's length when it was opened, or the end of the bytes <see cref="KeepForRetry" />
@@ -121,6 +140,12 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// (<see cref="LeaveForRetry" />), which <see cref="AttemptBytesWritten" /> does not count.
     /// </summary>
     private long bytesLeftByEarlierAttempts;
+
+    /// <summary>
+    /// Gets a value indicating whether this attempt wrote bytes its handler declared unrepeatable
+    /// (<see cref="UnrepeatableOutput" />, ADR-1692), so <c>--retry</c> keeps them. <see cref="KeepForRetry" /> clears it.
+    /// </summary>
+    internal bool HoldsUnrepeatableBytes { get; private set; }
 
     /// <summary>
     /// Gets the file this stream writes: the path it was created with, until
@@ -214,9 +239,28 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     }
 
     /// <inheritdoc />
-    /// <remarks>A file a failed flush has already closed is left alone; <see cref="CompleteAsync" /> reports it.</remarks>
-    public override Task FlushAsync(CancellationToken cancellationToken) =>
-        file is { CanWrite: true } open ? open.FlushAsync(cancellationToken) : Task.CompletedTask;
+    /// <remarks>
+    /// A file a failed flush has already closed is left alone; <see cref="CompleteAsync" /> reports it.
+    /// A flush that asks for confirmed delivery (<see cref="OutputDeliveryConfirmation" />, ADR-1688) instead
+    /// throws for such a file, and for one a flush after an earlier write failed on. A flush that declares the bytes
+    /// unrepeatable (<see cref="UnrepeatableOutput" />, ADR-1692) is recorded in <see cref="HoldsUnrepeatableBytes" />.
+    /// </remarks>
+    /// <exception cref="IOException">The flush failed, or confirmed delivery was asked for and bytes were lost.</exception>
+    public override Task FlushAsync(CancellationToken cancellationToken)
+    {
+        HoldsUnrepeatableBytes |= UnrepeatableOutput.IsDeclared;
+        if (file is not { } open)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (OutputDeliveryConfirmation.IsRequested && (lostWrittenBytes || !open.CanWrite))
+        {
+            return Task.FromException(new IOException($"Could not write the output file {Path}."));
+        }
+
+        return open.CanWrite ? open.FlushAsync(cancellationToken) : Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
@@ -244,7 +288,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// (BL-1289) and wait on no thread-pool hop (BL-1675).
     /// </remarks>
     public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
-        file is { } open ? WriteToOpenFile(open, buffer, cancellationToken) : OpenAndWriteAsync(buffer, cancellationToken);
+        file is { } open ? WriteToOpenFile(open, buffer, cancellationToken) : WriteBeforeOpenAsync(buffer, cancellationToken);
 
     /// <summary>
     /// Writes <paramref name="buffer" /> to the open file synchronously, as curl's <c>fwrite</c>
@@ -262,7 +306,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <param name="buffer">The bytes to write.</param>
     /// <param name="cancellationToken">Cancels the write before it starts.</param>
     /// <returns>A task that has already completed.</returns>
-    private static ValueTask WriteToOpenFile(Stream open, ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    private ValueTask WriteToOpenFile(Stream open, ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
@@ -306,7 +350,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <see cref="CompleteAsync" />'s flush to report, as curl reports it at <c>fclose</c> (CGR-026).
     /// </summary>
     /// <param name="open">The open file.</param>
-    private static void FlushIgnoringFailure(Stream open)
+    private void FlushIgnoringFailure(Stream open)
     {
         try
         {
@@ -314,7 +358,43 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         }
         catch (IOException)
         {
+            lostWrittenBytes = true;
         }
+    }
+
+    /// <summary>
+    /// Writes the lines of a <c>-J</c> transfer's head to <paramref name="target" />, which may pass them on to this
+    /// file. When they reach it before it is open they are held, and go into it once the body, or the end of a transfer
+    /// without one, opens it: a later <c>Location</c> may still name the file, and curl 8.24.0 leaves none behind when
+    /// the transfer fails before its body (measured, BL-7153).
+    /// </summary>
+    /// <param name="target">Where the header lines go.</param>
+    /// <param name="head">The lines.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>A task that completes when the lines are written or held.</returns>
+    internal async ValueTask WriteHeadThroughAsync(Stream target, ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
+    {
+        holdsHead = !NamedByContentDisposition;
+        try
+        {
+            await target.WriteAsync(head, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            holdsHead = false;
+        }
+    }
+
+    private ValueTask WriteBeforeOpenAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        if (!holdsHead)
+        {
+            return OpenAndWriteAsync(buffer, cancellationToken);
+        }
+
+        heldHead ??= new MemoryStream();
+        heldHead.Write(buffer.Span);
+        return ValueTask.CompletedTask;
     }
 
     /// <summary>
@@ -326,7 +406,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <exception cref="IOException">The file could not be created.</exception>
     private async ValueTask OpenAndWriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
-        Stream? target = locationNamedNothing ? null : await TryOpenAsync(cancellationToken).ConfigureAwait(false);
+        Stream? target = await TryOpenWithHeldHeadAsync(cancellationToken).ConfigureAwait(false);
 
         if (target is null)
         {
@@ -363,12 +443,37 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
                 : result;
         }
 
-        bool createsEmptyFile = CreatesEmptyFileAfter(result);
-        CreatedEmptyAfterTransfer = createsEmptyFile;
+        return await CreateEmptyFileAfterAsync(result).ConfigureAwait(false);
+    }
 
-        return createsEmptyFile && await TryOpenAsync(CancellationToken.None).ConfigureAwait(false) is null
-            ? WithCloseFailure(result with { ExitCode = CurlExitCode.WriteError })
+    /// <summary>
+    /// Ends one attempt of a transfer before <c>--retry</c> judges it: a successful one that wrote nothing creates the
+    /// file now, holding only a held head, so that a file it cannot create ends the transfer with exit 23 and no retry,
+    /// and a retried attempt's <c>Location</c> finds the file open, as with curl 8.24.0 (measured, BL-7153). The head of
+    /// an attempt that failed before its body is dropped.
+    /// </summary>
+    /// <param name="result">The attempt's result.</param>
+    /// <returns>The result, or exit 23 with no message when the empty file could not be created.</returns>
+    internal async ValueTask<TransferResult> EndAttemptAsync(TransferResult result)
+    {
+        TransferResult ended = file is null && failedWriteLength is null
+            ? await CreateEmptyFileAfterAsync(result).ConfigureAwait(false)
             : result;
+        heldHead = null;
+
+        return ended;
+    }
+
+    private async ValueTask<TransferResult> CreateEmptyFileAfterAsync(TransferResult result)
+    {
+        CreatedEmptyAfterTransfer = CreatesEmptyFileAfter(result);
+        if (!CreatedEmptyAfterTransfer || await TryOpenWithHeldHeadAsync(CancellationToken.None).ConfigureAwait(false) is not null)
+        {
+            return result;
+        }
+
+        EmptyFileCreationFailed = true;
+        return WithCloseFailure(result with { ExitCode = CurlExitCode.WriteError });
     }
 
     /// <summary>
@@ -437,6 +542,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         TransferResult result = failedWriteLength is { } length ? WriteFailure(length) with { Report = attempt.Report } : attempt;
         OpenFailureWarning = null;
         failedWriteLength = null;
+        CreatedEmptyAfterTransfer = false;
 
         return (result, warning);
     }
@@ -497,10 +603,8 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// </remarks>
     internal async ValueTask<bool> TryOpenUnderNameAsync(string newPath, int headerLineLength, CancellationToken cancellationToken)
     {
-        Path = newPath;
-        locationNamedNothing = false;
+        TakeRemoteName(newPath);
         NamedByContentDisposition = true;
-        openMode = clobber == true ? FileWriteMode.Truncate : FileWriteMode.CreateNew;
         if (newPath.Length == 0)
         {
             FailOpen(OutputFileOpenWarning.For(newPath, FileAccessStatus.NotFound), headerLineLength);
@@ -526,32 +630,15 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     }
 
     /// <summary>
-    /// Names the file <paramref name="newPath" /> when it is not open yet, as curl 8.21.0 names a
-    /// <c>-J -L</c> file after the last <c>Location</c> it follows; an open file keeps its name.
+    /// Names the file, which is not open yet, as the server's <c>Content-Disposition</c> or <c>Location</c> asks under
+    /// <c>-J</c>. A file already there is kept and the open fails, unless <c>--clobber</c> was given (curl 8.24.0,
+    /// STD-605).
     /// </summary>
-    /// <param name="newPath">The file to open on the first write.</param>
-    internal void RenameBeforeOpen(string newPath)
+    /// <param name="newPath">The file to open.</param>
+    internal void TakeRemoteName(string newPath)
     {
-        if (file is null)
-        {
-            Path = newPath;
-            locationNamedNothing = false;
-        }
-    }
-
-    /// <summary>
-    /// Leaves the not yet opened file with no name, as curl 8.23.0 does when a <c>-J</c> transfer's
-    /// <c>Location</c> ends in <c>/</c> or holds only a query (STD-307): the first write fails with
-    /// <c>client returned ERROR on write of N bytes</c>, N being its size, and no file is created.
-    /// A later name replaces this.
-    /// </summary>
-    internal void RenameBeforeOpenToNothing()
-    {
-        if (file is null)
-        {
-            Path = string.Empty;
-            locationNamedNothing = true;
-        }
+        Path = newPath;
+        openMode = clobber == true ? FileWriteMode.Truncate : FileWriteMode.CreateNew;
     }
 
     /// <summary>
@@ -624,6 +711,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     {
         lengthAtAttemptStart += BytesPastAttemptStart;
         bytesLeftByEarlierAttempts = 0;
+        HoldsUnrepeatableBytes = false;
     }
 
     /// <summary>
@@ -709,7 +797,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         string requestedPath = Path;
         FileWriteMode mode = clobber == false && openMode == FileWriteMode.Truncate ? FileWriteMode.CreateNew : openMode;
         FileOpenResult opened = await OpenAsync(mode, cancellationToken).ConfigureAwait(false);
-        if (clobber == false && opened.Status == FileAccessStatus.AlreadyExists)
+        if (clobber == false && IsTakenName(opened.Status))
         {
             opened = await OpenFirstFreeNumberedNameAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -724,6 +812,25 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         return file;
     }
 
+    private async ValueTask<Stream?> TryOpenWithHeldHeadAsync(CancellationToken cancellationToken)
+    {
+        Stream? opened = await TryOpenAsync(cancellationToken).ConfigureAwait(false);
+        if (opened is not null && heldHead is { } head)
+        {
+            heldHead = null;
+            await opened.WriteAsync(head.ToArray(), cancellationToken).ConfigureAwait(false);
+            FlushIgnoringFailure(opened);
+        }
+
+        return opened;
+    }
+
+    /// <summary>Tells whether an exclusive create failed because the name is taken, so <c>--no-clobber</c> numbers on.</summary>
+    /// <param name="status">The open's status.</param>
+    /// <returns><see langword="true" /> for an existing file, and for a directory under <c>numbersPastDirectories</c>.</returns>
+    private bool IsTakenName(FileAccessStatus status) =>
+        status == FileAccessStatus.AlreadyExists || (numbersPastDirectories && status == FileAccessStatus.IsDirectory);
+
     /// <summary>
     /// Opens <see cref="Path" /> with <paramref name="mode" /> and <see cref="CreateMode" />, under
     /// its raw bytes when it holds an argument byte that is not valid UTF-8 (<see cref="RawByteFileName" />).
@@ -737,8 +844,9 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <summary>
     /// Creates <c>&lt;path&gt;.1</c>, then <c>.2</c>, and so on while each is already taken, up to
     /// <c>.99</c>, as curl 8.21.0's <c>--no-clobber</c> does: it stops before <c>.100</c>, whatever
-    /// its manual says (measured 2026-09-28, BL-492 Notes). <see cref="Path" /> is left on the last
-    /// name tried, which is what <c>%{filename_effective}</c> prints even when none was free.
+    /// its manual says (measured 2026-09-28, BL-492 Notes). <see cref="Path" /> is taken on only
+    /// when a numbered name opens; when none was free it stays the name asked for, which is what
+    /// <c>%{filename_effective}</c> prints, as curl 8.24.0 does (BL-6775).
     /// </summary>
     /// <param name="cancellationToken">Cancels the opens.</param>
     /// <returns>The last open's answer.</returns>
@@ -753,7 +861,12 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             Path = NoClobberFileName.Numbered(takenPath, number);
             opened = await OpenAsync(FileWriteMode.CreateNew, cancellationToken).ConfigureAwait(false);
         }
-        while (opened.Status == FileAccessStatus.AlreadyExists && number < lastNumberedName);
+        while (IsTakenName(opened.Status) && number < lastNumberedName);
+
+        if (!opened.IsOpen)
+        {
+            Path = takenPath;
+        }
 
         return opened;
     }

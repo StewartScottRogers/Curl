@@ -20,6 +20,12 @@ namespace Curl.Tls;
 /// </summary>
 public sealed class Tls13ClientHandshake : IDisposable
 {
+    /// <summary>
+    /// The most tickets <see cref="ReceivedTickets" /> and <see cref="ReceivedSessions" /> hold; a newer one takes the
+    /// oldest one's place, so a server that sends them without end does not fill memory (BL-7302).
+    /// </summary>
+    public const int MaximumTicketsKept = 16;
+
     private static readonly TlsExtensionType[] RetryRequestExtensions =
         [TlsExtensionType.KeyShare, TlsExtensionType.SupportedVersions, TlsExtensionType.Cookie];
 
@@ -34,8 +40,12 @@ public sealed class Tls13ClientHandshake : IDisposable
     private static readonly TlsExtensionType[] ForbiddenInEncryptedExtensions =
     [
         TlsExtensionType.StatusRequest,
+        TlsExtensionType.EcPointFormats,
         TlsExtensionType.SignatureAlgorithms,
         TlsExtensionType.Padding,
+        TlsExtensionType.EncryptThenMac,
+        TlsExtensionType.ExtendedMasterSecret,
+        TlsExtensionType.CompressCertificate,
         TlsExtensionType.PreSharedKey,
         TlsExtensionType.SupportedVersions,
         TlsExtensionType.Cookie,
@@ -74,6 +84,12 @@ public sealed class Tls13ClientHandshake : IDisposable
     private IReadOnlyList<byte[]> requestedAuthorities = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
+    private byte[]? undecodableOcspResponse;
+    private bool extensionMisplaced;
+    private bool clientCertificateChainRefused;
+    private bool clientKeyRequiresLongerSalt;
+    private bool messageRefusedByHeader;
+    private bool certificateLengthMismatched;
 
     /// <summary>Creates a handshake that has not started.</summary>
     /// <param name="settings">What to offer and present.</param>
@@ -99,6 +115,9 @@ public sealed class Tls13ClientHandshake : IDisposable
 
     /// <summary>Gets a value indicating whether the handshake has completed.</summary>
     public bool IsComplete => state == State.Connected;
+
+    /// <summary>Gets a value indicating whether the server has sent part of a handshake message whose rest has not arrived.</summary>
+    public bool HoldsPartialMessage => received.Count > 0;
 
     /// <summary>Gets why the handshake failed, or <see langword="null" /> while it has not.</summary>
     public TlsHandshakeFailure? Failure { get; private set; }
@@ -147,17 +166,26 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// <summary>Gets <c>resumption_master_secret</c>, once the client's Finished has been sent.</summary>
     public byte[]? ResumptionMasterSecret { get; private set; }
 
-    /// <summary>Gets the NewSessionTicket messages received after the handshake, in order.</summary>
+    /// <summary>Gets the newest NewSessionTicket messages received after the handshake, at most <see cref="MaximumTicketsKept" />, in order.</summary>
     public IReadOnlyList<NewSessionTicket> ReceivedTickets => tickets;
 
+    /// <summary>Gets how many NewSessionTicket messages were received, those no longer kept included.</summary>
+    public long ReceivedTicketCount { get; private set; }
+
     /// <summary>
-    /// Gets a session record for each NewSessionTicket received, in order: the ticket, its
+    /// Gets a session record for each ticket in <see cref="ReceivedTickets" />, in order: the ticket, its
     /// resumption PSK (RFC 8446 section 4.6.1), its lifetime, age add and early data limit,
     /// the suite, group, host name, ALPN protocol and server certificate, and when it arrived
     /// by <see cref="Tls13ClientSettings.TimeProvider" />. Any of them resumes through
     /// <see cref="Tls13ClientSettings.ResumptionSession" />.
     /// </summary>
     public IReadOnlyList<TlsSessionRecord> ReceivedSessions => sessions;
+
+    /// <summary>
+    /// Gets or sets what is handed the session record of each NewSessionTicket from now on, as it is received and once it is in
+    /// <see cref="ReceivedSessions" />. It runs on the thread that reads the connection.
+    /// </summary>
+    public Action<TlsSessionRecord>? SessionReceived { get; set; }
 
     /// <summary>Gets a value indicating whether the server accepted the offered ticket, once its ServerHello has arrived: no Certificate or CertificateVerify follows.</summary>
     public bool IsResumed { get; private set; }
@@ -239,8 +267,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         byte[] clientRandom = new byte[ClientHello.RandomLength];
         random.Fill(clientRandom);
-        byte[] legacySessionId = new byte[settings.SendLegacySessionId ? 32 : 0];
-        random.Fill(legacySessionId);
+        byte[] legacySessionId = LegacySessionIdToOffer();
         helloBuilder = new Tls13ClientHelloBuilder(settings, clientRandom, legacySessionId);
         shares = [.. settings.KeyShareGroups.Select(random.CreateKeyShare)];
         PrepareEncryptedClientHello(clientRandom, legacySessionId);
@@ -257,6 +284,21 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         state = State.WaitServerHello;
         return output.Build(false, null);
+    }
+
+    // The ID of a TLS 1.2 session offered beside TLS 1.3 without a ticket; else a random one, whose echo by a TLS 1.2
+    // server tells that it accepted the session's ticket (RFC 5077 section 3.4).
+    private byte[] LegacySessionIdToOffer()
+    {
+        Tls12Session? session = settings.LowerVersions?.SessionToResume;
+        if (session is { IsResumedById: true })
+        {
+            return session.SessionId;
+        }
+
+        byte[] randomId = new byte[settings.SendLegacySessionId || session is not null ? 32 : 0];
+        random.Fill(randomId);
+        return randomId;
     }
 
     /// <summary>
@@ -341,9 +383,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
     private void ReceiveMessage(TlsEncryptionLevel level, HandshakeMessage message, byte[] encoded, Tls13HandshakeOutputBuilder output)
     {
-        TlsAlertDescription? alert = message.Type == ExpectedType(message.Type)
-            ? Dispatch(message.Type, message.Body, encoded, output)
-            : TlsAlertDescription.UnexpectedMessage;
+        TlsAlertDescription? alert = Dispatch(message.Type, message.Body, encoded, output);
 
         // RFC 8446 section 5.1: a handshake message may not span a change of keys.
         bool bytesSpanKeyChange = received.Count > 0 && ExpectedLevel != level;
@@ -360,17 +400,25 @@ public sealed class Tls13ClientHandshake : IDisposable
 
     private bool TryReadMessage(out HandshakeMessage? message, out byte[] encoded)
     {
-        HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(received));
+        HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(received), RefusalOf);
         message = read.Message;
         encoded = [.. received.Take(read.BytesConsumed)];
         received.RemoveRange(0, read.BytesConsumed);
         if (read.Alert is { } alert)
         {
+            messageRefusedByHeader = true;
             Fail(alert);
         }
 
         return message is not null;
     }
+
+    /// <summary>Judges a message by its header, as OpenSSL does before it reads the body: whether its type may come now, then its length.</summary>
+    /// <param name="type">The type the header names.</param>
+    /// <param name="length">The body length the header names.</param>
+    /// <returns><see langword="null" /> to read the message, or the alert to refuse it with.</returns>
+    internal TlsAlertDescription? RefusalOf(HandshakeType type, int length) =>
+        type == ExpectedType(type) ? HandshakeMessageLimits.RefusalOf(type, length) : TlsAlertDescription.UnexpectedMessage;
 
     private HandshakeType ExpectedType(HandshakeType arrived) => state switch
     {
@@ -502,7 +550,7 @@ public sealed class Tls13ClientHandshake : IDisposable
         }
 
         group = decoded.Value;
-        bool offeredWithoutShare = settings.SupportedGroups.Contains(decoded.Value) && TlsNamedGroup.CanShare(decoded.Value) && shares.TrueForAll(share => share.Group != decoded.Value);
+        bool offeredWithoutShare = settings.SupportedGroups.Contains(decoded.Value) && settings.CanShare(decoded.Value) && shares.TrueForAll(share => share.Group != decoded.Value);
         return offeredWithoutShare ? null : TlsAlertDescription.IllegalParameter;
     }
 
@@ -647,7 +695,7 @@ public sealed class Tls13ClientHandshake : IDisposable
             return decoded.Alert;
         }
 
-        IReadOnlyList<TlsExtension> extensions = decoded.Value.Extensions;
+        IReadOnlyList<TlsExtension> extensions = [.. decoded.Value.Extensions.Where(extension => !IsPassedOver(extension.Type))];
         TlsAlertDescription? alert = ReadEncryptedExtensions(extensions);
         if (alert is not null)
         {
@@ -720,13 +768,23 @@ public sealed class Tls13ClientHandshake : IDisposable
     {
         if (ForbiddenInEncryptedExtensions.Contains(type))
         {
-            return TlsAlertDescription.IllegalParameter;
+            return RefuseMisplacedExtension();
         }
 
         return type == TlsExtensionType.SupportedGroups || WasOffered(type) ? null : TlsAlertDescription.UnsupportedExtension;
     }
 
     private bool WasOffered(TlsExtensionType type) => transcriptHello!.Extensions.Any(extension => extension.Type == type);
+
+    private bool IsPassedOver(TlsExtensionType type) =>
+        settings.RecognisedExtensions is { } recognised && !recognised.Contains(type) && !WasOffered(type);
+
+    // RFC 8446 section 4.2: an extension the client knows, in a message it is not specified for.
+    private TlsAlertDescription RefuseMisplacedExtension()
+    {
+        extensionMisplaced = true;
+        return TlsAlertDescription.IllegalParameter;
+    }
 
     private TlsAlertDescription? ReadApplicationProtocol(byte[]? data)
     {
@@ -768,8 +826,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         if (afterHandshake)
         {
-            AnswerPostHandshakeRequest(decoded.Value.CertificateRequestContext, requestedSchemes!, encoded, output);
-            return null;
+            return AnswerPostHandshakeRequest(decoded.Value.CertificateRequestContext, requestedSchemes!, encoded, output);
         }
 
         Transcript.Append(encoded);
@@ -825,13 +882,18 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// force, over the handshake's transcript plus this request and answer (section 4.4).
     /// The handshake's own transcript is left as it was for the next request.
     /// </summary>
-    private void AnswerPostHandshakeRequest(byte[] context, IReadOnlyList<ushort> schemes, byte[] encoded, Tls13HandshakeOutputBuilder output)
+    private TlsAlertDescription? AnswerPostHandshakeRequest(byte[] context, IReadOnlyList<ushort> schemes, byte[] encoded, Tls13HandshakeOutputBuilder output)
     {
         using TranscriptHash requestTranscript = Transcript.Clone();
         requestTranscript.Append(encoded);
-        SendClientCertificate(context, schemes, requestTranscript, TlsEncryptionLevel.Application, output);
+        if (!TrySendClientCertificate(context, schemes, requestTranscript, TlsEncryptionLevel.Application, output))
+        {
+            return TlsAlertDescription.InternalError;
+        }
+
         Finished finished = new(Schedule.ComputeFinishedVerifyData(clientApplicationTrafficSecret, requestTranscript.GetCurrentHash()));
         SendHandshakeMessage(finished.Encode(), requestTranscript, TlsEncryptionLevel.Application, output);
+        return null;
     }
 
     /// <summary>
@@ -845,6 +907,13 @@ public sealed class Tls13ClientHandshake : IDisposable
         if (!decoded.Succeeded)
         {
             return decoded.Alert;
+        }
+
+        // OpenSSL holds the Certificate inside to the limit of one sent uncompressed, before it decompresses (ADR-1898).
+        if (decoded.Value.UncompressedLength > HandshakeMessageLimits.LongestCertificateBody)
+        {
+            messageRefusedByHeader = true;
+            return TlsAlertDescription.IllegalParameter;
         }
 
         byte[]? certificateBody = decoded.Value.Decompress(settings.CertificateCompressionAlgorithms);
@@ -934,6 +1003,12 @@ public sealed class Tls13ClientHandshake : IDisposable
             return TlsAlertDescription.DecodeError;
         }
 
+        if (message.CertificateList.Any(entry => CertificateDer.HasBytesAfterIt(entry.CertificateData)))
+        {
+            certificateLengthMismatched = true;
+            return TlsAlertDescription.DecodeError;
+        }
+
         serverKey = TlsCertificatePublicKey.Read(message.CertificateList[0].CertificateData);
         return serverKey is null ? TlsAlertDescription.BadCertificate : null;
     }
@@ -941,20 +1016,52 @@ public sealed class Tls13ClientHandshake : IDisposable
     private TlsAlertDescription? ReadCertificateEntryExtensions(IReadOnlyList<CertificateEntry> entries, out byte[]? ocspResponse)
     {
         ocspResponse = null;
-        if (!entries.All(entry => entry.Extensions.All(extension => WasOffered(extension.Type))))
+        TlsAlertDescription? refusal = entries.SelectMany(entry => entry.Extensions)
+            .Select(extension => CheckCertificateEntryExtension(extension)).FirstOrDefault(found => found is not null);
+        if (refusal is not null)
         {
-            return TlsAlertDescription.UnsupportedExtension;
+            return refusal;
         }
 
-        byte[]? data = FindExtension(entries[0].Extensions, TlsExtensionType.StatusRequest);
-        if (data is null)
+        byte[]? data = WasOffered(TlsExtensionType.StatusRequest) ? FindExtension(entries[0].Extensions, TlsExtensionType.StatusRequest) : null;
+        return data is null ? null : ReadStapledResponse(data, out ocspResponse);
+    }
+
+    // Of what this client offers, only status_request is specified for a Certificate (RFC 8446 section 4.2).
+    private TlsAlertDescription? CheckCertificateEntryExtension(TlsExtension extension)
+    {
+        if (extension.Type == TlsExtensionType.StatusRequest)
         {
-            return null;
+            return CheckStatusRequest(extension.Data);
         }
 
+        return IsPassedOver(extension.Type) ? null : RefuseCertificateEntryExtension(extension.Type);
+    }
+
+    private TlsAlertDescription? CheckStatusRequest(byte[] data)
+    {
+        if (settings.IgnoresUnrequestedOcspResponse)
+        {
+            return StatusRequestExtension.DecodeOcspResponse(data).Alert;
+        }
+
+        return WasOffered(TlsExtensionType.StatusRequest) ? null : TlsAlertDescription.UnsupportedExtension;
+    }
+
+    private TlsAlertDescription RefuseCertificateEntryExtension(TlsExtensionType type) =>
+        settings.RecognisedExtensions is not null || WasOffered(type) ? RefuseMisplacedExtension() : TlsAlertDescription.UnsupportedExtension;
+
+    private TlsAlertDescription? ReadStapledResponse(byte[] data, out byte[]? ocspResponse)
+    {
         TlsDecodeResult<byte[]> decoded = StatusRequestExtension.DecodeOcspResponse(data);
         ocspResponse = decoded.Succeeded ? decoded.Value : null;
-        return decoded.Alert;
+        if (ocspResponse is null || !settings.RefusesUndecodableOcspResponse || OcspBasicResponse.IsOcspResponse(ocspResponse))
+        {
+            return decoded.Alert;
+        }
+
+        undecodableOcspResponse = ocspResponse;
+        return TlsAlertDescription.BadCertificateStatusResponse;
     }
 
     private TlsAlertDescription? ReceiveCertificateVerify(byte[] body, byte[] encoded)
@@ -1007,12 +1114,11 @@ public sealed class Tls13ClientHandshake : IDisposable
         LogSecret("CLIENT_TRAFFIC_SECRET_0", clientApplicationTrafficSecret);
         LogSecret("SERVER_TRAFFIC_SECRET_0", serverApplicationTrafficSecret);
         LogSecret("EXPORTER_SECRET", ExporterMasterSecret);
-        SendClientFinishedFlight(output);
-        return null;
+        return SendClientFinishedFlight(output);
     }
 
-    /// <summary>Sends the client's last flight: EndOfEarlyData when accepted early data ends, the requested certificate, and Finished; then the connection is up.</summary>
-    private void SendClientFinishedFlight(Tls13HandshakeOutputBuilder output)
+    /// <summary>Sends the client's last flight: EndOfEarlyData when accepted early data ends, the requested certificate, and Finished; then the connection is up. Returns the alert that ends the handshake instead when the requested certificate cannot be sent or signed.</summary>
+    private TlsAlertDescription? SendClientFinishedFlight(Tls13HandshakeOutputBuilder output)
     {
         if (EarlyDataAccepted && settings.SendEndOfEarlyData)
         {
@@ -1020,9 +1126,9 @@ public sealed class Tls13ClientHandshake : IDisposable
             SendHandshakeMessage(new HandshakeMessage(HandshakeType.EndOfEarlyData, []).Encode(), Transcript, TlsEncryptionLevel.EarlyData, output);
         }
 
-        if (requestedSchemes is not null)
+        if (requestedSchemes is not null && !TrySendClientCertificate([], requestedSchemes, Transcript, TlsEncryptionLevel.Handshake, output))
         {
-            SendClientCertificate([], requestedSchemes, Transcript, TlsEncryptionLevel.Handshake, output);
+            return TlsAlertDescription.InternalError;
         }
 
         Finished finished = new(Schedule.ComputeFinishedVerifyData(clientHandshakeTrafficSecret, Transcript.GetCurrentHash()));
@@ -1030,9 +1136,14 @@ public sealed class Tls13ClientHandshake : IDisposable
         output.Install(TlsEncryptionLevel.Application, TlsTrafficDirection.Write, clientApplicationTrafficSecret);
         ResumptionMasterSecret = Schedule.DeriveResumptionMasterSecret(masterSecret, Transcript.GetCurrentHash());
         state = State.Connected;
+        return null;
     }
 
-    private void SendClientCertificate(
+    /// <summary>
+    /// Sends the certificate that fits the request, or an empty one; false when that certificate's chain is refused, with nothing sent,
+    /// or its key asks for a longer salt than TLS's, with its Certificate sent.
+    /// </summary>
+    private bool TrySendClientCertificate(
         byte[] context,
         IReadOnlyList<ushort> schemes,
         TranscriptHash to,
@@ -1047,14 +1158,33 @@ public sealed class Tls13ClientHandshake : IDisposable
         {
             // RFC 8446 section 4.4.2: no suitable certificate is an empty Certificate and no CertificateVerify.
             SendHandshakeMessage(new CertificateMessage(context, []).Encode(), to, level, output);
-            return;
+            return true;
         }
 
-        CertificateEntry[] entries = [.. certificate!.CertificateChain.Select(der => new CertificateEntry(der, []))];
+        if (certificate!.IsChainRefused)
+        {
+            clientCertificateChainRefused = true;
+            return false;
+        }
+
+        CertificateEntry[] entries = [.. certificate.CertificateChain.Select(der => new CertificateEntry(der, []))];
         SendHandshakeMessage(new CertificateMessage(context, entries).Encode(), to, level, output);
-        byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(false, to.GetCurrentHash());
-        SendHandshakeMessage(new CertificateVerify(scheme, certificate.SigningKey.Sign(scheme, content)).Encode(), to, level, output);
         ClientCertificateSent = true;
+        return TrySendCertificateVerify(certificate.SigningKey, scheme, to, level, output);
+    }
+
+    /// <summary>Signs the transcript with the client's key; false, with nothing sent, when the key asks for a longer salt than TLS's.</summary>
+    private bool TrySendCertificateVerify(TlsSigningKey key, ushort scheme, TranscriptHash to, TlsEncryptionLevel level, Tls13HandshakeOutputBuilder output)
+    {
+        if (key.RequiresLongerSaltThan(TlsSignatureScheme.FindRule(scheme)!))
+        {
+            clientKeyRequiresLongerSalt = true;
+            return false;
+        }
+
+        byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(false, to.GetCurrentHash());
+        SendHandshakeMessage(new CertificateVerify(scheme, key.Sign(scheme, content)).Encode(), to, level, output);
+        return true;
     }
 
     private TlsAlertDescription? ReceiveNewSessionTicket(byte[] body)
@@ -1072,9 +1202,22 @@ public sealed class Tls13ClientHandshake : IDisposable
             return maxEarlyDataSize.Alert;
         }
 
-        tickets.Add(decoded.Value);
-        sessions.Add(RecordSession(decoded.Value, maxEarlyDataSize.Value));
+        KeepTicket(decoded.Value, RecordSession(decoded.Value, maxEarlyDataSize.Value));
         return null;
+    }
+
+    private void KeepTicket(NewSessionTicket ticket, TlsSessionRecord session)
+    {
+        if (tickets.Count == MaximumTicketsKept)
+        {
+            tickets.RemoveAt(0);
+            sessions.RemoveAt(0);
+        }
+
+        tickets.Add(ticket);
+        sessions.Add(session);
+        ReceivedTicketCount++;
+        SessionReceived?.Invoke(session);
     }
 
     /// <summary>The session a NewSessionTicket stands for: its PSK is HKDF-Expand-Label(resumption_master_secret, "resumption", ticket_nonce) (RFC 8446 section 4.6.1).</summary>
@@ -1222,6 +1365,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse, ExtensionMisplaced = extensionMisplaced, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched };
     }
 }

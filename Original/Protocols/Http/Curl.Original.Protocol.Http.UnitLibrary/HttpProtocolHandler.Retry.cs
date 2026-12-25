@@ -31,10 +31,10 @@ public sealed partial class HttpProtocolHandler
             return restarted.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
-        if (await RetryProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorization)
+        if (await RetryWithProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorized)
         {
             string? rewindFailure = RewindForResend(plan, upload);
-            return plan.WithProxyAuthorization(proxyAuthorization, KeptAuthorizationForProxyRetry(plan)).DowngradedAfter(head).FailingUploadRewind(rewindFailure);
+            return proxyAuthorized.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryWithAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } authorized)
@@ -119,13 +119,19 @@ public sealed partial class HttpProtocolHandler
     /// <c>Expect</c>, as curl 8.21.0 does (measured, BL-260 and BL-319 Notes): a 417 that
     /// arrived before the whole body was sent - while it waited for <c>100 Continue</c>, or
     /// while it was being sent once the wait ran out - on a connection the 417 leaves open, and
-    /// not under <c>-f</c>, which fails on the 417 itself.
+    /// not under <c>-f</c>, which fails on the 417 itself. Over HTTP/2 and HTTP/3 the 417 ends
+    /// only its stream, so it needs no <c>Content-Length</c> to leave the connection open, as
+    /// curl 8.24.0 does (measured, BL-7012).
     /// </summary>
     private static bool RetriesWithoutExpect(HttpRequestPlan plan, HttpResponseHead head, bool bodyStopped) =>
         bodyStopped
             && head.StatusLine.StatusCode == 417
             && plan.Options.Fail != HttpFailMode.Fail
-            && HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding, IsThroughHttpProxy(plan.Options));
+            && LeavesConnectionOpen(plan, head);
+
+    private static bool LeavesConnectionOpen(HttpRequestPlan plan, HttpResponseHead head) =>
+        head.StatusLine.Version.Major >= 2
+            || HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding, IsThroughHttpProxy(plan.Options));
 
     /// <summary>
     /// Decides whether the transfer goes through an HTTP proxy, where curl 8.21.0 reads

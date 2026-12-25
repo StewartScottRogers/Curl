@@ -51,6 +51,17 @@ public sealed class MasqueDatagramConnectorTests
     }
 
     [TestMethod]
+    public async Task OpenAsync_ProxyConnectFailureQuotingControlCharacters_EscapesThem()
+    {
+        var connector = new RecordingConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "closed (\u001b\nred)"));
+
+        var result = await new MasqueDatagramConnector(connector, MasqueProxyBytes.UdpTemplate, MasqueTunnelKind.ConnectUdp)
+            .OpenAsync("192.0.2.1", 69, CancellationToken.None);
+
+        Assert.AreEqual("closed (\\x1B\\x0Ared)", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task OpenAsync_RefusedUpgrade_FailsWithExitSevenAndTheStatus()
     {
         var connection = new ScriptedProxyConnection();

@@ -454,6 +454,97 @@ public sealed class SftpDirectoryListingTests
         Assert.AreEqual("Error in the SSH layer", failure.Message);
     }
 
+    [TestMethod]
+    [DataRow(2u, DisplayName = "no such file")]
+    [DataRow(10u, DisplayName = "no such path")]
+    public async Task ListAsync_CreateDirectoriesAndOpenDirectoryFindsNoDirectory_MakesEveryDirectoryThenOpensAgainAsCurl824Does(uint openStatus)
+    {
+        SftpServerScript script = SftpServerScript.Started()
+            .HomeDirectory()
+            .Status(1, openStatus)
+            .Status(2, SftpStatusCode.Ok)
+            .Status(3, 11)
+            .Handle(4)
+            .Names(5, FileEntry)
+            .Status(6, SftpStatusCode.EndOfFile)
+            .Status(7, SftpStatusCode.Ok);
+        ScriptedConnection connection = new(script.Bytes);
+        RequestCountingTransferEvents events = new(connection);
+        MemoryStream output = new();
+        Diagnostics.ArrangeTransfer("/d1/d2/", script.Bytes);
+
+        TransferResult result = await new SftpDirectoryListing(SftpSessionTests.Transport(connection)) { CreateDirectories = true, Events = events }
+            .ListAsync("/d1/d2/", listOnly: false, noBody: false, output, new RecordingProgress(), CancellationToken.None);
+        Diagnostics.Act("result", result);
+        Diagnostics.ActSftpRequests(connection.Written);
+
+        Assert.IsTrue(result.IsSuccess, result.ErrorMessage);
+        Assert.AreEqual("LONG-f\n", Encoding.UTF8.GetString(output.ToArray()));
+        CollectionAssert.AreEqual(new[] { "3: SFTP: creating directory '/d1'", "4: SFTP: creating directory '/d1/d2'" }, events.Lines);
+        List<byte[]> requests = SftpServerScript.SftpRequests(connection.Written);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                SftpServerScript.OpenDirectoryRequest("/d1/d2/", 1),
+                SftpServerScript.MakeDirectoryRequest("/d1", 2),
+                SftpServerScript.MakeDirectoryRequest("/d1/d2", 3),
+                SftpServerScript.OpenDirectoryRequest("/d1/d2/", 4),
+                SftpServerScript.ReadDirectoryRequest(5),
+                SftpServerScript.ReadDirectoryRequest(6),
+                SftpServerScript.CloseRequest(7),
+            },
+            requests.Skip(2).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ListAsync_CreateDirectoriesAndSecondOpenDirectoryFails_ThrowsOpenDirectoryFailedWithoutAThirdOpen()
+    {
+        SftpServerScript script = SftpServerScript.Started().HomeDirectory().Status(1, 2).Status(2, SftpStatusCode.Ok).Status(3, 3);
+        ScriptedConnection connection = new(script.Bytes);
+
+        SshTransferException failure = await Assert.ThrowsExactlyAsync<SshTransferException>(
+            async () => await new SftpDirectoryListing(SftpSessionTests.Transport(connection)) { CreateDirectories = true }
+                .ListAsync("/d1/", listOnly: false, noBody: false, new MemoryStream(), new RecordingProgress(), CancellationToken.None));
+
+        Diagnostics.ActFailure(failure);
+        Assert.AreEqual(CurlExitCode.RemoteAccessDenied, failure.ExitCode);
+        Assert.AreEqual("Could not open directory for reading: Permission denied", failure.Message);
+        Assert.HasCount(5, SftpServerScript.SftpRequests(connection.Written), "INIT, REALPATH, OPENDIR, MKDIR, OPENDIR");
+    }
+
+    [TestMethod]
+    [DataRow(3u, DisplayName = "permission denied")]
+    [DataRow(4u, DisplayName = "failure")]
+    public async Task ListAsync_CreateDirectoriesAndOpenDirectoryFailsOtherwise_MakesNoDirectory(uint status)
+    {
+        SftpServerScript script = SftpServerScript.Started().HomeDirectory().Status(1, status);
+        ScriptedConnection connection = new(script.Bytes);
+
+        SshTransferException failure = await Assert.ThrowsExactlyAsync<SshTransferException>(
+            async () => await new SftpDirectoryListing(SftpSessionTests.Transport(connection)) { CreateDirectories = true }
+                .ListAsync("/d1/", listOnly: false, noBody: false, new MemoryStream(), new RecordingProgress(), CancellationToken.None));
+
+        Diagnostics.ActFailure(failure);
+        Assert.StartsWith("Could not open directory for reading", failure.Message);
+        Assert.HasCount(3, SftpServerScript.SftpRequests(connection.Written), "no MKDIR");
+    }
+
+    [TestMethod]
+    public async Task ListAsync_CreateDirectoriesAndMakeDirectoryFails_ThrowsTheStatussExitCodeText()
+    {
+        SftpServerScript script = SftpServerScript.Started().HomeDirectory().Status(1, 2).Status(2, 5);
+        ScriptedConnection connection = new(script.Bytes);
+
+        SshTransferException failure = await Assert.ThrowsExactlyAsync<SshTransferException>(
+            async () => await new SftpDirectoryListing(SftpSessionTests.Transport(connection)) { CreateDirectories = true }
+                .ListAsync("/d1/d2/", listOnly: false, noBody: false, new MemoryStream(), new RecordingProgress(), CancellationToken.None));
+
+        Diagnostics.ActFailure(failure);
+        Assert.AreEqual(CurlExitCode.Ssh, failure.ExitCode);
+        Assert.AreEqual("Error in the SSH layer", failure.Message);
+        Assert.HasCount(4, SftpServerScript.SftpRequests(connection.Written), "no second MKDIR, no second OPENDIR");
+    }
+
     private async Task<TransferResult> List(ScriptedConnection connection, string urlPath)
     {
         Diagnostics.Arrange("url path", urlPath);

@@ -49,16 +49,10 @@ public sealed class LdapOpenLdapSaslBindMechanismTests
 
     private const string CancelBind = "30 0e 02 01 03 60 09 02 01 03 04 00 a3 02 04 00";
 
-    private const string NtlmType1Bind =
-        "30 34 02 01 02 60 2f 02 01 03 04 00 a3 28 04 04 4e 54 4c 4d 04 20 4e 54 4c 4d 53 53 50 00 01 00 00 00 06 82 08 00 "
-        + "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00";
-
     private const string DigestBind = "30 18 02 01 02 60 13 02 01 03 04 00 a3 0c 04 0a 44 49 47 45 53 54 2d 4d 44 35";
 
     // The framing of the other measured binds around a scripted token: a real one differs with every ticket.
     private const string GssapiBind = "30 1b 02 01 02 60 16 02 01 03 04 00 a3 0f 04 06 47 53 53 41 50 49 04 05 66 69 72 73 74";
-
-    private static readonly byte[] NtlmType1 = Hex.Bytes("4e 54 4c 4d 53 53 50 00 01 00 00 00 06 82 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00");
 
     private static TransferResult LoginDenied => TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied");
 
@@ -107,34 +101,24 @@ public sealed class LdapOpenLdapSaslBindMechanismTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Ntlm_SendsType1ThenTheAnswerToTheChallenge()
-    {
-        var transfer = new Transfer { Schemes = HttpAuthSchemes.Ntlm, Contexts = new ScriptedContexts(NtlmType1, "three"u8.ToArray()) };
-
-        await transfer.RunAsync(Mechanisms("NTLM"), RootDseDone, Bind(2, 14, "two"), Bind(3, 0), SearchDone(4));
-
-        transfer.AssertBound(RootDseSearch, NtlmType1Bind);
-        Assert.IsTrue(transfer.Sent.AsSpan().IndexOf("three"u8) >= 0);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_NtlmChallengeItCannotAnswer_CancelsAndFailsWith67AuthenticationCancelled()
-    {
-        var transfer = new Transfer { Schemes = HttpAuthSchemes.Ntlm, Contexts = new ScriptedContexts(NtlmType1) };
-
-        await transfer.RunAsync(Mechanisms("NTLM"), RootDseDone, Bind(2, 14, "junk"), Bind(3, 0));
-
-        transfer.AssertFailed(Cancelled, RootDseSearch, NtlmType1Bind, CancelBind, Unbind(4));
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_CancelledMechanism_GivesWayToTheNextOne()
     {
-        var transfer = new Transfer { LoginOptions = "AUTH=*", Contexts = new ScriptedContexts(NtlmType1) };
+        var transfer = new Transfer { User = "u@R", Password = string.Empty, LoginOptions = "AUTH=*", Contexts = new ScriptedContexts("first"u8.ToArray()) };
 
-        await transfer.RunAsync(Mechanisms("NTLM", "PLAIN"), RootDseDone, Bind(2, 14, "junk"), Bind(3, 0), Bind(4, 0), SearchDone(5));
+        await transfer.RunAsync(Mechanisms("GSSAPI", "PLAIN"), RootDseDone, Bind(2, 14, "junk"), Bind(3, 0), Bind(4, 0), SearchDone(5));
 
-        transfer.AssertBound(RootDseSearch, NtlmType1Bind, CancelBind, "30 19 02 01 04 60 14 02 01 03 04 00 a3 0d 04 05 50 4c 41 49 4e 04 04 00 75 00 70");
+        transfer.AssertBound(RootDseSearch, GssapiBind, CancelBind, "30 1a 02 01 04 60 15 02 01 03 04 00 a3 0e 04 05 50 4c 41 49 4e 04 05 00 75 40 52 00");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnyMechanismAllowedWithAPassword_DoesNotChooseGssapiByItself()
+    {
+        // curl 8.24.0 sasl_choose_krb5 (upstream tests 5033 to 5037): GSSAPI with a password only when it is the one mechanism preferred.
+        var transfer = new Transfer { User = "u@R", LoginOptions = "AUTH=*", Contexts = new ScriptedContexts("first"u8.ToArray()) };
+
+        await transfer.RunAsync(Mechanisms("GSSAPI", "PLAIN"), RootDseDone, Bind(2, 0), SearchDone(3));
+
+        transfer.AssertBound(RootDseSearch, "30 1b 02 01 02 60 16 02 01 03 04 00 a3 0f 04 05 50 4c 41 49 4e 04 06 00 75 40 52 00 70");
     }
 
     [TestMethod]
@@ -172,8 +156,8 @@ public sealed class LdapOpenLdapSaslBindMechanismTests
     [TestMethod]
     public async Task ExecuteAsync_GssapiWithoutACredential_FailsWith94AndSendsNoBind()
     {
-        // Measured: --login-options AUTH=* -u u@R:p with no ticket is "curl: (94) An authentication function returned an error".
-        var transfer = new Transfer { User = "u@R", LoginOptions = "AUTH=*", Contexts = new ScriptedContexts() };
+        // Measured: --login-options AUTH=* -u u@R:p with no ticket (curl 8.23.0; 8.24.0 needs AUTH=GSSAPI alone to choose GSSAPI with a password) is "curl: (94) An authentication function returned an error".
+        var transfer = new Transfer { User = "u@R", LoginOptions = "AUTH=GSSAPI", Contexts = new ScriptedContexts() };
 
         await transfer.RunAsync(Mechanisms("GSSAPI", "PLAIN"), RootDseDone);
 

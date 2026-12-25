@@ -27,16 +27,15 @@ internal static class Pop3SessionMessages
 
     /// <summary>
     /// The text curl prints when a reply cannot be read: curl formats whatever <c>errno</c> holds, which
-    /// is 0 on Windows (Schannel build) and the <c>EINPROGRESS</c> left by the non-blocking connect on
-    /// the OpenSSL builds: 115 on Linux, measured with curl 8.23.0 for POP3 (BL-6473, as SMTP in BL-6456), and 36 on
-    /// macOS, its value there, not measured.
+    /// is 0 on Windows (Schannel build) and the <c>EAGAIN</c>, 11, of the last empty read on Linux, as curl 8.24.0's
+    /// OpenSSL builds print it (STD-584), and 36 on macOS, not measured.
     /// </summary>
     /// <param name="isWindows">Whether the operating system is Windows.</param>
     /// <param name="isMacOs">Whether the operating system is macOS.</param>
     /// <returns>The message.</returns>
     internal static string ResponseReadingFailedWithErrno(bool isWindows, bool isMacOs)
     {
-        int errno = isWindows ? 0 : isMacOs ? 36 : 115;
+        int errno = isWindows ? 0 : isMacOs ? 36 : 11;
         return string.Create(CultureInfo.InvariantCulture, $"response reading failed (errno: {errno})");
     }
 
@@ -66,6 +65,7 @@ internal static class Pop3SessionMessages
 
     /// <summary><c>LIST</c> or <c>RETR</c> was answered with something other than <c>+OK</c> (exit 8, BL-549).</summary>
     internal const string WeirdServerReply = "Weird server reply";
+    internal const string BodyEndedBeforeEndMarker = "POP3 response ended before the end-of-body marker";
 
     /// <summary>
     /// The exit 63 message for a body that ran past <c>--max-filesize</c>, as curl 8.21.0's
@@ -77,6 +77,15 @@ internal static class Pop3SessionMessages
     /// <returns>The message to report.</returns>
     internal static string MaxFileSizeExceeded(long maxFileSize, long written) =>
         string.Create(CultureInfo.InvariantCulture, $"Exceeded the maximum allowed file size ({maxFileSize}) with {written} bytes");
+
+    /// <summary>
+    /// The message for a body piece the output refused (exit 23, STD-547).
+    /// </summary>
+    /// <param name="passed">The bytes passed to the output.</param>
+    /// <param name="returned">The bytes of those the output accepted before it failed.</param>
+    /// <returns>The message to report.</returns>
+    internal static string OutputWriteFailed(int passed, int returned) =>
+        string.Create(CultureInfo.InvariantCulture, $"Failure writing output to destination, passed {passed} returned {returned}");
 
     /// <summary>The URL's message id decodes to a byte below 0x20 (exit 3, BL-549).</summary>
     internal const string UrlMalformed = "URL using bad/illegal format or missing URL";
@@ -160,14 +169,8 @@ internal static class Pop3SessionMessages
     internal static bool IsWrittenByVerbose(string message) =>
         Array.IndexOf(MessagesThatAreOnlyTheExitCodesOwnText, message) < 0;
 
-    private static readonly string[] MessagesThatAreOnlyTheExitCodesOwnText = [WeirdServerReply, UrlMalformed, LoginDenied, ResponseLineTooLarge, SendFailed, ReceiveFailed];
+    /// <summary>Exit 94's own text, which curl writes no `failf` for (STD-589).</summary>
+    internal const string AuthenticationFunctionError = "An authentication function returned an error";
 
-    /// <summary>
-    /// <c>--connect-timeout</c> passed before the session was open (exit 28), curl 8.22.0's text,
-    /// <paramref name="milliseconds" /> counted from the start of the request (BL-3532).
-    /// </summary>
-    /// <param name="milliseconds">The time since the request started.</param>
-    /// <returns>The message.</returns>
-    internal static string OperationTimedOut(long milliseconds) =>
-        string.Create(CultureInfo.InvariantCulture, $"Operation timed out after {milliseconds} milliseconds with 0 bytes received");
+    private static readonly string[] MessagesThatAreOnlyTheExitCodesOwnText = [WeirdServerReply, UrlMalformed, LoginDenied, ResponseLineTooLarge, SendFailed, ReceiveFailed, AuthenticationFunctionError];
 }

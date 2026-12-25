@@ -1,10 +1,11 @@
 using Curl.Conformance.Extended.Coap;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Coap.BlockwiseObserve;
 
-/// <summary>Runs <c>curl -sS</c> against a <see cref="CoapReferenceServer" /> on port 5683 on the system clock, for cases that need no timer to pass.</summary>
+/// <summary>Runs <c>curl -sS</c> against a <see cref="CoapReferenceServer" /> on port 5683 on a clock that does not move, for cases that need no timer to pass.</summary>
 internal static class CoapBlockwiseObserveRun
 {
     public const string Url = "coap://localhost/big";
@@ -20,8 +21,8 @@ internal static class CoapBlockwiseObserveRun
     public const byte NotFound = 0x84;
 
     public static async Task<CurlRunResult> RunAsync(CoapReferenceServer server, CancellationToken cancellationToken, params string[] arguments) =>
-        await ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(5683, server)], ["-sS", .. arguments])
-            .WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
+        await UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(5683, server)], ["-sS", .. arguments])
+            .WaitAsync(cancellationToken);
 
     public static CoapReferenceServer Server(CoapResponder respond) => new(respond, TimeProvider.System);
 

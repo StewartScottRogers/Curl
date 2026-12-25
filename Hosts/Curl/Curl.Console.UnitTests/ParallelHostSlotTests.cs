@@ -62,10 +62,12 @@ public sealed class ParallelHostSlotTests
         await hosts.WaitForHostAsync(Url, CancellationToken.None);
         ParallelHostSlot slot = new(hosts, Url, speaksHttp2FromTheStart: false, CancellationToken.None);
         Task waiter = hosts.WaitForHostAsync(Url, CancellationToken.None);
+        Assert.IsFalse(waiter.IsCompleted, "the waiter queues while the slot holds the only place");
 
         slot.Leave(connectionStayedOpen: true, failed: false);
         hosts.StartReleased();
 
+        Assert.IsTrue(waiter.IsCompletedSuccessfully, "the waiter got the place the slot gave up");
         await waiter;
     }
 }

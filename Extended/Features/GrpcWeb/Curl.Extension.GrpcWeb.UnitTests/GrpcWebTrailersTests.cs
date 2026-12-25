@@ -27,4 +27,11 @@ public sealed class GrpcWebTrailersTests
         FormatException thrown = Assert.ThrowsExactly<FormatException>(() => GrpcWebTrailers.Parse("grpc-status 0"u8));
         StringAssert.Contains(thrown.Message, "\"grpc-status 0\" has no colon");
     }
+
+    [TestMethod]
+    public void Parse_ALineWithNoColonHoldingAControlCharacter_QuotesItEscaped()
+    {
+        FormatException thrown = Assert.ThrowsExactly<FormatException>(() => GrpcWebTrailers.Parse("bad\u001b[2J"u8));
+        StringAssert.Contains(thrown.Message, "\"bad\\x1B[2J\" has no colon");
+    }
 }

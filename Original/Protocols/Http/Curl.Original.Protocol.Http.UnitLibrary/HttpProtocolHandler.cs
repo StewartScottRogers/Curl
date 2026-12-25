@@ -110,7 +110,7 @@ namespace Curl.Original.Protocol.Http;
 /// </para>
 /// <para>
 /// A 417 that arrives while the body waits for <c>100 Continue</c> is answered, unless
-/// <c>-f</c> is set or the 417 closes the connection, by resending the request once on the
+/// <c>-f</c> is set or the 417 closes the connection (over HTTP/2 and HTTP/3 it does not), by resending the request once on the
 /// same connection without curl's own <c>Expect</c> line and without the wait: the 417's head
 /// and trailers are written, its body is read and discarded, and the resend's response is the
 /// result; an <c>-H</c> <c>Expect: 100-continue</c> line is sent again and its wait kept, as curl 8.23.0 does (STD-383, ADR-1585). Measured on curl 8.21.0 (BL-260 Notes).
@@ -132,7 +132,8 @@ namespace Curl.Original.Protocol.Http;
 /// the <c>Cookie</c> value (sent over TLS for <c>https</c>, at the time from
 /// <see cref="ITransferContext.TimeProvider" />), and every final response head read, a 3xx
 /// or a 401 included, hands its <c>Set-Cookie</c> values to it in received order, before the
-/// head is written. Measured on curl 8.21.0 (BL-182 Notes).
+/// head is written. Measured on curl 8.21.0 (BL-182 Notes). A 1xx head hands the cookie, Alt-Svc and HSTS stores
+/// nothing (measured on curl 8.24.0, STD-620).
 /// </para>
 /// <para>
 /// With <see cref="HttpRequestOptions.AltSvcRoute" /> the connect target carries the alternative
@@ -167,7 +168,7 @@ namespace Curl.Original.Protocol.Http;
 /// included, counted from <see cref="ITransferContext.OperationStarted" /> when a redirect
 /// chain set it, and <see cref="ITransferContext.ConnectTimeout" /> (300 seconds when not given)
 /// each connect (<see cref="HttpTransferDeadline" />). A limit that passes during a connect
-/// ends it with exit 28 and <c>Connection timed out after N milliseconds</c>; <c>-m</c> passing
+/// ends it with exit 28 and <c>Connection timeout after N ms</c> (<c>Connection timed out after N milliseconds</c> when <c>-m</c> ended it); <c>-m</c> passing
 /// after it ends the transfer with exit 28 and <c>Operation timed out after N milliseconds with
 /// M bytes received</c>, or <c>M out of T bytes</c> while a Content-Length body is read. A
 /// connection that fails a write ends the transfer with exit 55. The connect message's N
@@ -327,7 +328,7 @@ public sealed partial class HttpProtocolHandler(
         HttpInfoLineRecorder authorizationLines = new();
         HttpInfoLineRecorder proxyAuthorizationLines = new();
         string? proxyAuthorization = await CreateFirstProxyAuthorizationAsync(proxyAuthRequest, options.KeptProxyDigestAuthorization, proxyAuthorizationLines, context.CancellationToken).ConfigureAwait(false);
-        (string? authorization, HttpTransferException? authorizationFailure) = await CreateFirstAuthorizationAsync(authRequest with { Events = authorizationLines }, context.CancellationToken).ConfigureAwait(false);
+        (string? authorization, HttpTransferException? authorizationFailure) = await CreateFirstAuthorizationAsync(authRequest with { Events = authorizationLines }, options, context.CancellationToken).ConfigureAwait(false);
         (string? keptAuthorization, bool answersKeptChallenges) = authorization is null
             ? await KeptDigestAuthorizationAsync(options, authRequest, context.CancellationToken).ConfigureAwait(false)
             : (null, false);

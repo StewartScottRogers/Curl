@@ -108,17 +108,20 @@ public sealed partial class HttpProtocolHandlerTests
         "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Negotiate " + token + "\r\nContent-Length: 4\r\n\r\n";
 
     private static string NegotiateRequest(string token) =>
-        "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: Negotiate " + token + "\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+        "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: Negotiate " + token + "\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     private static TransferContext NegotiateContext(Stream output) =>
         new() { Url = CurlUrl.Parse(AuthUrl), Output = output, Credentials = new NetworkCredential(string.Empty, string.Empty), Http = new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Negotiate } };
 
     private static HttpProtocolHandler NegotiateHandler(QueueConnector connector, ScriptedTokenSource tokens) =>
+        NegotiateHandler(connector, tokens, wordsFailuresAsSspi: null);
+
+    private static HttpProtocolHandler NegotiateHandler(QueueConnector connector, ScriptedTokenSource tokens, bool? wordsFailuresAsSspi) =>
         new(
             connector,
             new RankedHttpAuthenticator(
                 new BasicAndBearerAuthenticator(Encoding.UTF8),
                 new DigestAuthenticator(Encoding.UTF8, () => "0"),
-                new NegotiateHttpAuthenticator(tokens),
+                new NegotiateHttpAuthenticator(tokens, wordsFailuresAsSspi: wordsFailuresAsSspi),
                 new NtlmHttpAuthenticator(tokens, matchesSspiBuild: false)));
 }

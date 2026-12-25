@@ -42,7 +42,6 @@ public sealed class Http2IgnoredBodyLengthTests
     [TestMethod]
     [DataRow(null, "200", "3", DisplayName = "-I")]
     [DataRow("GET", "200", "0", DisplayName = "-I -X GET, content-length 0")]
-    [DataRow("GET", "204", "3", DisplayName = "-I -X GET, 204")]
     [DataRow("GET", "304", "3", DisplayName = "-I -X GET, 304")]
     public async Task ExecuteAsync_HeadEndingTheStreamWithNoBodyPromised_ExitsZero(string? customMethod, string status, string contentLength)
     {
@@ -51,6 +50,17 @@ public sealed class Http2IgnoredBodyLengthTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual($"HTTP/2 {status} \r\ncontent-length: {contentLength}\r\n\r\n", output);
         CollectionAssert.DoesNotContain(events.Info, HeadEndingShortOfLength);
+    }
+
+    [TestMethod]
+    [DataRow(null, DisplayName = "-I")]
+    [DataRow("GET", DisplayName = "-I -X GET")]
+    public async Task ExecuteAsync_A204WithContentLengthThreeEndingTheStream_ExitsNinetyTwo(string? customMethod)
+    {
+        (TransferResult result, string output, _) = await TransferAsync(noBody: true, customMethod, "204", "3");
+
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
+        Assert.AreEqual("HTTP/2 204 \r\n", output);
     }
 
     [TestMethod]

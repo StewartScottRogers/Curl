@@ -75,10 +75,9 @@ public sealed class SmtpProtocolHandlerEhloDomainTests
         Assert.HasCount(1, run.Connector.Targets);
         Diagnostics.AssertValues("connection disposed", true, run.Connection.IsDisposed);
         Assert.IsTrue(run.Connection.IsDisposed);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL"), run.Result);
-        Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL"),
-            run.Result);
+        TransferResult expected = TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL") with { IsErrorMessageEchoed = true };
+        Diagnostics.AssertResult(expected, run.Result);
+        Assert.AreEqual(expected, run.Result);
     }
 
     private static ScriptedConnection Scripted() => new(Encoding.Latin1.GetBytes(Replies));

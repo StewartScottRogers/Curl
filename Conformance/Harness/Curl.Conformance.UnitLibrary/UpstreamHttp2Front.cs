@@ -8,6 +8,9 @@ internal sealed class UpstreamHttp2Front(UpstreamHttp2Server? http2Server) : Ups
 {
     public override UpstreamStandInStage Stage => UpstreamStandInStage.Outermost;
 
+    // runtests.pl reports nghttpx when it finds the nghttpx that serves HTTP/2, which the stand-in replaces (curl 8.24.0's cases name it).
+    public override UpstreamCurlPlatform WithFeatures(UpstreamCurlPlatform platform) => http2Server is null ? platform : platform.WithFeatures([UpstreamCaseRunner.Http2ServerFeature]);
+
     public override void AddVariables(Dictionary<string, string> variables, string? certificateDirectory)
     {
         if (certificateDirectory is not null)

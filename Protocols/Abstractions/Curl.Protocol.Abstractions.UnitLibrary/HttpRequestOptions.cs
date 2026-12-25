@@ -86,6 +86,13 @@ public sealed record HttpRequestOptions
     public bool HasCookieFiles { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the cookie engine is on, so the request may carry cookies that neither
+    /// <see cref="CookieStrings" /> nor <see cref="Headers" /> shows: a <c>-b</c> cookie file, a <c>-c</c> cookie jar, whose cookies
+    /// earlier responses of the run set, or a cookie <c>CURLOPT_COOKIELIST</c> adds (ADR-1811).
+    /// </summary>
+    public bool MaySendStoredCookies { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether a followed redirect sends the URL it came from as its
     /// <c>Referer</c>, without user information or fragment, as <c>-e "...;auto"</c> asks
     /// curl 8.21.0 to (BL-361 Notes).
@@ -93,12 +100,12 @@ public sealed record HttpRequestOptions
     public bool AutoReferer { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether this request is a followed redirect to a host other
-    /// than the first URL's, which sends the URL's own <c>Host</c> and matches cookies against
-    /// it, leaving out any <c>-H</c> <c>Host</c> value, as curl 8.21.0's <c>http_host</c> does
-    /// (upstream test184, BL-1845).
+    /// Gets a value indicating whether this request is a followed redirect to a scheme, host or
+    /// port other than the first URL's, which sends the URL's own <c>Host</c> and matches cookies
+    /// against it, leaving out any <c>-H</c> <c>Host</c> value, even with
+    /// <c>--location-trusted</c>, as curl 8.24.0 does (upstream test184, BL-7002).
     /// </summary>
-    public bool FollowedToAnotherHost { get; init; }
+    public bool FollowedToAnotherOrigin { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the user's credentials may go to another scheme, host or port than the
@@ -340,6 +347,14 @@ public sealed record HttpRequestOptions
     /// instead of stopping the upload. <see langword="false" /> by default.
     /// </summary>
     public bool KeepSendingOnError { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the HTTP handler sends the request again on a new connection when a reused one
+    /// dies before any byte of the response (ADR-1564). <see langword="true" />, as curl does, by default; a resumable
+    /// upload's append, whose content starts at an offset the server may since have passed, sets it to
+    /// <see langword="false" /> (ADR-1685).
+    /// </summary>
+    public bool ResendsOnDeadReusedConnection { get; init; } = true;
 
     /// <summary>
     /// Gets the request line's target from <c>--request-target</c>, verbatim, or

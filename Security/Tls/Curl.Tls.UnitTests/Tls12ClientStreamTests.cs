@@ -5,8 +5,8 @@ namespace Curl.Tls;
 
 /// <summary>
 /// Drives a connected <see cref="Tls12ClientStream" /> against the in-memory TLS 1.2 server
-/// over a pipe: the end of the stream with and without <c>close_notify</c>, HelloRequest,
-/// and every record the client refuses, each answered with its alert.
+/// over a pipe: the end of the stream with and without <c>close_notify</c>, and
+/// every record the client refuses, each answered with its alert.
 /// </summary>
 [TestClass]
 public sealed class Tls12ClientStreamTests
@@ -53,24 +53,6 @@ public sealed class Tls12ClientStreamTests
         Diagnostics.Assert("bytes read", 0, end);
         Assert.AreEqual(0, end);
         Assert.IsFalse(stream.CloseNotifyReceived);
-    }
-
-    [TestMethod]
-    public async Task HelloRequestsWholeOrSplitAcrossRecordsAreIgnored()
-    {
-        (Tls12ClientStream client, Tls12RecordTestServer server, _) = await ConnectWithDiagnosticsAsync();
-        await using Tls12ClientStream stream = client;
-        Diagnostics.Arrange("server sends", "a HelloRequest and a half, its other half, then application data \"x\"");
-
-        await server.SendAsync(TlsContentType.Handshake, [0, 0, 0, 0, 0, 0]);
-        await server.SendAsync(TlsContentType.Handshake, [0, 0]);
-        await server.SendAsync(TlsContentType.ApplicationData, "x"u8.ToArray());
-        byte[] data = new byte[1];
-        await stream.ReadExactlyAsync(data);
-        Diagnostics.Act("read", Convert.ToHexString(data));
-
-        Diagnostics.Diff("data", "x"u8, data);
-        CollectionAssert.AreEqual("x"u8.ToArray(), data);
     }
 
     [TestMethod]
@@ -239,8 +221,8 @@ public sealed class Tls12ClientStreamTests
     }
 
     [TestMethod]
-    public async Task HelloRequestWithABodyIsADecodeError() =>
-        await AssertClientAnswersAsync(TlsAlertDescription.DecodeError, "HelloRequest with a 1-byte body", server => server.SendAsync(TlsContentType.Handshake, [0, 0, 0, 1, 0]));
+    public async Task HelloRequestWithABodyIsAnIllegalParameter() =>
+        await AssertClientAnswersAsync(TlsAlertDescription.IllegalParameter, "HelloRequest with a 1-byte body", server => server.SendAsync(TlsContentType.Handshake, [0, 0, 0, 1, 0]));
 
     [TestMethod]
     public async Task HandshakeMessageOtherThanHelloRequestIsUnexpected() =>

@@ -30,7 +30,8 @@ build (8.18.0, OpenSSL 3.5.5, measured in WSL against `openssl s_server -tls1_2`
   of the table (`ALL`, `HIGH`, `aRSA`, `kECDHE`, `ECDHE`, `AESGCM`, `SHA1`, `TLSv1.2` and so on)
   and every OpenSSL suite name; an unknown alias selects nothing and is skipped, as OpenSSL skips it.
 - `@STRENGTH` sorts the list by cipher strength, keeping the order of equals; `@SECLEVEL=0` to `5`
-  is accepted and not kept, since every suite in the table passes levels 0 to 2. Any other `@`
+  removes no suite, since every suite in the table passes levels 0 to 2; the server's certificates are
+  held to the level (ADR-1684). Any other `@`
   command, or an empty alias (`!!`), is OpenSSL's `invalid command` and fails the value: exit 59.
 - An element starting `TLS_` that names a suite stays that suite, as ADR-0011 has it.
 - `DHE-DSS-DES-CBC3-SHA` stays selectable by name only: OpenSSL 3.5.5 has 3DES disabled, so no

@@ -117,8 +117,7 @@ public sealed class FtpProtocolHandlerDiagnosticLogTests
         Assert.AreEqual("reply 220: 220-Welcome", verbose[0]);
         Assert.AreEqual("sent USER user", verbose[1]);
         Assert.AreEqual("sent PASS (not logged)", verbose[3]);
-        CollectionAssert.Contains(verbose, "sent QUIT");
-        CollectionAssert.Contains(verbose, "reply 221: 221 Bye");
+        CollectionAssert.DoesNotContain(verbose, "sent QUIT");
         AssertNoMessageContainsTheSecret(log);
     }
 

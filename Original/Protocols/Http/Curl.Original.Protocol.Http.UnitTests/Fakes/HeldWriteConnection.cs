@@ -29,6 +29,9 @@ public sealed class HeldWriteConnection(byte[] response) : IConnection
     /// <inheritdoc />
     public EndPoint? RemoteEndPoint => null;
 
+    /// <summary>Gets what a read fails with once the response is delivered, or <see langword="null" /> to read the response.</summary>
+    public Exception? ReadFailure { get; init; }
+
     /// <summary>
     /// Gets a value indicating whether a write was cancelled before it finished.
     /// </summary>
@@ -61,6 +64,11 @@ public sealed class HeldWriteConnection(byte[] response) : IConnection
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         await responseDelivered.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (ReadFailure is not null)
+        {
+            throw ReadFailure;
+        }
+
         if (responseRead)
         {
             return 0;

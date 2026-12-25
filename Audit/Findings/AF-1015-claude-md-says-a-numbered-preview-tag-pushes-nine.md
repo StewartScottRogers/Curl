@@ -42,6 +42,8 @@ Select-String -Path CLAUDE.md -Pattern 'nine packages'; Select-String -Path .git
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the reproduction: Select-String -Path CLAUDE.md -Pattern 'nine packages' finds nothing. CLAUDE.md now says 'the tag's 16 packages (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl)'. release.yml:654 still requires '-ne 16', so the two agree.
+
 ## Log
 
 - 2026-12-04: filed proposed.

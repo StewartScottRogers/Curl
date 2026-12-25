@@ -476,13 +476,11 @@ public sealed class MqttProtocolHandlerTests
     }
 
     /// <summary>
-    /// curl 8.21.0 measured on 2026-09-26: an empty PUBLISH after the SUBACK drops the
-    /// PUBLISH-or-SUBACK wait, so the next PUBLISH's body is read as headers; <c>00 05</c> is
-    /// taken as a packet with a body, which curl answers with <c>State not handled yet</c>
-    /// and exit 0, writing nothing.
+    /// curl 8.24.0 (<c>mqtt: reject unexpected zero-length packets</c>): an empty PUBLISH after
+    /// the SUBACK is a weird server reply, where 8.21.0 passed over it.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_EmptyPublishThenPublish_WritesNothingAndSucceeds()
+    public async Task ExecuteAsync_EmptyPublishAfterSuback_IsWeirdServerReply()
     {
         ScriptedConnection connection = new(
             Concat(Connack, Suback),
@@ -491,40 +489,37 @@ public sealed class MqttProtocolHandlerTests
 
         TransferResult result = await RunAsync(FakeConnector.For(connection), "mqtt://h/a/b/c", output);
 
-        CollectionAssert.AreEqual(
-            Concat(MeasuredConnect, Bytes("82 0A 00 01 00 05", "a/b/c", "00")),
-            connection.Written);
         Assert.IsEmpty(output.ToArray());
-        Diagnostics.AssertResult(TransferResult.Success(0), result with { Report = null });
-        Assert.AreEqual(TransferResult.Success(0), result with { Report = null });
+        TransferResult expected = new(CurlExitCode.WeirdServerReply, 0, "Broker sent unexpected zero-length packet (header byte=0x30)");
+        Diagnostics.AssertResult(expected, result with { Report = null });
+        Assert.AreEqual(expected, result with { Report = null });
     }
 
     /// <summary>
-    /// curl 8.21.0 measured on 2026-09-26: a PINGRESP before the CONNACK makes curl await a
-    /// PUBLISH or SUBACK, so the CONNACK that follows is a weird server reply and no
-    /// SUBSCRIBE is ever sent.
+    /// curl 8.24.0: a PINGRESP before the CONNACK leaves the session awaiting the CONNACK, so
+    /// the CONNACK that follows is accepted and the SUBSCRIBE is sent.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_PingResponseBeforeConnack_ConnackIsWeirdServerReplyAndSubscribesNothing()
+    public async Task ExecuteAsync_PingResponseBeforeConnack_StillAwaitsTheConnackAndSubscribes()
     {
         ScriptedConnection connection = new(Concat(Bytes("D0 00"), Connack));
         RecordingStream output = new();
 
         TransferResult result = await RunAsync(FakeConnector.For(connection), "mqtt://h/a/b/c", output);
 
-        CollectionAssert.AreEqual(MeasuredConnect, connection.Written);
+        CollectionAssert.AreEqual(
+            Concat(MeasuredConnect, Bytes("82 0A 00 01 00 05", "a/b/c", "00")),
+            connection.Written);
         Assert.IsEmpty(output.ToArray());
-        Diagnostics.AssertResult(new TransferResult(CurlExitCode.WeirdServerReply, 0, WeirdServerReply), result with { Report = null });
-        Assert.AreEqual(new TransferResult(CurlExitCode.WeirdServerReply, 0, WeirdServerReply), result with { Report = null });
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
     }
 
     /// <summary>
-    /// curl 8.21.0 measured on 2026-09-26: after a PINGRESP in place of the CONNACK, a
-    /// PUBLISH is written without any CONNACK or SUBSCRIBE, and the close that follows is
-    /// exit 56.
+    /// curl 8.24.0: a PUBLISH where the CONNACK is due, even after a PINGRESP, fails because
+    /// its first byte is not <c>0x20</c>.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_PingResponseThenPublishWithoutConnack_WritesPublishWithoutSubscribing()
+    public async Task ExecuteAsync_PingResponseThenPublishWithoutConnack_IsWeirdServerReply()
     {
         ScriptedConnection connection = new(Concat(Bytes("D0 00"), Bytes("30 0C 00 05", "a/b/c", string.Empty, "HELLO")));
         RecordingStream output = new();
@@ -532,11 +527,68 @@ public sealed class MqttProtocolHandlerTests
         TransferResult result = await RunAsync(FakeConnector.For(connection), "mqtt://h/a/b/c", output);
 
         CollectionAssert.AreEqual(MeasuredConnect, connection.Written);
-        CollectionAssert.AreEqual(Bytes("00 05", "a/b/c", string.Empty, "HELLO"), output.ToArray());
-        Diagnostics.AssertResult(new TransferResult(CurlExitCode.RecvError, 12, ConnectionDisconnected), result with { Report = null });
-        Assert.AreEqual(new TransferResult(CurlExitCode.RecvError, 12, ConnectionDisconnected), result with { Report = null });
+        Assert.IsEmpty(output.ToArray());
+        TransferResult expected = new(CurlExitCode.WeirdServerReply, 0, "Expected CONNACK (0x20) but got 0x30");
+        Diagnostics.AssertResult(expected, result with { Report = null });
+        Assert.AreEqual(expected, result with { Report = null });
     }
 
+    /// <summary>
+    /// curl 8.24.0 (<c>mqtt: verify CONNACK fixed header byte</c>): only <c>20 02 00 00</c> is a
+    /// CONNACK; <c>21</c>, <c>30</c> and <c>ff</c> first bytes fail with exit 8 before any
+    /// SUBSCRIBE.
+    /// </summary>
+    [TestMethod]
+    [DataRow("21", DisplayName = "flag bit set")]
+    [DataRow("30", DisplayName = "PUBLISH")]
+    [DataRow("ff", DisplayName = "all bits set")]
+    public async Task ExecuteAsync_ConnackWithWrongFirstByte_IsWeirdServerReplyAndSubscribesNothing(string firstByte)
+    {
+        ScriptedConnection connection = new(Bytes(firstByte + " 02 00 00"));
+
+        TransferResult result = await RunAsync(FakeConnector.For(connection), "mqtt://h/t", new RecordingStream());
+
+        TransferResult expected = new(CurlExitCode.WeirdServerReply, 0, "Expected CONNACK (0x20) but got 0x" + firstByte);
+        Diagnostics.AssertResult(expected, result with { Report = null });
+        Assert.AreEqual(expected, result with { Report = null });
+        CollectionAssert.AreEqual(MeasuredConnect, connection.Written);
+    }
+
+    /// <summary>
+    /// curl 8.24.0: an empty packet that is neither DISCONNECT nor PINGRESP, whether it comes
+    /// in place of the CONNACK or of a SUBACK or PUBLISH, is exit 8.
+    /// </summary>
+    [TestMethod]
+    [DataRow("", "20 00", "0x20", DisplayName = "CONNACK")]
+    [DataRow("", "00 00", "0x00", DisplayName = "reserved type")]
+    [DataRow("20 02 00 00", "90 00", "0x90", DisplayName = "SUBACK")]
+    [DataRow("20 02 00 00", "30 00", "0x30", DisplayName = "PUBLISH")]
+    public async Task ExecuteAsync_EmptyPacketOtherThanPingResponseOrDisconnect_IsWeirdServerReply(string before, string packet, string shown)
+    {
+        ScriptedConnection connection = new(Bytes(before + " " + packet));
+
+        TransferResult result = await RunAsync(FakeConnector.For(connection), "mqtt://h/t", new RecordingStream());
+
+        TransferResult expected = new(CurlExitCode.WeirdServerReply, 0, "Broker sent unexpected zero-length packet (header byte=" + shown + ")");
+        Diagnostics.AssertResult(expected, result with { Report = null });
+        Assert.AreEqual(expected, result with { Report = null });
+    }
+
+    /// <summary>
+    /// curl 8.24.0 (<c>mqtt: resume reading a fragmented SUBACK</c>): a SUBACK that arrives as
+    /// <c>90 03 00</c> then <c>01 00</c> is read whole and the PUBLISH after it is written.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_SubackInTwoReads_IsAcceptedAndThePublishIsWritten()
+    {
+        ScriptedConnection connection = new(Connack, Bytes("90 03 00"), Bytes("01 00"), Publish("t", "HELLO"), Disconnect);
+        RecordingStream output = new();
+
+        TransferResult result = await RunAsync(FakeConnector.For(connection), "mqtt://h/t", output);
+
+        CollectionAssert.AreEqual(Bytes("00 01", "t", string.Empty, "HELLO"), output.ToArray());
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+    }
     /// <summary>
     /// curl 8.21.0 measured on 2026-09-26: a QoS 1 PUBLISH is written raw, its packet
     /// identifier between the topic and the payload.

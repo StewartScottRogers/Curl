@@ -16,9 +16,10 @@ public sealed class WireGuardTunnelDnsFailureTests
     private static WireGuardConnector ConnectorWithQuic(TunnelTestPeer peer, out IDnsResolver resolver)
     {
         var configuration = TunnelTestPeer.Configuration(extraInterfaceLine: DnsLine);
-        WireGuardResolverHook hook = new(configuration, peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardSharedTunnels tunnels = new(peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardResolverHook hook = new(configuration, tunnels);
         resolver = hook.ResolverOver(new LiteralOnlyResolver());
-        return new WireGuardConnector(configuration, peer, new ManualTimeProvider(), RandomNumberGenerator.Create(), quicConnector: new ResolvingQuicConnector(resolver));
+        return new WireGuardConnector(configuration, tunnels, quicConnector: new ResolvingQuicConnector(resolver));
     }
 
     [TestMethod]

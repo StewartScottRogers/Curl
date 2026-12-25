@@ -26,7 +26,7 @@ public static class RecordReplayExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "record-replay",
-        "Records HTTP exchanges to a directory and replays them later without the network (Curl exchange record format 1, ADR-1135).",
+        "Records HTTP exchanges to a directory and replays them later without the network (Curl exchange record format 1, ADR-1135). A request is matched by its method, URL, -d body, -T content and -r or -C range, not its headers or -F body. A replayed body over --max-filesize is exit 63.",
         [],
         [RecordOption, ReplayOption],
         new Uri("https://github.com/StewartScottRogers/Curl/blob/master/Documentation/Planning/Decisions/ADR-1135-record-and-replay-store-exchanges-in-curl-exchange-record-format-1.md"));

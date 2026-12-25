@@ -43,7 +43,7 @@ public sealed partial class HttpProtocolHandlerTests
                     "< Content-Length: 2\r\n",
                     "< \r\n",
                 ],
-                events.Events.Skip(3).Take(8).ToArray());
+                events.Events.Skip(2).Take(8).ToArray());
             CollectionAssert.AreEqual(
                 new[]
                 {
@@ -56,7 +56,7 @@ public sealed partial class HttpProtocolHandlerTests
                     "< Content-Length: 2\r\n",
                     "< \r\n",
                 },
-                events.Events.Skip(3).Take(8).ToArray(),
+                events.Events.Skip(2).Take(8).ToArray(),
                 $"Chunk size {chunkSize}");
         }
     }
@@ -95,10 +95,10 @@ public sealed partial class HttpProtocolHandlerTests
             WriteExpectedLines(
                 "events 3 to 6",
                 ["< HTTP/1.1 200 OK\r\n", "< X: y\r\n", NoEndOfMessageLine, "< \r\n"],
-                events.Events.Skip(3).Take(4).ToArray());
+                events.Events.Skip(2).Take(4).ToArray());
             CollectionAssert.AreEqual(
                 new[] { "< HTTP/1.1 200 OK\r\n", "< X: y\r\n", NoEndOfMessageLine, "< \r\n" },
-                events.Events.Skip(3).Take(4).ToArray(),
+                events.Events.Skip(2).Take(4).ToArray(),
                 $"Chunk size {chunkSize}");
         }
     }
@@ -119,10 +119,10 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events 3 to 6",
             ["< HTTP/1.1 302 Found\r\n", "< Location: /b\r\n", NoEndOfMessageLine, "< \r\n"],
-            events.Events.Skip(3).Take(4).ToArray());
+            events.Events.Skip(2).Take(4).ToArray());
         CollectionAssert.AreEqual(
             new[] { "< HTTP/1.1 302 Found\r\n", "< Location: /b\r\n", NoEndOfMessageLine, "< \r\n" },
-            events.Events.Skip(3).Take(4).ToArray());
+            events.Events.Skip(2).Take(4).ToArray());
     }
 
     [TestMethod]
@@ -143,10 +143,10 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events 4 to 7",
             ["< X: y\r\n", NoEndOfMessageLine, "* The requested URL returned error: 404", "< \r\n"],
-            events.Events.Skip(4).Take(4).ToArray());
+            events.Events.Skip(3).Take(4).ToArray());
         CollectionAssert.AreEqual(
             new[] { "< X: y\r\n", NoEndOfMessageLine, "* The requested URL returned error: 404", "< \r\n" },
-            events.Events.Skip(4).Take(4).ToArray());
+            events.Events.Skip(3).Take(4).ToArray());
     }
 
     [TestMethod]
@@ -165,10 +165,10 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events 4 to 6",
             ["< Content-Length: 2\r\n", NoEndOfMessageLine, "< \r\n"],
-            events.Events.Skip(4).Take(3).ToArray());
+            events.Events.Skip(3).Take(3).ToArray());
         CollectionAssert.AreEqual(
             new[] { "< Content-Length: 2\r\n", NoEndOfMessageLine, "< \r\n" },
-            events.Events.Skip(4).Take(3).ToArray());
+            events.Events.Skip(3).Take(3).ToArray());
     }
 
     [TestMethod]

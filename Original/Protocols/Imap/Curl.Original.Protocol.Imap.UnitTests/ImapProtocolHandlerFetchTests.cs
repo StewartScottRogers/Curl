@@ -56,6 +56,16 @@ public sealed class ImapProtocolHandlerFetchTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_Fetch_MeasuresTheSpeedOnlyWhileTheLiteralComes()
+    {
+        // STD-485: curl applies --speed-limit to the data transfer, not to the wait for a command's reply.
+        FetchRun run = await RunAsync(Host + "INBOX;UID=1", Opening + SelectReply + FetchReply + LogoutReply);
+
+        Diagnostics.Act("phases", string.Join(", ", run.Progress.Phases));
+        CollectionAssert.AreEqual(new[] { "control", "data", "control" }, run.Progress.Phases);
+    }
+
+    [TestMethod]
     [DataRow("INBOX;MAILINDEX=1", "INBOX", "FETCH 1 BODY[]", DisplayName = "INBOX;MAILINDEX=1 (measured)")]
     [DataRow("INBOX;UID=1;SECTION=TEXT", "INBOX", "UID FETCH 1 BODY[TEXT]", DisplayName = "INBOX;UID=1;SECTION=TEXT (measured)")]
     [DataRow("INBOX;UID=1;PARTIAL=0.10", "INBOX", "UID FETCH 1 BODY[]<0.10>", DisplayName = "INBOX;UID=1;PARTIAL=0.10 (measured)")]

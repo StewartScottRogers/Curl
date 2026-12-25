@@ -127,7 +127,10 @@ internal sealed class TransferEventOutput(ITransferEvents events, Stream? ownedT
                     options.TraceTime,
                     timeProvider,
                     PlatformTlsBackend.ForProcess,
-                    traceIds),
+                    traceIds)
+                {
+                    EchoesCertificateInfo = options.WriteOut is not null,
+                },
                 null,
                 traceIds);
         }
@@ -172,7 +175,10 @@ internal sealed class TransferEventOutput(ITransferEvents events, Stream? ownedT
         }
 
         return new TransferEventOutput(
-            new TraceTransferEventWriter(textModeTarget, format, options.TraceTime, timeProvider, PlatformTlsBackend.ForProcess, traceIds),
+            new TraceTransferEventWriter(textModeTarget, format, options.TraceTime, timeProvider, PlatformTlsBackend.ForProcess, traceIds)
+            {
+                EchoesCertificateInfo = options.WriteOut is not null,
+            },
             ownedFile,
             traceIds);
     }

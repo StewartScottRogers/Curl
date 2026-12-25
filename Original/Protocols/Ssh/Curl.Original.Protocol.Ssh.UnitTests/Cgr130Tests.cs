@@ -63,17 +63,43 @@ public sealed class Cgr130Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_AFailedSftpTransfer_IsNotKeptForTheNextUrl()
+    [DataRow("sftp://files.example/data/missing.txt", null, null, CurlExitCode.RemoteFileNotFound, DisplayName = "SFTP, a missing file")]
+    [DataRow("sftp://files.example/none/missing.txt", null, null, CurlExitCode.RemoteFileNotFound, DisplayName = "SFTP, a missing folder")]
+    [DataRow("sftp://files.example/data/hello.txt", 20L, null, CurlExitCode.RangeError, DisplayName = "SFTP, -C past the end")]
+    [DataRow("scp://files.example/data/missing.txt", null, null, CurlExitCode.RemoteFileNotFound, DisplayName = "SCP, a missing file")]
+    public async Task ExecuteAsync_AFailureCurlKeepsTheConnectionAfter_ReusesItForTheNextUrl(string url, long? resumeFrom, long? maxFileSize, CurlExitCode expected)
     {
         InMemorySshServer server = NewServer();
         KeepingConnector cache = new(server);
+        string next = url[..url.IndexOf(':')] + "://files.example/data/digits.txt";
 
-        (TransferResult first, _) = await RunAsync(cache, "sftp://files.example/data/missing.txt", Password);
-        (TransferResult second, byte[] digits) = await RunAsync(cache, "sftp://files.example/data/digits.txt", Password);
+        (TransferResult first, _) = await RunAsync(cache, url, Password, resumeFrom, maxFileSize);
+        (TransferResult second, byte[] digits) = await RunAsync(cache, next, Password);
         await cache.CloseAsync();
         await server.WhenSessionsEndAsync();
 
-        Assert.IsFalse(first.IsSuccess);
+        Assert.AreEqual(expected, first.ExitCode);
+        Assert.AreEqual(1, first.Report?.ConnectionCount);
+        Assert.AreEqual("0123456789", Encoding.ASCII.GetString(digits));
+        Assert.AreEqual(0, second.Report?.ConnectionCount);
+        Assert.HasCount(1, server.Targets);
+    }
+
+    [TestMethod]
+    [DataRow("sftp://files.example/data/hello.txt", DisplayName = "SFTP")]
+    [DataRow("scp://files.example/data/hello.txt", DisplayName = "SCP")]
+    public async Task ExecuteAsync_AFailureWhileTheBytesMove_IsNotKeptForTheNextUrl(string url)
+    {
+        InMemorySshServer server = NewServer();
+        KeepingConnector cache = new(server);
+        string next = url[..url.IndexOf(':')] + "://files.example/data/digits.txt";
+
+        (TransferResult first, _) = await RunAsync(cache, url, Password, maxFileSize: 3);
+        (TransferResult second, byte[] digits) = await RunAsync(cache, next, Password);
+        await cache.CloseAsync();
+        await server.WhenSessionsEndAsync();
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, first.ExitCode);
         Assert.AreEqual("0123456789", Encoding.ASCII.GetString(digits));
         Assert.AreEqual(1, second.Report?.ConnectionCount);
         Assert.HasCount(2, server.Targets);
@@ -86,7 +112,7 @@ public sealed class Cgr130Tests
         KeepingConnector cache = new(server);
 
         await RunAsync(cache, "sftp://files.example/data/hello.txt", Password);
-        (TransferResult second, _) = await RunAsync(cache, "sftp://files.example/data/missing.txt", Password);
+        (TransferResult second, _) = await RunAsync(cache, "sftp://files.example/data/digits.txt", Password, maxFileSize: 3);
         await cache.CloseAsync();
         await server.WhenSessionsEndAsync();
 
@@ -94,6 +120,64 @@ public sealed class Cgr130Tests
         Assert.HasCount(1, server.Targets);
         Assert.AreEqual(1, server.Events.Count(line => line.StartsWith("disconnect", StringComparison.Ordinal)));
         Assert.AreEqual(0, cache.WritesWhileClosing);
+    }
+
+    [TestMethod]
+    [DataRow("other", null, null, null, null, DisplayName = "another user")]
+    [DataRow(User, "/keys/other", null, null, null, DisplayName = "another private key")]
+    [DataRow(User, null, "/keys/known_hosts", null, null, DisplayName = "another known-hosts file")]
+    [DataRow(User, null, null, "00000000000000000000000000000000", null, DisplayName = "another --hostpubmd5")]
+    [DataRow(User, null, null, null, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", DisplayName = "another --hostpubsha256")]
+    public async Task ExecuteAsync_AKeptSessionAndAnotherUserKeyOrHostKeySetting_IsNotReused(string user, string? keyPath, string? knownHostsPath, string? md5, string? sha256)
+    {
+        InMemorySshServer server = NewServer();
+        KeepingConnector cache = new(server);
+        SshOptions ssh = new() { PrivateKeyPath = keyPath, KnownHostsPath = knownHostsPath, HostPublicKeyMd5 = md5, HostPublicKeySha256 = sha256 };
+
+        await RunAsync(cache, "sftp://files.example/data/hello.txt", Password);
+        await RunAsync(cache, "sftp://files.example/data/digits.txt", Password, ssh: ssh, user: user);
+        await cache.CloseAsync();
+        await server.WhenSessionsEndAsync();
+
+        Assert.HasCount(2, server.Targets);
+    }
+
+    [TestMethod]
+    [DataRow(true, 1, DisplayName = "the same callback")]
+    [DataRow(false, 2, DisplayName = "another callback")]
+    public async Task ExecuteAsync_AKeptSessionAndAHostKeyCallback_IsReusedOnlyForTheSameCallback(bool sameCallback, int connections)
+    {
+        InMemorySshServer server = NewServer();
+        KeepingConnector cache = new(server);
+        HostKeyAnswer first = new();
+        HostKeyAnswer second = sameCallback ? first : new();
+
+        await RunAsync(cache, "sftp://files.example/data/hello.txt", Password, ssh: new SshOptions { HostKeyAcceptance = first.Accept });
+        await RunAsync(cache, "sftp://files.example/data/digits.txt", Password, ssh: new SshOptions { HostKeyAcceptance = second.Accept });
+        await cache.CloseAsync();
+        await server.WhenSessionsEndAsync();
+
+        Assert.HasCount(connections, server.Targets);
+    }
+
+    private sealed class HostKeyAnswer
+    {
+        public bool Accept(string keyTypeName, ReadOnlyMemory<byte> key) => true;
+    }
+
+    [TestMethod]
+    [DataRow(true, false, DisplayName = "--crlf")]
+    [DataRow(false, true, DisplayName = "--use-ascii")]
+    public async Task ExecuteAsync_ALineEndingConversionOnANonEmptyScpUpload_FailsWithExit25(bool convertLineEndings, bool useAscii)
+    {
+        InMemorySshServer server = NewServer();
+        KeepingConnector cache = new(server);
+
+        (TransferResult result, _) = await RunAsync(cache, "scp://files.example/data/new.txt", Password, upload: "a\n"u8.ToArray(), useAscii: useAscii, convertLineEndings: convertLineEndings);
+        await cache.CloseAsync();
+        await server.WhenSessionsEndAsync();
+
+        Assert.AreEqual(CurlExitCode.UploadFailed, result.ExitCode);
     }
 
     [TestMethod]
@@ -134,7 +218,7 @@ public sealed class Cgr130Tests
         return server;
     }
 
-    private static async Task<(TransferResult Result, byte[] Output)> RunAsync(IConnector connector, string url, string password)
+    private static async Task<(TransferResult Result, byte[] Output)> RunAsync(IConnector connector, string url, string password, long? resumeFrom = null, long? maxFileSize = null, SshOptions? ssh = null, string user = User, byte[]? upload = null, bool useAscii = false, bool convertLineEndings = false)
     {
         SshProtocolHandler handler = new(
             connector,
@@ -150,7 +234,13 @@ public sealed class Cgr130Tests
         {
             Url = CurlUrl.Parse(url),
             Output = output,
-            Credentials = new NetworkCredential(User, password),
+            Credentials = new NetworkCredential(user, password),
+            Ssh = ssh,
+            Upload = upload is null ? null : new MemoryStream(upload),
+            UseAscii = useAscii,
+            ConvertLineEndings = convertLineEndings,
+            ResumeFrom = resumeFrom,
+            MaxFileSize = maxFileSize,
         });
         return (result, output.ToArray());
     }

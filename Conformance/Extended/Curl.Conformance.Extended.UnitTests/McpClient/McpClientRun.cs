@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.McpClient;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.McpClient;
@@ -17,7 +18,7 @@ internal static class McpClientRun
     public static readonly McpReferenceTool Echo = new("echo", "Echoes its text", """{"content":[{"type":"text","text":"hello"}],"isError":false}""");
 
     public static Task<CurlRunResult> RunAsync(McpStreamableHttpReferenceServer server, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-m", "30", .. arguments]);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(Port, server)], ["-sS", .. arguments]);
 
     public static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);
 

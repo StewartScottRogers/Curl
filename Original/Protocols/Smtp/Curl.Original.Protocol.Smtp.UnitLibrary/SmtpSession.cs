@@ -26,8 +26,10 @@ namespace Curl.Original.Protocol.Smtp;
 /// bytes is exit 100; a reply line holding a NUL byte is exit 8
 /// <c>NUL byte in server response line</c>, the line unreported (BL-1121); a command that
 /// cannot be written is exit 55 (<see cref="SmtpSendFailedException" />, BL-1243).</item>
-/// <item>No failure above sends <c>QUIT</c>. Once the session is open, <c>QUIT</c>'s reply is
-/// read and whatever it says is ignored, as curl ignores it.</item>
+/// <item>Once the session is open, a server response timeout, a reply line that is too long and a NUL byte
+/// still send <c>QUIT</c>, and so does <c>-m</c> passing while the end-of-data reply is awaited (STD-587); a
+/// failure before that, a server that closes and <c>-m</c> elsewhere send none. <c>QUIT</c>'s reply is read
+/// and whatever it says is ignored, as curl ignores it.</item>
 /// <item>Given an <see cref="ISaslAuthenticator" />, a session opened with <c>EHLO</c>
 /// authenticates through <see cref="SmtpSaslAuthentication" /> before anything else
 /// (BL-541); one greeted with <c>HELO</c> never does.</item>
@@ -92,16 +94,19 @@ internal sealed class SmtpSession(
             {
                 return failure;
             }
+
+            channel.IsSessionOpen = true;
         }
         catch (SmtpReplyMissingException missing)
         {
-            // The report keeps the last complete reply's code, the greeting's 220 when EHLO was cut off (STD-414).
-            return TransferResult.Failure(CurlExitCode.RecvError, missing.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
+            // The report keeps the last complete reply's code, the greeting's 220 when the server closed before EHLO's (STD-414);
+            // part of a reply makes it 000 (STD-582).
+            return TransferResult.Failure(CurlExitCode.RecvError, missing.Message) with { Report = new TransferReport { ResponseCode = channel.IsReplyUnfinished ? 0 : channel.LastReplyCode } };
         }
         catch (ServerResponseTimeoutException timedOut)
         {
-            // curl's pingpong timeout: no QUIT, and the report keeps the last complete reply's code (STD-439).
-            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
+            // curl's pingpong timeout in the connect phase: no QUIT, and the response code curl 8.24.0 keeps (STD-514, STD-580).
+            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message) with { Report = new TransferReport { ResponseCode = channel.ReplyCodeKeptByTimeout } };
         }
         catch (SmtpNulByteInReplyException)
         {
@@ -124,7 +129,7 @@ internal sealed class SmtpSession(
                 context.Events.ReportInfo(infoLine);
             }
 
-            // The report keeps the last reply's code, the 334 challenge for a failed NTLM exchange (STD-470), and
+            // The report keeps the last reply's code, the 334 challenge for a failed exchange (STD-470), and
             // curl's exit 94 is its strerror text, which no failf echoes to -v.
             return TransferResult.Failure(failure.ExitCode, failure.Message)
                 with
@@ -219,7 +224,7 @@ internal sealed class SmtpSession(
         }
         catch (OperationCanceledException) when (connectPhase.HasPassed)
         {
-            return connectPhase.Failure();
+            return connectPhase.Failure() with { Report = new TransferReport { ResponseCode = channel.ReplyCodeKeptByTimeout } };
         }
         finally
         {
@@ -327,9 +332,12 @@ internal sealed class SmtpSession(
     private async ValueTask<TransferResult?> UpgradeAsync()
     {
         channel.Trace.Enter("UPGRADETLS");
+        channel.IsSecuringConnection = true;
         ConnectResult secured = await tlsProvider
             .AuthenticateAsClientAsync(channel.Connection, context.Url.IdnHost, context.Events, channel.CancellationToken)
             .ConfigureAwait(false);
+        // A refused certificate's failure lists what the server sent too (STD-529, ADR-1713).
+        UpgradePeerCertificates = secured.PeerCertificates;
         if (secured.Connection is not { } connection)
         {
             return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!)
@@ -343,7 +351,6 @@ internal sealed class SmtpSession(
         }
 
         UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
-        UpgradePeerCertificates = secured.PeerCertificates;
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;

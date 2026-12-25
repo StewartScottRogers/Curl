@@ -21,10 +21,10 @@ public sealed partial class SshAlgorithmPreferencesTests
 
         diagnostics.Act("backends", $"{windows ?? "(null)"}, {openSsl ?? "(null)"}, {full ?? "(null)"}");
         diagnostics.Assert("WindowsReference backend", "WinCNG", windows);
-        diagnostics.Assert("OpenSslReference backend", "OpenSSL", openSsl);
+        diagnostics.Assert("OpenSslReference backend", "openssl compatible", openSsl);
         diagnostics.Assert("Full backend", "(null)", full ?? "(null)");
         Assert.AreEqual("WinCNG", windows);
-        Assert.AreEqual("OpenSSL", openSsl);
+        Assert.AreEqual("openssl compatible", openSsl);
         Assert.IsNull(full);
     }
 

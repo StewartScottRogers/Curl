@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net.Security;
 
 using Curl.Protocol.Abstractions;
@@ -142,7 +143,7 @@ internal static class Socks5GssapiNegotiation
             return ([], SocksProxyTunnel.Failed(CurlProxyCode.Gssapi, header[1] == RejectionMessage ? Socks5GssapiFailureText.Rejected(header) : invalidType(header)));
         }
 
-        var body = await SocksProxyTunnel.ReadReplyAsync(connection, (header[2] << 8) | header[3], cancellationToken).ConfigureAwait(false);
+        var body = await SocksProxyTunnel.ReadReplyAsync(connection, BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(2)), cancellationToken).ConfigureAwait(false);
         return body is null ? ([], SocksProxyTunnel.Failed(CurlProxyCode.Gssapi, bodyLost)) : (body, null);
     }
 
@@ -188,7 +189,9 @@ internal static class Socks5GssapiNegotiation
     {
         try
         {
-            byte[] message = [SubnegotiationVersion, messageType, (byte)(body.Length >> 8), (byte)body.Length, .. body];
+            var lengthBytes = new byte[2];
+            BinaryPrimitives.WriteUInt16BigEndian(lengthBytes, (ushort)body.Length);
+            byte[] message = [SubnegotiationVersion, messageType, .. lengthBytes, .. body];
             await connection.WriteAsync(message, cancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
             return null;

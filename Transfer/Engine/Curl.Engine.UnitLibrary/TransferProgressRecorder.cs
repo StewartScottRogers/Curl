@@ -135,7 +135,10 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     /// <summary>Whether the handler reported any bytes this hop, which decides whether <see cref="Finish" /> draws.</summary>
     private bool bytesReported;
 
-    /// <summary>Held by every report, the timer's tick and <see cref="Finish" />, which run on different threads.</summary>
+    /// <summary>
+    /// Held by every report, the timer's tick and <see cref="Finish" />, which run on different threads, across
+    /// each call of the live writer, so the writer's header claim and its write are never split by a tick.
+    /// </summary>
     private readonly object gate = new();
 
     /// <summary>The timer that ticks once a second so the meter and the bar move while no data arrives, or <see langword="null" />.</summary>
@@ -222,24 +225,29 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     /// <summary>
     /// Handles a request starting: the first only marks the transfer started and hands out the lines drawn
     /// so far; a later one ends the hop before it (releasing the held <c>-v</c> lines, drawing it done and
-    /// ending its line) and starts the next.
+    /// ending its line) and starts the next. It holds the gate the timer's tick holds, so a tick that lands
+    /// while the first request starts draws only once the live writer has written the lines handed to it,
+    /// and the runner's header lines before them, never a status line ahead of the header (GF-0159).
     /// </summary>
     /// <param name="restartsClock">Whether the new hop moves the start time to now.</param>
     /// <param name="doneDrawCount">How many done draws the hop before it gets.</param>
     private void StartRequest(bool restartsClock, int doneDrawCount)
     {
-        if (HasTransferStarted)
+        lock (gate)
         {
-            eventOutput?.Release();
-            DrawDone(doneDrawCount);
-            statusLines.Append(Environment.NewLine);
-            StartHop(restartsClock);
-        }
+            if (HasTransferStarted)
+            {
+                eventOutput?.Release();
+                DrawDone(doneDrawCount);
+                statusLines.Append(Environment.NewLine);
+                StartHop(restartsClock);
+            }
 
-        HasTransferStarted = true;
-        WriteLive();
-        progressBar?.ReportTransferStarted();
-        parallelProgress?.ReportTransferStarted();
+            HasTransferStarted = true;
+            WriteLive();
+            progressBar?.ReportTransferStarted();
+            parallelProgress?.ReportTransferStarted();
+        }
     }
 
     /// <summary>
@@ -329,9 +337,12 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     /// </remarks>
     public void ReportTransferDone()
     {
-        if (writeLive is not null && HasTransferStarted)
+        lock (gate)
         {
-            eventOutput?.Hold();
+            if (writeLive is not null && HasTransferStarted)
+            {
+                eventOutput?.Hold();
+            }
         }
     }
 
@@ -401,7 +412,13 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     /// Makes the draws curl makes as a hop that answered with a redirect ends: the one before
     /// the next hop, or the one <c>--max-redirs</c> refuses to follow with exit 47.
     /// </summary>
-    internal void FinishRedirectHop() => DrawDone(RedirectDoneDrawCount);
+    internal void FinishRedirectHop()
+    {
+        lock (gate)
+        {
+            DrawDone(RedirectDoneDrawCount);
+        }
+    }
 
     /// <summary>Draws the status line <paramref name="count" /> times as a done transfer's.</summary>
     /// <param name="count">How many draws.</param>

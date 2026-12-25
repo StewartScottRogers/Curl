@@ -22,7 +22,8 @@ namespace Curl.Console;
 /// writes <c>sq.txt</c>; <c>filename="../../dir/evil.txt"</c> writes <c>evil.txt</c>;
 /// <c>filename="C:\x\win.txt"</c> writes <c>win.txt</c>. <c>filename*=UTF-8''star.txt</c>,
 /// <c>FileName=Up.txt</c>, <c>inline</c> and <c>filename="dir/"</c> name nothing, so the URL's
-/// name <c>u.txt</c> is written; <c>filename=""</c> names the empty file, which fails to open.
+/// name <c>u.txt</c> is written. curl 8.21.0 treated <c>filename=""</c> as the empty file name, which
+/// failed to open; curl 8.24.0 treats an empty name, <c>.</c> and <c>..</c> as no filename.
 /// </para>
 /// <para>
 /// curl uses the value's bytes as the name. They are read here in the encoding the caller
@@ -56,9 +57,10 @@ internal static class ContentDispositionFileName
     /// <param name="line">One header line, with or without its CR LF.</param>
     /// <param name="fileNameEncoding">The encoding the name's bytes are read in.</param>
     /// <returns>
-    /// The name, which may be empty; <see langword="null" /> when the line is not a
-    /// <c>Content-Disposition</c> header, has no <c>filename=</c> parameter, or its value
-    /// ends in <c>/</c> or <c>\</c>.
+    /// The name; <see langword="null" /> when the line is not a
+    /// <c>Content-Disposition</c> header, has no <c>filename=</c> parameter, or its name,
+    /// after the last <c>/</c> or <c>\</c>, is empty, <c>.</c> or <c>..</c> (curl 8.24.0 treats
+    /// those as no filename).
     /// </returns>
     internal static string? Find(ReadOnlySpan<byte> line, Encoding fileNameEncoding)
     {
@@ -112,7 +114,7 @@ internal static class ContentDispositionFileName
     /// </summary>
     /// <param name="value">The bytes after <c>filename=</c>, to the end of the line.</param>
     /// <param name="fileNameEncoding">The encoding the name's bytes are read in.</param>
-    /// <returns>The name, or <see langword="null" /> when the value ends in <c>/</c> or <c>\</c>.</returns>
+    /// <returns>The name, or <see langword="null" /> when it is empty, <c>.</c> or <c>..</c>.</returns>
     private static string? ParseValue(ReadOnlySpan<byte> value, Encoding fileNameEncoding)
     {
         value = value.TrimStart(" \t"u8);
@@ -121,12 +123,13 @@ internal static class ContentDispositionFileName
             ? UpTo(value[1..], value[0])
             : UpTo(UpTo(UpTo(value, (byte)';'), (byte)'\r'), (byte)'\n').TrimEnd(" \t"u8);
         int slash = name.LastIndexOfAny((byte)'/', (byte)'\\');
-        if (slash >= 0 && slash == name.Length - 1)
+        ReadOnlySpan<byte> lastPart = UpTo(UpTo(name[(slash + 1)..], (byte)'\r'), (byte)'\n');
+        if (lastPart.IsEmpty || lastPart.SequenceEqual("."u8) || lastPart.SequenceEqual(".."u8))
         {
             return null;
         }
 
-        return fileNameEncoding.GetString(UpTo(UpTo(name[(slash + 1)..], (byte)'\r'), (byte)'\n'));
+        return fileNameEncoding.GetString(lastPart);
     }
 
     /// <summary>

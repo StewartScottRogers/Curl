@@ -247,14 +247,15 @@ public sealed class VerboseTransferEventWriterOpenSslTlsTests
     }
 
     // A certificate with no subjectAltName, CN=localhost, as https://localhost:28406/ and
-    // https://other:28406/: a match writes the common name, a mismatch nothing.
+    // https://other:28406/: curl 8.24.0 never reads the common name, so both fail the check
+    // with the subjectAltName line and no verify result (BL-6745).
     [TestMethod]
-    [DataRow("localhost", "*  common name: localhost (matched)\n* OpenSSL verify result: 0\n* SSL certificate verified via OpenSSL.\n")]
-    [DataRow("other", "")]
-    public void TlsHandshake_CertificateWithoutAlternativeNames_ChecksTheCommonName(string hostName, string expected)
+    [DataRow("localhost", "*  subjectAltName does not match hostname localhost\n")]
+    [DataRow("other", "*  subjectAltName does not match hostname other\n")]
+    public void TlsHandshake_CertificateWithoutAlternativeNames_DoesNotCheckTheCommonName(string hostName, string expected)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("scenario", "TlsHandshake_CertificateWithoutAlternativeNames_ChecksTheCommonName");
+        diagnostics.Arrange("scenario", "TlsHandshake_CertificateWithoutAlternativeNames_DoesNotCheckTheCommonName");
         diagnostics.Arrange("hostName", hostName);
         diagnostics.Arrange("expected", expected);
         using var certificate = SelfSigned("CN=localhost", alternativeNames: null);

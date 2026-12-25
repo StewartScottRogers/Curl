@@ -100,7 +100,7 @@ internal sealed class DnsUdpTransport(IDatagramConnector connector, IDnsQueryTra
     /// Connects the channel's socket to the server, so Linux and macOS report a closed port as Windows does rather than
     /// let the query time out; a socket error ends with exit 55, as the send path does.
     /// </summary>
-    private static void ConnectToServer(IDatagramChannel channel)
+    internal static void ConnectToServer(IDatagramChannel channel)
     {
         try
         {

@@ -17,6 +17,7 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
     private readonly List<byte[]> transcriptMessages = [];
     private Tls13CipherSuite suite = Tls13CipherSuite.Aes128GcmSha256;
     private byte[] masterSecret = [];
+    private byte[] resumptionMasterSecret = [];
     private bool retried;
 
     public ushort CipherSuite { get; init; } = Tls13CipherSuite.Aes128GcmSha256.Code;
@@ -141,7 +142,11 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
         Assert.AreEqual(HandshakeType.Finished, finished.Message!.Type);
         CollectionAssert.AreEqual(suite.KeySchedule.ComputeFinishedVerifyData(ClientHandshakeTrafficSecret, TranscriptHash()), finished.Message.Body);
         Assert.AreEqual(flight.Length, position + finished.BytesConsumed);
+        resumptionMasterSecret = suite.KeySchedule.DeriveResumptionMasterSecret(masterSecret, Hash([.. transcriptMessages, flight[position..]]));
     }
+
+    /// <summary>Gives the PSK a ticket with <paramref name="ticketNonce" /> resumes, once the client's Finished is checked: a later server's <see cref="Tickets" /> entry.</summary>
+    public byte[] ResumptionPreSharedKey(byte[] ticketNonce) => suite.KeySchedule.DeriveResumptionPreSharedKey(resumptionMasterSecret, ticketNonce);
 
     private static byte[] Body(byte[] message) => HandshakeMessageReader.Read(message).Message!.Body;
 

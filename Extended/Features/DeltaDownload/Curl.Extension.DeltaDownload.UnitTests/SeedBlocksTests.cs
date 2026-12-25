@@ -57,6 +57,18 @@ public sealed class SeedBlocksTests
     }
 
     [TestMethod]
+    public void Find_SequenceMatchesOf2_FollowingWindowWhoseWeakChecksumMatchesButNotItsMd4_DoesNotTakeTheBlock_Zsync06HashLengths()
+    {
+        // "@BB@" has the weak checksum of the second block "AAAA" but not its MD4, so the first block "CCCC" must not be taken on it.
+        var control = ZsyncControlFile.Parse(ZsyncFile.For("CCCCAAAA"u8.ToArray(), 4, "2,4,16"))!;
+        Assert.AreEqual(RollingChecksum.Of("AAAA"u8), RollingChecksum.Of("@BB@"u8));
+
+        var blocks = SeedBlocks.Find(control, "CCCC@BB@"u8);
+
+        CollectionAssert.AreEqual(new[] { false, false }, blocks.Found);
+    }
+
+    [TestMethod]
     public void Find_TwoBlocksAlike_TakesBothFromOneWindow()
     {
         var control = ZsyncControlFile.Parse(ZsyncFile.For(Encoding.ASCII.GetBytes("ABCDABCD"), 4))!;

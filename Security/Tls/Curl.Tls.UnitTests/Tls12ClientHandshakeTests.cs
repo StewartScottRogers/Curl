@@ -238,12 +238,27 @@ public sealed class Tls12ClientHandshakeTests
     [DataRow("brainpoolP256r1", TlsSignatureScheme.EcdsaSha224, (ushort)0xc02b)]
     [DataRow("rsa", TlsSignatureScheme.RsaPkcs1Sha224, (ushort)0xc02f)]
     [DataRow("ed448", TlsSignatureScheme.Ed448, (ushort)0xc02b)]
-    public void ServerKeyExchangeVerifiesWithTheSha224SchemesAndEd448WhenOffered(string credential, int scheme, int cipherSuite)
+    [DataRow("rsa-pss", TlsSignatureScheme.RsaPssPssSha256, (ushort)0xc02f)]
+    [DataRow("rsa-pss", TlsSignatureScheme.RsaPssPssSha512, (ushort)0x009e)]
+    public void ServerKeyExchangeVerifiesWithTheSchemesNotOfferedByDefaultWhenOffered(string credential, int scheme, int cipherSuite)
     {
         Tls12TestServer server = new(Credential(credential)) { CipherSuite = (ushort)cipherSuite, SignatureScheme = (ushort)scheme };
         Tls12ClientHandshake client = Client(DefaultSettings with { SignatureAlgorithms = [(ushort)scheme] });
 
         AssertCompletesWithServerKeys(client, server, Run(client, server));
+    }
+
+    // An id-RSASSA-PSS key signs only, so a server that picks an RSA key exchange with one is refused.
+    [TestMethod]
+    public void AnRsaPssCertificateOnAnRsaKeyExchangeSuiteIsRefused()
+    {
+        Tls12TestServer server = new(Credential("rsa-pss")) { CipherSuite = 0x009c };
+        Tls12ClientHandshake client = Client(EverySuite);
+
+        Tls12HandshakeOutput output = Run(client, server);
+
+        Assert.IsFalse(output.IsComplete);
+        Assert.AreEqual(TlsAlertDescription.BadCertificate, output.Failure!.Alert);
     }
 
     [TestMethod]
@@ -443,6 +458,39 @@ public sealed class Tls12ClientHandshakeTests
         Assert.AreEqual(7200u, second.Session.TicketLifetimeHint);
     }
 
+    // RFC 5077 section 3.3: an empty ticket means the server gives none, so OpenSSL ignores it (BL-7291).
+    [TestMethod]
+    public void AnEmptyTicketLeavesTheSessionToBeResumedByItsId()
+    {
+        Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256)) { IssueTicket = true, TicketIsEmpty = true };
+        Tls12ClientHandshake first = Client();
+        Run(first, server);
+        Tls12ClientHandshake second = Client(DefaultSettings with { SessionToResume = first.Session });
+
+        Tls12HandshakeOutput output = Run(second, server);
+
+        AssertCompletesWithServerKeys(second, server, output);
+        Assert.IsNull(first.Session!.Ticket);
+        Assert.AreEqual(0u, first.Session.TicketLifetimeHint);
+        Assert.IsTrue(second.IsResumed);
+    }
+
+    [TestMethod]
+    public void AResumptionByTicketAnsweredWithAnEmptyTicketKeepsTheOldOne()
+    {
+        Tls12TestSessionCache sessions = new();
+        TestServerCredential credential = TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256);
+        Tls12ClientHandshake first = Client();
+        Run(first, new Tls12TestServer(credential) { IssueTicket = true, Sessions = sessions });
+        Tls12ClientHandshake second = Client(DefaultSettings with { SessionToResume = first.Session });
+
+        Run(second, new Tls12TestServer(credential) { IssueTicket = true, TicketIsEmpty = true, Sessions = sessions });
+
+        Assert.IsTrue(second.IsResumed);
+        Assert.IsNotEmpty(first.Session!.Ticket!);
+        CollectionAssert.AreEqual(first.Session.Ticket, second.Session!.Ticket);
+    }
+
     [TestMethod]
     public void AServerThatDoesNotKnowTheSessionRunsAFullHandshake()
     {
@@ -565,6 +613,22 @@ public sealed class Tls12ClientHandshakeTests
     }
 
     [TestMethod]
+    public void ARequestedCertificateWhoseChainIsRefusedEndsTheHandshakeWithInternalErrorAndSendsNothing()
+    {
+        TestServerCredential clientCredential = Credential("ecdsa");
+        Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256)) { RequestClientCertificate = true };
+        Tls12ClientHandshake client = Client(DefaultSettings with { ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey) { IsChainRefused = true } });
+
+        Tls12HandshakeOutput output = Run(client, server);
+
+        Assert.IsFalse(output.IsComplete);
+        Assert.AreEqual(TlsAlertDescription.InternalError, output.Failure!.Alert);
+        Assert.IsTrue(output.Failure.ClientCertificateChainRefused);
+        Assert.IsFalse(client.ClientCertificateSent);
+        Assert.IsEmpty(output.MessagesToSend);
+    }
+
+    [TestMethod]
     public void TheChooserIsGivenTheRequestedAuthoritiesAndItsCertificateIsSentAndSigned()
     {
         TestServerCredential clientCredential = Credential("ecdsa");
@@ -634,6 +698,30 @@ public sealed class Tls12ClientHandshakeTests
         Assert.IsTrue(client.ClientCertificateSent);
         CollectionAssert.AreEqual(clientCredential.Certificate, server.ClientCertificates[0]);
         Assert.AreEqual(TlsSignatureScheme.Ed448, Tls12CertificateVerify.Decode(Body(output.MessagesToSend[2]), true).Value.SignatureAlgorithm);
+    }
+
+    // The key names SHA-512 as the one hash it signs with, so the request's SHA-256 scheme is passed over (measured with
+    // curl 8.24.0 on OpenSSL, STD-597).
+    [TestMethod]
+    public void AnRsaPssClientCertificateRestrictedToAHashSignsWithTheRequestedSchemeOfThatHash()
+    {
+        TestServerCredential clientCredential = TestServerCredential.RsaPss(TlsSignatureScheme.RsaPssPssSha512, new RsaPssKeyRestriction(HashAlgorithmName.SHA512, HashAlgorithmName.SHA512, 64));
+        Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256))
+        {
+            RequestClientCertificate = true,
+            ClientCertificateSchemes = [TlsSignatureScheme.RsaPssPssSha256, TlsSignatureScheme.RsaPssPssSha512],
+        };
+        Tls12ClientHandshake client = Client(DefaultSettings with
+        {
+            SignatureAlgorithms = [TlsSignatureScheme.EcdsaSecp256r1Sha256, TlsSignatureScheme.RsaPssPssSha256, TlsSignatureScheme.RsaPssPssSha512],
+            ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey),
+        });
+
+        Tls12HandshakeOutput output = Run(client, server);
+
+        // The server has already checked the CertificateVerify against the certificate's RSA-PSS key.
+        AssertCompletesWithServerKeys(client, server, output);
+        Assert.AreEqual(TlsSignatureScheme.RsaPssPssSha512, Tls12CertificateVerify.Decode(Body(output.MessagesToSend[2]), true).Value.SignatureAlgorithm);
     }
 
     [TestMethod]

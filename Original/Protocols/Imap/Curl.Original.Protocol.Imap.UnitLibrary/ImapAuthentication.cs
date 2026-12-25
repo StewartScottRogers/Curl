@@ -22,7 +22,7 @@ namespace Curl.Original.Protocol.Imap;
 /// <c>Login denied</c> with nothing more sent.</item>
 /// <item>A <c>+</c> whose text is not base64 (empty text or text starting <c>=</c> is an
 /// empty challenge) is handed over empty to a mechanism that ignores it. A mechanism that
-/// reads it - every GSSAPI challenge, the first one a CRAM-MD5, DIGEST-MD5 or NTLM exchange
+/// reads it - every GSSAPI challenge, the first one a CRAM-MD5 or DIGEST-MD5 exchange
 /// answers - is cancelled with <c>*</c>: the reply is read whatever it is, the mechanism is
 /// dropped from the offered ones and the authenticator chooses again. None left is
 /// <c>LOGIN</c> when it may be sent, and otherwise exit 67 <c>Authentication cancelled</c>
@@ -43,6 +43,8 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
 {
     private const string External = "EXTERNAL";
 
+    private const string Gssapi = "GSSAPI";
+
     /// <summary>The <see cref="SaslRequest.RequiredMechanism" /> that allows any mechanism.</summary>
     private const string AnyMechanism = "*";
 
@@ -53,11 +55,11 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
     private const string BearerOption = "CURLOPT_XOAUTH2_BEARER";
 
     /// <summary>
-    /// The mechanisms curl 8.21.0's <c>Curl_sasl_is_blocked</c> explains, in the order its
+    /// The mechanisms curl 8.24.0's <c>Curl_sasl_is_blocked</c> explains, in the order its
     /// <c>-v</c> names them (BL-1219).
     /// </summary>
     private static readonly string[] UnchosenMechanisms =
-        ["GSSAPI", "SCRAM-SHA-256", "SCRAM-SHA-1", "DIGEST-MD5", "CRAM-MD5", "NTLM", "OAUTHBEARER", "XOAUTH2"];
+        ["GSSAPI", "SCRAM-SHA-256", "SCRAM-SHA-1", "DIGEST-MD5", "CRAM-MD5", "OAUTHBEARER", "XOAUTH2"];
 
     /// <summary>
     /// The mechanisms <c>--oauth2-bearer</c> makes curl prefer when no <c>AUTH=</c> option
@@ -182,8 +184,8 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
 
     /// <summary>
     /// Writes curl's line for each enabled mechanism it did not choose, as its Schannel build
-    /// writes them (<c>sasl_unchosen</c>): <c>EXTERNAL</c> with a password; SCRAM, DIGEST-MD5,
-    /// CRAM-MD5 and NTLM <c>not builtin</c>, its build macros reading so; GSSAPI and the bearer
+    /// writes them (<c>sasl_unchosen</c>): <c>EXTERNAL</c> with a password; SCRAM, DIGEST-MD5
+    /// and CRAM-MD5 <c>not builtin</c>, its build macros reading so; GSSAPI and the bearer
     /// mechanisms what they miss.
     /// </summary>
     private void ReportUnchosen(SaslRequest request, string[] enabled)
@@ -281,8 +283,8 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
 
     /// <summary>
     /// Decodes a <c>+</c> continuation's text, blanks and line end trimmed. One that is not
-    /// base64 is empty when its text starts with <c>=</c> or <paramref name="mechanism" />
-    /// ignores it (ADR-0133), and cancels the exchange otherwise (BL-1220).
+    /// base64, <c>=</c> included, is empty when <paramref name="mechanism" /> ignores it
+    /// (ADR-0133), and cancels the exchange otherwise (BL-1220, ADR-1733).
     /// </summary>
     /// <param name="continuation">The <c>+</c> line.</param>
     /// <param name="mechanism">The exchange's mechanism.</param>
@@ -297,19 +299,19 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
             return buffer[..written];
         }
 
-        return text.StartsWith('=') || !ReadsChallenge(mechanism, index) ? [] : null;
+        return ReadsChallenge(mechanism, index) ? null : [];
     }
 
     /// <summary>
     /// Whether curl decodes challenge <paramref name="index" /> of <paramref name="mechanism" />
     /// (<c>get_server_message</c> in <c>lib/curl_sasl.c</c>): every GSSAPI challenge, and the
-    /// first one a CRAM-MD5, DIGEST-MD5 or NTLM exchange answers (NTLM's Type 2).
+    /// first one a CRAM-MD5 or DIGEST-MD5 exchange answers.
     /// </summary>
     private static bool ReadsChallenge(string mechanism, int index) =>
         mechanism.ToUpperInvariant() switch
         {
             "GSSAPI" => true,
-            "CRAM-MD5" or "DIGEST-MD5" or "NTLM" => index == 0,
+            "CRAM-MD5" or "DIGEST-MD5" => index == 0,
             _ => false,
         };
 
@@ -331,6 +333,8 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
     /// <c>EXTERNAL</c> first when the options name it, as curl prefers it, then any other.
     /// With <c>AUTH=</c> options the request requires <c>*</c>, so a bearer token does not
     /// keep the password mechanisms from being chosen (BL-5880).
+    /// When GSSAPI is the one mechanism the options prefer, the request requires <c>GSSAPI</c>, which is the only case curl
+    /// 8.24.0 chooses GSSAPI for a user with a password (upstream tests 5033 to 5037).
     /// </summary>
     private (string Mechanism, SaslRequest Request)? ChooseMechanism(SaslRequest request, ImapLoginOptions options, IReadOnlyList<string> offered)
     {
@@ -346,9 +350,11 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
             return (externalMechanism, external);
         }
 
-        SaslRequest preferred = options.NamesMechanisms ? request with { RequiredMechanism = AnyMechanism } : request;
+        SaslRequest preferred = options.NamesMechanisms ? request with { RequiredMechanism = RequiredMechanismFor(options) } : request;
         return authenticator.ChooseMechanism(preferred, allowed) is { } mechanism ? (mechanism, preferred) : null;
     }
+
+    private static string RequiredMechanismFor(ImapLoginOptions options) => options.PrefersGssapiAlone ? Gssapi : AnyMechanism;
 
     /// <summary>
     /// Sends <c>AUTHENTICATE</c> and answers each <c>+</c> until the tagged completion.
@@ -385,11 +391,11 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
     }
 
     /// <summary>
-    /// Tells whether a mechanism that needs the server's challenge has had it: NTLM finishes only once its Type 2 is
-    /// answered with the Type 3, and LOGIN finishes only once its password prompt is answered, so a tagged <c>OK</c>
+    /// Tells whether a mechanism that needs the server's challenge has had it: LOGIN finishes only once its password prompt is
+    /// answered, and DIGEST-MD5 once its challenge and rspauth are, so a tagged <c>OK</c>
     /// before that is a refusal (RFC 4422 section 3.6, BL-5013, BL-5398).
     /// </summary>
-    private bool HasFinished(string mechanism) => challengesHanded >= (mechanism == "DIGEST-MD5" ? 2 : mechanism == "NTLM" || mechanism == "LOGIN" ? 1 : 0);
+    private bool HasFinished(string mechanism) => challengesHanded >= (mechanism == "DIGEST-MD5" ? 2 : mechanism == "LOGIN" ? 1 : 0);
 
     /// <summary>Reads the next tagged response or <c>+</c> continuation, skipping untagged lines.</summary>
     /// <exception cref="ImapResponseMissingException">The server closed before a response was complete.</exception>
@@ -468,7 +474,11 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
             return ExchangeOutcome.Refused;
         }
 
-        context.Events.ReportInfo(reason);
+        if (reason.Length > 0)
+        {
+            context.Events.ReportInfo(reason);
+        }
+
         return await CancelAsync().ConfigureAwait(false);
     }
 

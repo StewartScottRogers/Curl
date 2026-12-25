@@ -28,6 +28,8 @@ public sealed class Cgr239Tests
         TransferResult result = StampedTimings.Without(await handler.ExecuteAsync(SmtpProtocolHandlerTwoUrlTests.Context("v")));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsFalse(first.IsClosed);
+        Assert.IsTrue(connector.Targets[0].AcceptsKeptSession!(first.Session!));
+        Assert.IsFalse(connector.Targets[1].AcceptsKeptSession!(first.Session!), "the pool must not reuse it for another user (STD-589)");
         Assert.AreEqual(SmtpProtocolHandlerTwoUrlTests.Envelope, first.SentText);
         Assert.AreEqual(SmtpProtocolHandlerTwoUrlTests.Envelope, second.SentText);
 

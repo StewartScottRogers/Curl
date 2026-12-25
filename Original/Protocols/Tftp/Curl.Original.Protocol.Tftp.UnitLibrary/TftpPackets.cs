@@ -131,17 +131,17 @@ internal static class TftpPackets
     }
 
     /// <summary>
-    /// Builds the bare ERROR packet curl 8.21.0 sends when its download writer stops a
-    /// download (<c>tftp_rx</c>'s <c>TFTP_EVENT_ERROR</c>): the opcode and, in the error-code
-    /// field, the last block acknowledged, with no message and no NUL.
+    /// Builds the bare ERROR packet curl sends when it abandons a started transfer - its
+    /// download writer stopped it, or the server sent an ERROR packet: the opcode and, in the
+    /// error-code field, a block number, with no message and no NUL.
     /// </summary>
-    /// <param name="lastAcknowledgedBlock">The last block acknowledged; 0 when only an OACK was.</param>
+    /// <param name="block">The last block acknowledged by a download (0 when only an OACK was) or sent by an upload.</param>
     /// <returns>The four-byte datagram.</returns>
-    internal static byte[] BuildAbandonment(ushort lastAcknowledgedBlock)
+    internal static byte[] BuildAbandonment(ushort block)
     {
         var packet = new byte[4];
         BinaryPrimitives.WriteUInt16BigEndian(packet, ErrorOpcode);
-        BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), lastAcknowledgedBlock);
+        BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2), block);
         return packet;
     }
 

@@ -113,6 +113,17 @@ public sealed class WebSocketReplTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ConnectFailureQuotingControlCharacters_EscapesThem()
+    {
+        RecordingConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "closed (\u001b\nred)"));
+
+        TransferResult result = await Hook(new ScriptedLineReader(true))
+            .ExecuteAsync(Context("ws://server.example.com/chat"), Services(connector), NeverSent);
+
+        Assert.AreEqual("closed (\\x1B\\x0Ared)", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_HttpUrl_LeavesTheTransferToCurl()
     {
         RecordingConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "unused"));
@@ -182,4 +193,15 @@ public sealed class WebSocketReplTransferHookTests
         Output = new MemoryStream(),
         CancellationToken = TestContext.CancellationToken,
     };
+
+    [TestMethod]
+    public async Task ExecuteAsync_RefusingStatusLineHoldingControlCharacters_IsQuotedEscaped()
+    {
+        ScriptedConnection connection = new((1, "HTTP/1.1 400 \u001b[2J\nx\r\n\r\n"u8.ToArray()));
+
+        TransferResult result = await Hook(new ScriptedLineReader(true))
+            .ExecuteAsync(Context("ws://server.example.com/chat"), Services(new RecordingConnector(ConnectResult.Connected(connection))), NeverSent);
+
+        Assert.AreEqual("Refused WebSocket upgrade: the server answered \"HTTP/1.1 400 \\x1B[2J\\x0Ax\", not 101 Switching Protocols", result.ErrorMessage);
+    }
 }

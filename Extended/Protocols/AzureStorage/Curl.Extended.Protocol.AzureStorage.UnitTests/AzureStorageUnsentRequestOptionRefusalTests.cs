@@ -37,6 +37,22 @@ public sealed class AzureStorageUnsentRequestOptionRefusalTests
         Assert.IsEmpty(connector.Targets);
     }
 
+    [TestMethod]
+    [DataRow("az", "az://acct/ctr/b")]
+    [DataRow("abfs", "abfs://fs@acct/p")]
+    [DataRow("abfss", "abfss://fs@acct/p")]
+    public async Task ExecuteAsync_AppendUpload_FailsWithExit4NamingAppendOptionBeforeConnecting(string scheme, string url)
+    {
+        QueuedAzureStorageConnector connector = new();
+        TransferContext context = new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Upload = new MemoryStream([1, 2, 3]), Append = true };
+
+        TransferResult result = await new AzureStorageProtocolHandler(connector, _ => null, 8, 8).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, scheme + ":// does not support -a/--append;");
+        Assert.IsEmpty(connector.Targets);
+    }
+
     private static TransferContext Context(Curl.Protocol.Abstractions.HttpRequestOptions? http, TimeCondition? timeCondition = null) =>
         new() { Url = CurlUrl.Parse("az://acct/ctr/b"), Output = new MemoryStream(), Http = http, TimeCondition = timeCondition };
 }

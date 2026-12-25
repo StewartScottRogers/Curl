@@ -35,8 +35,10 @@ internal sealed record ToolEasyHandle(CurlEasy Easy, IToolEasyTransfer Hooks) : 
     /// <see cref="SetOptions(IEnumerable{EasySetopt}, Func{EasySetopt, CurlCode})" /> makes them.
     /// </summary>
     /// <param name="setopts">The calls to make.</param>
+    /// <param name="ntlmIsBuiltIn">Whether <c>CURLOPT_HTTPAUTH</c> and <c>CURLOPT_PROXYAUTH</c> keep <c>CURLAUTH_NTLM</c>, as the NTLM extension has them (ADR-1644); on this handle only.</param>
     /// <returns><see langword="null" />, or the transfer's failure.</returns>
-    internal TransferResult? SetOptions(IEnumerable<EasySetopt> setopts) => SetOptions(setopts, s => Easy.SetOption(s.Option, s.Value));
+    internal TransferResult? SetOptions(IEnumerable<EasySetopt> setopts, bool ntlmIsBuiltIn = false) =>
+        SetOptions(setopts, s => Easy.SetOptionAsNtlmBuild(s.Option, s.Value, ntlmIsBuiltIn));
 
     /// <summary>
     /// Makes <paramref name="setopts" />' <c>curl_easy_setopt</c> calls through <paramref name="setOption" /> in order,

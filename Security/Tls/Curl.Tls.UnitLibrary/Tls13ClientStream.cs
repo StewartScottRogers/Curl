@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Curl.Tls;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace Curl.Tls;
 /// NewSessionTicket goes to the handshake (<see cref="Handshake" />), a CertificateRequest
 /// (once <c>post_handshake_auth</c> was offered) is answered with the handshake's
 /// Certificate, CertificateVerify and Finished, and a KeyUpdate moves the read keys on and,
-/// when the server asks, is answered before its own keys move on.
+/// when the server asks, is answered before the next write, which goes out under the client's next keys.
 /// <c>close_notify</c> ends the stream, and so does the transport ending without one, as
 /// with <c>SslStream</c>: <see cref="CloseNotifyReceived" /> tells the two apart, so the
 /// caller can fail an unfinished transfer with curl's exit 56 (ADR-0157). Any
@@ -149,8 +151,10 @@ public sealed class Tls13ClientStream : Stream
         }
     }
 
-    /// <inheritdoc />
-    public override Task FlushAsync(CancellationToken cancellationToken) => layer.FlushAsync(cancellationToken);
+    /// <summary>Does nothing: every write has flushed the transport before it returns.</summary>
+    /// <param name="cancellationToken">Not used.</param>
+    /// <returns>A completed task.</returns>
+    public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <inheritdoc />
     public override void Flush() => transport.Flush();
@@ -191,7 +195,7 @@ public sealed class Tls13ClientStream : Stream
         ObjectDisposedException.ThrowIf(disposed, this);
         if (failure is not null)
         {
-            throw new TlsAlertException(failure.Alert, failure.IsFromServer);
+            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader };
         }
     }
 
@@ -276,10 +280,10 @@ public sealed class Tls13ClientStream : Stream
         postHandshakeBytes.AddRange(content);
         while (true)
         {
-            HandshakeMessageReadResult read = HandshakeMessageReader.Read(postHandshakeBytes.ToArray());
+            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(postHandshakeBytes), RefusalOf);
             if (read.Alert is { } alert)
             {
-                throw new TlsAlertException(alert, false);
+                throw new TlsAlertException(alert, false) { IsMessageRefusedByHeader = true };
             }
 
             if (read.Message is null)
@@ -293,11 +297,15 @@ public sealed class Tls13ClientStream : Stream
         }
     }
 
+    // The record layer takes a KeyUpdate; whether any other message may come is the handshake's to say.
+    private TlsAlertDescription? RefusalOf(HandshakeType type, int length) =>
+        type == HandshakeType.KeyUpdate ? HandshakeMessageLimits.RefusalOf(type, length) : Handshake.RefusalOf(type, length);
+
     private async Task ReceivePostHandshakeMessageAsync(HandshakeMessage message, byte[] encoded, CancellationToken cancellationToken)
     {
         if (message.Type == HandshakeType.KeyUpdate)
         {
-            await ReceiveKeyUpdateAsync(message.Body, cancellationToken).ConfigureAwait(false);
+            ReceiveKeyUpdate(message.Body);
             return;
         }
 
@@ -313,7 +321,7 @@ public sealed class Tls13ClientStream : Stream
     }
 
     /// <summary>Takes a KeyUpdate (RFC 8446 section 4.6.3), which must end its record because the keys change after it.</summary>
-    private async Task ReceiveKeyUpdateAsync(byte[] body, CancellationToken cancellationToken)
+    private void ReceiveKeyUpdate(byte[] body)
     {
         if (postHandshakeBytes.Count > 0)
         {
@@ -333,7 +341,7 @@ public sealed class Tls13ClientStream : Stream
         layer.UpdateReadKeys();
         if (body[0] == 1)
         {
-            await layer.SendKeyUpdateAsync(false, cancellationToken).ConfigureAwait(false);
+            layer.OweKeyUpdate();
         }
     }
 }

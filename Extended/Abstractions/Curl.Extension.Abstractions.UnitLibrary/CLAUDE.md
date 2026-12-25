@@ -21,9 +21,8 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   `context.WithOutputs(...)` (`TransferContextOutputs`) to capture curl's response and write a different
   one (a stored response for a 304), or with `context.WithRequest(url, method, body)`
   (`TransferContextRequests`) to send a request of its own (a WebDAV `PROPFIND`) through curl's HTTP stack; a
-  null method or body keeps the transfer's own. By default it calls `next` unchanged. A hook adds `-w`
-  variables by returning a `TransferResult` whose `Report` carries `ExtensionWriteOutValues` (name to
-  text, `result with { Report = result.Report with { ExtensionWriteOutValues = ... } }`): `%{name}` prints
+  null method or body keeps the transfer's own; `RoutedThrough(proxy)` replaces its proxy (ADR-1702). By default it calls `next` unchanged. A hook adds `-w`
+  variables by returning a `TransferResult` whose `Report` carries `ExtensionWriteOutValues` (name to text): `%{name}` prints
   the value only for a name curl has no variable of, so a curl variable is never shadowed, and a name
   given no value stays unknown (ADR-1130).
 - `Transfer/IDpopKeySource` is a transfer hook that holds a DPoP key (RFC 9449) and `Transfer/IDpopKey` that key as
@@ -38,25 +37,30 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   reflection request (ADR-1454). A hook puts one on the transfer with `context.WithRequestSigner(signer)` and the handler
   asks `context.SignedHeadersFor(method, url, headers)` (`TransferContextRequestSigning`), which finds it through every
   context that implements `IWrappingTransferContext`; a hook listed after `--dpop`'s that wraps a context implements it.
-- `Connection/IConnectionHook` supplies the connector (and optionally the datagram connector) a
-  transfer runs over in place of curl's, given curl's so it can reach a first hop through it.
-  `ConnectionHooks.ActivatedBy` keeps the one hook whose option was given and throws an
-  `ArgumentException` naming every option when two or more were; a host passes `ConnectorOver` and
-  `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's connectors when no hook is active.
+- `Connection/IConnectionHook` supplies the connector (and maybe the datagram connector) a
+  transfer runs over in place of curl's, given curl's for a first hop. `ConnectionHooks.ActivatedBy` throws an
+  `ArgumentException` naming every option for two; a host passes `ConnectorOver` and `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's
+  without one, and `ExtensionRequestConnectorOver` to other hooks (ADR-1815). `OpensTunnel` is true unless a hook says not;
+  FTP's `-P` is refused under one (ADR-1829).
 - `Resolution/IResolverHook` supplies the `IDnsResolver` a transfer looks host names up with in place
   of curl's (DNS-over-TLS, DNS-over-QUIC, Oblivious DoH), given curl's. `ResolverHooks.ActivatedBy`
   keeps the one hook whose option was given and throws an `ArgumentException` naming every option when
   two or more were, or one was beside `--doh-url`; a host passes `ResolverOver` to the engine's
-  `extensionResolver` (ADR-1012), which keeps curl's resolver when no hook is active.
+  `extensionResolver` (ADR-1012), which keeps curl's resolver when no hook is active. `CheckedBy` and `Through`
+  lend the hook `ResolverHookServices`: the certificate checks and the proxy selector (ADR-1701).
 - `Certificates/ICertificateCheckHook` adds a check to a server's certificate chain after curl's own
-  verification accepted it (DANE/TLSA, Certificate Transparency, ML-DSA): it returns `null` to let the
+  verification accepted it (DANE, SCTs, ML-DSA): it returns `null` to let the
   chain stand or the message the transfer fails with as exit 60. `CertificateCheckHooks.ActivatedBy` keeps
   every hook whose option was given, run in order until one refuses; a host passes `ConnectorOver` and
-  `TlsProviderOver` to the engine's `extensionCertificateConnector` and `extensionTlsProvider` (ADR-1016).
-  A chain curl refused, a reused connection and a connection without TLS pass through unchecked, so a
-  check can only add a refusal. A check is given the host and the port the connection was made to: the connect's
-  target port, or for an in-place upgrade (STARTTLS) the port the checking connector opened the plaintext connection
-  to, or `null` when it did not open it (ADR-1141).
+  `TlsProviderOver` to the engine (ADR-1016).
+  A chain curl refused, a reused connection the checks accepted and a connection without TLS pass through, so a
+  check can only add a refusal; a connect with TLS, QUIC included, is always checked, on an empty chain if it reported none (ADR-1682).
+  A kept connection's in-place TLS is judged by its session's `TlsUpgrade`; a refused one is replaced (ADR-1715).
+  An extension that runs its own handshake asks `HandshakeCertificateChecks`: `VerifyChainBeforeChecks` in it, then
+  `RefusalOfChecksAsync` before sending anything; `VerifyServerCertificateChain` refuses under a check (ADR-1695). A check is given the host and port connected to,
+  for an in-place upgrade the port the checking connector opened, or `null` when it did not (ADR-1141).
+  A refused DNS resolver is named in the unresolved host's message (ADR-1703).
+  A check's own lookups use the tunnel a host lends with `LookUpThroughTunnelOf`, or are refused (ADR-1828).
 - `Arguments/IArgumentExpander` turns one extension option's value into curl command-line arguments (URLs, `-X`,
   `-H`, `--data-binary`, `--next`), so an extension can supply whole requests. `ArgumentExpansion.Expand` replaces
   each expander's `--name value` or `--name=value` in the top-level arguments with them (not after a bare `--`, not in
@@ -71,9 +75,12 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   and strings). A positional argument it does not claim stays a URL, and one right after an option that may take it
   as its value (`-d a=1`) is never claimed.
 
-- `UrlPercentDecoding` decodes a part of an extension protocol's URL (ADR-1429): `BytesOf` gives every `%XX` its
-  byte, for a field that carries bytes; `Utf8TextOf` gives the text, or `null` when those bytes are not valid UTF-8,
-  for a field that can only hold text, which the extension then refuses.
+- `UrlPercentDecoding` decodes part of an extension protocol's URL (ADR-1429): `BytesOf` gives every `%XX` its
+  byte; `Utf8TextOf` gives the text, or `null`, which the extension refuses, for bytes that are not UTF-8.
+
+- `CertificateTransparency/EmbeddedTimestampVerification` verifies embedded SCTs (ADR-1770).
+
+- `Transfer/SslRequired{Refusal,Connector}`: `--ssl-reqd` (ADR-1704, 1752).
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in
 `Curl.Extension.Abstractions.UnitTests`.

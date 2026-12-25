@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using Curl.Http2;
 using Curl.Http3;
@@ -49,7 +49,7 @@ public sealed partial class HttpProtocolHandlerTests
                 new[] { ":method: GET", ":scheme: https", ":authority: example.com", ":path: /", "user-agent: curl/8.18.0", "accept: */*" },
                 await RequestFieldsAsync(stream));
             Assert.AreEqual(1, stream.EndCount, "a request without a body ends with its HEADERS");
-            CollectionAssert.Contains(events.Info, "using HTTP/3");
+            CollectionAssert.DoesNotContain(events.Info, "using HTTP/3");
             CollectionAssert.AreEqual(CurlControlStream, quic.UnidirectionalStreams[0].Written.ToArray());
             CollectionAssert.AreEqual(new byte[] { 0x02 }, quic.UnidirectionalStreams[1].Written.ToArray());
             CollectionAssert.AreEqual(new byte[] { 0x03 }, quic.UnidirectionalStreams[2].Written.ToArray());
@@ -286,7 +286,7 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
+        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", result.ErrorMessage);
         Assert.AreEqual(0x10eL, stream.AbortCode, "H3_MESSAGE_ERROR");
     }
 
@@ -335,7 +335,6 @@ public sealed partial class HttpProtocolHandlerTests
             string.Join(
                 "\n",
                 [
-                    "using HTTP/3",
                     .. openedLines,
                     "upload completely sent off: 3 bytes",
                     "HTTP/3 stream 0 refused by server, try again on a new connection",
@@ -343,7 +342,6 @@ public sealed partial class HttpProtocolHandlerTests
                     "Connection died, retrying a fresh connect (retry count: 1)",
                     "shutting down connection #0",
                     "Issue another request to this URL: 'https://example.com/'",
-                    "using HTTP/3",
                     .. openedLines,
                     "upload completely sent off: 3 bytes",
                     "Connection #0 to host example.com:443 left intact",
@@ -629,8 +627,8 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Diagnostics.Assert("error text", "ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
-        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
+        Diagnostics.Assert("error text", "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", result.ErrorMessage);
+        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", result.ErrorMessage);
     }
 
     /// <summary>Writes a QPACK string length of <paramref name="value" /> with an N-bit prefix, <paramref name="flags" /> above it.</summary>
@@ -785,7 +783,7 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.UrlMalformat, result.ExitCode);
         Diagnostics.Assert("error text", "HTTP/3 requested for non-HTTPS URL", result.ErrorMessage);
         Assert.AreEqual("HTTP/3 requested for non-HTTPS URL", result.ErrorMessage);
-        CollectionAssert.AreEqual(new[] { "HTTP/3 requested for non-HTTPS URL", "closing connection #-1" }, events.Info);
+        CollectionAssert.AreEqual(new[] { "HTTP/3 requested for non-HTTPS URL" }, events.Info);
         Assert.IsEmpty(connector.Targets);
         Assert.IsEmpty(connector.MultiplexedTargets);
     }
@@ -832,24 +830,24 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndMessage()
+    public async Task ExecuteAsync_Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage()
     {
-        // curl --http3 with nothing on UDP or TCP: curl: (56) QUIC: recvfrom() ... (measured, ADR-0144).
+        // curl 8.24.0 --http3 with nothing on UDP or TCP: curl: (56) Failed to connect to ... Could not connect to server (measured, ADR-1781).
         ConnectTimings timings = new(1, 2, null, null);
         QueueConnector connector = new(ConnectResult.Refused("Failed to connect to 127.0.0.1 port 18731 after 2015 ms: Could not connect to server", timings, connectionNumber: 3));
         connector.MultiplexedResults.Enqueue(MultiplexedConnectResult.Failed(CurlExitCode.RecvError, "QUIC: recvfrom() unexpectedly returned -1"));
         RecordingTransferEvents events = new();
 
         Diagnostics.Arrange("url", "https://127.0.0.1:18731/");
-        Diagnostics.Arrange("scenario", "Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndMessage");
+        Diagnostics.Arrange("scenario", "Http3QuicAndTcpFail_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage");
         TransferResult result = await Handler(connector).ExecuteAsync(
             Http3Context("https://127.0.0.1:18731/", new MemoryStream(), events: events, version: HttpVersionPreference.Http3));
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Diagnostics.Assert("error text", "QUIC: recvfrom() unexpectedly returned -1", result.ErrorMessage);
-        Assert.AreEqual("QUIC: recvfrom() unexpectedly returned -1", result.ErrorMessage);
+        Diagnostics.Assert("error text", "Failed to connect to 127.0.0.1 port 18731 after 2015 ms: Could not connect to server", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to 127.0.0.1 port 18731 after 2015 ms: Could not connect to server", result.ErrorMessage);
         Assert.AreEqual(timings, result.Report!.Timings!.Connect);
         CollectionAssert.Contains(events.Info, "closing connection #3");
     }
@@ -894,8 +892,8 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Diagnostics.Assert("error text", "Connection timed out after 1000 milliseconds", result.ErrorMessage);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
+        Diagnostics.Assert("error text", "Connection timeout after 1000 ms", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
     }
 
     private static QueueConnector QuicConnector(params FakeMultiplexedConnection[] quicConnections)

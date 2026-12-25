@@ -60,8 +60,7 @@ public sealed partial class HttpProtocolHandler
     /// Unix domain socket (read from curl 8.21.0, BL-867) rules out: reports the refusal's
     /// message; then fails <c>--http3-only</c> with the refusal's exit code and message before
     /// connecting; and runs <c>--http3</c> over TCP or the Unix socket, where a failure keeps
-    /// its own exit code but is reported with the refusal's message, the first message curl
-    /// wrote into its error buffer.
+    /// its own exit code and message, as curl 8.24.0 does (measured, ADR-1720).
     /// </summary>
     private async ValueTask<TransferResult> ExchangeWithoutHttp3Async(HttpRequestPlan plan, Http3Refusal refusal)
     {
@@ -71,7 +70,6 @@ public sealed partial class HttpProtocolHandler
             return FailBeforeConnecting(plan, refusal.ExitCode, refusal.Message);
         }
 
-        TransferResult result = await ConnectAndExchangeAsync(plan, earlier: null).ConfigureAwait(false);
-        return result.ExitCode == CurlExitCode.Ok ? result : result with { ErrorMessage = refusal.Message };
+        return await ConnectAndExchangeAsync(plan, earlier: null).ConfigureAwait(false);
     }
 }

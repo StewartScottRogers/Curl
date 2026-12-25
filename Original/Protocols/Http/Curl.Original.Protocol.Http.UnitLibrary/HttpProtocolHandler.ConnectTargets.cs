@@ -26,6 +26,7 @@ public sealed partial class HttpProtocolHandler
     /// carries the transfer's events for the connector to report through (ADR-0050) and its
     /// diagnostic log for the connector's own lines (ADR-0222). Under <c>-f</c> it sets
     /// <see cref="ConnectTarget.FailsOnHttpErrorStatus" />, for the lines of a refused CONNECT.
+    /// It names who the request acts as, so the pool never hands it a connection authenticated for another identity (ADR-1677).
     /// </summary>
     private static ConnectTarget TargetOf(HttpRequestPlan plan)
     {
@@ -45,6 +46,8 @@ public sealed partial class HttpProtocolHandler
             Events = plan.Context.Events,
             DiagnosticLog = plan.Context.DiagnosticLog,
             FailsOnHttpErrorStatus = plan.Options.Fail == HttpFailMode.Fail,
+            RequestIdentity = IdentityOf(plan),
+            AllowsNegotiate = (plan.AuthRequest.AllowedSchemes & HttpAuthSchemes.Negotiate) != 0,
         };
     }
 

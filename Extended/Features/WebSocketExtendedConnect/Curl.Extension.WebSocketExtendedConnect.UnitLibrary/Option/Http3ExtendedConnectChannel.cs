@@ -16,6 +16,9 @@ internal sealed class Http3ExtendedConnectChannel(Http3ExtendedConnectWebSocket 
         await webSocket.ReceiveFramesAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
+    public bool EndsInsideFrame => webSocket.EndsInsideFrame;
+
+    /// <inheritdoc />
     public async Task CloseAsync(CancellationToken cancellationToken) =>
         await webSocket.CloseAsync(cancellationToken).ConfigureAwait(false);
 }

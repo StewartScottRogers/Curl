@@ -136,7 +136,6 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
     [TestMethod]
     [DataRow("334 \r\n", DisplayName = "Empty text")]
     [DataRow("334\r\n", DisplayName = "No text")]
-    [DataRow("334 =!!\r\n", DisplayName = "Text starting =")]
     public async Task ExecuteAsync_EmptyCramMd5Challenge_IsHandedOverEmpty(string challenge)
     {
         var sasl = new RankedSaslAuthenticator(CramMd5, Plain);
@@ -150,6 +149,20 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
+    [DataRow("334 =\r\n", DisplayName = "=")]
+    [DataRow("334 =!!\r\n", DisplayName = "Text starting =")]
+    public async Task ExecuteAsync_CramMd5ChallengeStartingWithEquals_CancelsAndUsesTheNextMechanism(string challenge)
+    {
+        var sasl = new RankedSaslAuthenticator(CramMd5, Plain);
+
+        SmtpRun run = await RunAsync(
+            Offering("CRAM-MD5 PLAIN") + challenge + Cancelled + "334 \r\n235 ok\r\n" + HelpReplyAndBye, sasl);
+
+        Diagnostics.Diff("sent", Ehlo + "AUTH CRAM-MD5\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
+        Assert.AreEqual(Ehlo + "AUTH CRAM-MD5\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_BadDigestMd5Rspauth_IsHandedOverEmpty()
     {
         var sasl = new RankedSaslAuthenticator(DigestMd5);
@@ -160,21 +173,6 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
         Assert.AreEqual(Ehlo + "AUTH DIGEST-MD5\r\nZGlnZXN0\r\n=\r\n" + HelpAndQuit, run.Sent);
         Diagnostics.AssertValues("second challenge length handed over", 0, sasl.Challenges[1].Challenge.Length);
         Assert.IsEmpty(sasl.Challenges[1].Challenge);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_NtlmBadType2_SendsType1ThenCancels()
-    {
-        // curl never reads the 334 its Type 1 answers; the Type 2 after it is the one decoded.
-        var sasl = new RankedSaslAuthenticator(("NTLM", "type1"u8.ToArray(), ["type3"u8.ToArray()]), Plain);
-
-        SmtpRun run = await RunAsync(
-            Offering("NTLM PLAIN") + BadChallenge + BadChallenge + Cancelled + "334 \r\n235 ok\r\n" + HelpReplyAndBye, sasl);
-
-        Diagnostics.Diff("sent", Ehlo + "AUTH NTLM\r\ndHlwZTE=\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
-        Assert.AreEqual(Ehlo + "AUTH NTLM\r\ndHlwZTE=\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
-        Diagnostics.AssertResult(SmtpRun.HelpAnswered, run.Result);
-        Assert.AreEqual(SmtpRun.HelpAnswered, run.Result);
     }
 
     [TestMethod]
@@ -252,6 +250,21 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ExchangeGivesAnEmptyCancelReason_CancelsWithoutWritingALineAndTriesTheNextMechanism()
+    {
+        // BL-6892: a DIGEST-MD5 challenge curl cannot use is cancelled with * and no -v line.
+        var sasl = new RankedSaslAuthenticator(("GSSAPI", "token"u8.ToArray(), []), Plain) { CancelReason = string.Empty };
+        var events = new RecordingTransferEvents();
+
+        SmtpRun run = await RunAsync(Offering("GSSAPI PLAIN") + "334 \r\n334 \r\n" + Cancelled + "334 \r\n235 ok\r\n" + HelpReplyAndBye, sasl, events);
+
+        Diagnostics.Diff("sent", Ehlo + "AUTH GSSAPI\r\ndG9rZW4=\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
+        Assert.AreEqual(Ehlo + "AUTH GSSAPI\r\ndG9rZW4=\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
+        CollectionAssert.DoesNotContain(events.Transcript, "* ");
+        CollectionAssert.DoesNotContain(events.Info, string.Empty);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ExchangeCannotAnswerWithoutACancelReason_FailsWithLoginDeniedAndSendsNoCancel()
     {
         var sasl = new RankedSaslAuthenticator(("GSSAPI", "token"u8.ToArray(), []), Plain);
@@ -268,16 +281,16 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EmptyDigestMd5ChallengeWithNtlmOffered_CancelsThenSendsNtlmType1AndFailsLoginDenied()
+    public async Task ExecuteAsync_EmptyDigestMd5ChallengeWithCramMd5Offered_CancelsThenAnswersTheChallengeAndFailsLoginDenied()
     {
-        // BL-5033: DIGEST-MD5 given an empty 334 challenge is cancelled with *, then NTLM is tried.
+        // BL-5033: DIGEST-MD5 given an empty 334 challenge is cancelled with *, then CRAM-MD5 is tried.
         byte[] type1 = [.. "NTLMSSP"u8, 0, 1, 0, 0, 0];
         string type1Line = Convert.ToBase64String(type1);
-        var sasl = new RankedSaslAuthenticator(("DIGEST-MD5", null, []), ("NTLM", null, [type1])) { CancelReason = "DIGEST-MD5 handshake failure (empty challenge message)" };
+        var sasl = new RankedSaslAuthenticator(("DIGEST-MD5", null, []), ("CRAM-MD5", null, [type1])) { CancelReason = "DIGEST-MD5 handshake failure (empty challenge message)" };
 
-        SmtpRun run = await RunAsync(Offering("DIGEST-MD5 NTLM") + "334 \r\n" + Cancelled + "334 \r\n535 denied\r\n" + HelpReplyAndBye, sasl);
+        SmtpRun run = await RunAsync(Offering("DIGEST-MD5 CRAM-MD5") + "334 \r\n" + Cancelled + "334 \r\n535 denied\r\n" + HelpReplyAndBye, sasl);
 
-        string expected = Ehlo + "AUTH DIGEST-MD5\r\n*\r\nAUTH NTLM\r\n" + type1Line + "\r\n"; // No QUIT: the handler sends none after a refused login, as case (b) above.
+        string expected = Ehlo + "AUTH DIGEST-MD5\r\n*\r\nAUTH CRAM-MD5\r\n" + type1Line + "\r\n"; // No QUIT: the handler sends none after a refused login, as case (b) above.
         Diagnostics.Diff("sent", expected, run.Sent);
         Assert.AreEqual(expected, run.Sent);
         TransferResult denied = SmtpRun.LoginDeniedAfter(535);

@@ -54,6 +54,27 @@ internal readonly struct HttpLine
     }
 
     /// <summary>
+    /// Splits one line after the status line as <see cref="Split" /> does, first refusing one that starts
+    /// with a carriage return and is not exactly a carriage return and line feed, as curl 8.24.0 does
+    /// before it looks for a NUL byte or another carriage return (<c>http_rw_hd</c>, BL-6849).
+    /// </summary>
+    /// <param name="line">The line's bytes, ending in a line feed.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="HttpTransferException">
+    /// The line starts with a carriage return and is longer than a carriage return and line feed (exit 8,
+    /// <c>Invalid header termination</c>), or <see cref="Split" /> refuses it.
+    /// </exception>
+    internal static HttpLine SplitHeaderLine(ReadOnlySpan<byte> line)
+    {
+        if (line[0] == (byte)'\r' && line.Length != 2)
+        {
+            throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidHeaderTermination);
+        }
+
+        return Split(line);
+    }
+
+    /// <summary>
     /// Splits a status line at its terminator without refusing a carriage return in it, for
     /// the caller to parse first and only then <see cref="RefuseCarriageReturn" />: curl
     /// 8.22.0 fails <c>abc\rdef</c> as HTTP/0.9 (exit 1) and <c>HTTP/1.1 2\r00 OK</c> as an
@@ -84,7 +105,7 @@ internal readonly struct HttpLine
                 throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.NulByteInHeader);
             }
 
-            throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.CarriageReturnInHeader);
+            throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.CarriageReturnInHeader);
         }
     }
 

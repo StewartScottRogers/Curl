@@ -13,6 +13,14 @@ namespace Curl.Protocol.Abstractions;
 public interface IConnectionListener
 {
     /// <summary>
+    /// Gets why no peer could connect back whatever address were bound, as when a tunnel carries the transfer, or
+    /// <see langword="null" /> when the listener can be asked. A handler reads it before it looks an address up, binds a
+    /// port or announces one to the peer, and ends the transfer with it (ADR-1829).
+    /// </summary>
+    /// <value>A <see cref="ListenResult.Failed(CurlExitCode, string)" /> result, or <see langword="null" />, the default.</value>
+    ListenResult? RefusalBeforeListening => null;
+
+    /// <summary>
     /// Binds a listening port on <see cref="ListenTarget.Address" /> within
     /// <paramref name="target" />'s port range.
     /// </summary>

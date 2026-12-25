@@ -184,14 +184,25 @@ public sealed class MqttProtocolHandler : IProtocolHandler
             return credentialsRefused;
         }
 
-        ConnectResult connected = await connector
-            .ConnectAsync(CreateTarget(context), context.CancellationToken)
-            .ConfigureAwait(false);
+        ConnectResult connected;
+        try
+        {
+            connected = await connector
+                .ConnectAsync(CreateTarget(context), context.CancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled) when (context.Proxy is not null)
+        {
+            // -m ended the wait for the proxy: curl has counted the connection to it (STD-578).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { ConnectionCount = 1 };
+            throw;
+        }
+
         if (connected.Connection is not { } connection)
         {
             // curl 8.22.0 closes every connection it could not open (measured, BL-6086).
             context.Events.ReportInfo(MqttTransferMessages.ClosingConnection(connected.ConnectionNumber));
-            return FailedConnectResult(context, connected);
+            return WithPeerCertificates(FailedConnectResult(context, connected), connected.PeerCertificates);
         }
 
         context.Progress.ReportTransferStarted();
@@ -228,8 +239,12 @@ public sealed class MqttProtocolHandler : IProtocolHandler
         }
 
         ReportConnectionEnd(context.Events, result, followingLine, connected.ConnectionNumber);
-        return StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted, firstByteReceived);
+        return WithPeerCertificates(StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted, firstByteReceived), connected.PeerCertificates);
     }
+
+    // curl lists %{certs} whatever ends a transfer whose handshake it made, or refused once made (ADR-1713).
+    private static TransferResult WithPeerCertificates(TransferResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        peerCertificates.Count == 0 ? result : result with { Report = (result.Report ?? new TransferReport()) with { PeerCertificates = peerCertificates } };
 
     // The limit -m set has passed: the watchdog cancels the token only then.
     private static bool TimedOut(ITransferContext context) =>
@@ -258,11 +273,15 @@ public sealed class MqttProtocolHandler : IProtocolHandler
     private static TransferResult WithRequestSize(TransferResult result, long bytesSent) =>
         result with { Report = new TransferReport { DownloadSize = result.BytesTransferred, RequestSize = bytesSent } };
 
+    // Whether curl ends the connection of a transfer with this exit code by closing it rather than shutting it down.
+    private static bool IsReportedAsClosing(CurlExitCode exitCode) => exitCode is CurlExitCode.WriteError or CurlExitCode.OperationTimedOut;
+
     /// <summary>
     /// Reports how the transfer ended, as curl 8.21.0's <c>-v</c> does (measured, BL-935):
     /// the failure's message unless curl prints it without <c>failf</c>, then the line
     /// <c>lib/mqtt.c</c> adds after it (BL-1229), then <c>closing connection #N</c> after an
-    /// output write failure and <c>shutting down connection #N</c> after anything else.
+    /// output write failure or <c>-m</c> (measured with curl 8.24.0, STD-578) and
+    /// <c>shutting down connection #N</c> after anything else.
     /// </summary>
     private static void ReportConnectionEnd(ITransferEvents events, TransferResult result, string? followingLine, long connectionNumber)
     {
@@ -276,7 +295,7 @@ public sealed class MqttProtocolHandler : IProtocolHandler
             events.ReportInfo(followingLine);
         }
 
-        events.ReportInfo(result.ExitCode == CurlExitCode.WriteError
+        events.ReportInfo(IsReportedAsClosing(result.ExitCode)
             ? MqttTransferMessages.ClosingConnection(connectionNumber)
             : MqttTransferMessages.ShuttingDownConnection(connectionNumber));
     }

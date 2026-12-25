@@ -33,6 +33,11 @@ internal sealed partial class ManagedEasyTransfer
     /// </remarks>
     public void Reset()
     {
+        if (IsAddedToMulti)
+        {
+            return;
+        }
+
         headers.Clear();
         keptDigestChallenges = [];
         keptDigestStaysAvailable = false;
@@ -45,7 +50,11 @@ internal sealed partial class ManagedEasyTransfer
         ToolEvents = null;
         ToolProgress = null;
         ToolDispatch = null;
+        rtspSession.ForgetSessionId();
     }
+
+    /// <inheritdoc />
+    public bool IsAddedToMulti => shared.MultiOwners.ContainsKey(this);
 
     /// <summary>
     /// <c>curl_easy_pause</c>: records the directions to leave paused, and a transfer waiting on a callback's
@@ -81,7 +90,7 @@ internal sealed partial class ManagedEasyTransfer
     /// <c>CURLOPT_COOKIEJAR</c> file (<see cref="SaveCookieJarAsync" />),
     /// takes the attached share handle's cookie lock for libcurl's cookie flush and detaches from it, then closes the
     /// connection a connect-only perform left open or upgraded, if any, the handle's WebSocket connection, if any, and the handle's own idle pooled connections
-    /// (<see cref="OwnTheConnectionsOpened" />), as libcurl closes the handle's connection cache, FTP's sending <c>QUIT</c>,
+    /// (<see cref="OwnTheConnectionsOpened" />), as libcurl closes the handle's connection cache,
     /// and last the <c>--doh-url</c> connections kept in the handle's own cache; those kept in a multi handle's or a
     /// share handle's cache stay until it is cleaned up (ADR-1458).
     /// </summary>

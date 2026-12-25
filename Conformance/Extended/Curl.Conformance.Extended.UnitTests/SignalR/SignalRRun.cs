@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.SignalR;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.SignalR;
@@ -29,7 +30,7 @@ internal static class SignalRRun
         new([Version1()], [SignalRHubStep.Receive, SignalRHubStep.Records("{}"), SignalRHubStep.Receive, .. replies]);
 
     public static Task<CurlRunResult> RunAsync(SignalRReferenceHub hub, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(Port, hub)], ["-sS", "-m", "30", .. arguments]);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(Port, hub)], ["-sS", .. arguments]);
 
     public static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);
 

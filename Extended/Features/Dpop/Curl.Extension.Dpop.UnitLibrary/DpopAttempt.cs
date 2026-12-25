@@ -16,7 +16,7 @@ internal sealed class DpopAttempt(bool dumpsHead)
     /// <summary>Gets or sets the handler's result.</summary>
     public TransferResult Result { get; set; } = TransferResult.Success(0);
 
-    /// <summary>Gets or sets a value indicating whether the server refused the proof and gave a nonce it had not had (RFC 9449 §8, §9).</summary>
+    /// <summary>Gets or sets a value indicating whether the server's refusal demands a nonce this try did not send (RFC 9449 §8, §9).</summary>
     public bool AsksForNewNonce { get; set; }
 
     /// <summary>Writes the held response to the transfer's own outputs.</summary>

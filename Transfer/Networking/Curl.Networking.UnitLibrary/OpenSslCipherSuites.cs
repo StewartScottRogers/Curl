@@ -124,44 +124,55 @@ internal static class OpenSslCipherSuites
     /// </summary>
     /// <param name="ciphers">The <c>--ciphers</c> value, or <see langword="null" />.</param>
     /// <param name="tls13Ciphers">The <c>--tls13-ciphers</c> value, or <see langword="null" />.</param>
+    /// <param name="systemPolicy">The system's <c>openssl.cnf</c> policy, whose lists stand where an option is not given and may be empty (ADR-1879).</param>
     /// <returns>
-    /// <see langword="null" /> suites and message when neither option is given, so no policy
-    /// is set; the TLS 1.3 suites followed by the TLS 1.2-and-below suites when both lists
-    /// have a known entry; otherwise the exit 59 message for the first list that has none.
+    /// <see langword="null" /> suites and message when neither an option nor the policy sets a list, so the caller
+    /// decides what to offer (ADR-1802); the TLS 1.3 suites followed by the TLS 1.2-and-below suites when both options
+    /// have a known entry; otherwise the exit 59 message for the first option that has none.
     /// </returns>
-    public static (IReadOnlyList<TlsCipherSuite>? Suites, string? FailureMessage) Select(string? ciphers, string? tls13Ciphers)
+    public static (IReadOnlyList<TlsCipherSuite>? Suites, string? FailureMessage) Select(string? ciphers, string? tls13Ciphers, OpenSslSystemPolicy? systemPolicy = null)
     {
-        if (ciphers is null && tls13Ciphers is null)
-        {
-            return (null, null);
-        }
+        systemPolicy ??= OpenSslSystemPolicy.None;
+        return ciphers is null && tls13Ciphers is null && systemPolicy.KeepsDefaultSuites
+            ? (null, null)
+            : SelectNamed(ciphers, tls13Ciphers, systemPolicy);
+    }
 
-        var tls12Suites = Tls12SuitesOf(ciphers);
-        if (tls12Suites is not { Count: > 0 })
+    private static (IReadOnlyList<TlsCipherSuite>? Suites, string? FailureMessage) SelectNamed(string? ciphers, string? tls13Ciphers, OpenSslSystemPolicy systemPolicy)
+    {
+        if (Tls12SuitesOf(ciphers, systemPolicy) is not { } tls12Suites)
         {
             return (null, TlsFailureMessages.OpenSslCipherListUnusable(ciphers!));
         }
 
-        var tls13Suites = Tls13SuitesOf(tls13Ciphers);
-        if (tls13Suites.Count == 0)
-        {
-            return (null, TlsFailureMessages.OpenSslTls13CipherSuiteUnusable(tls13Ciphers!));
-        }
-
-        return ([.. tls13Suites, .. tls12Suites], null);
+        return Tls13SuitesOf(tls13Ciphers, systemPolicy) is { } tls13Suites
+            ? (tls13Suites.Concat(tls12Suites).ToArray(), null)
+            : (null, TlsFailureMessages.OpenSslTls13CipherSuiteUnusable(tls13Ciphers!));
     }
+
+    // Null when --ciphers names no suite; the policy's list may be empty.
+    private static IReadOnlyList<TlsCipherSuite>? Tls12SuitesOf(string? ciphers, OpenSslSystemPolicy systemPolicy) =>
+        ciphers is null ? systemPolicy.Tls12Suites ?? DefaultTls12Suites : NamedOrNull(OpenSslCipherString.Expand(ciphers));
+
+    // The same for --tls13-ciphers.
+    private static IReadOnlyList<TlsCipherSuite>? Tls13SuitesOf(string? tls13Ciphers, OpenSslSystemPolicy systemPolicy) =>
+        tls13Ciphers is null ? systemPolicy.Tls13Suites ?? DefaultTls13Suites : NamedOrNull(ParseTls13List(tls13Ciphers));
+
+    private static IReadOnlyList<TlsCipherSuite>? NamedOrNull(IReadOnlyList<TlsCipherSuite>? suites) => suites is { Count: > 0 } ? suites : null;
 
     /// <summary>
     /// The exit 59 message this build gives when it cannot apply the options at all, as on
     /// a platform without <see cref="CipherSuitesPolicy" />: the one for <c>--ciphers</c>
-    /// when it is given, otherwise the one for <c>--tls13-ciphers</c>.
+    /// when it is given, otherwise the one for <c>--tls13-ciphers</c>, and OpenSSL's <c>no ciphers available</c> when only
+    /// the system's <c>openssl.cnf</c> sets a list.
     /// </summary>
     /// <param name="ciphers">The <c>--ciphers</c> value, or <see langword="null" />.</param>
-    /// <param name="tls13Ciphers">The <c>--tls13-ciphers</c> value, given when <paramref name="ciphers" /> is not.</param>
+    /// <param name="tls13Ciphers">The <c>--tls13-ciphers</c> value, or <see langword="null" />.</param>
     /// <returns>The message curl prints.</returns>
-    public static string Unapplied(string? ciphers, string? tls13Ciphers) => ciphers is not null
-        ? TlsFailureMessages.OpenSslCipherListUnusable(ciphers)
-        : TlsFailureMessages.OpenSslTls13CipherSuiteUnusable(tls13Ciphers!);
+    public static string Unapplied(string? ciphers, string? tls13Ciphers) =>
+        ciphers is not null ? TlsFailureMessages.OpenSslCipherListUnusable(ciphers)
+            : tls13Ciphers is not null ? TlsFailureMessages.OpenSslTls13CipherSuiteUnusable(tls13Ciphers)
+            : TlsFailureMessages.OpenSslNoCiphersAvailable;
 
     /// <summary>
     /// Finds the suite an entry names: its IANA name, the <see cref="TlsCipherSuite" />
@@ -181,17 +192,10 @@ internal static class OpenSslCipherSuites
         return Tls12SuitesByOpenSslName.TryGetValue(entry, out var openSslSuite) ? openSslSuite : null;
     }
 
-    // The suites --ciphers selects, the default list when it is absent, or null for a
-    // value OpenSSL refuses.
-    private static IReadOnlyList<TlsCipherSuite>? Tls12SuitesOf(string? ciphers) =>
-        ciphers is null ? DefaultTls12Suites : OpenSslCipherString.Expand(ciphers);
-
-    // The suites --tls13-ciphers names, or the default list when it is absent.
-    private static IReadOnlyList<TlsCipherSuite> Tls13SuitesOf(string? tls13Ciphers) =>
-        tls13Ciphers is null ? DefaultTls13Suites : ParseTls13List(tls13Ciphers);
-
-    // Keeps the known TLS 1.3 suites, in the order given, each once.
-    private static List<TlsCipherSuite> ParseTls13List(string value)
+    /// <summary>Reads a list of TLS 1.3 suites, keeping the known ones in the order given, each once.</summary>
+    /// <param name="value">The <c>--tls13-ciphers</c> or <c>Ciphersuites</c> value.</param>
+    /// <returns>The suites, possibly none.</returns>
+    internal static IReadOnlyList<TlsCipherSuite> ParseTls13List(string value)
     {
         var suites = new List<TlsCipherSuite>();
         foreach (var entry in value.Split(EntrySeparators, StringSplitOptions.RemoveEmptyEntries))

@@ -11,7 +11,7 @@ public class Cgr204Tests
     {
         // Real curl 8.22.0 writes the header that crossed the limit once and counts it once (CGR-204).
         HttpResponseHeadBuilder builder = new();
-        builder.StartHead(Line("HTTP/1.1 200 OK"));
+        builder.StartHead(Line("HTTP/1.1 200 OK"), 200);
         for (int index = 0; index < 307; index++)
         {
             builder.AddLine(Line(HeaderOfLength(1000)));

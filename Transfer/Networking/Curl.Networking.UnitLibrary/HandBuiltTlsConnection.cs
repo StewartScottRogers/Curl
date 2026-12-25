@@ -122,7 +122,12 @@ internal sealed class HandBuiltTlsConnection(
 
     public nint? SocketHandle => plaintext.SocketHandle;
 
+    /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => plaintext.TlsSessionPeer;
+
     public bool HasPeerClosed => plaintext.HasPeerClosed;
+
+    public bool HasInputPending => plaintext.HasInputPending;
 
     /// <exception cref="MissingCloseNotifyException">The connection ended without <c>close_notify</c>.</exception>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
@@ -142,6 +147,12 @@ internal sealed class HandBuiltTlsConnection(
             }
 
             throw OpenSslAlertReadFailure(alert.Alert);
+        }
+        catch (TlsAlertException alert) when (!alert.IsFromServer && AlertReadFailureMessage is null && TlsFailureMessages.OpenSslHandBuiltRefusalReadFailure(alert) is { } recordFailure)
+        {
+            ReportAlertSentInOpenSslTrace(alert.Alert);
+            TraceEvents?.ReportInfo(recordFailure);
+            throw new MissingCloseNotifyException(recordFailure);
         }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
@@ -195,6 +206,16 @@ internal sealed class HandBuiltTlsConnection(
             Bytes = new byte[] { alert.IsWarning ? (byte)1 : (byte)2, (byte)alert.Alert },
         });
 
+    // The alert curl's OpenSSL build sends, and prints, for a record it refuses after the handshake (STD-497).
+    private void ReportAlertSentInOpenSslTrace(TlsAlertDescription alert) =>
+        TraceEvents?.ReportTlsMessage(new TlsMessageEvent
+        {
+            ProtocolVersion = TraceWireVersion,
+            ContentType = Protocol.Abstractions.TlsContentType.Alert,
+            Sent = true,
+            Bytes = new byte[] { 2, (byte)alert },
+        });
+
     private void ReportCloseNotifyInOpenSslTrace(int read, bool bufferIsEmpty)
     {
         if (TraceEvents is null || read != 0 || bufferIsEmpty || _closeNotifyTraced)
@@ -216,8 +237,16 @@ internal sealed class HandBuiltTlsConnection(
             return false;
         }
 
-        await (tlsStream is Tls13ClientStream tls13 ? tls13.ReadAheadAsync(cancellationToken) : ((Tls12ClientStream)tlsStream).ReadAheadAsync(cancellationToken)).ConfigureAwait(false);
-        return true;
+        try
+        {
+            await (tlsStream is Tls13ClientStream tls13 ? tls13.ReadAheadAsync(cancellationToken) : ((Tls12ClientStream)tlsStream).ReadAheadAsync(cancellationToken)).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            // The caller still gets the data this read has; the next read goes on with the record (BL-7336).
+            return false;
+        }
     }
 
     // Written after the tickets the same read took in, so the close line follows the renegotiation blocks and
@@ -261,14 +290,21 @@ internal sealed class HandBuiltTlsConnection(
             return;
         }
 
-        for (; _ticketsReported < tls13.Handshake.ReceivedTickets.Count; _ticketsReported++)
+        for (; _ticketsReported < tls13.Handshake.ReceivedTicketCount; _ticketsReported++)
         {
             TicketEvents.ReportTlsMessage(TicketMessage);
         }
     }
 
-    public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
-        tlsStream.WriteAsync(buffer, cancellationToken);
+    private bool _isWriteUnfinished;
+
+    public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _isWriteUnfinished = true;
+        await tlsStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        _isWriteUnfinished = false;
+    }
 
     public ValueTask FlushAsync(CancellationToken cancellationToken) =>
         new(tlsStream.FlushAsync(cancellationToken));
@@ -329,7 +365,8 @@ internal sealed class HandBuiltTlsConnection(
 
     private async ValueTask SendCloseNotifyAsync()
     {
-        if (_tlsEnded)
+        // close_notify could only follow part of a record, or wait behind it (BL-7156).
+        if (_tlsEnded || _isWriteUnfinished)
         {
             return;
         }

@@ -38,6 +38,13 @@ public sealed class LibTestContext
     /// </summary>
     public ICurlEngine? Engine { get; init; }
 
+    /// <summary>
+    /// The table the program's <c>socketpair()</c> calls make pairs in; the harness gives the same table to
+    /// <see cref="Engine"/> as its supplied sockets, so a pair's libcurl end the open-socket callback returns becomes
+    /// the transfer's connection (BL-6866). A table of its own by default, which no engine reads.
+    /// </summary>
+    public LibTestSocketPairs SocketPairs { get; init; } = new();
+
     /// <summary>The program's <c>stdout</c>, which the case runner compares with <c>&lt;verify&gt;&lt;stdout&gt;</c>; nothing by default.</summary>
     public Stream StandardOutput { get; init; } = Stream.Null;
 

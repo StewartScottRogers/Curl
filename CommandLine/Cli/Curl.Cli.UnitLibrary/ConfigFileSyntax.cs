@@ -14,10 +14,10 @@ namespace Curl.Cli;
 /// <item>Every CR LF is read as LF, as a Windows text-mode read does; lines end at LF, and a NUL byte
 /// cuts its read chunk short (<see cref="ReadLineBytes"/>). Each line's bytes are read in the given encoding.</item>
 /// <item>A line that is empty, all spaces and tabs, or whose first non-blank character is <c>#</c> is skipped
-/// and not counted, so line numbers count only option lines.</item>
-/// <item>The option runs from the first character of the line, not the first non-blank one (so
-/// <c>"  bogus = 1"</c> is the empty option), to a space or tab, or, when the option does not start with
-/// <c>-</c>, to <c>=</c> or <c>:</c>.</item>
+/// but counted, so line numbers count every line (curl 8.24.0, <c>tool_parsecfg: count skipped lines</c>).</item>
+/// <item>Leading white space (space, tab, LF, VT, FF, CR) is skipped, and a line of nothing else is skipped
+/// (curl 8.24.0, <c>accept indented options and CRLF line endings again</c>). The option runs from there to
+/// a white-space character, or, when the option does not start with <c>-</c>, to <c>=</c> or <c>:</c>.</item>
 /// <item>Spaces, tabs and (for an option not starting with <c>-</c>) <c>=</c> and <c>:</c> are skipped
 /// before the parameter.</item>
 /// <item>A parameter starting with <c>"</c> runs to the next unescaped <c>"</c> or the line's end;
@@ -106,12 +106,15 @@ internal static class ConfigFileSyntax
     internal static IReadOnlyList<ConfigFileLine> ReadLines(string file, byte[] contents, Encoding encoding, int terminalColumns)
     {
         List<ConfigFileLine> lines = [];
+        int number = 0;
         foreach (byte[] lineBytes in ReadLineBytes(WithLineFeedLineEnds(contents)))
         {
-            string line = encoding.GetString(lineBytes);
-            if (!IsBlankOrComment(line))
+            number++;
+            string rawLine = encoding.GetString(lineBytes);
+            string line = rawLine.TrimStart(' ', '\t', '\n', '\v', '\f', '\r');
+            if (!IsBlankOrComment(rawLine) && line.Length > 0)
             {
-                lines.Add(ReadLine(file, lines.Count + 1, line, terminalColumns));
+                lines.Add(ReadLine(file, number, line, terminalColumns));
             }
         }
 
@@ -196,7 +199,7 @@ internal static class ConfigFileSyntax
     {
         bool dashed = line.StartsWith('-');
         int optionEnd = 0;
-        while (optionEnd < line.Length && !IsBlankOrSeparator(line[optionEnd], dashed))
+        while (optionEnd < line.Length && !WhiteSpace.Contains(line[optionEnd]) && !IsSeparator(line[optionEnd], dashed))
         {
             optionEnd++;
         }
@@ -222,6 +225,8 @@ internal static class ConfigFileSyntax
     private static bool IsBlank(char character) => character is ' ' or '\t';
 
     private static bool IsSeparator(char character) => character is '=' or ':';
+
+    private static bool IsSeparator(char character, bool dashed) => !dashed && IsSeparator(character);
 
     private static ConfigFileLine ReadParameter(string file, int number, string option, string text, int terminalColumns)
     {

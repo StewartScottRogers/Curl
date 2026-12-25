@@ -120,8 +120,9 @@ internal static class TlsSessionPacking
 
     private static void AddUInt16(List<byte> packed, int value)
     {
-        packed.Add((byte)(value >> 8));
-        packed.Add((byte)value);
+        var valueBytes = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(valueBytes, (ushort)value);
+        packed.AddRange(valueBytes);
     }
 
     private static void AddData16(List<byte> packed, byte[] data)

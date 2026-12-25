@@ -10,7 +10,8 @@ internal static class DigestQuoting
 {
     /// <summary>
     /// Puts a backslash before each double quote and backslash, and writes each character
-    /// below space or above tilde as <c>%</c> and two uppercase hexadecimal digits.
+    /// below space, and delete (0x7f), as <c>%</c> and two uppercase hexadecimal digits; bytes
+    /// of 0x80 and above are sent as they are, as curl 8.24.0 does.
     /// </summary>
     /// <param name="byteString">One character per byte.</param>
     /// <returns>The escaped text, without the surrounding quotes.</returns>
@@ -22,7 +23,7 @@ internal static class DigestQuoting
             _ = character switch
             {
                 '"' or '\\' => quoted.Append('\\').Append(character),
-                < ' ' or > '~' => quoted.Append('%').Append(((int)character).ToString("X2", System.Globalization.CultureInfo.InvariantCulture)),
+                < ' ' or '\u007f' => quoted.Append('%').Append(((int)character).ToString("X2", System.Globalization.CultureInfo.InvariantCulture)),
                 _ => quoted.Append(character),
             };
         }

@@ -6,7 +6,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Imap;
 
 /// <summary>
-/// STD-411: a server that never answers <c>LOGOUT</c> is waited for one second, not 120, and the wait never
+/// STD-411: a server that never answers <c>LOGOUT</c> is waited for two seconds, not 120, and the wait never
 /// replaces the transfer's own result with a timeout.
 /// </summary>
 [TestClass]
@@ -48,18 +48,23 @@ public sealed class FitnessStd411Tests
     public async Task ShutDownAsync_LogoutNeverAnswered_ReturnsOnceTheLimitPasses()
     {
         var connection = new StallingConnection(string.Empty);
-        var kept = new ImapKeptConnection(connection, string.Empty, 'A', new ExpiredTimersClock()) { LogsOutOnShutDown = true };
+        var clock = new ExpiredTimersClock();
+        var kept = new ImapKeptConnection(connection, string.Empty, 'A', clock) { LogsOutOnShutDown = true };
 
         await kept.ShutDownAsync(CancellationToken.None);
 
         Assert.AreEqual("A001 LOGOUT\r\n", connection.SentText);
+        CollectionAssert.AreEqual(new[] { TimeSpan.FromSeconds(2) }, clock.DueTimes, "curl 8.24.0 waits two seconds (BL-7058)");
     }
 
     /// <summary>A clock whose timers have already fired, so a limit built on it is over as soon as it starts.</summary>
     private sealed class ExpiredTimersClock : TimeProvider
     {
+        public List<TimeSpan> DueTimes { get; } = [];
+
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
+            DueTimes.Add(dueTime);
             callback(state);
             return new SpentTimer();
         }

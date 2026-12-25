@@ -7,13 +7,14 @@ public sealed partial class HttpProtocolHandler
 {
     /// <summary>
     /// Ends the transfer with exit 22 before the body when <paramref name="fail" /> is
-    /// <c>-f</c> and the final status is 400 or above. The head is written first.
+    /// <c>-f</c> and the final status is 400 or above. The head is written first. A head the peer's close cut off
+    /// before its empty line fails nothing, as curl 8.24.0 fails only at that line (measured, BL-7127).
     /// </summary>
     /// <exception cref="HttpTransferException">The status fails the transfer (exit 22).</exception>
-    private static void ThrowIfFailingBeforeBody(HttpFailMode fail, HttpResponseHead head)
+    private static void ThrowIfFailingBeforeBody(HttpFailMode fail, HttpResponseHead head, bool headEnded)
     {
         int statusCode = head.StatusLine.StatusCode;
-        if (fail == HttpFailMode.Fail && statusCode >= 400)
+        if (headEnded && fail == HttpFailMode.Fail && statusCode >= 400)
         {
             throw new HttpTransferException(CurlExitCode.HttpReturnedError, HttpTransferMessages.RequestedUrlReturnedError(statusCode));
         }

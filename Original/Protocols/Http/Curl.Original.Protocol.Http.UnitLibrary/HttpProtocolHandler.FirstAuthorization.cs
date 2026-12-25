@@ -87,7 +87,7 @@ public sealed partial class HttpProtocolHandler
     /// test1001; ADR-0441).
     /// </summary>
     private static bool SendsDigestProbe(HttpRequestFraming framing, HttpAuthRequest request, string? authorization) =>
-        framing.Body is not null
+        framing.HasOwnBody
             && request.AllowedSchemes == HttpAuthSchemes.Digest
             && request.Credential is not null
             && authorization is null;
@@ -100,7 +100,7 @@ public sealed partial class HttpProtocolHandler
     /// goes (upstream test170, test176, test239, test243, test267; BL-2029).
     /// </summary>
     private static bool SendsNtlmProbe(HttpRequestFraming framing, string? authorization, string? proxyAuthorization) =>
-        framing.Body is not null && (IsNtlmType1(authorization) || IsNtlmType1(proxyAuthorization));
+        framing.HasOwnBody && (IsNtlmType1(authorization) || IsNtlmType1(proxyAuthorization));
 
     /// <summary>
     /// Decides whether an <c>Authorization</c> or <c>Proxy-Authorization</c> value is an NTLM
@@ -289,7 +289,7 @@ public sealed partial class HttpProtocolHandler
             {
                 PostFields = options.Body is BytesBody postFields ? (ReadOnlyMemory<byte>?)postFields.Content : null,
                 UploadSize = framing.IsUpload ? framing.KnownLength ?? -1 : -1,
-                IsGetOrHead = framing.Body is null && !framing.IsUpload,
+                IsGetOrHead = !framing.HasOwnBody && !framing.IsUpload,
                 PathAsIs = context.PathAsIs,
             }
             : null;
@@ -309,10 +309,17 @@ public sealed partial class HttpProtocolHandler
     /// Asks the authenticator for the value the transfer's first request is sent with, before
     /// any challenge; a refusal (<see cref="HttpAuthenticationFailedException" />) is given
     /// back instead, to fail the exchange once connected, where curl 8.21.0 signs with
-    /// <c>--aws-sigv4</c> and reports its failure (measured, BL-629 Notes).
+    /// <c>--aws-sigv4</c> and reports its failure (measured, BL-629 Notes). Nothing is asked
+    /// where Negotiate is the one scheme allowed and an <c>-H</c> value names
+    /// <c>Authorization</c>, as curl then makes no token (measured, BL-6999).
     /// </summary>
-    private async ValueTask<(string? Authorization, HttpTransferException? Failure)> CreateFirstAuthorizationAsync(HttpAuthRequest request, CancellationToken cancellationToken)
+    private async ValueTask<(string? Authorization, HttpTransferException? Failure)> CreateFirstAuthorizationAsync(HttpAuthRequest request, HttpRequestOptions options, CancellationToken cancellationToken)
     {
+        if (request.AllowedSchemes == HttpAuthSchemes.Negotiate && NamesAuthorizationHeader(options))
+        {
+            return (null, null);
+        }
+
         try
         {
             return (await Authenticator.CreateAuthorizationAsync(request, [], cancellationToken).ConfigureAwait(false), null);

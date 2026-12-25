@@ -53,7 +53,7 @@ public sealed class NatsProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual("x\ny\n", Encoding.UTF8.GetString(output.ToArray()));
-        Assert.AreEqual(Connect + "SUB a 1\r\nUNSUB 1 2\r\nPING\r\n", connection.Sent);
+        Assert.AreEqual(Connect + "SUB a 1\r\nPING\r\n", connection.Sent);
     }
 
     [TestMethod]
@@ -66,7 +66,7 @@ public sealed class NatsProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual("pong", Encoding.UTF8.GetString(output.ToArray()));
-        Assert.AreEqual(Connect.Replace("\"protocol\":1", "\"protocol\":1,\"headers\":true,\"no_responders\":true") + "SUB _INBOX.t 1\r\nUNSUB 1 1\r\nPUB svc.echo _INBOX.t 4\r\nping\r\nPING\r\n", connection.Sent);
+        Assert.AreEqual(Connect.Replace("\"protocol\":1", "\"protocol\":1,\"headers\":true,\"no_responders\":true") + "SUB _INBOX.t 1\r\nPUB svc.echo _INBOX.t 4\r\nping\r\nPING\r\n", connection.Sent);
     }
 
     [TestMethod]
@@ -95,6 +95,7 @@ public sealed class NatsProtocolHandlerTests
     [DataRow("-ERR 'Authorization Violation'", CurlExitCode.LoginDenied, "NATS server refused the login: Authorization Violation")]
     [DataRow("-ERR 'Permissions Violation for Publish to a'", CurlExitCode.WeirdServerReply, "NATS server error: Permissions Violation for Publish to a")]
     [DataRow("HELLO there", CurlExitCode.WeirdServerReply, "NATS server sent an unexpected line: HELLO there")]
+    [DataRow("-ERR 'bad\u001b[2J'", CurlExitCode.WeirdServerReply, "NATS server error: bad\\x1B[2J")]
     public async Task ExecuteAsync_AnErrorOrUnknownLine_FailsWithItsExitCode(string line, CurlExitCode exitCode, string message)
     {
         TransferResult result = await ExecuteAsync(ScriptedConnection.Of(Info, line + "\r\n"), "nats://al:pw@example.com/a", new MemoryStream(), "x");
@@ -330,5 +331,64 @@ public sealed class NatsProtocolHandlerTests
         public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SubscribedMessages_AreDeclaredUnrepeatableSoRetryKeepsThem_Ext235()
+    {
+        ScriptedConnection connection = ScriptedConnection.Of(Info, "PONG\r\nMSG a.b 1 2\r\nhi\r\n");
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "nats://example.com/a.b", output);
+
+        Assert.AreEqual("hi\n", output.Declared);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ARequestsReply_IsNotDeclaredSinceARepeatAsksAgain_Ext235()
+    {
+        ScriptedConnection connection = ScriptedConnection.Of(Info, "PONG\r\n", "MSG _INBOX.t 1 4\r\npong\r\n");
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "nats://example.com/svc.echo?request", output, "ping");
+
+        Assert.AreEqual(4, output.Length);
+        Assert.AreEqual(string.Empty, output.Declared);
+    }
+
+    [TestMethod]
+    [DataRow("nats://example.com/a.b")]
+    [DataRow("nats://example.com/svc.echo?request")]
+    public async Task ExecuteAsync_OutputFails_EndsWithWriteErrorAndSendsNothingMore(string url)
+    {
+        ScriptedConnection connection = ScriptedConnection.Of(Info, "PONG\r\n", "MSG a 1 2\r\nhi\r\n");
+
+        TransferResult result = await ExecuteAsync(connection, url, new FailingOutputStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual("Failure writing output to destination, passed 2 returned 0", result.ErrorMessage);
+        // Core NATS has no acknowledgement: the last thing sent is still the PING that followed the opening lines.
+        Assert.IsTrue(connection.Sent.EndsWith("PING\r\n", StringComparison.Ordinal));
+    }
+
+    private sealed class FailingOutputStream : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("full");
+    }
+
+    /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
+    private sealed class DeclaredOutputStream : MemoryStream
+    {
+        public string Declared { get; private set; } = string.Empty;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            if (UnrepeatableOutput.IsDeclared)
+            {
+                Declared = System.Text.Encoding.UTF8.GetString(ToArray());
+            }
+
+            return Task.CompletedTask;
+        }
     }
 }

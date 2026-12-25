@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-26
 - Decision: Decided by Claude under Stewart's delegation (BL-3683)
+- Limited to groups that do not ask for HTTP/3 by: ADR-1840
 - Relates to: ADR-0795, ADR-0152, CGR-154 of the 2026-10-25 curl gap report in `Documentation/Reviews`
 
 ## Context

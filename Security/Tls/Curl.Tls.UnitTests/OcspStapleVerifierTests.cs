@@ -108,16 +108,20 @@ public sealed class OcspStapleVerifierTests
     }
 
     [TestMethod]
-    public void ARevokedCertificateIsReportedBeforeAnExpiredResponse()
+    [DataRow(false, OcspStapleStatus.Expired, DisplayName = "--cert-status, measured with curl 8.24.0 (ADR-1795)")]
+    [DataRow(true, OcspStapleStatus.Revoked, DisplayName = "the Schannel build's revocation check")]
+    public void AnExpiredResponseThatRevokesTheCertificateIsExpiredForCertStatusAndRevokedForSchannel(bool forSchannel, OcspStapleStatus expected)
     {
         using OcspTestPki pki = new();
         OcspResponseBuilder response = pki.Response(Now) with { CertStatus = OcspStapleStatus.Revoked, NextUpdateOffset = TimeSpan.FromHours(-1), ThisUpdateOffset = TimeSpan.FromDays(-1) };
         Diagnostics.Arrange("response", "revoked, thisUpdate a day ago, nextUpdate an hour ago");
 
-        OcspStapleStatus status = Verify(pki, response).Status;
+        OcspStapleOutcome outcome = forSchannel
+            ? OcspStapleVerifier.VerifyForSchannelRevocationCheck(response.Build(), pki.Chain, Now)
+            : Verify(pki, response);
 
-        Diagnostics.Assert("status", OcspStapleStatus.Revoked, status);
-        Assert.AreEqual(OcspStapleStatus.Revoked, status);
+        Diagnostics.Assert("status", expected, outcome.Status);
+        Assert.AreEqual(expected, outcome.Status);
     }
 
     [TestMethod]
@@ -373,6 +377,33 @@ public sealed class OcspStapleVerifierTests
 
         Diagnostics.Assert("status", OcspStapleStatus.Expired, status);
         Assert.AreEqual(OcspStapleStatus.Expired, status);
+    }
+
+    // curl 8.24.0 takes a response 4 days less 3 minutes old and refuses one 4 days and 3 minutes old, nextUpdate
+    // given or not and whatever the status (measured, STD-595, ADR-1823).
+    [TestMethod]
+    [DataRow(3 * 1440, 7, OcspStapleStatus.Good)]
+    [DataRow(4 * 1440, 7, OcspStapleStatus.Good)]
+    [DataRow((4 * 1440) + 1, 7, OcspStapleStatus.Expired)]
+    [DataRow(5 * 1440, 7, OcspStapleStatus.Expired)]
+    [DataRow(3 * 1440, null, OcspStapleStatus.Good)]
+    [DataRow(5 * 1440, null, OcspStapleStatus.Expired)]
+    public void AResponseOlderThanFourDaysIsExpiredForCertStatusOnly(int ageMinutes, int? nextUpdateDays, OcspStapleStatus expected)
+    {
+        using OcspTestPki pki = new();
+        byte[] response = (pki.Response(Now) with
+        {
+            ThisUpdateOffset = TimeSpan.FromMinutes(-ageMinutes),
+            NextUpdateOffset = nextUpdateDays is { } days ? TimeSpan.FromDays(days) : null,
+        }).Build();
+        Diagnostics.Arrange("age", TimeSpan.FromMinutes(ageMinutes));
+
+        OcspStapleStatus certStatus = OcspStapleVerifier.Verify(response, pki.Chain, Now).Status;
+        OcspStapleStatus schannel = OcspStapleVerifier.VerifyForSchannelRevocationCheck(response, pki.Chain, Now).Status;
+
+        Diagnostics.Assert("--cert-status", expected, certStatus);
+        Assert.AreEqual(expected, certStatus);
+        Assert.AreEqual(OcspStapleStatus.Good, schannel);
     }
 
     [TestMethod]

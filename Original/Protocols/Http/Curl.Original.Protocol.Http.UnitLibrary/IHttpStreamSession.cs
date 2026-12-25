@@ -16,12 +16,6 @@ internal interface IHttpStreamSession
     string VersionName { get; }
 
     /// <summary>
-    /// Gets curl's <c>-v</c> line for a new connection that speaks this version:
-    /// <c>using HTTP/2</c> or <c>using HTTP/3</c>.
-    /// </summary>
-    string UsingLine { get; }
-
-    /// <summary>
     /// Gets a value indicating whether the connection can carry another request.
     /// </summary>
     bool AcceptsNewStreams { get; }

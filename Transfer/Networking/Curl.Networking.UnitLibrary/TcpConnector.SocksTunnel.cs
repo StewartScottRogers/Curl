@@ -49,6 +49,7 @@ public sealed partial class TcpConnector
         {
             // The proxy connection is disposed whether the handshake failed or could not be sent or read.
             await connection.DisposeAsync().ConfigureAwait(false);
+            MarkCanceledOverOpenProxyConnection(exception, dialed);
             exception?.Throw();
 
             ReportSocks4Failure(target.Events, socks, failure!);
@@ -60,6 +61,18 @@ public sealed partial class TcpConnector
         target.Events.ReportInfo(SocksOpenedLine(dialed, destination));
         log.TunnelEstablished(socks, destination.Host, destination.Port, statusCode: 0);
         return null;
+    }
+
+    // Says on a cancellation of the handshake that the TCP connection to the proxy was open, so a timeout is curl's
+    // "Connection timed out after N milliseconds" (STD-558).
+    private static void MarkCanceledOverOpenProxyConnection(ExceptionDispatchInfo? exception, DialedSocket dialed)
+    {
+        if (exception?.SourceException is OperationCanceledException canceled)
+        {
+            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message)
+                .WithTcpConnectedBeforeFailure(true)
+                .WithEndPointsBeforeFailure(dialed.LocalEndPoint, dialed.RemoteEndPoint);
+        }
     }
 
     /// <summary>

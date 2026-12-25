@@ -7,6 +7,8 @@ namespace Curl.Extension.OpenApi;
 /// </summary>
 internal static class OpenApiRequest
 {
+    private static readonly string[] SegmentsNamingAnotherResource = ["", ".", ".."];
+
     /// <summary>Gives the request's curl arguments: the method, the URL, then headers, cookies and body.</summary>
     /// <param name="operation">The operation.</param>
     /// <param name="serverUrl">The server URL to use in place of the operation's, or <see langword="null" />.</param>
@@ -30,7 +32,7 @@ internal static class OpenApiRequest
                 continue;
             }
 
-            string serialized = OpenApiParameterSerializer.Serialize(parameter, given);
+            string serialized = Serialized(operation, parameter, given);
             switch (parameter.In)
             {
                 case "path":
@@ -48,8 +50,33 @@ internal static class OpenApiRequest
             }
         }
 
+        RefuseDotSegments(operation, path);
         return Assemble(operation.Method, Url(serverUrl ?? operation.ServerUrl, path, query), headers, cookies, Body(operation, values));
     }
+
+    private static string Serialized(OpenApiOperation operation, OpenApiParameter parameter, IReadOnlyList<string> given)
+    {
+        if (parameter.In == "path" && given.Contains(string.Empty))
+        {
+            throw OpenApiFailure.Of($"path parameter {parameter.Name} of operation {operation.Id} is empty, so the request would address another resource");
+        }
+
+        return OpenApiParameterSerializer.Serialize(parameter, given);
+    }
+
+    // curl removes "." and ".." segments, and an empty one names the collection, so a value that makes one would send
+    // the request to another resource (EXT-295). Values are percent-encoded, so none adds a "/" of its own.
+    private static void RefuseDotSegments(OpenApiOperation operation, string path)
+    {
+        (string template, string segment) = operation.Path.Split('/').Zip(path.Split('/')).FirstOrDefault(AddressesAnotherResource);
+        if (template is not null)
+        {
+            throw OpenApiFailure.Of($"the path parameters of operation {operation.Id} turn {template} into \"{segment}\", which would address another resource");
+        }
+    }
+
+    private static bool AddressesAnotherResource((string Template, string Sent) segment) =>
+        segment.Template.Contains('{', StringComparison.Ordinal) && SegmentsNamingAnotherResource.Contains(segment.Sent);
 
     private static List<string> Assemble(string method, string url, List<string> headers, List<string> cookies, IReadOnlyList<string> body)
     {

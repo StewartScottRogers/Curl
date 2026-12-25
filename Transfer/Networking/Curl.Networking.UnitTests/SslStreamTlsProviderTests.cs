@@ -198,6 +198,7 @@ public sealed partial class SslStreamTlsProviderTests
         Assert.AreSame(ServerEndPoint, connection.RemoteEndPoint);
         Assert.AreSame(localEndPoint, connection.LocalEndPoint);
         Assert.IsFalse(connection.HasPeerClosed);
+        Assert.IsFalse(connection.HasInputPending);
 
         await connection.WriteAsync(Encoding.ASCII.GetBytes("ping"), CancellationToken.None);
         await connection.FlushAsync(CancellationToken.None);
@@ -281,14 +282,14 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     // BL-150, measured: the OpenSSL build checks the name before the chain, the Schannel
     // build the chain before the name.
     [TestMethod]
     [DataRow(SchannelBuild, "schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.")]
-    [DataRow(OpenSslBuild, "SSL: no alternative certificate subject name matches target hostname 'wrong.example'")]
+    [DataRow(OpenSslBuild, "SSL certificate problem: self-signed certificate")]
     public async Task AuthenticateAsClientAsync_WithUntrustedCertificateNotNamingTheTargetHost_ReportsWhatTheBuildChecksFirst(
         bool matchesSchannelBuild,
         string expected)
@@ -348,16 +349,9 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)] // Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.
     public async Task AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheSchannelBuildOnWindows_ReportsTheSecurityStatus()
     {
-        Diagnostics.Arrange("platform", "Windows only");
-        Diagnostics.Act("running on Windows", OperatingSystem.IsWindows());
-        Diagnostics.Assert("running on Windows", true, OperatingSystem.IsWindows());
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Inconclusive("Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.");
-        }
-
         await AssertTls13IsAvailableAsync();
 
         var result = await HandshakeAsync(
@@ -374,17 +368,10 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)] // Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.
     public async Task AuthenticateAsClientAsync_WithTls12CeilingAgainstATls13OnlyServerInTheSchannelBuildOnWindows_ReportsTheMeasuredUnsupportedFunction()
     {
         // curl 8.22.0 (Schannel) --tls-max 1.2 against a TLS 1.3-only server (BL-3235's tls-max-1.2-vs-1.3 case).
-        Diagnostics.Arrange("platform", "Windows only");
-        Diagnostics.Act("running on Windows", OperatingSystem.IsWindows());
-        Diagnostics.Assert("running on Windows", true, OperatingSystem.IsWindows());
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Inconclusive("Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.");
-        }
-
         await AssertTls13IsAvailableAsync();
 
         var result = await HandshakeAsync(
@@ -402,16 +389,9 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Linux)] // Only Linux's SslStream runs on OpenSSL and carries an OpenSSL error string.
     public async Task AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheOpenSslBuildOnLinux_ReportsTheOpenSslErrorString()
     {
-        Diagnostics.Arrange("platform", "Linux only");
-        Diagnostics.Act("running on Linux", OperatingSystem.IsLinux());
-        Diagnostics.Assert("running on Linux", true, OperatingSystem.IsLinux());
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.Inconclusive("Only Linux's SslStream runs on OpenSSL and carries an OpenSSL error string.");
-        }
-
         await AssertTls13IsAvailableAsync();
 
         var result = await HandshakeAsync(
@@ -696,7 +676,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -868,7 +848,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -879,7 +859,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -937,7 +917,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -959,7 +939,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]

@@ -3,8 +3,8 @@ using System.Text;
 namespace Curl.Conformance;
 
 /// <summary>
-/// Interprets upstream's <c>tests/test1488.pl</c> (curl 8.22.0), which case 1488 runs as
-/// <c>%SRCDIR/test1488.pl %SRCDIR/.. ../include/curl %SRCDIR/../docs/VERSIONS.md</c> to check that
+/// Interprets upstream's <c>tests/test1488.pl</c> (curl 8.24.0), which case 1488 runs as
+/// <c>%SRCDIR/test1488.pl %SRCDIR/.. %SRCDIR/../docs/VERSIONS.md</c> to check that
 /// <c>docs/libcurl/symbols-in-versions</c> and the libcurl man pages agree on the version each symbol was added in,
 /// without running Perl (BL-2992).
 /// </summary>
@@ -17,8 +17,8 @@ namespace Curl.Conformance;
 /// words, a man page added in a version never released, a title two man pages share, a symbol added in a version
 /// never released, and a symbol whose man page names another version (in ordinal order), then <c>OK</c> when it found
 /// none; the exit code is the number of problems, modulo 256 as Perl's <c>exit</c> takes it. Fewer than 100 past
-/// releases is <c>allversions.pm</c>'s <c>die</c>: its message to standard error and exit code 255. The include
-/// folder the command names is unused, as in the script. A missing file or folder throws. Parsing is by hand, not
+/// releases is <c>allversions.pm</c>'s <c>die</c>: its message to standard error and exit code 255. A missing
+///  file or folder throws. Parsing is by hand, not
 /// with <c>Regex</c>, as elsewhere in this library.
 /// </remarks>
 internal static class UpstreamTest1488Script
@@ -37,13 +37,13 @@ internal static class UpstreamTest1488Script
     public const string ScriptName = "test1488.pl";
 
     /// <summary>Runs the check over the folders a case's command names, writing to the invocation's standard output.</summary>
-    /// <param name="invocation">The command's words after the script: the release root, the include folder and VERSIONS.md.</param>
+    /// <param name="invocation">The command's words after the script: the release root and VERSIONS.md.</param>
     /// <param name="runCurl">The in-process curl, which the script never runs.</param>
     /// <returns>The script's exit code.</returns>
     public static async Task<int> RunAsync(UpstreamCurlInvocation invocation, Func<UpstreamCurlInvocation, Task<int>> runCurl)
     {
         ArgumentNullException.ThrowIfNull(invocation);
-        (int exitCode, string standardOutput, string standardError) = Check(invocation.Arguments[0], invocation.Arguments[2]);
+        (int exitCode, string standardOutput, string standardError) = Check(invocation.Arguments[0], invocation.Arguments[1]);
         await invocation.StandardOutput.WriteAsync(Encoding.UTF8.GetBytes(standardOutput));
         await invocation.StandardError.WriteAsync(Encoding.UTF8.GetBytes(standardError));
         return exitCode;

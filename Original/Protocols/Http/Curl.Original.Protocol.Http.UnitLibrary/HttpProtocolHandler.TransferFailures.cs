@@ -147,7 +147,8 @@ public sealed partial class HttpProtocolHandler
     /// Gives <paramref name="cut" /> the header lines of the head a failure cut short. When that head is a 1xx
     /// one they are counted (<see cref="TransferReport.InformationalHeaderCount" />, for <c>%{num_headers}</c>)
     /// but kept out of <see cref="TransferReport.ResponseHeaders" />, which <c>%{header_json}</c> and
-    /// <c>%header{}</c> read: curl 8.22.0 and 8.18.0 show none of them (STD-147, BL-5466).
+    /// <c>%header{}</c> read: curl 8.22.0 and 8.18.0 show none of them (STD-147, BL-5466). Only the last head's lines
+    /// count, none when it has none, whatever earlier 1xx heads held (curl 8.24.0, BL-7224).
     /// </summary>
     private static TransferReport WithHeadersBeforeFailure(TransferReport report, HttpTransferException failure, HttpStatusLine statusLine, TransferReport cut)
     {
@@ -158,7 +159,7 @@ public sealed partial class HttpProtocolHandler
 
         KeyValuePair<string, string>[] headers = HeadersBeforeFailure(failure.HeadBytesBeforeFailure);
         return statusLine.IsInformational
-            ? cut with { ResponseHeaders = [], InformationalHeaderCount = InformationalHeaderLineCount(failure.HeadBytesBeforeFailure, headers.Length) }
+            ? cut with { ResponseHeaders = [], InformationalHeaderCount = headers.Length }
             : cut with { ResponseHeaders = headers };
     }
 
@@ -178,21 +179,6 @@ public sealed partial class HttpProtocolHandler
         }
 
         return [.. lines.Skip(lines.LastIndexOf(string.Empty) + 1).Skip(1).Select(HeaderOfLine)];
-    }
-
-    /// <summary>
-    /// What <c>%{num_headers}</c> counts after 1xx heads cut short: the lines of the last head that has any, so
-    /// <c>102</c>, <c>102</c> with <c>A: b</c>, <c>102</c> counts one as curl does (STD-148, BL-5467);
-    /// <paramref name="lastHeadCount" /> when the last head has some or no head has.
-    /// </summary>
-    private static int InformationalHeaderLineCount(byte[] headBytes, int lastHeadCount)
-    {
-        if (lastHeadCount > 0)
-        {
-            return lastHeadCount;
-        }
-
-        return System.Text.Encoding.Latin1.GetString(headBytes).Split("\r\n\r\n").Select(head => Math.Max(0, head.Split("\r\n").Length - 1)).LastOrDefault(count => count > 0);
     }
 
     /// <summary>The key the engine reads a cancelled transfer's report from, spelled as <c>EndPointReportingProtocolHandler.ReportDataKey</c> spells it (BL-5862).</summary>
@@ -226,11 +212,11 @@ public sealed partial class HttpProtocolHandler
     {
         headReader.ReportHeldLines();
         exchangeLog.Failed(CurlExitCode.OperationTimedOut, canceled);
-        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesWritten, body.ExpectedLength);
+        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, body.ExpectedLength);
         plan.Context.Events.ReportInfo(message);
-        TransferResult timedOut = TransferResult.Failure(CurlExitCode.OperationTimedOut, message, body.BytesWritten)
+        TransferResult timedOut = TransferResult.Failure(CurlExitCode.OperationTimedOut, message, body.BytesArrived)
             with
-        { Report = exchange.Report(body) };
+        { Report = exchange.ReportOfTimeout(body) };
         return new HttpAttemptOutcome(timedOut, null, KeepsAlive: false);
     }
 }

@@ -48,7 +48,7 @@ namespace Curl.Original.Protocol.Rtsp;
 /// reply gives is kept for the transfer and sent on its later requests; a <c>Session</c>
 /// header naming another ID fails with 86 as soon as it is read (<see cref="RtspSessionState" />),
 /// ahead of the <c>-f</c> and <c>CSeq</c> checks.
-/// Once the head has ended: under <c>-f</c> a status of 400 or more fails with 22,
+/// Once the head has ended: under <c>-f</c> (not <c>--fail-with-body</c>, which fails after the body) a status of 400 or more fails with 22,
 /// <c>The requested URL returned error: &lt;code&gt;</c>, ahead of any <c>CSeq</c> check; a
 /// status below 100 fails with 1, <c>Unsupported response code in HTTP response</c>. A reply
 /// <c>CSeq</c> other than the one sent, or none, fails with 85,
@@ -94,6 +94,10 @@ public sealed class RtspProtocolHandler(
     private const int LowestErrorStatusCode = 400;
 
     private const int UnauthorizedStatusCode = 401;
+
+    private const int NoContentStatusCode = 204;
+
+    private const int NotModifiedStatusCode = 304;
 
     private const string UnsupportedResponseCode = "Unsupported response code in HTTP response";
 
@@ -198,11 +202,18 @@ public sealed class RtspProtocolHandler(
             session.RequestOrigin = OriginOf(context.Url);
             session.ConnectionNumber = connect.ConnectionNumber;
             plan = await plan.WithUploadAsync(context.Upload, context.CancellationToken).ConfigureAwait(false);
-            TransferResult result = await RequestAsync(connection, context, session).ConfigureAwait(false);
+            TransferResult result = await RequestNamingClosingLineOnCancelAsync(connection, context, session).ConfigureAwait(false);
             ReportConnectionEnd(context.Events, target, connect, result, session.ClosesConnection, ReceivedSuccessfully(result));
-            return StampTimings(result, context, started, connect, connectEnded);
+            return FailedWithBodyWhenAsked(context, StampTimings(result, context, started, connect, connectEnded));
         }
     }
+
+    // --fail-with-body: once the transfer has succeeded and its body is written, a status of 400 or above fails it with 22.
+    // Applied after the connection is handed back, which curl does as for any success (BL-7018).
+    private static TransferResult FailedWithBodyWhenAsked(ITransferContext context, TransferResult result) =>
+        result.IsSuccess && context.Http?.Fail == HttpFailMode.FailWithBody && result.Report!.ResponseCode >= LowestErrorStatusCode
+            ? TransferResult.Failure(CurlExitCode.HttpReturnedError, RequestedUrlReturnedError(result.Report.ResponseCode), result.BytesTransferred) with { Report = result.Report }
+            : result;
 
     /// <summary>
     /// Hands the connection back to the pool and reports it left intact when curl 8.21.0 keeps
@@ -222,6 +233,27 @@ public sealed class RtspProtocolHandler(
 
     /// <summary>Tells whether the perform was a <c>RECEIVE</c> that read without failing, whose connection the next request reads on (BL-5291).</summary>
     private bool ReceivedSuccessfully(TransferResult result) => plan.Kind == RtspRequestKind.Receive && result.IsSuccess;
+
+    /// <summary>
+    /// Makes the perform's request; when <c>-m</c> or the low-speed limit cancels it, puts <c>closing connection #N</c> on
+    /// the cancellation so the engine writes it after the failure's text, as curl does for a connection it closes on a
+    /// timeout (STD-510).
+    /// </summary>
+    private async Task<TransferResult> RequestNamingClosingLineOnCancelAsync(IConnection connection, ITransferContext context, RtspSessionState session)
+    {
+        try
+        {
+            return await RequestAsync(connection, context, session).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            cancelled.Data[CancelledClosingLineDataKey] = RtspVerboseLines.Dropped(TransferResult.Failure(CurlExitCode.OperationTimedOut, string.Empty), session.ConnectionNumber);
+            throw;
+        }
+    }
+
+    /// <summary>The key the engine reads a cancelled transfer's closing <c>-v</c> line from, spelled as <c>TransferPerformer.CancelledClosingLineDataKey</c> spells it.</summary>
+    private const string CancelledClosingLineDataKey = "Curl.Engine.ClosingConnectionLine";
 
     /// <summary>
     /// Makes the perform's request: a <c>RECEIVE</c>, which keeps its connection for the next request (BL-5291),
@@ -275,9 +307,12 @@ public sealed class RtspProtocolHandler(
         catch (RtspTransferException failure)
         {
             TransferResult failed = Fail(context.Events, failure.ExitCode, failure.Message);
-            return failure.StatusCode == 0 && failure.HeaderLength == 0
-                ? failed
-                : failed with { Report = new TransferReport { ResponseCode = failure.StatusCode, Method = plan.MethodName, HeaderSize = failure.HeaderLength } };
+            if (failure.RefusedLine is { } refusedLine)
+            {
+                context.Events.ReportResponseHeader(refusedLine);
+            }
+
+            return failed with { Report = new TransferReport { ResponseCode = failure.StatusCode, Method = plan.MethodName, HeaderSize = failure.HeaderLength, RequestSize = failure.RequestSize } };
         }
     }
 
@@ -347,11 +382,15 @@ public sealed class RtspProtocolHandler(
     /// </summary>
     /// <remarks>
     /// Ahead of both, as <c>lib/rtsp.c</c>'s <c>rtsp_setup_request</c> runs first, a <c>SETUP</c>
-    /// with no <c>Transport</c> is refused with 43 (BL-2751).
+    /// with no <c>Transport</c> is refused with 43 (BL-2751). Last, a request with a body while <c>CURLOPT_CRLF</c> is on
+    /// is refused with 25, as curl 8.24.0's <c>rtsp_do</c> does for a body longer than 0 bytes (BL-6846).
     /// </remarks>
+    /// <param name="options">The transfer's request options.</param>
+    /// <param name="context">The transfer.</param>
     /// <returns>The failure, or <see langword="null" /> when the request is not refused.</returns>
-    private TransferResult? RequestRefusal(HttpRequestOptions options, ITransferEvents events)
+    private TransferResult? RequestRefusal(HttpRequestOptions options, ITransferContext context)
     {
+        ITransferEvents events = context.Events;
         if (plan.LacksTransport(RtspRequestFormatter.NamesTransport(options)))
         {
             return Fail(events, CurlExitCode.BadFunctionArgument, RtspRequestPlan.SetupWithoutTransport);
@@ -362,8 +401,13 @@ public sealed class RtspProtocolHandler(
             return Fail(events, CurlExitCode.RtspCseqError, RtspRequestFormatter.CustomCSeqRefused);
         }
 
-        return RtspRequestFormatter.NamesSession(options)
-            ? Fail(events, CurlExitCode.BadFunctionArgument, RtspRequestFormatter.CustomSessionRefused)
+        if (RtspRequestFormatter.NamesSession(options))
+        {
+            return Fail(events, CurlExitCode.BadFunctionArgument, RtspRequestFormatter.CustomSessionRefused);
+        }
+
+        return context.ConvertLineEndings && plan.SentBody.Length > 0
+            ? Fail(events, CurlExitCode.UploadFailed, RtspRequestPlan.CrlfUploadRefused)
             : null;
     }
 
@@ -382,15 +426,15 @@ public sealed class RtspProtocolHandler(
     {
         HttpRequestOptions options = context.Http ?? new HttpRequestOptions();
         ITransferEvents events = context.Events;
-        if (RequestRefusal(options, events) is { } refused)
+        if (RequestRefusal(options, context) is { } refused)
         {
             return new(refused, null);
         }
 
         string? authorization = answer ?? Authorization(context, options, []);
-        if (answer is not null)
+        if (RtspVerboseLines.ServerAuthUsing(authorization, options.AuthSchemes, context.Credentials?.UserName) is { } authUsing)
         {
-            events.ReportInfo(RtspVerboseLines.ServerAuthUsing(answer, context.Credentials?.UserName));
+            events.ReportInfo(authUsing);
         }
 
         byte[] requestHead = FormatHead(context, options, session, authorization);
@@ -422,27 +466,37 @@ public sealed class RtspProtocolHandler(
         events.ReportInfo(RtspVerboseLines.RequestSent);
         var log = new RtspTransferLog(context.DiagnosticLog);
         log.RequestSent(plan.MethodName, sequenceNumber);
-        RtspReplyHead head = await ReadHeadCarryingInterimReportOnCancelAsync(connection, context, session, log, requestSize).ConfigureAwait(false);
+        RtspReplyHead head = await ReadHeadCarryingReportOnCancelAsync(connection, context, session, log, requestSize).ConfigureAwait(false);
         log.ReplyRead(head, session.SessionId);
         session.LastReceivedSequenceNumber = head.SequenceNumber;
         TransferReport report = ReportOf(head, session, requestSize) with { RedirectUrl = plan.IsToolTransfer ? null : RtspRedirectLocation.Find(context.Url, head) };
         (string? answerToChallenge, HttpRequestOptions statusOptions) = ChallengeAnswer(context, options, head, authorization);
-        if (StatusFailure(head, statusOptions, context.MaxFileSize, events) is { } statusFailure)
+        RtspResumeOutcome resume = ResumeOutcomeOf(context, head, answerToChallenge is not null);
+        if (StatusFailure(head, statusOptions, context.MaxFileSize, events, answerToChallenge is not null, resume) is { } statusFailure)
         {
             return new(statusFailure with { Report = report }, null);
         }
 
-        if (answerToChallenge is not null)
-        {
-            RtspVerboseLines.ReportIgnoredBody(events, head);
-        }
-
-        long bodyRead = await ReadBodyCarryingReportOnCancelAsync(connection, context, head, report).ConfigureAwait(false);
+        CloseAfterAlreadyDownloaded(resume, session);
+        long bodyRead = await ReadBodyCarryingReportOnCancelAsync(connection, context, head, report, answerToChallenge is not null || resume == RtspResumeOutcome.IgnoresBody).ConfigureAwait(false);
         await TakeBytesAfterReplyAsync(head, session, context.CancellationToken).ConfigureAwait(false);
         context.Progress.ReportTransferDone();
         TransferResult result = ReplyOutcome(events, head, sequenceNumber, bodyRead);
         result = result with { Report = report with { DownloadSize = plan.WritesReplyBody(context.NoBody) ? bodyRead : 0, ContentType = ContentTypeOf(head) } };
         return new(result, result.IsSuccess ? answerToChallenge : null);
+    }
+
+    // What -C makes of a reply: judged only for the curl tool's transfer, and not for a 401 that is answered.
+    private RtspResumeOutcome ResumeOutcomeOf(ITransferContext context, RtspReplyHead head, bool answersChallenge) =>
+        plan.IsToolTransfer && !answersChallenge ? RtspResumeCheck.Judge(context.ResumeFrom, head) : RtspResumeOutcome.Unaffected;
+
+    // curl marks the connection to be closed once it finds the whole document already downloaded.
+    private static void CloseAfterAlreadyDownloaded(RtspResumeOutcome resume, RtspSessionState session)
+    {
+        if (resume == RtspResumeOutcome.AlreadyDownloaded)
+        {
+            session.CloseConnection();
+        }
     }
 
     /// <summary>
@@ -457,25 +511,30 @@ public sealed class RtspProtocolHandler(
             return Fail(events, CurlExitCode.RtspCseqError, SequenceMismatch(sequenceNumber, head.SequenceNumber), bodyRead);
         }
 
-        long remaining = plan.SkipsReplyBody ? 0 : head.ContentLength - bodyRead;
+        long remaining = BodyLength(head) - bodyRead;
         return remaining > 0
             ? Fail(events, CurlExitCode.PartialFile, string.Create(CultureInfo.InvariantCulture, $"transfer closed with {remaining} bytes remaining to read"), bodyRead)
             : TransferResult.Success(bodyRead);
     }
 
     /// <summary>
-    /// Reads the reply head; when <c>-m</c> cancels the read after an interim (1xx) reply, puts that reply's report on the
-    /// cancellation so the timed-out transfer still reports its status and head size, as curl 8.23.0 does (STD-438).
+    /// Reads the reply head; when <c>-m</c> cancels the read, puts the report of what was read of it on the cancellation
+    /// so the timed-out transfer still reports its status and head size, as curl 8.24.0 does (STD-438, BL-7109).
     /// </summary>
-    private async ValueTask<RtspReplyHead> ReadHeadCarryingInterimReportOnCancelAsync(IConnection connection, ITransferContext context, RtspSessionState session, RtspTransferLog log, int requestSize)
+    private async ValueTask<RtspReplyHead> ReadHeadCarryingReportOnCancelAsync(IConnection connection, ITransferContext context, RtspSessionState session, RtspTransferLog log, int requestSize)
     {
         try
         {
             return await RtspReplyReader.ReadHeadAsync(connection, session, context.HeaderOutput, context.Events, context.CancellationToken, log, context.MaxFileSize, Frames(session)).ConfigureAwait(false);
         }
-        catch (OperationCanceledException cancelled) when (cancelled.Data[RtspReplyReader.InterimHeadDataKey] is RtspReplyHead interim)
+        catch (RtspTransferException failure)
         {
-            cancelled.Data[CancelledReportDataKey] = ReportOf(interim, session, requestSize);
+            failure.RequestSize = requestSize;
+            throw;
+        }
+        catch (OperationCanceledException cancelled) when (cancelled.Data[RtspReplyReader.StalledHeadDataKey] is RtspReplyHead stalled)
+        {
+            cancelled.Data[CancelledReportDataKey] = ReportOf(stalled, session, requestSize);
             throw;
         }
     }
@@ -484,11 +543,19 @@ public sealed class RtspProtocolHandler(
     /// Reads the body; when <c>-m</c> cancels the read, puts the reply's report (its status and headers) on the cancellation
     /// so the timed-out transfer still reports the response code, as curl 8.23.0 does (STD-369).
     /// </summary>
-    private async ValueTask<long> ReadBodyCarryingReportOnCancelAsync(IConnection connection, ITransferContext context, RtspReplyHead head, TransferReport report)
+    private async ValueTask<long> ReadBodyCarryingReportOnCancelAsync(IConnection connection, ITransferContext context, RtspReplyHead head, TransferReport report, bool ignoresBody)
     {
         try
         {
-            return await ReadBodyAsync(connection, context, head).ConfigureAwait(false);
+            return await ReadBodyAsync(connection, context, head, ignoresBody).ConfigureAwait(false);
+        }
+        catch (RtspTransferException failure)
+        {
+            // A failed body read or write keeps the reply's status and sizes in %{response_code} and the like (BL-7018).
+            failure.StatusCode = head.StatusCode;
+            failure.HeaderLength = head.Length;
+            failure.RequestSize = (int)report.RequestSize;
+            throw;
         }
         catch (OperationCanceledException cancelled)
         {
@@ -546,13 +613,22 @@ public sealed class RtspProtocolHandler(
 
     /// <summary>
     /// Reads the reply body unless the plan leaves it unread, writing it to the body output when the
-    /// plan writes it and discarding it otherwise (BL-2789).
+    /// plan writes it and discarding it otherwise (BL-2789). The body of a <c>401</c> the request is sent again to
+    /// answer, or of a <c>416</c> to <c>-C</c>, is ignored: neither written nor reported as received data, as curl
+    /// 8.24.0 does (STD-510, BL-7018).
     /// </summary>
     /// <returns>How many body bytes were read.</returns>
-    private async ValueTask<long> ReadBodyAsync(IConnection connection, ITransferContext context, RtspReplyHead head) =>
-        plan.SkipsReplyBody
+    private async ValueTask<long> ReadBodyAsync(IConnection connection, ITransferContext context, RtspReplyHead head, bool ignoresBody) =>
+        BodyLength(head) == 0
             ? 0
-            : await RtspReplyReader.ReadBodyAsync(connection, head.Remaining, head.ContentLength, plan.WritesReplyBody(context.NoBody) ? context.Output : null, context.Progress, context.Events, context.CancellationToken).ConfigureAwait(false);
+            : await RtspReplyReader.ReadBodyAsync(connection, head.Remaining, head.ContentLength, plan.WritesReplyBody(context.NoBody) && !ignoresBody ? context.Output : null, context.Progress, context.Events, context.CancellationToken, reportsData: !ignoresBody).ConfigureAwait(false);
+
+    /// <summary>
+    /// How many body bytes the reply has: its <c>Content-Length</c>, or none for a request whose body the plan leaves
+    /// unread and for a <c>204</c> or <c>304</c>, whatever length they give (curl 8.24.0, BL-7018).
+    /// </summary>
+    private long BodyLength(RtspReplyHead head) =>
+        plan.SkipsReplyBody || head.StatusCode is NoContentStatusCode or NotModifiedStatusCode ? 0 : head.ContentLength;
 
     /// <summary>
     /// Hands the frames that came in the same read after the reply's body to the interleave sink, as curl 8.22.0's
@@ -561,7 +637,7 @@ public sealed class RtspProtocolHandler(
     /// </summary>
     private async ValueTask TakeBytesAfterReplyAsync(RtspReplyHead head, RtspSessionState session, CancellationToken cancellationToken)
     {
-        int bodyInHead = plan.SkipsReplyBody ? 0 : (int)Math.Clamp(head.ContentLength, 0, head.Remaining.Length);
+        int bodyInHead = (int)Math.Clamp(BodyLength(head), 0, head.Remaining.Length);
         ReadOnlyMemory<byte> after = head.Remaining.AsMemory(bodyInHead);
         RtspInterleavedFrameFilter? frames = Frames(session);
         int taken = frames is null ? 0 : await frames.ConsumeAsync(after, stopAtReply: true, cancellationToken).ConfigureAwait(false);
@@ -571,20 +647,30 @@ public sealed class RtspProtocolHandler(
     /// <summary>
     /// Fails a completed head curl refuses: a status of 400 or more under <c>-f</c> with 22, else
     /// a <c>Content-Length</c> over a <c>--max-filesize</c> limit above 0 with 63 before any of the
-    /// body is read (BL-1292), else a status below 100 with 1. Reports the head's blank line to
+    /// body is read (BL-1292), else a reply <c>-C</c> cannot resume from with 33 (BL-7018), else a status below 100 with 1. Reports the head's blank line to
     /// <c>-v</c> as curl 8.21.0 does: after the first two messages, before the last.
     /// </summary>
+    /// <param name="head">The reply's head.</param>
+    /// <param name="options">The options the status is checked with.</param>
+    /// <param name="maxFileSize">The <c>--max-filesize</c> limit, or <see langword="null" />.</param>
+    /// <param name="events">Where the <c>-v</c> lines go.</param>
+    /// <param name="ignoresBody">
+    /// <see langword="true" /> when the reply is a <c>401</c> the request is sent again to answer: its
+    /// <c>Ignoring the response-body</c> lines come before the blank line, as curl writes them (STD-510).
+    /// </param>
+    /// <param name="resume">What <c>-C</c> makes of the reply.</param>
     /// <returns>The failure, or <see langword="null" /> when the head is accepted.</returns>
-    private static TransferResult? StatusFailure(RtspReplyHead head, HttpRequestOptions options, long? maxFileSize, ITransferEvents events)
+    private static TransferResult? StatusFailure(RtspReplyHead head, HttpRequestOptions options, long? maxFileSize, ITransferEvents events, bool ignoresBody, RtspResumeOutcome resume)
     {
         if (head.EndLine is not { } endLine)
         {
+            ReportIgnoredBodyWhen(ignoresBody, events, head);
             return null;
         }
 
-        TransferResult? refused = options.Fail != HttpFailMode.None && head.StatusCode >= LowestErrorStatusCode
-            ? Fail(events, CurlExitCode.HttpReturnedError, RequestedUrlReturnedError(head.StatusCode))
-            : SizeFailure(head.ContentLength, maxFileSize, events);
+        TransferResult? refused = RefusedStatus(head, options, maxFileSize, events, resume) ?? ResumeFailure(resume, events);
+        ReportIgnoredBodyWhen(ignoresBody && refused is null, events, head);
+        ReportResume(resume, refused, head, events);
         events.ReportResponseHeader(endLine);
         if (refused is not null)
         {
@@ -594,6 +680,45 @@ public sealed class RtspProtocolHandler(
         return head.StatusCode < LowestStatusCode
             ? Fail(events, CurlExitCode.UnsupportedProtocol, UnsupportedResponseCode)
             : null;
+    }
+
+    /// <summary>
+    /// Fails a status of 400 or more under <c>-f</c> with 22 - not <c>--fail-with-body</c>, which writes the body first,
+    /// and not a <c>416</c> to <c>-C</c> - else a <c>Content-Length</c> over the <c>--max-filesize</c> limit with 63.
+    /// </summary>
+    /// <returns>The failure, or <see langword="null" /> when neither refuses the head.</returns>
+    private static TransferResult? RefusedStatus(RtspReplyHead head, HttpRequestOptions options, long? maxFileSize, ITransferEvents events, RtspResumeOutcome resume) =>
+        options.Fail == HttpFailMode.Fail && head.StatusCode >= LowestErrorStatusCode && resume != RtspResumeOutcome.IgnoresBody
+            ? Fail(events, CurlExitCode.HttpReturnedError, RequestedUrlReturnedError(head.StatusCode))
+            : SizeFailure(head.ContentLength, maxFileSize, events);
+
+    private static TransferResult? ResumeFailure(RtspResumeOutcome resume, ITransferEvents events) =>
+        resume == RtspResumeOutcome.Refused ? Fail(events, CurlExitCode.RangeError, RtspResumeCheck.CannotResume) : null;
+
+    // The -v line curl writes before the blank line of a reply -C changes the reading of.
+    private static void ReportResume(RtspResumeOutcome resume, TransferResult? refused, RtspReplyHead head, ITransferEvents events)
+    {
+        if (refused is not null)
+        {
+            return;
+        }
+
+        if (resume == RtspResumeOutcome.AlreadyDownloaded)
+        {
+            events.ReportInfo(RtspResumeCheck.EntireDocumentDownloaded);
+        }
+        else if (resume == RtspResumeOutcome.IgnoresBody)
+        {
+            RtspVerboseLines.ReportIgnoredBodySize(events, head);
+        }
+    }
+
+    private static void ReportIgnoredBodyWhen(bool ignoresBody, ITransferEvents events, RtspReplyHead head)
+    {
+        if (ignoresBody)
+        {
+            RtspVerboseLines.ReportIgnoredBody(events, head);
+        }
     }
 
     /// <summary>Fails a known <c>Content-Length</c> over a <c>--max-filesize</c> limit above 0 with 63.</summary>

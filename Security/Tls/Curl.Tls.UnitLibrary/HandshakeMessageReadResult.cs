@@ -1,6 +1,6 @@
 namespace Curl.Tls;
 
-/// <summary>The outcome of <see cref="HandshakeMessageReader.Read" />.</summary>
+/// <summary>The outcome of <see cref="HandshakeMessageReader.Read(ReadOnlySpan{byte})" />.</summary>
 /// <param name="Status">What was found.</param>
 /// <param name="Message">The message read, when <paramref name="Status" /> is <see cref="HandshakeMessageReadStatus.Complete" />.</param>
 /// <param name="BytesConsumed">The bytes the message took, header included; zero unless complete.</param>

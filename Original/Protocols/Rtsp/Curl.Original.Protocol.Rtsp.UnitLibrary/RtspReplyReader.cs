@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Rtsp;
@@ -8,11 +9,12 @@ namespace Curl.Original.Protocol.Rtsp;
 /// counted and either discarded (ADR-0169) or written to the body output (BL-2789).
 /// </summary>
 /// <remarks>
-/// Measured on curl 8.21.0 (BL-591). A header line is read only once a byte after it has
+/// Measured on curl 8.21.0 (BL-591). The status line is read as soon as it ends (curl 8.24.0, BL-7018). A header line is read only once a byte after it has
 /// arrived, or when it is the blank line that ends the head: a server that closes after
 /// <c>RTSP/1.0 200 OK\r\nCSeq: 1\r\n</c> leaves the <c>CSeq</c> line unread, so the reply's
 /// <c>CSeq</c> is 0, while one that closes after <c>…CSeq: 1\r\nPubl</c> has sent a <c>CSeq</c>
-/// of 1. A header line followed by continuation lines (a space or tab first) is read as one line
+/// of 1. A read <c>-m</c> cancels writes and counts the bytes still unread in the same way, and reports the status read so far
+/// (curl 8.24.0, BL-7109). A header line followed by continuation lines (a space or tab first) is read as one line
 /// with them joined, once a byte after the last has arrived (BL-840). The bytes still unread
 /// when the server closes are written to the header output unchecked, continuation lines joined. Bytes before the first <c>RTSP/</c>, exactly - an interleaved <c>$</c>
 /// frame or other stray bytes - are skipped unwritten (BL-1663), or each whole frame handed to the
@@ -32,8 +34,11 @@ internal static class RtspReplyReader
     /// <summary>The exit 100 message for a head longer than <see cref="MaximumHeadLength" />.</summary>
     internal const string HeadTooLarge = "A value or data field grew larger than allowed";
 
-    /// <summary>The key a cancelled head read carries the interim reply head under, for the handler's report.</summary>
-    internal const string InterimHeadDataKey = "Curl.Rtsp.InterimHead";
+    /// <summary>The key a cancelled head read carries what was read of the head under, for the handler's report.</summary>
+    internal const string StalledHeadDataKey = "Curl.Rtsp.StalledHead";
+
+    /// <summary>The key a cancelled head read carries the bytes it still held under, spelled as <c>TransferPerformer.HeadBytesHeldAtTimeoutDataKey</c> spells it.</summary>
+    private const string HeadBytesHeldAtTimeoutDataKey = "Curl.Engine.HeadBytesHeldAtTimeout";
 
     /// <summary>The exit 8 message for a head after an interim reply whose first line is not a status line.</summary>
     internal const string InvalidStatusLine = "Invalid status line";
@@ -78,6 +83,7 @@ internal static class RtspReplyReader
                 // curl does not skip a 101 as it does the other 1xx heads: it is not the reply it waits for, so the transfer
                 // ends empty-handed with the 101 as its status (STD-438).
                 events.ReportResponseHeader(head.EndLine);
+                ReportReceived(events, head.Remaining);
                 log.HeaderRead(head.EndLine);
                 throw new RtspTransferException(CurlExitCode.GotNothing, EmptyReply) { StatusCode = head.StatusCode, HeaderLength = head.Length + interimLength };
             }
@@ -98,29 +104,30 @@ internal static class RtspReplyReader
 
     /// <summary>
     /// Reads one head. After an interim reply, a failure carries the interim status and its head bytes (curl reports them as
-    /// <c>%{response_code}</c> and <c>%{size_header}</c>), and a timeout carries the interim head for the handler's report (STD-438).
+    /// <c>%{response_code}</c> and <c>%{size_header}</c>, STD-438).
     /// </summary>
     private static async ValueTask<RtspReplyHead> ReadOneHeadAfterAsync(RtspReplyHead? interim, IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames)
     {
         try
         {
-            return await ReadOneHeadAsync(connection, session, headerOutput, events, cancellationToken, log, maxFileSize, frames, interim is not null).ConfigureAwait(false);
+            return await ReadOneHeadAsync(connection, session, headerOutput, events, cancellationToken, log, maxFileSize, frames, interim).ConfigureAwait(false);
         }
         catch (RtspTransferException failure) when (interim is not null)
         {
-            throw FailureAfterInterim(failure, interim);
-        }
-        catch (OperationCanceledException cancelled) when (interim is not null)
-        {
-            cancelled.Data[InterimHeadDataKey] = interim;
-            throw;
+            RtspTransferException carried = FailureAfterInterim(failure, interim);
+            if (carried.RefusedLine is { } refusedLine)
+            {
+                await WriteAsync(headerOutput, refusedLine, cancellationToken).ConfigureAwait(false);
+            }
+
+            throw carried;
         }
     }
 
     private static RtspTransferException FailureAfterInterim(RtspTransferException failure, RtspReplyHead interim)
     {
         bool statusLineRefused = failure.ExitCode == CurlExitCode.WeirdServerReply && failure.StatusCode == 0;
-        RtspTransferException carried = statusLineRefused ? new(failure.ExitCode, InvalidStatusLine) : failure;
+        RtspTransferException carried = statusLineRefused ? new(failure.ExitCode, InvalidStatusLine) { RefusedLine = failure.RefusedLine } : failure;
         carried.StatusCode = failure.StatusCode == 0 ? interim.StatusCode : failure.StatusCode;
         carried.HeaderLength = failure.HeaderLength + interim.Length;
         return carried;
@@ -130,7 +137,7 @@ internal static class RtspReplyReader
         => statusCode is < 100 or > 199;
 
     /// <summary>Hands a line to <paramref name="parser" />; a refusal after the status line carries that status, which curl reports as the response code (STD-431), and the head bytes before the refused line, which it reports as <c>%{size_header}</c> (STD-463).</summary>
-    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line, int lineStart, int lineEnd)
+    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line, int lineStart, int lineEnd, bool keepsRefusedStatusLine)
     {
         try
         {
@@ -139,13 +146,16 @@ internal static class RtspReplyReader
         catch (RtspTransferException refusal)
         {
             refusal.StatusCode = parser.HasStatus ? parser.StatusCode : 0;
-            refusal.HeaderLength = parser.HasStatus ? lineStart : lineEnd;
+            // curl counts a refused status line in %{size_header} only when it writes it, after an interim reply (BL-7018).
+            refusal.HeaderLength = parser.HasStatus ? lineStart : (keepsRefusedStatusLine ? lineEnd : 0);
+            refusal.RefusedLine = keepsRefusedStatusLine && !parser.HasStatus ? line : null;
             throw;
         }
     }
 
-    private static async ValueTask<RtspReplyHead> ReadOneHeadAsync(IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames, bool statusLineFollowsInterim)
+    private static async ValueTask<RtspReplyHead> ReadOneHeadAsync(IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames, RtspReplyHead? interim)
     {
+        bool statusLineFollowsInterim = interim is not null;
         RtspReplyHeadParser parser = new(session, maxFileSize);
         byte[] buffer = new byte[Math.Max(BufferSize, session.CarriedBytes.Length)];
         session.CarriedBytes.CopyTo(buffer, 0);
@@ -159,7 +169,7 @@ internal static class RtspReplyReader
             while ((lineEnd = ReadableLineEnd(parser, buffer.AsSpan(0, received), processed)) > 0)
             {
                 byte[] line = RtspHeaderFolding.Unfold(buffer.AsSpan(processed, lineEnd - processed));
-                AcceptLine(parser, line, processed, lineEnd);
+                AcceptLine(parser, line, processed, lineEnd, statusLineFollowsInterim);
                 ReportOverflow(parser, events);
                 await WriteAsync(headerOutput, line, cancellationToken).ConfigureAwait(false);
                 if (parser.IsComplete)
@@ -172,14 +182,50 @@ internal static class RtspReplyReader
                 processed = lineEnd;
             }
 
+            if (statusLineFollowsInterim && frames is null)
+            {
+                RefuseWhatCannotBeginStatusLine(parser, buffer.AsSpan(0, received));
+            }
+
             buffer = MakeRoom(buffer, received);
-            int read = await ReceiveAsync(connection, buffer.AsMemory(received, Math.Min(buffer.Length, MaximumHeadLength) - received), cancellationToken).ConfigureAwait(false);
+            int read = await ReceiveHeadBytesAsync(connection, buffer, processed, received, parser, headerOutput, interim, cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                return await EndEarlyAsync(parser, headerOutput, events, buffer.AsMemory(processed, received - processed), received, cancellationToken).ConfigureAwait(false);
+                return await EndEarlyAsync(parser, headerOutput, events, buffer.AsMemory(processed, received - processed), received, statusLineFollowsInterim, cancellationToken).ConfigureAwait(false);
             }
 
             received += read;
+        }
+    }
+
+    /// <summary>
+    /// Reads more of the head after the <paramref name="received" /> bytes in <paramref name="buffer" />; a cancelled read
+    /// throws an <see cref="OperationCanceledException" /> that <see cref="CarryStalledHeadAsync" /> has given what was not
+    /// yet read as lines.
+    /// </summary>
+    private static async ValueTask<int> ReceiveHeadBytesAsync(IConnection connection, byte[] buffer, int processed, int received, RtspReplyHeadParser parser, Stream? headerOutput, RtspReplyHead? interim, CancellationToken cancellationToken)
+    {
+        Task<int> receiving = ReceiveAsync(connection, buffer.AsMemory(received, Math.Min(buffer.Length, MaximumHeadLength) - received), cancellationToken).AsTask();
+        await ((Task)receiving).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!receiving.IsCanceled)
+        {
+            return await receiving.ConfigureAwait(false);
+        }
+
+        OperationCanceledException cancelled = new(cancellationToken);
+        await CarryStalledHeadAsync(cancelled, parser, headerOutput, buffer.AsMemory(processed, received - processed), processed, interim).ConfigureAwait(false);
+        throw cancelled;
+    }
+
+    /// <summary>
+    /// After an interim reply, refuses bytes that cannot begin a status line as soon as they arrive, without waiting
+    /// for their line to end, as curl 8.24.0 does (BL-7018).
+    /// </summary>
+    private static void RefuseWhatCannotBeginStatusLine(RtspReplyHeadParser parser, ReadOnlySpan<byte> received)
+    {
+        if (!parser.HasStatus && !received.IsEmpty && !RtspInterleavedFrameFilter.CouldStartReply(received))
+        {
+            throw new RtspTransferException(CurlExitCode.WeirdServerReply, InvalidStatusLine) { HeaderLength = received.Length, RefusedLine = received.ToArray() };
         }
     }
 
@@ -196,6 +242,7 @@ internal static class RtspReplyReader
     /// <param name="progress">Where the running count is reported.</param>
     /// <param name="events">Where each piece of the body is reported as received data, for <c>-v</c> and <c>--trace</c>.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
+    /// <param name="reportsData"><see langword="false" /> to read the body without reporting it as received data (a <c>401</c>'s ignored body).</param>
     /// <returns>How many body bytes were read.</returns>
     /// <exception cref="RtspTransferException">A read failed (56), or a write to <paramref name="bodyOutput" /> (23).</exception>
     internal static async ValueTask<long> ReadBodyAsync(
@@ -205,10 +252,12 @@ internal static class RtspReplyReader
         Stream? bodyOutput,
         ITransferProgress progress,
         ITransferEvents events,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool reportsData = true)
     {
+        ITransferEvents? dataEvents = reportsData ? events : null;
         long bodyRead = Math.Min(alreadyReceived.Length, contentLength);
-        ReportReceived(events, alreadyReceived.AsSpan(0, (int)bodyRead));
+        ReportReceived(dataEvents, alreadyReceived.AsSpan(0, (int)bodyRead));
         await WriteAsync(bodyOutput, alreadyReceived.AsMemory(0, (int)bodyRead), cancellationToken).ConfigureAwait(false);
         byte[] buffer = new byte[BufferSize];
         int read = 1;
@@ -216,7 +265,7 @@ internal static class RtspReplyReader
         {
             progress.ReportDownloaded(bodyRead, contentLength);
             read = await ReceiveAsync(connection, buffer.AsMemory(0, (int)Math.Min(buffer.Length, contentLength - bodyRead)), cancellationToken).ConfigureAwait(false);
-            ReportReceived(events, buffer.AsSpan(0, read));
+            ReportReceived(dataEvents, buffer.AsSpan(0, read));
             await WriteAsync(bodyOutput, buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             bodyRead += read;
         }
@@ -237,9 +286,9 @@ internal static class RtspReplyReader
         }
     }
 
-    private static void ReportReceived(ITransferEvents events, ReadOnlySpan<byte> bytes)
+    private static void ReportReceived(ITransferEvents? events, ReadOnlySpan<byte> bytes)
     {
-        if (!bytes.IsEmpty)
+        if (events is not null && !bytes.IsEmpty)
         {
             events.ReportDataReceived(bytes);
         }
@@ -315,20 +364,20 @@ internal static class RtspReplyReader
     }
 
     /// <summary>
-    /// Finds the end of the next line that can be read: the blank line that ends the head, or a
-    /// line a byte has arrived after that does not begin a continuation line. A header line's
+    /// Finds the end of the next line that can be read: the status line or the blank line that ends the head, or a
+    /// header line a byte has arrived after that does not begin a continuation line. A header line's
     /// continuation lines are part of it, so it ends where its last continuation line ends.
     /// </summary>
     /// <returns>The offset just past the line's last line feed, or 0 when no line can be read yet.</returns>
     private static int ReadableLineEnd(RtspReplyHeadParser parser, ReadOnlySpan<byte> received, int processed)
     {
         int lineEnd = LineEnd(received, processed);
-        if (lineEnd > 0 && IsBlankLine(parser, received[processed..lineEnd]))
+        if (!parser.HasStatus || (lineEnd > 0 && IsBlankLine(received[processed..lineEnd])))
         {
             return lineEnd;
         }
 
-        lineEnd = parser.HasStatus ? EndOfContinuations(received, lineEnd) : lineEnd;
+        lineEnd = EndOfContinuations(received, lineEnd);
         return lineEnd < received.Length ? lineEnd : 0;
     }
 
@@ -358,15 +407,58 @@ internal static class RtspReplyReader
     }
 
     /// <summary>Determines whether <paramref name="line" /> is the blank line that ends the head.</summary>
-    private static bool IsBlankLine(RtspReplyHeadParser parser, ReadOnlySpan<byte> line) =>
-        parser.HasStatus && (line.Length == 1 || (line.Length == 2 && line[0] == '\r'));
+    private static bool IsBlankLine(ReadOnlySpan<byte> line) =>
+        line.Length == 1 || (line.Length == 2 && line[0] == '\r');
+
+    /// <summary>
+    /// Ends a head <c>-m</c> or the low-speed limit cut off, as curl 8.24.0 does (BL-7109): the unread bytes that can
+    /// belong to the reply are written to the header output, as <see cref="EndEarlyAsync" /> writes them, and carried on
+    /// <paramref name="cancelled" /> for the engine to report after the timeout's text; what was read of the head, with
+    /// the interim reply's status and bytes where this head has none, is carried for the handler's report.
+    /// </summary>
+    private static async ValueTask CarryStalledHeadAsync(
+        OperationCanceledException cancelled,
+        RtspReplyHeadParser parser,
+        Stream? headerOutput,
+        ReadOnlyMemory<byte> unread,
+        int processed,
+        RtspReplyHead? interim)
+    {
+        ReadOnlyMemory<byte> held = BelongsToReply(parser, unread.Span) ? unread : default;
+        byte[] lines = WrittenForm(parser, held.Span);
+
+        // The transfer's token is already cancelled; curl still writes what it holds.
+        await WriteAsync(headerOutput, lines, CancellationToken.None).ConfigureAwait(false);
+        int statusCode = parser.HasStatus ? parser.StatusCode : interim?.StatusCode ?? 0;
+        cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = lines;
+        cancelled.Data[StalledHeadDataKey] = new RtspReplyHead(statusCode, parser.SequenceNumber, parser.ContentLength, processed + lines.Length + (interim?.Length ?? 0), null, []) { HeaderLines = WithHeldLine(parser, lines) };
+    }
+
+    // The header lines of a cut-off head: those read, and the held one when it is whole, which only a next byte
+    // would have made readable; curl 8.24.0 counts it in %{num_headers} (BL-7140).
+    private static IReadOnlyList<KeyValuePair<string, string>> WithHeldLine(RtspReplyHeadParser parser, byte[] held)
+    {
+        int colon = Array.IndexOf(held, (byte)':');
+        return parser.HasStatus && held is [.., (byte)'\n'] && colon >= 0
+            ? [.. parser.HeaderLines, new(Encoding.Latin1.GetString(held, 0, colon), Encoding.Latin1.GetString(held, colon + 1, held.Length - colon - 1).Trim())]
+            : parser.HeaderLines;
+    }
+
+    /// <summary>Determines whether unread bytes are part of the reply: any after its status line, else only what can begin <c>RTSP/</c>.</summary>
+    private static bool BelongsToReply(RtspReplyHeadParser parser, ReadOnlySpan<byte> unread) =>
+        parser.HasStatus || (!unread.IsEmpty && RtspInterleavedFrameFilter.CouldStartReply(unread));
+
+    /// <summary>Gives unread bytes as curl writes them: a header line's continuation lines joined to it, a status line as it is.</summary>
+    private static byte[] WrittenForm(RtspReplyHeadParser parser, ReadOnlySpan<byte> unread) =>
+        parser.HasStatus ? RtspHeaderFolding.Unfold(unread) : unread.ToArray();
 
     /// <summary>
     /// Ends a head the server closed before its blank line: 52 when nothing, or nothing that can
     /// begin <c>RTSP/</c>, arrived; otherwise the unread bytes are written, a header line's
-    /// continuation lines joined to it (measured, BL-840) but nothing else changed or checked,
-    /// and the head is returned incomplete. The unread bytes are reported as one head line, as curl
-    /// 8.21.0's <c>-v</c> writes them.
+    /// continuation lines joined to it (measured, BL-840) but nothing else changed or checked.
+    /// The head is then returned incomplete, with status 0 when no status line ended, except after
+    /// an interim reply, where no status line is 52 (curl 8.24.0, BL-7109). The unread bytes are
+    /// reported as one head line, as curl 8.21.0's <c>-v</c> writes them.
     /// </summary>
     private static async ValueTask<RtspReplyHead> EndEarlyAsync(
         RtspReplyHeadParser parser,
@@ -374,16 +466,26 @@ internal static class RtspReplyReader
         ITransferEvents events,
         ReadOnlyMemory<byte> unread,
         int received,
+        bool followsInterim,
         CancellationToken cancellationToken)
     {
-        if (!parser.HasStatus && !unread.Span.StartsWith("RTSP/"u8))
+        if (!BelongsToReply(parser, unread.Span))
         {
             throw new RtspTransferException(CurlExitCode.GotNothing, EmptyReply);
         }
 
-        byte[] lines = parser.HasStatus ? RtspHeaderFolding.Unfold(unread.Span) : unread.ToArray();
+        byte[] lines = WrittenForm(parser, unread.Span);
         await WriteAsync(headerOutput, lines, cancellationToken).ConfigureAwait(false);
-        events.ReportResponseHeader(lines);
+        if (lines.Length > 0)
+        {
+            events.ReportResponseHeader(lines);
+        }
+
+        if (followsInterim && !parser.HasStatus)
+        {
+            throw new RtspTransferException(CurlExitCode.GotNothing, EmptyReply) { HeaderLength = received };
+        }
+
         return Head(parser, received, endLine: null, []);
     }
 

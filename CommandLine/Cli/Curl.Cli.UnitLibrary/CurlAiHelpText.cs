@@ -39,6 +39,10 @@ public static class CurlAiHelpText
     private const string NoCAresRefusalLine =
         "- On every platform: refused with exit 2 (`the installed libcurl version does not support this`), as curl's reference builds (Schannel on Windows, OpenSSL on Linux and macOS) are built without c-ares.";
 
+    /// <summary>The line an option's section carries when curl 8.24.0 refuses it because it dropped NTLM (ADR-1641).</summary>
+    private const string NoNtlmRefusalLine =
+        "- NTLM is an extension (`ntlm`, see `--ai-help extensions`): by default the option works, sending NTLM Type 1 then Type 3 on the same connection; with `CURL_EXTENSIONS=0` it is refused on every platform with exit 2 (`the installed libcurl version does not support this`), as curl 8.24.0 dropped NTLM and keeps the option only to refuse it.";
+
     /// <summary>
     /// The rows <c>--ai-help</c> documents that curl's <c>--help</c> does not: Curl's own diagnostic-log
     /// options and <c>--extended-help</c>, which <c>--help</c> leaves out so curl's help pages stay byte for byte (ADR-1008). <c>--ai-help</c> itself is in <see cref="CurlHelpTable"/>, so <c>--help</c> names it (BL-2985).
@@ -79,7 +83,7 @@ public static class CurlAiHelpText
     };
 
     private const string CaCertificateEnvironmentLine =
-        "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows none of the three is read, as curl's Schannel build reads none.";
+        "- Environment: with neither `--cacert` nor `--capath` given and the certificate checked, `CURL_CA_BUNDLE` names the CA file; without it, `SSL_CERT_DIR` names the CA folder and `SSL_CERT_FILE` the CA file. Read on Linux and macOS; on Windows only for HTTP/3 connections (`--http3`, `--http3-only`), as over TCP curl's Schannel build reads none of the three.";
 
     /// <summary>The sentences curl's manual uses to say how a repeated option behaves, with what each means.</summary>
     private static readonly (string Sentence, string Meaning)[] RepeatSentences =
@@ -144,7 +148,7 @@ public static class CurlAiHelpText
         [
             "# curl --ai-help",
             string.Empty,
-            "This `curl` is curl 8.23.0 reimplemented in C#, a drop-in replacement: the same options, exit codes and output bytes. Run it as `curl [options...] <url>`. This page is the Markdown option reference for AI agents; `curl --help` is the one for people.",
+            "This `curl` is curl 8.24.0 reimplemented in C#, a drop-in replacement: the same options, exit codes and output bytes. Run it as `curl [options...] <url>`. This page is the Markdown option reference for AI agents; `curl --help` is the one for people.",
             string.Empty,
             "## Categories",
             string.Empty,
@@ -215,7 +219,7 @@ public static class CurlAiHelpText
 
     /// <summary>What curl 8.23.0 does under <c>--no-clobber</c>, beyond what the manual text above it says (BL-6192).</summary>
     private const string NoClobberNamingLine =
-        "Beyond the manual text, as curl 8.23.0 does: a taken name gets a dash and a number before its last extension (`a.txt` becomes `a-1.txt`, `x.tar.gz` becomes `x.tar-1.gz`); a name with no extension, or only a leading dot, gets a dot and the number after it (`noext.1`, `.hidden.1`); a dot in a directory part is not an extension; numbers up to 9999 are tried, after which no file is created.";
+        "Beyond the manual text, as curl 8.23.0 does: a taken name gets a dash and a number before its last extension (`a.txt` becomes `a-1.txt`, `x.tar.gz` becomes `x.tar-1.gz`); a name with no extension, or only a leading dot, gets a dot and the number after it (`noext.1`, `.hidden.1`); a dot in a directory part is not an extension; numbers up to 9999 are tried, after which no file is created. A taken name is an existing file or, off Windows, a directory (Windows fails with exit 23 at a directory).";
 
     /// <summary>The lines saying which reference builds refuse the option for want of a feature, when any do.</summary>
     private static IEnumerable<string> ReferenceBuildRefusalLines(string longName)
@@ -230,6 +234,7 @@ public static class CurlAiHelpText
         (row => row.RefusedByWindowsSchannelBuild, SchannelBuildRefusalLine),
         (row => row.RefusedByBuildsWithoutEch, NoEchRefusalLine),
         (row => row.RefusedByBuildsWithoutCAres, NoCAresRefusalLine),
+        (row => row.RefusedByBuildsWithoutNtlm, NoNtlmRefusalLine),
     ];
 
     /// <summary>The lines naming the option's other spelling and the environment variables it stands in for, when it has them.</summary>

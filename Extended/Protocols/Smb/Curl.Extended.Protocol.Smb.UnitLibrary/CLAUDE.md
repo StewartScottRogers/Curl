@@ -16,9 +16,15 @@ whose NTLMv1 LM and NT responses come from `Curl.Ntlm`'s
 `SmbReadRequest` until a short `SmbReadResponse`, or for an upload (BL-597)
 `SmbWriteRequest` until `SmbWriteResponse`'s counts reach the source's size, then
 `SmbCloseRequest` and `SmbTreeDisconnectRequest`, each framed by `SmbMessageHeader`.
-`SmbMessageReader` frames every reply as curl's `smb_recv_message` does. An upload source
+`SmbMessageReader` frames every reply as curl's `smb_recv_message` does. A share or file name
+outside ASCII goes to a server offering `CAP_UNICODE` as UTF-16LE (`SmbUnicodeName`, ADR-1745), as do
+the session setup's strings for such a user or domain (ADR-1768); every other string is sent as bytes. An upload source
 that cannot seek (`-T -`) is refused with exit 55, as curl refuses an upload of unknown
 size.
+A file that shrinks during a transfer fails it: exit 18 downloading, exit 26 uploading (ADR-1825).
+An upload with `-a` or `-C` must never truncate or overwrite the remote file: it is opened with
+`FILE_OPEN_IF` and written at its end only (ADR-1694).
+An open refused with a sharing violation ends with exit 9, saying the file is in use (ADR-1790).
 
 This library may reference `Curl.Protocol.Abstractions.UnitLibrary` and, of the
 hand-built libraries ADR-0120 lists, `Curl.Ntlm.UnitLibrary`; nothing else horizontal.

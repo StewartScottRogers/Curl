@@ -1,5 +1,6 @@
 using System.Net;
 using Curl.Extension.Dane.Wire;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.Dane.Lookup;
 
@@ -22,11 +23,33 @@ public sealed class DnssecQueryTransportTests
     }
 
     [TestMethod]
-    public async Task QueryAsync_ChannelCannotOpen_GivesNull()
+    public async Task QueryAsync_NeitherAChannelNorAConnectionOpens_GivesNull()
+    {
+        FakeDnsServer server = new(new ManualTimeProvider()) { OpenFails = true, ConnectFails = true };
+
+        Assert.IsNull(await Transport(server).QueryAsync("example.test", DnssecRecordType.Tlsa, CancellationToken.None));
+    }
+
+    // ADR-1828 (BL-7238): an SSH jump host carries no UDP.
+    [TestMethod]
+    public async Task QueryAsync_ChannelCannotOpen_AsksOverTcp_Rfc7766Section5()
     {
         FakeDnsServer server = new(new ManualTimeProvider()) { OpenFails = true };
 
-        Assert.IsNull(await Transport(server).QueryAsync("example.test", DnssecRecordType.Tlsa, CancellationToken.None));
+        DnssecResponse? response = await Transport(server).QueryAsync("example.test", DnssecRecordType.Tlsa, CancellationToken.None);
+
+        Assert.IsNotNull(response);
+        Assert.IsEmpty(server.UdpQuestions);
+        CollectionAssert.AreEqual(new[] { "example.test. Tlsa" }, server.TcpQuestions);
+    }
+
+    [TestMethod]
+    public async Task QueryAsync_TheTunnelBreaksUnderTheConnection_GivesNullInsteadOfThrowing()
+    {
+        FakeDnsServer server = new(new ManualTimeProvider()) { OpenFails = true };
+        DnssecQueryTransport transport = new(server, new BrokenConnector(), "resolver.test", 53, TimeProvider.System, TimeSpan.FromHours(1));
+
+        Assert.IsNull(await transport.QueryAsync("example.test", DnssecRecordType.Tlsa, CancellationToken.None));
     }
 
     [TestMethod]
@@ -69,4 +92,9 @@ public sealed class DnssecQueryTransportTests
 
     private static DnssecQueryTransport Transport(FakeDnsServer server) =>
         new(server, server, "resolver.test", 53, TimeProvider.System, TimeSpan.FromHours(1));
+
+    private sealed class BrokenConnector : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) => throw new IOException("the tunnel closed");
+    }
 }

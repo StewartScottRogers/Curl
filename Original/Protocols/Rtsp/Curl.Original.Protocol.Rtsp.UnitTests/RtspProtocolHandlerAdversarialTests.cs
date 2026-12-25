@@ -17,7 +17,7 @@ namespace Curl.Original.Protocol.Rtsp;
 [TestClass]
 public sealed class RtspProtocolHandlerAdversarialTests
 {
-    private const string Request = "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.23.0\r\n\r\n";
+    private const string Request = "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.24.0\r\n\r\n";
 
     private const string Ok = "RTSP/1.0 200 OK\r\nCSeq: 1\r\n\r\n";
 
@@ -71,6 +71,7 @@ public sealed class RtspProtocolHandlerAdversarialTests
 
         Diagnostics.ActResult(result);
         Diagnostics.AssertExitCode(CurlExitCode.RtspCseqError, result);
+        Assert.AreEqual(CurlExitCode.RtspCseqError, result.ExitCode);
         Assert.AreEqual("The CSeq of this request 1 did not match the response 9223372036854775807", result.ErrorMessage);
     }
 

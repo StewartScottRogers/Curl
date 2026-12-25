@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.Dpop;
@@ -10,12 +11,13 @@ namespace Curl.Extension.Dpop;
 /// bound to the proof by <c>ath</c>, and <c>--oauth2-bearer</c>'s is sent as <c>Authorization: DPoP</c> (§7.1) unless
 /// such a header already sends a token, and not at all when <c>-H</c> gives any other <c>Authorization</c> header (or an
 /// empty one), which wins as in curl so one field is sent (RFC 9110 §11.6.2). The last <c>DPoP-Nonce</c> each origin sent goes into its proofs, and a 400 or 401
-/// answer that brings a new one is retried once with it (§8, §9), its <c>-T</c> upload and its streamed request body
+/// answer that demands a new one with <c>use_dpop_nonce</c> is retried once with it (§8, §9, ADR-1832), its <c>-T</c> upload and its streamed request body
 /// (<see cref="StreamBody" />) rewound first, and not retried when either cannot be rewound; the response is held until
 /// then, so only the one kept is written. The hook runs inside every hook that sends several requests or changes a
-/// request's method or URL (ADR-1426, ADR-1439), so each request is signed on its own; a <c>grpc</c> or <c>grpcs</c>
-/// call's proof names the HTTP <c>POST</c> that carries it. A handler that makes further requests of its own, as the gRPC
-/// one does for server reflection, signs each through the signer the hook puts on the transfer (ADR-1454): a proof naming
+/// request's method or URL (ADR-1426, ADR-1439), so each request is signed on its own; a scheme carried by HTTP
+/// (<c>grpc</c>, <c>mcp</c>, <c>signalr</c>, <c>socketio</c>, <c>ws</c>, <c>mqtt5+ws</c>, <c>webtransport</c> and their TLS
+/// forms) has a proof naming the method and URI of the handler's first HTTP request (§4.2, ADR-1832). A handler that makes further requests of its own, as the gRPC
+/// (server reflection), MCP and SignalR ones do, signs each through the signer the hook puts on the transfer (ADR-1454): a proof naming
 /// that request replaces the transfer's. A transfer that is not HTTP runs as it would without the hook, except that the cloud-storage schemes (<c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c>, <c>abfss</c>, <c>oci</c>), which sign their own requests and send no custom header, fail with exit 2 naming <c>--dpop</c> (ADR-1556).
 /// </summary>
 /// <param name="keyFile">The PEM file of the private key.</param>
@@ -24,6 +26,40 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
     private const string AuthorizationPrefix = "Authorization: DPoP ";
 
     private static readonly HashSet<string> StorageSchemes = ["s3", "gs", "az", "abfs", "abfss", "oci"];
+
+    private const string NonceError = "use_dpop_nonce";
+
+    // The HTTP scheme that carries each scheme whose URL names another.
+    private static readonly Dictionary<string, string> CarryingSchemes = new(StringComparer.Ordinal)
+    {
+        ["grpc"] = "http",
+        ["grpcs"] = "https",
+        ["mcp"] = "http",
+        ["mcps"] = "https",
+        ["mqtt5+ws"] = "http",
+        ["signalr"] = "http",
+        ["signalrs"] = "https",
+        ["socketio"] = "http",
+        ["socketios"] = "https",
+        ["webtransport"] = "https",
+        ["ws"] = "http",
+        ["wss"] = "https",
+    };
+
+    // The method of the schemes whose handler sends it whatever the options say.
+    private static readonly Dictionary<string, string> FixedMethods = new(StringComparer.Ordinal)
+    {
+        ["grpc"] = "POST",
+        ["grpcs"] = "POST",
+        ["mcp"] = "POST",
+        ["mcps"] = "POST",
+        ["mqtt5+ws"] = "GET",
+        ["signalr"] = "POST",
+        ["signalrs"] = "POST",
+        ["socketio"] = "GET",
+        ["socketios"] = "GET",
+        ["webtransport"] = "CONNECT",
+    };
 
     private readonly ConcurrentDictionary<string, string> _noncesByOrigin = new(StringComparer.Ordinal);
     private DpopKey? _key;
@@ -64,19 +100,26 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
     }
 
     /// <summary>
-    /// Gives the <c>htu</c> of a URL: the scheme of the HTTP request, its host and port in lower case and its path, without
-    /// query or fragment (RFC 9449 §4.2, §4.3). A <c>grpc</c> URL's request goes over <c>http</c>, a <c>grpcs</c> one's
-    /// over <c>https</c>.
+    /// Gives the <c>htu</c> of a URL: the scheme of the HTTP request that carries it, its host and port in lower case and
+    /// that request's path, without query or fragment (RFC 9449 §4.2, §4.3). A <c>signalr</c> URL's first request is its
+    /// <c>negotiate</c>, a <c>socketio</c> one's is for <c>/socket.io/</c> and an <c>mqtt5+ws</c> one's for <c>/mqtt</c>.
     /// </summary>
-    internal static string TargetUriOf(CurlUrl url) =>
-        HttpSchemeOf(url) + "://" + url.Host.ToLowerInvariant() + (url.IsDefaultPort ? string.Empty : ":" + url.Port) + url.AbsolutePath;
+    internal static string TargetUriOf(CurlUrl url) => OriginOf(url) + PathOf(url);
 
     /// <summary>
-    /// Gives the method of the request, as <c>htm</c> names it: <c>POST</c> for a gRPC call, whatever the options say,
-    /// otherwise that of the request curl's options build.
+    /// Gives the method of the request, as <c>htm</c> names it: the fixed one of a scheme whose handler chooses it
+    /// (<c>POST</c> for gRPC, MCP and SignalR), <c>-X</c>'s or <c>GET</c> for a WebSocket upgrade, otherwise that of the
+    /// request curl's options build.
     /// </summary>
-    internal static string MethodOf(ITransferContext context) =>
-        IsGrpc(context.Url) ? "POST" : OptionsMethodOf(context);
+    internal static string MethodOf(ITransferContext context)
+    {
+        var scheme = context.Url.Scheme.ToLowerInvariant();
+        return FixedMethods.GetValueOrDefault(scheme)
+            ?? (scheme is "ws" or "wss" ? UpgradeMethodOf(context) : OptionsMethodOf(context));
+    }
+
+    private static string UpgradeMethodOf(ITransferContext context) =>
+        context.Http!.CustomMethod ?? (context.NoBody ? "HEAD" : "GET");
 
     private static string OptionsMethodOf(ITransferContext context) =>
         context.Http!.CustomMethod
@@ -84,6 +127,15 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
         : SendsBody(context) ? "POST"
         : context.Upload is not null ? "PUT"
         : "GET");
+
+    private static string PathOf(CurlUrl url) =>
+        url.Scheme.ToLowerInvariant() switch
+        {
+            "signalr" or "signalrs" => url.AbsolutePath.TrimEnd('/') + "/negotiate",
+            "socketio" or "socketios" => "/socket.io/",
+            "mqtt5+ws" => "/mqtt",
+            _ => url.AbsolutePath,
+        };
 
     /// <summary>Tells whether the URL's scheme builds and signs its requests from the URL alone (the cloud-storage schemes), so a proof header could not be sent (ADR-1556).</summary>
     private static bool SignsItsOwnRequests(CurlUrl url) =>
@@ -102,15 +154,11 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
             : (null, TransferResult.Failure(CurlExitCode.ReadError, $"Failed to read a DPoP private key from {keyFile}"));
     }
 
-    private static bool IsGrpc(CurlUrl url) => url.Scheme.ToLowerInvariant() is "grpc" or "grpcs";
-
-    private static string HttpSchemeOf(CurlUrl url) =>
-        url.Scheme.ToLowerInvariant() switch
-        {
-            "grpc" => "http",
-            "grpcs" => "https",
-            var scheme => scheme,
-        };
+    private static string HttpSchemeOf(CurlUrl url)
+    {
+        var scheme = url.Scheme.ToLowerInvariant();
+        return CarryingSchemes.GetValueOrDefault(scheme, scheme);
+    }
 
     /// <summary>
     /// Gives the access token the request sends: that of an <c>Authorization: DPoP ...</c> header, which curl sends in place
@@ -162,13 +210,20 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
         if (NonceGivenBy(attempt.Result) is { } given)
         {
             _noncesByOrigin[origin] = given;
-            attempt.AsksForNewNonce = given != nonce && attempt.Result.Report!.ResponseCode is 400 or 401;
+            attempt.AsksForNewNonce = given != nonce && DemandsNonce(attempt.Result.Report!, attempt.Body);
         }
 
         return attempt;
     }
 
-    private static string OriginOf(CurlUrl url) => url.Scheme.ToLowerInvariant() + "://" + url.Host.ToLowerInvariant() + ":" + url.Port;
+    /// <summary>Gives the origin of the HTTP requests of a URL, under which the server's last nonce is kept, so a <c>signalr</c>
+    /// URL and the <c>ws</c> one its handler asks next share it.</summary>
+    private static string OriginOf(CurlUrl url)
+    {
+        var scheme = HttpSchemeOf(url);
+        var isDefaultPort = url.IsDefaultPort || url.Port == (scheme == "https" ? 443 : 80);
+        return scheme + "://" + url.Host.ToLowerInvariant() + (isDefaultPort ? string.Empty : ":" + url.Port);
+    }
 
     /// <summary>Gives the <c>DPoP</c> header of a new proof, with its own <c>jti</c>, for one of the transfer's requests.</summary>
     private static string ProofHeaderFor(DpopKey key, ITransferContext context, string method, CurlUrl url, string? nonce) =>
@@ -191,6 +246,39 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
         }
 
         return headers;
+    }
+
+    /// <summary>
+    /// Tells whether the refusal demands a nonce: a 401 whose <c>WWW-Authenticate</c> names <c>use_dpop_nonce</c>, as a
+    /// resource server's does (RFC 9449 §9), or a 400 whose JSON body does, as an authorization server's does (§8). A
+    /// <c>DPoP-Nonce</c> header alone only supplies the nonce of the next request.
+    /// </summary>
+    private static bool DemandsNonce(TransferReport report, MemoryStream body) =>
+        report.ResponseCode switch
+        {
+            401 => report.ResponseHeaders.Any(IsNonceChallenge),
+            400 => NamesNonceError(body.ToArray()),
+            _ => false,
+        };
+
+    private static bool IsNonceChallenge(KeyValuePair<string, string> field) =>
+        field.Key.Equals("WWW-Authenticate", StringComparison.OrdinalIgnoreCase)
+        && field.Value.Replace("\"", string.Empty, StringComparison.Ordinal).Contains("error=" + NonceError, StringComparison.Ordinal);
+
+    private static bool NamesNonceError(byte[] body)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            return json.RootElement.ValueKind == JsonValueKind.Object
+                && json.RootElement.TryGetProperty("error", out var error)
+                && error.ValueKind == JsonValueKind.String
+                && error.ValueEquals(NonceError);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string? NonceGivenBy(TransferResult result) =>

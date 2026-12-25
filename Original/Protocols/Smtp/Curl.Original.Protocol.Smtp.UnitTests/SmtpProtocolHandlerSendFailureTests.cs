@@ -324,6 +324,22 @@ public sealed class SmtpProtocolHandlerSendFailureTests
         Assert.AreEqual(Ehlo + Envelope + "headers\r\n\r\nA", run.Sent);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_DotInAnUploadOfMaximumSize_FailsWithExit100AfterDataAndSendsNoQuit()
+    {
+        // Upstream test1520 (curl 8.24.0, BL-6772): doubling the dot cannot fit the upload size.
+        ScriptedConnection connection = new(Bytes(Greeting), Bytes(EhloReply), Bytes(Ok), Bytes(Ok), Bytes(StartData), Bytes(Accepted), Bytes(Bye));
+        TransferContext context = MailContext(new RecordingTransferEvents(), upload: new MaximumSizeStream(".\r\n"u8.ToArray()));
+
+        SmtpRun run = await SmtpRun.ExecuteAsync(Diagnostics, context, connection);
+
+        Diagnostics.AssertValues("exit code", CurlExitCode.TooLarge, run.Result.ExitCode);
+        Assert.AreEqual(100, (int)run.Result.ExitCode);
+        Assert.AreEqual("A value or data field grew larger than allowed", run.Result.ErrorMessage);
+        Diagnostics.Diff("sent", Ehlo + Envelope, run.Sent);
+        Assert.AreEqual(Ehlo + Envelope, run.Sent);
+    }
+
     private static ScriptedConnection Conversation(int writesBeforeFailure, Exception failure) =>
         new(Bytes(Greeting), Bytes(EhloReply), Bytes(Ok), Bytes(Ok), Bytes(StartData), Bytes(Accepted), Bytes(Bye))
         {
@@ -340,6 +356,40 @@ public sealed class SmtpProtocolHandlerSendFailureTests
         Mail = new MailRequestOptions { From = "a@b", Recipients = ["c@d"] },
         CancellationToken = cancellationToken,
     };
+
+    /// <summary>A seekable upload whose length is <see cref="long.MaxValue" />, as an upload of size CURL_OFF_T_MAX, that reads <paramref name="content" /> once.</summary>
+    private sealed class MaximumSizeStream(byte[] content) : Stream
+    {
+        private byte[]? unread = content;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length => long.MaxValue;
+
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int read = unread?.Length ?? 0;
+            unread?.CopyTo(buffer);
+            unread = null;
+            return ValueTask.FromResult(read);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush() => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 
     /// <summary>
     /// A seekable upload of known length whose first read gives the bytes before a refused one,

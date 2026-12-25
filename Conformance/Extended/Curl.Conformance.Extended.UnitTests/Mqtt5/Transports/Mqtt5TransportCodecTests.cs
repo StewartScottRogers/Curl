@@ -1,6 +1,7 @@
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
 using Curl.Conformance.Extended.Mqtt5.Transports;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5.Transports;
@@ -64,7 +65,10 @@ public sealed class Mqtt5TransportCodecTests
     {
         Mqtt5WebSocketReferenceServer server = new();
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(1883, server)], ["-sS", "-m", "1", "mqtt5://localhost/t", "-d", "hi"]);
+        FirstByteReportingServer reporting = new(server);
+
+        CurlRunResult result = await TimerJumpingRun.RunAsync(
+            InProcessCurl.RunAsync, ReferenceRoute.Tcp(1883, reporting), ["-sS", "-m", "1", "mqtt5://localhost/t", "-d", "hi"], () => reporting.HasFirstByte);
 
         Assert.AreEqual(28, result.ExitCode);
         Assert.IsNull(server.UpgradeRequest);

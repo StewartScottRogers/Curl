@@ -1,6 +1,6 @@
 # ADR-0319 — `--ssl-sessions` loads and saves curl's session file through the hand-built client
 
-- **Status:** Accepted
+- **Status:** Accepted; the peer key amended by [ADR-1801](ADR-1801-a-tls-session-resumes-only-under-the-settings-its-server-was-checked-with.md)
 - **Date:** 2026-10-01
 - **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions").
 

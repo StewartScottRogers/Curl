@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using Curl.Conformance.Extended.DnsQuery.Reference;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.DnsQuery;
@@ -145,7 +146,7 @@ public sealed class DnsQueryMessageTests
             DnsReferenceServer server = new((_, _) => [new DnsReferenceReply { Answers = [DnsReferenceRecord.A(Name, 60, "192.0.2.1")] }]);
             OffPathThenGenuineServer both = new(spoofer, server);
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(53, both)], ["-sS", Url]);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(53, both)], ["-sS", Url]);
 
             Assert.HasCount(1, server.Received);
             AssertOutput(result, Text(server, "NOERROR", "A", 1, "example.com.\t60\tIN\tA\t192.0.2.1\n"));

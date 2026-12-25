@@ -94,7 +94,7 @@ public sealed class GopherProtocolHandlerDumpHeaderTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_DumpHeaderOutputRefusesSelector_ReturnsWriteErrorAndSendsNoCrlf()
+    public async Task ExecuteAsync_DumpHeaderOutputRefusesSelector_ReturnsWriteErrorAfterTheWholeRequestWasSent()
     {
         ScriptedConnection connection = new(Encoding.ASCII.GetBytes(MeasuredReply));
         MemoryStream output = new();
@@ -109,15 +109,15 @@ public sealed class GopherProtocolHandlerDumpHeaderTests
 
         TransferResult result = await new GopherProtocolHandler(FakeConnector.For(connection)).ExecuteAsync(context);
         Diagnostics.Act("result", DiagnosticText.Result(result));
-        Diagnostics.Bytes("selector sent", connection.Written);
+        Diagnostics.Bytes("request sent", connection.Written);
 
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.WriteError, "client returned ERROR on write of 3 bytes"), result);
-        Diagnostics.Diff("selector sent", "sel"u8, connection.Written);
+        Diagnostics.Diff("request sent", "sel\r\n"u8, connection.Written);
         Diagnostics.Assert("output length", 0, output.Length);
         Assert.AreEqual(
             TransferResult.Failure(CurlExitCode.WriteError, "client returned ERROR on write of 3 bytes"),
             result);
-        CollectionAssert.AreEqual("sel"u8.ToArray(), connection.Written);
+        CollectionAssert.AreEqual("sel\r\n"u8.ToArray(), connection.Written);
         Assert.AreEqual(0, output.Length);
     }
 

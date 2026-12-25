@@ -54,13 +54,14 @@ public sealed class NatsWireTests
     }
 
     [TestMethod]
-    [DataRow("INFO {}", false, NatsServerInfo.DefaultMaxPayload)]
-    [DataRow("info {\"tls_required\":true,\"max_payload\":64}", true, 64L)]
-    [DataRow("INFO {\"tls_required\":\"yes\",\"max_payload\":\"64\"}", false, NatsServerInfo.DefaultMaxPayload)]
-    [DataRow("INFO {\"max_payload\":1.5}", false, NatsServerInfo.DefaultMaxPayload)]
-    [DataRow("INFO {\"max_payload\":0}", false, NatsServerInfo.DefaultMaxPayload)]
-    public void ServerInfoParse_ReadsTlsRequiredAndMaxPayload(string line, bool tlsRequired, long maxPayload) =>
-        Assert.AreEqual(new NatsServerInfo(tlsRequired, maxPayload), NatsServerInfo.Parse(line));
+    [DataRow("INFO {}", false, false, NatsServerInfo.DefaultMaxPayload)]
+    [DataRow("info {\"tls_required\":true,\"max_payload\":64}", true, false, 64L)]
+    [DataRow("INFO {\"tls_required\":\"yes\",\"max_payload\":\"64\"}", false, false, NatsServerInfo.DefaultMaxPayload)]
+    [DataRow("INFO {\"max_payload\":1.5}", false, false, NatsServerInfo.DefaultMaxPayload)]
+    [DataRow("INFO {\"max_payload\":0}", false, false, NatsServerInfo.DefaultMaxPayload)]
+    [DataRow("INFO {\"tls_available\":true}", false, true, NatsServerInfo.DefaultMaxPayload)]
+    public void ServerInfoParse_ReadsTlsRequiredTlsAvailableAndMaxPayload(string line, bool tlsRequired, bool tlsAvailable, long maxPayload) =>
+        Assert.AreEqual(new NatsServerInfo(tlsRequired, tlsAvailable, maxPayload), NatsServerInfo.Parse(line));
 
     [TestMethod]
     [DataRow("", NatsMessages.NoInfo)]

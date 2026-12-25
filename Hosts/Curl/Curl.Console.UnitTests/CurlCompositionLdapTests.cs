@@ -18,7 +18,9 @@ namespace Curl.Console;
 /// Windows, curl 8.18.0 with OpenLDAP 2.6.10 under WSL elsewhere, since the composition picks
 /// the dialect by platform. The connector reports the <c>Trying</c> and
 /// <c>Established connection</c> lines, as <c>TcpConnector</c> does; the <c>schannel:</c>
-/// lines curl writes for <c>ldaps</c> are the TLS connector's and are not written here.
+/// lines curl writes for <c>ldaps</c> are the TLS connector's and are not written here. Since curl
+/// 8.23.0 the OpenLDAP build ends a successful transfer with <c>shutting down connection #0</c>, as
+/// WinLDAP's does, not <c>left intact</c> (curl 8.24.0, BL-6912, STD-500).
 /// </summary>
 [TestClass]
 public sealed class CurlCompositionLdapTests
@@ -139,7 +141,7 @@ public sealed class CurlCompositionLdapTests
                 "* Established connection to 127.0.0.1 (127.0.0.1 port 18389) from 127.0.0.1 port 44296 ",
                 "* LDAP local: ldap://127.0.0.1:18389/dc=example",
                 "{ [4 bytes data]",
-                "* Connection #0 to host 127.0.0.1:18389 left intact"),
+                "* shutting down connection #0"),
             standardError);
         Assert.AreEqual(OpenLdapSent, Hex(connector.Written));
     }
@@ -155,7 +157,7 @@ public sealed class CurlCompositionLdapTests
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual(OpenLdapEntry, standardOutput);
         StringAssert.Contains(standardError, "* LDAP local: ldaps://127.0.0.1:18636/dc=example" + Environment.NewLine);
-        StringAssert.EndsWith(standardError, "* Connection #0 to host 127.0.0.1:18636 left intact" + Environment.NewLine);
+        StringAssert.EndsWith(standardError, "* shutting down connection #0" + Environment.NewLine);
         Assert.AreEqual(("127.0.0.1", 18636, true), connector.Targets.Select(target => (target.Host, target.Port, target.UseTls)).Single());
     }
 

@@ -41,10 +41,5 @@ internal static class HttpNegotiateInfoLines
         statusLine.StatusCode == 401
             && (request.AllowedSchemes & HttpAuthSchemes.Negotiate) != 0
             && string.Equals(header.Name, "WWW-Authenticate", StringComparison.OrdinalIgnoreCase)
-            && OffersNegotiate(header.Value);
-
-    /// <summary>Decides whether a challenge's first token is the scheme <c>Negotiate</c>, in any case.</summary>
-    private static bool OffersNegotiate(string challenge) =>
-        challenge.StartsWith("Negotiate", StringComparison.OrdinalIgnoreCase)
-            && (challenge.Length == SchemePrefix.Length - 1 || challenge[SchemePrefix.Length - 1] == ' ');
+            && HttpNegotiateConnectionState.NegotiateTokenIn(header.Value) is not null;
 }

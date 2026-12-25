@@ -956,7 +956,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
             RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, ControlPort),
         };
         var data = new ScriptedConnection("hello\n"u8.ToArray()) { RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, 60356) };
-        var pending = new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 60355), ConnectResult.Connected(data));
+        var pending = new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 60355), ConnectResult.Connected(data)) { ConnectsAfterTheReply = true };
         var context = MutableContext.Build(
             new TransferContext { Url = CurlUrl.Parse($"ftp://127.0.0.1:{ControlPort}{path}"), Output = new MemoryStream() },
             mutable =>

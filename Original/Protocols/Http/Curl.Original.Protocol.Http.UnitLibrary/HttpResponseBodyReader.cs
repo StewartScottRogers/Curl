@@ -76,6 +76,17 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// </summary>
     internal IReadOnlyList<KeyValuePair<string, string>> StreamTrailers { get; set; } = [];
 
+    /// <summary>Gets or sets how many bytes <see cref="StreamTrailers" /> took as lines, which <c>%{size_header}</c> counts (STD-570).</summary>
+    internal int StreamTrailerByteCount { get; set; }
+
+    /// <summary>
+    /// Gets <see cref="BytesWritten" /> with the bytes of a write still under way, which a <c>-m</c>
+    /// timeout counts as curl counts what arrived, however long <c>--limit-rate</c> holds the write (STD-571).
+    /// </summary>
+    internal long BytesArrived => Math.Max(BytesWritten, bytesArrived);
+
+    private long bytesArrived;
+
     /// <summary>
     /// Gets or sets how many response headers the transfer has stored before a chunked body's
     /// trailers, which leave the trailers what is left of
@@ -361,6 +372,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             return;
         }
 
+        headCutByClose = head.IsCutByClose;
         IReadOnlyList<HttpResponseHeader> framingHeaders = FramingHeadersOf(head);
         HttpResponseBodyFraming framing = HttpResponseBodyFraming.Of(framingHeaders, PassesTransferCoding, IgnoresContentLength, DecodesTransferCoding);
         contentDecoder = DecoderFor(framingHeaders, framing, decodeContent, decodeTransfer);
@@ -369,6 +381,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         try
         {
             await CopyFramedAsync(head.BodyPrefix, framing, output, cancellationToken).ConfigureAwait(false);
+            FinishDecoding();
         }
         finally
         {
@@ -378,6 +391,21 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         ThrowIfSwitchingProtocolsBodyEmpty(head);
     }
 
+    // A coding's stream that ends early is found once the whole framed body is in; curl writes its message as a -v line.
+    private void FinishDecoding()
+    {
+        try
+        {
+            contentDecoder?.Finish();
+        }
+        catch (HttpTransferException cut)
+        {
+            throw new HttpTransferException(cut.ExitCode, cut.Message) { InfoLines = [cut.Message], BodyReceivedWhole = true };
+        }
+    }
+
+    private bool headCutByClose;
+
     /// <summary>
     /// Fails a final <c>101 Switching Protocols</c> whose body ran to the close without a byte
     /// as curl 8.22.0 does: exit 52, <c>Empty reply from server</c>, after writing its head to
@@ -385,7 +413,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// </summary>
     private void ThrowIfSwitchingProtocolsBodyEmpty(HttpResponseHead head)
     {
-        if (head.StatusLine.StatusCode == 101 && BytesWritten == 0)
+        if (head.StatusLine.StatusCode == 101 && !head.EndsCleanlyAtClose && BytesWritten == 0)
         {
             throw new HttpTransferException(CurlExitCode.GotNothing, HttpTransferMessages.EmptyReply);
         }
@@ -499,6 +527,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     {
         long before = BytesWritten;
         ReportReceived(bytes[..Math.Min(bytes.Length, WriteSize)]);
+        NoteArrived(Math.Min(bytes.Length, WriteSize));
         try
         {
             return await WriteAsync(output, bytes, WriteSize, cancellationToken).ConfigureAwait(false);
@@ -651,8 +680,9 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// Writes one piece of chunk data. A decoding failure that has no message of its own takes
     /// the chunked one, which is also a <c>-v</c> line, and keeps its exit code: bytes after the
     /// end of a decoded coding's stream (exit 23, measured with curl 8.21.0, BL-365 Notes), and a
-    /// body failing with the generic exit 61 text, such as a corrupt Zstandard or Brotli stream
-    /// (measured with curl 8.22.0, BL-6114 Notes). Every other failure keeps its own message.
+    /// body failing with the generic exit 61 text, such as a corrupt Zstandard stream (measured
+    /// with curl 8.22.0, BL-6114 Notes), or with the Brotli text of a corrupt Brotli stream
+    /// (measured with curl 8.24.0, GF-0152). Every other failure keeps its own message.
     /// </summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     private async ValueTask WriteChunkDataAsync(Stream output, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
@@ -662,7 +692,8 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             await WriteAsync(output, data, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException exception) when (exception.Message
-            is HttpTransferMessages.ReceivedDataWriteFailed or HttpTransferMessages.BadContentEncoding)
+            is HttpTransferMessages.ReceivedDataWriteFailed or HttpTransferMessages.BadContentEncoding
+            or HttpTransferMessages.BrotliStreamEndedBeforeCompletion)
         {
             throw new HttpTransferException(exception.ExitCode, HttpTransferMessages.ChunkedStreamReadFailed)
             {
@@ -709,7 +740,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             throw new HttpTransferException(CurlExitCode.PartialFile, HttpTransferMessages.BodyBytesMissing(remaining));
         }
 
-        if (remaining == long.MaxValue && Http2Stream is not { EndedWithEmptyData: true })
+        if (remaining == long.MaxValue && !headCutByClose && Http2Stream is not { EndedWithEmptyData: true })
         {
             Events.ReportDataReceived([]);
         }
@@ -813,6 +844,11 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             return 0;
         }
 
+        if (pieceSize == WholeWrite)
+        {
+            NoteArrived(bytes.Length);
+        }
+
         try
         {
             deliveredBefore = contentDecoder?.TransferDecodedBytes ?? 0;
@@ -840,5 +876,14 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         }
 
         return bytes.Length;
+    }
+
+    /// <summary>Counts <paramref name="length" /> bytes about to be written as arrived; decoded bytes are known only once written.</summary>
+    private void NoteArrived(int length)
+    {
+        if (!CountsDecodedBytes)
+        {
+            bytesArrived = BytesWritten + length;
+        }
     }
 }

@@ -372,6 +372,7 @@ public sealed class SocketActionGatedConnectionTests
         Assert.AreSame(inner.HeldSession, connection.Session);
         Assert.IsTrue(connection.IsSharedWithAnotherTransfer);
         Assert.IsTrue(connection.HasPeerClosed);
+        Assert.IsTrue(connection.HasInputPending);
         Assert.IsTrue(connection.TryHoldSession(session));
         Assert.AreSame(inner, await connection.ClearTlsAsync(true, CancellationToken.None));
         connection.MarkReusable();
@@ -423,6 +424,8 @@ public sealed class SocketActionGatedConnectionTests
         public bool IsSharedWithAnotherTransfer => true;
 
         public bool HasPeerClosed => true;
+
+        public bool HasInputPending => true;
 
         public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {

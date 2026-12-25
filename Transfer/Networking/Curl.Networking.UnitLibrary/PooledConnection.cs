@@ -50,6 +50,9 @@ public sealed class PooledConnection : IConnection
     public nint? SocketHandle => _underlying.Connection.SocketHandle;
 
     /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => _underlying.TlsSessionPeer;
+
+    /// <inheritdoc />
     /// <remarks>
     /// A read into a non-empty buffer that returns zero records that the server closed the
     /// connection, so the pool reports it dead rather than reusing it (ADR-0112); so does a
@@ -85,8 +88,15 @@ public sealed class PooledConnection : IConnection
     public bool HasPeerClosed => _underlying.HasReadPeerClose || _underlying.Connection.HasPeerClosed;
 
     /// <inheritdoc />
+    public bool HasInputPending => _underlying.Connection.HasInputPending;
+
+    /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
         _underlying.Connection.WriteAsync(buffer, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+        _underlying.Connection.WriteWithoutBlockingAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) =>
@@ -116,6 +126,16 @@ public sealed class PooledConnection : IConnection
     /// one (BL-6730).
     /// </remarks>
     public HttpNegotiateConnectionState NegotiateState => _underlying.NegotiateState;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The underlying connection keeps it until it closes, so no later lease goes to another identity (ADR-1677).
+    /// </remarks>
+    public void MarkAuthenticatedAs(HttpRequestIdentity identity, HttpAuthSchemes scheme) =>
+        _underlying.AuthenticatedAs = new ConnectionAuthentication(identity, scheme);
+
+    /// <inheritdoc />
+    public void MarkProxyAuthenticatedWithNegotiate() => _underlying.IsProxyAuthenticatedWithNegotiate = true;
 
     /// <inheritdoc />
     /// <remarks>

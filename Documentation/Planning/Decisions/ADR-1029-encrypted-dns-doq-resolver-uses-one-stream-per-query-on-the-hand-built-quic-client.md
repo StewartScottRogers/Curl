@@ -13,7 +13,7 @@ extension may reference the shared `Curl.Quic.UnitLibrary`.
 
 ## Decision
 
-- `DnsOverQuicResolver` takes an `IDatagramConnector`, an `IServerCertificateVerifier`, a `DnsOverQuicServer`
+- `DnsOverQuicResolver` takes an `IDatagramConnector`, an `ITlsProvider` that judges the chain (ADR-1695), a `DnsOverQuicServer`
   (port 853 by default, section 4.1.1, with an optional TLS server name) and a `TimeProvider`. It runs
   `QuicClientConnector.RunHandshakeAsync` on a `QuicClientConnectionState` and carries the lookup on a
   `QuicConnection`.

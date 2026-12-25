@@ -8,8 +8,8 @@ namespace Curl.Engine;
 /// A connection <see cref="SocketCallbackConnector" /> opened, carrying the opaque <see cref="CurlSocket" /> the
 /// socket callbacks saw for it. It reads, writes and answers as <paramref name="inner" /> does; disposing it
 /// closes <paramref name="inner" /> and then calls <c>CURLOPT_CLOSESOCKETFUNCTION</c> with the socket, once,
-/// as libcurl's <c>Curl_socket_close</c> calls it in place of <c>close()</c> (ADR-0610), or first, while it is
-/// open, when the socket is the engine's own operating system socket (CGR-129, ADR-0842).
+/// as libcurl's <c>Curl_socket_close</c> calls it in place of <c>close()</c> (ADR-0610). The connection leaves the
+/// operating system socket open, so the callback sees it open and closes it (CGR-129, ADR-1836).
 /// </summary>
 /// <param name="inner">The connection opened.</param>
 /// <param name="closer">Calls the close-socket callback once for the socket, shared with any connection <see cref="ClearTlsAsync" /> gives.</param>
@@ -31,6 +31,9 @@ internal sealed class SocketCallbackConnection(IConnection inner, CurlSocketClos
     public nint? SocketHandle => inner.SocketHandle;
 
     /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => inner.TlsSessionPeer;
+
+    /// <inheritdoc />
     public IConnectionSession? Session => inner.Session;
 
     /// <inheritdoc />
@@ -40,10 +43,16 @@ internal sealed class SocketCallbackConnection(IConnection inner, CurlSocketClos
     public bool HasPeerClosed => inner.HasPeerClosed;
 
     /// <inheritdoc />
+    public bool HasInputPending => inner.HasInputPending;
+
+    /// <inheritdoc />
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => inner.ReadAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => inner.WriteAsync(buffer, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => inner.WriteWithoutBlockingAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
@@ -70,18 +79,19 @@ internal sealed class SocketCallbackConnection(IConnection inner, CurlSocketClos
             : null;
 
     /// <summary>
-    /// Closes the inner connection, then calls the close-socket callback once; the callback runs first when the
-    /// socket is the engine's own operating system socket, so it sees the socket open (CGR-129, ADR-0842).
+    /// Closes the inner connection, which ends its use of the socket's number, then has the socket closed: by the
+    /// close-socket callback, called once, or by the engine without one (BL-7216, ADR-1836).
     /// </summary>
     /// <returns>A task that completes once both are done.</returns>
     public async ValueTask DisposeAsync()
     {
-        if (closer.IsTheConnectionsOwnSocket)
+        try
+        {
+            await inner.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
         {
             closer.Close();
         }
-
-        await inner.DisposeAsync().ConfigureAwait(false);
-        closer.Close();
     }
 }

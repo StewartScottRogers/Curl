@@ -4,8 +4,10 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Http;
 
 /// <summary>
-/// Pins CGR-208 of the 2026-10-25 gap report: curl 8.22.0 reports a <c>Location</c> header of a
-/// 1xx informational response in <c>%{redirect_url}</c> when the final response has none.
+/// Pins what CGR-208 of the 2026-10-25 gap report became: curl 8.22.0 reported a <c>Location</c> header of a
+/// 1xx informational response in <c>%{redirect_url}</c> when the final response had none, and curl 8.24.0 does
+/// not (measured 2026-12-18 with a <c>103</c> head holding <c>Location: /nowhere</c> then a <c>200</c>:
+/// <c>[200 ]</c> and <c>"redirect_url":null</c>, STD-489).
 /// </summary>
 [TestClass]
 public sealed class Cgr208Tests
@@ -13,16 +15,16 @@ public sealed class Cgr208Tests
     private const string RequestUrl = "http://127.0.0.1:20500/a";
 
     [TestMethod]
-    public void Find_LocationOnlyInA100Head_IsReported() =>
-        Assert.AreEqual("http://127.0.0.1:20500/zzz", HttpRedirectLocation.Find(CurlUrl.Parse(RequestUrl), Head("HTTP/1.1 100 Continue\r\nLocation: /zzz\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n")));
+    public void Find_LocationOnlyInA100Head_IsNotReported() =>
+        Assert.IsNull(HttpRedirectLocation.Find(CurlUrl.Parse(RequestUrl), Head("HTTP/1.1 100 Continue\r\nLocation: /zzz\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n")));
+
+    [TestMethod]
+    public void Find_LocationOnlyInA103Head_IsNotReported() =>
+        Assert.IsNull(HttpRedirectLocation.Find(CurlUrl.Parse(RequestUrl), Head("HTTP/1.1 103 Early\r\nLocation: /nowhere\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n")));
 
     [TestMethod]
     public void Find_LocationInTheFinalHead_WinsOverTheInterimOne() =>
         Assert.AreEqual("http://127.0.0.1:20500/final", HttpRedirectLocation.Find(CurlUrl.Parse(RequestUrl), Head("HTTP/1.1 100 Continue\r\nLocation: /zzz\r\n\r\nHTTP/1.1 200 OK\r\nLocation: /final\r\n\r\n", "Location: /final")));
-
-    [TestMethod]
-    public void Find_NoLocationAnywhere_IsNull() =>
-        Assert.IsNull(HttpRedirectLocation.Find(CurlUrl.Parse(RequestUrl), Head("HTTP/1.1 100 Continue\r\nX: y\r\nLocation:\r\nnoise\r\n\r\nHTTP/1.1 200 OK\r\n\r\n")));
 
     private static HttpResponseHead Head(string bytes, string? finalHeader = null) =>
         new(

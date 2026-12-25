@@ -43,6 +43,12 @@ public sealed record TlsSessionRecord(
     public byte[]? PeerCertificate { get; init; }
 
     /// <summary>
+    /// Gets OpenSSL's <c>X509_V_</c> code for the certificate of the handshake that made the session, which a resumed handshake
+    /// reports again; zero when it verified. The caller that verified the certificate sets it.
+    /// </summary>
+    public uint VerifyResult { get; init; }
+
+    /// <summary>
     /// Returns whether the ticket can still be offered at <paramref name="now" />: a TLS 1.3
     /// session whose lifetime, capped at seven days, has not run out.
     /// </summary>

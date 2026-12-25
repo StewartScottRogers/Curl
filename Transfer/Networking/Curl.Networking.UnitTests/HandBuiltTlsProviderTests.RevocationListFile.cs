@@ -29,8 +29,8 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("plaintext disposed", result.PlaintextDisposed);
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Diagnostics.Assert("error message", "SSL certificate OpenSSL verify result: certificate revoked (23)", result.Result.ErrorMessage);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: certificate revoked (23)", result.Result.ErrorMessage);
+        Diagnostics.Assert("error message", "SSL certificate problem: certificate revoked", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: certificate revoked", result.Result.ErrorMessage);
         Diagnostics.Assert("plaintext disposed", true, result.PlaintextDisposed);
         Assert.IsTrue(result.PlaintextDisposed);
     }

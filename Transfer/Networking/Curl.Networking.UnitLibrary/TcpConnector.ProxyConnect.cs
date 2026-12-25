@@ -30,7 +30,7 @@ public sealed partial class TcpConnector
     private static ConnectResult WithTimingsWhenFailedWithout(ConnectResult result, ConnectTimings timings) =>
         result.Connection is not null || result.Timings is not null
             ? result
-            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithProxyAuthenticationProblem(result.IsProxyAuthenticationProblem).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure);
+            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithProxyAuthenticationProblem(result.IsProxyAuthenticationProblem).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates);
 
     /// <summary>
     /// Awaits <paramref name="dial" />; a cancellation, such as the connect limit passing after
@@ -54,6 +54,8 @@ public sealed partial class TcpConnector
             {
                 carrying.Data[ConnectResult.TcpConnectedOnCancellationKey] = carried;
             }
+
+            carrying.Data[AwaitingConnectReplyKey] = canceled.Data[AwaitingConnectReplyKey];
 
             throw carrying;
         }
@@ -86,14 +88,10 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var (firstHop, headOutput, started) = route;
-        IReadOnlyList<IPAddress> addresses = [];
-        if (firstHop.UnixSocketPath is null)
+        var (addresses, exitCode, message) = await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false);
+        if (message is not null)
         {
-            (addresses, var exitCode, var message) = await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false);
-            if (addresses.Count == 0)
-            {
-                return ConnectResult.Failed(exitCode, message!);
-            }
+            return ConnectResult.Failed(exitCode, message);
         }
 
         var nameResolved = timeProvider.GetTimestamp();

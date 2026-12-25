@@ -94,6 +94,34 @@ public sealed class WebDavSyncTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ARefusedHrefHoldingALineBreak_WritesItOnOneLine()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("/other/a%0D%0Ab", 1, null)));
+        var output = new MemoryStream();
+
+        await Hook().ExecuteAsync(Context(output), origin.Invoke);
+
+        Assert.AreEqual("refused\t/other/a\\x0D\\x0Ab\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_MembersDifferingOnlyByCaseWhereTheFileSystemIgnoresCase_FailsWithExit23NamingBoth()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("/dav/A.txt", 5, null), DavOrigin.File("/dav/a.txt", 5, null)));
+        var output = new MemoryStream();
+        var hook = new WebDavSyncTransferHook(folder, new WebDavDiskFileSystem(namesIgnoreCase: true));
+
+        var result = await hook.ExecuteAsync(Context(output), origin.Invoke);
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual("--webdav-sync: /dav/A.txt and /dav/a.txt differ only by case and would be one local file", result.ErrorMessage);
+        Assert.AreEqual("refused\t/dav/a.txt\n", Encoding.UTF8.GetString(output.ToArray()));
+        Assert.IsEmpty(Directory.GetFileSystemEntries(folder));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AFileTheServerDoesNotServe_FailsWithExit22AndLeavesNoFile()
     {
         var origin = new DavOrigin();
@@ -178,6 +206,15 @@ public sealed class WebDavSyncTransferHookTests
         Assert.AreEqual("http://example.com/dav/sub/", url.OriginalString);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_AFailedWriteNamingAServersFile_EscapesItsControlCharacters()
+    {
+        var result = await Hook().ExecuteAsync(Context(new MemoryStream()), _ => throw new IOException("Cannot write a\u001b[31m\nb"));
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual("--webdav-sync could not write to the local folder: Cannot write a\\x1B[31m\\x0Ab", result.ErrorMessage);
+    }
+
     private WebDavSyncTransferHook Hook() => new(folder, new WebDavDiskFileSystem());
 
     private static DavOrigin Tree()
@@ -211,4 +248,27 @@ public sealed class WebDavSyncTransferHookTests
     }
 
     private static TransferContext Context(Stream output) => new() { Url = Url, Output = output, Http = new HttpRequestOptions() };
+
+    [TestMethod]
+    public async Task ExecuteAsync_AFailedDownloadOfAnHrefHoldingAControlCharacter_NamesItEscaped()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("http://%1Bhost/dav/gone.txt", 1, null)));
+
+        var result = await Hook().ExecuteAsync(Context(new MemoryStream()), origin.Invoke);
+
+        Assert.AreEqual("The server answered GET http://\\x1Bhost/dav/gone.txt with 404", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_CollidingHrefsHoldingControlCharacters_NamesBothEscaped()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("http://%1B/dav/A.txt", 5, null), DavOrigin.File("http://%0A/dav/a.txt", 5, null)));
+        var hook = new WebDavSyncTransferHook(folder, new WebDavDiskFileSystem(namesIgnoreCase: true));
+
+        var result = await hook.ExecuteAsync(Context(new MemoryStream()), origin.Invoke);
+
+        Assert.AreEqual("--webdav-sync: http://\\x1B/dav/A.txt and http://\\x0A/dav/a.txt differ only by case and would be one local file", result.ErrorMessage);
+    }
 }

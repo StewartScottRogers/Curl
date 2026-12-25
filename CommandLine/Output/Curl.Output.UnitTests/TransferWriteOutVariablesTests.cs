@@ -889,6 +889,25 @@ public sealed class TransferWriteOutVariablesTests
     }
 
     [TestMethod]
+    public void TryGetVariableText_PathWithDotSegments_KeepsThemOnlyWithPathAsIs()
+    {
+        const string given = "http://h/one/./two/../x";
+        TransferReport report = new() { EffectiveUrl = given };
+        TransferResult result = TransferResult.Success(0) with { Report = report };
+        TransferWriteOutVariables normalised = new(result, given, 0, given, "http", Clock);
+        TransferWriteOutVariables asIs = new(result, given, 0, given, "http", Clock) { PathAsIs = true };
+
+        Assert.IsTrue(normalised.TryGetVariableText("url.path", out string? normalisedUrl));
+        Assert.IsTrue(normalised.TryGetVariableText("urle.path", out string? normalisedUrle));
+        Assert.IsTrue(asIs.TryGetVariableText("url.path", out string? asIsUrl));
+        Assert.IsTrue(asIs.TryGetVariableText("urle.path", out string? asIsUrle));
+        Assert.AreEqual("/one/x", normalisedUrl);
+        Assert.AreEqual("/one/x", normalisedUrle);
+        Assert.AreEqual("/one/./two/../x", asIsUrl);
+        Assert.AreEqual("/one/./two/../x", asIsUrle);
+    }
+
+    [TestMethod]
     public void TryGetVariableText_UrlPartsOfUrlWithoutScheme_GuessHttp()
     {
         var diagnostics = TestDiagnostics.For(TestContext);

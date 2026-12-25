@@ -283,7 +283,7 @@ internal sealed partial class ManagedEasyTransfer
         EasyOptions options,
         EngineTransferState state)
     {
-        shared.Performer.StartLowSpeedWatchdog(state, options.Transfer, Host.DiagnosticLog);
+        shared.Performer.StartLowSpeedWatchdog(state, options.Transfer, options.Network.Url, Host.DiagnosticLog);
         shared.Performer.StartMaxTimeWatchdog(state, options.Transfer, Host.DiagnosticLog);
         return toolProgress is null ? callbackProgress : toolProgress.Progress;
     }

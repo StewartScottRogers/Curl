@@ -4,6 +4,7 @@
 - Date: 2026-10-30
 - Task: BL-4137
 - Decided by Claude under Stewart's delegation
+- Amended by ADR-1748: `--ohttp-keys` is required; the keys are no longer fetched from the target without it.
 
 ## Context
 

@@ -35,3 +35,12 @@ curl leaves the HTTP/2 connection open until it exits and only then sends its GO
 closes it, GOAWAY included, before it connects again. The bytes on each connection are the
 same; only their order across the two connections differs, which no server can tell from a
 single connection.
+
+## Added 2026-12-23 (BL-7275): a GOAWAY with the code
+
+A GOAWAY with HTTP_1_1_REQUIRED whose last stream ID is below the stream is answered the same way,
+measured with curl 8.24.0 (LibreSSL) against a loopback h2c stand-in: the request goes again over
+HTTP/1.1 and the transfer ends with what that connection gets (exit 0, or 52 when it closes
+unanswered). On `-v`, curl writes the stream's failure (`HTTP/2 stream 1 reset by curl (error 0xd
+HTTP_1_1_REQUIRED)`, or `reset by server` for a RST_STREAM) before `Downgrades to HTTP/1.1`, and
+Curl now writes that line too.

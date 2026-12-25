@@ -20,13 +20,23 @@ public sealed partial class PhysicalFileSystem
     private const int PermissionBits = 0x0FFF;
 
     /// <summary>
-    /// The mode reader a platform uses: none on Windows, which opens no file to decide whether
+    /// The status reader a platform uses: none on Windows, which opens no file to decide whether
     /// to replace it, and the runtime's <c>fstat</c> shim elsewhere.
     /// </summary>
     /// <param name="isWindows">Whether this is Windows.</param>
     /// <returns>The reader, or <see langword="null" /> on Windows.</returns>
-    internal static Func<SafeFileHandle, UnixFileMode?>? ReplaceableModeReaderFor(bool isWindows) =>
-        isWindows ? null : ReadReplaceableMode;
+    internal static Func<SafeFileHandle, RegularFileStatus?>? ReplaceableStatusReaderFor(bool isWindows) =>
+        isWindows ? null : ReadReplaceableStatus;
+
+    /// <summary>
+    /// The mode setter a platform uses, curl's <c>fchmod</c>: none on Windows, which has no Unix modes.
+    /// </summary>
+    /// <param name="isWindows">Whether this is Windows.</param>
+    /// <returns>The setter, or <see langword="null" /> on Windows.</returns>
+    internal static Action<SafeFileHandle, UnixFileMode>? ModeSetterFor(bool isWindows) =>
+#pragma warning disable CA1416 // Given out only off Windows.
+        isWindows ? null : File.SetUnixFileMode;
+#pragma warning restore CA1416
 
     /// <summary>
     /// The check a platform makes of a path before opening it: on Windows whether it names an
@@ -38,24 +48,27 @@ public sealed partial class PhysicalFileSystem
     internal static Func<string, bool>? UnopenedReplacementCheckFor(bool isWindows) =>
         isWindows ? File.Exists : null;
 
-    /// <summary>The permission bits of a regular file's <c>st_mode</c>.</summary>
-    /// <param name="status">The <c>st_mode</c>, the same values on Linux and macOS.</param>
-    /// <returns>The bits, or <see langword="null" /> when the mode is not of a regular file.</returns>
-    internal static UnixFileMode? ReplaceableModeIn(int status) =>
-        (status & FileTypeBits) == RegularFileType ? (UnixFileMode)(status & PermissionBits) : null;
+    /// <summary>The permission bits and owners of a regular file.</summary>
+    /// <param name="mode">The <c>st_mode</c>, the same values on Linux and macOS.</param>
+    /// <param name="userId">The <c>st_uid</c>.</param>
+    /// <param name="groupId">The <c>st_gid</c>.</param>
+    /// <returns>The status, or <see langword="null" /> when the mode is not of a regular file.</returns>
+    internal static RegularFileStatus? ReplaceableStatusIn(int mode, uint userId, uint groupId) =>
+        (mode & FileTypeBits) == RegularFileType ? new RegularFileStatus((UnixFileMode)(mode & PermissionBits), userId, groupId) : null;
 
-    /// <summary>Reads the mode of an opened handle with the runtime's <c>fstat</c>.</summary>
+    /// <summary>Reads the status of an opened handle with the runtime's <c>fstat</c>.</summary>
     /// <param name="handle">The opened file.</param>
-    /// <returns>As <see cref="ReplaceableModeIn(int)" />; <see langword="null" /> when <c>fstat</c> fails.</returns>
+    /// <returns>As <see cref="ReplaceableStatusIn" />; <see langword="null" /> when <c>fstat</c> fails.</returns>
     [ExcludeFromCodeCoverage(Justification = "ADR-0083, ADR-1368: a thin adapter over an fstat only Linux and macOS have.")]
-    private static unsafe UnixFileMode? ReadReplaceableMode(SafeFileHandle handle)
+    private static unsafe RegularFileStatus? ReadReplaceableStatus(SafeFileHandle handle)
     {
-        // The runtime's FileStatus starts with two 32-bit fields, Flags and Mode, and is under
-        // 256 bytes whole; the 64-bit elements align it.
+        // The runtime's FileStatus starts with four 32-bit fields, Flags, Mode, Uid and Gid, and
+        // is under 256 bytes whole; the 64-bit elements align it.
         long* status = stackalloc long[32];
+        uint* fields = (uint*)status;
 
         // The caller holds the stream open, so the descriptor outlives the call.
-        return SystemNativeFStat(handle.DangerousGetHandle(), status) == 0 ? ReplaceableModeIn(((int*)status)[1]) : null;
+        return SystemNativeFStat(handle.DangerousGetHandle(), status) == 0 ? ReplaceableStatusIn((int)fields[1], fields[2], fields[3]) : null;
     }
 
     /// <summary>
@@ -64,4 +77,10 @@ public sealed partial class PhysicalFileSystem
     /// </summary>
     [LibraryImport("libSystem.Native", EntryPoint = "SystemNative_FStat")]
     private static unsafe partial int SystemNativeFStat(nint descriptor, long* status);
+
+    /// <summary>What <c>fstat</c> says of a regular file that a replacement copies or compares.</summary>
+    /// <param name="Mode">Its permission, set-ID and sticky bits.</param>
+    /// <param name="UserId">Its owner.</param>
+    /// <param name="GroupId">Its group.</param>
+    internal readonly record struct RegularFileStatus(UnixFileMode Mode, uint UserId, uint GroupId);
 }

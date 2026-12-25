@@ -74,4 +74,24 @@ public interface ITransferProgress
     void ReportTransferDone()
     {
     }
+
+    /// <summary>
+    /// Reports that the handler is exchanging commands and replies with the server, not moving
+    /// the transfer's data, so <c>-Y</c>/<c>--speed-limit</c> is not measured until
+    /// <see cref="ReportDataPhaseBegan" />: curl applies the limit only to the data transfer, and a
+    /// mail or POP3 server may take longer than <c>-y</c> to answer a command (STD-485). The default
+    /// body does nothing, so a handler that never calls it and a sink that ignores it need no change.
+    /// </summary>
+    void ReportControlPhaseBegan()
+    {
+    }
+
+    /// <summary>
+    /// Reports that the handler is moving the transfer's data again after
+    /// <see cref="ReportControlPhaseBegan" />, so the speed is measured from now, as curl's
+    /// first speed check on entering its data state finds a speed of zero. The default body does nothing.
+    /// </summary>
+    void ReportDataPhaseBegan()
+    {
+    }
 }

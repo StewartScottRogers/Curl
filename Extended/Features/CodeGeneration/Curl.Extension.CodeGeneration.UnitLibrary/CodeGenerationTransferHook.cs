@@ -1,4 +1,6 @@
+using System.Runtime.Versioning;
 using System.Text;
+using Curl.Core.FileSystem;
 using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.CodeGeneration;
@@ -10,9 +12,22 @@ namespace Curl.Extension.CodeGeneration;
 /// transfer's diagnostic log, as <c>--libcurl</c> warns, and the transfer runs unchanged.
 /// </summary>
 /// <param name="files">The files the options asked for.</param>
-internal sealed class CodeGenerationTransferHook(IReadOnlyList<CodeFile> files) : ITransferHook
+/// <param name="setsOwnerOnlyMode">Whether a file this hook creates gets the owner-only Unix mode <c>0600</c>, which throws on Windows.</param>
+/// <param name="restrictToOwner">Restricts an opened file, which may have existed with a wider mode; <see cref="OwnerOnlyFile.RestrictToOwner(Stream)"/> when <see langword="null"/>.</param>
+internal sealed class CodeGenerationTransferHook(IReadOnlyList<CodeFile> files, bool setsOwnerOnlyMode, Action<Stream>? restrictToOwner = null) : ITransferHook
 {
+    private readonly Action<Stream> _restrictToOwner = restrictToOwner ?? OwnerOnlyFile.RestrictToOwner;
+
+    private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
     private readonly List<GeneratedRequest> requests = [];
+
+    /// <summary>Initializes a new instance of the <see cref="CodeGenerationTransferHook"/> class; the files, new or existing, are owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-221).</summary>
+    /// <param name="files">The files the options asked for.</param>
+    public CodeGenerationTransferHook(IReadOnlyList<CodeFile> files)
+        : this(files, !OperatingSystem.IsWindows())
+    {
+    }
 
     /// <summary>Gets the files the options asked for.</summary>
     internal IReadOnlyList<CodeFile> Files => files;
@@ -31,11 +46,26 @@ internal sealed class CodeGenerationTransferHook(IReadOnlyList<CodeFile> files) 
         return await next(context).ConfigureAwait(false);
     }
 
+    /// <summary>The options a code file is opened with: created owner-only (<c>0600</c>) when the modes are set; the generated code carries <c>-u</c> and <c>-H</c> secrets (EXT-221).</summary>
+    internal FileStreamOptions CreateOptions()
+    {
+#pragma warning disable CA1416 // Reached only when setsOwnerOnlyMode is true, which is never on Windows.
+        return setsOwnerOnlyMode ? OwnerOnlyCreateOptions() : new() { Mode = FileMode.Create, Access = FileAccess.Write };
+#pragma warning restore CA1416
+    }
+
+    [UnsupportedOSPlatform("windows")]
+    private static FileStreamOptions OwnerOnlyCreateOptions() =>
+        new() { Mode = FileMode.Create, Access = FileAccess.Write, UnixCreateMode = OwnerReadWrite };
+
     private async Task WriteAsync(CodeFile file, ITransferContext context)
     {
         try
         {
-            await File.WriteAllTextAsync(file.Path, file.Writer(requests), new UTF8Encoding(false), context.CancellationToken).ConfigureAwait(false);
+            var bytes = new UTF8Encoding(false).GetBytes(file.Writer(requests));
+            await using var stream = new FileStream(file.Path, CreateOptions());
+            _restrictToOwner(stream);
+            await stream.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

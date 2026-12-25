@@ -27,7 +27,7 @@ public sealed partial class TcpConnector
     /// Runs the resolve, dials, any tunnel and any TLS handshake under <paramref name="connectLimit" />
     /// on the injected <see cref="TimeProvider" />, counted from <paramref name="started" /> (ADR-0117).
     /// A cancellation that ends the connect at its limit (<see cref="IsEndedByConnectLimit" />) is
-    /// curl 8.21.0's exit 28 <c>Connection timed out after &lt;n&gt; milliseconds</c>, also
+    /// curl 8.24.0's exit 28 <c>Connection timeout after &lt;n&gt; ms</c> (<c>Connection timed out after &lt;n&gt; milliseconds</c> when <see cref="IsConnectLimitMaxTime" />), also
     /// reported on the target's events as its <c>-v</c> repeats it (measured, BL-510); any
     /// other cancellation escapes.
     /// </summary>
@@ -55,17 +55,72 @@ public sealed partial class TcpConnector
         catch (CanceledWhileResolvingException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
             // Only a resolve cancelled at the limit is curl's "Resolving timed out" (CGR-284); an earlier cancellation escapes.
-            var message = $"Resolving timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
-            target.Events.ReportInfo(message);
-            return ConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+            return ResolveTimedOutFailure(target, destination, TimedOutMilliseconds(started, connectLimit));
         }
         catch (OperationCanceledException canceled) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
-            target.Events.ReportInfo(message);
-            return TimedOutFailure(canceled, message);
+            return ConnectLimitFailure(target, destination, canceled, TimedOutMilliseconds(started, connectLimit));
         }
     }
+
+    // The exit 28 failure of a connect its limit ended, worded for what was awaited, its -v lines reported. curl 8.24.0
+    // prints "Connection timeout after N ms" only while the TCP connect is pending (lib/cf-ip-happy.c); a limit that passes
+    // once the TCP connection is open, as in the TLS handshake, is multi.c's "Connection timed out after N milliseconds" (BL-6861).
+    private ConnectResult ConnectLimitFailure(ConnectTarget target, ConnectDestination destination, OperationCanceledException canceled, long milliseconds)
+    {
+        var isTcpConnected = ConnectResult.CarriedBy(canceled)?.IsTcpConnectedBeforeFailure == true;
+        var isEndedByMaxTime = IsConnectLimitMaxTime || isTcpConnected;
+        var message = canceled.Data[AwaitingConnectReplyKey] is true && !IsConnectLimitMaxTime
+            ? ProxyConnectTimedOutMessage
+            : ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime);
+        target.Events.ReportInfo(message);
+        if (!isEndedByMaxTime)
+        {
+            ReportFailedToConnectAtLimit(target, destination, milliseconds);
+        }
+
+        return TimedOutFailure(canceled, message);
+    }
+
+    // The exit 28 failure of a resolve its limit ended. curl 8.24.0 prints "Resolving timed out after N milliseconds", except
+    // for a DoH server that never answers when --connect-timeout, not -m, ended it: then "Connection timeout after N ms"
+    // followed by the closing "Failed to connect ... Timeout was reached" line, as for a connect (BL-6909, STD-498).
+    private ConnectResult ResolveTimedOutFailure(ConnectTarget target, ConnectDestination destination, long milliseconds)
+    {
+        var isDohConnectTimeout = KindOfResolver is DohDnsResolver && !IsConnectLimitMaxTime;
+        var message = isDohConnectTimeout
+            ? ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime: false)
+            : $"Resolving timed out after {milliseconds} milliseconds";
+        target.Events.ReportInfo(message);
+        if (isDohConnectTimeout)
+        {
+            ReportFailedToConnectAtLimit(target, destination, milliseconds);
+        }
+
+        return ConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+    }
+
+    // curl 8.24.0 follows "Connection timeout after N ms" with its closing line, the reason "Timeout was reached", for a
+    // connect that dialled the destination, a forward proxy or a proxy's first hop; the exit 28 message stays the first line (BL-6907).
+    private void ReportFailedToConnectAtLimit(ConnectTarget target, ConnectDestination destination, long milliseconds)
+    {
+        if (UnixSocket is not null)
+        {
+            return;
+        }
+
+        target.Events.ReportInfo(TunnelProxyOf(target) is { } proxy
+            ? FailedToConnectOverProxy(target, proxy, FirstHopTo(proxy), milliseconds, ConnectLimitReason)
+            : FailedToConnectDirectly(target, destination, milliseconds, ConnectLimitReason));
+    }
+
+    private const string ConnectLimitReason = "Timeout was reached";
+
+    // curl 8.24.0's words for --connect-timeout passing while a CONNECT's reply is awaited; -m keeps multi.c's (STD-558).
+    private const string ProxyConnectTimedOutMessage = "Proxy CONNECT aborted due to timeout";
+
+    // Marks a cancellation that came while a CONNECT's reply was awaited.
+    private const string AwaitingConnectReplyKey = "Curl.TcpConnector.AwaitingConnectReply";
 
     // The exit 28 failure of a connect its limit ended, carrying the resolve's timings and whatever the cancellation
     // carried: that the TCP connection was open (STD-231), its end points, and a proxy's reply to the CONNECT (STD-238).
@@ -105,6 +160,19 @@ public sealed partial class TcpConnector
     // since curl's N counts from the transfer's start, where -m's clock started, and so is never below the limit.
     private long TimedOutMilliseconds(long started, TimeSpan connectLimit) =>
         TimedOutMilliseconds(timeProvider.GetElapsedTime(started), connectLimit);
+
+    /// <summary>
+    /// Formats the exit 28 message of a connect that <c>--connect-timeout</c> ended: curl 8.24.0's
+    /// <c>Connection timeout after N ms</c> (<c>lib/cf-ip-happy.c</c>), not the <c>Connection timed out after N
+    /// milliseconds</c> that <c>-m</c> ending a connect prints (ADR-1641, BL-6808).
+    /// </summary>
+    /// <param name="milliseconds">The N of the message.</param>
+    /// <param name="isEndedByMaxTime"><see langword="true" /> when <c>-m</c>, the smaller limit, ended it.</param>
+    /// <returns>The message.</returns>
+    internal static string ConnectionTimeoutMessage(long milliseconds, bool isEndedByMaxTime) =>
+        isEndedByMaxTime
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timed out after {milliseconds} milliseconds")
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timeout after {milliseconds} ms");
 
     internal static long TimedOutMilliseconds(TimeSpan elapsed, TimeSpan connectLimit) =>
         (long)(elapsed > connectLimit ? elapsed : connectLimit).TotalMilliseconds;

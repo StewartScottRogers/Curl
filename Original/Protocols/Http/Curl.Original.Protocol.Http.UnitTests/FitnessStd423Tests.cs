@@ -63,6 +63,6 @@ public sealed class FitnessStd423Tests
         Url = CurlUrl.Parse("http://127.0.0.1:21612/x"),
         Output = new MemoryStream(),
         Events = new RecordingTransferEvents(),
-        Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.23.0" },
+        Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.24.0" },
     };
 }

@@ -47,6 +47,17 @@ public sealed class PeerVerificationTests
     }
 
     [TestMethod]
+    [DataRow(20L, 20U)]
+    [DataRow(0L, 0U)]
+    [DataRow(null, 1U)]
+    public void VerifyResultASessionKeeps_OfAJudgedCertificate_IsItsCodeOrUnspecified(long? verifyResult, uint expected) =>
+        Assert.AreEqual(expected, new PeerVerification(false, verifyResult, []).VerifyResultASessionKeeps);
+
+    [TestMethod]
+    public void VerifyResultASessionKeeps_OfAHandshakeWithoutACertificate_IsZero() =>
+        Assert.AreEqual(0U, PeerVerification.Unobserved.VerifyResultASessionKeeps);
+
+    [TestMethod]
     public void ReportVerifyResult_SchannelBuild_ReportsNothing()
     {
         var events = new RecordingTransferEvents();
@@ -137,5 +148,25 @@ public sealed class PeerVerificationTests
         Diagnostics.Assert("info line count", 1, events.Info.Count);
 
         CollectionAssert.AreEqual(new[] { "SSL: public key does not match pinned public key" }, events.Info);
+    }
+
+    [TestMethod]
+    public void WithPinnedPublicKeyRefusalEchoed_PinRefused_MarksTheFailureAsEchoed()
+    {
+        var failure = Curl.Protocol.Abstractions.ConnectResult.Failed(Curl.Protocol.Abstractions.CurlExitCode.SslPinnedPubKeyNotMatch, "SSL: public key does not match pinned public key");
+
+        var marked = new PeerVerification(true, 0, []) { PinnedPublicKeyRefused = true }.WithPinnedPublicKeyRefusalEchoed(failure);
+
+        Assert.IsTrue(marked.IsErrorMessageEchoed);
+    }
+
+    [TestMethod]
+    public void WithPinnedPublicKeyRefusalEchoed_PinNotRefused_LeavesTheFailureAsItIs()
+    {
+        var failure = Curl.Protocol.Abstractions.ConnectResult.Failed(Curl.Protocol.Abstractions.CurlExitCode.PeerFailedVerification, "schannel: untrusted");
+
+        var marked = new PeerVerification(true, 0, []).WithPinnedPublicKeyRefusalEchoed(failure);
+
+        Assert.IsFalse(marked.IsErrorMessageEchoed);
     }
 }

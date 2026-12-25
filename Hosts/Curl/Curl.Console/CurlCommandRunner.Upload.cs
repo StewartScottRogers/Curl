@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Curl.Cli;
 using Curl.Core;
+using Curl.Core.Multipart;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 using EasyAuthenticationOptions = Curl.Api.Options.Authentication.EasyAuthenticationOptions;
@@ -50,7 +51,8 @@ internal sealed partial class CurlCommandRunner
         Running.UploadsFromStandardInputWithoutBlocking = uploadFile == ".";
         if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
         {
-            Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput);
+            Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(
+                standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput, StandardInputUploadStream.ReadsThroughSocket(uploadFile, runsOnWindows));
             return await TransferUploadingAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
                 .ConfigureAwait(false);
         }
@@ -66,10 +68,20 @@ internal sealed partial class CurlCommandRunner
         UpdateLibcurlTransfer(entry => entry with { UploadFileSize = uploadLength });
         await using (sizedUpload.ConfigureAwait(false))
         {
-            return await TransferUploadingAsync(dispatch, options, url, sizedUpload, transfer, headerOutput)
+            return await TransferUploadingAsync(dispatch, options, url, UnsizedWhenDevice(uploadFile, sizedUpload), transfer, headerOutput)
                 .ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Hides the size of a <c>-T</c> device off Windows, such as <c>/dev/null</c>: it seeks, but curl's <c>stat</c> finds no
+    /// regular file, so curl 8.24.0 uploads it as data of unknown size (HTTP sends it chunked), as
+    /// <see cref="SeekableFileLength" /> tells a device by its path (BL-7043).
+    /// </summary>
+    private Stream UnsizedWhenDevice(string uploadFile, Stream upload) =>
+        !runsOnWindows && SeekableFileLength.AsPosixStatReportsIt(uploadFile, 0) is null
+            ? new StandardInputUploadStream(upload)
+            : upload;
 
     /// <summary>
     /// Handles a <c>-T</c> path that failed to open: a directory off Windows is uploaded as an empty stream
@@ -170,10 +182,16 @@ internal sealed partial class CurlCommandRunner
         EasyProxyOptions proxyOptions = EasyOptionsFromCommandLine.ProxyOf(options);
         EasyAuthenticationOptions authentication = EasyOptionsFromCommandLine.AuthenticationOf(options);
 
-        if (!TryCheckResolveEntriesAndParseUrl(url, options, transfer, out CurlUrl? transferUrl, out TransferResult? urlFailure))
+        if (!TryCheckResolveEntriesAndParseUrl(url, dispatch.Dispatcher, options, transfer, out CurlUrl? transferUrl, out TransferResult? urlFailure))
         {
             // curl writes nothing for a URL it cannot parse, but does after a malformed --resolve entry (BL-6109).
-            Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat;
+            Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat || IsQueryRejection(urlFailure);
+            Running.UrlWasRejected = Running.EndedBeforeLibcurlWasSetUp;
+            if (IsQueryRejection(urlFailure))
+            {
+                await WriteQueryRejectedLineAsync(options, transfer, Running, urlFailure).ConfigureAwait(false);
+            }
+
             return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, urlFailure).ConfigureAwait(false);
         }
 

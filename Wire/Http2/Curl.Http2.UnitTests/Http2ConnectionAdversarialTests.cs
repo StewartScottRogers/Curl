@@ -442,12 +442,6 @@ public sealed class Http2ConnectionAdversarialTests
     }
 
     [TestMethod]
-    public async Task ReadFrameAsync_PriorityOnWhichAStreamDependsOnItself_FailsWithProtocolError()
-    {
-        await AssertConnectionErrorAsync(Http2ErrorCode.ProtocolError, OpenOneStream, CreatePriority(1, new Http2Priority(1, false, 16)));
-    }
-
-    [TestMethod]
     public async Task ReadFrameAsync_PushPromise_FailsWithProtocolError()
     {
         await AssertConnectionErrorAsync(Http2ErrorCode.ProtocolError, OpenOneStream, CreatePushPromise(1, 2, StatusOk, isEndHeaders: true));

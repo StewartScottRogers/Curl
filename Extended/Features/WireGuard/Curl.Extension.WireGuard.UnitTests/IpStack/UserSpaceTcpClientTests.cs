@@ -6,10 +6,10 @@ namespace Curl.Extension.WireGuard.UnitTests.IpStack;
 public sealed class UserSpaceTcpClientTests
 {
     [TestMethod]
-    public async Task ConnectAsync_SynAcknowledged_GivesAStreamFromAnEphemeralPort()
+    public async Task ConnectAsync_SynAcknowledged_GivesAStreamFromTheLocalPort()
     {
         ScriptedTcpPeer peer = new();
-        var connecting = UserSpaceTcpClient.ConnectAsync(peer.Channel, peer.Client.Address, peer.Server, 1400, peer.Clock, CancellationToken.None);
+        var connecting = UserSpaceTcpClient.ConnectAsync(peer.Channel, new(peer.Client.Address, 50123), peer.Server, 1400, peer.Clock, CancellationToken.None);
 
         var bytes = await peer.Channel.NextSentAsync();
         IpPacketCodec.TryParse(bytes, out var packet);
@@ -19,7 +19,7 @@ public sealed class UserSpaceTcpClientTests
         var stream = await connecting;
 
         Assert.IsInstanceOfType<TcpConnectionStream>(stream);
-        Assert.IsGreaterThanOrEqualTo(UserSpaceTcpClient.FirstEphemeralPort, (int)synchronize.SourcePort);
+        Assert.AreEqual((ushort)50123, synchronize.SourcePort);
         Assert.AreEqual((ushort)1400, synchronize.MaximumSegmentSize);
     }
 }

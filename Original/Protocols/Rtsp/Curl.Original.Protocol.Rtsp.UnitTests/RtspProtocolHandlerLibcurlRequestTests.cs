@@ -291,7 +291,7 @@ public sealed class RtspProtocolHandlerLibcurlRequestTests
         TransferResult result = await handler.ExecuteAsync(context);
 
         Diagnostics.ActResult(result);
-        Assert.AreEqual("OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.23.0\r\n\r\n", Encoding.Latin1.GetString(server.Sent));
+        Assert.AreEqual("OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.24.0\r\n\r\n", Encoding.Latin1.GetString(server.Sent));
     }
 
     [TestMethod]
@@ -386,6 +386,29 @@ public sealed class RtspProtocolHandlerLibcurlRequestTests
         Diagnostics.ActResult(result);
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
         Assert.AreEqual("Failure writing output to destination, passed 5 returned 0", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    [DataRow("v=0\r\n", true, CurlExitCode.UploadFailed)]
+    [DataRow("v=0\r\n", false, CurlExitCode.Ok)]
+    [DataRow(null, true, CurlExitCode.Ok)]
+    public async Task ExecuteAsync_AnnounceBodyWithLineEndingConversion_FailsUploadBeforeSendingAsCurl824Does(string? body, bool convertLineEndings, CurlExitCode expected)
+    {
+        // curl 8.24.0's rtsp_do: "Cannot do CRLF conversions on upload", CURLE_UPLOAD_FAILED, only for a body longer than 0 (BL-6846).
+        var server = new ScriptedConnection(Bytes(Ok));
+        TransferContext context = new() { Url = CurlUrl.Parse(Uri), Output = new MemoryStream(), ConvertLineEndings = convertLineEndings };
+        Diagnostics.ArrangeContext(context);
+        var settings = new RtspRequestSettings { Kind = RtspRequestKind.Announce, StreamUri = Uri, Body = body is null ? null : Bytes(body) };
+
+        TransferResult result = await Handler(server, settings).ExecuteAsync(context);
+
+        Diagnostics.ActResult(result);
+        Assert.AreEqual(expected, result.ExitCode);
+        if (expected == CurlExitCode.UploadFailed)
+        {
+            Assert.AreEqual("Cannot do CRLF conversions on upload", result.ErrorMessage);
+            Assert.IsEmpty(server.Sent);
+        }
     }
 
     private static byte[] Bytes(string text) => Encoding.Latin1.GetBytes(text);

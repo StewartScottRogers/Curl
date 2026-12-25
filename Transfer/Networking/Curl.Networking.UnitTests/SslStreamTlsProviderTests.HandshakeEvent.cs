@@ -210,7 +210,8 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     public async Task AuthenticateAsClientAsync_WithoutCaCertificateFile_ReportsTheDefaultBundleAsTrustEvenWhenVerificationFails()
     {
-        // With no CA option the reference build prints "  CAfile: /cacert.pem" (measured, BL-405).
+        // With no CA option the reference build prints "  CAfile: /cacert.pem" (measured, BL-405), and curl 8.24.0
+        // "  CApath: /etc/ssl/certs" (measured, ADR-1796).
         var events = new RecordingTransferEvents();
 
         var result = await ReportingHandshakeAsync(new TlsClientOptions(), events);
@@ -220,7 +221,7 @@ public sealed partial class SslStreamTlsProviderTests
         var trust = Assert.IsInstanceOfType<TlsTrustEvent>(events.TlsEvents[0]);
         Diagnostics.Assert("CA file", "/cacert.pem", trust.CaCertificateFile);
         Assert.AreEqual("/cacert.pem", trust.CaCertificateFile);
-        Assert.IsNull(trust.CaCertificateDirectory);
+        Assert.AreEqual("/etc/ssl/certs", trust.CaCertificateDirectory);
     }
 
     [TestMethod]

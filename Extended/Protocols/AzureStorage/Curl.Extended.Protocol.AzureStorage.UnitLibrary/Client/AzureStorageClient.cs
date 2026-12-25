@@ -27,6 +27,17 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     internal static AzureStorageEndpoint Operation(AzureStorageEndpoint endpoint, string path, string operationQuery) =>
         endpoint with { Path = path, Query = string.Join('&', new[] { operationQuery, endpoint.Query }.Where(part => part.Length > 0)) };
 
+    /// <summary>Gives the first of <paramref name="selectors"/> that names a parameter of <paramref name="query"/>, whatever its case and percent-encoding.</summary>
+    /// <param name="query">The URL's query, percent-encoded, without a <c>?</c>.</param>
+    /// <param name="selectors">The parameter names to look for, in lower case.</param>
+    /// <returns>The name found, or <see langword="null"/> when the query has none of them.</returns>
+    /// <exception cref="AzureStorageTransferException">Exit 3 when a name is not valid UTF-8 once decoded.</exception>
+    internal static string? SelectorIn(string query, IReadOnlyList<string> selectors)
+    {
+        string[] names = [.. query.Split('&').Select(pair => TextOf(pair.Split('=')[0], "query"))];
+        return selectors.FirstOrDefault(selector => names.Contains(selector, StringComparer.OrdinalIgnoreCase));
+    }
+
     /// <summary>Sends a request and reads its successful response.</summary>
     /// <typeparam name="T">What the response gives.</typeparam>
     /// <param name="method">The method.</param>
@@ -103,6 +114,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <exception cref="AzureStorageTransferException">Exit 8 when the body contradicts a declared hash.</exception>
     internal async Task<long> CopyAsync(AzureStorageHttpResponse response, Stream output)
     {
+        WholeResultTransfer.RefuseDeclaredLength(output, response.FindHeader("Content-Length"));
         (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, StorageDownloadVerification.DeclaredBy(response.FindHeader, false), ReportDownloaded, context.CancellationToken);
         return contradicted is null ? copied : throw new AzureStorageTransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash Azure Storage declared in {contradicted}.");
     }
@@ -124,7 +136,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <returns>The number of bytes written.</returns>
     internal async Task<long> WriteLinesAsync(IEnumerable<string> names, Stream output)
     {
-        byte[] lines = Encoding.UTF8.GetBytes(string.Concat(names.Select(name => name + "\n")));
+        byte[] lines = Encoding.UTF8.GetBytes(string.Concat(names.Select(name => ServerTextEscaping.EscapeListedName(name) + "\n")));
         await output.WriteAsync(lines, context.CancellationToken);
         return lines.Length;
     }
@@ -191,6 +203,6 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <returns>The failure.</returns>
     internal static AzureStorageTransferException ErrorOf(int statusCode, string body) =>
         (AzureStorageErrorParser.Parse(body).Value ?? AzureStorageJsonErrorParser.Parse(body).Value) is { } error
-            ? new AzureStorageTransferException(CurlExitCode.HttpReturnedError, $"Azure Storage returned error {statusCode}: {error.Code}: {error.Message}")
+            ? new AzureStorageTransferException(CurlExitCode.HttpReturnedError, ServerTextEscaping.EscapeControlCharacters($"Azure Storage returned error {statusCode}: {error.Code}: {error.Message}"))
             : new AzureStorageTransferException(CurlExitCode.HttpReturnedError, $"Azure Storage returned error {statusCode}");
 }

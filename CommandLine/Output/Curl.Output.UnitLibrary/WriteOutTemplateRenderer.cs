@@ -304,24 +304,39 @@ public sealed class WriteOutTemplateRenderer(
 
         private void RenderEscape()
         {
-            char escaped = template[position + 1];
-            switch (escaped)
+            pending.Append(Unescaped(template[position + 1]));
+            position += 2;
+        }
+
+        /// <summary>What a backslash before <paramref name="escaped"/> is written as: <c>\n \r \t</c> as the character, any other pair as it is.</summary>
+        private static string Unescaped(char escaped) => escaped switch
+        {
+            'n' => "\n",
+            'r' => "\r",
+            't' => "\t",
+            _ => "\\" + escaped,
+        };
+
+        /// <summary>
+        /// Reads a <c>%header{name:all:</c> separator's escapes as curl 8.24.0 does: those of the template, and
+        /// <c>\}</c> as a brace. A separator never ends in a lone backslash, which would have escaped its closing brace.
+        /// </summary>
+        private static string UnescapedSeparator(string separator)
+        {
+            StringBuilder unescaped = new();
+            for (int index = 0; index < separator.Length; index++)
             {
-                case 'n':
-                    pending.Append('\n');
-                    break;
-                case 'r':
-                    pending.Append('\r');
-                    break;
-                case 't':
-                    pending.Append('\t');
-                    break;
-                default:
-                    pending.Append('\\').Append(escaped);
-                    break;
+                if (separator[index] != '\\')
+                {
+                    unescaped.Append(separator[index]);
+                    continue;
+                }
+
+                char escaped = separator[++index];
+                unescaped.Append(escaped == '}' ? "}" : Unescaped(escaped));
             }
 
-            position += 2;
+            return unescaped.ToString();
         }
 
         private async Task RenderVariableAsync()
@@ -411,7 +426,7 @@ public sealed class WriteOutTemplateRenderer(
                 return;
             }
 
-            string separator = content[(allMarker + AllHeaderValuesMarker.Length)..].Replace("\\}", "}", StringComparison.Ordinal);
+            string separator = UnescapedSeparator(content[(allMarker + AllHeaderValuesMarker.Length)..]);
             pending.AppendJoin(separator, variables.FindAllHeaderValues(content[..allMarker]));
         }
 

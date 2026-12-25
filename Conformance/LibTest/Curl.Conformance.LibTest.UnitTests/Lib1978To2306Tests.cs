@@ -13,9 +13,23 @@ using Libcurl.Global;
 
 namespace Curl.Conformance.LibTest.UnitTests;
 
+// Flips the process-wide Libcurl EasyAuthenticationOptionSetters.NtlmIsBuiltIn, so it must not run beside another test that reads it (BL-6742).
 [TestClass]
+[DoNotParallelize]
 public sealed class Lib1978To2306Tests
 {
+    private bool ntlmWasBuiltIn;
+
+    [TestInitialize]
+    public void MakeNtlmBuiltIn()
+    {
+        ntlmWasBuiltIn = Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn;
+        Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = true;
+    }
+
+    [TestCleanup]
+    public void RestoreNtlmBuiltIn() => Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = ntlmWasBuiltIn;
+
     private const string ConnectTo = "127.0.0.1:9000:127.0.0.1:8990";
 
     [TestMethod]
@@ -497,6 +511,26 @@ public sealed class Lib1978To2306Tests
     }
 
     [TestMethod]
+    public async Task Lib2032_WhenAHandleReceivesBody_CountsItsBytesForThatHandle()
+    {
+        var engine = new FakeCurlEngine();
+        int performs = 0;
+        engine.Multi.Performing = () =>
+        {
+            if (performs++ == 0)
+            {
+                _ = engine.Multi.Added!.Options.Callbacks.Write!(new byte[] { 1, 2, 3 });
+            }
+        };
+        var run = new PortRun(engine, 2032, "http://x/2032");
+
+        LibTestResult result = await new Lib2032(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual(0, result.ExitCode);
+        Assert.AreEqual("Data connection 0: 3\nData connection 1: 0\nData connection 2: 0\n", run.OutputText);
+    }
+
+    [TestMethod]
     public async Task Lib2032_WhileANewHandleHoldsASocket_GoesRoundAgain()
     {
         var engine = new FakeCurlEngine();
@@ -554,6 +588,20 @@ public sealed class Lib1978To2306Tests
             Assert.AreNotEqual(0, result.ExitCode);
             StringAssert.EndsWith(run.OutputText, "Data connection 2: 0\n");
         }
+    }
+
+    [TestMethod]
+    public async Task Lib2032_WhenMultiTimeoutFails_StopsBeforeWritingTheTimeoutLineOrWaiting()
+    {
+        var engine = new FakeCurlEngine();
+        engine.Multi.TimeoutResult = (CurlMultiCode.BadHandle, 0);
+        var run = new PortRun(engine, 2032, "http://x/2032");
+
+        LibTestResult result = await new Lib2032(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreNotEqual(0, result.ExitCode);
+        Assert.DoesNotContain("lib2032.c:189", run.Error.ToString());
+        Assert.AreEqual(1, run.Error.ToString().Split("lib2032.c:156").Length - 1);
     }
 
     [TestMethod]

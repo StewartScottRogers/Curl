@@ -48,6 +48,9 @@ public sealed class VerboseTransferEventWriter(
 {
     private const byte LineFeed = (byte)'\n';
 
+    /// <summary>Gets a value indicating whether certificate info is on (<c>-w</c>), so the Schannel build echoes the certificates it extracts (BL-6912, STD-495).</summary>
+    public bool EchoesCertificateInfo { get; init; }
+
     private static readonly byte[] InfoPrefix = "* "u8.ToArray();
     private static readonly byte[] ResponseHeaderPrefix = "< "u8.ToArray();
     private static readonly byte[] RequestHeaderPrefix = "> "u8.ToArray();
@@ -121,7 +124,10 @@ public sealed class VerboseTransferEventWriter(
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
-        WriteTextLine(TransferEventInfoText.ConnectionOpened(opened));
+        if (!opened.IsInfoLineHeld)
+        {
+            WriteTextLine(TransferEventInfoText.ConnectionOpened(opened));
+        }
     }
 
     /// <inheritdoc />
@@ -133,7 +139,7 @@ public sealed class VerboseTransferEventWriter(
     /// <inheritdoc />
     public void ReportTlsHandshake(TlsHandshakeEvent handshake)
     {
-        foreach (string line in TransferEventInfoText.TlsHandshake(handshake, tlsBackend))
+        foreach (string line in TransferEventInfoText.TlsHandshake(handshake, tlsBackend, EchoesCertificateInfo))
         {
             WriteTextLine(line);
         }
@@ -160,7 +166,7 @@ public sealed class VerboseTransferEventWriter(
     /// </remarks>
     public void ReportTlsMessage(TlsMessageEvent message)
     {
-        foreach (string line in TransferEventInfoText.TlsMessage(message, tlsBackend))
+        foreach (string line in TransferEventInfoText.TlsMessage(message, tlsBackend, EchoesCertificateInfo))
         {
             WriteTextLine(line);
         }

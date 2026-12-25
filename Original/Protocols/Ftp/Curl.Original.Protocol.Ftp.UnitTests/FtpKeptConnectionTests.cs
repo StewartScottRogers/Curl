@@ -5,8 +5,8 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Ftp;
 
 /// <summary>
-/// Pins the <c>QUIT</c> a kept FTP control connection sends when the connection cache closes
-/// it: the reply line it waits for, and the failures it ignores (BL-1981, BL-2023).
+/// Pins that a kept FTP control connection sends no <c>QUIT</c> when the connection cache closes
+/// it, as curl 8.24.0 stopped sending it (BL-1981, BL-2023, ADR-1646).
 /// </summary>
 [TestClass]
 public sealed class FtpKeptConnectionTests
@@ -16,49 +16,17 @@ public sealed class FtpKeptConnectionTests
         "229 Entering Extended Passive Mode (|||61744|)\r\n200 Type set\r\n213 1\r\n150 Opening\r\n226 Transfer complete\r\n";
 
     [TestMethod]
-    public async Task ShutDownAsync_ReplySplitAcrossReads_SendsQuitAndReadsUntilTheLineEnds()
+    public async Task ShutDownAsync_AfterATransfer_SendsNothingMoreAndReadsNothing()
     {
-        (KeepingConnection control, IConnectionSession kept) = await KeepAsync("221 B"u8.ToArray(), "ye\r\n"u8.ToArray());
+        (KeepingConnection control, IConnectionSession kept) = await KeepAsync("221 Bye\r\n"u8.ToArray());
+        string sentBefore = Encoding.ASCII.GetString(control.Script.Sent);
         int readsBefore = control.Script.ReadLengths.Count;
 
         await kept.ShutDownAsync(CancellationToken.None);
 
-        Assert.EndsWith("QUIT\r\n", Encoding.ASCII.GetString(control.Script.Sent));
-        Assert.AreEqual(readsBefore + 2, control.Script.ReadLengths.Count);
-    }
-
-    [TestMethod]
-    public async Task ShutDownAsync_ServerClosesWithoutReply_StopsReadingAtTheEnd()
-    {
-        (KeepingConnection control, IConnectionSession kept) = await KeepAsync();
-        int readsBefore = control.Script.ReadLengths.Count;
-
-        await kept.ShutDownAsync(CancellationToken.None);
-
-        Assert.AreEqual(readsBefore + 1, control.Script.ReadLengths.Count);
-    }
-
-    [TestMethod]
-    public async Task ShutDownAsync_ReadFails_IgnoresTheFailure()
-    {
-        (KeepingConnection control, IConnectionSession kept) = await KeepAsync();
-        control.Script.FailReadsWhenExhausted = true;
-
-        await kept.ShutDownAsync(CancellationToken.None);
-
-        Assert.EndsWith("QUIT\r\n", Encoding.ASCII.GetString(control.Script.Sent));
-    }
-
-    [TestMethod]
-    public async Task ShutDownAsync_ReplyWaitIsCancelled_IgnoresTheCancellation()
-    {
-        (KeepingConnection control, IConnectionSession kept) = await KeepAsync();
-        control.Script.FailReadsWhenExhausted = true;
-        control.Script.ReadFailure = new OperationCanceledException();
-
-        await kept.ShutDownAsync(CancellationToken.None);
-
-        Assert.EndsWith("QUIT\r\n", Encoding.ASCII.GetString(control.Script.Sent));
+        Assert.DoesNotContain("QUIT", Encoding.ASCII.GetString(control.Script.Sent));
+        Assert.AreEqual(sentBefore, Encoding.ASCII.GetString(control.Script.Sent));
+        Assert.AreEqual(readsBefore, control.Script.ReadLengths.Count);
     }
 
     private static async Task<(KeepingConnection Control, IConnectionSession Kept)> KeepAsync(params byte[][] afterTransfer)

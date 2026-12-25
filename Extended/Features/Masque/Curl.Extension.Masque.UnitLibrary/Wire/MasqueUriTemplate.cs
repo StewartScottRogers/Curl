@@ -58,7 +58,7 @@ internal static class MasqueUriTemplate
             var close = template.IndexOf('}', open);
             if (close < 0)
             {
-                throw new MasqueException($"MASQUE URI template has an unclosed expression: {template}");
+                throw new MasqueException($"MASQUE URI template has an unclosed expression: {WithoutUserInfo(template)}");
             }
 
             expanded.Append(template, position, open - position);
@@ -70,10 +70,20 @@ internal static class MasqueUriTemplate
         expanded.Append(template, position, template.Length - position);
         if (named.Count < minimumNamed)
         {
-            throw new MasqueException($"MASQUE URI template must name {requiredNames}: {template}");
+            throw new MasqueException($"MASQUE URI template must name {requiredNames}: {WithoutUserInfo(template)}");
         }
 
         return ToHttpUri(expanded.ToString());
+    }
+
+    // A refused template as a message may show it: everything from the authority's start to the last '@' is left out,
+    // so no password is printed even from a template too malformed to say where its authority ends.
+    private static string WithoutUserInfo(string template)
+    {
+        var scheme = template.IndexOf("://", StringComparison.Ordinal);
+        var start = scheme < 0 ? 0 : scheme + 3;
+        var at = template.LastIndexOf('@');
+        return at < start ? template : template.Remove(start, at + 1 - start);
     }
 
     // One expression: a simple list joined by commas, or a form query (? or &) of name=value pairs.
@@ -106,7 +116,7 @@ internal static class MasqueUriTemplate
     {
         if (!Uri.TryCreate(expanded, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
-            throw new MasqueException($"MASQUE URI template does not expand to an http or https URI: {expanded}");
+            throw new MasqueException($"MASQUE URI template does not expand to an http or https URI: {WithoutUserInfo(expanded)}");
         }
 
         return uri;

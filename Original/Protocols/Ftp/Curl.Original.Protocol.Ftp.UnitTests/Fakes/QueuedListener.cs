@@ -12,10 +12,15 @@ public sealed class QueuedListener(params ListenResult[] results) : IConnectionL
     /// <summary>Gets every target asked for, in order.</summary>
     public List<ListenTarget> Targets { get; } = [];
 
+    private readonly Lock gate = new();
+
     /// <inheritdoc />
     public ValueTask<ListenResult> ListenAsync(ListenTarget target, CancellationToken cancellationToken)
     {
-        Targets.Add(target);
-        return ValueTask.FromResult(results[Targets.Count - 1]);
+        lock (gate)
+        {
+            Targets.Add(target);
+            return ValueTask.FromResult(results[Targets.Count - 1]);
+        }
     }
 }

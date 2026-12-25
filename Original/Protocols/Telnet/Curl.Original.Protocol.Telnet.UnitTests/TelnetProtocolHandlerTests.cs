@@ -489,7 +489,7 @@ public sealed class TelnetProtocolHandlerTests
         Diagnostics.ActOutput(output.ToArray());
         Diagnostics.AssertResult(new TransferResult(CurlExitCode.SendError, 2, "Failed sending data to the peer"), result);
         Diagnostics.Diff("output", "68 69", ToHex(output.ToArray()));
-        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 2, "Failed sending data to the peer"), result);
+        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 2, "Failed sending data to the peer"), result with { Report = null });
         Assert.AreEqual("68 69", ToHex(output.ToArray()));
     }
 
@@ -509,7 +509,7 @@ public sealed class TelnetProtocolHandlerTests
             result);
         Assert.AreEqual(
             new TransferResult(CurlExitCode.WriteError, 0, "Failure writing output to destination, passed 4 returned 0"),
-            result);
+            result with { Report = null });
         Assert.IsTrue(connection.IsDisposed);
     }
 
@@ -538,7 +538,7 @@ public sealed class TelnetProtocolHandlerTests
                 CurlExitCode.WriteError,
                 0,
                 $"Failure writing output to destination, passed {passed} returned {accepted}"),
-            result);
+            result with { Report = null });
     }
 
     [TestMethod]
@@ -560,7 +560,7 @@ public sealed class TelnetProtocolHandlerTests
         Assert.AreEqual(4096, connection.ReadBufferLengths[0]);
         Assert.AreEqual(
             new TransferResult(CurlExitCode.WriteError, 0, "Failure writing output to destination, passed 4096 returned 0"),
-            result);
+            result with { Report = null });
     }
 
     [TestMethod]

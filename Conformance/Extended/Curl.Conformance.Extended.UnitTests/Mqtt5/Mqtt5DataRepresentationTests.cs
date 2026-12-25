@@ -1,5 +1,6 @@
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5;
@@ -39,7 +40,7 @@ public sealed class Mqtt5DataRepresentationTests
                 [.. Mqtt5WirePacket.Frame(0x90, subscribe.Body[0], subscribe.Body[1], 0, 0), .. Mqtt5WirePacket.Frame(0x30, 0, 1, (byte)'t', 0, (byte)'m'), .. Mqtt5WirePacket.Frame(0xE0)],
         });
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(1883, broker)], ["-s", "mqtt5://localhost/t"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(1883, broker)], ["-s", "mqtt5://localhost/t"]);
 
         Assert.AreEqual(0, result.ExitCode, System.Text.Encoding.UTF8.GetString(result.StandardError));
         Assert.AreEqual("m", System.Text.Encoding.ASCII.GetString(result.StandardOutput));

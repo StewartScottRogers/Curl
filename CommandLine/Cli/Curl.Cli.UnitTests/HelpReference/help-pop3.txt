@@ -1,4 +1,5 @@
 pop3: POP3 protocol
+ -D, --dump-header <filename>   Write the received headers to <filename>
  -l, --list-only                List only mode
      --login-options <options>  Server login options
      --oauth2-bearer <token>    OAuth 2 Bearer Token

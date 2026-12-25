@@ -15,12 +15,11 @@ internal static class LdapOpenLdapSaslBind
     private const string External = "EXTERNAL";
     private const string Gssapi = "GSSAPI";
     private const string CramMd5 = "CRAM-MD5";
-    private const string Ntlm = "NTLM";
     private const string Login = "LOGIN";
     private const string ServiceName = "ldap";
     private const int InvalidCredentials = 49;
 
-    private static readonly string[] KnownMechanisms = [External, Gssapi, LdapDigestMd5Bind.Mechanism, CramMd5, Ntlm, "XOAUTH2", "OAUTHBEARER", "PLAIN", Login];
+    private static readonly string[] KnownMechanisms = [External, Gssapi, LdapDigestMd5Bind.Mechanism, CramMd5, "XOAUTH2", "OAUTHBEARER", "PLAIN", Login];
 
     // What AUTH=* and a mask naming no SASL mechanism allow: every mechanism but EXTERNAL.
     private static readonly string[] DefaultMechanisms = [.. KnownMechanisms.Where(mechanism => mechanism != External)];
@@ -30,7 +29,6 @@ internal static class LdapOpenLdapSaslBind
     [
         (HttpAuthSchemes.Basic, ["PLAIN", Login]),
         (HttpAuthSchemes.Digest, [LdapDigestMd5Bind.Mechanism]),
-        (HttpAuthSchemes.Ntlm, [Ntlm]),
         (HttpAuthSchemes.Bearer, ["OAUTHBEARER", "XOAUTH2"]),
         (HttpAuthSchemes.Negotiate, [Gssapi]),
     ];
@@ -40,7 +38,6 @@ internal static class LdapOpenLdapSaslBind
     {
         [Login] = 1,
         [CramMd5] = 1,
-        [Ntlm] = 1,
         [Gssapi] = 2,
     };
 
@@ -89,7 +86,7 @@ internal static class LdapOpenLdapSaslBind
             && (context.Credentials is not null || IsMechanism(mechanism, External)))];
         try
         {
-            return await BindWithCandidatesAsync(exchange, authenticator, CreateRequest(context), candidates, cancellationToken).ConfigureAwait(false);
+            return await BindWithCandidatesAsync(exchange, authenticator, CreateRequest(context, allowed), candidates, cancellationToken).ConfigureAwait(false);
         }
         catch (SaslAuthenticationFailedException failure)
         {
@@ -105,15 +102,18 @@ internal static class LdapOpenLdapSaslBind
         return WinLdapLogonBind.ReadRootDseAnswerAsync(exchange, messageId, WinLdapLogonBind.SupportedSaslMechanisms, search, cancellationToken);
     }
 
-    private static SaslRequest CreateRequest(ITransferContext context) =>
+    // GSSAPI is the one mechanism allowed: curl 8.24.0 then chooses it for a user with a password too (sasl_choose_krb5, prefmech == GSSAPI).
+    private static SaslRequest CreateRequest(ITransferContext context, IReadOnlyList<string> allowed) =>
         new(
             context.Credentials,
             context.Mail?.SaslAuthorizationIdentity,
             context.Mail?.BearerToken,
-            RequiredMechanism: null,
+            RequiredMechanismFor(allowed),
             context.Mail?.ServiceName ?? ServiceName,
             context.Url.IdnHost,
             context.Url.Port);
+
+    private static string? RequiredMechanismFor(IReadOnlyList<string> allowed) => allowed is [var only] && IsMechanism(only, Gssapi) ? Gssapi : null;
 
     // Tries the authenticator's picks in turn: a cancelled mechanism gives way to the next one.
     private static async ValueTask<TransferResult?> BindWithCandidatesAsync(LdapExchange exchange, ISaslAuthenticator authenticator, SaslRequest request, List<string> candidates, CancellationToken cancellationToken)
@@ -172,16 +172,16 @@ internal static class LdapOpenLdapSaslBind
             : reply;
     }
 
-    // CRAM-MD5, NTLM and GSSAPI read the challenge, so one without serverSaslCreds is exit 8.
+    // CRAM-MD5 and GSSAPI read the challenge, so one without serverSaslCreds is exit 8.
     private static ValueTask<byte[]?> AnswerAsync(ISaslExchange sasl, byte[] challenge, CancellationToken cancellationToken) =>
         challenge.Length == 0 && ReadsChallenge(sasl.Mechanism)
             ? throw new SaslAuthenticationFailedException(CurlExitCode.WeirdServerReply, "Weird server reply")
             : sasl.RespondAsync(challenge, cancellationToken);
 
     private static bool ReadsChallenge(string mechanism) =>
-        IsMechanism(mechanism, CramMd5) || IsMechanism(mechanism, Ntlm) || IsMechanism(mechanism, Gssapi);
+        IsMechanism(mechanism, CramMd5) || IsMechanism(mechanism, Gssapi);
 
-    // A first challenge CRAM-MD5 or NTLM cannot answer, or any GSSAPI cannot, is cancelled; any other unanswered one is a refusal.
+    // A first challenge CRAM-MD5 cannot answer, or any GSSAPI cannot, is cancelled; any other unanswered one is a refusal.
     private static bool IsUnanswerable(string mechanism, int answers) =>
         IsMechanism(mechanism, Gssapi) || (answers == 0 && ReadsChallenge(mechanism));
 

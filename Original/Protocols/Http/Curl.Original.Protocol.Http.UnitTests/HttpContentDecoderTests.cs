@@ -180,6 +180,28 @@ public sealed class HttpContentDecoderTests
     /// <summary>
     /// Parses hexadecimal text, ignoring spaces, into bytes.
     /// </summary>
+    /// <summary>
+    /// Finish fails the first coding decoded whose stream did not end (curl 8.24.0 flushes its
+    /// writers in order, BL-6838), is silent for a whole stacked body, and for an unrecognized
+    /// coding, which fails on its first byte instead.
+    /// </summary>
+    [TestMethod]
+    public async Task Finish_StackedCodings_FailsOnlyAnUnfinishedStream()
+    {
+        using HttpContentDecoder whole = HttpContentDecoder.For([Header("Content-Encoding", "gzip, br")])!;
+        await whole.WriteAsync(new MemoryStream(), Bytes(GzipThenBrotli), CancellationToken.None);
+        whole.Finish();
+
+        using HttpContentDecoder cut = HttpContentDecoder.For([Header("Content-Encoding", "gzip, br")])!;
+        await cut.WriteAsync(new MemoryStream(), Bytes(GzipThenBrotli)[..10], CancellationToken.None);
+        HttpTransferException thrown = Assert.ThrowsExactly<HttpTransferException>(cut.Finish);
+        Assert.AreEqual(HttpTransferMessages.BrotliStreamEndedBeforeCompletion, thrown.Message);
+        Assert.AreEqual(CurlExitCode.BadContentEncoding, thrown.ExitCode);
+
+        using HttpContentDecoder unrecognized = HttpContentDecoder.For([Header("Content-Encoding", "nonsense")])!;
+        unrecognized.Finish();
+    }
+
     internal static byte[] Bytes(string hex) => Convert.FromHexString(hex.Replace(" ", string.Empty, StringComparison.Ordinal));
 
     private static async Task<MemoryStream> DecodeAsync(HttpResponseHeader[] headers, byte[] encoded, int chunkSize)

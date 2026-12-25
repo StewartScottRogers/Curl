@@ -22,7 +22,7 @@ public sealed class Cgr166Tests
 
     private const string Retrieved = "200 Type set\r\n213 5\r\n150 Opening BINARY mode data connection\r\n226 Transfer complete\r\n221 Bye\r\n";
 
-    private const string RetrieveSent = "TYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "TYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
 
     private static readonly IPEndPoint Ipv6ControlLocal = new(IPAddress.IPv6Loopback, 55392);
 

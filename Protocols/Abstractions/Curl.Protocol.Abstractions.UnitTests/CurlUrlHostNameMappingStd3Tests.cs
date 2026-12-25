@@ -9,19 +9,31 @@ namespace Curl.Protocol.Abstractions.UnitTests;
 public sealed class CurlUrlHostNameMappingStd3Tests
 {
     [TestMethod]
-    [DataRow("a℀b.test", "aa/cb.test", DisplayName = "account of, a/c")]
-    [DataRow("a℁b.test", "aa/sb.test", DisplayName = "addressed to the subject, a/s")]
-    [DataRow("a℅b.test", "ac/ob.test", DisplayName = "care of, c/o")]
-    [DataRow("a℆b.test", "ac/ub.test", DisplayName = "cada una, c/u")]
-    [DataRow("a︐b.test", "a,b.test", DisplayName = "vertical comma")]
     [DataRow("a︳b.test", "a_b.test", DisplayName = "vertical low line")]
-    [DataRow("a℀.é.test", "aa/c.xn--9ca.test", DisplayName = "account of in a label of its own")]
+    [DataRow("a︳.é.test", "a_.xn--9ca.test", DisplayName = "vertical low line in a label of its own")]
     public void TryNormalizeReadingHost_MappingOutsideStd3RulesInAsciiLabel_IsKept(string host, string expected)
     {
         bool accepted = CurlUrlHost.TryNormalizeReadingHost(host, refuseUnconvertibleName: true, hostAsWindows1252: false, out _, out string idnHost, out _, out _);
 
         Assert.IsTrue(accepted);
         Assert.AreEqual(expected, idnHost);
+    }
+
+    // curl 8.24.0 checks the converted host as a host name (GF-0156), so a mapping to a character a
+    // name cannot hold, such as a slash or a comma, is refused although libidn2 converts it.
+    [TestMethod]
+    [DataRow("a℀b.test", DisplayName = "account of, a/c")]
+    [DataRow("a℁b.test", DisplayName = "addressed to the subject, a/s")]
+    [DataRow("a℅b.test", DisplayName = "care of, c/o")]
+    [DataRow("a℆b.test", DisplayName = "cada una, c/u")]
+    [DataRow("a︐b.test", DisplayName = "vertical comma")]
+    [DataRow("a℀.é.test", DisplayName = "account of in a label of its own")]
+    public void TryNormalizeReadingHost_MappingToCharacterNotAllowedInNameInAsciiLabel_IsRefused(string host)
+    {
+        bool accepted = CurlUrlHost.TryNormalizeReadingHost(host, refuseUnconvertibleName: true, hostAsWindows1252: false, out _, out _, out _, out CurlUrlRejection rejection);
+
+        Assert.IsFalse(accepted);
+        Assert.AreEqual(CurlUrlRejection.IdnConversionFailed, rejection);
     }
 
     [TestMethod]

@@ -1,4 +1,5 @@
 using Curl.Protocol.Abstractions;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
 namespace Curl.Original.Protocol.Http;
 
@@ -16,7 +17,7 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static void ReportAuthorizationLines(HttpRequestPlan plan, bool cleansUpNegotiateContext)
     {
-        bool headerNamesAuthorization = plan.Options.AuthorizationHeaderWithheld || HttpRequestHeadFormatter.CustomHeadersOf(plan.Options.Headers, plan.Options).Any(header => header.Names("Authorization"));
+        bool headerNamesAuthorization = NamesAuthorizationHeader(plan.Options);
         if (plan.ProxyAuthRequest is { } proxyRequest)
         {
             ReportInfoLines(plan.Context.Events, plan.ProxyAuthorizationInfoLines);
@@ -27,6 +28,14 @@ public sealed partial class HttpProtocolHandler
         ReportInfoLines(plan.Context.Events, plan.AuthorizationInfoLines);
         ReportAuthUsing(plan.Context.Events, HttpAuthUsingLines.AuthUsing(plan.AuthRequest, plan.Authorization, plan.AuthorizationAnswersChallenge, headerNamesAuthorization, plan.NtlmType3WentOut));
     }
+
+    /// <summary>
+    /// Tells whether an <c>-H</c> value names <c>Authorization</c>, one withheld from a redirect
+    /// to another host included (<see cref="HttpRequestOptions.AuthorizationHeaderWithheld" />):
+    /// curl then writes no Basic, Bearer or Negotiate value of its own to the origin.
+    /// </summary>
+    private static bool NamesAuthorizationHeader(HttpRequestOptions options) =>
+        options.AuthorizationHeaderWithheld || HttpRequestHeadFormatter.CustomHeadersOf(options.Headers, options).Any(header => header.Names("Authorization"));
 
     /// <summary>
     /// Reports <see cref="HttpNtlmInfoLines.AuthRestartedLine" /> before a bare <c>NTLM</c>

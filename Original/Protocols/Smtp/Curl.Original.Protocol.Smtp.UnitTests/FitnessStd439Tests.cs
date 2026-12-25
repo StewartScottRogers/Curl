@@ -7,8 +7,9 @@ namespace Curl.Original.Protocol.Smtp;
 
 /// <summary>
 /// STD-439: a server that stops answering the SMTP control connection ends the transfer after the server response
-/// timeout with exit 28 and <c>server response timeout</c>, keeping the last reply's code as the response code, and
-/// sends no <c>QUIT</c>, as curl's pingpong timeout does.
+/// timeout with exit 28 and <c>server response timeout</c> (<c>Timeout was reached</c> while the end-of-data reply is
+/// awaited, STD-515), with response code 0 (354 once <c>DATA</c> was accepted, STD-514), and sends <c>QUIT</c> once the session is open (STD-587), as
+/// curl 8.24.0's pingpong timeout does.
 /// </summary>
 [TestClass]
 public sealed class FitnessStd439Tests
@@ -33,33 +34,33 @@ public sealed class FitnessStd439Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RcptNeverAnswered_ExitsOperationTimedOutKeepingTheMailCode()
+    public async Task ExecuteAsync_RcptNeverAnswered_ExitsOperationTimedOutWithResponseCodeZero()
     {
         SmtpRun run = await RunAsync(Opening);
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
         Assert.AreEqual("server response timeout", run.Result.ErrorMessage);
-        Assert.AreEqual(250, run.Result.Report?.ResponseCode);
-        Assert.DoesNotContain("QUIT", run.Sent);
+        Assert.AreEqual(0, run.Result.Report?.ResponseCode);
+        Assert.Contains("QUIT", run.Sent);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EndOfDataNeverAnswered_ExitsOperationTimedOutKeepingTheDataCode()
+    public async Task ExecuteAsync_EndOfDataNeverAnswered_ExitsOperationTimedOutTimeoutWasReachedKeepingTheDataCode()
     {
         SmtpRun run = await RunAsync(Opening + "250 OK\r\n354 go ahead\r\n");
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
-        Assert.AreEqual("server response timeout", run.Result.ErrorMessage);
+        Assert.AreEqual("Timeout was reached", run.Result.ErrorMessage);
         Assert.AreEqual(354, run.Result.Report?.ResponseCode);
-        Assert.DoesNotContain("QUIT", run.Sent);
+        Assert.Contains("QUIT", run.Sent);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EhloNeverAnswered_ExitsOperationTimedOutKeepingTheGreetingCode()
+    public async Task ExecuteAsync_EhloNeverAnswered_ExitsOperationTimedOutWithResponseCodeZero()
     {
         SmtpRun run = await RunAsync("220 mock\r\n");
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
-        Assert.AreEqual(220, run.Result.Report?.ResponseCode);
+        Assert.AreEqual(0, run.Result.Report?.ResponseCode);
     }
 }

@@ -59,7 +59,7 @@ internal sealed partial class ManagedEasyTransfer
     /// (<c>CURLOPT_POSTFIELDS</c> NULL), an empty body sent with <c>Content-Length: 0</c>, as libcurl 8.22.0 posts
     /// (upstream test515, BL-2592), and any other size an empty chunked body, as libcurl 8.22.0 reads its default
     /// read callback on an empty stdin (BL-3319). None when the curl tool's runner gave <paramref name="toolInputs" />
-    /// or for a <c>CURLOPT_UPLOAD</c>.
+    /// or for a <c>CURLOPT_UPLOAD</c> or a <c>telnet</c> URL, whose session reads the callback itself (<see cref="UploadOf" />, upstream test1695).
     /// </summary>
     /// <param name="toolInputs">The runner's chosen pieces, or <see langword="null" /> for a handle's own.</param>
     /// <param name="options">The handle's options.</param>
@@ -68,7 +68,7 @@ internal sealed partial class ManagedEasyTransfer
     /// <returns>The body, or <see langword="null" /> for none.</returns>
     private StreamBody? ReadCallbackPostBodyOf(EngineToolTransferInputs? toolInputs, EasyOptions options, CurlUrl url, ICollection<CallbackReadStream> reads)
     {
-        if (toolInputs is not null || !PostsWithoutFields(options))
+        if (toolInputs is not null || !PostsWithoutFields(options) || IsScheme(url, "telnet"))
         {
             return null;
         }

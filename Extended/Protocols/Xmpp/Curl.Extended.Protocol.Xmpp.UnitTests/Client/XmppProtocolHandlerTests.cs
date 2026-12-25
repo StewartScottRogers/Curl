@@ -29,6 +29,20 @@ public sealed class XmppProtocolHandlerTests
     private static readonly NetworkCredential Juliet = new("juliet", "secret");
 
     [TestMethod]
+    public async Task ExecuteAsync_ScramServerErrorWithAControlCharacter_IsEscapedInTheMessage()
+    {
+        ScriptedXmppConnection connection = Script(true, [
+            Features("SCRAM-SHA-256"),
+            Sasl("challenge", "r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0,s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096"),
+            Sasl("challenge", "e=bad\u001b[2J\nproof")]);
+
+        TransferResult result = await ExecuteScramAsync(connection, "rOprNGfwEbeRWgbNEkqO");
+
+        Assert.AreEqual(CurlExitCode.LoginDenied, result.ExitCode);
+        Assert.AreEqual("XMPP authentication failed: bad\\x1B[2J\\x0Aproof", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Body_LogsInWithPlainBindsSendsTheMessageAndClosesTheStream()
     {
         ScriptedXmppConnection connection = Script(true, [Features("PLAIN"), Success, BindFeatures, BindResult, Close]);
@@ -314,6 +328,32 @@ public sealed class XmppProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_NullContext_Throws() =>
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await new XmppProtocolHandler(new ScriptedXmppConnector(ConnectResult.Refused("x")), new ScriptedTlsProvider(ConnectResult.Refused("x"))).ExecuteAsync(null!));
+
+    [TestMethod]
+    [DataRow("0-9", null, DisplayName = "-r")]
+    [DataRow(null, 5L, DisplayName = "-C")]
+    public async Task ExecuteAsync_RangeOrResume_IsExit4BeforeConnecting(string? range, long? resumeFrom)
+    {
+        TransferContext context = new() { Url = CurlUrl.Parse("xmpp://example.com/romeo@example.net"), Output = new MemoryStream(), RangeText = range, ResumeFrom = resumeFrom };
+
+        TransferResult result = await new XmppProtocolHandler(null!, null!).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.StartsWith(result.ErrorMessage, "xmpp:// does not support -");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnAnswerPastMaxFileSize_IsExit63AndIsNotWritten()
+    {
+        ScriptedXmppConnection connection = Script(false, [Features("PLAIN"), Success, BindFeatures, BindResult, "<iq type='result' id='disco'><query xmlns='http://jabber.org/protocol/disco#info'/></iq>", Close]);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("xmpp://example.com"), Output = output, Credentials = Juliet, MaxFileSize = 3 };
+
+        TransferResult result = await new XmppProtocolHandler(new ScriptedXmppConnector(ConnectResult.Connected(connection)), new ScriptedTlsProvider(ConnectResult.Refused("no tls"))).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 
     private static string Features(string mechanism) =>
         Header + $"<stream:features><mechanisms xmlns='urn:ietf:params:xml:ns:xmpp-sasl'><mechanism>{mechanism}</mechanism></mechanisms></stream:features>";

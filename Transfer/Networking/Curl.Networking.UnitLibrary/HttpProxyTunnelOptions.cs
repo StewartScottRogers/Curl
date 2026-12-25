@@ -25,7 +25,7 @@ public sealed record HttpProxyTunnelOptions(string? UserAgent, Encoding Credenti
     /// Gets the options curl 8.22.0 uses when no option changes them: <c>User-Agent:
     /// curl/8.22.0</c> and UTF-8 credentials.
     /// </summary>
-    public static HttpProxyTunnelOptions Default { get; } = new("curl/8.23.0", Encoding.UTF8);
+    public static HttpProxyTunnelOptions Default { get; } = new("curl/8.24.0", Encoding.UTF8);
 
     /// <summary>
     /// Gets the <c>--proxy-header</c> values, verbatim and in command-line order: each one
@@ -58,14 +58,6 @@ public sealed record HttpProxyTunnelOptions(string? UserAgent, Encoding Credenti
     /// <see cref="CredentialEncoding" /> (<see cref="PreemptiveBasicProxyAuthenticator" />).
     /// </summary>
     public IHttpAuthenticator? ProxyAuthenticator { get; init; }
-
-    /// <summary>
-    /// Gets a value indicating whether the tunnel's <c>-v</c> lines are curl's Schannel build's,
-    /// which print no <c>allocate connect buffer</c> before a proxy connection's first CONNECT,
-    /// rather than its OpenSSL build's, which do (BL-964 Notes, ADR-0342). The platform's build
-    /// by default: Schannel on Windows, OpenSSL elsewhere.
-    /// </summary>
-    public bool MatchesSchannelBuild { get; init; } = OperatingSystem.IsWindows();
 
     /// <summary>
     /// Gets a value indicating whether <c>--proxy-http2</c> asked for an HTTP/2 tunnel: an

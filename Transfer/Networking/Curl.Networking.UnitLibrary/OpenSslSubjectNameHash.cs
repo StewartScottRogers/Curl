@@ -36,6 +36,24 @@ internal static class OpenSslSubjectNameHash
         return BinaryPrimitives.ReadUInt32LittleEndian(digest).ToString("x8", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>
+    /// Gives a name in the form OpenSSL compares two names in (<c>X509_NAME_cmp</c>): its canonical encoding, in which letter case,
+    /// spacing and string type do not count. A name that does not decode is compared as it stands.
+    /// </summary>
+    /// <param name="name">The certificate's subject.</param>
+    /// <returns>The form, in hex; equal for two names OpenSSL takes for one.</returns>
+    public static string ComparedFormOf(X500DistinguishedName name)
+    {
+        try
+        {
+            return Convert.ToHexString(CanonicalEncoding(name.RawData));
+        }
+        catch (AsnContentException)
+        {
+            return Convert.ToHexString(name.RawData);
+        }
+    }
+
     // x509_name_canon: each relative distinguished name's DER SET, its string values made
     // canonical, one after another without the outer SEQUENCE.
     private static byte[] CanonicalEncoding(byte[] distinguishedName)

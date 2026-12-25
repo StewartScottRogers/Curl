@@ -164,4 +164,17 @@ public interface ITcpDialer
     /// <param name="released">Called with the dial's cancellation token; the socket closes when its task completes.</param>
     /// <returns>The dialer to dial through.</returns>
     ITcpDialer HoldingFailedSocketsUntil(Func<CancellationToken, ValueTask> released) => this;
+
+    /// <summary>
+    /// Gives a dialer that dials as this one does and gives each socket it creates to <paramref name="take" />, with the
+    /// end point it is for, before connecting it. The taker then owns the socket and closes it: the connection reads and
+    /// writes it by number, and ending the connection, or failing to connect, leaves it open (ADR-1836).
+    /// </summary>
+    /// <remarks>
+    /// This default is the dialer itself and gives nothing, for a dialer that creates no real socket.
+    /// <see cref="TcpDialer" /> gives each one.
+    /// </remarks>
+    /// <param name="take">Called with the end point and the socket's number as each socket is created.</param>
+    /// <returns>The dialer to dial through.</returns>
+    ITcpDialer GivingSocketsTo(Action<EndPoint, nint> take) => this;
 }

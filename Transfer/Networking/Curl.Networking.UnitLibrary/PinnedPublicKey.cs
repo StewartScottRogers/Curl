@@ -26,6 +26,8 @@ internal static class PinnedPublicKey
 
     private const string PemEnd = "\n-----END PUBLIC KEY-----";
 
+    // Kept, not Base64.IsValid or Convert.TryFromBase64String alone (BL-6755): both skip spaces and tabs, which curl's strict decoder
+    // refuses, so this alphabet check is what decides which pins are accepted.
     private const string Base64Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
 
     /// <summary>

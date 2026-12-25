@@ -251,7 +251,7 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
     }
 
     [TestMethod]
-    public async Task Reply_NegTokenRespRejects_AnswersRefused()
+    public async Task Reply_NegTokenRespRejects_AnswersNoMechanism()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         byte[] reject = new SpnegoNegotiationResponse(SpnegoNegotiationState.Reject, null, null, null).Encode();
@@ -259,8 +259,8 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
 
         SecurityContextStatus status = await ReplyStatusAsync(diagnostics, SecurityMechanism.Negotiate, _ => reject);
 
-        diagnostics.Assert("status", SecurityContextStatus.Refused, status);
-        Assert.AreEqual(SecurityContextStatus.Refused, status);
+        diagnostics.Assert("status", SecurityContextStatus.NoMechanism, status);
+        Assert.AreEqual(SecurityContextStatus.NoMechanism, status);
     }
 
     [TestMethod]

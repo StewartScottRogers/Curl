@@ -36,10 +36,10 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.QuicConnectError, result.ExitCode);
         Diagnostics.Assert("error message", Http3NotOverUnixSocket, result.ErrorMessage);
-        Diagnostics.Assert("info events", $"{Http3NotOverUnixSocket}|closing connection #-1", string.Join("|", events.Info));
+        Diagnostics.Assert("info events", $"{Http3NotOverUnixSocket}", string.Join("|", events.Info));
         Assert.AreEqual(CurlExitCode.QuicConnectError, result.ExitCode);
         Assert.AreEqual(Http3NotOverUnixSocket, result.ErrorMessage);
-        CollectionAssert.AreEqual(new[] { Http3NotOverUnixSocket, "closing connection #-1" }, events.Info);
+        CollectionAssert.AreEqual(new[] { Http3NotOverUnixSocket }, events.Info);
         Assert.IsEmpty(connector.Targets);
         Assert.IsEmpty(connector.MultiplexedTargets);
     }
@@ -85,9 +85,9 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http3OverAUnixSocketThatFails_KeepsTheFailuresExitAndReportsTheRefusal()
+    public async Task ExecuteAsync_Http3OverAUnixSocketThatFails_KeepsTheFailuresExitAndMessage()
     {
-        // failf filled curl's error buffer with the refusal, so a later failure shows it.
+        // curl 8.24.0 reports the failed connect, not the refusal (measured, ADR-1720).
         QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "Failed to connect to the socket"));
 
         Diagnostics.Arrange("url, version, unix socket", "https://example.test/, http3, true");
@@ -97,9 +97,9 @@ public sealed partial class HttpProtocolHandlerTests
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
-        Diagnostics.Assert("error message", Http3NotOverUnixSocket, result.ErrorMessage);
+        Diagnostics.Assert("error message", "Failed to connect to the socket", result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.AreEqual(Http3NotOverUnixSocket, result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to the socket", result.ErrorMessage);
         Assert.IsEmpty(connector.MultiplexedTargets);
     }
 

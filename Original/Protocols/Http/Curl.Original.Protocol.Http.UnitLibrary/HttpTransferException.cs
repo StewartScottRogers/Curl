@@ -39,7 +39,7 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     /// stream - the server reset it (CGR-140, BL-5997) - so its connection stays open for the
     /// next transfer, as curl 8.18.0 with nghttp2 and ngtcp2 leaves a multiplexed connection
     /// intact after one stream fails, or a held HTTP/2 body sent after the response had ended
-    /// the stream (BL-5972).
+    /// the stream (BL-5972), or SSPI refused a Digest challenge before the retry was sent (BL-7147).
     /// </summary>
     internal bool LeavesConnectionIntact { get; init; }
 
@@ -50,6 +50,12 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     /// <see cref="HttpTransferMessages.ChunkedStreamReadFailed" /> after it (measured, BL-1448 Notes).
     /// </summary>
     internal IReadOnlyList<string> InfoLines { get; init; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether the failure was found only after every byte the response's framing declared
+    /// had arrived, so curl keeps the connection as after a success (measured with curl 8.24.0, STD-564).
+    /// </summary>
+    internal bool BodyReceivedWhole { get; init; }
 
     /// <summary>
     /// Gets the head bytes accepted before the failure, which the handler writes to the header
@@ -105,7 +111,7 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     /// <summary>
     /// Builds the exit 56 failure of a receive that threw <paramref name="exception" />, carrying
     /// the message <see cref="HttpTransferMessages.ReceiveFailure" /> words and the socket error's
-    /// operating system error number.
+    /// operating system error number. The message of an HTTP/2 proxy tunnel's end is a <c>-v</c> line too (STD-523).
     /// </summary>
     /// <param name="exception">The failure the receive threw.</param>
     /// <returns>The failure.</returns>
@@ -120,6 +126,7 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
         return new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.ReceiveFailure(exception))
         {
             OsErrno = (current as SocketException)?.NativeErrorCode ?? 0,
+            InfoLines = exception is HttpProxyTunnelEndedException { CurlMessage: { } tunnelEnd } ? [tunnelEnd] : [],
         };
     }
 }

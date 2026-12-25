@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Grpc;
@@ -46,10 +47,10 @@ public sealed class GrpcUnaryCases
                     byte[] reply = [0x0A, 0x04, .. "hi x"u8];
                     GrpcReferenceServer server = new(new GrpcScriptedService(MethodPath, GrpcReferenceReply.Ok(reply)));
 
-                    CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+                    CurlRunResult result = await UnmovingClockRun.RunAsync(
                         CurlRunner,
                         [ReferenceRoute.Tcp(Port, server)],
-                        ["-sS", "-m", "10", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{Port}{MethodPath}"]);
+                        ["-sS", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{Port}{MethodPath}"]);
 
                     GrpcReferenceCall call = server.Calls.Single();
                     Assert.AreEqual("POST", call.Header(":method"), "Grpc:Http2-Request-1");

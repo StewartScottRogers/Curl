@@ -55,6 +55,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// </summary>
     internal const string OpenSslDefaultCaCertificateFile = "/cacert.pem";
 
+    /// <summary>The <c>CApath</c> the OpenSSL build names without <c>--capath</c>, even beside <c>--cacert</c> (measured with curl 8.24.0, ADR-1796).</summary>
+    internal const string OpenSslDefaultCaCertificateDirectory = "/etc/ssl/certs";
+
     private readonly TlsClientOptions _options;
 
     private readonly bool _matchesSchannelBuild;
@@ -95,7 +98,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// pass the connector's, so a reader can subtract one connector timestamp from another.
     /// </param>
     public SslStreamTlsProvider(TlsClientOptions options, TimeProvider timeProvider)
-        : this(options, OperatingSystem.IsWindows(), timeProvider)
+        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider)
     {
     }
 
@@ -182,8 +185,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         CancellationToken cancellationToken) =>
         _matchesSchannelBuild
-            ? AuthenticateAsClientAsync(plaintext, targetHost, events, cancellationToken)
+            ? AuthenticateWithAsync(_verification, plaintext, targetHost, events, isProxy: false, [], SessionPeerOf(sessionSource), cancellationToken)
             : _sessionResumingProvider.Value.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken);
+
+    // An FTP control connection opened without a known peer still lends its data connection its session: that peer is the one
+    // connection, by both ends' addresses.
+    internal static TlsSessionPeer? SessionPeerOf(IConnection sessionSource) =>
+        sessionSource.TlsSessionPeer
+        ?? (sessionSource.LocalEndPoint is { } local ? new TlsSessionPeer("connection", $"{sessionSource.RemoteEndPoint} {local}", 0) : null);
 
     /// <summary>
     /// Returns the lines the build writes to standard error for options it ignores, as
@@ -224,6 +233,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         Networking.CipherSuitesPolicyFactory.ForThisPlatform;
 
     /// <summary>
+    /// Gets whether the OpenSSL build offers OpenSSL's default suites when neither <c>--ciphers</c> nor
+    /// <c>--tls13-ciphers</c> is given, as curl does, instead of the platform's own list. Defaults to
+    /// <see langword="true" /> on Linux, where .NET's list lacks suites many TLS 1.2 servers are limited to
+    /// (ADR-1802); tests set it.
+    /// </summary>
+    internal bool OffersOpenSslDefaultSuites { get; init; } = OperatingSystem.IsLinux();
+
+    /// <summary>
     /// Gets the step that runs the client handshake on the <see cref="SslStream" /> with the
     /// options the provider built. Defaults to
     /// <see cref="SslStream.AuthenticateAsClientAsync(SslClientAuthenticationOptions, CancellationToken)" />;
@@ -256,6 +273,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
+    public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);
+
+    /// <inheritdoc />
     public ITlsProvider WithSystemStoreOnlyTrust() => WithOptions(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options));
 
     /// <inheritdoc />
@@ -267,6 +287,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             SessionPartitions = SessionPartitions,
             CipherSuitesPolicyFactory = CipherSuitesPolicyFactory,
+            OffersOpenSslDefaultSuites = OffersOpenSslDefaultSuites,
             AuthenticateSslStreamAsClientAsync = AuthenticateSslStreamAsClientAsync,
             HandBuiltRedialProvider = HandBuiltRedialProvider,
             HostsRunByHand = HostsRunByHand,
@@ -319,7 +340,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// certificate and then the others it sent, in the order sent, as curl's Schannel build
     /// lists them for <c>%{certs}</c> (ADR-0054). They are taken in the validation callback,
     /// whether or not the certificate is verified, since <see cref="SslStream" /> hands the
-    /// rest of what the server sent to that callback alone.
+    /// rest of what the server sent to that callback alone. The OpenSSL build's failure carries them
+    /// too when it refuses the certificate after the handshake (ADR-1713).
     /// </para>
     /// </remarks>
     public ValueTask<ConnectResult> AuthenticateAsClientAsync(
@@ -445,7 +467,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
         CancellationToken cancellationToken) =>
-        AuthenticateWithAsync(isProxy ? _verification.ForProxy() : _verification, plaintext, targetHost, events, isProxy, applicationProtocols, cancellationToken);
+        AuthenticateWithAsync(isProxy ? _verification.ForProxy() : _verification, plaintext, targetHost, events, isProxy, applicationProtocols, plaintext?.TlsSessionPeer, cancellationToken);
 
     /// <summary>
     /// Performs the handshake as the overload without a log does, its below-anchor revocation
@@ -458,6 +480,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="isProxy"><see langword="true" /> when the handshake is with an HTTPS proxy.</param>
     /// <param name="applicationProtocols">The protocols to offer through ALPN, in preference order.</param>
     /// <param name="diagnosticLog">The connect target's diagnostic log.</param>
+    /// <param name="sessionPeer">The server and route a TLS session of this handshake belongs to, or <see langword="null" /> to offer and keep none.</param>
     /// <param name="cancellationToken">Cancels the handshake at the connect's limit.</param>
     /// <returns>The same result the overload without a log returns.</returns>
     public ValueTask<ConnectResult> AuthenticateAsClientAsync(
@@ -467,8 +490,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
         IDiagnosticLog diagnosticLog,
+        TlsSessionPeer? sessionPeer,
         CancellationToken cancellationToken) =>
-        AuthenticateWithAsync(_verification.ForHandshake(diagnosticLog, cancellationToken, isProxy), plaintext, targetHost, events, isProxy, applicationProtocols, cancellationToken);
+        AuthenticateWithAsync(_verification.ForHandshake(diagnosticLog, cancellationToken, isProxy), plaintext, targetHost, events, isProxy, applicationProtocols, sessionPeer, cancellationToken);
 
     private async ValueTask<ConnectResult> AuthenticateWithAsync(
         ServerCertificateVerification verification,
@@ -477,6 +501,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
+        TlsSessionPeer? sessionPeer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(events);
@@ -528,7 +553,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             TargetHost = ServerNameIndication(targetHost),
             EnabledSslProtocols = _offeredProtocols,
-            AllowTlsResume = SessionPartitions.MayResume(targetHost, _options),
+            AllowTlsResume = SessionPartitions.MayResume(targetHost, sessionPeer, _options with { CaCertificateFile = verification.CaCertificateFile }),
             CertificateChainPolicy = chainPolicy,
             LocalCertificateSelectionCallback = (sender, host, local, remote, issuers) =>
             {
@@ -536,7 +561,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 // that then ends the handshake for want of one never reaches the validation
                 // callback, yet curl judged the certificate first (STD-174, BL-5822).
                 clientCertificateRequested = true;
-                if (remote is not null && chainPolicy is not null)
+                if (remote is not null && chainPolicy is not null && verification.JudgesCertificateOnClientCertificateRequest)
                 {
                     (peerCertificates, peerVerification, verificationFailure) = JudgeCertificateOfClientCertificateRequest(
                         verification, remote, chainPolicy, targetHost, anchorsBesideSystemStore, revocationLists, SentIntermediates(transport));
@@ -575,6 +600,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
                 CaCertificateFile = _options.CaCertificateFile,
                 CaCertificateCount = CustomTrustCertificateCount(chainPolicy),
+                SentCertificates = peerCertificates,
             };
             events.ReportTlsHandshake(handshake);
             NameRenegotiatedHandshake(transport.TicketRecords, handshake);
@@ -674,15 +700,17 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost, caCertificateCount);
         peerVerification.ReportPinnedPublicKeyRefusal(events, _matchesSchannelBuild);
 
-        return TlsFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
+        var failed = peerVerification.WithPinnedPublicKeyRefusalEchoed(TlsFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
             ? ConnectResult.Failed(rejected.ExitCode, rejected.Message)
-            : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure)));
+            : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure))));
+        return _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, peerCertificates);
     }
 
-    // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282).
+    // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282); in the OpenSSL build a
+    // received certificate_expired alert is exit 60 and certificate_required exit 98 (STD-526).
     private CurlExitCode SslConnectExitCode(Exception failure) => _matchesSchannelBuild
         ? TlsFailureMessages.SchannelSslConnectExitCode(failure, _offeredMaximumVersion)
-        : CurlExitCode.SslConnectError;
+        : TlsFailureMessages.OpenSslSslConnectExitCode(failure);
 
     /// <inheritdoc />
     ITlsProvider ITlsProviderWithHandBuiltRedial.ProviderFor(string targetHost) =>
@@ -722,7 +750,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // -k (measured with curl 8.18.0, OpenSSL 3.5.5, against openssl s_server -Verify 1; BL-6272).
     // A handshake that fails before the validation callback ran for any other reason (an unusable
     // --sigalgs, a --cert-status the server cannot answer) is the same, since curl's result starts
-    // at 1 and only a finished verification changes it (STD-400, BL-6632).
+    // at 1 and only a finished verification changes it (STD-400, BL-6632). A chain curl 8.24.0's OpenSSL build refuses
+    // inside the handshake is refused before the server can end it, so that refusal stands: exit 60 and its verify
+    // result (measured with curl 8.24.0 against openssl s_server -Verify 1, TLS 1.2 and 1.3; STD-471, BL-6880).
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Refusal) JudgeFailedHandshake(
         Exception failure,
         PeerVerification observed,
@@ -732,7 +762,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         if (!_matchesSchannelBuild && clientCertificateRequested && !peerValidated)
         {
-            return (observed with { Verified = false, VerifyResult = OpenSslVerifyResult.Unspecified }, null);
+            return OfHandshakeEndedAtClientCertificateRequest(observed, refusal);
         }
 
         if (!EndedAsOpenSslError1(failure))
@@ -744,6 +774,15 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             new PeerVerification(false, OpenSslVerifyResult.Unspecified, []),
             _options.Insecure ? null : (CurlExitCode.PeerFailedVerification, TlsFailureMessages.OpenSslUnspecifiedVerificationRefusal));
     }
+
+    // The OpenSSL build's judgement of a handshake the server ended after asking for a client certificate: a chain refused
+    // inside the handshake stands; anything else is the alert's connect error with verify result 1 (BL-6272, BL-6880).
+    private static (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Refusal) OfHandshakeEndedAtClientCertificateRequest(
+        PeerVerification observed,
+        (CurlExitCode ExitCode, string Message)? refusal) =>
+        refusal is { } refused && ServerCertificateVerification.IsRefusedInHandshake(refused.Message)
+            ? (observed, refusal)
+            : (observed with { Verified = false, VerifyResult = OpenSslVerifyResult.Unspecified }, null);
 
     /// <summary>
     /// Judges the server certificate when the server asks for a client certificate, before the
@@ -1010,7 +1049,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <summary>
     /// Describes the trust a handshake with <paramref name="options" /> verifies against, as
     /// both TLS clients report it before the handshake: <c>-k</c>, the <c>--cacert</c> file or
-    /// else <see cref="OpenSslDefaultCaCertificateFile" />, the <c>--capath</c> directory,
+    /// else <see cref="OpenSslDefaultCaCertificateFile" />, the <c>--capath</c> directory or else <see cref="OpenSslDefaultCaCertificateDirectory" />,
     /// <c>--ssl-auto-client-cert</c>, and whether <paramref name="targetHost" /> is an IP address.
     /// </summary>
     /// <param name="options">The handshake's settings.</param>
@@ -1021,14 +1060,17 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         UsesAutomaticClientCertificate = options.AutoClientCertificate,
         HasCipherList = options.Ciphers is not null,
         CipherSelection = options.MinimumVersion == TlsVersion.Tls13 ? null : options.Ciphers,
-        Tls13CipherSelection = options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13 ? options.Tls13Ciphers : null,
+        Tls13CipherSelection = Tls13CipherSelectionOf(options),
         TargetsIpAddress = IPAddress.TryParse(targetHost.Trim('[', ']'), out _),
         VerifiesPeer = !options.Insecure,
         CaCertificateFile = options.CaCertificateFile ?? OpenSslDefaultCaCertificateFile,
-        CaCertificateDirectory = options.CaCertificateDirectory,
+        CaCertificateDirectory = options.CaCertificateDirectory ?? OpenSslDefaultCaCertificateDirectory,
         CertificateRevocationListFile = options.CertificateRevocationListFile,
         HasCaCertificateBlob = options.CaCertificateBlob is not null,
     };
+
+    private static string? Tls13CipherSelectionOf(TlsClientOptions options) =>
+        options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13 ? options.Tls13Ciphers : null;
 
     private static int CustomTrustCertificateCount(X509ChainPolicy? chainPolicy) => chainPolicy?.CustomTrustStore.Count ?? 0;
 
@@ -1184,10 +1226,12 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, SchannelAlgorithmList.Refusal(_options.Ciphers, _options.MinimumVersion));
         }
 
-        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers);
+        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers, _options.SystemPolicy);
         if (suites is null)
         {
-            return (null, failureMessage is null ? null : ConnectResult.Failed(CurlExitCode.SslCipher, failureMessage));
+            return failureMessage is null
+                ? (CreateDefaultCipherSuitesPolicy(), null)
+                : (null, ConnectResult.Failed(CurlExitCode.SslCipher, failureMessage));
         }
 
         var policy = CipherSuitesPolicyFactory.Create(suites);
@@ -1195,6 +1239,11 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ? (null, ConnectResult.Failed(CurlExitCode.SslCipher, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers)))
             : (policy, null);
     }
+
+    // No policy leaves the platform's own list (ADR-1802).
+    private CipherSuitesPolicy? CreateDefaultCipherSuitesPolicy() => OffersOpenSslDefaultSuites
+        ? CipherSuitesPolicyFactory.Create([.. OpenSslCipherSuites.DefaultTls13Suites, .. OpenSslCipherSuites.DefaultTls12Suites])
+        : null;
 
     // The Schannel build with --ssl-auto-client-cert keeps every qualifying certificate of the store, so
     // the one the server's request names can be chosen at the handshake (BL-6428); every other build
@@ -1255,11 +1304,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // A malformed first record whose header had a TLS content type and a major version above 3 is marked, since
     // SslStream's exception does not say which kind of malformed it was (STD-370, BL-6594).
-    // An SSLv2-format header is named too: SslStream waits on it and reports the end of the stream (STD-407).
+    // An SSLv2-format header is named too: SslStream waits on it and reports the end of the stream (STD-407); so is a
+    // first record that declares more than a record may hold, which it may report the same way (STD-497).
     internal static Exception NameRecordVersion(Exception failure, ConnectionStream transport) =>
         transport.FirstRecordVersionAboveTls && TlsFailureMessages.IsMalformedFrame(failure)
             ? new ServerRecordVersionAboveTlsException(failure, transport.FirstRecordIsAlert)
             : transport.FirstRecordIsSslv2Header ? new ServerSslv2RecordException(failure)
+            : transport.FirstRecordExceedsPlaintextLimit ? new ServerRecordTooLongException(failure)
             : failure;
 
     // Cancellation is the one exception ITlsProvider lets escape; its stack trace is kept.

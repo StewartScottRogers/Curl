@@ -14,7 +14,7 @@ namespace Curl.Original.Protocol.Http;
 /// </summary>
 public sealed partial class HttpProtocolHandlerTests
 {
-    private const string IgnoredGetHead = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18601\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+    private const string IgnoredGetHead = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18601\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     [TestMethod]
     public async Task ExecuteAsync_RedirectWithContentLengthFollowedPast_ReportsTheIgnoredBodyBeforeTheHeadsEmptyLine()
@@ -34,7 +34,6 @@ public sealed partial class HttpProtocolHandlerTests
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "* using HTTP/1.x",
                     "> " + IgnoredGetHead,
                     "* Request completely sent off",
                     "< HTTP/1.1 302 Found\r\n",
@@ -45,7 +44,7 @@ public sealed partial class HttpProtocolHandlerTests
                     "< \r\n",
                     "* Connection #0 to host 127.0.0.1:18601 left intact",
                 },
-                events.Events.Take(10).ToArray(),
+                events.Events.Take(9).ToArray(),
                 $"Chunk size {chunkSize}");
         }
     }
@@ -61,10 +60,10 @@ public sealed partial class HttpProtocolHandlerTests
             .ExecuteAsync(EventsContext("http://127.0.0.1:18601/a", events, new HttpRequestOptions { FollowRedirects = true }));
 
         WriteEvents("events", events.Events);
-        WriteExpectedLines("events 6 to 8", ["< Transfer-Encoding: chunked\r\n", "* Ignoring the response-body", "< \r\n"], events.Events.Skip(5).Take(3));
+        WriteExpectedLines("events 6 to 8", ["< Transfer-Encoding: chunked\r\n", "* Ignoring the response-body", "< \r\n"], events.Events.Skip(4).Take(3));
         CollectionAssert.AreEqual(
             new[] { "< Transfer-Encoding: chunked\r\n", "* Ignoring the response-body", "< \r\n" },
-            events.Events.Skip(5).Take(3).ToArray());
+            events.Events.Skip(4).Take(3).ToArray());
     }
 
     [TestMethod]
@@ -78,10 +77,10 @@ public sealed partial class HttpProtocolHandlerTests
             .ExecuteAsync(HeadRedirectContext(events, ignoresContentLength: false));
 
         WriteEvents("events", events.Events);
-        WriteExpectedLines("events 6 to 9", ["< Content-Length: 4\r\n", "* Ignoring the response-body", "* setting size while ignoring", "< \r\n"], events.Events.Skip(5).Take(4));
+        WriteExpectedLines("events 6 to 9", ["< Content-Length: 4\r\n", "* Ignoring the response-body", "* setting size while ignoring", "< \r\n"], events.Events.Skip(4).Take(4));
         CollectionAssert.AreEqual(
             new[] { "< Content-Length: 4\r\n", "* Ignoring the response-body", "* setting size while ignoring", "< \r\n" },
-            events.Events.Skip(5).Take(4).ToArray());
+            events.Events.Skip(4).Take(4).ToArray());
     }
 
     [TestMethod]
@@ -249,11 +248,11 @@ public sealed partial class HttpProtocolHandlerTests
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Diagnostics.Assert("error message is the receive failure line", true, expectedLine == result.ErrorMessage);
-        Diagnostics.Assert("info lines", 4, events.Info.Count);
+        Diagnostics.Assert("info lines", 3, events.Info.Count);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(expectedLine, result.ErrorMessage);
         CollectionAssert.AreEqual(
-            new[] { UsingHttp1, RequestSent, expectedLine, "closing connection #0" },
+            new[] { RequestSent, expectedLine, "closing connection #0" },
             events.Info.ToArray());
     }
 
@@ -289,10 +288,10 @@ public sealed partial class HttpProtocolHandlerTests
         await Handler(QueueConnector.For(Connection(response, 1))).ExecuteAsync(EventsContext("http://127.0.0.1:18602/a", events));
 
         WriteEvents("events", events.Events);
-        WriteExpectedLines("events 3 to 6", ["* Request completely sent off", "* HTTP 1.0, assume close after body", "< HTTP/1.0 200 OK\r\n", firstHeader], events.Events.Skip(2).Take(4));
+        WriteExpectedLines("events 3 to 6", ["* Request completely sent off", "* HTTP 1.0, assume close after body", "< HTTP/1.0 200 OK\r\n", firstHeader], events.Events.Skip(1).Take(4));
         CollectionAssert.AreEqual(
             new[] { "* Request completely sent off", "* HTTP 1.0, assume close after body", "< HTTP/1.0 200 OK\r\n", firstHeader },
-            events.Events.Skip(2).Take(4).ToArray());
+            events.Events.Skip(1).Take(4).ToArray());
     }
 
     [TestMethod]

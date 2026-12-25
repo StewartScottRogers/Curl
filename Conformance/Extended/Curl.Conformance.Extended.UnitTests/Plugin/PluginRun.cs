@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Plugin;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Plugin;
@@ -21,7 +22,7 @@ internal static class PluginRun
         new() { ["PATH"] = string.Join(Path.PathSeparator, directories) };
 
     public static Task<CurlRunResult> RunAsync(PluginReferenceHelperStarter starter, IReadOnlyDictionary<string, string>? environment, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [], ["-sS", .. arguments], starter, environment);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [], ["-sS", .. arguments], starter, environment);
 
     /// <summary>Runs <paramref name="arguments" /> with one directory on <c>PATH</c> holding <c>curl-proto-demo</c>, answered by <paramref name="helper" />.</summary>
     public static async Task<(CurlRunResult Result, PluginReferenceHelperStarter Starter, string Program)> RunDemoAsync(PluginReferenceHelper? helper, params string[] arguments)

@@ -172,7 +172,7 @@ public sealed class ConnectionCache(TimeProvider timeProvider) : IAsyncDisposabl
 
     /// <summary>
     /// Closes the idle connections opened while <see cref="OpeningOwner" /> was <paramref name="owner" />, as libcurl's
-    /// <c>curl_easy_cleanup</c> closes the connections in the handle's own cache, an FTP one with <c>QUIT</c> (upstream
+    /// <c>curl_easy_cleanup</c> closes the connections in the handle's own cache (upstream
     /// test661, BL-2629). A connection in use is never closed; the ones closed leave the cache before this returns its task.
     /// </summary>
     /// <param name="owner">The owner whose connections close.</param>
@@ -191,6 +191,9 @@ public sealed class ConnectionCache(TimeProvider timeProvider) : IAsyncDisposabl
 
         await CloseAllAsync(closing);
     }
+
+    /// <summary>Gets the number the next connection will take, without taking it.</summary>
+    internal long NextConnectionNumber => Interlocked.Read(ref _nextConnectionNumber);
 
     /// <summary>
     /// Takes the next connection number, from <c>0</c> across the whole run, whether a TCP

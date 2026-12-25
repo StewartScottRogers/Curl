@@ -590,7 +590,7 @@ public sealed class PoolingConnectorTests
         Diagnostics.Act("info", string.Join(" | ", events.Info));
         Diagnostics.Assert("fresh reused", false, fresh.IsReused);
 
-        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead", "shutting down connection #0" }, events.Info);
+        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead, terminating", "shutting down connection #0" }, events.Info);
         Assert.IsEmpty(events.Reused);
         Assert.IsTrue(_inner.Opened[0].IsDisposed);
         Assert.IsFalse(fresh.IsReused);
@@ -674,53 +674,85 @@ public sealed class PoolingConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhenAConnectionIdleUnderASecondReportsItsPeerClosed_ReusesItWithoutAsking()
+    [DataRow(0)]
+    [DataRow(700)]
+    [DataRow(1000)]
+    public async Task ConnectAsync_WhenAnIdleConnectionHasInputPending_ReportsItDeadAndOpensANewOne(int idleMilliseconds)
     {
-        // curl 8.22.0 --rate 66/m (0.9 s apart), the server closing after each response:
-        // Reusing existing http: connection, then Connection died (BL-2203 Notes, test675).
+        // curl 8.24.0, upstream test1701: the server sends an unrequested second response while the
+        // connection is idle; the connection is not reused ('input but no transfer, not healthy').
         await using var pool = CreatePool();
         var events = new RecordingTransferEvents();
         await ReturnToPoolAsync(pool, Target());
-        _inner.Opened[0].HasPeerClosed = true;
-        _time.Advance(999);
-
-        var reused = await pool.ConnectAsync(Target() with { Events = events }, CancellationToken.None);
-
-        Diagnostics.Arrange("pooled", "peer closed, idle 999 ms");
-        Diagnostics.Act("info", string.Join(" | ", events.Info));
-        Diagnostics.Assert("reused", true, reused.IsReused);
-
-        Assert.IsEmpty(events.Info);
-        Assert.HasCount(1, events.Reused);
-        Assert.IsFalse(_inner.Opened[0].IsDisposed);
-        Assert.IsTrue(reused.IsReused);
-        Assert.AreEqual(0L, reused.ConnectionNumber);
-        await reused.Connection!.DisposeAsync();
-    }
-
-    [TestMethod]
-    public async Task ConnectAsync_WhenAConnectionIdleASecondReportsItsPeerClosed_ClosesItSilentlyAndOpensANewOne()
-    {
-        // curl 8.22.0 --rate 54/m (1.1 s apart), the server closing after each response: no
-        // Reusing, no seems to be dead and no shutting down line, a new connection #1 (BL-2203 Notes).
-        await using var pool = CreatePool();
-        var events = new RecordingTransferEvents();
-        await ReturnToPoolAsync(pool, Target());
-        _inner.Opened[0].HasPeerClosed = true;
-        _time.Advance(1000);
+        _inner.Opened[0].HasInputPending = true;
+        _time.Advance(idleMilliseconds);
 
         var fresh = await pool.ConnectAsync(Target() with { Events = events }, CancellationToken.None);
 
-        Diagnostics.Arrange("pooled", "peer closed, idle 1000 ms");
+        Diagnostics.Arrange("pooled", $"input pending, idle {idleMilliseconds} ms");
         Diagnostics.Act("info", string.Join(" | ", events.Info));
         Diagnostics.Assert("fresh reused", false, fresh.IsReused);
 
-        Assert.IsEmpty(events.Info);
+        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead, terminating", "shutting down connection #0" }, events.Info);
+        Assert.IsTrue(_inner.Opened[0].IsDisposed);
+        Assert.AreEqual(1L, fresh.ConnectionNumber);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(999)]
+    [DataRow(1000)]
+    public async Task ConnectAsync_WhenAnIdleConnectionReportsItsPeerClosed_ReportsItDeadAndOpensANewOne(int idleMilliseconds)
+    {
+        // curl 8.24.0 -v http://u1@127.0.0.1:P/a http://u2@127.0.0.1:P/a, the server closing after
+        // each response (upstream test675, BL-6828): Connection 0 seems to be dead, terminating,
+        // shutting down connection #0, then a new connection #1, and no Reusing line. Measured 5 of 6
+        // runs, 45 ms apart; the sixth lost the race with the server's FIN and retried.
+        await using var pool = CreatePool();
+        var events = new RecordingTransferEvents();
+        await ReturnToPoolAsync(pool, Target());
+        _inner.Opened[0].HasPeerClosed = true;
+        _time.Advance(idleMilliseconds);
+
+        var fresh = await pool.ConnectAsync(Target() with { Events = events }, CancellationToken.None);
+
+        Diagnostics.Arrange("pooled", $"peer closed, idle {idleMilliseconds} ms");
+        Diagnostics.Act("info", string.Join(" | ", events.Info));
+        Diagnostics.Assert("fresh reused", false, fresh.IsReused);
+
+        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead, terminating", "shutting down connection #0" }, events.Info);
         Assert.IsEmpty(events.Reused);
         Assert.IsTrue(_inner.Opened[0].IsDisposed);
         Assert.IsEmpty(_inner.Opened[0].Written);
         Assert.IsFalse(fresh.IsReused);
         Assert.AreEqual(1L, fresh.ConnectionNumber);
+    }
+
+    [TestMethod]
+    [DataRow("rtsp")]
+    [DataRow("rtsps")]
+    public async Task ConnectAsync_WhenAnIdleRtspConnectionHasItsPeerClosed_StillReusesIt(string scheme)
+    {
+        // curl 8.24.0 -sv rtsp://127.0.0.1:P/x rtsp://127.0.0.1:P/y against a server that closes after
+        // each reply (BL-6916, STD-509): 'Reusing existing rtsp: connection', the request is written to
+        // the closed connection and fails with 'Empty reply from server'. The same exchange over HTTP
+        // reports 'Connection 0 seems to be dead, terminating'.
+        await using var pool = CreatePool();
+        var events = new RecordingTransferEvents();
+        await ReturnToPoolAsync(pool, Target(scheme: scheme));
+        _inner.Opened[0].HasPeerClosed = true;
+        _inner.Opened[0].HasInputPending = true;
+
+        var reused = await pool.ConnectAsync(Target(scheme: scheme) with { Events = events }, CancellationToken.None);
+
+        Diagnostics.Arrange("pooled", $"{scheme}, peer closed");
+        Diagnostics.Act("reused", reused.IsReused);
+        Diagnostics.Assert("reused", true, reused.IsReused);
+
+        Assert.IsTrue(reused.IsReused);
+        Assert.IsFalse(_inner.Opened[0].IsDisposed);
+        Assert.IsEmpty(events.Info);
+        Assert.HasCount(1, _inner.Opened);
     }
 
     [TestMethod]
@@ -772,6 +804,22 @@ public sealed class PoolingConnectorTests
     }
 
     [TestMethod]
+    public async Task HasInputPending_OfALeaseWhoseConnectionHasInputWaiting_IsTrue()
+    {
+        await using var pool = CreatePool();
+        var lease = await pool.ConnectAsync(Target(), CancellationToken.None);
+        var before = lease.Connection!.HasInputPending;
+        _inner.Opened[0].HasInputPending = true;
+
+        Diagnostics.Act("has input pending", lease.Connection.HasInputPending);
+        Diagnostics.Assert("has input pending", true, lease.Connection.HasInputPending);
+
+        Assert.IsFalse(before);
+        Assert.IsTrue(lease.Connection.HasInputPending);
+        await lease.Connection.DisposeAsync();
+    }
+
+    [TestMethod]
     public async Task HasPeerClosed_OfALeaseAfterAReadFoundTheServersClose_IsTrue()
     {
         await using var pool = CreatePool();
@@ -805,7 +853,7 @@ public sealed class PoolingConnectorTests
         Diagnostics.Act("info", string.Join(" | ", events.Info));
         Diagnostics.Assert("reused", true, reused.IsReused);
 
-        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead", "shutting down connection #0" }, events.Info);
+        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead, terminating", "shutting down connection #0" }, events.Info);
         Assert.IsTrue(reused.IsReused);
         Assert.AreEqual(1L, reused.ConnectionNumber);
         Assert.HasCount(2, _inner.Targets);
@@ -829,7 +877,7 @@ public sealed class PoolingConnectorTests
         Diagnostics.Act("info", string.Join(" | ", events.Info));
         Diagnostics.Assert("next reused", false, next.IsReused);
 
-        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead", "shutting down connection #0" }, events.Info);
+        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead, terminating", "shutting down connection #0" }, events.Info);
         Assert.IsFalse(next.IsReused);
     }
 
@@ -937,6 +985,21 @@ public sealed class PoolingConnectorTests
         Assert.IsTrue(reused.IsReused);
         Assert.AreSame(session, reused.Connection!.Session);
         Assert.AreEqual(0, session.ShutDownCount);
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public async Task ConnectAsync_KeptSessionTheTargetRefuses_OpensANewConnectionWithoutAReuseEvent(bool accepts, bool reused)
+    {
+        await using var pool = CreatePool();
+        await ReturnWithSessionAsync(pool, Target());
+        var events = new RecordingTransferEvents();
+
+        var second = await pool.ConnectAsync(Target() with { AcceptsKeptSession = _ => accepts, Events = events }, CancellationToken.None);
+
+        Assert.AreEqual(reused, second.IsReused);
+        Assert.AreEqual(reused ? 1 : 0, events.Reused.Count);
     }
 
     [TestMethod]

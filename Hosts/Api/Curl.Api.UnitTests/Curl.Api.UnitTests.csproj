@@ -24,6 +24,15 @@
     <None Include="..\..\Libcurl\Libcurl\README.md" Link="SurlyPackaging\Libcurl.README.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Mcp\Curl.Mcp\README.md" Link="SurlyPackaging\Curl.Mcp.README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The in-memory TLS 1.3 server CertificateCheckSessionResumptionTests runs the real engine against (BL-7063). -->
+  <ItemGroup>
+    <Compile Include="..\..\..\Conformance\Harness\Curl.Conformance.UnitLibrary\InMemoryDuplexStream.cs" Link="Fakes\InMemoryDuplexStream.cs" />
+    <Compile Include="..\..\..\Transfer\Networking\Curl.Networking.UnitTests\Fakes\Tls13Server\TestServerCredential.cs" Link="Fakes\Tls13Server\TestServerCredential.cs" />
+    <Compile Include="..\..\..\Transfer\Networking\Curl.Networking.UnitTests\Fakes\Tls13Server\TestServerFlight.cs" Link="Fakes\Tls13Server\TestServerFlight.cs" />
+    <Compile Include="..\..\..\Transfer\Networking\Curl.Networking.UnitTests\Fakes\Tls13Server\Tls13RecordTestServer.cs" Link="Fakes\Tls13Server\Tls13RecordTestServer.cs" />
+    <Compile Include="..\..\..\Transfer\Networking\Curl.Networking.UnitTests\Fakes\Tls13Server\Tls13TestServer.cs" Link="Fakes\Tls13Server\Tls13TestServer.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Curl.Api\Curl.Api.csproj" />
     <ProjectReference Include="..\Curl.Api.UnitLibrary\Curl.Api.UnitLibrary.csproj" />

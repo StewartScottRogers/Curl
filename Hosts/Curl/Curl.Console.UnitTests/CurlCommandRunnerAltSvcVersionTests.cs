@@ -69,11 +69,11 @@ public sealed class CurlCommandRunnerAltSvcVersionTests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Diagnostics.Assert("stdout", "hello|3", StandardOutputText);
-        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "https", SpeaksHttp = true }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
         Diagnostics.Assert("TCP connects", 0, secondServer.TcpConnectCount);
         Assert.AreEqual(0, exitCode, StandardErrorText);
         Assert.AreEqual("hello|3", StandardOutputText);
-        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "https", SpeaksHttp = true }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
         Assert.AreEqual(0, secondServer.TcpConnectCount);
     }
 
@@ -140,7 +140,6 @@ public sealed class CurlCommandRunnerAltSvcVersionTests
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public async Task RunAsync_H2EntryForAnotherPortAndAlpnAgreesH2_ConnectsThereOverHttp2()
     {
         CacheFileHolds(OtherPortH2Entry);
@@ -159,7 +158,6 @@ public sealed class CurlCommandRunnerAltSvcVersionTests
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public async Task RunAsync_H2EntryForAnotherPortWithoutAVersionOption_OffersH2AloneAndSpeaksHttp2()
     {
         // curl.se 8.18.0, "h1 127.0.0.1 18736 h2 127.0.0.1 18735 ...": * ALPN: curl offers h2 (BL-733 Notes case 4).

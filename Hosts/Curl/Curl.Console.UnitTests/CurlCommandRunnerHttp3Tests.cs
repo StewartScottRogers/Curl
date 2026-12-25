@@ -41,14 +41,14 @@ public sealed class CurlCommandRunnerHttp3Tests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Diagnostics.Diff("stdout", "HTTP/3 200 \r\ncontent-length: 5\r\n\r\nhello|3", standardOutput);
-        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "https", SpeaksHttp = true }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance, QuicConnectProgress = null });
         Diagnostics.Assert("TCP connects", 0, connector.TcpConnectCount);
         Diagnostics.Assert("QUIC close code", 0x100L, quic.CloseCode);
         Diagnostics.Assert("request bytes written on the QUIC stream", true, stream.Written.Length > 0L);
 
         Assert.AreEqual(0, exitCode, standardError);
         Assert.AreEqual("HTTP/3 200 \r\ncontent-length: 5\r\n\r\nhello|3", standardOutput);
-        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "https", SpeaksHttp = true }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance, QuicConnectProgress = null });
         Assert.AreEqual(0, connector.TcpConnectCount);
         Assert.AreEqual(0x100L, quic.CloseCode, "closed with H3_NO_ERROR");
         Assert.IsGreaterThan(0L, stream.Written.Length, "the request went out on the QUIC stream");
@@ -58,7 +58,7 @@ public sealed class CurlCommandRunnerHttp3Tests
     public async Task RunAsync_Http3OnlyVerboseInclude_WritesCurlsLinesAndHttpVersion3()
     {
         // curl -s -v -i --http3-only https://cloudflare-quic.com/ -o out -w '%{http_version}\n' with
-        // curl.se's ngtcp2 build (BL-734 Notes): from "using HTTP/3" to "left intact" the lines are
+        // curl.se's ngtcp2 build (BL-734 Notes): from the OPENED line to "left intact" the lines are
         // the transfer's own; the connect and TLS lines before them come from the QUIC dialer.
         ScriptedMultiplexedStream stream = new(0, Http3Response("hello", ("content-type", "text/html"), ("server", "cloudflare")));
         ScriptedMultiplexedConnection quic = new(stream) { RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, 18443) };
@@ -75,17 +75,16 @@ public sealed class CurlCommandRunnerHttp3Tests
         // feed, so every CR is dropped to compare the same text on every platform.
         string verbose = standardError.Replace("\r", string.Empty, StringComparison.Ordinal);
         string expectedVerbose =
-            "* using HTTP/3\n"
-            + "* [HTTP/3] [0] OPENED stream for https://localhost:18443/q\n"
+            "* [HTTP/3] [0] OPENED stream for https://localhost:18443/q\n"
             + "* [HTTP/3] [0] [:method: GET]\n"
             + "* [HTTP/3] [0] [:scheme: https]\n"
             + "* [HTTP/3] [0] [:authority: localhost:18443]\n"
             + "* [HTTP/3] [0] [:path: /q]\n"
-            + "* [HTTP/3] [0] [user-agent: curl/8.23.0]\n"
+            + "* [HTTP/3] [0] [user-agent: curl/8.24.0]\n"
             + "* [HTTP/3] [0] [accept: */*]\n"
             + "> GET /q HTTP/3\n"
             + "> Host: localhost:18443\n"
-            + "> User-Agent: curl/8.23.0\n"
+            + "> User-Agent: curl/8.24.0\n"
             + "> Accept: */*\n"
             + "> \n"
             + "* Request completely sent off\n"
@@ -96,10 +95,11 @@ public sealed class CurlCommandRunnerHttp3Tests
             + "< \n"
             + "{ [5 bytes data]\n"
             + "* Connection #0 to host localhost:18443 left intact\n";
-        string verboseFromUsing = verbose[verbose.IndexOf("* using HTTP/3", StringComparison.Ordinal)..];
+        string verboseFromOpened = verbose[verbose.IndexOf("* [HTTP/3] [0] OPENED", StringComparison.Ordinal)..];
 
-        Diagnostics.Diff("verbose stderr", expectedVerbose, verboseFromUsing);
-        Assert.AreEqual(expectedVerbose, verboseFromUsing);
+        Diagnostics.Diff("verbose stderr", expectedVerbose, verboseFromOpened);
+        Assert.AreEqual(expectedVerbose, verboseFromOpened);
+        Assert.DoesNotContain("using HTTP/", verbose);
     }
 
     [TestMethod]
@@ -173,17 +173,17 @@ public sealed class CurlCommandRunnerHttp3Tests
     }
 
     [TestMethod]
-    public async Task RunAsync_Http3AndBothConnectsFail_FailsWithTheQuicAttemptsExitAndMessage()
+    public async Task RunAsync_Http3AndBothConnectsFail_FailsWithTheQuicAttemptsExitAndTheTcpAttemptsMessage()
     {
         ScriptedQuicConnector connector = new(QuicRefused, new RecordingConnector(CurlExitCode.CouldntConnect, "Failed to connect to localhost port 18443 after 0 ms: Could not connect to server"));
 
         (int exitCode, _, string standardError) = await RunAsync(connector, "-sS", "--http3", HttpsUrl);
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.RecvError, exitCode);
-        Diagnostics.Assert("stderr", $"curl: (56) {QuicRecvError}\n", NormalizedNewLines(standardError));
+        Diagnostics.Assert("stderr", "curl: (56) Failed to connect to localhost port 18443 after 0 ms: Could not connect to server\n", NormalizedNewLines(standardError));
 
         Assert.AreEqual((int)CurlExitCode.RecvError, exitCode);
-        Assert.AreEqual($"curl: (56) {QuicRecvError}\n", NormalizedNewLines(standardError));
+        Assert.AreEqual("curl: (56) Failed to connect to localhost port 18443 after 0 ms: Could not connect to server\n", NormalizedNewLines(standardError));
     }
 
     [TestMethod]

@@ -141,7 +141,7 @@ public sealed class SocketCallbackConnectorTests
     {
         FakeConnection inner = new();
         IPEndPoint local = new(IPAddress.Loopback, 5000);
-        ConnectResult original = ConnectResult.Connected(inner, null, local, 200, [new byte[] { 1 }], true, 7, "h2", "/s", "m", 81, 2, 30);
+        ConnectResult original = ConnectResult.Connected(inner, null, local, 200, [new byte[] { 1 }], true, 7, "h2", "/s", "m", 81, 2, 30).WithProxyAuthenticatedWithNegotiate(true).WithTlsSessionPeer(new TlsSessionPeer("https", "h", 443));
         SocketCallbackConnector connector = Create(new FakeConnector(original), new EasyCallbackOptions { CloseSocket = _ => 0 });
 
         ConnectResult connect = await connector.ConnectAsync(Target, CancellationToken.None);
@@ -157,6 +157,9 @@ public sealed class SocketCallbackConnectorTests
         Assert.AreEqual(81, connect.MappedPort);
         Assert.AreEqual(2, connect.ConnectReplyHeadersStored);
         Assert.AreEqual(30, connect.ProxyConnectHeaderBytes);
+        Assert.IsTrue(connect.IsProxyAuthenticatedWithNegotiate);
+        Assert.AreSame(original.TlsSessionPeer, connect.TlsSessionPeer);
+        Assert.AreSame(((IConnection)inner).TlsSessionPeer, connect.Connection!.TlsSessionPeer);
     }
 
     [TestMethod]
@@ -165,8 +168,9 @@ public sealed class SocketCallbackConnectorTests
         List<string> calls = [];
         FakeMultiplexedConnection quic = new() { RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, 443) };
         ConnectTimings timings = new(1, null, 2, 2);
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
         CurlSocketAddress? seen = null;
-        SocketCallbackConnector connector = Create(new FakeConnector(MultiplexedConnectResult.Connected(quic, timings)), new EasyCallbackOptions
+        SocketCallbackConnector connector = Create(new FakeConnector(MultiplexedConnectResult.Connected(quic, timings, chain)), new EasyCallbackOptions
         {
             OpenSocket = (purpose, address) =>
             {
@@ -192,6 +196,7 @@ public sealed class SocketCallbackConnectorTests
         await connection.DisposeAsync();
 
         Assert.AreSame(timings, connect.Timings);
+        Assert.AreSame(chain, connect.PeerCertificates);
         Assert.AreEqual(new CurlSocket(9), connection.Socket);
         Assert.IsTrue(quic.Disposed);
         CollectionAssert.AreEqual(new[] { "open IpConnection", "sockopt 9", "close 9" }, calls);
@@ -390,6 +395,7 @@ public sealed class SocketCallbackConnectorTests
         Assert.IsFalse(connection.TryHoldSession(null!));
         Assert.IsTrue(connection.IsSharedWithAnotherTransfer);
         Assert.IsTrue(connection.HasPeerClosed);
+        Assert.IsTrue(connection.HasInputPending);
         Assert.AreEqual(1, inner.Writes);
         Assert.AreEqual(1, inner.Flushes);
         Assert.IsTrue(inner.MarkedReusable);
@@ -414,7 +420,7 @@ public sealed class SocketCallbackConnectorTests
     }
 
     [TestMethod]
-    public async Task DisposeAsync_CloserNotMarkedAsTheConnectionsOwnSocket_CallsTheCloseSocketCallbackAfterTheConnectionCloses()
+    public async Task DisposeAsync_WithACloseSocketCallback_CallsItAfterTheConnectionCloses()
     {
         FakeConnection inner = new();
         bool? innerDisposedAtCallback = null;
@@ -499,6 +505,8 @@ public sealed class SocketCallbackConnectorTests
         public bool IsSharedWithAnotherTransfer => true;
 
         public bool HasPeerClosed => true;
+
+        public bool HasInputPending => true;
 
         public IConnection? Plain { get; init; }
 

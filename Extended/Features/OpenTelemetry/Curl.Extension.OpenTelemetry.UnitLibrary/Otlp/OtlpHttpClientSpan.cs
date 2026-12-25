@@ -1,5 +1,6 @@
 using System.Globalization;
 using Curl.Extension.OpenTelemetry.TraceContext;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.OpenTelemetry.Otlp;
 
@@ -27,8 +28,11 @@ internal static class OtlpHttpClientSpan
         var statusCode = result.Report?.ResponseCode ?? 0;
         var errorType = ErrorTypeOf(result.ExitCode, statusCode);
         var attributes = AttributesOf(method, context.Url, result.Report, statusCode, errorType);
-        return new OtlpSpan(sent.TraceId, sent.ParentId, method, UnixNanoOf(start), UnixNanoOf(end), attributes, errorType is not null, result.ErrorMessage);
+        return new OtlpSpan(sent.TraceId, sent.ParentId, method, UnixNanoOf(start), UnixNanoOf(end), attributes, errorType is not null, RedactedStatusMessage(result.ErrorMessage));
     }
+
+    private static string? RedactedStatusMessage(string? message) =>
+        message is null ? null : CredentialQueryRedactor.RedactedInText(message);
 
     private static List<OtlpAttribute> AttributesOf(string method, CurlUrl url, TransferReport? report, int statusCode, string? errorType)
     {
@@ -56,23 +60,10 @@ internal static class OtlpHttpClientSpan
 
     private static int ServerPortOf(CurlUrl url, TransferReport? report) => report?.ServerHost is null ? url.Port : report.ServerPort;
 
-    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />.</summary>
+    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />, and redacts its credential parameters (ADR-1689).</summary>
     /// <param name="url">The URL as given.</param>
     /// <returns>The URL with no credentials.</returns>
-    internal static string Redacted(string url) => RedactedQuery(RedactedAuthority(url));
-
-    /// <summary>What <c>url.full</c> puts in place of a signature's or other credential's value in the query ("url.full").</summary>
-    internal const string RedactedQueryValue = "REDACTED";
-
-    /// <summary>
-    /// The query keys, without "-" and "_", whose values are credentials: presigned-URL and SAS signatures, and the OAuth
-    /// (RFC 6750 section 2.3, RFC 6749) and API-key parameters (ADR-1595).
-    /// </summary>
-    private static readonly HashSet<string> CredentialQueryKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "awsaccesskeyid", "signature", "sig", "xgoogsignature", "xamzsignature", "xamzcredential", "xamzsecuritytoken",
-        "accesstoken", "refreshtoken", "idtoken", "clientsecret", "apikey", "password", "code", "key", "token", "secret",
-    };
+    internal static string Redacted(string url) => CredentialQueryRedactor.Redacted(RedactedAuthority(url));
 
     private static string RedactedAuthority(string url)
     {
@@ -86,30 +77,6 @@ internal static class OtlpHttpClientSpan
     // An abfs or abfss URL's user-info position names the filesystem, which is not a credential, unless it carries a password (ADR-1587).
     private static bool IsFileSystemName(string url, string userInfo) =>
         url.StartsWith("abfs", StringComparison.OrdinalIgnoreCase) && !userInfo.Contains(':');
-
-    /// <summary>Puts <see cref="RedactedQueryValue" /> in place of the value of each presigned-URL and SAS signature parameter and each OAuth or API-key credential parameter (ADR-1595), keeping every key and every other byte.</summary>
-    private static string RedactedQuery(string url)
-    {
-        var queryStart = url.IndexOf('?');
-        if (queryStart < 0)
-        {
-            return url;
-        }
-
-        var queryEnd = url.IndexOf('#', queryStart);
-        var end = queryEnd < 0 ? url.Length : queryEnd;
-        var parameters = url[(queryStart + 1)..end].Split('&').Select(RedactedParameter);
-        return url[..(queryStart + 1)] + string.Join('&', parameters) + url[end..];
-    }
-
-    // Matching ignores case and the "-" and "_" separators, so ACCESS_TOKEN, Access-Token and accessToken are one key.
-    private static string WithoutSeparators(string key) => key.Replace("-", "").Replace("_", "");
-
-    private static string RedactedParameter(string parameter)
-    {
-        var equals = parameter.IndexOf('=');
-        return equals >= 0 && CredentialQueryKeys.Contains(WithoutSeparators(parameter[..equals])) ? parameter[..(equals + 1)] + RedactedQueryValue : parameter;
-    }
 
     private static string? ErrorTypeOf(CurlExitCode exitCode, int statusCode) =>
         exitCode != CurlExitCode.Ok ? exitCode.ToString()

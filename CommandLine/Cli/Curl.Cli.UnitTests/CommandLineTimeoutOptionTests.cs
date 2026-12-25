@@ -19,8 +19,6 @@ public sealed class CommandLineTimeoutOptionTests
 
     private const string ProperNumber = "expected a proper numerical parameter";
 
-    private const string TooLarge = "too large number";
-
     private static readonly long WindowsLongMaximum = CommandLineNumber.LongMaximumFor(isWindows: true);
 
     private static readonly long UnixLongMaximum = CommandLineNumber.LongMaximumFor(isWindows: false);
@@ -106,12 +104,12 @@ public sealed class CommandLineTimeoutOptionTests
     [DataRow("--connect-timeout", "-1", ProperNumber)]
     [DataRow("--connect-timeout", "99999999999999999999", ProperNumber)]
     [DataRow("--connect-timeout", "", ProperNumber)]
-    [DataRow("--connect-timeout", "1.", TooLarge)]
+    [DataRow("--connect-timeout", "1.", ProperNumber)]
     [DataRow("-m", "abc", ProperNumber)]
     [DataRow("-m", "-1", ProperNumber)]
     [DataRow("-m", "99999999999999999999", ProperNumber)]
     [DataRow("-m", "", ProperNumber)]
-    [DataRow("-m", "1.", TooLarge)]
+    [DataRow("-m", "1.", ProperNumber)]
     [DataRow("--max-time", "abc", ProperNumber)]
     public void Parse_UnreadableValue_IsRefusedAsCurlRefusesIt(string spelling, string value, string reason)
     {
@@ -282,14 +280,12 @@ public sealed class CommandLineTimeoutOptionTests
     [DataRow("10", 10000L)]
     [DataRow("3.14", 3140L)]
     [DataRow("2.5", 2500L)]
-    [DataRow("1,5", 1000L)]
-    [DataRow("1e999", 1000L)]
-    [DataRow("0x10", 0L)]
-    [DataRow("1 ", 1000L)]
+    [DataRow("1.9999", 1999L)]
     [DataRow("0.0001", 0L)]
     [DataRow("0.99999999", 999L)]
     [DataRow("1.123456789012", 1123L)]
     [DataRow("12.3456789012345678", 12345L)]
+    [DataRow("1.99999999999999999999999", 1999L)]
     [DataRow("2147482.999", 2147482999L)]
     public void ParseSeconds_ReadableValue_KeepsWholeMilliseconds(string value, long expectedMilliseconds)
     {
@@ -308,9 +304,17 @@ public sealed class CommandLineTimeoutOptionTests
     [DataRow("nan", ProperNumber)]
     [DataRow("inf", ProperNumber)]
     [DataRow("9223372036854775807", ProperNumber)]
-    [DataRow("1.abc", TooLarge)]
-    [DataRow("1.-5", TooLarge)]
-    [DataRow("1.9999999999999999999", TooLarge)]
+    [DataRow("1.abc", ProperNumber)]
+    [DataRow("1.-5", ProperNumber)]
+    [DataRow("1.", ProperNumber)]
+    [DataRow("1x", ProperNumber)]
+    [DataRow("2abc", ProperNumber)]
+    [DataRow("1,5", ProperNumber)]
+    [DataRow("1e999", ProperNumber)]
+    [DataRow("0x10", ProperNumber)]
+    [DataRow("1 ", ProperNumber)]
+    [DataRow("1.5x", ProperNumber)]
+    [DataRow("1.5.5", ProperNumber)]
     public void ParseSeconds_UnreadableValue_IsRefusedWithZero(string value, string reason)
     {
         CommandLineRefusal? refusal = ParseSeconds("--connect-timeout", value, WindowsLongMaximum, out TimeSpan duration);

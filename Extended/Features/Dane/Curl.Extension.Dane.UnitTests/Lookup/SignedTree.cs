@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Dane.Dnssec;
 using Curl.Extension.Dane.Wire;
 
@@ -79,7 +80,7 @@ internal sealed class SignedTree
             new RrsigVerifier(Clock),
             [Root.DelegationSigner]);
 
-    public Task<TlsaLookupResult> LookupAsync() => Lookup().LookupAsync("example.test", 443, CancellationToken.None).AsTask();
+    public Task<TlsaLookupResult> LookupAsync() => Lookup().LookupAsync("example.test", 443, ServerTransport.Tcp, CancellationToken.None).AsTask();
 }
 
 /// <summary>One zone of a <see cref="SignedTree" />: its name, its generated key and what signing with it gives.</summary>

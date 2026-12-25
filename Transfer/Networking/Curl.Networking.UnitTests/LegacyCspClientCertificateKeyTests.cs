@@ -56,7 +56,7 @@ public sealed class LegacyCspClientCertificateKeyTests
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=client", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        using var handBuilt = new HandBuiltKeyCertificate(certificate, new RsaTlsSigningKey(key));
+        using var handBuilt = new HandBuiltKeyCertificate(certificate, [], new RsaTlsSigningKey(key));
 
         Assert.IsFalse(LegacyCspClientCertificateKey.KeyIsHeldByLegacyCsp(handBuilt));
     }

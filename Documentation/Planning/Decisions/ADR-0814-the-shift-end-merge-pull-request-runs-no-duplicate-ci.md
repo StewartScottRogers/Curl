@@ -5,6 +5,9 @@
 - Task: BL-3512
 - Decided by Claude under Stewart's delegation.
 - Keeps ADR-0693 and ADR-0811 as they are.
+- Widened by ADR-1657 (2026-12-18): every pull request whose head branch is in this repository
+  now skips these jobs, and the `if` below became
+  `github.event.pull_request.head.repo.full_name != github.repository`.
 
 ## Context
 

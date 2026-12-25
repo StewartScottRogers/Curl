@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Stomp;
@@ -33,7 +34,7 @@ internal static class StompRun
     public const string Receipt = "RECEIPT\nreceipt-id:disconnect\n\n\0";
 
     /// <summary>The SUBSCRIBE frame curl sends for the destination <c>/q</c>.</summary>
-    public const string SubscribeQ = "SUBSCRIBE\nid:0\ndestination:q\nack:auto\n\n\0";
+    public const string SubscribeQ = "SUBSCRIBE\nid:0\ndestination:q\nack:client-individual\n\n\0";
 
     private static readonly InProcessCurlRunner Curl = InProcessCurl.RunAsync;
 
@@ -47,7 +48,7 @@ internal static class StompRun
     /// <param name="frames">What the server sends once curl has subscribed, after which it closes.</param>
     /// <returns>The script.</returns>
     public static ScriptStep[] SubscribeAnswered(string connected, params string[] frames) =>
-        [ScriptStep.ReceiveUntil("\0"), ScriptStep.Send(connected), ScriptStep.ReceiveUntil("ack:auto\n\n\0"), .. frames.Select(ScriptStep.Send)];
+        [ScriptStep.ReceiveUntil("\0"), ScriptStep.Send(connected), ScriptStep.ReceiveUntil("ack:client-individual\n\n\0"), .. frames.Select(ScriptStep.Send)];
 
     /// <summary>Gets a server script that answers CONNECT and then the DISCONNECT with <paramref name="receipt" />.</summary>
     /// <param name="receipt">The server's answer to DISCONNECT, or none to close without one.</param>
@@ -57,17 +58,17 @@ internal static class StompRun
 
     /// <summary>Runs curl with <paramref name="arguments" /> against <paramref name="steps" /> over plain TCP.</summary>
     /// <param name="steps">The server's script.</param>
-    /// <param name="arguments">curl's arguments after <c>-sS -m 10</c>.</param>
+    /// <param name="arguments">curl's arguments after <c>-sS</c>.</param>
     /// <returns>The run's result.</returns>
     public static Task<CurlRunResult> RunAsync(ScriptStep[] steps, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, new ScriptedReferenceServer(steps))], ["-sS", "-m", "10", .. arguments]);
+        UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, new ScriptedReferenceServer(steps))], ["-sS", .. arguments]);
 
     /// <summary>Runs curl with <paramref name="arguments" /> against <paramref name="steps" /> over TLS on the <c>stomps</c> port.</summary>
     /// <param name="steps">The server's script.</param>
-    /// <param name="arguments">curl's arguments after <c>-sS -k -m 10</c>.</param>
+    /// <param name="arguments">curl's arguments after <c>-sS -k</c>.</param>
     /// <returns>The run's result.</returns>
     public static Task<CurlRunResult> RunTlsAsync(ScriptStep[] steps, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tls(SecurePort, new ScriptedReferenceServer(steps), Certificate.Value)], ["-sS", "-k", "-m", "10", .. arguments]);
+        UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tls(SecurePort, new ScriptedReferenceServer(steps), Certificate.Value)], ["-sS", "-k", .. arguments]);
 
     /// <summary>Gets everything curl sent, as Latin-1 text; empty when it opened no connection.</summary>
     /// <param name="result">The run's result.</param>

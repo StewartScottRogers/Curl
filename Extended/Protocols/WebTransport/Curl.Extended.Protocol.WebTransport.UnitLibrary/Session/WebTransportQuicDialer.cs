@@ -15,7 +15,7 @@ namespace Curl.Extended.Protocol.WebTransport.Session;
 /// <param name="connector">Opens the UDP channel, resolving the host as curl does.</param>
 /// <param name="verifierFor">Gives the verifier that judges the certificate for a host.</param>
 /// <param name="timeProvider">Times the handshake and the connection.</param>
-internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<string, IServerCertificateVerifier> verifierFor, TimeProvider timeProvider)
+internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<string, TlsProviderCertificateVerifier> verifierFor, TimeProvider timeProvider)
 {
     /// <summary>The largest DATAGRAM frame the client accepts, advertised in <c>max_datagram_frame_size</c>.</summary>
     public const ulong MaxDatagramFrameSize = 65535;
@@ -49,7 +49,9 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
     /// <exception cref="WebTransportException">The channel did not open or the handshake failed, with curl's exit code for it.</exception>
     public async ValueTask<IMultiplexedConnection> DialAsync(WebTransportRequest request, ITransferEvents events, CancellationToken cancellationToken)
     {
-        (QuicClientConnectionState state, IDatagramChannel channel) = await HandshakeAtAnAddressAsync(request, cancellationToken).ConfigureAwait(false);
+        (QuicClientConnectionState state, IDatagramChannel channel, TlsProviderCertificateVerifier verifier) = await HandshakeAtAnAddressAsync(request, cancellationToken).ConfigureAwait(false);
+        QuicConnection connection = new(state, channel, timeProvider);
+        await RefuseUncheckedAsync(connection, verifier, request.Port, cancellationToken).ConfigureAwait(false);
         events.ReportTlsHandshake(new TlsHandshakeEvent
         {
             ProtocolVersion = SslProtocols.Tls13,
@@ -67,7 +69,32 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
             LocalEndPoint = channel.LocalEndPoint as IPEndPoint ?? new IPEndPoint(IPAddress.Any, 0),
             ConnectionNumber = 1,
         });
-        return new QuicConnection(state, channel, timeProvider);
+        return connection;
+    }
+
+    /// <summary>
+    /// Puts the server's chain to the option group's certificate checks (ADR-1695), over the connection that keeps
+    /// answering the server meanwhile, and disposes it when one refuses the chain or fails.
+    /// </summary>
+    /// <exception cref="WebTransportException">A check refused the chain: exit 60 with its message.</exception>
+    private static async ValueTask RefuseUncheckedAsync(QuicConnection connection, TlsProviderCertificateVerifier verifier, int port, CancellationToken cancellationToken)
+    {
+        Exception? failure;
+        try
+        {
+            string? refusal = await verifier.RefusalOfChecksAsync(port, cancellationToken).ConfigureAwait(false);
+            failure = refusal is null ? null : new WebTransportException(CurlExitCode.PeerFailedVerification, refusal);
+        }
+        catch (Exception exception)
+        {
+            failure = exception;
+        }
+
+        if (failure is not null)
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw failure;
+        }
     }
 
     /// <summary>
@@ -76,7 +103,7 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
     /// (EXT-197): <c>localhost</c> resolves to <c>::1</c> first, and a server that listens on IPv4 only is at
     /// <c>127.0.0.1</c>. With no address left the first refusal ends the dial.
     /// </summary>
-    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel)> HandshakeAtAnAddressAsync(WebTransportRequest request, CancellationToken cancellationToken)
+    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel, TlsProviderCertificateVerifier Verifier)> HandshakeAtAnAddressAsync(WebTransportRequest request, CancellationToken cancellationToken)
     {
         DatagramOpenResult open = await connector.OpenAsync(request.Host, request.Port, cancellationToken).ConfigureAwait(false);
         var walk = new DatagramAddressWalk(open.Resolution);
@@ -109,7 +136,7 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
     /// Runs the handshake over the channel <paramref name="open" /> gives; a refused channel is disposed and recorded in
     /// <paramref name="walk" />, and the refusal rethrown.
     /// </summary>
-    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel)> HandshakeOverOpenedAsync(WebTransportRequest request, DatagramOpenResult open, DatagramAddressWalk walk, CancellationToken cancellationToken)
+    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel, TlsProviderCertificateVerifier Verifier)> HandshakeOverOpenedAsync(WebTransportRequest request, DatagramOpenResult open, DatagramAddressWalk walk, CancellationToken cancellationToken)
     {
         if (open.Channel is not { } channel)
         {
@@ -117,7 +144,8 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
         }
 
         channel.ConnectToServer();
-        QuicClientConnectionState state = new(CreateQuicSettings(request.Host), SystemTlsRandomSource.Instance, verifierFor(request.Host), timeProvider);
+        TlsProviderCertificateVerifier verifier = verifierFor(request.Host);
+        QuicClientConnectionState state = new(CreateQuicSettings(request.Host), SystemTlsRandomSource.Instance, verifier, timeProvider);
         Exception refusal;
         try
         {
@@ -126,7 +154,7 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
                 throw new WebTransportException(failure.ExitCode, failure.Message);
             }
 
-            return (state, channel);
+            return (state, channel, verifier);
         }
         catch (SocketException refused)
         {

@@ -87,6 +87,24 @@ public sealed class FakeTlsProvider : IHandshakeReportingTlsProvider
     /// </summary>
     public List<IReadOnlyList<string>> ReceivedApplicationProtocols { get; } = [];
 
+    /// <summary>Gets the session peer of every call to the overload with a diagnostic log, in order.</summary>
+    public List<TlsSessionPeer?> ReceivedSessionPeers { get; } = [];
+
+    /// <inheritdoc />
+    public ValueTask<ConnectResult> AuthenticateAsClientAsync(
+        IConnection plaintext,
+        string targetHost,
+        ITransferEvents events,
+        bool isProxy,
+        IReadOnlyList<string> applicationProtocols,
+        IDiagnosticLog diagnosticLog,
+        TlsSessionPeer? sessionPeer,
+        CancellationToken cancellationToken)
+    {
+        ReceivedSessionPeers.Add(sessionPeer);
+        return AuthenticateAsClientAsync(plaintext, targetHost, events, isProxy, applicationProtocols, cancellationToken);
+    }
+
     /// <inheritdoc />
     public ValueTask<ConnectResult> AuthenticateAsClientAsync(
         IConnection plaintext,

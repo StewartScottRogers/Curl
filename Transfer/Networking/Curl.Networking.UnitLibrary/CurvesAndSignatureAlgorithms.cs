@@ -13,7 +13,10 @@ namespace Curl.Networking;
 /// no group left, then no signature scheme left, then - when TLS 1.3 is offered - no key
 /// share left (all three exit 35, BL-1082). Under a TLS 1.2 ceiling the one failure is no
 /// scheme TLS 1.2 can check, with OpenSSL's <c>no ciphers available</c>; no group left is no
-/// failure there, the ClientHello leaving the group extensions out (BL-1094).
+/// failure there, the ClientHello leaving the group extensions out (BL-1094). A group or scheme below the security level
+/// <c>--ciphers</c> sets is not offered, whether an option names it or not (measured, BL-7075, ADR-1783). At level 0
+/// the SHA-1 schemes join the profile's (measured, BL-7142, ADR-1797). Without an option, the lists of the system's
+/// <c>openssl.cnf</c> replace the profile's (<see cref="OpenSslSystemPolicy" />, ADR-1879).
 /// </summary>
 internal static class CurvesAndSignatureAlgorithms
 {
@@ -21,32 +24,49 @@ internal static class CurvesAndSignatureAlgorithms
     /// <param name="profile">The platform curl's profile.</param>
     /// <param name="options">The connection's TLS options.</param>
     /// <param name="matchesSchannelBuild">Whether to ignore both options, as curl's Schannel build does.</param>
+    /// <param name="securityLevel">The OpenSSL security level a group or scheme must reach; 0 offers every one.</param>
     /// <returns>The profile to offer, or the failure that stops the handshake before it starts.</returns>
-    public static (ClientHelloProfile? Profile, ConnectResult? Failure) Apply(ClientHelloProfile profile, TlsClientOptions options, bool matchesSchannelBuild) =>
-        matchesSchannelBuild ? (profile, null) : ApplyAsOpenSslBuild(profile, options);
+    public static (ClientHelloProfile? Profile, ConnectResult? Failure) Apply(ClientHelloProfile profile, TlsClientOptions options, bool matchesSchannelBuild, int securityLevel) =>
+        matchesSchannelBuild ? (profile, null) : ApplyAsOpenSslBuild(profile, options, securityLevel);
 
-    private static (ClientHelloProfile? Profile, ConnectResult? Failure) ApplyAsOpenSslBuild(ClientHelloProfile profile, TlsClientOptions options)
+    private static (ClientHelloProfile? Profile, ConnectResult? Failure) ApplyAsOpenSslBuild(ClientHelloProfile profile, TlsClientOptions options, int securityLevel)
     {
-        var groups = ReadCurves(profile, options.Curves);
+        var groups = ReadCurves(profile, options.Curves ?? options.SystemPolicy.Groups, securityLevel);
         if (groups is null)
         {
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.CurvesListRefused(options.Curves!)));
         }
 
-        var schemes = ReadSignatureAlgorithms(profile, options.SignatureAlgorithms);
+        var schemes = ReadSignatureAlgorithms(profile, options.SignatureAlgorithms ?? options.SystemPolicy.SignatureAlgorithms, securityLevel);
         if (schemes is null)
         {
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.SignatureAlgorithmsRefused(options.SignatureAlgorithms!)));
         }
 
-        return Offer(profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = schemes }, ReachesTls13(options));
+        return Offer(profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = [.. schemes.Where(scheme => OfferedSecurityLevel.OfSignatureScheme(scheme) >= securityLevel)] }, ReachesTls13(options));
     }
 
-    private static OfferedGroups? ReadCurves(ClientHelloProfile profile, string? curves) =>
-        curves is null ? new OfferedGroups(profile.SupportedGroups, profile.KeyShareGroups) : OpenSslGroupList.Parse(curves, profile);
+    private static OfferedGroups? ReadCurves(ClientHelloProfile profile, string? curves, int securityLevel) =>
+        curves is null
+            ? new OfferedGroups(ReachingLevel(profile.SupportedGroups, securityLevel), ReachingLevel(profile.KeyShareGroups, securityLevel))
+            : OpenSslGroupList.Parse(curves, profile, securityLevel);
 
-    private static IReadOnlyList<ushort>? ReadSignatureAlgorithms(ClientHelloProfile profile, string? signatureAlgorithms) =>
-        signatureAlgorithms is null ? profile.SignatureAlgorithms : OpenSslSignatureAlgorithmList.Parse(signatureAlgorithms);
+    private static ushort[] ReachingLevel(IReadOnlyList<ushort> groups, int securityLevel) =>
+        [.. groups.Where(group => OfferedSecurityLevel.OfGroup(group) >= securityLevel)];
+
+    private static IReadOnlyList<ushort>? ReadSignatureAlgorithms(ClientHelloProfile profile, string? signatureAlgorithms, int securityLevel) =>
+        signatureAlgorithms is not null ? OpenSslSignatureAlgorithmList.Parse(signatureAlgorithms)
+            : securityLevel == 0 ? [.. profile.SignatureAlgorithms.SelectMany(WithSha1AfterSha224)]
+            : profile.SignatureAlgorithms;
+
+    // OpenSSL lists a key type's SHA-1 scheme right after its SHA-224 one.
+    private static ushort[] WithSha1AfterSha224(ushort scheme) => scheme switch
+    {
+        TlsSignatureScheme.EcdsaSha224 => [scheme, TlsSignatureScheme.EcdsaSha1],
+        TlsSignatureScheme.RsaPkcs1Sha224 => [scheme, TlsSignatureScheme.RsaPkcs1Sha1],
+        TlsSignatureScheme.DsaSha224 => [scheme, TlsSignatureScheme.DsaSha1],
+        _ => [scheme],
+    };
 
     private static bool ReachesTls13(TlsClientOptions options) => options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13;
 

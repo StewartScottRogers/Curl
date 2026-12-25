@@ -6,29 +6,22 @@ namespace Curl.Console;
 /// <summary>
 /// The header output of an <c>--etag-save</c> transfer: it writes every header line on to
 /// <paramref name="headerOutput" />, when there is one, and then hands the value of each <c>ETag</c>
-/// line of a response whose status is 200 to 399 to <paramref name="saveEtag" />, followed by a line feed.
+/// line of a response whose status is 200 to 399 to <paramref name="keepEtag" />, followed by a line feed, which
+/// keeps the last one to save once the transfer succeeded (curl 8.24.0, BL-6776).
 /// </summary>
-/// <param name="saveEtag">Saves one ETag line: truncates the <c>--etag-save</c> file and writes it, or writes it to standard output.</param>
+/// <param name="keepEtag">Keeps one ETag line, replacing the one kept before it; it writes nothing.</param>
 /// <param name="headerOutput">
 /// Where the header lines go on to: the <c>-D</c> output, or <see langword="null" /> for nowhere. Under
-/// <c>-i</c> the lines reach the body output after this stream, so the ETag line comes first there.
-/// </param>
-/// <param name="writeFailed">
-/// Told the length of the header line, line ending included, whose ETag could not be saved, which is the
-/// <c>N</c> of curl's <c>client returned ERROR on write of N bytes</c> (BL-6238); <see langword="null" /> for nobody.
+/// <c>-i</c> the lines reach the body output after this stream.
 /// </param>
 /// <remarks>
 /// Measured on Windows with curl 8.21.0 on 2026-09-29 (BL-619 Notes): a line is an ETag line when it
 /// starts with <c>etag:</c> in any case; its value is what follows, with spaces and tabs skipped at the
 /// front and white space trimmed at the end, and an empty value saves nothing. Each ETag line replaces
-/// what the file held, so the last one of the transfer wins, a <c>302</c> hop's included, while a 1xx,
-/// 4xx or 5xx response's is not saved. <c>-D -</c> writes the header line before the saved one, and
-/// <c>-i</c> after it.
+/// the one kept before it, so the last one of the transfer wins, a <c>302</c> hop's included, while a 1xx,
+/// 4xx or 5xx response's is not kept. The runner saves the kept line only once the transfer succeeded.
 /// </remarks>
-internal sealed class EtagSaveStream(
-    Func<byte[], CancellationToken, ValueTask> saveEtag,
-    Stream? headerOutput,
-    Action<int>? writeFailed = null) : Stream
+internal sealed class EtagSaveStream(Action<byte[]> keepEtag, Stream? headerOutput) : Stream
 {
     /// <summary>The start of a status line.</summary>
     private static ReadOnlySpan<byte> StatusLinePrefix => "HTTP/"u8;
@@ -62,7 +55,7 @@ internal sealed class EtagSaveStream(
     }
 
     /// <inheritdoc />
-    /// <remarks>Does nothing; it does not flush <c>headerOutput</c>, and the ETag is saved as each line is read.</remarks>
+    /// <remarks>Does nothing; it does not flush <c>headerOutput</c>, and the ETag is kept as each line is read.</remarks>
     public override void Flush()
     {
     }
@@ -100,18 +93,16 @@ internal sealed class EtagSaveStream(
             {
                 byte[] completed = [.. line];
                 line.Clear();
-                await ReadLineAsync(completed, cancellationToken).ConfigureAwait(false);
+                ReadLine(completed);
             }
         }
     }
 
     /// <summary>
-    /// Notes a status line's code, and saves the value of an ETag line of a 200 to 399 response.
+    /// Notes a status line's code, and keeps the value of an ETag line of a 200 to 399 response.
     /// </summary>
     /// <param name="completed">One header line, its line feed included.</param>
-    /// <param name="cancellationToken">Cancels the save.</param>
-    /// <returns>A task that completes when the line is read.</returns>
-    private async ValueTask ReadLineAsync(byte[] completed, CancellationToken cancellationToken)
+    private void ReadLine(byte[] completed)
     {
         if (completed.AsSpan().StartsWith(StatusLinePrefix))
         {
@@ -121,15 +112,7 @@ internal sealed class EtagSaveStream(
 
         if (statusCode is >= 200 and < 400 && EtagLineValue(completed) is { } value)
         {
-            try
-            {
-                await saveEtag([.. value, (byte)'\n'], cancellationToken).ConfigureAwait(false);
-            }
-            catch (IOException)
-            {
-                writeFailed?.Invoke(completed.Length);
-                throw;
-            }
+            keepEtag([.. value, (byte)'\n']);
         }
     }
 

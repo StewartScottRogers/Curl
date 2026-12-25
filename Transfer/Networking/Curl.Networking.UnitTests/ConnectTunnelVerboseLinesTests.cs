@@ -197,8 +197,11 @@ public sealed class ConnectTunnelVerboseLinesTests
 
     [TestMethod]
     [DataRow("NTLM TlRM", false, "* Proxy auth using NTLM with user 'u'", DisplayName = "an NTLM value")]
-    [DataRow("Negotiate YII", false, null, DisplayName = "a Negotiate value")]
+    [DataRow("Negotiate YII", false, "* Proxy auth using Negotiate with user 'u'", DisplayName = "a Negotiate value, as curl 8.24.0 names it")]
     [DataRow(null, true, null, DisplayName = "--proxy-digest answering a challenge with nothing")]
+    [DataRow("Basic dTpw", false, "* Proxy auth using Basic with user 'u'", DisplayName = "a Basic value")]
+    [DataRow("Digest username=u", false, "* Proxy auth using Digest with user 'u'", DisplayName = "a Digest value")]
+    [DataRow("Bearer abc", false, null, DisplayName = "a value of another scheme")]
     public void ReportBeforeConnect_NamesTheSchemeCurlNames(string? authorization, bool answersChallenge, string? expected)
     {
         var events = new RecordingTransferEvents();

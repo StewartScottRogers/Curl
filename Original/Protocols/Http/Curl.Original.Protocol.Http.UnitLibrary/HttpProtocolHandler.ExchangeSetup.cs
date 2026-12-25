@@ -8,12 +8,12 @@ public sealed partial class HttpProtocolHandler
 {
     /// <summary>
     /// Gives the connection an exchange reads its response from: one that waits for <c>100 Continue</c>
-    /// when the request expects it; over HTTP/1.x with a stream body, one that can read the status line
-    /// while a read of the body stays pending (<see cref="HttpEarlyResponseConnection" />, BL-2729); and
+    /// when the request expects it; over HTTP/1.x with a body, one that can read the status line
+    /// while a read or a write of the body stays pending (<see cref="HttpEarlyResponseConnection" />, BL-2729, BL-7361); and
     /// else <paramref name="timedConnection" /> itself.
     /// </summary>
     private IConnection ResponseConnectionOf(HttpRequestPlan plan, IHttpStreamConnection? requestStream, IConnection timedConnection) =>
-        (plan.Framing.AwaitsContinue, plan.Framing.Body is StreamBody && requestStream is null) switch
+        (plan.Framing.AwaitsContinue, plan.Framing.Body is not null && requestStream is null) switch
         {
             (true, _) => new HttpContinueWaitConnection(timedConnection) { ContinueWait = plan.Options.ContinueWait, WaitBegins = ContinueWaitBegins, WaitEnds = ContinueWaitEnds, IsMultiplexedStream = requestStream is not null, Http2Stream = requestStream as Http2StreamConnection, Http3Stream = requestStream as Http3StreamConnection },
             (false, true) => new HttpEarlyResponseConnection(timedConnection),
@@ -113,7 +113,8 @@ public sealed partial class HttpProtocolHandler
         IHttpStreamConnection? requestStream,
         HttpResponseBodyReader body,
         HttpRequestBodyWriter upload,
-        HttpNegotiateConnectionState? negotiateState)
+        HttpNegotiateConnectionState? negotiateState,
+        HttpNegotiateConnectionState? proxyNegotiateState)
     {
         ITransferContext context = plan.Context;
         HttpRequestOptions options = plan.Options;
@@ -123,6 +124,7 @@ public sealed partial class HttpProtocolHandler
         return new HttpResponseHeadReader(responseConnection)
         {
             Events = context.Events,
+            LeavesFinalHeadHeld = context.HeaderOutput is not null,
             HeadersStoredBefore = body.HeadersStoredBefore,
             LineReporting = line => (requestStream as Http3StreamConnection)?.EchoResponseLineBefore(line),
             LineReported = line => EchoResponseLineAfter(requestStream, connection, line),
@@ -132,11 +134,12 @@ public sealed partial class HttpProtocolHandler
                 ReportAuthProblemLines(plan, statusLine, header, originProblems, proxyProblems);
                 ReportNtlmAuthRestart(plan, statusLine, header);
                 ReadNegotiateHeader(plan, negotiateState, statusLine, header);
-                cookiesStored = StoreCookie(context, options, header, cookiesStored);
-                StoreAltSvc(context, options.AltSvcStore, statusLine.Version, header);
-                StoreHsts(context, options.HstsStore, header);
+                ReadProxyNegotiateHeader(plan, proxyNegotiateState, statusLine, header);
+                cookiesStored = StoreFromHeader(context, options, statusLine, header, cookiesStored);
             },
-            FindRefusal = head => body.FindHeadRefusal(head, context.NoBody, DecodesContent(options)),
+            FindRefusal = head => HttpHeadRefusal.Earlier(
+                body.FindHeadRefusal(head, context.NoBody, DecodesContent(options)),
+                HttpDownloadConditions.FindSizeMismatch(context, plan.Framing.HasOwnBody, head)),
             IsHttp2OrHttp3 = requestStream is not null,
             AcceptsHttp09 = options.AllowHttp09Reply,
             Http200Aliases = options.Http200Aliases,
@@ -146,7 +149,8 @@ public sealed partial class HttpProtocolHandler
             IsSwitchedToHttp2 = () => IsSwitchedToHttp2(connection),
             HttpVersionSeenBefore = () => Http1VersionSeen.Of(connection) is not null,
             AsksH2cUpgrade = connection is HttpH2cUpgradeConnection,
-            DefersFrom = (statusLine, header) => plan.Framing.Body is not StreamBody && IsAuthChallenge(plan, statusLine, header),
+            DefersFrom = (statusLine, header) => plan.Framing.Body is not StreamBody
+                && (IsAuthChallenge(plan, statusLine, header) || IsProxyNegotiateRefusal(proxyNegotiateState, statusLine, header)),
         };
     }
 
@@ -162,14 +166,17 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Gives how <c>-f</c> or <c>--fail-with-body</c> applies to a response: as asked, unless
-    /// the handler answers it with <paramref name="retry" />, which no failing mode stops, or
-    /// it is a 416 to a resumed GET, which curl 8.21.0 takes as a file already downloaded
+    /// the handler answers it with <paramref name="retry" />, which no failing mode stops, or,
+    /// for <c>-f</c> alone, it is a 416 to a resumed GET, which curl takes as a file already downloaded
     /// (<see cref="HttpDownloadConditions.IsResumeAlreadyComplete" />).
     /// </summary>
-    private static HttpFailMode FailModeOf(HttpRequestPlan plan, HttpRequestPlan? retry, HttpResponseHead head) =>
-        retry is null && !HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, plan.Framing.Body is not null, head)
-            ? plan.Options.Fail
-            : HttpFailMode.None;
+    private static HttpFailMode FailModeOf(HttpRequestPlan plan, HttpRequestPlan? retry, HttpResponseHead head)
+    {
+        HttpFailMode asked = plan.Options.Fail;
+        bool passes = retry is not null
+            || (asked == HttpFailMode.Fail && HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, plan.Framing.HasOwnBody, head));
+        return passes ? HttpFailMode.None : asked;
+    }
 
     /// <summary>
     /// Tells whether the response's body is read and discarded rather than delivered: when the

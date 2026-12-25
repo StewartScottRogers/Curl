@@ -21,6 +21,12 @@ namespace Curl.Original.Protocol.Ftp;
 /// </param>
 internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDataConnectFailure failure, string? urlHost, FtpStateTrace trace) : ITransferEvents
 {
+    /// <summary>Gets whether the connection's <c>Established</c> line is left to the session, as under <c>PROT P</c>.</summary>
+    public bool HoldsInfoLine { get; init; }
+
+    /// <summary>Gets the opened connection whose line is held, or <see langword="null" />.</summary>
+    public ConnectionOpenedEvent? Held { get; private set; }
+
     /// <inheritdoc />
     public void ReportInfo(string text) => transferEvents.ReportInfo(failure.Rewrite(text));
 
@@ -28,7 +34,9 @@ internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDa
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
         trace.DataConnectionPending();
-        transferEvents.ReportConnectionOpened(opened with { HostName = urlHost ?? opened.HostName, IsSecondConnection = true });
+        ConnectionOpenedEvent second = opened with { HostName = urlHost ?? opened.HostName, IsSecondConnection = true, IsInfoLineHeld = HoldsInfoLine };
+        Held = HoldsInfoLine ? second : null;
+        transferEvents.ReportConnectionOpened(second);
     }
 
     /// <inheritdoc />

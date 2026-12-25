@@ -8,7 +8,8 @@ namespace Curl.Core;
 /// URL, and its failures, each measured against curl 8.21.0 (mingw, Schannel) on 2026-09-27
 /// as the <c>%{url_effective}</c>, stderr and exit code of
 /// <c>curl -sS -m 1 -w '%{url_effective}\n' [--ipfs-gateway &lt;gateway&gt;] &lt;url&gt;</c>
-/// with the gateway on an unreachable loopback port.
+/// with the gateway on an unreachable loopback port; how a path's <c>%XX</c> escapes and literal
+/// bytes are carried was measured against curl 8.24.0 on 2026-12-23 (BL-7115).
 /// </summary>
 [TestClass]
 public sealed class IpfsGatewayRewriterTests
@@ -29,11 +30,12 @@ public sealed class IpfsGatewayRewriterTests
     [DataRow("http://127.0.0.1:1", "ipfs://u:p@cid:99/x", "http://u:p@127.0.0.1:1/ipfs/cid/x")]
     [DataRow("http://127.0.0.1:1", "ipfs://u:@cid/x", "http://u:@127.0.0.1:1/ipfs/cid/x")]
     [DataRow("http://127.0.0.1:1", "ipfs://@cid/x", "http://@127.0.0.1:1/ipfs/cid/x")]
-    [DataRow("ftp.127.0.0.1", "ipfs://bafyabc/x", "ftp://ftp.127.0.0.1:21/ipfs/bafyabc/x")]
-    [DataRow("https://127.0.0.1", "ipfs://cid", "https://127.0.0.1:443/ipfs/cid")]
+    [DataRow("ftp.127.0.0.1", "ipfs://bafyabc/x", "ftp://ftp.127.0.0.1/ipfs/bafyabc/x")]
+    [DataRow("https://127.0.0.1", "ipfs://cid", "https://127.0.0.1/ipfs/cid")]
     [DataRow("ftp://127.0.0.1:1", "ipfs://cid", "ftp://127.0.0.1:1/ipfs/cid")]
-    [DataRow("http://127.0.0.1", "ipfs://cid:99", "http://127.0.0.1:80/ipfs/cid")]
-    [DataRow("HTTP://Host.Example", "ipfs://cid", "http://Host.Example:80/ipfs/cid")]
+    [DataRow("http://127.0.0.1", "ipfs://cid:99", "http://127.0.0.1/ipfs/cid")]
+    [DataRow("HTTP://Host.Example", "ipfs://cid", "http://Host.Example/ipfs/cid")]
+    [DataRow("http://127.0.0.1:80", "ipfs://cid", "http://127.0.0.1:80/ipfs/cid")]
     [DataRow("http://127.0.0.1:1/a%20b", "ipfs://cid/c%2Fd", "http://127.0.0.1:1/a%20b/ipfs/cid/c%2Fd")]
     [DataRow("http://127.0.0.1:1/private/gateway", "ipfs://cid/%2F..%2F..%2Fadmin/config", "http://127.0.0.1:1/private/gateway/ipfs/cid/%2F..%2F..%2Fadmin/config")]
     [DataRow("http://127.0.0.1:1/private/gateway", "ipns://name/%2f..%2f..%2Fadmin/config", "http://127.0.0.1:1/private/gateway/ipns/name/%2F..%2F..%2Fadmin/config")]
@@ -43,14 +45,20 @@ public sealed class IpfsGatewayRewriterTests
     [DataRow("http://127.0.0.1:1/g?", "ipfs://cid/x#y", "http://127.0.0.1:1/g/ipfs/cid/x#y")]
     [DataRow("http://127.0.0.1:1/a/../b", "ipfs://cid/x#y", "http://127.0.0.1:1/b/ipfs/cid/x#y")]
     [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/a%3Fb", "http://127.0.0.1:1/g%3Fx/ipfs/cid/a%3Fb")]
-    [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/a%7Eb%41", "http://127.0.0.1:1/g%3Fx/ipfs/cid/a~bA")]
+    [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/a%7Eb%41", "http://127.0.0.1:1/g%3Fx/ipfs/cid/a%7Eb%41")]
     [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://c%41d/x", "http://127.0.0.1:1/g%3Fx/ipfs/cAd/x")]
     [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/%C3%A9", "http://127.0.0.1:1/g%3Fx/ipfs/cid/%C3%A9")]
-    [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/a+b%2B!$&()*,;=:@[]", "http://127.0.0.1:1/g%3Fx/ipfs/cid/a+b+!$&()*,;=:@[]")]
+    [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/a+b%2B!$&()*,;=:@[]", "http://127.0.0.1:1/g%3Fx/ipfs/cid/a+b%2B!$&()*,;=:@[]")]
     [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/a/../b", "http://127.0.0.1:1/g%3Fx/ipfs/cid/b")]
     [DataRow("http://127.0.0.1:1/g%3Fx", "ipfs://cid/a%5Cb", "http://127.0.0.1:1/g%3Fx/ipfs/cid/a%5Cb")]
     [DataRow("http://127.0.0.1:1/", "ipfs://cid/a%7Fb", "http://127.0.0.1:1/ipfs/cid/a%7Fb")]
-    [DataRow("http://127.0.0.1:1", "ipfs://cid/a%zzb%4", "http://127.0.0.1:1/ipfs/cid/a%25zzb%254")]
+    [DataRow("http://127.0.0.1:1", "ipfs://cid/a%zzb%4", "http://127.0.0.1:1/ipfs/cid/a%zzb%4")]
+    [DataRow("http://127.0.0.1:1", "ipfs://cid/a%26b%20c%2fd%41%7e%2e%3f%23%25", "http://127.0.0.1:1/ipfs/cid/a%26b%20c%2Fd%41%7E%2E%3F%23%25")]
+    [DataRow("http://127.0.0.1:1", "ipfs://cid/%c3%a9%0a%00%01%7f%ff", "http://127.0.0.1:1/ipfs/cid/%C3%A9%0A%00%01%7F%FF")]
+    [DataRow("http://127.0.0.1:1", "ipfs://cid/a\"b<c>d^e`f|g{h}i'j", "http://127.0.0.1:1/ipfs/cid/a\"b<c>d^e`f|g{h}i'j")]
+    [DataRow("http://127.0.0.1:1", "ipfs://cid/%z1%1z%%41", "http://127.0.0.1:1/ipfs/cid/%z1%1z%%41")]
+    [DataRow("http://127.0.0.1:1", "ipfs://c\u00E9/x", "http://127.0.0.1:1/ipfs/c%C3%A9/x")]
+    [DataRow("http://127.0.0.1:1/g%2f%7e", "ipfs://cid/y%26?q=%7e", "http://127.0.0.1:1/g%2F%7E/ipfs/cid/y%26?q=%7e")]
     [DataRow("http://127.0.0.1:1", "ipfs://cid/x?", "http://127.0.0.1:1/ipfs/cid/x")]
     [DataRow("http://127.0.0.1:1", "ipfs://cid/x#", "http://127.0.0.1:1/ipfs/cid/x")]
     [DataRow("http://127.0.0.1:1", "ipfs://cid?q", "http://127.0.0.1:1/ipfs/cid?q")]
@@ -76,11 +84,10 @@ public sealed class IpfsGatewayRewriterTests
     }
 
     [TestMethod]
-    public void TryRewrite_EveryPrintableByte_EncodesTheMeasuredSet()
+    public void TryRewrite_EveryEscapedPrintableByte_StaysEncoded()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string path = string.Concat(Enumerable.Range(0x20, 0x7F - 0x20).Select(value => $"%{value:X2}"));
-        const string Expected = "http://127.0.0.1:1/ipfs/cid/%20!%22%23$%25&'()*+,-.%2F0123456789:;%3C=%3E%3F@ABCDEFGHIJKLMNOPQRSTUVWXYZ[%5C]%5E_%60abcdefghijklmnopqrstuvwxyz{%7C}~";
         diagnostics.Arrange("path", path);
 
         bool rewritten = CreateRewriter().TryRewrite(CurlUrl.Parse("ipfs://cid/" + path), "http://127.0.0.1:1/", out string? gatewayUrl, out _);
@@ -88,10 +95,8 @@ public sealed class IpfsGatewayRewriterTests
         diagnostics.Act("rewritten", rewritten);
         diagnostics.Act("gateway url", gatewayUrl);
         Assert.IsTrue(rewritten);
-        diagnostics.Assert("gateway url", Expected, gatewayUrl);
-        Assert.AreEqual(
-            Expected,
-            gatewayUrl);
+        diagnostics.Assert("gateway url", "http://127.0.0.1:1/ipfs/cid/" + path, gatewayUrl);
+        Assert.AreEqual("http://127.0.0.1:1/ipfs/cid/" + path, gatewayUrl);
     }
 
     [TestMethod]
@@ -214,15 +219,18 @@ public sealed class IpfsGatewayRewriterTests
     }
 
     [TestMethod]
-    [DataRow("ipfs://cid/a%01b")]
-    [DataRow("ipfs://cid/a%09b")]
-    [DataRow("ipfs://cid/a%0Ab")]
-    [DataRow("ipfs://cid/a%0Db")]
-    [DataRow("ipfs://cid/a%1Fb")]
-    [DataRow("ipfs://cid/%00x")]
-    public void TryRewrite_PathDecodingToAControlByte_IsMalformedTargetUrl(string url)
+    [DataRow("a%01b")]
+    [DataRow("a%09b")]
+    [DataRow("a%0Ab")]
+    [DataRow("a%0Db")]
+    [DataRow("a%1Fb")]
+    [DataRow("%00x")]
+    public void TryRewrite_EscapedControlByte_StaysEncoded(string path)
     {
-        AssertMalformed(TestDiagnostics.For(TestContext), CreateRewriter(), url, "http://127.0.0.1:1/");
+        bool rewritten = CreateRewriter().TryRewrite(CurlUrl.Parse("ipfs://cid/" + path), "http://127.0.0.1:1/", out string? gatewayUrl, out _);
+
+        Assert.IsTrue(rewritten);
+        Assert.AreEqual("http://127.0.0.1:1/ipfs/cid/" + path, gatewayUrl);
     }
 
     [TestMethod]

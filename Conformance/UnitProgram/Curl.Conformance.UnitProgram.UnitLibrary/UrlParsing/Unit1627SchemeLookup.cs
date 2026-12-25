@@ -5,7 +5,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Conformance.UnitProgram.UrlParsing;
 
 /// <summary>
-/// The port of curl 8.22.0's <c>tests/unit/unit1627.c</c>: <c>Curl_get_scheme</c>, curl's one table of the
+/// The port of curl 8.24.0's <c>tests/unit/unit1627.c</c>: <c>Curl_get_scheme</c>, curl's one table of the
 /// schemes it knows, transfer and proxy schemes alike. Curl keeps that table in two places, so the lookup asks
 /// <see cref="CommandLineProtocolSet.SchemeLibcurlNames"/> (the transfer schemes) and then
 /// <see cref="CommandLineProxy.TryGetKind"/> (the proxy schemes, <c>socks</c> to <c>socks5h</c>). Every
@@ -99,6 +99,8 @@ public sealed class Unit1627SchemeLookup(Func<string, string?> getScheme) : IUni
         "httpss", "imapp", "imapss", "ldapp", "ldapss", "mqttt", "mqttss",
         "pop33", "pop3ss", "rtspp", "scpp", "sftpp", "smbb", "smbss", "smtpp",
         "smtpss", "telnett", "tftpp", "wsw", "wsss",
+
+        "pop\u0013", "pop\u0013s",
 
         "DIC", "FIL", "FT", "TPS", "GOPHE", "OPHER", "HTT", "TTPS",
         "IMA", "APS", "LDA", "APS", "MQT", "TTS", "POP", "P3S",

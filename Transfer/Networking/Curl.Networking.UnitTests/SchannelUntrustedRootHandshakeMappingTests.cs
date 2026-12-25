@@ -27,6 +27,8 @@ public sealed class SchannelUntrustedRootHandshakeMappingTests
         Assert.AreEqual(
             "schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.",
             message);
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, TlsFailureMessages.SchannelSslConnectExitCode(exception, TlsVersion.Tls13));
+        Assert.AreEqual(60, (int)CurlExitCode.PeerFailedVerification);
     }
 
     [TestMethod]

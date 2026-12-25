@@ -284,6 +284,37 @@ public sealed class FitnessStd343Tests
         Assert.AreEqual(1, events.Info.Count(line => line == ShutdownLine), "The shutdown line was not written once.");
     }
 
+    // The QUIC receive loop cancels a read of a tunnel whenever one of its timers is due (BL-7336).
+    [TestMethod]
+    public async Task ReadAsync_HandBuiltCancelledWhileTakingInTheNextRecord_ReturnsTheDataAlreadyRead()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        var serverTask = Task.Run(async () =>
+        {
+            var sslStream = new SslStream(server, leaveInnerStreamOpen: true);
+            await sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = s_serverCertificate, EnabledSslProtocols = SslProtocols.Tls12 });
+            await sslStream.WriteAsync(Encoding.ASCII.GetBytes("hello"));
+        });
+        var provider = new HandBuiltTlsProvider(
+            new TlsClientOptions(Insecure: true, MaximumVersion: TlsVersion.Tls12), true, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance)
+        {
+            HasUnreadTransportBytes = _ => true,
+        };
+        var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        await serverTask;
+
+        var buffer = new byte[16];
+        using var cancelling = new CancellationTokenSource();
+        Task<int> read = result.Connection!.ReadAsync(buffer, cancelling.Token).AsTask();
+        await cancelling.CancelAsync();
+        int count = await read;
+        await result.Connection.DisposeAsync();
+
+        Diagnostics.Act("bytes read", count);
+        Assert.AreEqual("hello", Encoding.ASCII.GetString(buffer, 0, count));
+    }
+
     [TestMethod]
     public async Task ReadAsync_HandBuiltTls12OpenSslBuild_ReportsTheOpenSslCloseNotifyAndNoSchannelLines()
     {

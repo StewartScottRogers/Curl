@@ -75,7 +75,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Applies the after-transfer file options in curl 8.21.0's order: <c>--xattr</c>'s attributes
     /// (<see cref="WriteRequestedExtendedAttributesAsync" />), then, under <c>-R</c>, the source's
-    /// time on a successful transfer whose result carries one.
+    /// time on a successful transfer whose result carries one and which opened or created the file;
+    /// a 304 or an unmet time condition leaves an existing file's time alone, as curl 8.24.0 does (BL-6783).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="output">The output file's stream, closed.</param>
@@ -89,7 +90,7 @@ internal sealed partial class CurlCommandRunner
         TransferResult completed)
     {
         await WriteRequestedExtendedAttributesAsync(options, output, url, completed).ConfigureAwait(false);
-        if (options.RemoteTime && completed.IsSuccess && completed.SourceLastWriteUnixSeconds is { } sourceLastWriteUnixSeconds)
+        if (options.RemoteTime && completed.IsSuccess && output.IsOpen && completed.SourceLastWriteUnixSeconds is { } sourceLastWriteUnixSeconds)
         {
             await StampOutputFileTimeAsync(options, output.Path, sourceLastWriteUnixSeconds).ConfigureAwait(false);
         }
@@ -105,7 +106,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="resumeFrom">The resolved <c>-C</c> offset, or <see langword="null" />.</param>
     /// <returns>The stream, not yet opened.</returns>
     private DeferredOutputFileStream CreateOutputFileStream(CommandLineOptions options, string path, long? resumeFrom) =>
-        new(fileSystem, path, resumeFrom is > 0 ? FileWriteMode.Append : FileWriteMode.Truncate, options.Clobber, OutputPaths.OpenUnderRawBytes, maxNoClobberNumber, OperatingSystem.IsWindows());
+        new(fileSystem, path, resumeFrom is > 0 ? FileWriteMode.Append : FileWriteMode.Truncate, options.Clobber, OutputPaths.OpenUnderRawBytes, maxNoClobberNumber, OperatingSystem.IsWindows(), numbersPastDirectories: !runsOnWindows);
 
     /// <summary>
     /// Gives the wrapper that puts a <see cref="RemoteHeaderNameStream" /> in front of the
@@ -121,30 +122,22 @@ internal sealed partial class CurlCommandRunner
         OutputFileTarget target,
         DeferredOutputFileStream output) =>
         target.TakesContentDispositionName
-            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, Running, name))
+            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, name))
             : null;
 
     /// <summary>
-    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. A non-empty value with nothing but
-    /// white space leaves curl no name to extract, so it is remembered in
-    /// <see cref="RunningTransferState.RemoteHeaderNameWasBlank" /> for <see cref="TransferIntoOutputFileAsync" /> to end the run,
-    /// and the transfer stops with an <see cref="IOException" /> before any file is opened (BL-5016).
+    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. On Windows a value that
+    /// the name sanitizing leaves empty (white space only, as <c>filename=" "</c>, whose trailing blanks it
+    /// trims) names no file, as curl 8.24.0 does, so the file keeps the name the URL gave it; elsewhere the
+    /// blank value is the name (a file named <c>" "</c>), as curl 8.24.0 on Linux writes it (BL-6893).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
-    /// <param name="transfer">The transfer whose header named the file.</param>
     /// <param name="name">The header's file name.</param>
-    /// <returns>The path to open.</returns>
-    /// <exception cref="IOException">The name is blank.</exception>
-    private string RemoteHeaderNamePath(CommandLineOptions options, RunningTransferState transfer, string name)
-    {
-        if (name.Length > 0 && string.IsNullOrWhiteSpace(name))
-        {
-            transfer.RemoteHeaderNameWasBlank = true;
-            throw new IOException("The Content-Disposition file name is blank.");
-        }
-
-        return RemoteNamePath(options, name);
-    }
+    /// <returns>The path to open, or <see langword="null" /> when the name names no file.</returns>
+    private string? RemoteHeaderNamePath(CommandLineOptions options, string name) =>
+        runsOnWindows && WindowsOutputFileNameSanitizer.SanitizeRemoteName(name).Length == 0
+            ? null
+            : RemoteNamePath(options, name);
 
     /// <summary>
     /// Performs one transfer into <paramref name="output" /> and closes the file.
@@ -192,21 +185,15 @@ internal sealed partial class CurlCommandRunner
                     new TransferAttemptPieces(
                         url,
                         transferOptions,
-                        () => new EngineToolTransferOutputs(RateLimited(options, FlushedEachWriteUnderNoBuffer(options, output)), headerOutput, watchHeaderOutput),
+                        () => new EngineToolTransferOutputs(RateLimited(options, url, FlushedEachWriteUnderNoBuffer(options, output)), headerOutput, watchHeaderOutput),
                         attemptResumeFrom =>
                         {
                             rewinder.Rewind();
-                            return AttemptInputsOf(options, range, attemptResumeFrom, formBody, upload, proxy);
+                            return AttemptInputsOf(options, url, range, attemptResumeFrom, formBody, upload, proxy);
                         }),
                     resumeFrom,
                     output)
                 .ConfigureAwait(false);
-            if (Running.RemoteHeaderNameWasBlank)
-            {
-                Running.RemoteHeaderNameWasBlank = false;
-                return await RefuseRemoteNameExtractionAsync(options, RemoteNameUrlMalformedFailure).ConfigureAwait(false);
-            }
-
             return await CompleteOutputFileAsync(options, output, fileResult).ConfigureAwait(false);
         }
     }
@@ -221,7 +208,7 @@ internal sealed partial class CurlCommandRunner
     private async Task<TransferResult> CompleteOutputFileAsync(CommandLineOptions options, DeferredOutputFileStream output, TransferResult fileResult)
     {
         TransferResult completed = await output.CompleteAsync(fileResult).ConfigureAwait(false);
-        Running.SucceededBeforeOutputFileCreationFailed = fileResult.IsSuccess && !completed.IsSuccess;
+        Running.SucceededBeforeOutputFileCreationFailed = output.EmptyFileCreationFailed || (fileResult.IsSuccess && !completed.IsSuccess);
 
         if (!options.Silent && output.OpenFailureWarning is { } warning)
         {

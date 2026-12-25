@@ -2,6 +2,7 @@
 // Copyright (C) Daniel Stenberg, <daniel@haxx.se>, et al., under the curl licence
 // (SPDX-License-Identifier: curl), with the OpenSSL 3 printers it calls.
 
+using System.Buffers.Binary;
 using System.Formats.Asn1;
 using System.Globalization;
 using System.Numerics;
@@ -373,7 +374,7 @@ internal static class OpenSslPeerCertificateText
         return address.Length switch
         {
             4 => string.Join('.', address),
-            16 => string.Join(':', Enumerable.Range(0, 8).Select(group => ((address[group * 2] << 8) | address[(group * 2) + 1]).ToString("X", CultureInfo.InvariantCulture))),
+            16 => string.Join(':', Enumerable.Range(0, 8).Select(group => BinaryPrimitives.ReadUInt16BigEndian(address.AsSpan(group * 2)).ToString("X", CultureInfo.InvariantCulture))),
             _ => "<invalid>",
         };
     }
@@ -605,7 +606,7 @@ internal static class OpenSslPeerCertificateText
     private static string FormatSignedCertificateTimestamps(byte[] value)
     {
         var list = new AsnReader(value, AsnEncodingRules.BER).ReadOctetString();
-        if (list.Length < 2 || ((list[0] << 8) | list[1]) != list.Length - 2)
+        if (list.Length < 2 || BinaryPrimitives.ReadUInt16BigEndian(list) != list.Length - 2)
         {
             throw new AsnContentException();
         }
@@ -619,7 +620,7 @@ internal static class OpenSslPeerCertificateText
                 throw new AsnContentException();
             }
 
-            var length = (list[position] << 8) | list[position + 1];
+            var length = (int)BinaryPrimitives.ReadUInt16BigEndian(list.AsSpan(position));
             position += 2;
             if (position + length > list.Length)
             {
@@ -663,8 +664,8 @@ internal static class OpenSslPeerCertificateText
             throw new AsnContentException();
         }
 
-        var signatureStart = 43 + ((timestamp[41] << 8) | timestamp[42]);
-        if (signatureStart + 4 > timestamp.Length || signatureStart + 4 + ((timestamp[signatureStart + 2] << 8) | timestamp[signatureStart + 3]) != timestamp.Length)
+        var signatureStart = 43 + BinaryPrimitives.ReadUInt16BigEndian(timestamp[41..]);
+        if (signatureStart + 4 > timestamp.Length || signatureStart + 4 + BinaryPrimitives.ReadUInt16BigEndian(timestamp[(signatureStart + 2)..]) != timestamp.Length)
         {
             throw new AsnContentException();
         }
@@ -674,7 +675,7 @@ internal static class OpenSslPeerCertificateText
 
     private static DateTime ReadTimestampTime(ReadOnlySpan<byte> milliseconds)
     {
-        var sinceEpoch = (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(milliseconds);
+        var sinceEpoch = (long)BinaryPrimitives.ReadUInt64BigEndian(milliseconds);
         return sinceEpoch is < 0 or > 253402300799999 ? throw new AsnContentException() : DateTime.UnixEpoch.AddMilliseconds(sinceEpoch);
     }
 

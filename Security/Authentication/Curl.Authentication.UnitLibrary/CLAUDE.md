@@ -4,8 +4,8 @@ Phase 2.
 
 Basic, Digest, NTLM, Negotiate/SPNEGO/Kerberos, Bearer, AWS SigV4, and the SASL
 mechanisms the mail handlers use (`SaslAuthenticator`: PLAIN, LOGIN, EXTERNAL, XOAUTH2,
-OAUTHBEARER, CRAM-MD5 and DIGEST-MD5, the last as SSPI on Windows, and GSSAPI and NTLM
-through security contexts; ADR-0121, ADR-0123, ADR-0139, ADR-0184), and the netrc reader (`NetrcFile`: which login and
+OAUTHBEARER, CRAM-MD5 and DIGEST-MD5, the last as SSPI on Windows, and GSSAPI
+through a security context, NTLM gone as curl 8.24.0 dropped it, BL-6743; ADR-0121, ADR-0123, ADR-0139, ADR-0184), and the netrc reader (`NetrcFile`: which login and
 password curl 8.21.0 picks from `--netrc-file` text, BL-503).
 
 Negotiate (BL-527, ADR-0142, ADR-0176): `RankedHttpAuthenticator.CreateAuthorizationAsync`
@@ -49,20 +49,20 @@ Message protection (BL-851, ADR-0183): an established context wraps and unwraps
 the hand-built Kerberos route; curl's own NTLM throws `NotSupportedException`, and an unfinished
 context `InvalidOperationException`. SSPI's NTLM needs `SecurityContextRequest.MessageProtection`
 to negotiate the keys. SASL exchanges are awaited (`GetInitialResponseAsync`, `RespondAsync`).
-SASL GSSAPI and NTLM (BL-538, ADR-0184): `SaslAuthenticator`, given an `ISecurityContextFactory`,
-answers both on one `SecurityContextSaslExchange` per exchange, for the SASL service on the
-URL's host: NTLM's Type 1 then Type 3; GSSAPI's raw Kerberos tokens until established, then the
+SASL GSSAPI (BL-538, ADR-0184, ADR-1643): `SaslAuthenticator`, given an `ISecurityContextFactory`,
+answers it on one `SecurityContextSaslExchange` per exchange, for the SASL service on the
+URL's host: raw Kerberos tokens until established, then the
 wrapped RFC 4752 security-layer answer (no layer, size 0, `--sasl-authzid`). An offer curl
 cannot answer gives `null` with `CancelReason` set to curl's `GSSAPI handshake failure (...)`
 line, worded as the SSPI or GSS-API build per `SaslAuthenticator.WordsGssapiFailuresAsSspi`
-(BL-1336). Without a factory
-both stay not offered; the production composition (`EngineComposition`) passes one for IMAP, POP3 and SMTP (BL-852).
+(BL-1336). Off Windows a user with a password gets GSSAPI only when `RequiredMechanism` is GSSAPI (curl 8.24.0). Without a factory
+it stays not offered; the production composition (`EngineComposition`) passes one for IMAP, POP3 and SMTP (BL-852).
 Tests fake the seam with `ScriptedSecurityContext` and run the hand-built route against
 `Curl.Kerberos.UnitTests`' `FakeKdc` and `FakeGssAcceptor`, linked into the test project.
 
 AWS Signature Version 4 (BL-628, ADR-0178): `AwsSigV4Signer` signs an `AwsSigV4Request`
 into an `AwsSigV4SigningResult` (header lines, or curl's exit code and message) exactly as
-curl 8.21.0's `http_aws_sigv4.c`, quirks included; `AwsSigV4Scope` parses `--aws-sigv4`,
+curl 8.21.0's `http_aws_sigv4.c`, quirks included (the S3 path as 8.24.0 signs it, BL-7151); `AwsSigV4Scope` parses `--aws-sigv4`,
 `AwsSigV4Headers` and `AwsSigV4UriEncoding` canonicalize. `EngineComposition` puts `AwsSigV4HttpAuthenticator`
 (in `Curl.Engine.UnitLibrary`) in front of every HTTP transfer's authenticator; it signs a
 request with an `AwsSigV4Signer` only when `--aws-sigv4` is given (`HttpAuthRequest.AwsSigV4`

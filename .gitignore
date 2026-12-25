@@ -372,3 +372,6 @@ FodyWeavers.xsd
 # Claude Code personal files
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Worktrees sessions make inside the clone.
+.claude/worktrees/

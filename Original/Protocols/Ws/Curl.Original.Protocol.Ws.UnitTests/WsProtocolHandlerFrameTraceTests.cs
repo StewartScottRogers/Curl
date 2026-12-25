@@ -42,7 +42,6 @@ public sealed class WsProtocolHandlerFrameTraceTests
                 "* [WS] decoded passing [TEXT payload=2/2]",
                 "* [WS] decoded decoded [CLOSE payload=0/0]",
                 "* [WS] websocket established, callback mode",
-                "{ 0",
                 "* shutting down connection #0",
             ];
         string[] actual = AfterTheHead(events);
@@ -67,7 +66,6 @@ public sealed class WsProtocolHandlerFrameTraceTests
                 "* [WS] passed 2 bytes payload, 0 remain",
                 "* [WS] decoded passing [CLOSE payload=2/2]",
                 "* [WS] websocket established, callback mode",
-                "{ 0",
                 "* shutting down connection #0",
             ];
         string[] actual = AfterTheHead(events);

@@ -29,13 +29,13 @@ public sealed record CurlVersionInfoData
     /// <summary><c>ssl_version_num</c>: not used any more, always 0.</summary>
     public long SslVersionNumber { get; init; }
 
-    /// <summary><c>libz_version</c>: the zlib version, <see langword="null"/> since the engine reports none.</summary>
+    /// <summary><c>libz_version</c>: the zlib version, <see langword="null"/> unless the engine reports one.</summary>
     public string? LibzVersion { get; init; }
 
     /// <summary><c>protocols</c>: the lower-case schemes supported.</summary>
     public required IReadOnlyList<string> Protocols { get; init; }
 
-    /// <summary><c>ares</c> (age 2): the c-ares version, <see langword="null"/> since the engine reports none.</summary>
+    /// <summary><c>ares</c> (age 2): the c-ares version, <see langword="null"/> unless the engine reports one.</summary>
     public string? Ares { get; init; }
 
     /// <summary><c>ares_num</c> (age 2): the c-ares version number, 0.</summary>
@@ -47,13 +47,13 @@ public sealed record CurlVersionInfoData
     /// <summary><c>iconv_ver_num</c> (age 4): the iconv version number, 0.</summary>
     public int IconvVersionNumber { get; init; }
 
-    /// <summary><c>libssh_version</c> (age 4): the SSH library version, <see langword="null"/>.</summary>
+    /// <summary><c>libssh_version</c> (age 4): the SSH library version, <see langword="null"/> unless the engine reports one.</summary>
     public string? LibsshVersion { get; init; }
 
-    /// <summary><c>brotli_ver_num</c> (age 5): the brotli version number, 0.</summary>
+    /// <summary><c>brotli_ver_num</c> (age 5): the brotli version number, 0 unless the engine reports one.</summary>
     public int BrotliVersionNumber { get; init; }
 
-    /// <summary><c>brotli_version</c> (age 5): the brotli version, <see langword="null"/>.</summary>
+    /// <summary><c>brotli_version</c> (age 5): the brotli version, <see langword="null"/> unless the engine reports one.</summary>
     public string? BrotliVersion { get; init; }
 
     /// <summary><c>nghttp2_ver_num</c> (age 6): the nghttp2 version number, 0.</summary>
@@ -71,10 +71,10 @@ public sealed record CurlVersionInfoData
     /// <summary><c>capath</c> (age 7): the built-in default <c>CURLOPT_CAPATH</c>, <see langword="null"/>.</summary>
     public string? CaPath { get; init; }
 
-    /// <summary><c>zstd_ver_num</c> (age 8): the zstd version number, 0.</summary>
+    /// <summary><c>zstd_ver_num</c> (age 8): the zstd version number, 0 unless the engine reports one.</summary>
     public int ZstdVersionNumber { get; init; }
 
-    /// <summary><c>zstd_version</c> (age 8): the zstd version, <see langword="null"/>.</summary>
+    /// <summary><c>zstd_version</c> (age 8): the zstd version, <see langword="null"/> unless the engine reports one.</summary>
     public string? ZstdVersion { get; init; }
 
     /// <summary><c>hyper_version</c> (age 9): the hyper version, <see langword="null"/>.</summary>

@@ -16,19 +16,43 @@ public interface IDataFileReader
     bool TryReadFile(string path, out byte[] contents);
 
     /// <summary>
-    /// Whether <paramref name="path"/> is a directory that curl's build for this platform opens but
-    /// cannot read: on Linux and macOS <c>fopen</c> opens a directory and only the read fails, so curl
-    /// prints no <c>Failed to open</c> line for it (<see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/>);
-    /// on Windows opening it fails (CGR-069).
+    /// Whether curl's build for this platform opens <paramref name="path"/> but cannot read it: on Linux and
+    /// macOS <c>fopen</c> opens a directory, or a file such as <c>/proc/self/mem</c>, and only the read fails,
+    /// so curl prints no <c>Failed to open</c> line for it (<see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/>);
+    /// on Windows opening a directory fails (CGR-069).
     /// </summary>
     /// <param name="path">The path as typed after <c>@</c>, possibly empty.</param>
-    /// <returns><see langword="true"/> when the file opens as a directory; the default is <see langword="false"/>.</returns>
-    bool OpensAsUnreadableDirectory(string path) => false;
+    /// <returns><see langword="true"/> when the file opens and cannot be read; the default is <see langword="false"/>.</returns>
+    bool OpensButCannotBeRead(string path) => false;
+
+    /// <summary>
+    /// Whether the file is longer than <see cref="int.MaxValue"/> bytes, asked from its length alone so
+    /// no byte of it is read. <c>--data-urlencode</c> refuses such a file as curl 8.24.0 does, because
+    /// <c>curl_easy_escape</c> takes an <see langword="int"/> length (BL-6795).
+    /// </summary>
+    /// <param name="path">The path as typed after <c>@</c>.</param>
+    /// <returns><see langword="true"/> when the file exists and is longer than 2147483647 bytes; the default is <see langword="false"/>.</returns>
+    bool IsLongerThanIntMaxValue(string path) => false;
 
     /// <summary>Reads standard input to its end.</summary>
     /// <returns>Every byte read; empty when standard input is empty or absent.</returns>
     /// <exception cref="IOException">Standard input could not be read.</exception>
     byte[] ReadStandardInput();
+
+    /// <summary>
+    /// Reads standard input only as far as <paramref name="maximumBytes"/> bytes, leaving the rest unread
+    /// for the next read, as curl 8.24.0 stops reading standard input at the end of a <c>--variable</c>
+    /// byte range, so a second <c>name@-</c> carries on where the first stopped. The default reads all of
+    /// standard input and keeps the first bytes, for a reader that cannot leave bytes unread.
+    /// </summary>
+    /// <param name="maximumBytes">How many bytes to read at most; never negative.</param>
+    /// <returns>The bytes read; fewer than <paramref name="maximumBytes"/> only at the end of standard input.</returns>
+    /// <exception cref="IOException">Standard input could not be read.</exception>
+    byte[] ReadStandardInputUpTo(long maximumBytes)
+    {
+        byte[] everything = ReadStandardInput();
+        return everything.Length <= maximumBytes ? everything : everything[..(int)maximumBytes];
+    }
 
     /// <summary>
     /// Reads the modification time of the file at <paramref name="path"/>, as curl 8.21.0's tool does

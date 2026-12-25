@@ -27,10 +27,10 @@ data-driven method, in `TestCategory("Conformance")` and part of the fast suite,
 every vendored case through curl in process (`CurlComposition.CreateRunner`, reached through
 `InternalsVisibleTo` on `Curl.Console`), one row per case named by `UpstreamCaseDisplayName` (`test798 [http]: HTTP cookies in a folded header`) and carrying one test category per server it names, so `dotnet test --filter "TestCategory=ftp"` runs only the FTP cases. It is the ratchet
 of ADR-0013 decision 5: a case on `PassingUpstreamCases.txt` must pass, and fails with its
-first difference (or skip reason) if it stops; any other case is `Inconclusive` with its skip
-reason, its first difference, or a note that it passes and can be listed. A listed case whose
+first difference (or skip reason) if it stops; any other case is run but not held: its row passes and writes its skip
+reason, its first difference, or a note that it passes and can be listed, to the test output (no row ends in `Assert.Inconclusive`, AF-1046). A listed case whose
 `<features>` only another platform's Curl meets (test2087 and test3023 need `Schannel`, so they
-run on Windows only) is `Inconclusive` where it cannot run, not a failure; any other skip of a
+run on Windows only) passes with that note where it cannot run, not a failure; any other skip of a
 listed case fails it (ADR-0488). A listed case that
 fails is run once more before it is judged, and so is a failing case of our own (below), since a
 stall of a busy CI runner can hold any case past a time limit - the harness's (curl past 20

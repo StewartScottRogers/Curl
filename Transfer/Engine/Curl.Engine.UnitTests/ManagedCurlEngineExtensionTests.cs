@@ -209,7 +209,7 @@ public sealed class ManagedCurlEngineExtensionTests
         Assert.AreEqual(1, connectors);
         Assert.IsNotNull(tlsGivenToConnectionHook);
         Assert.AreEqual(2, datagramConnectors, "once for the QUIC dialer's transports, once for the handlers (BL-6726)");
-        Assert.AreEqual(1, certificateConnectors);
+        Assert.AreEqual(2, certificateConnectors, "once for the hooks' own connects, once for the handlers (ADR-1682)");
         Assert.IsNotNull(services);
         Assert.AreSame(hookResolver, services.DnsResolver);
         Assert.AreSame(hookTlsProvider, services.TlsProvider);

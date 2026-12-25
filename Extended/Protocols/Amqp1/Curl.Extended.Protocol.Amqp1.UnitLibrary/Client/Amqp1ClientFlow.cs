@@ -93,17 +93,34 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
 
     /// <summary>
     /// The bytes an amqp-value or amqp-sequence element writes to the output: binary as is, a string or symbol in
-    /// UTF-8, a boolean or number as invariant text, and nothing for null, a list, a map or a described value.
+    /// UTF-8, a boolean, number or timestamp (its milliseconds) as invariant text, nothing for null, and
+    /// <see langword="null" /> for a value with no such form: a list, map, array, described value or decimal.
     /// </summary>
-    internal static byte[] OutputBytesOf(object? value) => value is byte[] binary ? binary : Encoding.UTF8.GetBytes(TextOf(value));
+    internal static byte[]? OutputBytesOf(object? value) => value is byte[] binary ? binary : TextOf(value) is { } text ? Encoding.UTF8.GetBytes(text) : null;
 
-    private static string TextOf(object? value) => value switch
+    private static string? TextOf(object? value) => value switch
     {
+        null => "",
         string text => text,
         Amqp1Symbol symbol => symbol.Value,
+        _ => ScalarTextOf(value),
+    };
+
+    private static string? ScalarTextOf(object value) => value switch
+    {
         bool flag => flag ? "true" : "false",
+        Amqp1Timestamp timestamp => timestamp.MillisecondsSinceUnixEpoch.ToString(CultureInfo.InvariantCulture),
         IFormattable scalar => scalar.ToString(null, CultureInfo.InvariantCulture),
-        _ => "",
+        _ => null,
+    };
+
+    private static string KindOf(object? value) => value switch
+    {
+        Amqp1Map => "a map",
+        Amqp1Array => "an array",
+        Amqp1Described => "a described value",
+        Amqp1Decimal => "a decimal",
+        _ => "a list",
     };
 
     private static Amqp1Frame Frame(Amqp1CompositeType type, params (string FieldName, object? Value)[] fields) =>
@@ -223,20 +240,30 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
         await WriteBodyThenSettleAsync(first, payloads).ConfigureAwait(false);
     }
 
-    /// <summary>Writes the message body, then settles the delivery accepted; when the write fails it is settled released and the failure is raised, so the message is not consumed (EXT-204).</summary>
+    /// <summary>
+    /// Writes the message body, then settles the delivery accepted; when the write fails, or the body holds a value
+    /// that cannot be written (EXT-261), it is settled released and the failure is raised, so the message is not consumed (EXT-204).
+    /// </summary>
     private async ValueTask WriteBodyThenSettleAsync(Amqp1Composite firstTransfer, List<ReadOnlyMemory<byte>> payloads)
     {
         Amqp1ClientException? writeFailure = null;
         try
         {
-            foreach (var section in Amqp1MessageCodec.Read(payloads))
+            // The whole body is turned into bytes first, so a value that cannot be written leaves no part of the message in the output.
+            foreach (byte[] piece in Amqp1MessageCodec.Read(payloads).SelectMany(BodyPiecesOf).ToList())
             {
-                await WriteSectionAsync(section).ConfigureAwait(false);
+                await WriteOutputAsync(piece).ConfigureAwait(false);
             }
         }
         catch (Amqp1ClientException failure)
         {
             writeFailure = failure;
+        }
+
+        if (writeFailure is null)
+        {
+            // Accepting the delivery takes the message off its node, so --retry must not empty it from the output (ADR-1692).
+            await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
         }
 
         await SettleAsync(firstTransfer, writeFailure is null ? Amqp1CompositeType.Accepted : Amqp1CompositeType.Released).ConfigureAwait(false);
@@ -259,6 +286,7 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
     /// <summary>
     /// The next transfer, which must be on the one handle the flow attached: a transfer on any other handle ends the
     /// session with error amqp:session:unattached-handle (Part 2 sections 2.7.5 and 2.8.16) and fails the transfer.
+    /// A transfer marked aborted fails the transfer too.
     /// </summary>
     private async ValueTask<(Amqp1Composite Performative, ReadOnlyMemory<byte> Payload)> ReceiveTransferAsync()
     {
@@ -270,29 +298,30 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
             throw Amqp1ClientMessages.UnattachedHandle(transfer["handle"]);
         }
 
-        return (transfer, payload);
+        // An aborted delivery is discarded: nothing of it is written or settled (ADR-1749).
+        return true.Equals(transfer["aborted"]) ? throw Amqp1ClientMessages.DeliveryAborted() : (transfer, payload);
     }
 
-    private async ValueTask WriteSectionAsync(Amqp1Section section)
+    /// <summary>The byte runs a body section writes, one for data or amqp-value and one for each amqp-sequence element; none for any other section.</summary>
+    private static IEnumerable<byte[]> BodyPiecesOf(Amqp1Section section)
     {
         if (section.Type == Amqp1SectionType.Data || section.Type == Amqp1SectionType.AmqpValue)
         {
-            await WriteOutputAsync(OutputBytesOf(section.Value)).ConfigureAwait(false);
+            return [WritableBytesOf(section.Value)];
         }
-        else if (section.Type == Amqp1SectionType.AmqpSequence)
-        {
-            foreach (var element in (IReadOnlyList<object?>)section.Value!)
-            {
-                await WriteOutputAsync(OutputBytesOf(element)).ConfigureAwait(false);
-            }
-        }
+
+        return section.Type == Amqp1SectionType.AmqpSequence ? ((IReadOnlyList<object?>)section.Value!).Select(WritableBytesOf) : [];
     }
+
+    private static byte[] WritableBytesOf(object? value) => OutputBytesOf(value) ?? throw Amqp1ClientMessages.BodyNotWritable(KindOf(value));
 
     private async ValueTask WriteOutputAsync(byte[] bytes)
     {
         try
         {
             await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+            // A loss the output would report only at the transfer's end must show now, before the settle (ADR-1688, EXT-217).
+            await OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync(output, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {

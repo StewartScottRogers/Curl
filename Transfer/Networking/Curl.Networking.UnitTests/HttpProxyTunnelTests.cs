@@ -32,9 +32,9 @@ public sealed class HttpProxyTunnelTests
             HttpProxy,
             HttpProxyTunnelOptions.Default, null);
 
-        AssertRequest("CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
+        AssertRequest("CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
         Assert.AreEqual(
-            "CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
+            "CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
 
@@ -49,9 +49,9 @@ public sealed class HttpProxyTunnelTests
             HttpProxy,
             HttpProxyTunnelOptions.Default, "Basic dXNlcjpwQHNz");
 
-        AssertRequest("CONNECT example.com:8443 HTTP/1.1\r\nHost: example.com:8443\r\nProxy-Authorization: Basic dXNlcjpwQHNz\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
+        AssertRequest("CONNECT example.com:8443 HTTP/1.1\r\nHost: example.com:8443\r\nProxy-Authorization: Basic dXNlcjpwQHNz\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
         Assert.AreEqual(
-            "CONNECT example.com:8443 HTTP/1.1\r\nHost: example.com:8443\r\nProxy-Authorization: Basic dXNlcjpwQHNz\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
+            "CONNECT example.com:8443 HTTP/1.1\r\nHost: example.com:8443\r\nProxy-Authorization: Basic dXNlcjpwQHNz\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
 
@@ -116,9 +116,9 @@ public sealed class HttpProxyTunnelTests
             HttpProxy,
             HttpProxyTunnelOptions.Default, null);
 
-        AssertRequest("CONNECT [::1]:81 HTTP/1.1\r\nHost: [::1]:81\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
+        AssertRequest("CONNECT [::1]:81 HTTP/1.1\r\nHost: [::1]:81\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
         Assert.AreEqual(
-            "CONNECT [::1]:81 HTTP/1.1\r\nHost: [::1]:81\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
+            "CONNECT [::1]:81 HTTP/1.1\r\nHost: [::1]:81\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
 
@@ -148,9 +148,9 @@ public sealed class HttpProxyTunnelTests
             HttpProxy with { Kind = ProxyKind.Http10 },
             HttpProxyTunnelOptions.Default, null);
 
-        AssertRequest("CONNECT example.com:80 HTTP/1.0\r\nHost: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
+        AssertRequest("CONNECT example.com:80 HTTP/1.0\r\nHost: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n", request);
         Assert.AreEqual(
-            "CONNECT example.com:80 HTTP/1.0\r\nHost: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
+            "CONNECT example.com:80 HTTP/1.0\r\nHost: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
 
@@ -190,17 +190,17 @@ public sealed class HttpProxyTunnelTests
     // Each expected request is the one curl 8.21.0 sent with
     // curl -s -x http://127.0.0.1:<port> -p <proxy headers> http://example.com/ (BL-347 Notes).
     [TestMethod]
-    [DataRow(new[] { "X-P: 1" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nX-P: 1\r\n")]
+    [DataRow(new[] { "X-P: 1" }, "Host: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\nX-P: 1\r\n")]
     [DataRow(new[] { "User-Agent: x" }, "Host: example.com:80\r\nProxy-Connection: Keep-Alive\r\nUser-Agent: x\r\n")]
-    [DataRow(new[] { "Host: h" }, "User-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nHost: h\r\n")]
-    [DataRow(new[] { "Proxy-Connection: close" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: close\r\n")]
+    [DataRow(new[] { "Host: h" }, "User-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\nHost: h\r\n")]
+    [DataRow(new[] { "Proxy-Connection: close" }, "Host: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: close\r\n")]
     [DataRow(new[] { "User-Agent:", "X-E;", "Proxy-Connection;" }, "Host: example.com:80\r\nX-E: \r\nProxy-Connection: \r\n")]
-    [DataRow(new[] { "X-P:   spaced  ", "X-T:\tt", "X-N:1" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nX-P: spaced  \r\nX-T: t\r\nX-N: 1\r\n")]
-    [DataRow(new[] { "X-F; junk", "Bogus", ": novalue", " : ignored", "X-G:" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n")]
+    [DataRow(new[] { "X-P:   spaced  ", "X-T:\tt", "X-N:1" }, "Host: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\nX-P: spaced  \r\nX-T: t\r\nX-N: 1\r\n")]
+    [DataRow(new[] { "X-F; junk", "Bogus", ": novalue", " : ignored", "X-G:" }, "Host: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n")]
     [DataRow(new[] { "X-D: 1", "x-d: 2", "user-agent: lower" }, "Host: example.com:80\r\nProxy-Connection: Keep-Alive\r\nX-D: 1\r\nx-d: 2\r\nuser-agent: lower\r\n")]
-    [DataRow(new[] { "Host;", "Content-Length: 5", "Connection: close" }, "User-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nHost: \r\nContent-Length: 5\r\nConnection: close\r\n")]
-    [DataRow(new[] { "Host; junk", "User-Agent", "Proxy-Connection;x" }, "User-Agent: curl/8.23.0\r\n")]
-    [DataRow(new[] { "X-S;: v", "X-C:v;w", "X-W: " }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nX-C: v;w\r\n")]
+    [DataRow(new[] { "Host;", "Content-Length: 5", "Connection: close" }, "User-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\nHost: \r\nContent-Length: 5\r\nConnection: close\r\n")]
+    [DataRow(new[] { "Host; junk", "User-Agent", "Proxy-Connection;x" }, "User-Agent: curl/8.24.0\r\n")]
+    [DataRow(new[] { "X-S;: v", "X-C:v;w", "X-W: " }, "Host: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\nX-C: v;w\r\n")]
     public void BuildConnectRequest_WithProxyHeaders_MatchesCurl(string[] proxyHeaders, string expectedHeaders)
     {
         ArrangeRequest("example.com:80", HttpProxy, "proxy headers " + string.Join(" | ", proxyHeaders), null);
@@ -226,9 +226,9 @@ public sealed class HttpProxyTunnelTests
             proxy,
             HttpProxyTunnelOptions.Default with { ProxyHeaders = ["Proxy-Authorization: Z", "X-B: 2"] }, "Basic dTpw");
 
-        AssertRequest("CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: Z\r\nX-B: 2\r\n\r\n", request);
+        AssertRequest("CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: Z\r\nX-B: 2\r\n\r\n", request);
         Assert.AreEqual(
-            "CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: Z\r\nX-B: 2\r\n\r\n",
+            "CONNECT example.com:80 HTTP/1.1\r\nHost: example.com:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: Z\r\nX-B: 2\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
 
@@ -244,8 +244,8 @@ public sealed class HttpProxyTunnelTests
             proxy,
             HttpProxyTunnelOptions.Default with { ProxyHeaders = ["Host:", "Proxy-Authorization:", "Proxy-Connection:"] }, "Basic dTpw");
 
-        AssertRequest("CONNECT example.com:80 HTTP/1.1\r\nUser-Agent: curl/8.23.0\r\n\r\n", request);
-        Assert.AreEqual("CONNECT example.com:80 HTTP/1.1\r\nUser-Agent: curl/8.23.0\r\n\r\n", Encoding.Latin1.GetString(request));
+        AssertRequest("CONNECT example.com:80 HTTP/1.1\r\nUser-Agent: curl/8.24.0\r\n\r\n", request);
+        Assert.AreEqual("CONNECT example.com:80 HTTP/1.1\r\nUser-Agent: curl/8.24.0\r\n\r\n", Encoding.Latin1.GetString(request));
     }
 
     [TestMethod]
@@ -263,7 +263,7 @@ public sealed class HttpProxyTunnelTests
             : HttpProxyTunnel.BuildConnectRequest("example.com", 21, proxy, options, null));
 
         Diagnostics.Act("request", request);
-        StringAssert.Contains(request, "\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n");
+        StringAssert.Contains(request, "\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n");
         Assert.DoesNotContain("X-B", request);
     }
 
@@ -285,7 +285,6 @@ public sealed class HttpProxyTunnelTests
     [DataRow("HTTP/1.1 200\r\n\r\n", 200)]
     [DataRow("HTTP/1.1 299 Odd\r\nX-A: b\r\n\r\n", 299)]
     [DataRow("HTTP/1.1 200 OK\n\n", 200)]
-    [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\n\r\n", 200)]
     public async Task ReadReplyAsync_ReturnsTheStatusCodeOrZeroWhenTheReplyIsNotHttp(string reply, int expected)
     {
         // A first line that is no status line is exit 8 instead (FitnessStd376Tests).
@@ -353,6 +352,42 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
+    [DataRow(SocketError.ConnectionReset)]
+    [DataRow(SocketError.ConnectionAborted)]
+    public async Task ReadReplyAsync_WhenAResentConnectsReadFailsBeforeAnyReplyByte_ReturnsProxyConnectAborted(SocketError socketError)
+    {
+        // STD-494: curl 8.24.0 words a CONNECT resent on the connection the proxy closed after its 407 as Proxy CONNECT aborted, not Recv failure.
+        var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)socketError));
+        var connection = new ScriptedConnection([]) { ReadException = failure };
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: false, resendsOnSameConnection: true, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
+        Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "a first CONNECT")]
+    [DataRow(true, DisplayName = "a CONNECT resent on the connection the proxy closed")]
+    public async Task ReadReplyAsync_WhenTheRefusalsBodyLeftBytesAndTheReadThenResets_WordsItByWhetherTheConnectIsResent(bool resends)
+    {
+        // curl 8.24.0 against a 407 with no body length that the proxy follows with its body and a close (STD-494): the
+        // resent CONNECT reads the body's bytes, then the reset, and curl says Proxy CONNECT aborted on every platform; a
+        // first CONNECT says Recv failure with the platform's own words for the reset (Connection was reset on Windows,
+        // Connection reset by peer elsewhere), which CurlSocketErrorText gives.
+        var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)SocketError.ConnectionReset));
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("closebody")) { ExceptionAfterScript = failure };
+        string? expectedMessage = resends ? "Proxy CONNECT aborted" : CurlSocketErrorText.ReceiveFailure(failure);
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: false, resends, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
+        Assert.AreEqual(expectedMessage, result.FailureMessage);
+    }
+
+    [TestMethod]
     public async Task ReadReplyAsync_WhenTheReadFailsWithoutASocketError_LetsTheExceptionEscape()
     {
         var connection = new ScriptedConnection([]) { ReadException = new IOException("The stream was closed.") };
@@ -410,10 +445,10 @@ public sealed class HttpProxyTunnelTests
     [DataRow("HTTP/1.1 2\00 OK\r\n\r\n", "", DisplayName = "the status line")]
     [DataRow("\0HTTP/1.1 200 OK\r\n\r\n", "", DisplayName = "the reply's first byte, AF-0618")]
     [DataRow("HTTP/1.1 407 No\r\nA: b\r\n\0\r\n", "HTTP/1.1 407 No\r\nA: b\r\n", DisplayName = "a line of a NUL alone")]
-    public async Task ReadReplyAsync_WhenALineHoldsANulByte_FailsWithExit8BeforeThatLine(string reply, string head)
+    public async Task ReadReplyAsync_WhenALineHoldsANulByte_FailsWithExit8KeepingTheLinesBeforeIt(string reply, string head)
     {
         // Upstream test2107: curl 8.21.0 refuses a reply header line holding a NUL byte, exit 8,
-        // with lib/http.c's "NUL byte in header", before the line reaches -v.
+        // with lib/http.c's "NUL byte in header", its head the lines before that one.
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
         ArrangeReply(reply);
 
@@ -427,6 +462,26 @@ public sealed class HttpProxyTunnelTests
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Assert.AreEqual("NUL byte in header", result.FailureMessage);
         Assert.AreEqual(head, Encoding.Latin1.GetString(result.Head.Span));
+        Assert.IsFalse(result.OpensTunnel);
+    }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\0b\r\n\r\n", "NUL byte in header", "X: a\0b\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\r\n\r\n", "Carriage return found in header", "X: a\rb\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\r\n\r\n", "Carriage return found in header", "X: a\r\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\n\r\n", "Carriage return found in header", "X: a\rb\n")]
+    public async Task ReadReplyAsync_WhenAHeaderLineIsRefusedForAByte_KeepsTheStatusAndTheLineForVerbose(string reply, string message, string line)
+    {
+        // STD-564, measured with curl 8.24.0: %{http_connect} is 200 and -v shows the refused line.
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+        ArrangeReply(reply);
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(200, result.StatusCode);
+        Assert.AreEqual(message, result.FailureMessage);
+        Assert.AreEqual(line, Encoding.Latin1.GetString(result.RefusedLine.Span));
         Assert.IsFalse(result.OpensTunnel);
     }
 
@@ -468,7 +523,10 @@ public sealed class HttpProxyTunnelTests
     [DataRow("Connection: close\r\n", 0L, false)]
     [DataRow("Proxy-Connection: Keep-Alive, Close\r\n", 0L, false)]
     [DataRow("Transfer-Encoding: gzip, chunked\r\n", 0L, true)]
-    [DataRow("Transfer-Encoding: gzip\r\n", 0L, true)]
+    [DataRow("Transfer-Encoding: gzip\r\n", 0L, false)]
+    [DataRow("Content-Length: 5\r\nTransfer-Encoding: identity\r\n", 0L, false)]
+    [DataRow("Transfer-Encoding: chunked\r\nContent-Length: 5\r\n", 0L, true)]
+    [DataRow("Transfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n", 0L, false)]
     [DataRow(": close\r\n", 0L, true)]
     public async Task ReadReplyAsync_ReadsTheBodyLengthAndWhetherTheConnectionIsReusable(string fields, long contentLength, bool reusable)
     {
@@ -484,6 +542,22 @@ public sealed class HttpProxyTunnelTests
         Assert.AreEqual(contentLength, result.ContentLength);
         Assert.AreEqual(reusable, result.LeavesConnectionReusable);
         Assert.IsEmpty(result.ProxyAuthenticate);
+    }
+
+    [TestMethod]
+    public async Task ReadReplyAsync_OfA2xxReply_IgnoresTransferEncoding()
+    {
+        // curl 8.24.0 ignores Transfer-Encoding, as Content-Length, in a successful response to CONNECT.
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 Connection established\r\nTransfer-Encoding: identity\r\n\r\n"));
+        ArrangeReply("HTTP/1.1 200 Connection established\r\nTransfer-Encoding: identity\r\n\r\n");
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Diagnostics.Assert("chunked", false, result.IsChunked);
+        Diagnostics.Assert("leaves the connection reusable", true, result.LeavesConnectionReusable);
+        Assert.IsFalse(result.IsChunked);
+        Assert.IsTrue(result.LeavesConnectionReusable);
     }
 
     [TestMethod]
@@ -611,6 +685,19 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
+    public async Task DiscardBodyAsync_WhenCancelledWhileTheBodyKeepsArriving_Throws()
+    {
+        // curl 8.24.0 honours the timeout while a CONNECT body arrives (upstream test5032).
+        var connection = new ScriptedConnection(new byte[10000]);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        Diagnostics.Arrange("body length", 1000000000);
+        Diagnostics.Arrange("token", "already cancelled");
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await HttpProxyTunnel.DiscardBodyAsync(connection, 1000000000, cancellation.Token));
+    }
+
+    [TestMethod]
     public async Task DiscardBodyAsync_WhenReadingFails_ReturnsFalse()
     {
         var connection = new ScriptedConnection([]) { ReadException = new IOException("reset") };
@@ -628,6 +715,8 @@ public sealed class HttpProxyTunnelTests
     [DataRow("Transfer-Encoding: chunked\r\n", true)]
     [DataRow("Transfer-Encoding: gzip, Chunked\r\nContent-Length: 3\r\n", true)]
     [DataRow("Transfer-Encoding: gzip\r\n", false)]
+    [DataRow("Transfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n", false)]
+    [DataRow("Transfer-Encoding: identity\r\nTransfer-Encoding: gzip, chunked\r\n", true)]
     [DataRow("", false)]
     public async Task ReadReplyAsync_ReadsWhetherTheBodyIsChunked(string fields, bool chunked)
     {
@@ -836,18 +925,18 @@ public sealed class HttpProxyTunnelTests
     {
         // curl 8.22.0 --http3-only -x http://127.0.0.1:18942 https://example.com/ (BL-942 Notes).
         var proxy = new ProxyEndpoint(ProxyKind.Http, "127.0.0.1", 18942, null);
-        ArrangeRequest("example.com:443 over CONNECT-UDP", proxy, "user agent curl/8.23.0", null);
+        ArrangeRequest("example.com:443 over CONNECT-UDP", proxy, "user agent curl/8.24.0", null);
 
-        var request = HttpProxyTunnel.BuildConnectUdpRequest("example.com", 443, proxy, HttpProxyTunnelOptions.Default with { UserAgent = "curl/8.23.0" }, null);
+        var request = HttpProxyTunnel.BuildConnectUdpRequest("example.com", 443, proxy, HttpProxyTunnelOptions.Default with { UserAgent = "curl/8.24.0" }, null);
 
         AssertRequest(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/example.com/443/ HTTP/1.1\r\n"
-                + "Host: 127.0.0.1:18942\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Host: 127.0.0.1:18942\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
                 + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
             request);
         Assert.AreEqual(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/example.com/443/ HTTP/1.1\r\n"
-                + "Host: 127.0.0.1:18942\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Host: 127.0.0.1:18942\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
                 + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
@@ -858,22 +947,22 @@ public sealed class HttpProxyTunnelTests
         // curl 8.22.0 --http3-only --proxy1.0 127.0.0.1:18942 https://[::1]:8443/ -U u:p
         // --proxy-header "X-P: q" (BL-942 Notes): the colons percent-encoded, the header last.
         var proxy = new ProxyEndpoint(ProxyKind.Http10, "127.0.0.1", 18942, null);
-        ArrangeRequest("[::1]:8443 over CONNECT-UDP", proxy, "user agent curl/8.23.0, proxy header X-P: q", "Basic dTpw");
+        ArrangeRequest("[::1]:8443 over CONNECT-UDP", proxy, "user agent curl/8.24.0, proxy header X-P: q", "Basic dTpw");
 
         var request = HttpProxyTunnel.BuildConnectUdpRequest(
             "[::1]", 8443,
             proxy,
-            HttpProxyTunnelOptions.Default with { UserAgent = "curl/8.23.0", ProxyHeaders = ["X-P: q"] },
+            HttpProxyTunnelOptions.Default with { UserAgent = "curl/8.24.0", ProxyHeaders = ["X-P: q"] },
             "Basic dTpw");
 
         AssertRequest(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/%3A%3A1/8443/ HTTP/1.0\r\n"
-                + "Host: 127.0.0.1:18942\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Host: 127.0.0.1:18942\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
                 + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\nX-P: q\r\n\r\n",
             request);
         Assert.AreEqual(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/%3A%3A1/8443/ HTTP/1.0\r\n"
-                + "Host: 127.0.0.1:18942\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Host: 127.0.0.1:18942\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
                 + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\nX-P: q\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }

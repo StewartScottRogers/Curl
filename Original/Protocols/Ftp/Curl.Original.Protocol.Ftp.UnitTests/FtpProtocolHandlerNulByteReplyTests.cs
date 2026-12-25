@@ -112,24 +112,6 @@ public sealed class FtpProtocolHandlerNulByteReplyTests
         Assert.AreEqual(TransferResult.Success(5), run.Result);
     }
 
-    [TestMethod]
-    public async Task ExecuteAsync_NulByteInTheReplyToQuit_StillSucceeds()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-
-        // Decided (BL-1117): as with an oversized one, an unreadable reply to QUIT changes nothing.
-        diagnostics.ArrangeFtp(Url);
-        FtpRun run = await FtpRun.ExecuteAsync(
-            Url,
-            "220 hi\r\n331 Password required\r\n230 Logged in\r\n257 \"/\"\r\n229 Entering Extended Passive Mode (|||61744|)\r\n200 Type set\r\n213 1\r\n150 Opening\r\n226 Transfer complete\r\n221 B\0ye\r\n",
-            "x");
-        diagnostics.ActRun(run);
-
-        StringAssert.EndsWith(run.Sent, "QUIT\r\n", StringComparison.Ordinal);
-        diagnostics.Assert("result", TransferResult.Success(1), run.Result);
-        Assert.AreEqual(TransferResult.Success(1), run.Result);
-    }
-
     private static TransferContext WithEvents(TransferContext context, ITransferEvents events) =>
         new() { Url = context.Url, Output = context.Output, Events = events };
 }

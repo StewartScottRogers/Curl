@@ -10,7 +10,7 @@ ftp_entry_path
 </keywords>
 </info>
 # Expected output measured from real curl 8.21.0 (Schannel) against a scripted loopback FTP server
-# (a PowerShell stand-in answering USER, PASS, PWD, CWD, EPSV, TYPE, SIZE, RETR and QUIT).
+# (a PowerShell stand-in answering USER, PASS, PWD, CWD, EPSV, TYPE, SIZE and RETR; curl 8.24.0 sends no QUIT).
 
 # Server-side
 <reply>
@@ -44,7 +44,6 @@ EPSV
 TYPE I
 SIZE %TESTNUMBER
 RETR %TESTNUMBER
-QUIT
 </protocol>
 <stdout>
 line one

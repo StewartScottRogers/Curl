@@ -118,6 +118,9 @@
     HEADERS, and no WINDOW_UPDATE is sent until then; 65535, the initial window, answers
     an upload curl has stopped to wait for window, so the DATA recorded after the answer
     shows whether curl goes on sending (BL-5973).
+    With -Http2 as a proxy, the tunnel's Response (or its reset, Http2ResetCode) waits until this
+    many bytes have come through the tunnel, the request's head included; WINDOW_UPDATEs are sent
+    meanwhile, so an upload past the window can be measured (BL-7072).
 
 .PARAMETER RequestReadMilliseconds
     How long each read of an HTTP request waits for its next byte before the request is
@@ -200,6 +203,21 @@
     How long, in -Ftp mode, the server keeps a RETR, LIST or NLST data connection open after
     sending FtpData, before it closes it and sends the 226. Default 0. With a SIZE override
     larger than FtpData it stalls a download midway, to measure -m mid-RETR (BL-512).
+
+.PARAMETER FtpDataKeepOpen
+    In -Ftp mode, never shut down or close a RETR, LIST, NLST, STOR or APPE data connection:
+    after the data (for STOR and APPE, once curl has ended its side) the server sends the 226
+    and leaves the data connection open until the session ends, so under PROT P it never
+    answers curl's TLS shutdown (BL-7253).
+
+.PARAMETER FtpDataReset
+    In -Ftp mode, end a RETR, LIST or NLST data connection with a TCP reset instead of a
+    close, after FtpData and FtpDataHoldMilliseconds, to measure a reset after the last byte
+    (BL-7052).
+
+.PARAMETER FtpDialBeforeOpening
+    In -Ftp mode after EPRT or PORT, dial curl's data connection before sending RETR's, LIST's
+    or NLST's 150 rather than after it, as a server that connects first does (BL-7052).
 
 .PARAMETER Smtp
     Serve one SMTP session instead of HTTP responses (BL-529): send a greeting, then read
@@ -544,6 +562,8 @@
     instead of a HEADERS frame, and serve every connection curl opens rather than one, so a
     retry on a new connection is recorded too (BL-3561: 13, HTTP_1_1_REQUIRED, makes curl
     resend over HTTP/1.1, which gets the first Response). Default -1, no reset.
+    With -Http2 and RespondAfterBodyBytes, the CONNECT is answered with ProxyStatus and its
+    tunnel is reset with this code once that many bytes have come through it (BL-7072).
     Example: pwsh -File .\Record-CurlExchange.ps1 -Http2Origin prior-knowledge -Http2ResetCode 13 -Port 18080 -Response 'HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nh1 hello\n' -Curl <nghttp2 curl> -CurlArgs '--http2-prior-knowledge','-sS','http://127.0.0.1:18080/x' -OutDirectory fixtures\h2-reset-13
 
 .PARAMETER Http2Answer
@@ -570,7 +590,8 @@
     With -Http2Origin, answer the request with these frames instead of the HEADERS frame
     -ProxyStatus gives, so a malformed response can be measured (BL-3664). Each entry is one
     frame: 'H' for HEADERS or 'D' for DATA, then '!' when it ends the stream, a blank, and the
-    content. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
+    content. 'B' and hex digits sends those bytes as they are, for any other frame or a cut one
+    (BL-7048), and 'C -' closes the server's side of the connection, and the server goes on reading. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
     as literals with a new name exactly as written (so upper case reaches curl); a DATA
     frame's content is text, with \r and \n as CR and LF.
     Example: pwsh -File .\Record-CurlExchange.ps1 -Http2Origin prior-knowledge -Http2Frames 'H :status: 200|X-Upper: v','D! hello h2\n' -Port 18080 -Response 'HTTP/1.1 200 OK\r\n\r\n' -Curl <nghttp2 curl> -CurlArgs '--http2-prior-knowledge','-sS','-i','http://127.0.0.1:18080/x' -OutDirectory fixtures\h2-upper
@@ -606,6 +627,14 @@
 .PARAMETER Http3ResetBeforeAnswer
     With -Http3ResetCode, send the first request stream no answer at all: reset it as soon
     as its request arrives.
+
+.PARAMETER Http3Frames
+    With -Http3StalledOrigin, answer each request with these frames instead of the HEADERS and
+    DATA the first Response gives, so a misordered response can be measured (BL-7014). Each
+    entry is one frame, as for -Http2Frames without the '!': 'H' for HEADERS, its fields
+    separated by '|', each 'name: value', or 'D' for DATA, a blank, then the content, with \r
+    and \n as CR and LF. -Http3EndStream ends the stream after the last one.
+    Example: pwsh -File .\Record-CurlExchange.ps1 -Http3StalledOrigin -Http3EndStream -Http3Frames 'H :status: 200','D ok\n','H x-t: 1','D more' -Port 18443 -Response 'HTTP/1.1 200 OK\r\n\r\n' -Curl <HTTP/3 curl> -CurlArgs '--http3-only','-k','-sS','https://127.0.0.1:18443/x' -OutDirectory fixtures\h3-frames
 
 .PARAMETER ProxyAlpn
     With -Http2, the one protocol the proxy accepts by ALPN: h2 (the default) or http/1.1,
@@ -709,7 +738,7 @@
     .\Record-CurlExchange.ps1 -Port 18081 -Response 'HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello' -CurlArgs 'http://127.0.0.1:18081/a?b' -OutDirectory fixtures\default-get
 
     request.bin then holds
-    GET /a?b HTTP/1.1\r\nHost: 127.0.0.1:18081\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n
+    GET /a?b HTTP/1.1\r\nHost: 127.0.0.1:18081\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n
     and stdout.bin holds hello.
 
 .EXAMPLE
@@ -774,6 +803,9 @@ param(
     [string] $FtpData = '',
     [ValidateRange(1, 600000)] [int] $FtpIdleMilliseconds = 5000,
     [ValidateRange(0, 600000)] [int] $FtpDataHoldMilliseconds = 0,
+    [switch] $FtpDataReset,
+    [switch] $FtpDataKeepOpen,
+    [switch] $FtpDialBeforeOpening,
     [switch] $Smtp,
     [string[]] $SmtpReply = @(),
     [ValidateRange(1, 600000)] [int] $SmtpIdleMilliseconds = 5000,
@@ -811,6 +843,7 @@ param(
     [switch] $Http3EndStream,
     [ValidateRange(-1, 4611686018427387903)] [long] $Http3ResetCode = -1,
     [switch] $Http3ResetBeforeAnswer,
+    [string[]] $Http3Frames = @(),
     [string[]] $Http2HeaderField = @(),
     [string[]] $Http2Frames = @(),
     [string] $Curl,
@@ -855,6 +888,7 @@ if ($Http3StalledOrigin -and ($Http2 -or $Ftp -or $Smtp -or $Imap -or $Pop3 -or 
 if ($Http3StalledOrigin -and $PSVersionTable.PSVersion.Major -lt 7) { throw '-Http3StalledOrigin needs PowerShell 7 (pwsh): Windows PowerShell 5.1''s .NET Framework has no System.Net.Quic.' }
 if ($Http3EndStream -and -not $Http3StalledOrigin) { throw '-Http3EndStream ends the streams of -Http3StalledOrigin, so it needs that switch.' }
 if ($Http3ResetCode -ge 0 -and -not $Http3StalledOrigin) { throw '-Http3ResetCode resets a stream of -Http3StalledOrigin, so it needs that switch.' }
+if ($Http3Frames.Count -gt 0 -and -not $Http3StalledOrigin) { throw '-Http3Frames answers for -Http3StalledOrigin, so it needs that switch.' }
 if ($Http3ResetBeforeAnswer -and $Http3ResetCode -lt 0) { throw '-Http3ResetBeforeAnswer resets with the code of -Http3ResetCode, so it needs that parameter.' }
 
 function Get-ReferenceCurlPath {
@@ -1087,7 +1121,7 @@ $sessionHelpers = {
 # one array, writes the two-way transcript into $Transcript, and the bytes uploaded on
 # STOR and APPE data connections into $UploadedData.
 $serveFtpSession = {
-    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify)
+    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify, [bool] $DataReset, [bool] $DialBeforeOpening, [bool] $DataKeepOpen)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1096,6 +1130,8 @@ $serveFtpSession = {
     $received = New-Object System.IO.MemoryStream
     $dataListener = New-Object System.Net.Sockets.TcpListener($ListenAddress, 0)
     $dataListener.Start()
+    # -FtpDataKeepOpen data connections, held until the session ends.
+    $keptOpen = [System.Collections.Generic.List[System.IDisposable]]::new()
     $dataPort = ([System.Net.IPEndPoint] $dataListener.LocalEndpoint).Port
     $restOffset = [long] 0
     # Set by EPRT or PORT: the address curl listens on, which the data connection then
@@ -1264,8 +1300,10 @@ $serveFtpSession = {
                     'PASV' { Send-Reply -Stream $stream -Reply "227 Entering Passive Mode ($($ListenAddress.ToString().Replace('.', ',')),$([Math]::Floor($dataPort / 256)),$($dataPort % 256))" }
                     { $_ -eq 'RETR' -or $_ -eq 'LIST' -or $_ -eq 'NLST' } {
                         $opening = if ($Overrides.ContainsKey('RETROPEN')) { Get-Override -Verb 'RETROPEN' } else { '150 Opening BINARY mode data connection' }
-                        Send-Reply -Stream $stream -Reply $opening
+                        $dialsFirst = $DialBeforeOpening -and $null -ne $activeEndPoint
+                        if (-not $dialsFirst) { Send-Reply -Stream $stream -Reply $opening }
                         $dataClient, $dataStream = Open-DataConnection -Verb $verb -ActiveEndPoint $activeEndPoint -Protect $protectData
+                        if ($dialsFirst) { [System.Threading.Thread]::Sleep(200); Send-Reply -Stream $stream -Reply $opening }
                         try {
                             $start = [int] [Math]::Max(0, [Math]::Min($restOffset, $DataBytes.Length))
                             $dataStream.Write($DataBytes, $start, $DataBytes.Length - $start)
@@ -1273,11 +1311,12 @@ $serveFtpSession = {
                             # Stall the download midway, as a server that stops sending does (BL-512).
                             if ($DataHoldMilliseconds -gt 0) { [System.Threading.Thread]::Sleep($DataHoldMilliseconds) }
                             # A TLS data connection ends with close_notify, so curl reads a clean end.
-                            if ($dataStream -is [System.Net.Security.SslStream]) { $dataStream.ShutdownAsync().Wait() }
+                            if (-not $DataKeepOpen -and $dataStream -is [System.Net.Security.SslStream]) { $dataStream.ShutdownAsync().Wait() }
                         } catch [System.IO.IOException] {
                             # curl closed the data connection early, as it does once a range is read.
                         } finally {
-                            $dataClient.Close()
+                            if ($DataReset) { $dataClient.Client.LingerState = New-Object System.Net.Sockets.LingerOption($true, 0); $dataClient.Client.Close() }
+                            if ($DataKeepOpen) { $keptOpen.Add($dataStream); $keptOpen.Add($dataClient) } else { $dataClient.Close() }
                         }
                         $done = if ($Overrides.ContainsKey('RETRDONE')) { Get-Override -Verb 'RETRDONE' } else { '226 Transfer complete' }
                         Send-Reply -Stream $stream -Reply $done
@@ -1292,7 +1331,7 @@ $serveFtpSession = {
                         } catch [System.IO.IOException] {
                             # Five seconds without a byte, or a reset: keep what arrived.
                         } finally {
-                            $dataClient.Close()
+                            if ($DataKeepOpen) { $keptOpen.Add($dataStream); $keptOpen.Add($dataClient) } else { $dataClient.Close() }
                         }
                         [byte[]] $uploadedBytes = $uploaded.ToArray()
                         $UploadedData.Write($uploadedBytes, 0, $uploadedBytes.Length)
@@ -1311,6 +1350,7 @@ $serveFtpSession = {
             $client.Close()
         }
     } finally {
+        foreach ($kept in $keptOpen) { $kept.Dispose() }
         $dataListener.Stop()
     }
     return , @(, $received.ToArray())
@@ -2634,14 +2674,15 @@ public sealed class RecorderHttp2Proxy
                             Note("< WINDOW_UPDATE streams 0 and " + tunnelStream + " increment " + heldWindow);
                         }
                     }
-                    else if (end > start)
+                    else if (end > start && !_sendSideClosed)
                     {
                         WriteFrame(stream, 8, 0, 0, BigEndian32(length));
                         WriteFrame(stream, 8, 0, streamId, BigEndian32(length));
                     }
-                    if (!answered && streamId == tunnelStream && _status / 100 == 2 && Encoding.Latin1.GetString(tunnel.ToArray()).Contains("\r\n\r\n"))
+                    if (!answered && streamId == tunnelStream && _status / 100 == 2 && tunnel.Length >= AnswerAfterDataBytes && Encoding.Latin1.GetString(tunnel.ToArray()).Contains("\r\n\r\n"))
                     {
                         answered = true;
+                        if (_resetCode >= 0) { ResetStream(stream, streamId); break; }
                         WriteFrame(stream, 0, 1, streamId, _tunnelResponse);
                         Note("< DATA stream " + streamId + " flags 0x01 " + _tunnelResponse.Length + " bytes: " + Escape(_tunnelResponse, 0, _tunnelResponse.Length));
                     }
@@ -2703,12 +2744,7 @@ public sealed class RecorderHttp2Proxy
     // request that is not a CONNECT (a forwarded GET), has no body and ends the stream.
     private void AnswerConnect(Stream stream, int streamId, bool connect)
     {
-        if (_resetCode >= 0)
-        {
-            WriteFrame(stream, 3, 0, streamId, BigEndian32(_resetCode));
-            Note("< RST_STREAM stream " + streamId + " error " + _resetCode);
-            return;
-        }
+        if (_resetCode >= 0 && !(connect && AnswerAfterDataBytes >= 0)) { ResetStream(stream, streamId); return; }
         if (Answer.Length > 0 && !connect) { AnswerScenario(stream, streamId); return; }
         if (Frames.Length > 0) { SendFrames(stream, streamId); return; }
         var block = new List<byte> { 0x08 };
@@ -2737,6 +2773,12 @@ public sealed class RecorderHttp2Proxy
         if (refused) { Note("<   content-length: 0"); }
     }
 
+    private void ResetStream(Stream stream, int streamId)
+    {
+        WriteFrame(stream, 3, 0, streamId, BigEndian32(_resetCode));
+        Note("< RST_STREAM stream " + streamId + " error " + _resetCode);
+    }
+
     // BL-3912: push, status:<value> and nostatus answers; each ends the stream with content-length 0.
     private void AnswerScenario(Stream stream, int streamId)
     {
@@ -2762,6 +2804,9 @@ public sealed class RecorderHttp2Proxy
         Note("<   content-length: 0");
     }
 
+    // Set by a C entry: nothing more is sent, and DATA is still read, so curl sees a close rather than a reset.
+    private bool _sendSideClosed;
+
     // The -Http2Frames answer: each HEADERS field a literal without indexing with a new name.
     private void SendFrames(Stream stream, int streamId)
     {
@@ -2771,7 +2816,23 @@ public sealed class RecorderHttp2Proxy
             string kind = entry.Substring(0, blank);
             string content = entry.Substring(blank + 1);
             byte endStream = (byte)(kind.EndsWith("!") ? 0x01 : 0x00);
-            if (kind.StartsWith("H"))
+            if (kind == "B")
+            {
+                var raw = new byte[content.Length / 2];
+                for (int index = 0; index < raw.Length; index++) { raw[index] = Convert.ToByte(content.Substring(index * 2, 2), 16); }
+                stream.Write(raw, 0, raw.Length);
+                stream.Flush();
+                Note("< bytes " + content);
+            }
+            else if (kind == "C")
+            {
+                Note("< closed");
+                var network = stream as System.Net.Sockets.NetworkStream;
+                if (network != null) { network.Socket.Shutdown(System.Net.Sockets.SocketShutdown.Send); } else { stream.Close(); }
+                _sendSideClosed = true;
+                return;
+            }
+            else if (kind.StartsWith("H"))
             {
                 var block = new List<byte>();
                 foreach (string field in content.Split('|'))
@@ -3562,6 +3623,7 @@ public sealed class RecorderHttp3StalledOrigin
     private readonly string _status;
     private readonly bool _endsStream;
     private QuicListener _listener;
+    public byte[] RawAnswer { get; set; }
     private readonly long _resetCode;
     private readonly bool _resetsBeforeAnswer;
     private int _connections;
@@ -3698,6 +3760,12 @@ public sealed class RecorderHttp3StalledOrigin
 
     private async Task AnswerAsync(QuicStream stream, bool endsStream)
     {
+        if (RawAnswer != null)
+        {
+            await stream.WriteAsync(RawAnswer, endsStream, _stop.Token);
+            return;
+        }
+
         var answer = new MemoryStream();
         if (_status == "200")
         {
@@ -3742,6 +3810,42 @@ public sealed class RecorderHttp3StalledOrigin
     $bodyStart = $body.IndexOf("`r`n`r`n")
     $body = if ($bodyStart -ge 0) { $body.Substring($bodyStart + 4) } else { '' }
     $http3Origin = New-Object RecorderHttp3StalledOrigin($ListenAddress, $Port, $tlsCertificate, $status, [System.Text.Encoding]::GetEncoding(28591).GetBytes($body), [bool] $Http3EndStream, $Http3ResetCode, [bool] $Http3ResetBeforeAnswer)
+    if ($Http3Frames.Count -gt 0) {
+        # A QUIC variable-length integer, and a QPACK prefix integer of $prefixBits bits under $pattern.
+        function ConvertTo-QuicVarint([int] $value) { if ($value -lt 64) { [byte] $value } else { [byte] (0x40 -bor ($value -shr 8)); [byte] ($value -band 0xff) } }
+        function ConvertTo-QpackInteger([int] $value, [int] $prefixBits, [int] $pattern) {
+            $limit = (1 -shl $prefixBits) - 1
+            if ($value -lt $limit) { return [byte] ($pattern -bor $value) }
+            [byte] ($pattern -bor $limit)
+            for ($rest = $value - $limit; $rest -ge 128; $rest = $rest -shr 7) { [byte] (($rest -band 0x7f) -bor 0x80) }
+            [byte] $rest
+        }
+        $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+        $answer = New-Object System.Collections.Generic.List[byte]
+        foreach ($frame in $Http3Frames) {
+            $content = $frame.Substring(2).Replace('\r', "`r").Replace('\n', "`n")
+            $payload = New-Object System.Collections.Generic.List[byte]
+            if ($frame[0] -eq 'D') {
+                $type = 0
+                $payload.AddRange([byte[]] $latin1.GetBytes($content))
+            } else {
+                $type = 1
+                # The two zero prefix bytes, then literal field lines with literal names.
+                $payload.Add(0); $payload.Add(0)
+                foreach ($field in $content.Split('|')) {
+                    $colon = $field.IndexOf(':', 1)
+                    $name = [byte[]] $latin1.GetBytes($field.Substring(0, $colon))
+                    $value = [byte[]] $latin1.GetBytes(($field.Substring($colon + 1) -replace '^ ', ''))
+                    $payload.AddRange([byte[]] @(ConvertTo-QpackInteger $name.Length 3 0x20)); $payload.AddRange($name)
+                    $payload.AddRange([byte[]] @(ConvertTo-QpackInteger $value.Length 7 0)); $payload.AddRange($value)
+                }
+            }
+            $answer.Add([byte] $type)
+            $answer.AddRange([byte[]] @(ConvertTo-QuicVarint $payload.Count))
+            $answer.AddRange([byte[]] $payload.ToArray())
+        }
+        $http3Origin.RawAnswer = $answer.ToArray()
+    }
 }
 # The sink never answers; the datagrams wait in its receive buffer until curl exits.
 $udpSinkClient = $null
@@ -3759,7 +3863,7 @@ try {
         $serverRun = $null
         $http2Proxy.Start()
     } elseif ($Ftp) {
-        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify)
+        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify).AddArgument([bool] $FtpDataReset).AddArgument([bool] $FtpDialBeforeOpening).AddArgument([bool] $FtpDataKeepOpen)
     } elseif ($Smtp) {
         [void] $server.AddScript($serveSmtpSession).AddArgument($listener).AddArgument($smtpOverrides).AddArgument($transcript).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($SmtpIdleMilliseconds).AddArgument($sessionHelpers.ToString())
     } elseif ($Imap) {

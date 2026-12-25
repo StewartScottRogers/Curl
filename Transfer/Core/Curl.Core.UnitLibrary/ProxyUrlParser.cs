@@ -9,14 +9,14 @@ namespace Curl.Core;
 
 /// <summary>
 /// Turns proxy text - the value of <c>-x</c>/<c>--proxy</c> or of a proxy environment
-/// variable - into the <see cref="ProxyEndpoint" /> curl 8.21.0 connects to, or into the
+/// variable - into the <see cref="ProxyEndpoint" /> curl 8.24.0 connects to, or into the
 /// failure curl reports for it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The text is <c>[scheme:/[/[/]]][user[:password]@]host[:port][/path]</c>. The scheme,
 /// compared without regard to case, names the <see cref="ProxyKind" />: <c>http</c> is
-/// <see cref="ProxyKind.Http" /> on port 80, <c>https</c> is <see cref="ProxyKind.Https" />
+/// <see cref="ProxyKind.Http" /> on port 1080 (curl's <c>CURL_DEFAULT_PROXY_PORT</c>, BL-6800), <c>https</c> is <see cref="ProxyKind.Https" />
 /// on 443, <c>socks</c> and <c>socks4</c> are <see cref="ProxyKind.Socks4" />, and
 /// <c>socks4a</c>, <c>socks5</c> and <c>socks5h</c> are the other SOCKS kinds, all on 1080.
 /// Text with no scheme is the kind the caller names - <see cref="ProxyKind.Http" /> for
@@ -62,7 +62,7 @@ public static class ProxyUrlParser
     private static readonly FrozenDictionary<string, (ProxyKind Kind, int DefaultPort)> KindsByScheme =
         new Dictionary<string, (ProxyKind Kind, int DefaultPort)>
         {
-            ["http"] = (ProxyKind.Http, 80),
+            ["http"] = (ProxyKind.Http, 1080),
             ["https"] = (ProxyKind.Https, 443),
             ["socks"] = (ProxyKind.Socks4, 1080),
             ["socks4"] = (ProxyKind.Socks4, 1080),
@@ -336,7 +336,6 @@ public static class ProxyUrlParser
 
     private static int DefaultPort(ProxyKind kind) => kind switch
     {
-        ProxyKind.Http or ProxyKind.Http10 => 80,
         ProxyKind.Https => 443,
         _ => 1080,
     };

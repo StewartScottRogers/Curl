@@ -195,6 +195,9 @@ function Invoke-GapRun {
             if ($null -ne $value) { $kept[$name] = $value }
         }
         foreach ($name in 'HOME', 'USERPROFILE', 'APPDATA', 'CURL_HOME', 'XDG_CONFIG_HOME') { $kept[$name] = $emptyHome }
+        # The gap office measures curl's own behaviour, so Curl's extensions stay off
+        # (ADR-0999); curl ignores the variable (BL-6836, GF-0134).
+        $kept['CURL_EXTENSIONS'] = '0'
         foreach ($name in $Environment.Keys) { $kept[$name] = $Environment[$name] }
         $startInfo.EnvironmentVariables.Clear()
         foreach ($name in $kept.Keys) {

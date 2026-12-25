@@ -50,12 +50,6 @@ internal sealed class RunningTransferState(
     internal CancellationToken AbortToken { get; } = abortToken;
 
     /// <summary>
-    /// Gets or sets whether a <c>-J</c> <c>Content-Disposition</c> file name was blank, which ends the transfer with curl's
-    /// "Failed to extract a filename" refusal (BL-5016, BL-5064).
-    /// </summary>
-    internal bool RemoteHeaderNameWasBlank { get; set; }
-
-    /// <summary>
     /// Gets or sets the file the transfer saved its body to, under the name <c>-J</c> gave it if it
     /// gave one, printed by <c>%{filename_effective}</c>; <see langword="null" /> while the body goes
     /// to standard output.
@@ -67,6 +61,12 @@ internal sealed class RunningTransferState(
     /// <c>-o</c> file by then but never reached the URL's scheme, so <c>%{scheme}</c> prints nothing (BL-5339).
     /// </summary>
     internal bool UploadFileCouldNotBeOpened { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the transfer's <c>-F</c> form names an encoder curl does not have, which curl 8.24.0
+    /// finds while it sets the transfer up, so <c>-w</c> prints no <c>%{scheme}</c> or number for it (STD-590).
+    /// </summary>
+    internal bool FormEncoderRefused { get; set; }
 
     /// <summary>
     /// Gets or sets whether the transfer's <c>-D</c> file, or a leading directory of it, could not be opened: curl
@@ -87,12 +87,12 @@ internal sealed class RunningTransferState(
     internal bool OutputDirectoryCouldNotBeMade { get; set; }
 
     /// <summary>
-    /// Gets whether a file that cannot be opened, its own or another's, or its own output directory that cannot be
-    /// made, kept the transfer from being performed, so <c>-w</c> prints <c>%{conn_id}</c> -1 and no
+    /// Gets whether a file that cannot be opened, its own or another's, its own output directory that cannot be
+    /// made, or a <c>-F</c> encoder curl does not have kept the transfer from being performed, so <c>-w</c> prints <c>%{conn_id}</c> -1 and no
     /// <c>%{scheme}</c> or <c>%{referer}</c>, as curl 8.22.0 does.
     /// </summary>
-    internal bool NeverPerformedForAnUnopenedFile =>
-        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile || OutputDirectoryCouldNotBeMade;
+    internal bool NeverPerformedForASetupFailure =>
+        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile || OutputDirectoryCouldNotBeMade || FormEncoderRefused;
 
     /// <summary>
     /// Gets or sets whether a <c>--fail-early</c> failure ended the <c>-Z</c> run while this transfer, past
@@ -102,10 +102,17 @@ internal sealed class RunningTransferState(
     internal bool NeverAddedAfterEarlyFailure { get; set; }
 
     /// <summary>
-    /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
-    /// (<see cref="NeverPerformedForAnUnopenedFile" />, <see cref="NeverAddedAfterEarlyFailure" />).
+    /// Gets or sets whether a refused later <c>--next</c> group left this <c>-Z</c> transfer unperformed (BL-7204).
     /// </summary>
-    internal bool HasNoConnectionSchemeOrReferer => NeverPerformedForAnUnopenedFile || NeverAddedAfterEarlyFailure;
+    internal bool LeftUnperformedForARefusedGroup { get; set; }
+
+    /// <summary>
+    /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
+    /// (<see cref="NeverPerformedForASetupFailure" />, <see cref="NeverAddedAfterEarlyFailure" />,
+    /// <see cref="LeftUnperformedForARefusedGroup" />).
+    /// </summary>
+    internal bool HasNoConnectionSchemeOrReferer =>
+        NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure || LeftUnperformedForARefusedGroup;
 
     /// <summary>
     /// Gets or sets whether the transfer is reporting a line from the pool's search for a connection to share
@@ -127,6 +134,13 @@ internal sealed class RunningTransferState(
     /// <c>--alt-svc</c> file or <c>--hsts</c> file (BL-6109).
     /// </summary>
     internal bool EndedBeforeLibcurlWasSetUp { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether curl refused the transfer's URL, or the query appended to it, before it set the URL on its
+    /// handle (exit 3, <c>URL rejected: ...</c>): <c>%{url_effective}</c> then prints nothing, as the handle holds no URL
+    /// (curl 8.24.0, measured 2026-12-18, STD-491).
+    /// </summary>
+    internal bool UrlWasRejected { get; set; }
 
     /// <summary>
     /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a
@@ -322,9 +336,18 @@ internal sealed class RunningTransferState(
     internal Func<byte[], CancellationToken, ValueTask>? SaveEtag { get; set; }
 
     /// <summary>
-    /// Gets or sets the length of the header line whose <c>--etag-save</c> write failed during the attempt, or
-    /// <see langword="null" /> when none did; it turns the handler's write failure into curl's
-    /// <c>client returned ERROR on write of N bytes</c> (BL-6238).
+    /// Gets or sets the last <c>ETag</c> line, its line feed included, that the attempt's <see cref="EtagSaveStream" />
+    /// kept for <c>--etag-save</c>; <see langword="null" /> when none. It is saved only once the transfer has
+    /// succeeded (<c>SaveKeptEtagAsync</c>) and dropped at the start of each attempt, so a failed or retried
+    /// attempt's ETag never reaches the file, as in curl 8.24.0 (BL-6776).
     /// </summary>
-    internal int? EtagWriteFailureLength { get; set; }
+    internal byte[]? KeptEtag { get; set; }
+
+    /// <summary>
+    /// Gets or sets the <c>--etag-save</c> pipe or device that setup opened and holds open until the transfer's ETag is
+    /// saved, as curl 8.24.0 keeps its <c>etag_save</c> stream open and, not truncating what is not a regular file,
+    /// writes to it as it is (BL-6810); <see langword="null" /> for a regular file and standard output.
+    /// <c>SaveKeptEtagAsync</c> closes it.
+    /// </summary>
+    internal Stream? HeldEtagSaveStream { get; set; }
 }

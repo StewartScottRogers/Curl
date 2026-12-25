@@ -308,8 +308,8 @@ public sealed class TcpConnectorSocks5UdpAssociationTests
         var result = await connector.OpenUdpTunnelAsync(Target("dns.test", 53, Socks5h, events), CancellationToken.None);
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1001 milliseconds", result.ErrorMessage);
-        CollectionAssert.Contains(events.Info, "Connection timed out after 1001 milliseconds");
+        Assert.AreEqual("Connection timeout after 1001 ms", result.ErrorMessage);
+        CollectionAssert.Contains(events.Info, "Connection timeout after 1001 ms");
     }
 
     [TestMethod]

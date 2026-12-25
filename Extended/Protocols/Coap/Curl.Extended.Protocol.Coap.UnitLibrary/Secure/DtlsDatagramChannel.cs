@@ -36,13 +36,14 @@ internal sealed class DtlsDatagramChannel : IDatagramChannel
     /// <param name="transport">The UDP channel to the server.</param>
     /// <param name="tlsProvider">Verifies the server's certificate chain under curl's trust settings.</param>
     /// <param name="targetHost">The host the certificate must name.</param>
+    /// <param name="targetPort">The server's port, which a certificate check may look its records up by.</param>
     /// <param name="timeProvider">Times the handshake's flight retransmissions.</param>
     /// <param name="cancellationToken">Stops the handshake.</param>
     /// <returns>The secured channel.</returns>
     /// <exception cref="Client.CoapException">The handshake failed; its exit code says why.</exception>
-    public static async ValueTask<DtlsDatagramChannel> OpenAsync(IDatagramChannel transport, ITlsProvider tlsProvider, string targetHost, TimeProvider timeProvider, CancellationToken cancellationToken)
+    public static async ValueTask<DtlsDatagramChannel> OpenAsync(IDatagramChannel transport, ITlsProvider tlsProvider, string targetHost, int targetPort, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
-        DtlsClientSession session = await new DtlsClientHandshake(transport, tlsProvider, targetHost, timeProvider).RunAsync(cancellationToken).ConfigureAwait(false);
+        DtlsClientSession session = await new DtlsClientHandshake(transport, tlsProvider, targetHost, targetPort, timeProvider).RunAsync(cancellationToken).ConfigureAwait(false);
         return new DtlsDatagramChannel(transport, session);
     }
 

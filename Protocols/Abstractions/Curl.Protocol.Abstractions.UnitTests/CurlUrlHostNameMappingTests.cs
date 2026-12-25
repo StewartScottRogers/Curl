@@ -571,15 +571,19 @@ public sealed class CurlUrlHostNameMappingTests
     }
 
     [TestMethod]
-    [DataRow("a℀b.test", "aa/cb.test", DisplayName = "U+2100 account of")]
-    [DataRow("a℁b.test", "aa/sb.test", DisplayName = "U+2101 addressed to the subject")]
-    [DataRow("a℅b.test", "ac/ob.test", DisplayName = "U+2105 care of")]
-    [DataRow("a℆b.test", "ac/ub.test", DisplayName = "U+2106 cada una")]
-    // Measured: real curl refuses these through a proxy (its exit code is decided past host
-    // normalisation, so it is not this method's to assert); here the host is accepted and its
-    // compatibility decomposition keeps the slash.
-    public void TryNormalizeReadingHost_LetterlikeSymbolWithSlashDecomposition_IsAcceptedAndConvertsToSlashText(string host, string expected) =>
-        AssertConvertsTo(host, expected);
+    [DataRow("a℀b.test", DisplayName = "U+2100 account of")]
+    [DataRow("a℁b.test", DisplayName = "U+2101 addressed to the subject")]
+    [DataRow("a℅b.test", DisplayName = "U+2105 care of")]
+    [DataRow("a℆b.test", DisplayName = "U+2106 cada una")]
+    // Real curl refuses these (curl 8.24.0 checks the converted host, GF-0156): the compatibility
+    // decomposition keeps a slash, which a host name cannot hold.
+    public void TryNormalizeReadingHost_LetterlikeSymbolWithSlashDecomposition_IsRefusedAsIdnConversionFailed(string host)
+    {
+        bool accepted = CurlUrlHost.TryNormalizeReadingHost(host, refuseUnconvertibleName: true, hostAsWindows1252: false, out _, out _, out _, out CurlUrlRejection rejection);
+
+        Assert.IsFalse(accepted);
+        Assert.AreEqual(CurlUrlRejection.IdnConversionFailed, rejection);
+    }
 
     private static void AssertConvertsTo(string host, string expected)
     {

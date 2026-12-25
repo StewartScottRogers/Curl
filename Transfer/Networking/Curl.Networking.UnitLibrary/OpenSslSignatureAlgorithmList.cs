@@ -9,8 +9,8 @@ namespace Curl.Networking;
 /// reads it (measured against Ubuntu's curl 8.18.0 with OpenSSL 3.5.5, BL-709, ADR-0284):
 /// names separated by <c>:</c>, matched without regard to case, each either a
 /// <c>signature+hash</c> pair such as <c>ECDSA+SHA256</c> or a scheme's own name such as
-/// <c>rsa_pss_rsae_sha256</c>. A repeated scheme is offered once, and the SHA-1 schemes
-/// OpenSSL's default security level forbids are left out.
+/// <c>rsa_pss_rsae_sha256</c>. A repeated scheme is offered once. The SHA-1 schemes are read too;
+/// <see cref="CurvesAndSignatureAlgorithms" /> leaves them out above security level 0 (ADR-1797).
 /// </summary>
 internal static class OpenSslSignatureAlgorithmList
 {
@@ -68,31 +68,31 @@ internal static class OpenSslSignatureAlgorithmList
         ["mldsa87"] = 0x0906,
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    // SHA-1 signatures, which OpenSSL 3's default security level leaves out of the offer.
-    private static readonly FrozenSet<ushort> Sha1Schemes =
-        new[] { TlsSignatureScheme.RsaPkcs1Sha1, TlsSignatureScheme.DsaSha1, TlsSignatureScheme.EcdsaSha1 }.ToFrozenSet();
-
     /// <summary>Reads a <c>--sigalgs</c> value.</summary>
     /// <param name="value">The value, verbatim.</param>
     /// <returns>
-    /// The schemes to offer, in order, without SHA-1 (so possibly none), or
-    /// <see langword="null" /> when OpenSSL refuses the value: an empty entry or an unknown name.
+    /// The schemes named, in order, or
+    /// <see langword="null" /> when OpenSSL refuses the value: an empty entry, an unknown name without a <c>?</c> before it, or
+    /// no known name. One after a <c>?</c> is passed over when unknown (measured with curl 8.24.0 on OpenSSL 3.5.10, BL-7301).
     /// </returns>
     public static IReadOnlyList<ushort>? Parse(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
         var schemes = new List<ushort>();
-        foreach (var name in value.Split(':'))
+        foreach (var entry in value.Split(':'))
         {
-            if (!SchemesByName.TryGetValue(name, out var scheme))
+            var isOptional = entry.StartsWith('?');
+            if (SchemesByName.TryGetValue(isOptional ? entry[1..] : entry, out var scheme))
+            {
+                schemes.Add(scheme);
+            }
+            else if (!isOptional)
             {
                 return null;
             }
-
-            schemes.Add(scheme);
         }
 
-        return [.. schemes.Distinct().Where(scheme => !Sha1Schemes.Contains(scheme))];
+        return schemes.Count == 0 ? null : [.. schemes.Distinct()];
     }
 }

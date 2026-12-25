@@ -39,10 +39,10 @@ public sealed class CurlCommandRunnerConnectTimeoutTests
         Diagnostics.Assert("exit code", (int)CurlExitCode.OperationTimedOut, exitCode);
         Diagnostics.Assert(
             "stderr",
-            "curl: (28) Connection timed out after 1000 milliseconds<NewLine>",
+            "curl: (28) Connection timeout after 1000 ms<NewLine>",
             StandardErrorText.Replace(Environment.NewLine, "<NewLine>", StringComparison.Ordinal));
         Assert.AreEqual((int)CurlExitCode.OperationTimedOut, exitCode);
-        Assert.AreEqual("curl: (28) Connection timed out after 1000 milliseconds" + Environment.NewLine, StandardErrorText);
+        Assert.AreEqual("curl: (28) Connection timeout after 1000 ms" + Environment.NewLine, StandardErrorText);
     }
 
     [TestMethod]
@@ -93,6 +93,33 @@ public sealed class CurlCommandRunnerConnectTimeoutTests
         Diagnostics.Act("connect timeout", actual);
         Diagnostics.Assert("connect timeout", TimeSpan.FromMilliseconds(expectedMilliseconds), actual);
         Assert.AreEqual(TimeSpan.FromMilliseconds(expectedMilliseconds), EngineComposition.ConnectTimeoutOf(EasyOptionsFromCommandLine.NetworkOf(parsed.Options!), parsed.Options!.MaxTime));
+    }
+
+    [TestMethod]
+    [DataRow(null, null, false, DisplayName = "neither")]
+    [DataRow("2", null, false, DisplayName = "--connect-timeout only")]
+    [DataRow("2", "1", true, DisplayName = "-m below")]
+    [DataRow("2", "3", false, DisplayName = "-m above")]
+    [DataRow("2", "2", false, DisplayName = "-m equal")]
+    [DataRow(null, "1", true, DisplayName = "-m below the default")]
+    public void IsMaxTimeTheConnectLimit_IsTrueOnlyWhenMaxTimeRunsOutBeforeTheConnectTimeout(string? connectTimeout, string? maxTime, bool expected)
+    {
+        List<string> arguments = [];
+        if (connectTimeout is not null)
+        {
+            arguments.AddRange(["--connect-timeout", connectTimeout]);
+        }
+
+        if (maxTime is not null)
+        {
+            arguments.AddRange(["-m", maxTime]);
+        }
+
+        CommandLineParseResult parsed = CommandLineParser.Parse([.. arguments, "dict://example.com/"], _ => true);
+        bool actual = EngineComposition.IsMaxTimeTheConnectLimit(EasyOptionsFromCommandLine.NetworkOf(parsed.Options!), parsed.Options!.MaxTime);
+
+        Diagnostics.Assert("is -m the connect limit", expected, actual);
+        Assert.AreEqual(expected, actual);
     }
 
     /// <summary>

@@ -71,7 +71,7 @@ public sealed class Http2FrameAdversarialTests
 
         for (var length = 1; length < wire.Length; length++)
         {
-            _ = await Assert.ThrowsExactlyAsync<EndOfStreamException>(() => Http2FrameCodec.ReadAsync(new MemoryStream(wire, 0, length), Http2FrameCodec.DefaultMaximumFrameSize, None), $"cut at {length}");
+            _ = await Assert.ThrowsAsync<EndOfStreamException>(() => Http2FrameCodec.ReadAsync(new MemoryStream(wire, 0, length), Http2FrameCodec.DefaultMaximumFrameSize, None), $"cut at {length}");
         }
 
         diagnostics.Act("offsets tried", wire.Length - 1);

@@ -199,20 +199,36 @@ public sealed class RedirectFollowerTests
     }
 
     [TestMethod]
-    public async Task FollowAsync_HopToAnotherHost_MarksOnlyThatHopFollowedToAnotherHost()
+    public async Task FollowAsync_HopToAnotherHost_MarksOnlyThatHopFollowedToAnotherOrigin()
     {
-        // curl's http_host keeps a custom Host only while a follow stays on the first host name,
-        // whatever its port or scheme (upstream test184, BL-1845).
+        // curl keeps a custom Host only while a follow is at the first URL's origin, so a hop back
+        // there has it again (upstream test184; curl 8.24.0 measured, BL-7002).
         ScriptedHandler handler = new(
             Redirect(302, "http://YET.another.host/b"),
-            Redirect(302, "https://127.0.0.1:9/c"),
+            Redirect(302, "http://h.example/c"),
             Ok(200, 0));
 
-        await Follow(handler, Context(Location()));
+        await Follow(handler, Context(Location(), url: "http://h.example/a"));
 
         CollectionAssert.AreEqual(
             new[] { false, true, false },
-            handler.Contexts.Select(context => context.Http!.FollowedToAnotherHost).ToArray());
+            handler.Contexts.Select(context => context.Http!.FollowedToAnotherOrigin).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("http://h.example:81/b", false, true)]
+    [DataRow("http://h.example:81/b", true, true)]
+    [DataRow("https://h.example/b", false, true)]
+    [DataRow("https://h.example:80/b", false, true)]
+    [DataRow("http://H.EXAMPLE:80/b", false, false)]
+    public async Task FollowAsync_HopToTheSameHostName_MarksItFollowedToAnotherOriginWhenPortOrSchemeDiffers(string location, bool trusted, bool expected)
+    {
+        // curl 8.24.0 sends the URL's own Host to another port, even with --location-trusted (BL-7002).
+        ScriptedHandler handler = new(Redirect(302, location), Ok(200, 0));
+
+        await Follow(handler, Context(Location(), url: "http://h.example/a"), new RedirectPolicy { LocationTrusted = trusted });
+
+        Assert.AreEqual(expected, handler.Contexts[1].Http!.FollowedToAnotherOrigin);
     }
 
     [TestMethod]

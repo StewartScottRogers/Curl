@@ -1,4 +1,5 @@
 using System.Text;
+using Curl.Extension.Abstractions.Connection;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.PrivacyPass.Http;
@@ -8,15 +9,21 @@ internal static class PrivacyPassHttpRequestWriter
 {
     /// <summary>Writes the request line, the fields and the body.</summary>
     /// <param name="request">The request.</param>
+    /// <param name="route">How the URL is reached: the request line's target, and any <c>Proxy-Authorization</c> a forwarded request carries.</param>
     /// <returns>
-    /// The bytes: the method and the URL's path and query, <c>Host</c>, the request's own fields, <c>Content-Length</c> when it
+    /// The bytes: the method and the route's request target, <c>Host</c>, any <c>Proxy-Authorization</c>, the request's own fields, <c>Content-Length</c> when it
     /// has a body, and <c>Connection: close</c>, then the body.
     /// </returns>
-    public static byte[] Write(PrivacyPassHttpRequest request)
+    public static byte[] Write(PrivacyPassHttpRequest request, ProxiedEndpointRoute route)
     {
         var head = new StringBuilder()
-            .Append(RequireToken(request.Method)).Append(' ').Append(request.Url.PathAndQuery).Append(" HTTP/1.1\r\n")
+            .Append(RequireToken(request.Method)).Append(' ').Append(route.RequestTarget).Append(" HTTP/1.1\r\n")
             .Append("Host: ").Append(HostField(request.Url)).Append("\r\n");
+        if (route.ProxyAuthorization is not null)
+        {
+            head.Append("Proxy-Authorization: ").Append(route.ProxyAuthorization).Append("\r\n");
+        }
+
         foreach (var (name, value) in request.Headers)
         {
             head.Append(RequireToken(name)).Append(": ").Append(RequireNoLineBreak(name, value)).Append("\r\n");

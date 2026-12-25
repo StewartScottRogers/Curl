@@ -1,6 +1,6 @@
 # ADR-0860 — TLS sessions resume only between matching verification settings
 
-- **Status:** Accepted
+- **Status:** Accepted; the settings compared amended by [ADR-1801](ADR-1801-a-tls-session-resumes-only-under-the-settings-its-server-was-checked-with.md)
 - **Date:** 2026-10-26
 
 Decided by Claude under Stewart's delegation (task BL-3693, CGR-164).
@@ -33,7 +33,7 @@ and `--cacert`/`--cacert --pinnedpubkey` are `New, New`; `-k`/`-k` is `New, Reus
   credential of its own in `SslStream`'s cache and so a full handshake.
 - One instance serves the process (`SslStreamSessionPartitions.Process`), as `SslStream`'s cache does;
   `SslStreamTlsProvider.SessionPartitions` is an internal `init` seam so each test has its own.
-- The hand-built provider keeps its own `TlsSessionCache` keyed by `TlsSessionCache.PeerKey`, unchanged.
+- The hand-built provider keeps its own `TlsSessionCache` keyed by `TlsSessionCache.PeerKey`, whose settings are now the same (ADR-1801).
 
 ## Consequences
 

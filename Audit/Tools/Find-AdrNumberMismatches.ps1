@@ -10,7 +10,8 @@
 
       exit-name-mismatch   an exit number written beside a curl code name whose value is another
                            number: "exits 9 (CURLE_WEIRD_SERVER_REPLY)", "CurlExitCode.CouldntConnect
-                           (exit 6)". The value comes from CurlExitCode.cs in the tree; a CURLE_ name
+                           (exit 6)". The value comes from CurlExitCode.cs in the tree, found up to
+                           six folders deep (a warning says when none is found); a CURLE_ name
                            is matched to its member without the prefix and the underscores
                            (CURLE_WEIRD_SERVER_REPLY is WeirdServerReply).
       title-exit-mismatch  a title that names its exit code ("ends with exit 8") while the Decision
@@ -55,9 +56,16 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 function Get-ExitCodeValues([string]$Tree) {
     # Upper-case member name without underscores -> value, from CurlExitCode.cs in the tree.
+    # Since the nested layout (ADR-1540) it sits three folders below the root
+    # (Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary); -Depth 2 found nothing there,
+    # so the two checks that need the values never fired (AF-1062). -Depth 5 reaches any project folder.
+    # The known path is tried first, so the audit tools' own fixture copy is never taken for it.
     $values = @{}
-    $file = Get-ChildItem -LiteralPath $Tree -Recurse -Depth 2 -Filter 'CurlExitCode.cs' -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } | Select-Object -First 1
+    $file = Get-Item -LiteralPath (Join-Path $Tree 'Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlExitCode.cs') -ErrorAction SilentlyContinue
+    if (-not $file) {
+        $file = Get-ChildItem -LiteralPath $Tree -Recurse -Depth 5 -Filter 'CurlExitCode.cs' -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName.Substring($Tree.Length) -notmatch '[\\/](bin|obj|Fixtures)[\\/]' } | Select-Object -First 1
+    }
     if (-not $file) { return $values }
     foreach ($m in [regex]::Matches([IO.File]::ReadAllText($file.FullName), '(?m)^\s*([A-Z]\w*)\s*=\s*(\d+)\s*,?')) {
         $values[$m.Groups[1].Value.ToUpperInvariant()] = [int]$m.Groups[2].Value
@@ -218,6 +226,9 @@ if ($SelfTest) {
 
 if (-not $Root) { $Root = $repo }
 $result = Invoke-Scan (Resolve-Path $Root).Path
+# With no exit code values, exit-name-mismatch and exit-not-in-code cannot fire: say so, so an
+# auditor does not read the ADRs as clean of those two checks (AF-1062).
+if ($result.exitCodesKnown -eq 0) { Write-Warning "No CurlExitCode.cs found under ${Root}: exit-name-mismatch and exit-not-in-code were not checked." }
 $json = [pscustomobject]$result | ConvertTo-Json -Depth 5
 if ($OutFile) { [IO.File]::WriteAllText($OutFile, $json) }
 Write-Output $json

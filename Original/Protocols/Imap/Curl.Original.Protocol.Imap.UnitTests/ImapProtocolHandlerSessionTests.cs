@@ -43,7 +43,7 @@ public sealed class ImapProtocolHandlerSessionTests
         Assert.AreEqual(Capability + "A002 LIST \"\" *\r\nA003 LOGOUT\r\n", run.Sent);
         Diagnostics.Assert("result", TransferResult.Success(0), run.Result);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18143, false) { PoolScheme = "imap" }, run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18143, false) { PoolScheme = "imap" }, run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance, AcceptsKeptSession = null });
         Assert.IsTrue(run.Connection.IsDisposed);
     }
 
@@ -52,10 +52,10 @@ public sealed class ImapProtocolHandlerSessionTests
     {
         ImapRun run = await RunAsync("imap://127.0.0.1/", Greeting + CapabilityReply("A001") + ListReply("A002") + LogoutReply("A003"));
 
-        ConnectTarget target = run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance };
+        ConnectTarget target = run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance, AcceptsKeptSession = null };
         Diagnostics.Act("target", target.ToString());
         Diagnostics.Assert("target", new ConnectTarget("127.0.0.1", 143, false) { PoolScheme = "imap" }, target);
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 143, false) { PoolScheme = "imap" }, run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 143, false) { PoolScheme = "imap" }, run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance, AcceptsKeptSession = null });
     }
 
     [TestMethod]
@@ -87,7 +87,7 @@ public sealed class ImapProtocolHandlerSessionTests
 
         Diagnostics.Diff("sent", Capability + "A002 LIST \"\" *\r\nA003 LOGOUT\r\n", run.Sent);
         Assert.AreEqual(Capability + "A002 LIST \"\" *\r\nA003 LOGOUT\r\n", run.Sent);
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 993, true) { PoolScheme = "imaps" }, run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 993, true) { PoolScheme = "imaps" }, run.Connector.Targets.Single() with { Events = NoTransferEvents.Instance, AcceptsKeptSession = null });
         Assert.IsEmpty(run.Tls.Handshakes);
         Diagnostics.Assert("result", TransferResult.Success(0), run.Result);
         Assert.AreEqual(TransferResult.Success(0), run.Result);

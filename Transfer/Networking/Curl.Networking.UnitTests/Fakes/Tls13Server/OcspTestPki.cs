@@ -15,12 +15,16 @@ internal sealed class OcspTestPki : IDisposable
 {
     public const string OcspSigningOid = "1.3.6.1.5.5.7.3.9";
 
-    public OcspTestPki()
+    public OcspTestPki(string caName = "CN=Test OCSP CA")
     {
-        X509CertificateRequest caRequest = new("CN=Test OCSP CA", CaKey, HashAlgorithmName.SHA256);
+        X509CertificateRequest caRequest = new(caName, CaKey, HashAlgorithmName.SHA256);
         caRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         Ca = caRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
-        Leaf = Issue(new X509CertificateRequest("CN=localhost", LeafKey, HashAlgorithmName.SHA256), [0x01, 0x23, 0x45]);
+        X509CertificateRequest leafRequest = new("CN=localhost", LeafKey, HashAlgorithmName.SHA256);
+        SubjectAlternativeNameBuilder leafNames = new();
+        leafNames.AddDnsName("localhost");
+        leafRequest.CertificateExtensions.Add(leafNames.Build());
+        Leaf = Issue(leafRequest, [0x01, 0x23, 0x45]);
     }
 
     public ECDsa CaKey { get; } = ECDsa.Create(ECCurve.NamedCurves.nistP256);

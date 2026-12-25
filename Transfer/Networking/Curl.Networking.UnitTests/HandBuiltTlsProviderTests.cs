@@ -37,6 +37,9 @@ public sealed partial class HandBuiltTlsProviderTests
 
     private static readonly IPEndPoint ServerEndPoint = new(IPAddress.Loopback, 443);
 
+    // The server the session tests' connections were opened for, as the connector tells the provider.
+    private static readonly TlsSessionPeer ServerPeer = new("https", CertificateHost, 443);
+
     private static readonly string[] Http11 = ["http/1.1"];
 
     private static X509Certificate2 s_serverCertificate = null!;
@@ -192,6 +195,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreSame(ServerEndPoint, connection.RemoteEndPoint);
         Assert.AreSame(localEndPoint, connection.LocalEndPoint);
         Assert.IsFalse(connection.HasPeerClosed);
+        Assert.IsFalse(connection.HasInputPending);
         Diagnostics.Assert("peer certificate length", s_serverCertificate.RawData.Length, result.PeerCertificates.Single().Length);
         CollectionAssert.AreEqual(s_serverCertificate.RawData, result.PeerCertificates.Single().ToArray());
         Assert.IsNotNull(result.Timings);
@@ -604,10 +608,10 @@ public sealed partial class HandBuiltTlsProviderTests
         }
     }
 
-    // curl 8.18.0 OpenSSL -v, untrusted self-signed root, exit 60: "SSL connection using", the
-    // ALPN answer and the certificate before the error (ADR-0371, BL-1202).
+    // curl 8.24.0 OpenSSL -v, untrusted self-signed root, exit 60: the chain is refused inside the handshake, so no
+    // "SSL connection using" or certificate line precedes the error (STD-471, BL-6880; curl 8.18.0 printed them, BL-1202).
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_WithAnUntrustedSelfSignedChainInTheOpenSslBuild_ReportsAFailedHandshakeCarryingTheCertificate()
+    public async Task AuthenticateAsClientAsync_WithAnUntrustedSelfSignedChainInTheOpenSslBuild_ReportsAFailedHandshakeThatNegotiatedNothing()
     {
         var events = new RecordingTransferEvents();
         Diagnostics.Arrange("build", "OpenSSL");
@@ -627,16 +631,11 @@ public sealed partial class HandBuiltTlsProviderTests
         var handshake = Assert.ContainsSingle(events.Handshakes);
         Diagnostics.Assert("handshake failed", true, handshake.Failed);
         Assert.IsTrue(handshake.Failed);
-        Diagnostics.Assert("protocol version", SslProtocols.Tls12, handshake.ProtocolVersion);
-        Assert.AreEqual(SslProtocols.Tls12, handshake.ProtocolVersion);
-        Diagnostics.Assert("cipher suite", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, handshake.CipherSuite);
-        Assert.AreEqual(TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, handshake.CipherSuite);
+        Diagnostics.Assert("protocol version", SslProtocols.None, handshake.ProtocolVersion);
+        Assert.AreEqual(SslProtocols.None, handshake.ProtocolVersion);
         CollectionAssert.AreEqual(Http11, handshake.OfferedApplicationProtocols.ToArray());
-        CollectionAssert.AreEqual(s_serverCertificate.RawData, handshake.ServerCertificate!.RawData);
-        Diagnostics.Assert("certificate verified", false, handshake.CertificateVerified);
-        Assert.IsFalse(handshake.CertificateVerified);
-        Diagnostics.Assert("verified host name", CertificateHost, handshake.VerifiedHostName);
-        Assert.AreEqual(CertificateHost, handshake.VerifiedHostName);
+        Diagnostics.Assert("error message", "SSL certificate problem: self-signed certificate", result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.ErrorMessage);
     }
 
     // curl 8.18.0 OpenSSL -v -k --tlsv1.3 against a TLS 1.2 server, exit 35: the ALPN offer and
@@ -1439,9 +1438,14 @@ public sealed partial class HandBuiltTlsProviderTests
         {
             await serverTask;
         }
-        catch (Exception exception) when (exception is AuthenticationException or IOException or ObjectDisposedException)
+        catch (Exception exception) when (exception is AuthenticationException or IOException or ObjectDisposedException || IsSchannelInternalFailure(exception))
         {
             // The server side fails whenever the client refuses or abandons the handshake.
         }
     }
+
+    // Schannel answers a certificate_revoked alert with CRYPT_E_REVOKED, which SslStream's server throws as its
+    // internal InternalException rather than an AuthenticationException (BL-6880).
+    private static bool IsSchannelInternalFailure(Exception exception) =>
+        exception.GetType().FullName == "System.Net.InternalException";
 }

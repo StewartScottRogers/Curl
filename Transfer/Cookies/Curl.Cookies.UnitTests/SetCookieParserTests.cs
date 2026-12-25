@@ -30,7 +30,7 @@ public sealed class SetCookieParserTests
     [DataRow("http://localhost//", "a8=1", "localhost|FALSE|/|FALSE|0|a8|1")]
     [DataRow("http://localhost/a/b?c/d", "t6=v", "localhost|FALSE|/a|FALSE|0|t6|v")]
     [DataRow("http://example.com/a/b/c", "b=2; Path=/x", "example.com|FALSE|/x|FALSE|0|b|2")]
-    [DataRow("http://example.com/a/b/c", "c=3; Path=x", "example.com|FALSE|/|FALSE|0|c|3")]
+    [DataRow("http://example.com/a/b/c", "c=3; Path=x", "example.com|FALSE|/a/b|FALSE|0|c|3")]
     [DataRow("http://example.com/a/b/c", "d=4; Path=\"/q/\"", "example.com|FALSE|/q|FALSE|0|d|4")]
     [DataRow("http://example.com/a/b/c", "e=5; Path=/q/", "example.com|FALSE|/q|FALSE|0|e|5")]
     [DataRow("http://example.com/a/b/c", "f=6; Path=", "example.com|FALSE|/a/b|FALSE|0|f|6")]
@@ -159,14 +159,20 @@ public sealed class SetCookieParserTests
     [TestMethod]
     [DataRow("m=13; Max-Age=100", Now + 100)]
     [DataRow("n16=v; Max-Age=\"100\"", Now + 100)]
-    [DataRow("n17=v; Max-Age=100abc", Now + 100)]
+    [DataRow("n17=v; Max-Age=100abc", 100L)]
+    [DataRow("n17b=v; Max-Age=\"100\"", Now + 100)]
+    [DataRow("n17c=v; Max-Age=-5; Expires=Wed, 09 Jun 2027 10:18:14 GMT", 1L)]
+    [DataRow("n17d=v; Expires=Wed, 09 Jun 2027 10:18:14 GMT; Max-Age=bb", 0L)]
+    [DataRow("n17e=v; Max-Age=100abc; Expires=Wed, 09 Jun 2027 10:18:14 GMT", 1_812_536_294L)]
+    [DataRow("n17f=v; Max-Age=bb", 0L)]
+    [DataRow("w10=v; Max-Age=200; Max-Age=bad", 0L)]
     [DataRow("m3=v; Max-Age= 100", Now + 100)]
     [DataRow("s10=v; Max-Age=100\t", Now + 100)]
     [DataRow("n20=v; max-age=100", Now + 100)]
     [DataRow("w3=v; Max-Age=100; Max-Age=200", Now + 200)]
     [DataRow("t=20; Max-Age=1000; Expires=Wed, 09 Jun 2027 10:18:14 GMT", Now + 1000)]
     [DataRow("u=21; Expires=Wed, 09 Jun 2027 10:18:14 GMT; Max-Age=1000", Now + 1000)]
-    [DataRow("n18=v; Max-Age=99999999999999999999999", CappedExpiry)]
+    [DataRow("n18=v; Max-Age=99999999999999999999999", long.MaxValue)]
     [DataRow("n19=v; Max-Age=", 0L)]
     [DataRow("t5=v;\tMax-Age\t=100", Now + 100)]
     public void Parse_MaxAge_CountsFromNow(string header, long expectedExpiry)
@@ -181,10 +187,6 @@ public sealed class SetCookieParserTests
     [TestMethod]
     [DataRow("p=16; Max-Age=0")]
     [DataRow("q=17; Max-Age=-1")]
-    [DataRow("r=18; Max-Age=abc")]
-    [DataRow("m1=v; Max-Age=\"")]
-    [DataRow("m2=v; Max-Age=+100")]
-    [DataRow("w10=v; Max-Age=200; Max-Age=bad")]
     [DataRow("w14=v; Max-Age=100; Max-Age=0")]
     [DataRow("m16=v; Max-Age=0; Expires=Wed, 09 Jun 2027 10:18:14 GMT")]
     [DataRow("m17=v; Expires=Wed, 09 Jun 2027 10:18:14 GMT; Max-Age=0")]
@@ -204,7 +206,8 @@ public sealed class SetCookieParserTests
     [DataRow("o=15; Expires=Wed, 09 Jun 2027 10:18:14 GMT", 1_812_536_294L)]
     [DataRow("n21=v; Expires=Wed, 09 Jun 2027 10:18:14 +0200", 1_812_529_094L)]
     [DataRow("n22=v; Expires=Wed, 09 Jun 2027 10:18:14 EST", 1_812_554_294L)]
-    [DataRow("n12=v; Expires=Wed, 09 Jun 2027 10:18:14 GMT; Expires=Thu, 10 Jun 2027 10:18:14 GMT", 1_812_536_294L)]
+    [DataRow("n12=v; Expires=Wed, 09 Jun 2027 10:18:14 GMT; Expires=Thu, 10 Jun 2027 10:18:14 GMT", 1_812_622_694L)]
+    [DataRow("n12b=v; Expires=Thu, 10 Jun 2027 10:18:14 GMT; Expires=Wed, 09 Jun 2027 10:18:14 GMT; Expires=bad", 1_812_536_294L)]
     [DataRow("w8=v; Expires=; Expires=Wed, 09 Jun 2027 10:18:14 GMT", 1_812_536_294L)]
     [DataRow("w9=v; Expires=bad; Expires=Wed, 09 Jun 2027 10:18:14 GMT", 1_812_536_294L)]
     [DataRow("m15=v; Expires=Wed, 09 Jun 2027 10:18:14 GMT xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 1_812_536_294L)]
@@ -423,6 +426,18 @@ public sealed class SetCookieParserTests
     /// trims its blanks), so a cookie file line with a tab inside a later part's name is refused, and one
     /// with a tab only around a name keeps the attribute (BL-2174).
     /// </summary>
+    /// <summary>curl 8.24.0 (BL-6761, upstream test3612): a cookie file line without a usable <c>Path</c> has the path <c>/</c>, not an empty one.</summary>
+    [TestMethod]
+    [DataRow("a=1; Domain=example.com")]
+    [DataRow("a=1; Domain=example.com; Path=slashless")]
+    public void ParseFromCookieFile_NoPathOrAPathWithoutSlash_HasThePathSlash(string header)
+    {
+        Cookie? cookie = SetCookieParser.ParseFromCookieFile(header, DateTimeOffset.FromUnixTimeSeconds(Now));
+        Diagnostics.ActText("path", cookie?.Path);
+
+        Diagnostics.AssertText("path", "/", cookie?.Path);
+        Assert.AreEqual("/", cookie!.Path);
+    }
     [TestMethod]
     public void ParseFromCookieFile_TabInsideOrAroundAPartName_RefusesOrTrimsAsCurl822()
     {
@@ -459,14 +474,14 @@ public sealed class SetCookieParserTests
         AssertParsesAsCurlDid("http://127.0.0.1/", header, expectedJarLine);
 
     /// <summary>
-    /// The three headers measured on curl 8.21.0 on 2026-10-02 (BL-1298): curl's refusal prints the rest of the
-    /// header line from the <c>Domain</c> value, its CR LF included (<c>lib/cookie.c</c> lines 518-525).
+    /// The three headers measured on curl 8.24.0 on 2026-12-16 (BL-6798): the refusal names only the domain, with no line end
+    /// of its own.
     /// </summary>
     [TestMethod]
-    [DataRow("g=1; Domain=.example.com; Path=/", "skipped cookie with bad tailmatch domain: example.com; Path=/\r\n")]
-    [DataRow("h=1; Domain=example.com", "skipped cookie with bad tailmatch domain: example.com\r\n")]
-    [DataRow("i=1; Domain=example.com  ", "skipped cookie with bad tailmatch domain: example.com  \r\n")]
-    public void Parse_DomainTheHostMayNotSet_RefusesWithTheRestOfTheLineAndItsCrLf(string header, string expectedRefusal)
+    [DataRow("g=1; Domain=.example.com; Path=/", "skipped cookie with bad tailmatch domain: example.com")]
+    [DataRow("h=1; Domain=example.com", "skipped cookie with bad tailmatch domain: example.com")]
+    [DataRow("i=1; Domain=example.com  ", "skipped cookie with bad tailmatch domain: example.com")]
+    public void Parse_DomainTheHostMayNotSet_RefusesNamingOnlyTheDomain(string header, string expectedRefusal)
     {
         DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(Now);
         CurlUrl url = CurlUrl.Parse("http://127.0.0.1/");

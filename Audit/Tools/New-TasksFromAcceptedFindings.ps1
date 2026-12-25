@@ -326,7 +326,11 @@ function New-FindingTask($Finding, $Reopen, [string[]]$Earlier, [string]$BoardSc
     # Files "Fix AF-####: <title>", or "Re-fix AF-####: <title>" when $Reopen holds the re-audit that
     # reopened it, through task-board.ps1 new. Returns the new ID, '' under -WhatIf, 'failed'.
     $verb = if ($Reopen) { 'Re-fix' } else { 'Fix' }
-    $newArgs = @('new', '-Title', "$verb $($Finding.Id): $($Finding.Title)", '-Priority', (Get-TaskPriority $Finding.Severity), '-Pipeline', (Get-TaskPipeline $Finding.Auditor))
+    $title = "$verb $($Finding.Id): $($Finding.Title)"
+    # Windows PowerShell 5.1 hands a native child an argument's embedded double quotes unescaped,
+    # so a title quoting a word ("at once", AF-1032) split into stray positional arguments.
+    if ($PSVersionTable.PSVersion.Major -lt 7) { $title = $title.Replace('"', '\"') }
+    $newArgs = @('new', '-Title', $title, '-Priority', (Get-TaskPriority $Finding.Severity), '-Pipeline', (Get-TaskPipeline $Finding.Auditor))
     $touches = @(Get-TaskTouches $Finding.Location $Root)
     # A process finding is about how the factory works, and its location is in the logs, which
     # are no repository path; its fix is in the factory's script.

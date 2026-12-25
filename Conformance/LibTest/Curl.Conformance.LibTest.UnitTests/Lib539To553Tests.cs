@@ -344,30 +344,30 @@ public sealed class Lib544Tests
 }
 
 [TestClass]
-public sealed class Lib547Tests
+public sealed class Lib551Tests
 {
     [TestMethod]
     public async Task RunAsync_Case548PostsTheFields_OthersSetTheIoctlCallbackAndPerform()
     {
         var run548 = new PortRun(new FakeCurlEngine { PerformResult = CurlCode.LoginDenied }, 548, "http://x/548", "http://proxy", "u:p");
-        var run547 = new PortRun(new FakeCurlEngine(), 547, "http://x/547", "http://proxy", "u:p");
+        var run551 = new PortRun(new FakeCurlEngine(), 551, "http://x/551", "http://proxy", "u:p");
 
-        LibTestResult result548 = await new Lib547().RunAsync(run548.Context, CancellationToken.None);
-        LibTestResult result547 = await new Lib547().RunAsync(run547.Context, CancellationToken.None);
+        LibTestResult result548 = await new Lib551().RunAsync(run548.Context, CancellationToken.None);
+        LibTestResult result551 = await new Lib551().RunAsync(run551.Context, CancellationToken.None);
 
         Assert.AreEqual((int)CurlCode.LoginDenied, result548.ExitCode);
-        Assert.AreEqual((int)CurlCode.Ok, result547.ExitCode);
-        Assert.AreEqual("lib547", new Lib547().ProgramName);
+        Assert.AreEqual((int)CurlCode.Ok, result551.ExitCode);
+        Assert.AreEqual("lib551", new Lib551().ProgramName);
     }
 
     [TestMethod]
     public void BlurbReader_ReadsOnceUntilRewound()
     {
         var error = new StringWriter();
-        var reader = new Lib547.BlurbReader(error);
+        var reader = new Lib551.BlurbReader(error);
         byte[] buffer = new byte[100];
 
-        Assert.AreEqual(Lib547.UploadThis.Length, reader.Read(buffer));
+        Assert.AreEqual(Lib551.UploadThis.Length, reader.Read(buffer));
         Assert.AreEqual(0, reader.Read(buffer));
         Assert.AreEqual(IoctlResult.Ok, reader.Ioctl(IoctlCommand.RestartRead));
         Assert.AreEqual(IoctlResult.Ok, reader.Ioctl((IoctlCommand)2));
@@ -380,14 +380,14 @@ public sealed class Lib547Tests
     public void BlurbReader_IoctlRestartReadAlone_RewindsTheUpload()
     {
         var error = new StringWriter();
-        var reader = new Lib547.BlurbReader(error);
+        var reader = new Lib551.BlurbReader(error);
         byte[] buffer = new byte[100];
         reader.Read(buffer);
 
         IoctlResult result = reader.Ioctl(IoctlCommand.RestartRead);
 
         Assert.AreEqual(IoctlResult.Ok, result);
-        Assert.AreEqual(Lib547.UploadThis.Length, reader.Read(buffer));
+        Assert.AreEqual(Lib551.UploadThis.Length, reader.Read(buffer));
         Assert.AreEqual("READ!\nREWIND!\nREAD!\n", error.ToString());
     }
 
@@ -395,7 +395,7 @@ public sealed class Lib547Tests
     public void BlurbReader_IoctlNop_NeitherRewindsNorSaysSo()
     {
         var error = new StringWriter();
-        var reader = new Lib547.BlurbReader(error);
+        var reader = new Lib551.BlurbReader(error);
         byte[] buffer = new byte[100];
         reader.Read(buffer);
 
@@ -410,21 +410,21 @@ public sealed class Lib547Tests
     public void BlurbReader_ReadIntoABufferExactlyTheUploadsSize_HandsOverTheUpload()
     {
         var error = new StringWriter();
-        var reader = new Lib547.BlurbReader(error);
-        byte[] buffer = new byte[Lib547.UploadThis.Length];
+        var reader = new Lib551.BlurbReader(error);
+        byte[] buffer = new byte[Lib551.UploadThis.Length];
 
-        Assert.AreEqual(Lib547.UploadThis.Length, reader.Read(buffer));
+        Assert.AreEqual(Lib551.UploadThis.Length, reader.Read(buffer));
 
-        Assert.AreEqual(Lib547.UploadThis, System.Text.Encoding.ASCII.GetString(buffer));
+        Assert.AreEqual(Lib551.UploadThis, System.Text.Encoding.ASCII.GetString(buffer));
         Assert.AreEqual("READ!\n", error.ToString());
     }
 
     [TestMethod]
     public async Task TestAsync_OnACleanedUpLibrary_FailsMajorBad()
     {
-        var run = new PortRun(null, 547, "http://x/");
+        var run = new PortRun(null, 551, "http://x/");
 
-        await Lib547.TestAsync(run.Context, run.Steps, await PortRun.CleanedUpLibraryAsync(), CancellationToken.None);
+        await Lib551.TestAsync(run.Context, run.Steps, await PortRun.CleanedUpLibraryAsync(), CancellationToken.None);
 
         Assert.AreEqual(LibTestErrorCodes.MajorBad, run.Steps.Result);
     }

@@ -13,7 +13,7 @@ namespace Curl.Original.Protocol.Http;
 /// </content>
 public sealed partial class HttpProtocolHandlerTests
 {
-    private const string AnyAuthRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+    private const string AnyAuthRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     [TestMethod]
     public async Task ExecuteAsync_AnyAuthNegotiateWithoutATicket_SendsTheRequestAgainWithoutAHeaderAndEndsOnIts401()
@@ -127,7 +127,6 @@ public sealed partial class HttpProtocolHandlerTests
     /// </summary>
     private static string[] ExpectedAnyAuthWithoutATicketEvents(string failure) =>
     [
-        "* using HTTP/1.x",
         "> " + AnyAuthRequest,
         "* Request completely sent off",
         "< HTTP/1.1 401 Unauthorized\r\n",

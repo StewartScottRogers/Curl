@@ -114,6 +114,22 @@ public sealed class DatagramOpenResult
     }
 
     /// <summary>
+    /// Returns this failed result with <paramref name="errorMessage" /> as its <see cref="ErrorMessage" />, keeping
+    /// everything else, for a connector that knows more about the failure.
+    /// </summary>
+    /// <param name="errorMessage">The message curl prints for the failure.</param>
+    /// <returns>The result with the other message.</returns>
+    public DatagramOpenResult WithErrorMessage(string errorMessage) =>
+        new(Channel, ExitCode, errorMessage)
+        {
+            ConnectionNumber = ConnectionNumber,
+            UnresolvedHost = UnresolvedHost,
+            UnresolvedPort = UnresolvedPort,
+            IsNegativeDnsCacheEntry = IsNegativeDnsCacheEntry,
+            Resolution = Resolution,
+        };
+
+    /// <summary>
     /// Returns this result with <paramref name="connectionNumber" /> as its
     /// <see cref="ConnectionNumber" />, keeping everything else.
     /// </summary>

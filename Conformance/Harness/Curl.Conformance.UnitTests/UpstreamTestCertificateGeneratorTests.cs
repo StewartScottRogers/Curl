@@ -78,8 +78,6 @@ public sealed class UpstreamTestCertificateGeneratorTests
         Assert.AreEqual(
             Convert.ToHexString(Single<X509SubjectKeyIdentifierExtension>(authority).SubjectKeyIdentifierBytes.Span),
             Convert.ToHexString(Single<X509AuthorityKeyIdentifierExtension>(authority).KeyIdentifier!.Value.Span));
-        Assert.AreEqual("http://test.curl.se/ca/EdelCurlRoot.cer", Single<X509AuthorityInformationAccessExtension>(authority).EnumerateCAIssuersUris().Single());
-        StringAssert.Contains(Encoding(authority, "2.5.29.31"), "http://test.curl.se/ca/EdelCurlRoot.crl");
         Assert.AreEqual(6000, (authority.NotAfter - authority.NotBefore).Days);
     }
 
@@ -105,6 +103,29 @@ public sealed class UpstreamTestCertificateGeneratorTests
         Assert.AreEqual(300, (server.NotAfter - server.NotBefore).Days);
         CollectionAssert.AreEqual(server.RawData, File.ReadAllBytes(Path.Combine(outputFolder, "test-localhost.der")));
         CollectionAssert.AreEqual(server.PublicKey.ExportSubjectPublicKeyInfo(), File.ReadAllBytes(Path.Combine(outputFolder, "test-localhost.pub.der")));
+    }
+
+    // Windows downloads what either extension names while it builds a chain, blocking the thread for up to 15 seconds, so
+    // a certificate that carried one made an in-memory case wait on the network (BL-7071). The .prm files name both.
+    [TestMethod]
+    [DataRow("test-ca")]
+    [DataRow("test-client-cert")]
+    [DataRow("test-client-eku-only")]
+    [DataRow("test-localhost")]
+    [DataRow("test-localhost.nn")]
+    [DataRow("test-localhost0h")]
+    [DataRow("test-localhost-san-first")]
+    [DataRow("test-localhost-san-last")]
+    public void Generate_VendoredParametersNamingFilesOnAWebServer_LeavesBothExtensionsOut(string prefix)
+    {
+        string parameters = File.ReadAllText(Path.Combine(ParametersFolder, prefix + ".prm"));
+        Assert.Contains("authorityInfoAccess", parameters);
+        Assert.Contains("crlDistributionPoints", parameters);
+
+        using X509Certificate2 certificate = Load(prefix + ".crt");
+
+        Assert.IsNull(certificate.Extensions["1.3.6.1.5.5.7.1.1"], "authorityInfoAccess");
+        Assert.IsNull(certificate.Extensions["2.5.29.31"], "crlDistributionPoints");
     }
 
     [TestMethod]
@@ -185,7 +206,6 @@ public sealed class UpstreamTestCertificateGeneratorTests
     [DataRow("keyUsage = nonRepudiation", "nonRepudiation")]
     [DataRow("extendedKeyUsage = codeSigning", "codeSigning")]
     [DataRow("subjectAltName = IP:127.0.0.1", "IP:127.0.0.1")]
-    [DataRow("crlDistributionPoints = URI:http://x/", "URI:http://x/")]
     [DataRow("nameConstraints = critical,permitted;DNS:x", "nameConstraints")]
     public void GenerateCertificateAuthority_ExtensionValueItDoesNotWrite_Throws(string line, string named)
     {
@@ -246,9 +266,6 @@ public sealed class UpstreamTestCertificateGeneratorTests
 
     private static T Single<T>(X509Certificate2 certificate)
         where T : X509Extension => certificate.Extensions.OfType<T>().Single();
-
-    private static string Encoding(X509Certificate2 certificate, string oid) =>
-        System.Text.Encoding.ASCII.GetString(certificate.Extensions[oid]!.RawData);
 
     private static IEnumerable<string?> Usages(X509Certificate2 certificate) =>
         Single<X509EnhancedKeyUsageExtension>(certificate).EnhancedKeyUsages.Cast<Oid>().Select(oid => oid.Value);

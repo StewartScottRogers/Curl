@@ -22,12 +22,12 @@ public sealed class Cgr099Tests
     private const string Opened = "150 Opening BINARY mode data connection\r\n";
 
     private const string ExpectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nEPRT |1|127.0.0.1|52273|\r\n"
-        + "TYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+        + "TYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
 
     private static readonly IPEndPoint Listening = new(IPAddress.Loopback, 52273);
 
     [TestMethod]
-    public async Task ExecuteAsync_RefusalArrivesWhileAwaitingConnect_SizeKnown_QuitsWithExit10AndPartialFileMessage()
+    public async Task ExecuteAsync_RefusalArrivesWhileAwaitingConnect_SizeKnown_EndsWithExit10AndPartialFileMessage()
     {
         // curl -sS -P localhost ftp://127.0.0.1:20964/file.txt, SIZE 18: exit 10 in 1.5 s,
         // "curl: (10) Received only partial file: 0 bytes", QUIT sent.
@@ -40,7 +40,7 @@ public sealed class Cgr099Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RefusalArrivesWhileAwaitingConnect_SizeUnknown_QuitsWithExit10AndAcceptFailedMessage()
+    public async Task ExecuteAsync_RefusalArrivesWhileAwaitingConnect_SizeUnknown_EndsWithExit10AndAcceptFailedMessage()
     {
         // The same with SIZE=500 Unknown command: "curl: (10) FTP: The server failed to connect to data port".
         var pending = new ScriptedPendingConnection(Listening, null);
@@ -71,7 +71,8 @@ public sealed class Cgr099Tests
             mutable =>
             {
                 mutable.FtpPort = "-";
-                // Far past any scheduling stall on a loaded CI runner: no test here waits for it to run out.
+                // The clock stands still, so the accept limit never passes however slow the computer is.
+                mutable.TimeProvider = new SteppingTimeProvider();
                 mutable.FtpAcceptTimeout = TimeSpan.FromMinutes(5);
             });
         var handler = new FtpProtocolHandler(

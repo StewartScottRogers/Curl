@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 
@@ -7,7 +8,7 @@ namespace Curl.Extended.Protocol.SocketIo;
 /// Serves <c>socketio://host[:port]/namespace[?query]</c> and its TLS form <c>socketios://</c> (ADR-1035):
 /// connects to the host's Engine.IO v4 WebSocket transport at <c>/socket.io/</c>, the URL's query
 /// appended to the handshake's, joins the namespace the URL's path names, emits the <c>-d</c> JSON array (or the <c>-T</c> file)
-/// as an event, and writes each event received as one JSON array per line until the server disconnects.
+/// as an event, and writes each event received as one JSON array per line until the server disconnects (a cut connection is exit 8).
 /// </summary>
 /// <param name="connector">Opens the connection, with TLS for <c>socketios</c>.</param>
 /// <param name="randomSource">The source of the <c>Sec-WebSocket-Key</c> and each frame's mask.</param>
@@ -26,9 +27,14 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
-            return await TransferAsync(context).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, output)).ConfigureAwait(false);
         }
         catch (IOException)
         {
@@ -36,7 +42,7 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
         }
         catch (SocketIoException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
     }
 
@@ -76,7 +82,7 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
     private static int PortOf(CurlUrl url, bool isSecure) =>
         url.Port >= 0 ? url.Port : isSecure ? 443 : 80;
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream output)
     {
         string? emit = SocketIoEmit.From(await EventPayloadAsync(context).ConfigureAwait(false));
         CurlUrl url = context.Url;
@@ -94,24 +100,24 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
         }
 
         context.Progress.ReportTransferStarted();
-        TransferResult result = await ExchangeResultAsync(connection, context, emit).ConfigureAwait(false);
+        TransferResult result = await ExchangeResultAsync(connection, context, emit, output).ConfigureAwait(false);
         await connection.DisposeAsync().ConfigureAwait(false);
         return result;
     }
 
-    private async ValueTask<TransferResult> ExchangeResultAsync(IConnection connection, ITransferContext context, string? emit)
+    private async ValueTask<TransferResult> ExchangeResultAsync(IConnection connection, ITransferContext context, string? emit, Stream output)
     {
         try
         {
-            return TransferResult.Success(await ExchangeAsync(connection, context, emit).ConfigureAwait(false));
+            return TransferResult.Success(await ExchangeAsync(connection, context, emit, output).ConfigureAwait(false));
         }
         catch (SocketIoException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
     }
 
-    private async ValueTask<long> ExchangeAsync(IConnection connection, ITransferContext context, string? emit)
+    private async ValueTask<long> ExchangeAsync(IConnection connection, ITransferContext context, string? emit, Stream output)
     {
         byte[] keyBytes = new byte[KeyLength];
         randomSource.Fill(keyBytes);
@@ -120,6 +126,6 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
         await connection.FlushAsync(context.CancellationToken).ConfigureAwait(false);
         ReadOnlyMemory<byte> afterHead = await SocketIoUpgrade.ReadReplyAsync(connection, key, context.CancellationToken).ConfigureAwait(false);
         var channel = new WebSocketMessageChannel(connection, randomSource, afterHead);
-        return await new SocketIoSession(channel, NamespaceOf(context), emit, context.Output, context.TimeProvider, context.Progress, context.Credentials, context.Http?.BearerToken).RunAsync(context.CancellationToken).ConfigureAwait(false);
+        return await new SocketIoSession(channel, NamespaceOf(context), emit, output, context.TimeProvider, context.Progress, context.Credentials, context.Http?.BearerToken).RunAsync(context.CancellationToken).ConfigureAwait(false);
     }
 }

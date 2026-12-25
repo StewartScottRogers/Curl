@@ -31,20 +31,16 @@ internal static class SmbWriteRequest
     // the SMB header.
     private const ushort DataOffset = 0x40;
 
-    /// <summary>
-    /// Encodes the request, NetBIOS header first. Its lengths declare
-    /// <paramref name="dataLength" /> bytes of data even when <paramref name="data" /> holds
-    /// fewer, as curl's do when the source ends before the size it gave.
-    /// </summary>
+    /// <summary>Encodes the request, NetBIOS header first, declaring exactly the bytes of data it carries.</summary>
     /// <param name="userId">The UID the session setup response assigned.</param>
     /// <param name="treeId">The TID the tree connect response assigned.</param>
     /// <param name="fileId">The FID the open response assigned.</param>
     /// <param name="offset">Where in the file the data goes.</param>
-    /// <param name="dataLength">The bytes of data the request declares, at most <see cref="MaxDataLength" />.</param>
-    /// <param name="data">The bytes of data sent, at most <paramref name="dataLength" />.</param>
+    /// <param name="data">The bytes of data sent, at most <see cref="MaxDataLength" />.</param>
     /// <returns>The bytes to send.</returns>
-    public static byte[] Encode(ushort userId, ushort treeId, ushort fileId, long offset, int dataLength, ReadOnlySpan<byte> data)
+    public static byte[] Encode(ushort userId, ushort treeId, ushort fileId, long offset, ReadOnlySpan<byte> data)
     {
+        int dataLength = data.Length;
         var message = new byte[SmbMessageHeader.Length + ParametersLength + data.Length];
         SmbMessageHeader.Write(message, SmbMessageHeader.WriteAndXCommand, userId, treeId, ParametersLength + dataLength);
         Span<byte> parameters = message.AsSpan(SmbMessageHeader.Length, ParametersLength);

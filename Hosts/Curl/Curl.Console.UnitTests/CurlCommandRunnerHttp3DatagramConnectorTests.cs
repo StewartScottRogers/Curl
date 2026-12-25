@@ -3,6 +3,8 @@ using System.Net.Sockets;
 using Curl.Engine;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
+using Curl.Quic;
+using Curl.Tls;
 
 namespace Curl.Console;
 
@@ -34,6 +36,68 @@ public sealed class CurlCommandRunnerHttp3DatagramConnectorTests
         Assert.IsNotEmpty(datagrams.Sent);
         Assert.IsGreaterThanOrEqualTo(1200, datagrams.Sent[0].Length);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, 47260), datagrams.SentTo[0]);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task RunAsync_WithHttp3Only_AsksForTheCertificateStatusOnEveryPlatformWhenCertStatusIsGiven(bool certStatus)
+    {
+        RecordingDatagramConnector datagrams = new();
+        string[] option = certStatus ? ["--cert-status"] : [];
+
+        await CurlComposition.CreateRunner(
+                new MemoryStream(),
+                new MemoryStream(),
+                new MemoryStream(),
+                new RefusingTcpDialer(),
+                new LoopbackDnsResolver(),
+                datagrams,
+                parsesAsWindowsBuild: false, parsesAsQuicBuild: true)
+            .RunAsync(["-s", "--http3-only", .. option, "https://127.0.0.1:47260/"]);
+
+        Assert.AreEqual(certStatus, ClientHelloIn(datagrams.Sent).Extensions.Any(extension => extension.Type == TlsExtensionType.StatusRequest));
+    }
+
+    // Measured with curl 8.24.0 on Windows: over QUIC a CURL_CA_BUNDLE that does not exist is exit 77, and over TCP Schannel never reads it (ADR-1896).
+    [TestMethod]
+    [DataRow("--http3-only", CurlExitCode.SslCacertBadfile)]
+    [DataRow("--http1.1", CurlExitCode.CouldntConnect)]
+    public async Task RunAsync_OnTheWindowsBuildWithAMissingCurlCaBundle_FailsWithExit77OverHttp3Alone(string version, CurlExitCode expected)
+    {
+        RecordingDatagramConnector datagrams = new();
+
+        int exitCode = await CurlComposition.CreateRunner(
+                new MemoryStream(),
+                new MemoryStream(),
+                new MemoryStream(),
+                new RefusingTcpDialer(),
+                new LoopbackDnsResolver(),
+                datagrams,
+                parsesAsWindowsBuild: true, parsesAsQuicBuild: true,
+                readEnvironmentVariable: name => name == "CURL_CA_BUNDLE" ? Path.Combine(AppContext.BaseDirectory, "no-such-bundle.pem") : null)
+            .RunAsync(["-s", version, "https://127.0.0.1:47260/"]);
+
+        Assert.AreEqual((int)expected, exitCode);
+    }
+
+    // The ClientHello the client's first Initial packets carry, which may take more than one datagram.
+    private static ClientHello ClientHelloIn(IReadOnlyList<byte[]> datagrams)
+    {
+        QuicCryptoReassembler received = new();
+        List<byte> bytes = [];
+        QuicLongHeaderPacket first = (QuicLongHeaderPacket)QuicPacketCodec.Decode(datagrams[0], 0).Packet;
+        using QuicPacketProtection protection = QuicPacketProtection.CreateClientInitial(first.DestinationConnectionId.Span);
+        foreach (byte[] datagram in datagrams)
+        {
+            QuicLongHeaderPacket packet = (QuicLongHeaderPacket)protection.Unprotect(datagram, 0, null).Packet!;
+            foreach (QuicCryptoFrame frame in QuicFrameCodec.Decode(packet.Payload, QuicPacketType.Initial).OfType<QuicCryptoFrame>())
+            {
+                bytes.AddRange(received.Receive(frame));
+            }
+        }
+
+        return ClientHello.Decode(HandshakeMessageReader.Read(bytes.ToArray()).Message!.Body).Value;
     }
 
     [TestMethod]

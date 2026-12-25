@@ -18,11 +18,7 @@ internal static class HttpFileEnvironment
     /// <summary>Gives the path of the environment file beside the .http file at <paramref name="httpFilePath" />.</summary>
     /// <param name="httpFilePath">The .http file's path, as given.</param>
     /// <returns>The path, keeping the directory part of <paramref name="httpFilePath" /> as it was written.</returns>
-    public static string PathBeside(string httpFilePath)
-    {
-        int separator = Math.Max(httpFilePath.LastIndexOf('/'), httpFilePath.LastIndexOf('\\'));
-        return httpFilePath[..(separator + 1)] + FileName;
-    }
+    public static string PathBeside(string httpFilePath) => HttpFilePaths.Beside(httpFilePath, FileName);
 
     /// <summary>Sets the variables of the environment named <paramref name="name" /> in the file at <paramref name="path" />.</summary>
     /// <param name="path">The environment file's path.</param>

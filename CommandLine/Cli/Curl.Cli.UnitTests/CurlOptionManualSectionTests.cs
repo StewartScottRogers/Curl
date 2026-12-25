@@ -5,8 +5,8 @@ using Curl.Testing;
 namespace Curl.Cli;
 
 /// <summary>
-/// Pins <see cref="CurlOptionManualSection"/> to curl 8.23.0's <c>--help &lt;option&gt;</c>, measured on
-/// 2026-12-03 with the ucrt64 reference build (Git for Windows' <c>ucrt64\bin\curl.exe</c>) writing to a
+/// Pins <see cref="CurlOptionManualSection"/> to curl 8.24.0's <c>--help &lt;option&gt;</c>, measured on
+/// 2026-12-16 with the ucrt64 reference build (Git for Windows' <c>ucrt64\bin\curl.exe</c>) writing to a
 /// redirected standard output. That build is a debug build, which knows the <c>DEBUGBUILD</c> options
 /// <c>--test-duphandle</c> and <c>--test-event</c>; their four lines keep a release build's <c>incorrect</c>. <c>help-option-&lt;name&gt;.txt</c> under <c>HelpReference</c> is one section, its
 /// CR LF line ends made LF. <c>help-option-measurements.txt</c> holds one line per subject - every long name in
@@ -94,7 +94,7 @@ public sealed class CurlOptionManualSectionTests
     }
 
     [TestMethod]
-    [DataRow("--no-compressed")]
+    [DataRow("--ftp-ssl")]
     [DataRow("--include")]
     public void TryGetLines_OptionTheManualHasNoHeadingFor_IsTrueWithNoLines(string subject)
     {
@@ -104,6 +104,44 @@ public sealed class CurlOptionManualSectionTests
         Diagnostics.Assert("line count", 0, lines.Count);
         Assert.IsTrue(found);
         Assert.IsEmpty(lines);
+    }
+
+    [TestMethod]
+    public void TryGetLines_NegatedBooleanWithoutNoForm_IsTheOptionsOwnEntry()
+    {
+        // tests/data/test1726 of curl 8.24.0: --help --no-fail-early shows the entry of --fail-early.
+        bool found = TryGetLines("--no-fail-early", out IReadOnlyList<string> lines);
+
+        Diagnostics.Assert("found", true, found);
+        Diagnostics.Assert("entry heading", "    --fail-early", lines[0]);
+        Assert.IsTrue(found);
+        Assert.AreEqual("    --fail-early", lines[0]);
+        Assert.IsFalse(lines.Any(line => line.StartsWith("    --fail-early-", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    [DataRow("--npn")]
+    [DataRow("--no-npn")]
+    public void TryGetLines_Npn_IsListedByItsNoForm(string subject)
+    {
+        // curl 8.24.0 gives --npn ARG_NO, as --alpn has, so its manual entry is headed --no-npn.
+        bool found = TryGetLines(subject, out IReadOnlyList<string> lines);
+
+        Diagnostics.Assert("found", true, found);
+        Diagnostics.Assert("entry heading", "    --no-npn", lines[0]);
+        Assert.IsTrue(found);
+        Assert.AreEqual("    --no-npn", lines[0]);
+    }
+
+    [TestMethod]
+    public void TryGetLines_NtlmEntry_SaysTheSupportWasRemovedIn824()
+    {
+        bool found = TryGetLines("--ntlm", out IReadOnlyList<string> lines);
+
+        Diagnostics.Assert("found", true, found);
+        Diagnostics.Assert("second line", "\t    (HTTP) NTLM  authentication support  was  removed in  8.24.0.  This", lines[1]);
+        Assert.IsTrue(found);
+        Assert.AreEqual("\t    (HTTP) NTLM  authentication support  was  removed in  8.24.0.  This", lines[1]);
     }
 
     [TestMethod]

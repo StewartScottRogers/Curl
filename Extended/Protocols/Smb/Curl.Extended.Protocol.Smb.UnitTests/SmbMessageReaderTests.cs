@@ -1,4 +1,5 @@
 using Curl.Extended.Protocol.Smb.Fakes;
+using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
 namespace Curl.Extended.Protocol.Smb;
@@ -7,7 +8,7 @@ namespace Curl.Extended.Protocol.Smb;
 /// Pins <see cref="SmbMessageReader" /> to curl 8.21.0's <c>smb_recv_message</c>: a
 /// message is whole once the NetBIOS length is reached, a frame over 0x9000 or under 36
 /// bytes is exit 56 with curl's text, a byte count past the frame is exit 56, and a
-/// closed connection is waited on until the transfer is cancelled.
+/// connection closed before a message is whole is exit 56 (ADR-1744).
 /// </summary>
 [TestClass]
 public sealed class SmbMessageReaderTests
@@ -96,24 +97,25 @@ public sealed class SmbMessageReaderTests
     }
 
     [TestMethod]
-    public async Task ReceiveAsync_ServerClosesBeforeTheMessageIsWhole_WaitsUntilCancelled()
+    [DataRow(0)]
+    [DataRow(3)]
+    [DataRow(10)]
+    public async Task ReceiveAsync_ServerClosesBeforeTheMessageIsWhole_FailsAsAReceiveError(int bytesSent)
     {
-        var connection = new ScriptedConnection(SmbRecordedExchange.SessionSetupAccepted[..3]);
-        using var cancellation = new CancellationTokenSource();
-        Diagnostics.Arrange("cancellation token", "cancelled; the server sends 3 bytes and closes");
-        await cancellation.CancelAsync();
+        byte[][] reads = bytesSent == 0 ? [] : [SmbRecordedExchange.SessionSetupAccepted[..bytesSent]];
 
-        var thrown = await Assert.ThrowsAsync<OperationCanceledException>(
-            async () => await Reader(connection).ReceiveAsync(cancellation.Token));
+        SmbReceivedMessage received = await Reader(new ScriptedConnection(reads)).ReceiveAsync(CancellationToken.None);
 
-        Diagnostics.Act("thrown", thrown.GetType().Name);
-        Diagnostics.Assert("thrown", nameof(OperationCanceledException) + " or a subclass", thrown.GetType().Name);
+        ActReceived("received", received);
+        Assert.IsNull(received.Bytes);
+        Assert.AreEqual(CurlExitCode.RecvError, received.ExitCode);
+        Assert.AreEqual("Failure when receiving data from the peer", received.ErrorMessage);
     }
 
     private SmbMessageReader Reader(ScriptedConnection connection)
     {
         Diagnostics.ArrangeReplies(connection);
-        return new(connection, TimeProvider.System);
+        return new(connection);
     }
 
     private void ActReceived(string label, SmbReceivedMessage received)

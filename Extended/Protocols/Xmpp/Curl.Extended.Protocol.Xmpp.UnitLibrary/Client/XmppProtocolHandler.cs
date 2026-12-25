@@ -48,7 +48,7 @@ internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tls
             return TransferResult.Failure(failure.ExitCode, failure.Message);
         }
 
-        return await TransferAsync(context, request).ConfigureAwait(false);
+        return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, request, output)).ConfigureAwait(false);
     }
 
     private static async ValueTask<ReadOnlyMemory<byte>?> RequestBodyAsync(ITransferContext context)
@@ -77,7 +77,7 @@ internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tls
         };
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, XElement request)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, XElement request, Stream output)
     {
         ConnectResult connect = await connector.ConnectAsync(TargetOf(context), context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
@@ -88,7 +88,7 @@ internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tls
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new XmppClientFlow(connection, tlsProvider, context.Url.Host, context.Output, context.Progress, createClientNonce, context.SslLevel == TransportSecurityLevel.Required, context.TimeProvider, context.CancellationToken);
+            var flow = new XmppClientFlow(connection, tlsProvider, context.Url.Host, output, context.Progress, createClientNonce, context.SslLevel == TransportSecurityLevel.Required, context.TimeProvider, context.CancellationToken);
             TransferResult result = await RunFlowAsync(flow, context, request).ConfigureAwait(false);
             await flow.DisposeAsync().ConfigureAwait(false);
             return result;
@@ -100,11 +100,11 @@ internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tls
         try
         {
             await flow.RunAsync(context.Credentials, request).ConfigureAwait(false);
-            return TransferResult.Success(flow.BytesWritten);
+            return TransferResult.Success(flow.BytesWritten) with { Report = new TransferReport { DownloadSize = flow.BytesWritten, TlsUpgradeCompletedAt = flow.TlsUpgradeCompletedAt } };
         }
         catch (XmppClientException failure)
         {
-            return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message);
+            return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message) { Report = new TransferReport { DownloadSize = flow.BytesWritten, TlsUpgradeCompletedAt = flow.TlsUpgradeCompletedAt } };
         }
     }
 }

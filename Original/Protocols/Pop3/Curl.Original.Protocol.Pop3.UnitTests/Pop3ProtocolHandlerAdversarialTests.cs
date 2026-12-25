@@ -127,7 +127,7 @@ public sealed class Pop3ProtocolHandlerAdversarialTests
     [DataRow("+OK\r\nabc\r\n.\r", DisplayName = "a dot and a CR")]
     [DataRow("+OK\r\nabc\r", DisplayName = "a lone CR")]
     [DataRow("+OK\r\n..", DisplayName = "a stuffed dot with no CRLF")]
-    public async Task ExecuteAsync_ServerHangsUpInsideTheTerminator_SucceedsWritingAPrefixOfTheBodyWithoutQuit(string reply)
+    public async Task ExecuteAsync_ServerHangsUpInsideTheTerminator_FailsPartialFileWritingAPrefixOfTheBodyWithoutQuit(string reply)
     {
         // The recorder always ends a reply in CRLF, so these cannot be measured; the oracle is that
         // the run ends, sends no QUIT on a dead connection, and writes no byte the server did not send.
@@ -139,7 +139,9 @@ public sealed class Pop3ProtocolHandlerAdversarialTests
         Assert.AreEqual(Capa + Retr1, run.Sent);
         Diagnostics.AssertValues("written is a prefix of the body", true, body.StartsWith(written, StringComparison.Ordinal));
         Assert.StartsWith(written, body);
-        Assert.AreEqual(TransferResult.Success(written.Length), run.Result);
+        Assert.AreEqual(
+            TransferResult.Failure(CurlExitCode.PartialFile, Pop3SessionMessages.BodyEndedBeforeEndMarker, written.Length),
+            run.Result);
     }
 
     [TestMethod]

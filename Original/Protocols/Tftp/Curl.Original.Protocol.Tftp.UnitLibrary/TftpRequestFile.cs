@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -144,7 +145,7 @@ internal sealed class TftpRequestFile
             byte value = encoded[index];
             if (IsEscape(encoded, index))
             {
-                value = (byte)((HexValue(encoded[index + 1]) << 4) | HexValue(encoded[index + 2]));
+                value = byte.Parse(encoded.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
                 index += 2;
             }
 
@@ -159,6 +160,4 @@ internal sealed class TftpRequestFile
         encoded[index] == '%' && index + 2 < encoded.Length && IsHexDigit(encoded[index + 1]) && IsHexDigit(encoded[index + 2]);
 
     private static bool IsHexDigit(byte value) => char.IsAsciiHexDigit((char)value);
-
-    private static int HexValue(byte value) => value <= '9' ? value - '0' : (value | 0x20) - 'a' + 10;
 }

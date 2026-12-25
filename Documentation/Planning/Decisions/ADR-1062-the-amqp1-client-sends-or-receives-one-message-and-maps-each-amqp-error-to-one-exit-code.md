@@ -19,7 +19,7 @@ ends.
   by the smaller of the peer's max-frame-size and 65536) and waits for a disposition; otherwise it attaches as receiver
   with the path as source, grants link-credit 1, reads the one transfer (across frames while `more` is set), settles
   it accepted unless it came settled, and writes its data, amqp-value or amqp-sequence sections to the output (binary
-  as is, strings and symbols in UTF-8, scalars as invariant text). Then detach (closed), end and close.
+  as is, strings and symbols in UTF-8, scalars as invariant text; a body with no such form is released, ADR-1789). Then detach (closed), end and close.
 - **SASL first.** `--user` offers PLAIN with an empty authorization identity, otherwise ANONYMOUS; the hostname is the
   URL's host.
 - **Exit codes.**

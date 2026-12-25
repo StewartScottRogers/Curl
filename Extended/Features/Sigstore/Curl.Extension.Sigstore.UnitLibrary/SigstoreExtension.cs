@@ -6,7 +6,7 @@ namespace Curl.Extension.Sigstore;
 
 /// <summary>
 /// The <c>--sigstore-bundle</c> extension (ADR-1101): writes a downloaded file only once a Sigstore bundle shows it was
-/// signed by the expected identity, as <c>cosign verify-blob</c> checks it. <c>Curl.Extension.Composition</c>
+/// signed by the expected identity or managed key, as <c>cosign verify-blob</c> checks it. <c>Curl.Extension.Composition</c>
 /// registers its options, description and transfer hook.
 /// </summary>
 public static class SigstoreExtension
@@ -21,7 +21,7 @@ public static class SigstoreExtension
     public static ExtensionOption IdentityOption { get; } = new(
         "sigstore-identity",
         ExtensionOptionArgument.Value,
-        "The e-mail address or URI the signing certificate must name (needed with --sigstore-bundle)");
+        "The e-mail address or URI the signing certificate must name (needed with --sigstore-bundle unless --sigstore-key is given)");
 
     /// <summary>Gets the <c>--sigstore-issuer &lt;url&gt;</c> option.</summary>
     public static ExtensionOption IssuerOption { get; } = new(
@@ -29,18 +29,30 @@ public static class SigstoreExtension
         ExtensionOptionArgument.Value,
         "The OIDC issuer the signing certificate must name (default: any)");
 
+    /// <summary>Gets the <c>--sigstore-key &lt;pem-file&gt;</c> option.</summary>
+    public static ExtensionOption KeyOption { get; } = new(
+        "sigstore-key",
+        ExtensionOptionArgument.Value,
+        "PEM file of the public key that must have signed the bundle, in place of --sigstore-identity, --sigstore-issuer and --sigstore-root");
+
     /// <summary>Gets the <c>--sigstore-root &lt;pem-file&gt;</c> option.</summary>
     public static ExtensionOption RootOption { get; } = new(
         "sigstore-root",
         ExtensionOptionArgument.Value,
-        "PEM file of the Fulcio CA certificates to trust (needed with --sigstore-bundle)");
+        "PEM file of the Fulcio CA certificates to trust (needed with --sigstore-bundle unless --sigstore-trusted-root or --sigstore-key is given)");
+
+    /// <summary>Gets the <c>--sigstore-trusted-root &lt;json-file&gt;</c> option.</summary>
+    public static ExtensionOption TrustedRootOption { get; } = new(
+        "sigstore-trusted-root",
+        ExtensionOptionArgument.Value,
+        "Sigstore trusted_root.json of the Fulcio CAs, transparency logs, certificate transparency logs and timestamp authorities to trust (default: the public Rekor v1 and certificate transparency logs, with the CAs of --sigstore-root)");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "sigstore",
-        "Verifies a download against a Sigstore bundle - digest, signature, Fulcio certificate chain and signer identity - before writing it.",
+        "Verifies a download against a Sigstore bundle - digest, signature, signing time, Fulcio certificate chain, transparency log inclusion and signer identity - before writing it. The signature is over the download, or over a DSSE envelope whose in-toto statement names the download's digest; what the statement claims (its predicate) is not judged. The signing time must be proven by a trusted log's signed entry timestamp or a trusted authority's RFC 3161 timestamp, and every RFC 3161 timestamp must verify when the trusted root lists a timestamp authority. The signing certificate must carry a signed certificate timestamp by a trusted certificate transparency log; one without is accepted only when the trusted root lists no such log. Every transparency log entry must be for the signature and prove its inclusion: a Merkle inclusion proof that leads to the root hash of a checkpoint signed by a trusted log. A v0.1 bundle may give the signed entry timestamp instead. A bundle without a log entry is accepted only when the trusted root lists no log. A bundle signed with a managed key has no certificate: --sigstore-key names the public key (ECDSA P-256, P-384 or P-521, Ed25519 or Ed25519ph, or RSA from 2048 bits with PKCS #1 v1.5 or PSS and SHA-256) that must have made the signature and that every log entry must name, and the other checks stay. Without --sigstore-key such a bundle is refused.",
         [],
-        [BundleOption, IdentityOption, IssuerOption, RootOption],
+        [BundleOption, IdentityOption, IssuerOption, KeyOption, RootOption, TrustedRootOption],
         new Uri("https://docs.sigstore.dev/about/bundle/"));
 
     /// <summary>
@@ -52,22 +64,12 @@ public static class SigstoreExtension
     public static ITransferHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        SigstoreExpectation expectation = new(values.ValueOf(BundleOption), values.ValueOf(IdentityOption), values.ValueOf(IssuerOption), values.ValueOf(RootOption));
-        var companions = CompanionsGiven(expectation);
-        if (expectation.BundlePath is null)
+        SigstoreExpectation expectation = new(values.ValueOf(BundleOption), values.ValueOf(IdentityOption), values.ValueOf(IssuerOption), values.ValueOf(RootOption), values.ValueOf(TrustedRootOption), values.ValueOf(KeyOption));
+        if (expectation.BundlePath is null && expectation.CompanionsGiven.Length == 0)
         {
-            return companions.Length == 0 ? null : throw new ArgumentException($"{companions} needs --sigstore-bundle");
+            return null;
         }
 
-        if (expectation.Identity is null)
-        {
-            throw new ArgumentException(BundleNeedsCompanions);
-        }
-
-        return expectation.RootPath is null ? throw new ArgumentException(BundleNeedsCompanions) : new SigstoreTransferHook(expectation);
+        return expectation.Refusal is { } refusal ? throw new ArgumentException(refusal) : new SigstoreTransferHook(expectation);
     }
-
-    private const string BundleNeedsCompanions = "--sigstore-bundle needs --sigstore-identity and --sigstore-root";
-    private static string CompanionsGiven(SigstoreExpectation expectation) =>
-        string.Join(", ", new[] { (expectation.Identity, "--sigstore-identity"), (expectation.RootPath, "--sigstore-root"), (expectation.Issuer, "--sigstore-issuer") }.Where(option => option.Item1 is not null).Select(option => option.Item2));
 }

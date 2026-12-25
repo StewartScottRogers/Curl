@@ -27,7 +27,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// and gives no cancel reason for is exit 67 <c>Login denied</c> with nothing more sent.</item>
 /// <item>A <c>334</c> whose text is not base64 (empty text or text starting <c>=</c> is an
 /// empty challenge) is handed over empty to a mechanism that ignores it. A mechanism that
-/// reads it - every GSSAPI challenge, the first one a CRAM-MD5, DIGEST-MD5 or NTLM exchange
+/// reads it - every GSSAPI challenge, the first one a CRAM-MD5 or DIGEST-MD5 exchange
 /// answers - is cancelled with <c>*</c>: the reply is read whatever it is, the mechanism is
 /// dropped from the offered ones and the authenticator chooses again. None left is exit 67
 /// <c>Authentication cancelled</c> (BL-774).</item>
@@ -55,10 +55,10 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
 
     private static readonly char[] MechanismSeparators = [' ', '\t'];
 
-    /// <summary>The SASL mechanisms curl 8.21.0 knows by name, in any case.</summary>
+    /// <summary>The SASL mechanisms curl 8.24.0 knows by name, in any case.</summary>
     private static readonly HashSet<string> KnownMechanisms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "NTLM", "XOAUTH2", "OAUTHBEARER", "SCRAM-SHA-1", "SCRAM-SHA-256",
+        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "XOAUTH2", "OAUTHBEARER", "SCRAM-SHA-1", "SCRAM-SHA-256",
     };
 
     /// <summary>
@@ -114,29 +114,36 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     }
 
     /// <summary>
-    /// Reads the mechanism named by <c>AUTH=</c> in the login options: <c>--login-options</c>
-    /// when given, otherwise the URL's <c>;</c> options.
+    /// Reads the <c>AUTH=</c> options of <paramref name="loginOptions" /> (<c>--login-options</c>
+    /// when given, otherwise the URL's <c>;</c> options) as curl 8.24.0's <c>smtp_parse_url_options</c>
+    /// does: every option is <c>AUTH=</c> (in any case) naming <c>*</c> or a mechanism curl knows, in
+    /// any case, and every one counts, so <c>AUTH=GSSAPI;AUTH=PLAIN</c> prefers both (BL-6793).
+    /// Anything else (<c>AUTH=BOGUS</c>, <c>AUTH=</c>, <c>FOO=BAR</c>) is exit 3 once connected, before a
+    /// byte is sent (measured, CGR-104).
     /// </summary>
-    /// <param name="loginOptions">The login options, or <see langword="null" />.</param>
-    /// <returns>The first <c>AUTH=</c> value, or <see langword="null" /> when there is none.</returns>
-    internal static string? RequiredMechanism(string? loginOptions) =>
-        loginOptions?.Split(';')
-            .FirstOrDefault(option => option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase))?[AuthOption.Length..];
+    /// <param name="loginOptions">The login options, or <see langword="null" /> for none.</param>
+    /// <returns>The mechanisms they prefer, or <see langword="null" /> when curl refuses them.</returns>
+    internal static SaslMechanismPreference? ReadLoginOptions(string? loginOptions)
+    {
+        var preference = new SaslMechanismPreference();
+        foreach (string option in SaslMechanismPreference.SplitLoginOptions(loginOptions) ?? [string.Empty])
+        {
+            if (!option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase) || !preference.TryAdd(option[AuthOption.Length..]))
+            {
+                return null;
+            }
+        }
+
+        return preference;
+    }
 
     /// <summary>
-    /// Tells whether curl 8.22.0's <c>smtp_parse_url_options</c> accepts
-    /// <paramref name="loginOptions" />: every option is <c>AUTH=</c> (in any case) naming
-    /// <c>*</c> or a mechanism curl knows, in any case. Anything else (<c>AUTH=BOGUS</c>,
-    /// <c>AUTH=</c>, <c>FOO=BAR</c>) is exit 3 once connected, before a byte is sent
-    /// (measured, CGR-104).
+    /// Tells whether curl 8.24.0's <c>smtp_parse_url_options</c> accepts
+    /// <paramref name="loginOptions" /> (see <see cref="ReadLoginOptions" />).
     /// </summary>
     /// <param name="loginOptions">The login options, or <see langword="null" /> for none.</param>
     /// <returns><see langword="true" /> when curl accepts them.</returns>
-    internal static bool AreLoginOptionsValid(string? loginOptions) =>
-        (loginOptions ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .All(option => option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase)
-                && option[AuthOption.Length..] is var mechanism
-                && (mechanism == "*" || KnownMechanisms.Contains(mechanism)));
+    internal static bool AreLoginOptionsValid(string? loginOptions) => ReadLoginOptions(loginOptions) is not null;
 
     /// <summary>
     /// Collects the mechanisms every <c>AUTH</c> line of <paramref name="ehlo" /> offers.
@@ -160,7 +167,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
 
     private static bool CanAuthenticate(SaslRequest request, List<string> offered) =>
         request.Credential is not null
-        || (External.Equals(request.RequiredMechanism, StringComparison.OrdinalIgnoreCase)
+        || (request.NamesExternal()
             && offered.Contains(External, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
@@ -194,9 +201,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     private static string EncodeDeferredInitialResponse(byte[] message) => message.Length == 0 ? string.Empty : Convert.ToBase64String(message);
 
     /// <summary>
-    /// Decodes a <c>334</c> challenge. One that is not base64 is empty when its text starts
-    /// with <c>=</c> or <paramref name="mechanism" /> ignores it (ADR-0133), and cancels the
-    /// exchange otherwise (BL-774).
+    /// Decodes a <c>334</c> challenge. One that is not base64, <c>=</c> included, is empty when
+    /// <paramref name="mechanism" /> ignores it (ADR-0133), and cancels the exchange otherwise
+    /// (BL-774, ADR-1733).
     /// </summary>
     /// <param name="reply">The <c>334</c> reply.</param>
     /// <param name="mechanism">The exchange's mechanism.</param>
@@ -212,35 +219,38 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
             return buffer[..written];
         }
 
-        return text.StartsWith('=') || !ReadsChallenge(mechanism, index) ? [] : null;
+        return ReadsChallenge(mechanism, index) ? null : [];
     }
 
     /// <summary>
     /// Whether curl decodes challenge <paramref name="index" /> of <paramref name="mechanism" />
     /// (<c>get_server_message</c> in <c>lib/sasl.c</c>): every GSSAPI challenge, and the first
-    /// one a CRAM-MD5, DIGEST-MD5 or NTLM exchange answers (NTLM's Type 2).
+    /// one a CRAM-MD5 or DIGEST-MD5 exchange answers.
     /// </summary>
     private static bool ReadsChallenge(string mechanism, int index) =>
         mechanism.ToUpperInvariant() switch
         {
             "GSSAPI" => true,
-            "CRAM-MD5" or "DIGEST-MD5" or "NTLM" => index == 0,
+            "CRAM-MD5" or "DIGEST-MD5" => index == 0,
             _ => false,
         };
 
     private SaslRequest CreateRequest()
     {
         MailRequestOptions mail = context.Mail ?? new MailRequestOptions();
+        // The handler refused invalid login options with exit 3 before it got here.
+        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.DecodedOptions)!;
         // With --oauth2-bearer and no user, curl 8.22.0 sends an empty user and password to a
         // mechanism an AUTH= option allows (measured, BL-5963).
         return new SaslRequest(
             context.Credentials ?? (mail.BearerToken is null ? null : new NetworkCredential()),
             mail.SaslAuthorizationIdentity,
             mail.BearerToken,
-            RequiredMechanism(mail.LoginOptions ?? context.Url.Options),
+            preference.RequiredMechanism,
             mail.ServiceName ?? DefaultServiceName,
             context.Url.Host,
-            context.Url.Port);
+            context.Url.Port,
+            preference.AllowedMechanisms);
     }
 
     /// <summary>
@@ -330,8 +340,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// </summary>
     private void ReportNoWayToLogIn(SaslRequest request, List<string> offered)
     {
-        List<string> reasons = ReasonsNoneWasChosen(request, OfferedAndPreferred(request, offered));
-        if (reasons.Count > 0)
+        List<string> allowed = OfferedAndPreferred(request, offered);
+        List<string> reasons = ReasonsNoneWasChosen(request, allowed);
+        if (reasons.Count > 0 || GssApiWasPassedOver(request, allowed))
         {
             context.Events.ReportInfo(SmtpConnectionInfoLines.NoSaslMechanismSelectable);
             foreach (string reason in reasons)
@@ -362,11 +373,18 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
             : [];
 
     /// <summary>
+    /// Whether a user was given and <c>GSSAPI</c> was offered and allowed, which curl passes over without a
+    /// reason line when it has no ticket or domain to use (STD-589).
+    /// </summary>
+    private static bool GssApiWasPassedOver(SaslRequest request, List<string> offered) =>
+        request is { Credential: not null, BearerToken: null } && IsAllowedAndOffered(request, offered, "GSSAPI");
+
+    /// <summary>
     /// curl passes over EXTERNAL, named by <c>AUTH=EXTERNAL</c> and offered, when <c>-u</c>
     /// gave a password (<c>sasl_choose_external</c>).
     /// </summary>
     private static string[] ExternalReason(SaslRequest request, NetworkCredential credential, List<string> offered) =>
-        credential.Password.Length > 0 && External.Equals(request.RequiredMechanism, StringComparison.OrdinalIgnoreCase) && IsOffered(offered, External)
+        credential.Password.Length > 0 && request.NamesExternal() && IsOffered(offered, External)
             ? [SmtpConnectionInfoLines.SaslExternalNotChosenWithPassword]
             : [];
 
@@ -374,13 +392,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
         mechanisms.Where(mechanism => IsAllowedAndOffered(request, offered, mechanism)).Select(line);
 
     private static bool IsAllowedAndOffered(SaslRequest request, List<string> offered, string mechanism) =>
-        Allows(request.RequiredMechanism, mechanism) && IsOffered(offered, mechanism);
+        request.Allows(mechanism) && IsOffered(offered, mechanism);
 
     private static bool IsOffered(List<string> offered, string mechanism) => offered.Contains(mechanism, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Whether <c>AUTH=</c> allows <paramref name="mechanism" />: absent, <c>*</c>, or naming it.</summary>
-    private static bool Allows(string? requiredMechanism, string mechanism) =>
-        requiredMechanism is null or "*" || mechanism.Equals(requiredMechanism, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Exit 67 carrying the last reply read as the response code.</summary>
     private TransferResult Denied(string message) =>
@@ -400,7 +414,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     }
 
     /// <summary>
-    /// Accepts a <c>235</c> once a message was sent, and for NTLM only after the Type-2 challenge was
+    /// Accepts a <c>235</c> once a message was sent, and for a mechanism that waits on challenges only after they were
     /// answered, since RFC 4422 section 3.6 has the mechanism finish before success (BL-5012).
     /// </summary>
     private ExchangeOutcome Outcome(SmtpReply reply, bool messageSent, string mechanism) =>
@@ -411,7 +425,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// <summary>How many server challenges a mechanism must have had answered before a <c>235</c> is genuine (BL-5810).</summary>
     private static int ChallengesRequired(string mechanism) =>
         mechanism.Equals("DIGEST-MD5", StringComparison.OrdinalIgnoreCase) ? 2
-        : mechanism.Equals("NTLM", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("LOGIN", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("CRAM-MD5", StringComparison.OrdinalIgnoreCase) ? 1
+        : mechanism.Equals("LOGIN", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("CRAM-MD5", StringComparison.OrdinalIgnoreCase) ? 1
         : 0;
 
     /// <summary>
@@ -490,7 +504,11 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
             return ExchangeOutcome.Refused;
         }
 
-        context.Events.ReportInfo(reason);
+        if (reason.Length > 0)
+        {
+            context.Events.ReportInfo(reason);
+        }
+
         return await CancelAsync().ConfigureAwait(false);
     }
 

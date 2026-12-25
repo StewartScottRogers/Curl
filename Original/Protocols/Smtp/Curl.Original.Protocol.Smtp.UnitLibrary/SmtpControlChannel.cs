@@ -40,8 +40,8 @@ internal sealed class SmtpControlChannel(
 {
     private const int ReadBufferSize = 4096;
 
-    /// <summary>How long the wait for <c>QUIT</c>'s reply lasts: curl's disconnect waits about one second (STD-411).</summary>
-    private static readonly TimeSpan QuitReplyTimeout = TimeSpan.FromSeconds(1);
+    /// <summary>How long the wait for <c>QUIT</c>'s reply lasts: curl's disconnect waits two seconds, measured with curl 8.24.0 (BL-7058).</summary>
+    private static readonly TimeSpan QuitReplyTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// The most bytes a reply line may hold before its LF, so that the line with its LF is
@@ -82,6 +82,12 @@ internal sealed class SmtpControlChannel(
     /// </summary>
     public bool QuitSent { get; private set; }
 
+    /// <summary>Gets or sets whether the greeting, <c>EHLO</c> and any <c>AUTH</c> are over, so the session is open.</summary>
+    public bool IsSessionOpen { get; set; }
+
+    /// <summary>Gets or sets whether the message and its end-of-data mark are sent, so only the reply to it is left.</summary>
+    public bool MessageSent { get; set; }
+
     /// <summary>
     /// Gets the connection commands are sent on and replies read from: the one the channel
     /// was built with until <see cref="SwitchTo(IConnection)" />.
@@ -92,6 +98,28 @@ internal sealed class SmtpControlChannel(
     /// Gets the code of the last complete reply read, or 0 before the first.
     /// </summary>
     public int LastReplyCode { get; private set; }
+
+    /// <summary>
+    /// Gets the code <c>%{response_code}</c> keeps when a wait for the server times out, as curl 8.24.0
+    /// reports it: the <c>354</c> that accepted <c>DATA</c> while nothing of the next reply has arrived (STD-514),
+    /// the <c>220</c> that accepted <c>STARTTLS</c> during its TLS handshake, and 0 (<c>000</c>) otherwise (STD-582).
+    /// </summary>
+    public int ReplyCodeKeptByTimeout =>
+        IsSecuringConnection || (LastReplyCode == DataAcceptedCode && !IsReplyUnfinished) ? LastReplyCode : 0;
+
+    /// <summary>
+    /// Gets whether bytes of a reply have arrived that did not complete it, after which curl 8.24.0 reports
+    /// <c>%{response_code}</c> <c>000</c> whatever ends the wait (STD-582).
+    /// </summary>
+    public bool IsReplyUnfinished { get; private set; }
+
+    /// <summary>Gets or sets whether the TLS handshake <c>STARTTLS</c> started is under way; <see cref="SwitchTo(IConnection)" /> ends it.</summary>
+    public bool IsSecuringConnection { get; set; }
+
+    /// <summary>Gets the bytes <see cref="SendBytesAsync" /> has sent: the message, as <c>%{size_upload}</c> counts it.</summary>
+    public long MessageBytesSent { get; private set; }
+
+    private const int DataAcceptedCode = 354;
 
     /// <summary>Gets what the last read from the connection threw, or <see langword="null" /> when it did not throw (STD-414).</summary>
     public IOException? LastReadFailure { get; private set; }
@@ -107,7 +135,11 @@ internal sealed class SmtpControlChannel(
     /// upgraded it to TLS.
     /// </summary>
     /// <param name="secured">The upgraded connection; the caller owns it.</param>
-    public void SwitchTo(IConnection secured) => connection = secured;
+    public void SwitchTo(IConnection secured)
+    {
+        connection = secured;
+        IsSecuringConnection = false;
+    }
 
     /// <summary>
     /// Gets or sets the token that cancels every send and read: the connect phase's while the
@@ -150,6 +182,7 @@ internal sealed class SmtpControlChannel(
     {
         await WriteAsync(bytes).ConfigureAwait(false);
         reporting.ReportDataSent(bytes.Span);
+        MessageBytesSent += bytes.Length;
     }
 
     /// <summary>
@@ -185,6 +218,7 @@ internal sealed class SmtpControlChannel(
     public async ValueTask<SmtpReply?> ReadReplyAsync(Func<string, ValueTask> continuationRead)
     {
         var lines = new List<string>();
+        IsReplyUnfinished = false;
         while (await ReadLineAsync().ConfigureAwait(false) is { } line)
         {
             if (!StartsWithCode(line))
@@ -196,6 +230,7 @@ internal sealed class SmtpControlChannel(
             {
                 lines.Add(line.TrimEnd('\r'));
                 LastReplyCode = int.Parse(line.AsSpan(0, 3), provider: null);
+                IsReplyUnfinished = false;
                 SmtpDiagnosticLogLines.ReplyRead(diagnosticLog, LastReplyCode);
                 return new SmtpReply(LastReplyCode, lines) { FinalLine = line + "\n" };
             }
@@ -238,11 +273,13 @@ internal sealed class SmtpControlChannel(
     }
 
     /// <summary>
-    /// Sends <c>QUIT</c> and reads its reply after a reply line held a NUL byte once the connect phase was over, as
-    /// curl 8.23.0 does (STD-415); a NUL byte in the greeting, <c>EHLO</c> or login sends nothing.
+    /// Sends <c>QUIT</c> and reads its reply after a failure curl 8.24.0 still says goodbye after once the connect
+    /// phase is over: a NUL byte (STD-415), a reply line that is too long, the server response timeout, and a wait for
+    /// the reply to the message that <c>-m</c> ended (STD-587). The same failures in the greeting, <c>EHLO</c> or login
+    /// send nothing.
     /// </summary>
     /// <returns>A task that completes once <c>QUIT</c>'s reply is read.</returns>
-    public ValueTask QuitAfterNulByteAsync() => QuitAsync();
+    public ValueTask QuitAfterFailureAsync() => QuitAsync();
 
     /// <summary>Sends <c>QUIT</c> and reads its reply as <see cref="QuitOrKeepAsync" /> describes.</summary>
     private async ValueTask QuitAsync()
@@ -253,7 +290,7 @@ internal sealed class SmtpControlChannel(
         QuitSent = true;
         CancellationToken transferToken = CancellationToken;
         using var limit = new CancellationTokenSource(QuitReplyTimeout, TimeProvider);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken, limit.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken.IsCancellationRequested ? default : transferToken, limit.Token);
         CancellationToken = linked.Token;
         try
         {
@@ -272,6 +309,10 @@ internal sealed class SmtpControlChannel(
         catch (OperationCanceledException)
         {
             // A QUIT reply that never comes, or a -m that has run out, never replaces the transfer's own result (STD-411).
+        }
+        catch (ServerResponseTimeoutException)
+        {
+            // The end-of-session reply outlasting the server response timeout changes nothing either.
         }
         finally
         {
@@ -312,6 +353,7 @@ internal sealed class SmtpControlChannel(
             }
 
             byte next = buffer[bufferStart++];
+            IsReplyUnfinished = true;
             line.Add(next);
             if (next == (byte)'\n')
             {

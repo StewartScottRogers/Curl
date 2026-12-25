@@ -1,5 +1,6 @@
 using Curl.Conformance.Extended.Amqp1;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Amqp1.Amqp1ProtocolHeaderCases;
 using static Curl.Conformance.Extended.UnitTests.Amqp1.Amqp1SessionLinkCases;
 
@@ -55,21 +56,42 @@ public sealed class Amqp1ConnectionCases
     public Task IdleTimeout_ContainerAsks1000msAndWaits2500_CurlSendsEmptyFrames() =>
         Known.RunCaseAsync(["Amqp1:Core-2.4.5-1"], async () =>
         {
+            TaskCompletionSource waited = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Amqp1ReferenceContainer container = new(new Amqp1ReferenceContainerOptions
             {
                 IdleTimeOut = 1000,
-                LinkBehaviour = new AcceptingLink(dispositionDelay: TimeSpan.FromMilliseconds(2500)),
+                LinkBehaviour = new AcceptingLink(dispositionAfter: waited.Task),
             });
 
-            CurlRunResult result = await RunAsync(container, "-d", "hi");
+            CurlRunResult result = await UnmovingClockRun.EndingAsync(RunIdleFor2500MillisecondsAsync(container, waited), ["-d", "hi"], UnmovingClockRun.HangLimit);
 
             Assert.AreEqual(0, result.ExitCode, Text(result.StandardError));
             ulong?[] descriptors = Descriptors(container);
             int transfer = Array.IndexOf(descriptors, Amqp1ReferenceDescriptors.Transfer);
-            // Real time: on a loaded runner the thread pool may let only one of the five 500 ms ticks through, so this
-            // case checks that empty frames go out at all; Amqp1ClientFlowTests pins their cadence on a fake TimeProvider.
-            Assert.IsGreaterThanOrEqualTo(1, descriptors.Skip(transfer).Count(descriptor => descriptor is null), "curl sent no empty frames while idle past half the container's idle-time-out");
+            Assert.AreEqual(5, descriptors.Skip(transfer).Count(descriptor => descriptor is null), "curl sends an empty frame each half of the container's idle-time-out");
         });
+
+    // Ends five waits of half the idle-time-out once the container has the transfer, and only then lets it answer.
+    private static async Task<CurlRunResult> RunIdleFor2500MillisecondsAsync(Amqp1ReferenceContainer container, TaskCompletionSource waited)
+    {
+        SelectedWaitClock clock = new(TimeSpan.FromMilliseconds(500));
+        Task<CurlRunResult> run = ExtendedConformanceHarness.RunAsync(
+            CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "amqp1://localhost/queue", "-d", "hi"], timeProvider: clock);
+        while (!run.IsCompleted && !Descriptors(container).Contains(Amqp1ReferenceDescriptors.Transfer))
+        {
+            await Task.Delay(1);
+        }
+
+        for (int ended = 0; ended < 5; ended++)
+        {
+            await clock.EndNextWaitAsync(run);
+        }
+
+        // curl is in its next wait only once it has sent the fifth frame.
+        await clock.UntilCurlWaitsAsync(run);
+        waited.SetResult();
+        return await run;
+    }
 
     [TestMethod]
     [SpecRequirement("Amqp1:Core-2.8.15-1")]

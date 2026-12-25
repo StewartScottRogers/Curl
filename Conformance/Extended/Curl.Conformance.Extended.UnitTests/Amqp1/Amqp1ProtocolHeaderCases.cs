@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Amqp1;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Amqp1;
@@ -33,7 +34,7 @@ public sealed class Amqp1ProtocolHeaderCases
         {
             Amqp1ReferenceContainer container = new(new Amqp1ReferenceContainerOptions());
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "-m", "10", "amqp1://localhost/queue"]);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "amqp1://localhost/queue"]);
 
             AssertHeadersAndRefusedLink(container, result);
         });
@@ -46,7 +47,7 @@ public sealed class Amqp1ProtocolHeaderCases
         {
             Amqp1ReferenceContainer container = new(new Amqp1ReferenceContainerOptions());
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tls(5671, container, Certificate)], ["-sS", "-k", "-m", "10", "amqp1s://localhost/queue", "-d", "hi"]);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tls(5671, container, Certificate)], ["-sS", "-k", "amqp1s://localhost/queue", "-d", "hi"]);
 
             AssertHeadersAndRefusedLink(container, result);
         });
@@ -58,7 +59,7 @@ public sealed class Amqp1ProtocolHeaderCases
         {
             Amqp1ReferenceContainer container = new(new Amqp1ReferenceContainerOptions { AnswerHeaderProtocolId = Amqp1ReferenceContainer.AmqpProtocolId });
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "-m", "10", "amqp1://localhost/queue"]);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "amqp1://localhost/queue"]);
 
             Assert.AreEqual(8, result.ExitCode);
             CollectionAssert.AreEqual(Amqp1ReferenceSession.Header(Amqp1ReferenceContainer.SaslProtocolId), result.Exchanges[0].ClientBytes);

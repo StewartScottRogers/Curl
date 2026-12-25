@@ -74,7 +74,7 @@ public sealed partial class ManagedEasyTransferTests
             RunnersContext(
                 options,
                 runnerClock,
-                lowSpeedWatchdog: performer.StartLowSpeedWatchdog(state, options.Transfer, NoDiagnosticLog.Instance),
+                lowSpeedWatchdog: performer.StartLowSpeedWatchdog(state, options.Transfer, "http://h/", NoDiagnosticLog.Instance),
                 maxTimeWatchdog: performer.StartMaxTimeWatchdog(state, options.Transfer, NoDiagnosticLog.Instance)),
             new RedirectPolicy());
         await runnerHandler.Stalled;

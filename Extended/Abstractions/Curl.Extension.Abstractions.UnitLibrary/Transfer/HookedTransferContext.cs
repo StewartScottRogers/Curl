@@ -71,4 +71,5 @@ internal sealed class HookedTransferContext(ITransferContext inner, Stream outpu
     public CancellationToken CancellationToken => inner.CancellationToken;
     public HttpRequestOptions? Http => http;
     public IDiagnosticLog DiagnosticLog => inner.DiagnosticLog;
+    public long ReceiveBufferSize => inner.ReceiveBufferSize;
 }

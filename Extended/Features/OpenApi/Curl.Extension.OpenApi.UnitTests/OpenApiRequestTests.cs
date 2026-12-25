@@ -32,6 +32,28 @@ public sealed class OpenApiRequestTests
         Assert.AreEqual("openapi: operation op needs parameter id", failure.Message);
     }
 
+    // EXT-295: curl removes dot segments and an empty segment names the collection.
+    [TestMethod]
+    [DataRow("simple", "..")]
+    [DataRow("simple", ".")]
+    [DataRow("simple", "")]
+    [DataRow("label", "")]
+    [DataRow("label", ".")]
+    [DataRow("matrix", "")]
+    public void Arguments_PathValueThatWouldAddressAnotherResource_FailsWithExit2(string style, string value)
+    {
+        OpenApiParameter id = new("id", "path", style, false, true, false);
+
+        ArgumentExpansionException failure = Assert.ThrowsExactly<ArgumentExpansionException>(() => Arguments(Operation("delete", "http://h", id), null, ("id", value)));
+
+        Assert.AreEqual(CurlExitCode.FailedInit, failure.ExitCode);
+        StringAssert.Contains(failure.Message, "would address another resource");
+    }
+
+    [TestMethod]
+    public void Arguments_PathValueWithDotsThatIsNoDotSegment_IsSent() =>
+        CollectionAssert.AreEqual(new[] { "-X", "DELETE", "http://h/items/..." }, Arguments(Operation("delete", "http://h", Id), null, ("id", "...")).ToArray());
+
     [TestMethod]
     public void Arguments_UrlWithGlobCharacters_TurnsGlobbingOff()
     {

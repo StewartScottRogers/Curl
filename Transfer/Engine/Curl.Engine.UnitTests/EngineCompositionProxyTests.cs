@@ -36,9 +36,22 @@ public sealed class EngineCompositionProxyTests
     }
 
     [TestMethod]
+    public void CreateProxyTunnelOptions_ProxyAnyAuthOnACurlWithoutNtlm_NeverAllowsNtlm()
+    {
+        string[] arguments = ["--proxy-anyauth", "-p", "-x", "127.0.0.1:18602", "http://example.com/a"];
+        Diagnostics.ArrangeCommandLine(arguments);
+        CommandLineOptions parsed = CommandLineParser.Parse(arguments, _ => true).Options!;
+
+        HttpProxyTunnelOptions options = EngineComposition.CreateProxyTunnelOptions(EasyOptionsFromCommandLine.HttpOf(parsed), EasyOptionsFromCommandLine.ProxyOf(parsed), EasyOptionsFromCommandLine.AuthenticationOf(parsed), new SystemSecurityContextFactory());
+
+        Diagnostics.Assert("options.ProxyAuthSchemes", HttpAuthSchemes.Basic | HttpAuthSchemes.Digest | HttpAuthSchemes.Negotiate, options.ProxyAuthSchemes);
+        Assert.AreEqual(HttpAuthSchemes.Basic | HttpAuthSchemes.Digest | HttpAuthSchemes.Negotiate, options.ProxyAuthSchemes);
+    }
+
+    [TestMethod]
     [DataRow(new[] { "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Basic)]
     [DataRow(new[] { "--proxy-digest", "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Digest)]
-    [DataRow(new[] { "--proxy-anyauth", "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Any)]
+    [DataRow(new[] { "--proxy-anyauth", "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Any & ~HttpAuthSchemes.Ntlm)]
     public void CreateProxyTunnelOptions_AllowsTheSchemeTheProxyAuthSwitchesPickAndAnswersWithTheRankedAuthenticator(string[] arguments, HttpAuthSchemes expected)
     {
         HttpProxyTunnelOptions options = TunnelOptionsFor(arguments);
@@ -56,7 +69,7 @@ public sealed class EngineCompositionProxyTests
         string[] arguments = ["--proxy-ntlm", "-U", "u:p", "-p", "-x", "127.0.0.1:18604", "http://example.test/"];
         Diagnostics.ArrangeCommandLine(arguments);
         CurlTransports transports = EngineComposition.CreateTransports(
-            EasyOptionsFromCommandLine.ToolOptionsOf(CommandLineParser.Parse(arguments, _ => true).Options!), EasyOptionsFromCommandLine.NetworkOf(CommandLineParser.Parse(arguments, _ => true).Options!), EasyOptionsFromCommandLine.TlsOf(CommandLineParser.Parse(arguments, _ => true).Options!), EasyOptionsFromCommandLine.HttpOf(CommandLineParser.Parse(arguments, _ => true).Options!), EasyOptionsFromCommandLine.ProxyOf(CommandLineParser.Parse(arguments, _ => true).Options!), EasyOptionsFromCommandLine.AuthenticationOf(CommandLineParser.Parse(arguments, _ => true).Options!));
+            EasyOptionsFromCommandLine.ToolOptionsOf(NtlmBuildCommandLine.Parse(arguments).Options!), EasyOptionsFromCommandLine.NetworkOf(NtlmBuildCommandLine.Parse(arguments).Options!), EasyOptionsFromCommandLine.TlsOf(NtlmBuildCommandLine.Parse(arguments).Options!), EasyOptionsFromCommandLine.HttpOf(NtlmBuildCommandLine.Parse(arguments).Options!), EasyOptionsFromCommandLine.ProxyOf(NtlmBuildCommandLine.Parse(arguments).Options!), EasyOptionsFromCommandLine.AuthenticationOf(NtlmBuildCommandLine.Parse(arguments).Options!));
         HttpAuthRequest request = new("CONNECT", CurlUrl.Parse("http://127.0.0.1:18604/"), "example.test:80", new System.Net.NetworkCredential("u", "p"), null, HttpAuthSchemes.Ntlm, IsProxy: true);
 
         string? value = await transports.ProxyTunnelOptions.ProxyAuthenticator!.CreateAuthorizationAsync(request, [], CancellationToken.None);
@@ -93,7 +106,7 @@ public sealed class EngineCompositionProxyTests
     {
         Diagnostics.ArrangeCommandLine(arguments);
         HttpProxyTunnelOptions options =
-            EngineComposition.CreateProxyTunnelOptions(EasyOptionsFromCommandLine.HttpOf(CommandLineParser.Parse(arguments, _ => true).Options!), EasyOptionsFromCommandLine.ProxyOf(CommandLineParser.Parse(arguments, _ => true).Options!), EasyOptionsFromCommandLine.AuthenticationOf(CommandLineParser.Parse(arguments, _ => true).Options!), new SystemSecurityContextFactory());
+            EngineComposition.CreateProxyTunnelOptions(EasyOptionsFromCommandLine.HttpOf(NtlmBuildCommandLine.Parse(arguments).Options!), EasyOptionsFromCommandLine.ProxyOf(NtlmBuildCommandLine.Parse(arguments).Options!), EasyOptionsFromCommandLine.AuthenticationOf(NtlmBuildCommandLine.Parse(arguments).Options!), new SystemSecurityContextFactory());
         Diagnostics.Act("proxy auth schemes, HTTP/2 tunnel", $"{options.ProxyAuthSchemes}, {options.ProxyHttp2}");
         return options;
     }

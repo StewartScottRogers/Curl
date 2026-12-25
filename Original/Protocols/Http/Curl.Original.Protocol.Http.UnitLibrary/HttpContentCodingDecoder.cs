@@ -31,8 +31,10 @@ namespace Curl.Original.Protocol.Http;
 /// <see cref="HttpTransferMessages.InvalidStoredBlockLengths" />, as curl does (BL-5889).
 /// </para>
 /// <para>
-/// A body that ends before its coding's stream does is not an error: what was decoded is
-/// written and the rest is dropped, as curl does.
+/// A body that ends before its coding's stream does has what was decoded written first, and
+/// <see cref="Finish" /> then fails it with exit 61 (<see cref="HttpTransferMessages.GzipStreamEndedBeforeCompletion" />
+/// and its Deflate, Brotli and Zstd kin), as curl 8.24.0 does; a body with no bytes is no error
+/// (upstream test4271, test4272, test4273, BL-6838).
 /// </para>
 /// <para>
 /// A body with bytes after the end of its gzip member, zlib stream or Brotli stream has the
@@ -89,6 +91,15 @@ internal sealed class HttpContentCodingDecoder(HttpContentCoding coding) : IDisp
     /// </summary>
     private const int SinglyFedLength = 8;
 
+    /// <summary>The exit 61 text of each coding whose body ended before its stream did (curl 8.24.0).</summary>
+    private static readonly Dictionary<HttpContentCoding, string> EndedBeforeCompletionMessages = new()
+    {
+        [HttpContentCoding.Gzip] = HttpTransferMessages.GzipStreamEndedBeforeCompletion,
+        [HttpContentCoding.Deflate] = HttpTransferMessages.DeflateStreamEndedBeforeCompletion,
+        [HttpContentCoding.Brotli] = HttpTransferMessages.BrotliStreamEndedBeforeCompletion,
+        [HttpContentCoding.Zstandard] = HttpTransferMessages.ZstdStreamEndedBeforeCompletion,
+    };
+
     private readonly HttpContentInput input = new();
 
     private readonly byte[] output = new byte[OutputSize];
@@ -113,6 +124,12 @@ internal sealed class HttpContentCodingDecoder(HttpContentCoding coding) : IDisp
     private const int ZLibHeaderLength = 2;
 
     private bool ended;
+
+    /// <summary>Whether any encoded byte has arrived.</summary>
+    private bool received;
+
+    /// <summary>Whether the last Zstandard frame to start has not ended.</summary>
+    private bool zstandardFrameOpen;
 
     /// <summary>How many decoded bytes <see cref="output" /> holds that are not yet handed out.</summary>
     private int heldLength;
@@ -152,11 +169,39 @@ internal sealed class HttpContentCodingDecoder(HttpContentCoding coding) : IDisp
             throw BytesAfterTheEnd();
         }
 
+        received = true;
         return coding switch
         {
             HttpContentCoding.Brotli => DecodeBrotli(encoded),
             HttpContentCoding.Zstandard => DecodeZstandard(encoded),
             _ => DecodeDeflate(encoded),
+        };
+    }
+
+    /// <summary>
+    /// Ends the body: fails when encoded bytes arrived and the coding's stream did not finish,
+    /// as curl 8.24.0's end-of-body flush does for each coding (BL-6838).
+    /// </summary>
+    /// <exception cref="HttpTransferException">The stream ended before completion (exit 61).</exception>
+    internal void Finish()
+    {
+        if (received && !StreamIsComplete())
+        {
+            throw Corrupt(EndedBeforeCompletionMessages[coding]);
+        }
+    }
+
+    /// <summary>
+    /// Tells whether the stream of the encoded bytes that arrived has reached its end: a gzip
+    /// member's end is found from its trailer, a zlib or raw deflate stream says so itself.
+    /// </summary>
+    private bool StreamIsComplete()
+    {
+        return coding switch
+        {
+            HttpContentCoding.Zstandard => !zstandardFrameOpen,
+            HttpContentCoding.Brotli => ended,
+            _ => ended || (decompressor is not null and not GZipStream && HasFinished(decompressor)),
         };
     }
 
@@ -185,7 +230,9 @@ internal sealed class HttpContentCodingDecoder(HttpContentCoding coding) : IDisp
 
         if (status == OperationStatus.InvalidData)
         {
-            throw Corrupt(HttpTransferMessages.BadContentEncoding);
+            // curl 8.24.0's Brotli writer fails with no text of its own; the end-of-transfer
+            // flush, finding the decoder used and unfinished, supplies this one (GF-0152).
+            throw Corrupt(HttpTransferMessages.BrotliStreamEndedBeforeCompletion);
         }
 
         ended = status == OperationStatus.Done;
@@ -213,6 +260,8 @@ internal sealed class HttpContentCodingDecoder(HttpContentCoding coding) : IDisp
             }
         }
         while (status == OperationStatus.DestinationTooSmall || (status == OperationStatus.Done && !encoded.IsEmpty));
+
+        zstandardFrameOpen = status == OperationStatus.NeedMoreData;
 
         if (status == OperationStatus.InvalidData)
         {

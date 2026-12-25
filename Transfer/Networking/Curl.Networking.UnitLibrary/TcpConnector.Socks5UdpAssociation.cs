@@ -47,7 +47,7 @@ public sealed partial class TcpConnector
         }
         catch (OperationCanceledException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
+            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime);
             target.Events.ReportInfo(message);
             return DatagramOpenResult.Failed(CurlExitCode.OperationTimedOut, message);
         }
@@ -62,13 +62,13 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var (addresses, exitCode, message) = await ResolveProxyAsync(socks, target, target.Events, cancellationToken).ConfigureAwait(false);
-        if (addresses.Count == 0)
+        if (message is not null)
         {
-            return DatagramOpenResult.Failed(exitCode, message!);
+            return DatagramOpenResult.Failed(exitCode, message);
         }
 
         var nameResolved = timeProvider.GetTimestamp();
-        var (dialed, lastDialError, lastBindFailure) = await DialFirstReachableAsync(addresses, socks.Port, socks.Host, target, cancellationToken).ConfigureAwait(false);
+        var (dialed, lastDialError, lastBindFailure) = await DialFirstHopAsync(addresses, socks, target, cancellationToken).ConfigureAwait(false);
         if (dialed is null)
         {
             var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(nameResolved).TotalMilliseconds;
@@ -77,7 +77,7 @@ public sealed partial class TcpConnector
                 lastDialError,
                 lastBindFailure,
                 new ConnectTimings(started, nameResolved, null, null),
-                $"Failed to connect to {target.Host}:{target.Port} over proxy {socks.Host} after {elapsedMilliseconds} ms: {DialFailureText(lastBindFailure)}");
+                FailedToConnectOverProxy(target, socks, socks, elapsedMilliseconds, DialFailureText(lastBindFailure)));
             return DatagramOpenResult.Failed(failed.ExitCode, failed.ErrorMessage!);
         }
 
@@ -101,10 +101,7 @@ public sealed partial class TcpConnector
             return DatagramOpenResult.Failed(failure!.ExitCode, failure.ErrorMessage!);
         }
 
-        // RFC 1928 section 6: a relay bound to an unspecified address is reached at the proxy's own address.
-        var relay = association.Relay.Address.Equals(IPAddress.Any) || association.Relay.Address.Equals(IPAddress.IPv6Any)
-            ? new IPEndPoint(dialed.RemoteEndPoint!.Address, association.Relay.Port)
-            : association.Relay;
+        var relay = ReachableRelay(association.Relay, dialed.RemoteEndPoint?.Address);
         IDatagramChannel relayChannel;
         try
         {
@@ -118,6 +115,18 @@ public sealed partial class TcpConnector
 
         target.Events.ReportInfo($"Opened SOCKS5 UDP association to {destination.Host} port {destination.Port} (via relay {relay.Address} port {relay.Port})");
         return DatagramOpenResult.Opened(new Socks5UdpRelayChannel(dialed.Connection, relayChannel, association.DatagramHeader));
+    }
+
+    // RFC 1928 section 6: a relay bound to an unspecified address is reached at the proxy's own address, which for a proxy
+    // behind a Unix domain socket (no address) is this machine's loopback one.
+    private static IPEndPoint ReachableRelay(IPEndPoint relay, IPAddress? proxyAddress)
+    {
+        if (relay.Address.Equals(IPAddress.Any))
+        {
+            return new IPEndPoint(proxyAddress ?? IPAddress.Loopback, relay.Port);
+        }
+
+        return relay.Address.Equals(IPAddress.IPv6Any) ? new IPEndPoint(proxyAddress ?? IPAddress.IPv6Loopback, relay.Port) : relay;
     }
 
     private async ValueTask<(Socks5UdpAssociation? Association, ConnectResult? Failure, ExceptionDispatchInfo? Exception)> RunSocks5UdpAssociateAsync(

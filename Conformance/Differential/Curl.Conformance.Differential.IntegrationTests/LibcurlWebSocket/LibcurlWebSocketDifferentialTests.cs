@@ -12,7 +12,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.LibcurlWebSocket;
 /// Replays <see cref="LibcurlWebSocketCases.All"/> through Curl's Libcurl and the reference
 /// libcurl 8.22.0 against a loopback <see cref="LibcurlWebSocketResponder"/>, one connection per
 /// case and library, and writes the <c>ws_report.txt</c> report in the <c>easy_report.txt</c>
-/// shape (BL-3240). Inconclusive unless <c>CURL_DIFFERENTIAL_REFERENCE_LIBRARY</c> names the
+/// shape (BL-3240). Fails, naming the missing reference, unless <c>CURL_DIFFERENTIAL_REFERENCE_LIBRARY</c> names the
 /// reference shared library; the report goes to <c>CURL_DIFFERENTIAL_REPORT</c> when it names a
 /// file, else to a temporary directory.
 /// </summary>
@@ -41,7 +41,7 @@ public sealed class LibcurlWebSocketDifferentialTests
     {
         if (Environment.GetEnvironmentVariable(ReferenceLibraryVariable) is not { Length: > 0 } referencePath)
         {
-            Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.23.0 shared library.");
+            Assert.Fail($"The reference libcurl 8.24.0 shared library is missing: {ReferenceLibraryVariable} is not set, so Curl cannot be compared with real libcurl. Set it to the reference shared library file.");
             return;
         }
 

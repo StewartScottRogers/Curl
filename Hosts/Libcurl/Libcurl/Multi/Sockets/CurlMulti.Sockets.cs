@@ -7,7 +7,8 @@ namespace Libcurl.Multi;
 
 /// <summary>
 /// The socket-action API of a multi handle (ADR-0588): <see cref="SocketActionAsync"/> is
-/// <c>curl_multi_socket_action</c>, <see cref="Assign"/> is <c>curl_multi_assign</c>, and
+/// <c>curl_multi_socket_action</c>, <see cref="SocketAllAsync"/> and <see cref="SocketAsync"/> are the deprecated
+/// <c>curl_multi_socket_all</c> and <c>curl_multi_socket</c> (ADR-1649), <see cref="Assign"/> is <c>curl_multi_assign</c>, and
 /// <see cref="SetSocketFunction"/> and <see cref="SetTimerFunction"/> set <c>CURLMOPT_SOCKETFUNCTION</c>
 /// and <c>CURLMOPT_TIMERFUNCTION</c> for <c>curl_multi_setopt</c>.
 /// </summary>
@@ -24,6 +25,30 @@ public sealed partial class CurlMulti
     /// <exception cref="ObjectDisposedException">The multi handle has been cleaned up.</exception>
     public ValueTask<(CurlMultiCode Code, int RunningHandles)> SocketActionAsync(CurlSocket socket, CurlSocketSelect events, CancellationToken cancellationToken = default) =>
         LiveTransfer().SocketActionAsync(socket, events, cancellationToken);
+
+    /// <summary>
+    /// <c>curl_multi_socket_all</c> (deprecated since libcurl 7.19.6, still exported by 8.24.0): acts on every
+    /// socket, which is <see cref="SocketActionAsync"/> with <see cref="CurlMultiSockets.Timeout"/> and no
+    /// events, so a timer callback that returns -1 answers <see cref="CurlMultiCode.AbortedByCallback"/> and
+    /// the later reassessment never overwrites it.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The engine's result and <c>running_handles</c>, the transfers still running.</returns>
+    /// <exception cref="ObjectDisposedException">The multi handle has been cleaned up.</exception>
+    public ValueTask<(CurlMultiCode Code, int RunningHandles)> SocketAllAsync(CancellationToken cancellationToken = default) =>
+        SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None, cancellationToken);
+
+    /// <summary>
+    /// <c>curl_multi_socket</c> (deprecated since libcurl 7.19.6, still exported by 8.24.0): acts on one socket
+    /// without saying which events it has, which is <see cref="SocketActionAsync"/> with
+    /// <see cref="CurlSocketSelect.None"/>.
+    /// </summary>
+    /// <param name="socket"><c>s</c>: the socket with the event, or <see cref="CurlMultiSockets.Timeout"/>.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The engine's result and <c>running_handles</c>, the transfers still running.</returns>
+    /// <exception cref="ObjectDisposedException">The multi handle has been cleaned up.</exception>
+    public ValueTask<(CurlMultiCode Code, int RunningHandles)> SocketAsync(CurlSocket socket, CancellationToken cancellationToken = default) =>
+        SocketActionAsync(socket, CurlSocketSelect.None, cancellationToken);
 
     /// <summary><c>curl_multi_assign</c>: sets the value the socket callback receives as <c>socketp</c> for <paramref name="socket"/>.</summary>
     /// <param name="socket"><c>sockfd</c>: the socket.</param>

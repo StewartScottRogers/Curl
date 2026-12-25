@@ -11,9 +11,9 @@ namespace Curl.Console;
 /// <summary>
 /// Pins <c>-C -</c> and <c>--etag-save</c> on a named pipe (BL-6238, fitness finding STD-278), measured on
 /// the OpenSSL curl 8.18.0 for Linux on 2026-12-03: <c>-C - -o &lt;fifo&gt;</c> sizes the pipe as 0 through
-/// <c>stat</c> without opening it and transfers the whole resource, and <c>--etag-save &lt;fifo&gt;</c>, as for
-/// <c>/dev/null</c>, ends with <c>curl: (23) client returned ERROR on write of 16 bytes</c>, because the
-/// file curl truncates before it writes the ETag cannot be truncated. Opening a named pipe for reading
+/// <c>stat</c> without opening it and transfers the whole resource, and <c>--etag-save &lt;fifo&gt;</c> ended with <c>curl: (23)</c> on 8.18.0, which
+/// truncated the file; curl 8.24.0 writes the ETag to a pipe or device after the transfer without truncating it and
+/// exits 0 (BL-6810). Opening a named pipe for reading
 /// waits for a writer, which for <c>-C -</c> was the transfer itself, so both used to hang.
 /// </summary>
 [TestClass]
@@ -62,42 +62,49 @@ public sealed class NamedPipeResumeAndEtagSaveTests
     }
 
     [TestMethod]
-    public async Task RunAsync_EtagSaveToANamedPipe_EndsWithWriteErrorBeforeTruncatingIt()
+    public async Task RunAsync_EtagSaveToANamedPipe_WritesTheEtagWithoutTruncatingItAndExitsZero()
     {
         files.NonRegularPaths.Add("pipe");
         files.ExistingPaths.Add("pipe");
 
-        int exitCode = await RunAsync(AnsweringWithAnEtag(), ["-sS", "--etag-save", "pipe", "-o", "/dev/null", HttpUrl]);
+        int exitCode = await RunAsync(AnsweringWithAnEtag(), ["-sS", "--etag-save", "pipe", HttpUrl]);
 
         string standardErrorText = Encoding.UTF8.GetString(standardError.ToArray());
-        Diagnostics.Assert("stderr", "curl: (23) client returned ERROR on write of 16 bytes" + Environment.NewLine, standardErrorText);
-        Assert.AreEqual("curl: (23) client returned ERROR on write of 16 bytes" + Environment.NewLine, standardErrorText);
-        Diagnostics.Assert("exit code", 23, exitCode);
-        Diagnostics.Assert("write modes", nameof(FileWriteMode.Append), string.Join(",", files.WriteModes.Distinct()));
-        Assert.AreEqual(23, exitCode);
+        Diagnostics.Assert("stderr", string.Empty, standardErrorText);
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("pipe bytes written", "\"abc123\"\n", Encoding.ASCII.GetString(files.Written["pipe"].ToArray()));
+        Assert.AreEqual(string.Empty, standardErrorText);
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("\"abc123\"\n", Encoding.ASCII.GetString(files.Written["pipe"].ToArray()));
         CollectionAssert.DoesNotContain(files.WriteModes, FileWriteMode.Truncate);
     }
 
     [TestMethod]
-    public async Task WriteAsync_SaveFailsWithAnIoException_TellsTheFailureCallbackTheHeaderLineLengthAndRethrows()
+    public async Task RunAsync_EtagSaveToAWindowsNamedPipeName_WritesTheEtagWithoutTruncatingItAndExitsZero()
     {
-        int? reported = null;
-        using EtagSaveStream stream = new((_, _) => throw new IOException("cannot truncate"), null, length => reported = length);
+        const string pipe = @"\\.\pipe\etag";
 
-        await Assert.ThrowsExactlyAsync<IOException>(
-            async () => await stream.WriteAsync("HTTP/1.1 200 OK\r\nETag: \"abc123\"\r\n\r\n"u8.ToArray()));
+        int exitCode = await RunAsync(AnsweringWithAnEtag(), ["-sS", "--etag-save", pipe, HttpUrl], runsOnWindows: true);
 
-        Diagnostics.Assert("reported length", 16, reported);
-        Assert.AreEqual(16, reported);
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("pipe bytes written", "\"abc123\"\n", Encoding.ASCII.GetString(files.Written[pipe].ToArray()));
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("\"abc123\"\n", Encoding.ASCII.GetString(files.Written[pipe].ToArray()));
+        CollectionAssert.DoesNotContain(files.WriteModes, FileWriteMode.Truncate);
     }
 
     [TestMethod]
-    public async Task WriteAsync_SaveFailsWithAnIoExceptionAndNobodyListening_Rethrows()
+    public async Task RunAsync_EtagSaveToANamedPipeWhoseTransferFails_ClosesItWithoutWritingTheEtag()
     {
-        using EtagSaveStream stream = new((_, _) => throw new IOException("cannot truncate"), null);
+        files.NonRegularPaths.Add("pipe");
+        RecordingProtocolHandler failing = new("http", context => ValueTask.FromResult(TransferResult.Failure(CurlExitCode.CouldntConnect, "refused")));
 
-        await Assert.ThrowsExactlyAsync<IOException>(
-            async () => await stream.WriteAsync("HTTP/1.1 200 OK\r\nETag: \"abc123\"\r\n\r\n"u8.ToArray()));
+        int exitCode = await RunAsync(failing, ["-s", "--etag-save", "pipe", HttpUrl]);
+
+        Diagnostics.Assert("exit code", (int)CurlExitCode.CouldntConnect, exitCode);
+        Diagnostics.Assert("pipe bytes written", 0, files.Written["pipe"].ToArray().Length);
+        Assert.AreEqual((int)CurlExitCode.CouldntConnect, exitCode);
+        Assert.AreEqual(0, files.Written["pipe"].ToArray().Length);
     }
 
     [TestMethod]
@@ -200,7 +207,7 @@ public sealed class NamedPipeResumeAndEtagSaveTests
             return TransferResult.Success(2) with { Report = new TransferReport { ResponseCode = 200 } };
         });
 
-    private async Task<int> RunAsync(IProtocolHandler handler, IReadOnlyList<string> arguments)
+    private async Task<int> RunAsync(IProtocolHandler handler, IReadOnlyList<string> arguments, bool runsOnWindows = false)
     {
         Diagnostics.Arrange("command line", string.Join(" ", arguments));
         CurlCommandRunner runner = new(
@@ -210,7 +217,7 @@ public sealed class NamedPipeResumeAndEtagSaveTests
             standardOutput,
             standardError,
             new MemoryStream(),
-            runsOnWindows: false,
+            runsOnWindows: runsOnWindows,
             outputPaths: files);
 
         return await runner.RunAsync(arguments);

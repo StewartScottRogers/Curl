@@ -493,13 +493,13 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     public async Task ConnectAsync_WhenTheSocks5ConnectReplyHasTheWrongVersion_FailsWithProxy()
     {
-        // The proxy answered 04 00 00 01 12 34 56 78 00 50 -> curl: (97) SOCKS5 reply has wrong version, version should be 5.
+        // The proxy answered 04 00 00 01 12 34 56 78 00 50 -> curl: (97) SOCKS5 reply has version 4, version should be 5.
         var (result, proxyConnection) = await ConnectThroughSocksAsync(
             ProxyKind.Socks5,
             "127.0.0.1",
             [.. Socks5NoAuthentication, 0x04, 0x00, 0x00, 0x01, 0x12, 0x34, 0x56, 0x78, 0x00, 0x50]);
 
-        AssertProxyFailure(result, proxyConnection, "SOCKS5 reply has wrong version, version should be 5.");
+        AssertProxyFailure(result, proxyConnection, "SOCKS5 reply has version 4, version should be 5.");
     }
 
     [TestMethod]

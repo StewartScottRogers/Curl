@@ -26,9 +26,31 @@ public sealed class UpstreamCaseVerificationTests
         string sections = "<verify>\n<protocol crlf=\"yes\">\nGET / HTTP/1.1\nDate: expected\nUser-Agent: curl/x\n</protocol>\n"
             + "<strip>\n^Date:\n</strip>\n<strippart>\ns/curl\\/[0-9.]+/curl\\/x/\n# comment\n</strippart>\n</verify>\n";
 
-        string? difference = Verify(sections, Run(received: "GET / HTTP/1.1\r\nDate: now\r\nUser-Agent: curl/8.23.0\r\n"));
+        string? difference = Verify(sections, Run(received: "GET / HTTP/1.1\r\nDate: now\r\nUser-Agent: curl/8.24.0\r\n"));
         ExpectDifference(null, difference);
         Assert.IsNull(difference);
+    }
+
+    [TestMethod]
+    public void FindFirstDifference_FtpCaseProtocolWithoutQuit_StillReportsAQuitReceived()
+    {
+        // From curl 8.24.0 an FTP case lists no QUIT and curl sends none, so one received is a difference.
+        string sections = "<client>\n<server>\nftp\n</server>\n</client>\n<verify>\n<protocol crlf=\"yes\">\nUSER anonymous\n</protocol>\n</verify>\n";
+
+        string? difference = Verify(sections, Run(received: "USER anonymous\r\nQUIT\r\n"));
+
+        Assert.IsNotNull(difference);
+        StringAssert.Contains(difference, "expected the end, got \"QUIT\\r\\n\"");
+    }
+
+    [TestMethod]
+    public void FindFirstDifference_ImapCaseProtocolWithoutQuit_StillReportsTheQuit()
+    {
+        string sections = "<client>\n<server>\nimap\n</server>\n</client>\n<verify>\n<protocol crlf=\"yes\">\nA001 LOGIN\n</protocol>\n</verify>\n";
+
+        string? difference = Verify(sections, Run(received: "A001 LOGIN\r\nQUIT\r\n"));
+
+        Assert.AreEqual("<verify><protocol> differs at byte 12 (line 2): expected the end, got \"QUIT\\r\\n\"", FirstLine(difference));
     }
 
     [TestMethod]

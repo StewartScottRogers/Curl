@@ -1,9 +1,15 @@
 namespace Curl.Tls;
 
-/// <summary>Passes reads and writes through to <paramref name="inner" /> until <see cref="FailWrites" /> is set, then fails every write.</summary>
+/// <summary>
+/// Passes reads and writes through to <paramref name="inner" /> until <see cref="FailWrites" /> is set, or with
+/// <see cref="FailWritesOnceRead" /> until the first read, then fails every write.
+/// </summary>
 internal sealed class WriteFailingTransport(Stream inner) : Stream
 {
     public bool FailWrites { get; set; }
+
+    /// <summary>Gets a value indicating whether the first read sets <see cref="FailWrites" />: what the client sends before it reads still goes out.</summary>
+    public bool FailWritesOnceRead { get; init; }
 
     public override bool CanRead => true;
 
@@ -19,8 +25,11 @@ internal sealed class WriteFailingTransport(Stream inner) : Stream
         set => throw new NotSupportedException();
     }
 
-    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-        inner.ReadAsync(buffer, cancellationToken);
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        FailWrites |= FailWritesOnceRead;
+        return inner.ReadAsync(buffer, cancellationToken);
+    }
 
     public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
         FailWrites ? throw new IOException("The transport is closed.") : inner.WriteAsync(buffer, cancellationToken);

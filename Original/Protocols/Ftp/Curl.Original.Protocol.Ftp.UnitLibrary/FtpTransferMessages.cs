@@ -12,6 +12,22 @@ namespace Curl.Original.Protocol.Ftp;
 internal static class FtpTransferMessages
 {
     /// <summary>
+    /// A download's <c>-r</c> text names no range (exit 33), as curl words <c>CURLE_RANGE_ERROR</c>
+    /// (BL-6771).
+    /// </summary>
+    /// <summary>
+    /// The exit 28 message for <c>--connect-timeout</c> passing while an FTP data connection's
+    /// connect or TLS handshake is unfinished, curl 8.24.0's <c>connect timeout</c> (BL-6818).
+    /// </summary>
+    internal const string DataConnectTimeout = "connect timeout";
+
+    /// <summary>curl 8.24.0's exit 28 message for a passive data connection <c>--connect-timeout</c> ended (measured, BL-7017).</summary>
+    internal static string DataConnectionTimeout(long milliseconds) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timeout after {milliseconds} ms");
+
+    internal const string RangeNotDelivered = "Requested range was not delivered by the server";
+
+    /// <summary>
     /// The server closed the connection before a reply was complete (exit 56), with the errno of this
     /// platform's curl: <see cref="ResponseReadingFailedWithErrno" /> for the running operating system.
     /// </summary>
@@ -20,8 +36,9 @@ internal static class FtpTransferMessages
 
     /// <summary>
     /// The text curl prints when a reply cannot be read: curl formats whatever <c>errno</c> holds, which
-    /// is 0 on Windows (Schannel build) and the <c>EINPROGRESS</c> left by the non-blocking connect on
-    /// the OpenSSL builds: 115 on Linux, measured with curl 8.23.0 for FTP (BL-6472, as SMTP in BL-6456), and 36 on
+    /// is 0 on Windows (Schannel build) and the <c>EAGAIN</c> its last receive left on the OpenSSL builds: 11 on
+    /// Linux, measured with curl 8.24.0 for a connection closed at the greeting, at <c>PWD</c> and between two
+    /// transfers (STD-513; curl 8.23.0 said 115, the <c>EINPROGRESS</c> of its connect, BL-6472), and 35 on
     /// macOS, its value there, not measured.
     /// </summary>
     /// <param name="isWindows">Whether the operating system is Windows.</param>
@@ -29,9 +46,24 @@ internal static class FtpTransferMessages
     /// <returns>The message.</returns>
     internal static string ResponseReadingFailedWithErrno(bool isWindows, bool isMacOs)
     {
-        int errno = isWindows ? 0 : isMacOs ? 36 : 115;
+        int errno = isWindows ? 0 : isMacOs ? 35 : 11;
         return string.Create(CultureInfo.InvariantCulture, $"response reading failed (errno: {errno})");
     }
+
+    /// <summary>
+    /// The text curl prints when the server resets the control connection while a reply is read: <c>Recv failure</c>
+    /// and the platform's words for <c>ECONNRESET</c>, <c>Connection was reset</c> on Windows (measured with curl
+    /// 8.22.0, STD-513) and <c>Connection reset by peer</c> from the C library elsewhere.
+    /// </summary>
+    /// <param name="isWindows">Whether the operating system is Windows.</param>
+    /// <returns>The message.</returns>
+    internal static string RecvFailureConnectionReset(bool isWindows) =>
+        isWindows ? "Recv failure: Connection was reset" : "Recv failure: Connection reset by peer";
+
+    /// <summary>
+    /// The text curl prints when the server resets the control connection, for the running operating system.
+    /// </summary>
+    internal static readonly string RecvFailure = RecvFailureConnectionReset(OperatingSystem.IsWindows());
 
     /// <summary>
     /// The exit 100 message for a reply line of 65536 bytes or more: curl's text for the
@@ -55,13 +87,13 @@ internal static class FtpTransferMessages
     internal const string ServerResponseTimeout = "server response timeout";
 
     /// <summary>
-    /// The exit 28 message for <c>--connect-timeout</c> passing after the TCP connect, while
-    /// the greeting, the login or <c>PWD</c> is still unanswered (BL-512).
+    /// The exit 28 message for <c>--connect-timeout</c> passing in the control connection's TLS handshake
+    /// (BL-7052); passing while a reply is awaited it is <see cref="ServerResponseTimeout" />.
     /// </summary>
     /// <param name="milliseconds">The time since the request started.</param>
     /// <returns>The message curl prints.</returns>
-    internal static string OperationTimedOut(long milliseconds) =>
-        string.Create(CultureInfo.InvariantCulture, $"Operation timed out after {milliseconds} milliseconds with 0 bytes received");
+    internal static string ConnectionTimedOut(long milliseconds) =>
+        string.Create(CultureInfo.InvariantCulture, $"Connection timed out after {milliseconds} milliseconds");
 
     /// <summary>
     /// The <c>-v</c> line curl 8.22.0's <c>ftp_done</c> writes when the control reply it waits
@@ -141,15 +173,19 @@ internal static class FtpTransferMessages
     /// <summary>
     /// The exit 56 message for a data read that threw <paramref name="exception" />: curl
     /// 8.21.0's <c>Recv failure: &lt;words&gt;</c> from <see cref="CurlSocketErrorText" /> when
-    /// the exception directly wraps a <see cref="SocketException" />, otherwise
-    /// <see cref="ReceiveFailedFromPeer" />.
+    /// the exception directly wraps a <see cref="SocketException" />, the text a
+    /// <see cref="MissingCloseNotifyException" /> carries, which is the platform's curl's
+    /// (measured, BL-7271), otherwise <see cref="ReceiveFailedFromPeer" />.
     /// </summary>
     /// <param name="exception">What the connection threw.</param>
     /// <returns>The message.</returns>
     internal static string ReceiveFailed(IOException exception) =>
-        exception.InnerException is SocketException
-            ? CurlSocketErrorText.ReceiveFailure(exception)!
-            : ReceiveFailedFromPeer;
+        exception switch
+        {
+            MissingCloseNotifyException => exception.Message,
+            { InnerException: SocketException } => CurlSocketErrorText.ReceiveFailure(exception)!,
+            _ => ReceiveFailedFromPeer,
+        };
 
     /// <summary>The exit 3 message for a path that decodes to a control character.</summary>
     internal const string PathHasControlCharacters = "path contains control characters";
@@ -460,7 +496,19 @@ internal static class FtpTransferMessages
     /// <summary>The <c>-v</c> line once an upload has been written and its data connection closed (BL-931).</summary>
     /// <param name="bytesSent">The bytes written.</param>
     /// <returns>The line, such as <c>upload completely sent off: 14 bytes</c>.</returns>
-    internal static string UploadSent(long bytesSent) => Format($"upload completely sent off: {bytesSent} bytes");
+    internal static string UploadSent(long bytesSent) =>
+        bytesSent == 0 ? "Request completely sent off" : Format($"upload completely sent off: {bytesSent} bytes");
+
+    /// <summary>
+    /// The control connection's <c>Established connection</c> line, held until the login is done; curl writes a Unix
+    /// domain socket's path for the address, with no local end.
+    /// </summary>
+    /// <param name="opened">The facts about the connection.</param>
+    /// <returns>The line.</returns>
+    internal static string ControlConnectionEstablished(ConnectionOpenedEvent opened) =>
+        opened.UnixSocketRemoteIp is { } path
+            ? Format($"Established connection to {opened.HostName} ({path} port 0) from  port 0 ")
+            : Format($"Established connection to {opened.HostName} ({opened.RemoteEndPoint.Address} port {opened.RemoteEndPoint.Port}) from {opened.LocalEndPoint.Address} port {opened.LocalEndPoint.Port} ");
 
     /// <summary>The <c>-v</c> line for a <c>257</c> reply to <c>PWD</c> that names no directory (BL-945).</summary>
     internal const string FailedToFigureOutPath = "Failed to figure out path";
@@ -507,7 +555,7 @@ internal static class FtpTransferMessages
     /// <param name="port">The control connection's port.</param>
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:21 left intact</c>.</returns>
     internal static string ConnectionLeftIntact(long connectionNumber, string host, int port) =>
-        Format($"Connection #{connectionNumber} to host {host}:{port} left intact");
+        ConnectionLeftIntactLine.Format(connectionNumber, host, port);
 
     /// <summary>The <c>-v</c> line after <see cref="PartialDownloadClosing" /> (BL-931).</summary>
     /// <param name="connectionNumber">The control connection's number.</param>

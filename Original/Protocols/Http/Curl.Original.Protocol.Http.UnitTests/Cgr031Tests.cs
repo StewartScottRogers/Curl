@@ -70,7 +70,7 @@ public sealed class Cgr031Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2GoAwayWithAnErrorThatCoversTheStream_FailsWithExit56WithoutARetry()
+    public async Task ExecuteAsync_Http2GoAwayWithAnErrorThatCoversTheStreamThenClose_FailsWithExit16WithoutARetry()
     {
         QueueConnector connector = QueueConnector.For(new ScriptedConnection(Response(Http2FrameFactory.CreateGoAway(1, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty)), 65536));
         Diagnostics.Arrange("first connection", "GOAWAY last 1 INTERNAL_ERROR");
@@ -78,9 +78,9 @@ public sealed class Cgr031Tests
         TransferResult result = await new HttpProtocolHandler(connector, new SilentAuthenticator()).ExecuteAsync(Context(new MemoryStream(), new RecordingTransferEvents()));
 
         Diagnostics.Act("exit code, connects, message", string.Join(", ", result.ExitCode, connector.Targets.Count, result.ErrorMessage));
-        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
         Assert.AreEqual(1, connector.Targets.Count);
-        Assert.AreEqual("Recv failure: Connection reset by peer", result.ErrorMessage);
+        Assert.AreEqual("Error in the HTTP2 framing layer", result.ErrorMessage);
     }
 
     [TestMethod]

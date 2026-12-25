@@ -73,4 +73,35 @@ public sealed class HarHeaderRedactionTests
         Assert.AreEqual("http://u:URLSECRET@example.com/r".Replace("u:URLSECRET", "REDACTED:REDACTED"), entry.GetProperty("request").GetProperty("url").GetString());
         Assert.AreEqual("http://REDACTED:REDACTED@example.com/new", entry.GetProperty("response").GetProperty("redirectURL").GetString());
     }
+
+    [TestMethod]
+    public void Write_UrlWithEmptyAuthority_IsNotRedactedForAnAtSignInItsPath()
+    {
+        var entry = EntryOf("http://example.com/", ("X-Note", "file:///a@b"), ("Link", "<file:///dir/a@b>; rel=next, <http://u:p@h/>"));
+        var headers = entry.GetProperty("response").GetProperty("headers");
+
+        Assert.AreEqual("file:///a@b", ValueOf(headers, "X-Note"));
+        Assert.AreEqual("<file:///dir/a@b>; rel=next, <http://REDACTED:REDACTED@h/>", ValueOf(headers, "Link"));
+    }
+
+    [TestMethod]
+    public void Write_CredentialQueryValues_AreRedactedInTheUrlTheQueryStringAndUrlHeaders_Adr1689()
+    {
+        TransferReport report = new() { ResponseCode = 302, RedirectUrl = HarTransferHook.Redacted("http://h/n?jwt=SECRET2"), ResponseHeaders = [new("Link", "<http://h/a?private_token=SECRET3>; rel=next"), new("Location", "/n?jwt=SECRET4")] };
+        HarExchange exchange = new(
+            DateTimeOffset.UnixEpoch,
+            "GET",
+            HarTransferHook.Redacted("http://h/x?access%5Ftoken=SECRET1&q=kept"),
+            [],
+            null,
+            TransferResult.Success(0) with { Report = report },
+            [],
+            1000);
+
+        var archive = Encoding.UTF8.GetString(HarDocument.Write([exchange]));
+
+        Assert.DoesNotContain("SECRET", archive);
+        Assert.Contains("access%5Ftoken=REDACTED", archive);
+        Assert.Contains("\"kept\"", archive);
+    }
 }

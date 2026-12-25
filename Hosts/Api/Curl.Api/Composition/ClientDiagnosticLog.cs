@@ -37,8 +37,9 @@ internal sealed class ClientDiagnosticLog : IAsyncDisposable
     /// <param name="logFile">The client's <see cref="CurlClientOptions.LogFile"/>.</param>
     /// <param name="timeProvider">The clock each line's timestamp reads.</param>
     /// <param name="standardError">Gives the writer lines go to when there is no file, asked for only then.</param>
+    /// <param name="restrictToOwner">Restricts the opened log file, which may have existed with a wider mode (ADR-1705); <see cref="OwnerOnlyFile.RestrictToOwner(Stream)"/> when <see langword="null"/>.</param>
     /// <returns>The log.</returns>
-    internal static ClientDiagnosticLog Open(CurlLogLevel? level, string? logFile, TimeProvider timeProvider, Func<TextWriter> standardError)
+    internal static ClientDiagnosticLog Open(CurlLogLevel? level, string? logFile, TimeProvider timeProvider, Func<TextWriter> standardError, Action<Stream>? restrictToOwner = null)
     {
         DiagnosticLogLevel effective = (DiagnosticLogLevel)(level ?? (logFile is null ? CurlLogLevel.None : CurlLogLevel.Info));
         if (effective == DiagnosticLogLevel.None)
@@ -46,11 +47,14 @@ internal sealed class ClientDiagnosticLog : IAsyncDisposable
             return new(NoDiagnosticLog.Instance, null, fileOpenFailed: false);
         }
 
-        if (logFile is null)
-        {
-            return new(new DiagnosticLogWriter(standardError(), effective, timeProvider, Environment.NewLine), null, fileOpenFailed: false);
-        }
+        return logFile is null
+            ? new(new DiagnosticLogWriter(standardError(), effective, timeProvider, Environment.NewLine), null, fileOpenFailed: false)
+            : OpenOverFile(logFile, effective, timeProvider, restrictToOwner);
+    }
 
+    /// <summary>Opens the log over <paramref name="logFile"/>, restricted to its owner before a line is written.</summary>
+    private static ClientDiagnosticLog OpenOverFile(string logFile, DiagnosticLogLevel level, TimeProvider timeProvider, Action<Stream>? restrictToOwner)
+    {
         // The physical file system answers with an already completed task, so this never waits.
         FileOpenResult opened = new PhysicalFileSystem()
             .OpenForWriteAsync(logFile, FileWriteMode.Truncate, LogFileCreateMode, CancellationToken.None)
@@ -62,8 +66,9 @@ internal sealed class ClientDiagnosticLog : IAsyncDisposable
             return new(NoDiagnosticLog.Instance, null, fileOpenFailed: true);
         }
 
+        (restrictToOwner ?? OwnerOnlyFile.RestrictToOwner)(stream);
         StreamWriter file = new(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        return new(new DiagnosticLogWriter(file, effective, timeProvider, Environment.NewLine), file, fileOpenFailed: false);
+        return new(new DiagnosticLogWriter(file, level, timeProvider, Environment.NewLine), file, fileOpenFailed: false);
     }
 
     /// <summary>Closes the log file, if one is open.</summary>

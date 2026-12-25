@@ -12,7 +12,8 @@ namespace Curl.Original.Protocol.Imap;
 /// <list type="bullet">
 /// <item><c>--crlf</c> is exit 25 <c>Cannot APPEND with CRLF conversion making size unknown</c>,
 /// checked before anything else (CGR-106, measured on curl 8.22.0: it wins over a missing
-/// mailbox and over <c>-T -</c>); it sends no <c>APPEND</c>.</item>
+/// mailbox and over <c>-T -</c>); it sends no <c>APPEND</c>. An empty file is the exception: conversion cannot change its
+/// size, so it is appended as <c>{0}</c> (STD-585, measured on curl 8.24.0).</item>
 /// <item>No mailbox in the URL is exit 3 <c>Cannot APPEND without a mailbox.</c>, and an
 /// upload whose size cannot be known first (it cannot seek, as with <c>-T -</c>) exit 25
 /// <c>Cannot APPEND with unknown input file size</c>; neither sends <c>APPEND</c>.</item>
@@ -52,23 +53,13 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
     /// <exception cref="ImapResponseMissingException">The server closed before a response was complete.</exception>
     public async ValueTask<TransferResult> AppendAsync(string? mailbox, Stream upload)
     {
-        if (context.ConvertLineEndings)
+        if (RefusalBeforeAppend(mailbox, upload) is { } refusal)
         {
-            return TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.AppendWithCrlfConversion);
-        }
-
-        if (mailbox is null)
-        {
-            return TransferResult.Failure(CurlExitCode.UrlMalformat, ImapSessionMessages.AppendWithoutMailbox);
-        }
-
-        if (!upload.CanSeek)
-        {
-            return TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.AppendWithUnknownSize);
+            return refusal;
         }
 
         long size = Math.Max(0, upload.Length - upload.Position);
-        await channel.SendCommandAsync(AppendCommandOf(mailbox, size)).ConfigureAwait(false);
+        await channel.SendCommandAsync(AppendCommandOf(mailbox!, size)).ConfigureAwait(false);
         ImapResponse answer = await ReadResponseAsync(acceptsContinuation: true).ConfigureAwait(false);
         if (answer.Status != ImapResponseStatus.Continuation)
         {
@@ -82,6 +73,30 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
             : TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.UploadFailed, uploaded);
         return result with { Report = ReportOfUpload() };
     }
+
+    /// <summary>
+    /// Why no <c>APPEND</c> is sent: <c>--crlf</c> over anything but a file known to be empty, then no mailbox, then an
+    /// upload of unknown size; <see langword="null" /> when none applies.
+    /// </summary>
+    private TransferResult? RefusalBeforeAppend(string? mailbox, Stream upload)
+    {
+        if (context.ConvertLineEndings && !IsKnownEmpty(upload))
+        {
+            return TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.AppendWithCrlfConversion);
+        }
+
+        if (mailbox is null)
+        {
+            return TransferResult.Failure(CurlExitCode.UrlMalformat, ImapSessionMessages.AppendWithoutMailbox);
+        }
+
+        return upload.CanSeek ? null : TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.AppendWithUnknownSize);
+    }
+
+    private static bool IsKnownEmpty(Stream upload) => upload.CanSeek && upload.Length <= upload.Position;
+
+    /// <summary>The report of the bytes sent so far, or <see langword="null" /> when none were (STD-581).</summary>
+    public TransferReport? ReportOfBytesSent() => uploaded == 0 ? null : ReportOfUpload();
 
     /// <summary>
     /// The report of the upload: the bytes sent as both the upload size and the request size, and the method
@@ -112,6 +127,7 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
     {
         byte[] buffer = new byte[ReadBufferSize];
         int read;
+        context.Progress.ReportDataPhaseBegan();
         while ((read = await upload.ReadAsync(buffer, context.CancellationToken).ConfigureAwait(false)) > 0)
         {
             await channel.SendBytesAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
@@ -119,14 +135,18 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
             context.Progress.ReportUploaded(uploaded, size);
         }
 
+        // curl applies --speed-limit to the data only, not to the wait for the APPEND's completion (STD-485).
+        context.Progress.ReportControlPhaseBegan();
+
         context.Events.ReportInfo(uploaded == 0 ? ImapInfoLines.RequestSent : ImapInfoLines.UploadSent(uploaded));
         await channel.SendLineAsync(string.Empty).ConfigureAwait(false);
         IsMessageSent = true;
     }
 
     /// <summary>
-    /// Reads the <c>APPEND</c>'s completion. <c>-m</c> passing during this wait is curl's pingpong timeout, exit 28
-    /// <c>server response timeout</c>, not the transfer's own <c>Operation timed out</c> (STD-468).
+    /// Reads the <c>APPEND</c>'s completion. <c>-m</c> passing during this wait, like the pingpong timeout, is exit 28
+    /// <c>Timeout was reached</c> in curl 8.24.0, not the transfer's own <c>Operation timed out</c> (STD-468) and not
+    /// <c>server response timeout</c> (STD-515).
     /// </summary>
     private async ValueTask<ImapResponse> ReadCompletionAsync()
     {
@@ -134,9 +154,13 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         {
             return await ReadResponseAsync(acceptsContinuation: false).ConfigureAwait(false);
         }
+        catch (ServerResponseTimeoutException)
+        {
+            throw new ReplyToMessageTimeoutException();
+        }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
         {
-            throw new ServerResponseTimeoutException();
+            throw new ReplyToMessageTimeoutException();
         }
     }
 

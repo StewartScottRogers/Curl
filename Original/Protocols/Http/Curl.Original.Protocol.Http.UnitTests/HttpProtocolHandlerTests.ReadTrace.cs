@@ -13,7 +13,7 @@ namespace Curl.Original.Protocol.Http;
 /// </summary>
 public sealed partial class HttpProtocolHandlerTests
 {
-    private const string ReadTracePostHead = "POST / HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
+    private const string ReadTracePostHead = "POST / HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n"
         + "Content-Length: 2\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n";
 
     [TestMethod]
@@ -25,7 +25,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] add buf reader, len=2 -> 0",
                 "* [READ] cr_buf_read(len=65388) -> 0, nread=2, eos=1",
                 "* [READ] client_read(len=65388) -> 0, nread=2, eos=1",
@@ -33,7 +32,7 @@ public sealed partial class HttpProtocolHandlerTests
                 "} ab",
                 "* upload completely sent off: 2 bytes",
             },
-            events.Events.Take(7).ToArray(),
+            events.Events.Take(6).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -51,7 +50,7 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_UploadTracingReaders_WritesTheUploadReadersLinesBeforeTheHead()
     {
-        const string head = "PUT /up.txt HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nContent-Length: 3\r\n\r\n";
+        const string head = "PUT /up.txt HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\nContent-Length: 3\r\n\r\n";
         ScriptedConnection connection = Connection("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi", 65536, head + "abc");
         RecordingTransferEvents events = new();
         TransferContext context = new()
@@ -75,7 +74,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] add fread reader, len=3 -> 0",
                 "* [READ] cr_in_read(len=3, total=3, read=3) -> 0, nread=3, eos=1",
                 "* [READ] client_read(len=65432) -> 0, nread=3, eos=1",
@@ -83,7 +81,7 @@ public sealed partial class HttpProtocolHandlerTests
                 "} abc",
                 "* upload completely sent off: 3 bytes",
             },
-            events.Events.Take(7).ToArray(),
+            events.Events.Take(6).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -91,7 +89,7 @@ public sealed partial class HttpProtocolHandlerTests
     public async Task ExecuteAsync_StdinUploadTracingReaders_WritesTheHeldBackReadsAroundTheHeadAndTheChunkedReadsAfterTheWait()
     {
         // printf abc | curl -sv --trace-config read -T - http://127.0.0.1:47811/up (BL-1214 Notes).
-        const string head = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
+        const string head = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n"
             + "Transfer-Encoding: chunked\r\nExpect: 100-continue\r\n\r\n";
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         GatedConnection connection = new(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"), 65536, head.Length + 13);
@@ -121,7 +119,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] add fread reader, len=-1 -> 0",
                 "* [READ] client_read(len=65405) -> 0, nread=0, eos=0",
                 "> " + head,
@@ -137,7 +134,7 @@ public sealed partial class HttpProtocolHandlerTests
                 "} 0\r\n\r\n",
                 "* upload completely sent off: 13 bytes",
             },
-            events.Events.Take(15).ToArray(),
+            events.Events.Take(14).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -146,7 +143,7 @@ public sealed partial class HttpProtocolHandlerTests
     {
         // curl -sv --trace-config read -F a=b http://127.0.0.1:47811/ (BL-1214 Notes).
         const string contentType = "multipart/form-data; boundary=------------------------Q8BOgKaJAf5dPmHW2bVJZk";
-        const string head = "POST / HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
+        const string head = "POST / HTTP/1.1\r\nHost: 127.0.0.1:47811\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n"
             + "Content-Length: 149\r\nContent-Type: " + contentType + "\r\n\r\n";
         byte[] form = new byte[149];
         ScriptedConnection connection = Connection("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi", 65536);
@@ -161,18 +158,17 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         WriteEvents("events", events.Events);
         Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
-        Diagnostics.Assert("first mime read line", "* [READ] cr_mime_read(len=149), mime_read() -> 149", events.Events.ElementAtOrDefault(1));
+        Diagnostics.Assert("first mime read line", "* [READ] cr_mime_read(len=149), mime_read() -> 149", events.Events.ElementAtOrDefault(0));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] cr_mime_read(len=149), mime_read() -> 149",
                 "* [READ] cr_mime_read(len=149, total=149, read=149) -> 0, 149, 1",
                 "* [READ] client_read(len=65343) -> 0, nread=149, eos=1",
                 "> " + head,
             },
-            events.Events.Take(5).ToArray(),
+            events.Events.Take(4).ToArray(),
             string.Join('\n', events.Events));
     }
 

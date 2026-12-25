@@ -45,6 +45,30 @@ public sealed class McpProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ToolListHoldingControlCharacters_EscapesThemSoEachToolIsOneLine()
+    {
+        var connection = new RecordedConnection(
+            JsonReply(InitializeResult) + Accepted
+            + JsonReply("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"echo\nrm","description":"\u001b[31mred\tx"}]}}"""));
+        var output = new MemoryStream();
+
+        var result = await Handler(new ScriptedMcpConnector(ConnectResult.Connected(connection))).ExecuteAsync(Context("mcp://example.com/mcp", output));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual("echo\\x0Arm\t\\x1B[31mred\\x09x\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_JsonRpcErrorHoldingControlCharacters_EscapesThem()
+    {
+        var connection = new RecordedConnection(JsonReply("""{"jsonrpc":"2.0","id":1,"error":{"code":-1,"message":"\u001b[31mred\r\nfake"}}"""));
+
+        var result = await Handler(new ScriptedMcpConnector(ConnectResult.Connected(connection))).ExecuteAsync(Context("mcp://example.com/mcp", new MemoryStream()));
+
+        Assert.AreEqual("MCP server error -1: \\x1B[31mred\\x0D\\x0Afake", result.ErrorMessage);
+    }
+
+    [TestMethod]
     [DataRow("mcp://example.com/mcp", 80, false)]
     [DataRow("mcps://example.com/mcp", 443, true)]
     [DataRow("MCPS://example.com:8443/mcp", 8443, true)]
@@ -101,7 +125,7 @@ public sealed class McpProtocolHandlerTests
         Assert.DoesNotContain("MCP-Protocol-Version", requests[1]);
         StringAssert.Contains(requests[3], "Mcp-Session-Id: s-2\r\n");
         StringAssert.Contains(requests[3], "\"method\":\"tools/list\"");
-        StringAssert.Contains(renewed.Written, "DELETE /mcp HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.23.0\r\nMcp-Session-Id: s-2\r\n");
+        StringAssert.Contains(renewed.Written, "DELETE /mcp HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.24.0\r\nMcp-Session-Id: s-2\r\n");
     }
 
     [TestMethod]
@@ -184,6 +208,25 @@ public sealed class McpProtocolHandlerTests
         Assert.IsTrue(process.Disposed);
     }
 
+    // EXT-247 (BL-7030): the tool has run by the time its result is read, so no length of event-stream line may lose it.
+    [TestMethod]
+    [DataRow(66_000)]
+    [DataRow(1_000_000)]
+    public async Task ExecuteAsync_ToolResultOnOneLongEventStreamLine_WritesItWhole(int length)
+    {
+        var text = new string('x', length);
+        var reply = "data: {\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"" + text + "\"}]}}\n\n";
+        var connection = new RecordedConnection(
+            JsonReply(InitializeResult) + Accepted + "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: " + reply.Length + "\r\n\r\n" + reply);
+        var output = new MemoryStream();
+
+        var result = await Handler(new ScriptedMcpConnector(ConnectResult.Connected(connection)))
+            .ExecuteAsync(Context("mcp://example.com/mcp", output, """{"name":"echo"}"""));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(text + "\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_ToolReportsAnError_WritesItsContentAndEndsWithExit22()
     {
@@ -198,6 +241,35 @@ public sealed class McpProtocolHandlerTests
         Assert.AreEqual(McpProtocolHandler.ToolReportedError, result.ErrorMessage);
         Assert.AreEqual("no such city\n", Encoding.UTF8.GetString(output.ToArray()));
         StringAssert.Contains(process.WrittenInput, "\"arguments\":{}");
+    }
+
+    // EXT-224 (BL-6905): a tool call the server received and then refused still sent its body.
+    [TestMethod]
+    public async Task ExecuteAsync_ToolReportsAnError_ReportsTheBodyBytesAsUploadSize()
+    {
+        var process = new InMemoryMcpServerProcess(
+            InitializeResult + "\n" + """{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"no such city"}],"isError":true}}""" + "\n");
+
+        var result = await Handler(new ScriptedMcpServerProcessStarter(process)).ExecuteAsync(Context("mcp+stdio://localhost/weather", new MemoryStream(), """{"name":"forecast"}"""));
+
+        Assert.AreEqual(19L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ServerExitsBeforeTheToolCall_ReportsNoUploadBecauseTheCallWasNeverSent()
+    {
+        var result = await Handler(new ScriptedMcpServerProcessStarter(new InMemoryMcpServerProcess(string.Empty))).ExecuteAsync(Context("mcp+stdio://localhost/server", new MemoryStream(), """{"name":"forecast"}"""));
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ToolListFails_ReportsNoUpload()
+    {
+        var result = await Handler(new ScriptedMcpServerProcessStarter(new InMemoryMcpServerProcess(string.Empty))).ExecuteAsync(Context("mcp+stdio://localhost/server", new MemoryStream()));
+
+        Assert.AreEqual(0L, result.Report!.UploadSize);
     }
 
     [TestMethod]
@@ -234,13 +306,13 @@ public sealed class McpProtocolHandlerTests
     [TestMethod]
     [DataRow("not json")]
     [DataRow("""{"arguments":{}}""")]
-    public async Task ExecuteAsync_DataIsNotAToolCall_EndsWithExit43BeforeConnecting(string data)
+    public async Task ExecuteAsync_DataIsNotAToolCall_EndsWithExit2BeforeConnecting(string data)
     {
         var connector = new ScriptedMcpConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "x"));
 
         var result = await Handler(connector).ExecuteAsync(Context("mcp://example.com/mcp", new MemoryStream(), data));
 
-        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.ExitCode);
         Assert.AreEqual(McpProtocolHandler.NotAToolCall, result.ErrorMessage);
         Assert.IsNull(connector.Target);
     }
@@ -286,6 +358,20 @@ public sealed class McpProtocolHandlerTests
     public async Task ExecuteAsync_WithoutContext_Throws() =>
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await Handler(new ScriptedMcpServerProcessStarter(null)).ExecuteAsync(null!));
 
+    [TestMethod]
+    public async Task ExecuteAsync_StandardErrorRedirected_PipesTheStdioServersStandardErrorThere()
+    {
+        var process = new InMemoryMcpServerProcess(string.Empty) { StandardError = new MemoryStream("ready\n"u8.ToArray()) };
+        var starter = new ScriptedMcpServerProcessStarter(process);
+        var destination = new MemoryStream();
+        var handler = new McpProtocolHandler(new ScriptedMcpConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "x")), starter, () => destination);
+
+        await handler.ExecuteAsync(Context("mcp+stdio://localhost/server", new MemoryStream()));
+
+        Assert.IsTrue(starter.PipedStandardError);
+        Assert.AreEqual("ready\n", Encoding.UTF8.GetString(destination.ToArray()));
+    }
+
     private static McpProtocolHandler Handler(IConnector connector) => new(connector, new ScriptedMcpServerProcessStarter(null));
 
     private static McpProtocolHandler Handler(IMcpServerProcessStarter starter) =>
@@ -300,4 +386,21 @@ public sealed class McpProtocolHandlerTests
 
     private static string JsonReply(string json, string extraFields = "") =>
         $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{extraFields}Content-Length: {Encoding.UTF8.GetByteCount(json)}\r\n\r\n{json}";
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        var connection = new RecordedConnection(
+            JsonReply(InitializeResult, "Mcp-Session-Id: s-1\r\n") + Accepted
+            + JsonReply("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"add"}]}}""")
+            + Deleted);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("mcp://example.com/mcp"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await Handler(new ScriptedMcpConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

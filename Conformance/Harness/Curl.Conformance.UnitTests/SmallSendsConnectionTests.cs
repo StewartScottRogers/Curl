@@ -78,6 +78,7 @@ public sealed class SmallSendsConnectionTests
         Assert.IsNull(connection.Session);
         Assert.IsTrue(connection.IsSharedWithAnotherTransfer);
         Assert.IsTrue(connection.HasPeerClosed);
+        Assert.IsTrue(connection.HasInputPending);
         Assert.IsTrue(held);
         CollectionAssert.AreEqual(new[] { "read", "flush", "reusable", "hold", "dispose" }, inner.Calls);
     }
@@ -119,6 +120,8 @@ public sealed class SmallSendsConnectionTests
         public bool IsSharedWithAnotherTransfer => true;
 
         public bool HasPeerClosed => true;
+
+        public bool HasInputPending => true;
 
         public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {

@@ -135,13 +135,18 @@ internal sealed partial class ManagedMultiTransfer
         return true;
     }
 
-    /// <summary>Starts the transfer when it has not started and a connection limit does not hold it pending.</summary>
+    /// <summary>Starts the transfer when it has not started and a connection limit does not hold it pending; one held past its connect timeout fails with <see cref="CurlCode.OperationTimedOut" />, as curl 8.24.0 case 1924.</summary>
     private void StartWhenAllowed(MultiEntry entry)
     {
+        entry.QueuedTimestamp ??= timeProvider.GetTimestamp();
         if (CanStart(entry))
         {
             entry.Perform = Start(entry);
             entry.SocketReadyUntilNextPerform = true;
+        }
+        else if (HasQueuedTooLong(entry))
+        {
+            QueueDoneMessage(entry, CurlCode.OperationTimedOut);
         }
     }
 

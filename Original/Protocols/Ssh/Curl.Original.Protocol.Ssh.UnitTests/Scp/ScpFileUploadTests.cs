@@ -38,8 +38,8 @@ public sealed class ScpFileUploadTests
     {
         Outcome outcome = await UploadAsync(ScpServerScript.Receiving(), "/home/u/files/new.txt", new MemoryStream(HelloScp));
 
-        Diagnostics.AssertResult(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10 } }, outcome.Result);
-        Assert.AreEqual(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10 } }, outcome.Result);
+        Diagnostics.AssertResult(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10, RequestSize = 10 } }, outcome.Result);
+        Assert.AreEqual(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10, RequestSize = 10 } }, outcome.Result);
         Diagnostics.AssertProgress(new[] { (10L, (long?)10) }, outcome.Progress);
         CollectionAssert.AreEqual(new[] { (10L, (long?)10) }, outcome.Progress);
         List<byte[]> written = SftpServerScript.SshPayloads(outcome.Written);
@@ -254,8 +254,8 @@ public sealed class ScpFileUploadTests
 
         Outcome outcome = await UploadAsync(script, "/f", new MemoryStream(content));
 
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.Ssh, "Error in the SSH layer", 65536) with { Report = new TransferReport { UploadSize = 65536 } }, outcome.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.Ssh, "Error in the SSH layer", 65536) with { Report = new TransferReport { UploadSize = 65536 } }, outcome.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.Ssh, "Error in the SSH layer", 65536) with { Report = new TransferReport { UploadSize = 65536, RequestSize = 65536 } }, outcome.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.Ssh, "Error in the SSH layer", 65536) with { Report = new TransferReport { UploadSize = 65536, RequestSize = 65536 } }, outcome.Result);
     }
 
     [TestMethod]
@@ -271,8 +271,8 @@ public sealed class ScpFileUploadTests
 
         Outcome outcome = await UploadAsync(script, "/f", new MemoryStream(HelloScp));
 
-        Diagnostics.AssertResult(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10 } }, outcome.Result);
-        Assert.AreEqual(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10 } }, outcome.Result);
+        Diagnostics.AssertResult(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10, RequestSize = 10 } }, outcome.Result);
+        Assert.AreEqual(TransferResult.Success(10) with { Report = new TransferReport { UploadSize = 10, RequestSize = 10 } }, outcome.Result);
     }
 
     [TestMethod]

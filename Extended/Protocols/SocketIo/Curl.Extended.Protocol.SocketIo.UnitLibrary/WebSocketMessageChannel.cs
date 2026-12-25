@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Text;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
@@ -28,6 +29,8 @@ internal sealed class WebSocketMessageChannel(IConnection connection, IWebSocket
 
     private readonly byte[] buffer = new byte[ReadSize];
 
+    private readonly ArrayBufferWriter<byte> closePayload = new();
+
     private ReadOnlyMemory<byte> pending = received;
 
     private bool isBinaryMessage;
@@ -36,6 +39,12 @@ internal sealed class WebSocketMessageChannel(IConnection connection, IWebSocket
     private ReadOnlyMemory<byte>? closeToAnswer;
 
     private bool isCloseAnswered;
+
+    /// <summary>Gets a value indicating whether the server sent a WebSocket Close frame.</summary>
+    public bool CloseReceived { get; private set; }
+
+    /// <summary>Gets the status code of the server's first Close frame, or <see langword="null" /> when it sent none, or no Close.</summary>
+    public int? CloseStatus { get; private set; }
 
     /// <summary>Waits for the next whole text message.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -101,8 +110,7 @@ internal sealed class WebSocketMessageChannel(IConnection connection, IWebSocket
     {
         if (run.Opcode is WsOpcode.Close)
         {
-            messages.Enqueue(null);
-            AnswerCloseOnce(run.Payload);
+            CollectClose(run);
             return;
         }
 
@@ -110,6 +118,26 @@ internal sealed class WebSocketMessageChannel(IConnection connection, IWebSocket
         {
             CollectData(run);
         }
+    }
+
+    // A close frame may arrive over several reads; its status is whole only with its last run.
+    private void CollectClose(WsFrameRun run)
+    {
+        closePayload.Write(run.Payload.Span);
+        if (run.BytesLeft > 0)
+        {
+            return;
+        }
+
+        if (!CloseReceived && closePayload.WrittenCount >= 2)
+        {
+            CloseStatus = BinaryPrimitives.ReadUInt16BigEndian(closePayload.WrittenSpan);
+        }
+
+        CloseReceived = true;
+        messages.Enqueue(null);
+        AnswerCloseOnce(closePayload.WrittenSpan.ToArray());
+        closePayload.ResetWrittenCount();
     }
 
     // RFC 6455 section 5.5.1: the first close frame is answered with a close echoing its status code.

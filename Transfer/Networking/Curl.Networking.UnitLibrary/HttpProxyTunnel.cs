@@ -109,7 +109,7 @@ internal static class HttpProxyTunnel
     // Appends "name: value" unless value is null or a --proxy-header value names the header.
     private static void AppendUnlessNamed(StringBuilder request, HttpProxyTunnelHeader[] proxyHeaders, string name, string? value)
     {
-        if (value is not null && !proxyHeaders.Any(header => header.Names(name)))
+        if (value is { Length: > 0 } && !proxyHeaders.Any(header => header.Names(name)))
         {
             request.Append(CultureInfo.InvariantCulture, $"{name}: {value}\r\n");
         }
@@ -193,7 +193,23 @@ internal static class HttpProxyTunnel
     /// <see cref="UnsupportedContentLength" />, its head ending with that field's line; a header
     /// line holding a NUL byte is exit 8 <see cref="NulByteInHeader" />, its head the lines before it.
     /// </returns>
-    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, CancellationToken cancellationToken)
+    public static ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, CancellationToken cancellationToken) =>
+        ReadReplyAsync(connection, forConnectUdp, ignoresHeaderLinesWithoutColon, resendsOnSameConnection: false, cancellationToken);
+
+    /// <summary>
+    /// Reads the proxy's reply to CONNECT as <see cref="ReadReplyAsync(IConnection, bool, bool, CancellationToken)" /> does.
+    /// </summary>
+    /// <param name="connection">The connection to the proxy.</param>
+    /// <param name="forConnectUdp"><see langword="true" /> for a CONNECT-UDP reply.</param>
+    /// <param name="ignoresHeaderLinesWithoutColon"><see langword="true" /> when a header line with no colon is skipped.</param>
+    /// <param name="resendsOnSameConnection">
+    /// <see langword="true" /> when this CONNECT answers a challenge on the connection the refused one used, which the proxy
+    /// closed after a refusal with no body length: a read that fails with a socket error before its first byte is then
+    /// <c>Proxy CONNECT aborted</c> and not <c>Recv failure: ...</c>, as curl 8.24.0 words it on every platform (STD-494).
+    /// </param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The reply.</returns>
+    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, CancellationToken cancellationToken)
     {
         var header = new List<byte>();
         var oneByte = new byte[1];
@@ -209,7 +225,7 @@ internal static class HttpProxyTunnel
                 }
             }
         }
-        catch (IOException failure) when (ResetBeforeFirstLineEnded(header, failure) && ReadFailureText(failure) is { } receiveFailure)
+        catch (IOException failure) when (ResetBeforeFirstLineEnded(header, failure, resendsOnSameConnection) && ReadFailureText(failure) is { } receiveFailure)
         {
             return HttpProxyTunnelReply.Failed(receiveFailure);
         }
@@ -224,14 +240,16 @@ internal static class HttpProxyTunnel
     // Whether the read failed before the reply's first line ended: a socket reset then discards
     // whatever the system had buffered, which curl's one large read would have lost whole, so it
     // reports the reset as a failed first read, not as a cut-short head (STD-262, measured with
-    // curl 8.23.0 against a proxy that sends junk and resets at once). A TLS end without
-    // close_notify keeps "Proxy CONNECT aborted" once a byte has arrived.
-    private static bool ResetBeforeFirstLineEnded(List<byte> header, IOException failure) =>
-        header.Count == 0 || (failure is not MissingCloseNotifyException && !header.Contains((byte)'\n'));
+    // curl 8.23.0 against a proxy that sends junk and resets at once). A TLS end without close_notify keeps
+    // "Proxy CONNECT aborted" once a byte has arrived; so does any reset on a connection the proxy closed after refusing the
+    // CONNECT this one resends, whatever it had left unread of the refusal's body (STD-494, measured with curl 8.24.0).
+    private static bool ResetBeforeFirstLineEnded(List<byte> header, IOException failure, bool resendsOnSameConnection) =>
+        !resendsOnSameConnection
+        && (header.Count == 0 || (failure is not MissingCloseNotifyException && !header.Contains((byte)'\n')));
 
     // The text curl reports for a failed read of the reply, or null when the failure is neither
     // a socket error nor a TLS end without close_notify (BL-5092: that is exit 56, not 2).
-    private static string? ReadFailureText(IOException failure) =>
+    internal static string? ReadFailureText(IOException failure) =>
         failure is MissingCloseNotifyException ? failure.Message : CurlSocketErrorText.ReceiveFailure(failure);
 
     // The reply once the byte just added ends it, or null while more is to be read; a line
@@ -270,7 +288,12 @@ internal static class HttpProxyTunnel
 
         if (header.IndexOf(0, lineStart) >= 0)
         {
-            return NulByteReply(header, lineStart);
+            return RefusedByteReply(header, lineStart, NulByteInHeader);
+        }
+
+        if (HoldsStrayCarriageReturn(header, lineStart))
+        {
+            return RefusedByteReply(header, lineStart, CarriageReturnInHeader);
         }
 
         return IsEmptyLine(header, lineStart) ? ParseReply(header, forConnectUdp) : null;
@@ -326,21 +349,40 @@ internal static class HttpProxyTunnel
         };
     // The exit 8 reply for a first line that is no HTTP/1.0 or HTTP/1.1 status line (SSH-2.0-OpenSSH,
     // HTTP/2 200, HTTP/1.1 2000 OK): curl 8.23.0 refuses it as an invalid response header, so
-    // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750, and the line itself is kept in RefusedFirstLine for -v (BL-6657).
+    // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750, and the line itself is kept in RefusedLine for -v (BL-6657).
     private static HttpProxyTunnelReply NotAStatusLineReply(List<byte> header) =>
         HttpProxyTunnelReply.Failed(InvalidResponseHeader) with
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
-            RefusedFirstLine = header.ToArray(),
+            RefusedLine = header.ToArray(),
         };
 
-    // The exit 8 reply for a line holding a NUL byte, its head the lines before it, as curl
-    // refuses the line before writing it to -v.
-    private static HttpProxyTunnelReply NulByteReply(List<byte> header, int lineStart) =>
-        HttpProxyTunnelReply.Failed(NulByteInHeader) with
+    /// <summary>
+    /// The message curl 8.24.0 fails a reply with, exit 8, once a header line holding a carriage return
+    /// anywhere but before its line feed has ended (measured, STD-564).
+    /// </summary>
+    internal const string CarriageReturnInHeader = "Carriage return found in header";
+
+    // A line after the status line with a CR that is neither its first byte nor the one before its LF.
+    private static bool HoldsStrayCarriageReturn(List<byte> header, int lineStart)
+    {
+        if (lineStart == 0 || header[lineStart] == '\r')
+        {
+            return false;
+        }
+
+        var carriageReturn = header.IndexOf((byte)'\r', lineStart);
+        return carriageReturn >= 0 && carriageReturn != header.Count - 2;
+    }
+
+    // The exit 8 reply for a header line holding a refused byte: curl 8.24.0 writes the line to -v and keeps the
+    // status of the lines before it, which are the head (measured, STD-564).
+    private static HttpProxyTunnelReply RefusedByteReply(List<byte> header, int lineStart, string message) =>
+        new(lineStart == 0 ? 0 : ParseStatusCode(header), message)
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
             Head = header[..lineStart].ToArray(),
+            RefusedLine = header[lineStart..].ToArray(),
         };
 
     // The line from lineStart to the LF just read follows the status line, does not start with
@@ -377,9 +419,8 @@ internal static class HttpProxyTunnel
         var statusCode = ParseStatusCode(header);
         var readsContentLength = !IgnoresBodyFields(statusCode, forConnectUdp);
         List<string> proxyAuthenticate = [];
-        long contentLength = 0;
+        var framing = new HttpProxyTunnelBodyFraming();
         var reusable = true;
-        var chunked = false;
         foreach (var (name, value, lineEnd) in HeaderFields(header))
         {
             switch (name.ToUpperInvariant())
@@ -388,18 +429,17 @@ internal static class HttpProxyTunnel
                     proxyAuthenticate.Add(value);
                     break;
                 case "CONTENT-LENGTH" when readsContentLength:
-                    if (ContentLengthOf(value) is not { } length)
+                    if (!framing.TryAddContentLength(value))
                     {
                         return UnsupportedContentLengthReply(header, lineEnd);
                     }
 
-                    contentLength = length;
                     break;
                 case "CONNECTION" or "PROXY-CONNECTION":
                     reusable &= !HasToken(value, "close");
                     break;
                 case "TRANSFER-ENCODING":
-                    chunked |= HasToken(value, "chunked");
+                    framing.AddTransferEncoding(value, readsContentLength);
                     break;
             }
         }
@@ -407,9 +447,10 @@ internal static class HttpProxyTunnel
         return new HttpProxyTunnelReply(statusCode, null)
         {
             ProxyAuthenticate = proxyAuthenticate,
-            ContentLength = contentLength,
-            IsChunked = chunked,
-            LeavesConnectionReusable = reusable,
+            ContentLength = framing.ContentLength,
+            HasBodyLength = framing.HasBodyLength,
+            IsChunked = framing.IsChunked,
+            LeavesConnectionReusable = reusable & framing.EndsWithoutClosing,
             Head = header.ToArray(),
         };
     }
@@ -426,7 +467,7 @@ internal static class HttpProxyTunnel
     // The number a Content-Length value starts with, as curl's curlx_str_numblanks reads it - its
     // leading digits, the blanks before them already trimmed - or null when it starts with no
     // digit or overflows.
-    private static long? ContentLengthOf(string value)
+    internal static long? ContentLengthOf(string value)
     {
         var digits = value.Length - value.AsSpan().TrimStart("0123456789").Length;
         return long.TryParse(value.AsSpan(0, digits), NumberStyles.None, CultureInfo.InvariantCulture, out var length) ? length : null;
@@ -474,6 +515,7 @@ internal static class HttpProxyTunnel
         {
             for (var left = length; left > 0;)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var read = await connection.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
@@ -521,8 +563,11 @@ internal static class HttpProxyTunnel
         {
         }
 
-        return "Proxy CONNECT aborted";
+        return ConnectAbortedMessage;
     }
+
+    /// <summary>The message curl prints, with exit 56, when the proxy closes or fails mid-reply.</summary>
+    internal const string ConnectAbortedMessage = "Proxy CONNECT aborted";
 
     internal static string FormatAuthority(string host, int port) =>
         host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[')

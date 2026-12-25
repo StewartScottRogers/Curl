@@ -175,6 +175,30 @@ public sealed class EndPointRecordingConnectorTests
         Assert.AreEqual(CurlProxyCode.ReplyConnectionRefused, report.ProxyError);
     }
 
+    [TestMethod]
+    [DataRow(CurlExitCode.SslCertProblem)]
+    [DataRow(CurlExitCode.SslInvalidCertStatus)]
+    public async Task ConnectAsync_FailedAfterTheTcpConnectionOpened_CountsTheConnection(CurlExitCode exitCode)
+    {
+        ConnectionEndPointRecorder recorder = new();
+        EndPointRecordingConnector connector = new(new FailingWithAPeerConnector(exitCode), recorder);
+
+        await connector.ConnectAsync(Target, CancellationToken.None);
+
+        TransferReport report = recorder.ReportOn(TransferResult.Failure(exitCode, "refused")).Report!;
+        Assert.AreEqual(1, report.ConnectionCount, "curl 8.24.0 prints num_connects 1 (STD-590)");
+    }
+
+    private sealed class FailingWithAPeerConnector(CurlExitCode exitCode) : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(ConnectResult.Failed(exitCode, "refused")
+                .WithEndPointsBeforeFailure(new IPEndPoint(IPAddress.Loopback, 50000), new IPEndPoint(IPAddress.Loopback, 465)));
+
+        public ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
     /// <summary>A connector whose every SOCKS5 request the proxy refuses.</summary>
     private sealed class SocksRefusingConnector : IConnector
     {

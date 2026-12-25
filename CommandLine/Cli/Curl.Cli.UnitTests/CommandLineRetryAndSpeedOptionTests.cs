@@ -102,11 +102,9 @@ public sealed class CommandLineRetryAndSpeedOptionTests
 
     [TestMethod]
     [DataRow("0", 0L)]
-    [DataRow("1,5", 1000L)]
-    [DataRow("1e3", 1000L)]
-    [DataRow("0x10", 0L)]
     [DataRow("2147482", 2147482000L)]
     [DataRow("1.99999999999", 1999L)]
+    [DataRow("1.99999999999999999999", 1999L)]
     public void Parse_RetryDelayAndMaxTime_ReadSecondsAsMaxTimeDoes(string value, long expectedMilliseconds)
     {
         CommandLineOptions options = Accepted("--retry-delay", value, "--retry-max-time", value, Url);
@@ -254,13 +252,13 @@ public sealed class CommandLineRetryAndSpeedOptionTests
     [DataRow("--retry-delay", "abc", ProperNumber)]
     [DataRow("--retry-delay", "", ProperNumber)]
     [DataRow("--retry-delay", ".5", ProperNumber)]
-    [DataRow("--retry-delay", "1.99999999999999999999", TooLarge)]
+    [DataRow("--retry-delay", "1x", ProperNumber)]
     [DataRow("--retry-max-time", "-0", ProperNumber)]
     [DataRow("--retry-max-time", "-1", ProperNumber)]
     [DataRow("--retry-max-time", "abc", ProperNumber)]
     [DataRow("--retry-max-time", "", ProperNumber)]
     [DataRow("--retry-max-time", ".5", ProperNumber)]
-    [DataRow("--retry-max-time", "1.99999999999999999999", TooLarge)]
+    [DataRow("--retry-max-time", "1.", ProperNumber)]
     [DataRow("--limit-rate", "1x", BadlyUsed)]
     [DataRow("--limit-rate", "1kb", BadlyUsed)]
     [DataRow("--limit-rate", "1k/s", BadlyUsed)]

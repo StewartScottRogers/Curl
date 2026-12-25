@@ -74,7 +74,7 @@ public sealed class LibcurlSourceCodeTests
             Header
             + "  curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, 102400L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_URL, \"http://127.0.0.1:47652/\");\n"
-            + "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n"
+            + "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.24.0\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);\n"
             + TlsAndKeepAlive
             + Perform
@@ -121,7 +121,7 @@ public sealed class LibcurlSourceCodeTests
 
         Assert.AreEqual(1, source.Split(VerifyPeerOff).Length - 1);
         Assert.AreEqual(2, source.Split(VerifyPeerOn).Length - 1);
-        StringAssert.Contains(source, "CURLOPT_USERAGENT, \"curl/8.23.0\");\n  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);\n" + VerifyPeerOn + "  curl_easy_setopt(curl, CURLOPT_SSLVERSION");
+        StringAssert.Contains(source, "CURLOPT_USERAGENT, \"curl/8.24.0\");\n  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);\n" + VerifyPeerOn + "  curl_easy_setopt(curl, CURLOPT_SSLVERSION");
     }
 
     [TestMethod]
@@ -202,7 +202,7 @@ public sealed class LibcurlSourceCodeTests
 
         string source = GenerateSource([(Parse(url), url)]);
 
-        string expected = "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n" + schemeLines + TlsAndKeepAlive;
+        string expected = "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.24.0\");\n" + schemeLines + TlsAndKeepAlive;
         Diagnostics.Assert("contains user agent, scheme lines and TLS lines", true, source.Contains(expected, StringComparison.Ordinal));
         StringAssert.Contains(source, expected);
     }
@@ -303,7 +303,7 @@ public sealed class LibcurlSourceCodeTests
         "  curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, 102400L);\n"
         + $"  curl_easy_setopt(curl, CURLOPT_URL, \"http://127.0.0.1:47652/{path}\");\n"
         + "  curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 1L);\n"
-        + "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n"
+        + "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.24.0\");\n"
         + "  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);\n"
         + verification
         + TlsAndKeepAlive

@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Nats;
@@ -6,7 +7,8 @@ namespace Curl.Extended.Protocol.Nats;
 /// Serves <c>nats://[user[:password]@]host[:port]/subject[?request][&amp;count=N]</c> and its TLS form
 /// <c>natss://</c> (ADR-1065): without <c>-d</c> it subscribes to the subject and writes each message's
 /// payload and a newline; with <c>-d</c> or <c>-T</c> it publishes the data or the uploaded file; with <c>?request</c> it publishes the
-/// data with a reply subject and writes the one reply.
+/// data with a reply subject and writes the one reply. Under <c>--ssl-reqd</c>, <c>nats://</c> starts TLS after the
+/// server's <c>INFO</c> when that offers it, and otherwise ends with exit 64 before <c>CONNECT</c> (ADR-1704).
 /// </summary>
 /// <param name="connector">Opens the connection, in plain text for <c>natss</c> when a TLS provider is given, else with TLS from the first byte.</param>
 /// <param name="newInbox">Gives a fresh reply subject for a request.</param>
@@ -20,7 +22,7 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
     /// <summary>The port a URL without one connects to, the NATS server's default.</summary>
     public const int DefaultPort = 4222;
 
-    private const string SecureScheme = "natss";
+    internal const string SecureScheme = "natss";
 
     private const string ConnectionReset = "Recv failure: Connection was reset";
 
@@ -35,9 +37,15 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        // Without a TLS provider nats:// can never upgrade, so --ssl-reqd is refused before connecting.
+        if (tlsProvider is null && SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
-            return await TransferAsync(context).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, output)).ConfigureAwait(false);
         }
         catch (IOException)
         {
@@ -45,11 +53,11 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         }
         catch (NatsException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream output)
     {
         NatsRequest request = NatsRequest.Of(context.Url, await RequestBodyAsync(context).ConfigureAwait(false));
         if (request.Kind != NatsRequestKind.Subscribe)
@@ -66,8 +74,8 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         }
 
         context.Progress.ReportTransferStarted();
-        var session = new NatsSession(connection, context, newInbox);
-        NatsTlsUpgrade? upgrade = isSecure ? UpgradeFor(context) : null;
+        var session = new NatsSession(connection, context, newInbox, output);
+        NatsTlsUpgrade? upgrade = UpgradeFor(context, isSecure);
         TransferResult result = await ExchangeAsync(session, request, isSecure, upgrade).ConfigureAwait(false);
         await session.Connection.DisposeAsync().ConfigureAwait(false);
         return result;
@@ -84,9 +92,11 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         };
     }
 
-    private NatsTlsUpgrade? UpgradeFor(ITransferContext context) => tlsProvider is null
-        ? null
-        : new NatsTlsUpgrade(tlsProvider, context.Url.IdnHost, context.Events, SilenceMeansHandshakeFirst, timeProvider ?? TimeProvider.System);
+    // natss:// always starts TLS itself; nats:// does so only under --ssl-reqd, and only when the server offers it.
+    private NatsTlsUpgrade? UpgradeFor(ITransferContext context, bool isSecure) =>
+        tlsProvider is not null && (isSecure || context.SslLevel == TransportSecurityLevel.Required)
+            ? new NatsTlsUpgrade(tlsProvider, context.Url.IdnHost, context.Events, SilenceMeansHandshakeFirst, timeProvider ?? TimeProvider.System, OnlyWhenOffered: !isSecure)
+            : null;
 
     /// <summary>
     /// Gives the payload to publish: <c>-d</c>'s data when there is any, otherwise the whole
@@ -116,11 +126,12 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
     {
         try
         {
-            return TransferResult.Success(await session.RunAsync(request, isSecure, upgrade).ConfigureAwait(false));
+            long written = await session.RunAsync(request, isSecure, upgrade).ConfigureAwait(false);
+            return TransferResult.Success(written) with { Report = new TransferReport { DownloadSize = written, TlsUpgradeCompletedAt = session.TlsUpgradeCompletedAt } };
         }
         catch (NatsException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = new TransferReport { UploadSize = session.PayloadBytesSent, UploadSizeIsFinal = true } };
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message)) with { Report = new TransferReport { UploadSize = session.PayloadBytesSent, UploadSizeIsFinal = true, TlsUpgradeCompletedAt = session.TlsUpgradeCompletedAt } };
         }
     }
 }

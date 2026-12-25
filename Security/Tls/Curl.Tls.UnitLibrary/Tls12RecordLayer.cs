@@ -17,9 +17,11 @@ namespace Curl.Tls;
 internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firstWriteVersion) : IDisposable
 {
     private readonly SemaphoreSlim writeLock = new(1, 1);
+    private readonly TlsRecordReader records = new(transport);
     private Tls12RecordReadState reader = Tls12RecordReadState.CreatePlaintext(TlsProtocolVersion.Tls10);
     private Tls12RecordWriteState writer = Tls12RecordWriteState.CreatePlaintext(firstWriteVersion);
     private TlsProtocolVersion? version;
+    private Task<Tls12RecordContent?>? putBack;
 
     /// <summary>
     /// Fixes the version the server chose, once: plaintext records from here on carry it,
@@ -48,45 +50,72 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
         writer = state;
     }
 
+    /// <summary>Gives the next <see cref="ReceiveAsync" /> a receive already started, whose record nobody has taken.</summary>
+    public void PutBack(Task<Tls12RecordContent?> receive) => putBack = receive;
+
     /// <summary>
     /// Reads one whole record and removes its protection. Returns <see langword="null" />
-    /// when the transport ends, at a record boundary or inside a record.
+    /// when the transport ends, at a record boundary or inside a record. A cancelled read loses nothing.
     /// </summary>
     /// <exception cref="TlsAlertException">
     /// The record carries the wrong version (<c>protocol_version</c>), or fails its checks
     /// (<c>bad_record_mac</c>, <c>record_overflow</c>); the exception carries the alert to send.
     /// </exception>
-    public async Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
+    public Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
     {
-        byte[] header = new byte[Tls12RecordWriteState.RecordHeaderLength];
-        if (await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false) < header.Length)
-        {
-            return null;
-        }
-
-        TlsRecordHeader.ThrowIfMalformed(header);
-        ushort recordVersion = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(1));
-        CheckVersion(recordVersion);
-        int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
-        byte[] fragment = new byte[length];
-        if (await transport.ReadAtLeastAsync(fragment, length, false, cancellationToken).ConfigureAwait(false) < length)
-        {
-            return null;
-        }
-
-        TlsContentType type = (TlsContentType)header[0];
-        TlsDecodeResult<byte[]> content = reader.Unprotect(type, fragment);
-        return content.Succeeded ? new Tls12RecordContent(type, content.Value, recordVersion) : throw new TlsAlertException(content.Alert!.Value, false);
+        Task<Tls12RecordContent?> receive = putBack ?? ReceiveFromTransportAsync(cancellationToken);
+        putBack = null;
+        return receive;
     }
 
-    /// <summary>Protects and sends <paramref name="content" /> as records of <paramref name="contentType" />.</summary>
-    public async Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    private async Task<Tls12RecordContent?> ReceiveFromTransportAsync(CancellationToken cancellationToken)
+    {
+        byte[]? record = await records.ReadAsync(ThrowIfHeaderRefused, cancellationToken).ConfigureAwait(false);
+        if (record is null)
+        {
+            return null;
+        }
+
+        TlsContentType type = (TlsContentType)record[0];
+        TlsDecodeResult<byte[]> content = reader.Unprotect(type, record[TlsRecordReader.HeaderLength..]);
+        return content.Succeeded ? new Tls12RecordContent(type, content.Value, RecordVersion(record)) : throw new TlsAlertException(content.Alert!.Value, false);
+    }
+
+    private static ushort RecordVersion(byte[] record) => BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(1));
+
+    private void ThrowIfHeaderRefused(byte[] header)
+    {
+        TlsRecordHeader.ThrowIfMalformed(header);
+        CheckVersion(RecordVersion(header));
+    }
+
+    /// <summary>Gets a value indicating whether the last <see cref="ReceiveAsync" /> ended with the transport closed inside a record.</summary>
+    public bool EndedInsideRecord => records.EndedInsideRecord;
+
+    /// <summary>Protects and sends <paramref name="content" /> as records of <paramref name="contentType" />, and flushes the transport.</summary>
+    public Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, CancellationToken cancellationToken) =>
+        SendAsync(contentType, content, endsFlight: true, cancellationToken);
+
+    /// <summary>
+    /// Protects and writes <paramref name="content" /> as records of <paramref name="contentType" />, and flushes the
+    /// transport once <paramref name="endsFlight" />, so a transport that holds writes until then sends a handshake flight
+    /// in one piece, as OpenSSL does (BL-7274).
+    /// </summary>
+    public async Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, bool endsFlight, CancellationToken cancellationToken)
     {
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await SendUnderLockAsync(contentType, content, endsFlight, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task SendUnderLockAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, bool endsFlight, CancellationToken cancellationToken)
+    {
         try
         {
             await transport.WriteAsync(writer.Protect(contentType, content.Span), cancellationToken).ConfigureAwait(false);
-            await transport.FlushAsync(cancellationToken).ConfigureAwait(false);
+            if (endsFlight)
+            {
+                await transport.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -97,23 +126,26 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     /// <summary>
     /// Sends <paramref name="alert" /> under the current write state: <c>close_notify</c> as a
     /// warning, every other alert as fatal. A transport that fails meanwhile is ignored,
-    /// since the alert is the last thing sent.
+    /// since the alert is the last thing sent. A fatal alert is not sent while another write is under way: the server may
+    /// be reading nothing, and OpenSSL drops it then too (BL-7325).
     /// </summary>
     public async Task SendAlertAsync(TlsAlertDescription alert, CancellationToken cancellationToken)
     {
-        byte level = alert == TlsAlertDescription.CloseNotify ? (byte)1 : (byte)2;
+        bool closes = alert == TlsAlertDescription.CloseNotify;
+        if (!await writeLock.WaitAsync(closes ? Timeout.Infinite : 0, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
-            await SendAsync(TlsContentType.Alert, new byte[] { level, (byte)alert }, cancellationToken).ConfigureAwait(false);
+            await SendUnderLockAsync(TlsContentType.Alert, new byte[] { closes ? (byte)1 : (byte)2, (byte)alert }, endsFlight: true, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
             // The alert is best effort: the connection is failing or closing either way.
         }
     }
-
-    /// <summary>Flushes the transport.</summary>
-    public Task FlushAsync(CancellationToken cancellationToken) => transport.FlushAsync(cancellationToken);
 
     /// <summary>Zeroes the keys; the transport stays open for its owner.</summary>
     public void Dispose()

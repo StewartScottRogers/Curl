@@ -165,6 +165,28 @@ public sealed class MultipartFormBodyBuilderStandardInputTests
         Assert.AreEqual(MultipartFormBodyBuilder.ReadFailedMessage, result.Failure.ErrorMessage);
     }
 
+    [TestMethod]
+    public async Task FailingWhereStandardInputRanOutGivesThePartHeadThenFailsTheReadAtTheFirstDeclaredLength()
+    {
+        const string B = "------------------------qasapVUoQCpX0CWRoWZbsA";
+        const string Head = "--" + B + "\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n";
+        MultipartFormBuildResult drained = await BuildAsync(string.Empty, B, StandardInput("a", MultipartFormPartKind.FileContent));
+        Assert.IsTrue(drained.IsBuilt);
+        Assert.IsNotNull(drained.StandardInputDataOffset);
+
+        StreamBody failing = MultipartFormBodyBuilder.FailingWhereStandardInputRanOut(drained.Body, drained.StandardInputDataOffset.Value, 999);
+        using MemoryStream sent = new();
+        RequestBodyReadFailedException failed = await Assert.ThrowsExactlyAsync<RequestBodyReadFailedException>(
+            () => failing.Content.CopyToAsync(sent, TestContext.CancellationToken));
+
+        Assert.AreEqual(Head, Encoding.Latin1.GetString(sent.ToArray()));
+        Assert.AreEqual(MultipartFormBodyBuilder.ReadFailedMessage, failed.Message);
+        Assert.AreEqual(CurlExitCode.ReadError, failed.ExitCode);
+        Assert.AreEqual(999, failing.Length);
+        Assert.AreEqual(drained.Body.ContentType, failing.ContentType);
+        Assert.IsFalse(failing.Content.CanSeek);
+    }
+
     private static MultipartFormPart StandardInput(string name, MultipartFormPartKind kind) =>
         new(name, kind, MultipartFormPart.StandardInputPath, null, null, NoHeaders, NoParts);
 

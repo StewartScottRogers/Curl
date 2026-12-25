@@ -1,3 +1,5 @@
+using Curl.Conformance.Http2Server;
+
 namespace Curl.Conformance;
 
 /// <summary>Pins <see cref="UpstreamStandInFronts"/>, the runner's registration table of stand-in fronts.</summary>
@@ -31,6 +33,24 @@ public sealed class UpstreamStandInFrontsTests
         UpstreamCurlPlatform platform = UpstreamStandInFronts.Create(null, null, null).WithFeatures(UpstreamCurlPlatform.All[0]);
 
         Assert.DoesNotContain("smb", platform.Features);
+    }
+
+    [TestMethod]
+    public void WithFeatures_NoHttp2Server_DoesNotReportNghttpx()
+    {
+        UpstreamCurlPlatform platform = UpstreamStandInFronts.Create(null, null, null).WithFeatures(UpstreamCurlPlatform.All[0]);
+
+        Assert.DoesNotContain(UpstreamCaseRunner.Http2ServerFeature, platform.Features);
+    }
+
+    [TestMethod]
+    public void WithFeatures_Http2Server_ReportsNghttpx()
+    {
+        UpstreamHttp2Server http2Server = new(UpstreamHttp2ServerFactory.Create, UpstreamHttp2ServerFactory.CreateTls);
+
+        UpstreamCurlPlatform platform = UpstreamStandInFronts.Create(null, http2Server, null).WithFeatures(UpstreamCurlPlatform.All[0]);
+
+        Assert.Contains("nghttpx", platform.Features);
     }
 
     [TestMethod]

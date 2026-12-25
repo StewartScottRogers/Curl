@@ -203,19 +203,11 @@ public sealed partial class TcpConnectorQuicTests
     {
         // curl --http3-only -v --local-port 41000-41005 with 41000-41002 held: "Bind to local port N
         // failed, trying next" for each, then "Local port: 41003" (BL-1025).
-        using var taken = BindUdpSocketWhosePortIsFollowedByAFreeOne();
-        var takenPort = ((IPEndPoint)taken.LocalEndPoint!).Port;
-        var events = new RecordingTransferEvents();
         Diagnostics.Arrange("port range", "the taken port and the one after it");
 
-        await using var channel = OpenFromOrNull(new IPEndPoint(IPAddress.Loopback, takenPort), 2, events);
-
-        Diagnostics.Act("channel opened", channel is not null);
-        Diagnostics.Assert("channel opened (inconclusive when not)", true, channel is not null);
-        if (channel is null)
-        {
-            Assert.Inconclusive($"Port {takenPort + 1}, after the one taken, belongs to another process.");
-        }
+        var (taken, takenPort, channel, events) = OpenFromAHeldPortWithAFreeOneAfter();
+        using var heldSocket = taken;
+        await using var openedChannel = channel;
 
         Diagnostics.Act("info line count", events.Info.Count);
         Diagnostics.Assert("bound port is the one after the taken one", true, ((IPEndPoint)channel.LocalEndPoint!).Port == takenPort + 1);
@@ -259,15 +251,17 @@ public sealed partial class TcpConnectorQuicTests
         // A bind failure moves on to the next address, as libcurl's does for TCP (BL-600 Notes).
         var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
         var connector = BindingConnector(opener, new LocalBinding(null, "127.0.0.1", null, 0, 1), new FakeDnsResolver(IPAddress.IPv6Loopback, IPAddress.Loopback));
+        var events = new RecordingTransferEvents();
         Diagnostics.Arrange("resolver addresses", "::1 (cannot bind 127.0.0.1), 127.0.0.1");
 
-        var result = await ConnectMultiplexedAsync(connector, Target());
+        var result = await ConnectMultiplexedAsync(connector, Target(events));
 
         await using var connection = result.Connection!;
         ActBoundFrom(opener);
         Diagnostics.Assert("remote end point", new IPEndPoint(IPAddress.Loopback, 443), connection.RemoteEndPoint);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, 443), connection.RemoteEndPoint);
         Assert.AreEqual((new IPEndPoint(IPAddress.Loopback, 0), 1), opener.BoundFrom.Single());
+        Assert.DoesNotContain(IsFailedToConnectLine, events.Info);
     }
 
     [TestMethod]
@@ -470,19 +464,13 @@ public sealed partial class TcpConnectorQuicTests
     [TestMethod]
     public async Task UdpChannelOpener_OpenFrom_BindsTheFirstFreePortOfTheRange()
     {
-        using var taken = BindUdpSocketWhosePortIsFollowedByAFreeOne();
-        var takenPort = ((IPEndPoint)taken.LocalEndPoint!).Port;
         Diagnostics.Arrange("port range", "the taken port and the one after it");
 
-        await using var channel = OpenFromOrNull(new IPEndPoint(IPAddress.Loopback, takenPort), 2);
+        var (taken, takenPort, channel, _) = OpenFromAHeldPortWithAFreeOneAfter();
+        using var heldSocket = taken;
+        await using var openedChannel = channel;
 
-        Diagnostics.Act("channel opened", channel is not null);
-        Diagnostics.Assert("channel opened (inconclusive when not)", true, channel is not null);
-        if (channel is null)
-        {
-            Assert.Inconclusive($"Port {takenPort + 1}, after the one taken, belongs to another process.");
-        }
-
+        Diagnostics.Act("channel opened", true);
         Diagnostics.Assert("bound port is the one after the taken one", true, ((IPEndPoint)channel.LocalEndPoint!).Port == takenPort + 1);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, takenPort + 1), channel.LocalEndPoint);
     }
@@ -558,6 +546,28 @@ public sealed partial class TcpConnectorQuicTests
         }
 
         throw new InvalidOperationException("No two adjacent free UDP ports found.");
+    }
+
+    // Holds one port and opens the range of that port and the next. The next port is free when the pair is
+    // found, but another process can take it before the opener binds, so a lost race starts again with a new
+    // pair and only twenty lost races in a row fail the test: it is never reported inconclusive.
+    private static (Socket Held, int HeldPort, IDatagramChannel Channel, RecordingTransferEvents Events) OpenFromAHeldPortWithAFreeOneAfter()
+    {
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var held = BindUdpSocketWhosePortIsFollowedByAFreeOne();
+            var heldPort = ((IPEndPoint)held.LocalEndPoint!).Port;
+            var events = new RecordingTransferEvents();
+            var channel = OpenFromOrNull(new IPEndPoint(IPAddress.Loopback, heldPort), 2, events);
+            if (channel is not null)
+            {
+                return (held, heldPort, channel, events);
+            }
+
+            held.Dispose();
+        }
+
+        throw new AssertFailedException("The port after the held one was taken by another process in twenty attempts in a row.");
     }
 
     private static IDatagramChannel? OpenFromOrNull(IPEndPoint localEndPoint, int localPortCount, ITransferEvents? events = null)

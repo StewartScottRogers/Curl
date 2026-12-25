@@ -576,6 +576,26 @@ public sealed class QuicConnectionTests
         Diagnostics.Assert("exception type", nameof(ArgumentException), error.GetType().Name);
     }
 
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task Loop_NothingArrivesOverAPathCheckingChannel_ChecksThePathAndSendsAPing()
+    {
+        ManualTimerTimeProvider clock = new();
+        QuicTestServer server = new() { ConfigureTransportParameters = GenerousServerLimits };
+        QuicTestLiveChannel channel = new(server);
+        QuicTestPathCheckingChannel pathChecking = new(channel);
+        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits }, clock: clock);
+        Assert.IsNull(await new QuicClientConnector(clock).RunHandshakeAsync(handshake, pathChecking, null, TestContext.CancellationToken));
+        long connected = clock.GetTimestamp();
+
+        await using QuicConnection connection = new(handshake, pathChecking, clock);
+        channel.Silence();
+        await RunTimersUntilAsync(clock, () => pathChecking.Checks == 2 && channel.Sent<QuicPingFrame>().Count >= 2);
+
+        Diagnostics.Assert("quiet time before the second check (ms)", ">= 2000", clock.GetTimestamp() - connected);
+        Assert.IsGreaterThanOrEqualTo(2000L, clock.GetTimestamp() - connected);
+    }
+
     // The handshake, the connector and the connection all run on one manual clock, which moves
     // only when a test moves it, so no timer fires unless the test drives it there.
     private async Task<(QuicConnection Connection, QuicTestLiveChannel Channel, ManualTimerTimeProvider Clock)> ConnectAsync(Func<QuicTransportParameters, QuicTransportParameters>? serverLimits = null)
@@ -583,7 +603,7 @@ public sealed class QuicConnectionTests
         ManualTimerTimeProvider clock = new();
         QuicTestServer server = new() { ConfigureTransportParameters = serverLimits ?? GenerousServerLimits };
         QuicTestLiveChannel channel = new(server);
-        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = SmallClientLimits }, clock: clock);
+        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits }, clock: clock);
         object? handshakeFailure;
         using (Diagnostics.Phase("handshake"))
         {

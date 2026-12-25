@@ -19,24 +19,50 @@ public sealed partial class TcpConnector
         string? proxyAuthorization,
         CancellationToken cancellationToken)
     {
-        var (target, destination, proxy, started, nameResolved, _, _) = tunnel;
-        var firstHop = FirstHopTo(proxy);
-        var (dialed, lastDialError, lastBindFailure) = firstHop.UnixSocketPath is { } socketPath
-            ? await DialProxyUnixSocketAsync(socketPath, firstHop.Host, target, cancellationToken).ConfigureAwait(false)
-            : await DialFirstReachableAsync(addresses, firstHop.Port, firstHop.Host, target, cancellationToken).ConfigureAwait(false);
+        var (dialed, failure) = await DialProxyThroughFirstHopAsync(addresses, tunnel, cancellationToken).ConfigureAwait(false);
         if (dialed is null)
         {
-            return (ProxyDialFailure(tunnel, firstHop, lastDialError, lastBindFailure), null);
+            return (failure, null);
+        }
+
+        return await OpenThroughProxyKindAsync(dialed, tunnel, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Dials the first hop to the <paramref name="tunnel" />'s proxy and, when that hop is the pre-proxy, opens its
+    /// SOCKS tunnel to the proxy: a connection that reaches the proxy, or the failure with nothing left open.
+    /// </summary>
+    private async ValueTask<(DialedSocket? Dialed, ConnectResult? Failure)> DialProxyThroughFirstHopAsync(
+        IReadOnlyList<IPAddress> addresses,
+        TunnelRequest tunnel,
+        CancellationToken cancellationToken)
+    {
+        var (target, proxy) = (tunnel.Target, tunnel.Proxy);
+        var firstHop = FirstHopTo(proxy);
+        var (dialed, lastDialError, lastBindFailure) = await DialFirstHopAsync(addresses, firstHop, target, cancellationToken).ConfigureAwait(false);
+        if (dialed is null)
+        {
+            return (null, ProxyDialFailure(tunnel, firstHop, lastDialError, lastBindFailure));
         }
 
         if (!ReferenceEquals(firstHop, proxy)
             && await OpenSocksHopAsync(dialed, target, new ConnectDestination(proxy.Host, proxy.Port, IsMapped: false, ParseError: null), firstHop, cancellationToken).ConfigureAwait(false) is { } preProxyFailure)
         {
-            return (preProxyFailure, null);
+            return (null, preProxyFailure);
         }
 
-        return await OpenThroughProxyKindAsync(dialed, tunnel, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+        return (dialed, null);
     }
+
+    // Dials the Unix domain socket the first hop names, else the first of its addresses that answers.
+    private ValueTask<(DialedSocket? Dialed, SocketError LastError, LocalBindFailure? LastBindFailure)> DialFirstHopAsync(
+        IReadOnlyList<IPAddress> addresses,
+        ProxyEndpoint firstHop,
+        ConnectTarget target,
+        CancellationToken cancellationToken) =>
+        firstHop.UnixSocketPath is { } socketPath
+            ? DialProxyUnixSocketAsync(socketPath, firstHop.Host, target, cancellationToken)
+            : DialFirstReachableAsync(addresses, firstHop.Port, firstHop.Host, target, cancellationToken);
 
     /// <summary>
     /// The failure of a dial that reached no address of the first hop. Through a pre-proxy curl
@@ -45,14 +71,20 @@ public sealed partial class TcpConnector
     private ConnectResult ProxyDialFailure(TunnelRequest tunnel, ProxyEndpoint firstHop, SocketError lastDialError, LocalBindFailure? lastBindFailure)
     {
         var (target, _, proxy, started, nameResolved, _, _) = tunnel;
-        var reached = ReferenceEquals(firstHop, proxy) ? $"{target.Host}:{target.Port}" : $"{proxy.Host}:{proxy.Port}";
         var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(nameResolved).TotalMilliseconds;
         return DialFailure(
             target.Events,
             lastDialError,
             lastBindFailure,
             new ConnectTimings(started, nameResolved, null, null),
-            $"Failed to connect to {reached} over proxy {firstHop.Host} after {elapsedMilliseconds} ms: {DialFailureText(lastBindFailure)}");
+            FailedToConnectOverProxy(target, proxy, firstHop, elapsedMilliseconds, DialFailureText(lastBindFailure)));
+    }
+
+    // curl's closing line of a connect that dialled a proxy's first hop: it names the destination, or through a pre-proxy the proxy.
+    private static string FailedToConnectOverProxy(ConnectTarget target, ProxyEndpoint proxy, ProxyEndpoint firstHop, long elapsedMilliseconds, string reason)
+    {
+        var reached = ReferenceEquals(firstHop, proxy) ? $"{target.Host}:{target.Port}" : $"{proxy.Host}:{proxy.Port}";
+        return $"Failed to connect to {reached} over proxy {firstHop.Host} after {elapsedMilliseconds} ms: {reason}";
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Sockets;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -15,16 +16,12 @@ namespace Curl.Original.Protocol.Ftp;
 /// <param name="cancellationToken">Cancels every send and every wait for a read, until <see cref="CancellationToken" /> is set.</param>
 /// <param name="diagnostics">
 /// Where the diagnostic log learns of each command sent and each reply read, at
-/// <c>verbose</c>, <c>QUIT</c> included (BL-924).
+/// <c>verbose</c> (BL-924).
 /// </param>
 /// <param name="dumpHeaderOutput">
 /// The <c>-D</c> stream alone, <see cref="ITransferContext.DumpHeaderOutput" />, or
 /// <see langword="null" /> without <c>-D</c>: each reply line reported is also written there,
 /// as curl 8.21.0 passes it as <c>CLIENTWRITE_INFO</c> (BL-1131).
-/// </param>
-/// <param name="connectEvents">
-/// The events the connector writes the control connection's <c>[TCP]</c> trace lines to, whose info
-/// lines <see cref="StopReporting" /> stops too (BL-1259).
 /// </param>
 /// <remarks>
 /// Commands and replies are Latin-1, so every byte of a percent-decoded path reaches the
@@ -33,37 +30,24 @@ namespace Curl.Original.Protocol.Ftp;
 /// multi-line greeting or a bare <c>331</c>, are skipped, as curl skips them. A line ends
 /// at LF, with a CR before it dropped. As measured on curl 8.21.0 (BL-930), every command
 /// sent is reported with its CRLF, <c>PASS</c>'s password in clear, and every complete line
-/// read with its line end, skipped or not, until <see cref="StopReporting" />.
+/// read with its line end, skipped or not.
 /// </remarks>
-internal sealed class FtpControlChannel(IConnection connection, ITransferEvents events, CancellationToken cancellationToken, FtpDiagnosticLog diagnostics, Stream? dumpHeaderOutput, InfoLineStoppingTransferEvents connectEvents)
+internal sealed class FtpControlChannel(IConnection connection, ITransferEvents events, CancellationToken cancellationToken, FtpDiagnosticLog diagnostics, Stream? dumpHeaderOutput)
 {
-    /// <summary>Where lines are reported: <c>events</c> until <see cref="StopReporting" />, nowhere after.</summary>
-    private ITransferEvents reporting = events;
-
-    /// <summary>Where reply lines are written: <c>dumpHeaderOutput</c> until <see cref="StopReporting" />, nowhere after.</summary>
-    private Stream? dumping = dumpHeaderOutput;
-
-    private bool recordsColonLines = true;
-
     /// <summary>
-    /// The reply lines read before <see cref="StopReporting" /> that contain a colon, split at
+    /// The reply lines read that contain a colon, split at
     /// the first one: curl counts each as a header in <c>%{num_headers}</c> (BL-5470).
     /// </summary>
     public List<KeyValuePair<string, string>> ColonReplyLines { get; } = [];
 
-    /// <summary>
-    /// Reports and writes nothing more: curl sends <c>QUIT</c> as it closes the connection,
-    /// where neither <c>-v</c>, its <c>[TCP]</c> trace lines, nor the <c>-D</c> file sees it or its reply.
-    /// </summary>
-    public void StopReporting()
-    {
-        reporting = NoTransferEvents.Instance;
-        connectEvents.StopInfoLines();
-        dumping = null;
-        recordsColonLines = false;
-    }
-
     private const int ReadBufferSize = 4096;
+
+    /// <summary>
+    /// Gets a value indicating whether the last read from the server failed because the peer reset the connection,
+    /// which curl words as <c>Recv failure</c>, rather than because it ended the connection, which curl words as
+    /// <c>response reading failed</c> (measured with curl 8.22.0 on Windows, STD-513).
+    /// </summary>
+    public bool ReadFailedByReset { get; private set; }
 
     /// <summary>
     /// Gets the connection commands are sent on and replies read from: the one the channel
@@ -123,7 +107,7 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
             return failure;
         }
 
-        reporting.ReportRequestHeader(line);
+        events.ReportRequestHeader(line);
         diagnostics.CommandSent(command);
         return null;
     }
@@ -264,7 +248,7 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
 
     private async ValueTask ReportLineAsync(byte[] bytes)
     {
-        reporting.ReportResponseHeader(bytes);
+        events.ReportResponseHeader(bytes);
         RecordColonLine(bytes);
         await WriteToDumpHeaderOutputAsync(bytes).ConfigureAwait(false);
     }
@@ -323,7 +307,7 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     private void RecordColonLine(byte[] line)
     {
         int colon = Array.IndexOf(line, (byte)':');
-        if (recordsColonLines && colon >= 0)
+        if (colon >= 0)
         {
             string text = Encoding.Latin1.GetString(line);
             ColonReplyLines.Add(new(text[..colon], text[(colon + 1)..].Trim()));
@@ -332,14 +316,14 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
 
     private async ValueTask WriteToDumpHeaderOutputAsync(byte[] line)
     {
-        if (dumping is null)
+        if (dumpHeaderOutput is null)
         {
             return;
         }
 
         try
         {
-            await dumping.WriteAsync(line, CancellationToken).ConfigureAwait(false);
+            await dumpHeaderOutput.WriteAsync(line, CancellationToken).ConfigureAwait(false);
         }
         catch (IOException refused)
         {
@@ -379,13 +363,15 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     {
         bufferStart = 0;
         bufferEnd = 0;
+        ReadFailedByReset = false;
         try
         {
             bufferEnd = await connection.ReadAsync(buffer, readToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
             bufferEnd = 0;
+            ReadFailedByReset = failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset };
         }
 
         return bufferEnd > 0;

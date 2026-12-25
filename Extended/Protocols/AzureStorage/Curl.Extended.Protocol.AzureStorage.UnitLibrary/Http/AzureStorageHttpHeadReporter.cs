@@ -8,7 +8,8 @@ namespace Curl.Extended.Protocol.AzureStorage.Http;
 /// <see cref="ITransferEvents.ReportRequestHeader"/>, so <c>-v</c> prints it as <c>&gt;</c> lines, and each response line,
 /// the status line and the final empty line included, goes to <see cref="ITransferEvents.ReportResponseHeader"/>, so
 /// <c>-v</c> prints it as a <c>&lt;</c> line, and to the header output of <c>-i</c> and <c>-D</c>. It also remembers the
-/// last response's status, version and content type and the heads' size for <c>-w</c> (ADR-1260).
+/// last response's status, version, header fields and content type and the heads' size for <c>-w</c> (ADR-1260), and for
+/// <c>--retry</c>, which reads the status and <c>Retry-After</c> (EXT-285).
 /// </summary>
 /// <param name="events">Where the heads are reported for <c>-v</c> and <c>--trace</c>.</param>
 /// <param name="headerOutput">The <c>-i</c> or <c>-D</c> stream, or <see langword="null"/> for neither.</param>
@@ -22,13 +23,14 @@ public sealed class AzureStorageHttpHeadReporter(ITransferEvents events, Stream?
     private long headerSize;
     private string? serverHost;
     private int serverPort;
+    private List<KeyValuePair<string, string>> headers = [];
 
     /// <summary>Gets a reporter that shows nothing.</summary>
     public static AzureStorageHttpHeadReporter None => new(NoTransferEvents.Instance, null);
 
     /// <summary>
     /// Gets what <c>-w</c> reports about the exchange so far: the last response's status code, HTTP version and
-    /// <c>Content-Type</c>, and the size of every response head read; <see langword="null"/> before any response head.
+    /// <c>Content-Type</c>, its header fields, and the size of every response head read; <see langword="null"/> before any response head.
     /// </summary>
     public TransferReport? Report => ReportWith(0);
 
@@ -37,7 +39,18 @@ public sealed class AzureStorageHttpHeadReporter(ITransferEvents events, Stream?
     /// <returns>The report, or <see langword="null"/>.</returns>
     public TransferReport? ReportWith(long downloadSize) => httpVersion is null
         ? null
-        : new TransferReport { ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, DownloadSize = downloadSize, ServerHost = serverHost, ServerPort = serverPort };
+        : new TransferReport { AnsweredOverHttp = true, ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, ResponseHeaders = headers.ToArray(), DownloadSize = downloadSize, ServerHost = serverHost, ServerPort = serverPort };
+
+    /// <summary>Gets the time <c>-R</c> gives the downloaded file: the last response's <c>Last-Modified</c>, read as curl reads a date; <see langword="null"/> when it has none or it is the instant before the epoch, which curl takes as no time.</summary>
+    public long? LastModifiedUnixSeconds
+    {
+        get
+        {
+            string? value = headers.LastOrDefault(header => header.Key.Equals("Last-Modified", StringComparison.OrdinalIgnoreCase)).Value;
+            long? seconds = value is null ? null : CurlDateParser.ParseOrEpoch(value);
+            return seconds == -1 ? null : seconds;
+        }
+    }
 
     /// <summary>Remembers the server the requests go to, which <see cref="ReportWith"/> puts in the report as <see cref="TransferReport.ServerHost"/> and <see cref="TransferReport.ServerPort"/>.</summary>
     /// <param name="host">The endpoint's host.</param>
@@ -79,10 +92,23 @@ public sealed class AzureStorageHttpHeadReporter(ITransferEvents events, Stream?
             httpVersion = parts[0] == "HTTP/1.0" ? new Version(1, 0) : new Version(1, 1);
             responseCode = parts.Length > 1 && int.TryParse(parts[1], out int code) ? code : 0;
             contentType = null;
+            headers = [];
         }
-        else if (line.StartsWith(ContentTypePrefix, StringComparison.OrdinalIgnoreCase))
+        else
         {
-            contentType = line[ContentTypePrefix.Length..].Trim();
+            RememberHeaderField(line);
+        }
+    }
+
+    private void RememberHeaderField(string line)
+    {
+        if (line.IndexOf(':', StringComparison.Ordinal) is > 0 and int colon)
+        {
+            headers.Add(new(line[..colon], line[(colon + 1)..].Trim()));
+            if (line.StartsWith(ContentTypePrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                contentType = line[ContentTypePrefix.Length..].Trim();
+            }
         }
     }
 }

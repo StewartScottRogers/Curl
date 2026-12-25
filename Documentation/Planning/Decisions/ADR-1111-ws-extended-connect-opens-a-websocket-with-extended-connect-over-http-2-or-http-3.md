@@ -1,6 +1,6 @@
 # ADR-1111 — --ws-extended-connect opens a WebSocket with extended CONNECT over HTTP/2 or HTTP/3
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR-1812
 - **Date:** 2026-10-29
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-4297.
@@ -35,10 +35,10 @@ HTTP/1.1 upgrade, so there is no curl output to match: RFC 8441 (Bootstrapping W
 
 ## Left out
 
-- **Subprotocol negotiation.** No `Sec-WebSocket-Protocol` is offered; `--ws-subprotocol` keeps to the HTTP/1.1
-  upgrade. Combining them needs the subprotocol extension to hand its opening messages to this one, which neither
+- **Subprotocol negotiation.** `--ws-subprotocol` keeps to the HTTP/1.1
+  upgrade, and the two together are refused (ADR-1812). Combining them needs the subprotocol extension to hand its opening messages to this one, which neither
   task asked for.
-- **Proxies, connection reuse and falling back to HTTP/1.1.** The WebSocket gets a connection of its own and fails
+- **Connection reuse and falling back to HTTP/1.1.** The WebSocket gets a connection of its own and fails
   rather than downgrading, since the user asked for extended CONNECT by name.
 - **Sending from standard input.** Only `-d` data is sent; reading messages from an upload stream stays with the
   HTTP/1.1 path, since the flows give no way to interleave sending with receiving.

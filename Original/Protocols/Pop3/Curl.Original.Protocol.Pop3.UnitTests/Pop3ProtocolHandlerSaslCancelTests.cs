@@ -163,6 +163,22 @@ public sealed class Pop3ProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
+    [DataRow("+ =\r\n", DisplayName = "=")]
+    [DataRow("+ =!!!\r\n", DisplayName = "= then not base64")]
+    public async Task ExecuteAsync_CramMd5ChallengeStartingWithEquals_IsCancelled(string challenge)
+    {
+        RankedSaslAuthenticator sasl = CramMd5();
+
+        (TransferResult result, _, string sent, _) = await RunAsync(
+            TimestampGreeting + "+OK\r\nSASL CRAM-MD5\r\nUSER\r\n.\r\n" + challenge + Cancelled, sasl, loginOptions: "AUTH=CRAM-MD5");
+
+        Diagnostics.AssertValues("sent", CancelSent, sent);
+        Assert.AreEqual(CancelSent, sent);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), result);
+        Assert.IsEmpty(sasl.Challenges);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_CancelledMechanismNotAmongTheOffered_StopsWithAuthenticationCancelled()
     {
         var sasl = new RankedSaslAuthenticator(("CRAM-MD5", null, [])) { ChoosesUnoffered = true };
@@ -180,9 +196,7 @@ public sealed class Pop3ProtocolHandlerSaslCancelTests
     [TestMethod]
     [DataRow("+\r\n", DisplayName = "no text")]
     [DataRow("+ \r\n", DisplayName = "empty text")]
-    [DataRow("+ =\r\n", DisplayName = "=")]
-    [DataRow("+ =!!!\r\n", DisplayName = "= then not base64")]
-    public async Task ExecuteAsync_CramMd5ChallengeEmptyOrStartingWithEquals_IsHandedOverEmpty(string challenge)
+    public async Task ExecuteAsync_CramMd5ChallengeEmpty_IsHandedOverEmpty(string challenge)
     {
         RankedSaslAuthenticator sasl = CramMd5();
 
@@ -211,22 +225,6 @@ public sealed class Pop3ProtocolHandlerSaslCancelTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Diagnostics.AssertValues("sasl.Challenges[1].Challenge count", 0, sasl.Challenges[1].Challenge.Count());
         Assert.IsEmpty(sasl.Challenges[1].Challenge);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_NtlmType2NotBase64_IsCancelled()
-    {
-        var sasl = new RankedSaslAuthenticator(("NTLM", [0x31], [[0x33]]));
-
-        (TransferResult result, _, string sent, _) = await RunAsync(
-            Greeting + "+OK\r\nSASL NTLM\r\n.\r\n+ \r\n" + BadChallenge + Cancelled, sasl);
-
-        Diagnostics.AssertValues("sent", "CAPA\r\nAUTH NTLM\r\nMQ==\r\n*\r\n", sent);
-        Assert.AreEqual("CAPA\r\nAUTH NTLM\r\nMQ==\r\n*\r\n", sent);
-        Diagnostics.AssertValues("result", TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), result);
-        Diagnostics.AssertValues("sasl.Challenges count", 0, sasl.Challenges.Count());
-        Assert.IsEmpty(sasl.Challenges);
     }
 
     [TestMethod]
@@ -281,6 +279,23 @@ public sealed class Pop3ProtocolHandlerSaslCancelTests
         CollectionAssert.AreEqual(
             (string[])["< + YQ==\r\n", "* " + Reason, "> *\r\n", "< " + Cancelled],
             events.Transcript.SkipWhile(line => line != "< + YQ==\r\n").Take(4).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ExchangeCancelsWithAnEmptyReason_CancelsWithoutWritingALineAndFallsBack()
+    {
+        // BL-6892: a DIGEST-MD5 challenge curl cannot use is cancelled with * and no -v line.
+        var sasl = new RankedSaslAuthenticator(("GSSAPI", [0x31], []));
+        sasl.CancelReasons["GSSAPI"] = string.Empty;
+
+        (TransferResult result, RecordingTransferEvents events, string sent, _) = await RunAsync(
+            Greeting + "+OK\r\nSASL GSSAPI\r\nUSER\r\n.\r\n+ \r\n+ YQ==\r\n" + Cancelled + "+OK User accepted\r\n+OK Logged in\r\n" + Retrieved, sasl);
+
+        Diagnostics.AssertValues("sent", "CAPA\r\nAUTH GSSAPI\r\nMQ==\r\n*\r\nUSER user\r\nPASS secret\r\n" + RetrieveSent, sent);
+        Assert.AreEqual("CAPA\r\nAUTH GSSAPI\r\nMQ==\r\n*\r\nUSER user\r\nPASS secret\r\n" + RetrieveSent, sent);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        CollectionAssert.DoesNotContain(events.Transcript, "* ");
+        CollectionAssert.DoesNotContain(events.Info, string.Empty);
     }
 
     [TestMethod]

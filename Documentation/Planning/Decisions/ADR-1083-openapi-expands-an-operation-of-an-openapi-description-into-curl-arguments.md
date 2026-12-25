@@ -34,7 +34,9 @@ option parser and transfers do the rest, and no transfer changes.
   `simple`; cookie `form`. Path and query names and values are percent-encoded (RFC 3986 unreserved kept, and
   reserved too with `allowReserved`); header and cookie values go as given. Query pieces join with `&`; headers go
   as `-H "name: value"`; cookies join with `; ` into one `-b`. A missing `required` parameter (every path one) fails
-  with exit 2. A URL holding `[ ] { }` adds `--globoff`, so curl does not glob it.
+  with exit 2, and so
+  does an empty path value, or values that make a path segment ".", ".." or empty, since curl would then request
+  another resource (EXT-295, BL-7187). A URL holding `[ ] { }` adds `--globoff`, so curl does not glob it.
 - **Body.** Every `name=value` that names no parameter is a request body property (§4.8.13, §4.8.14). The media
   type is the first JSON (`application/json` or `+json`), `application/x-www-form-urlencoded` or
   `multipart/form-data` one in `content`. JSON goes as `-H "Content-Type: <type>" --data-binary <object>`, each

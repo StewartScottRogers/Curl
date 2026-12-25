@@ -109,6 +109,8 @@ internal sealed partial class CurlCommandRunner
         return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
             GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
+            EffectiveUrlWasNeverSet = Running.UrlWasRejected,
+            PathAsIs = options.PathAsIs,
             OutputFileName = Running.OutputFileName,
             RetryCount = Running.RetryCount,
             LibraryVersion = debugWriteOut.LibraryVersionOr(TransferWriteOutVariables.FormatLibraryVersion(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS())),
@@ -192,6 +194,23 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
+    /// The URL <c>%{url_effective}</c> prints for a transfer its easy handle's answers do not describe: nothing for a
+    /// URL curl rejected (<see cref="RunningTransferState.UrlWasRejected" />), the URL as given for a transfer curl set
+    /// up and never added, and <see cref="WriteOutRequestUrl" />'s otherwise.
+    /// </summary>
+    private string RequestUrlOf(CommandLineOptions options, UrlTransfer transfer, string transferUrl)
+    {
+        if (Running.UrlWasRejected)
+        {
+            return string.Empty;
+        }
+
+        return Running.NeverAddedAfterEarlyFailure
+            ? WriteOutGivenUrl(options, transfer.Url, transferUrl)
+            : WriteOutRequestUrl(options, transferUrl, transfer.Url);
+    }
+
+    /// <summary>
     /// The libcurl values <c>-w</c> prints for a transfer its easy handle's answers do not describe - a <c>-Z</c>
     /// transfer, or one that never reached its handle: <see cref="WriteOutTransferInfo.FromReport" />'s, with the
     /// runner's own scheme, <c>Referer</c>, IDs, verify results and early data, as a tool-hooked handle answers them
@@ -211,9 +230,7 @@ internal sealed partial class CurlCommandRunner
         long connectionId)
     {
         // A transfer curl set up and never added still holds the URL its tool gave it, with no guessed scheme.
-        string requestUrl = Running.NeverAddedAfterEarlyFailure
-            ? WriteOutGivenUrl(options, transfer.Url, transferUrl)
-            : WriteOutRequestUrl(options, transferUrl, transfer.Url);
+        string requestUrl = RequestUrlOf(options, transfer, transferUrl);
         Api.Info.TransferInfo info = WriteOutTransferInfo.FromReport(result, requestUrl, timeProvider);
         Api.Info.TransferInfo reported = info with
         {
@@ -272,7 +289,7 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The method.</returns>
     private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result)
     {
-        if (Running.NeverPerformedForAnUnopenedFile)
+        if (Running.NeverPerformedForASetupFailure)
         {
             return options.RequestMethod ?? "GET";
         }
@@ -324,11 +341,12 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Gets whether the running transfer's <c>%{xfer_id}</c> is <see cref="NoTransferId" /> because its <c>-D</c>,
-    /// <c>-T</c> or <c>-F</c> file could not be opened. A transfer reported only because another's file abandoned a
+    /// <c>-T</c> or <c>-F</c> file could not be opened, or whose form encoder curl refused. A transfer reported only because another's file abandoned a
     /// <c>-Z</c> run's first batch keeps its number (<see cref="stateWhoseSetupAbandonedFirstBatch" />).
     /// </summary>
     private bool LostItsTransferNumberToUnopenedFile =>
         Running.HeaderFileCouldNotBeOpened
+        || Running.FormEncoderRefused
         || (Running.UploadFileCouldNotBeOpened
             && (stateWhoseSetupAbandonedFirstBatch is null || ReferenceEquals(Running, stateWhoseSetupAbandonedFirstBatch)));
 

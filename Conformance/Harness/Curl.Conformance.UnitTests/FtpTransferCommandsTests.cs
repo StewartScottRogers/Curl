@@ -395,6 +395,21 @@ public sealed class FtpTransferCommandsTests
     }
 
     [TestMethod]
+    public async Task TryAnswer_RetrUnderStalldata_AnswersTheDisplayTextAndLeavesTheDataConnectionOpenAndSilent()
+    {
+        List<FtpDataConnection> opened = [];
+        FtpTransferCommands commands = Create("<data>\nhello\n</data>\n<servercmd>\nSTALLDATA\n</servercmd>\n", opened);
+        Answer(commands, "PASV", string.Empty);
+
+        string answer = Answer(commands, "RETR", "1");
+        Task<int> read = opened[0].ReadAsync(new byte[16], TestContext.CancellationToken).AsTask();
+        await Task.Delay(50, TestContext.CancellationToken);
+
+        Assert.AreEqual("150 Binary data connection for 1 () (6 bytes).\r\n", answer);
+        Assert.IsFalse(read.IsCompleted);
+    }
+
+    [TestMethod]
     public async Task TryAnswer_RetrUnderSlowdowndata_SendsOneByteEach5Milliseconds()
     {
         ManualTimeProvider clock = new();

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace Curl.Networking;
@@ -50,7 +51,7 @@ internal sealed partial class DnsAnswerReader
             return DnsMessageFailure.OutOfRange;
         }
 
-        position = ((message[position] & 0x3F) << 8) | message[position + 1];
+        position = BinaryPrimitives.ReadUInt16BigEndian(message.AsSpan(position)) & 0x3FFF;
         return DnsMessageFailure.None;
     }
 

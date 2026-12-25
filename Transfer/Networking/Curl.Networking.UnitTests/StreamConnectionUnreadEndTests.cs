@@ -42,6 +42,23 @@ public sealed class StreamConnectionUnreadEndTests
         Assert.IsFalse(connection.HasUnreadBytesOrEndBeforeWrite(client.GetStream()));
     }
 
+    // The socket looked readable, but the read the connection keeps pending took the bytes before the peek: the peek
+    // finds an empty socket. A peek that waited there hung HTTP/2 uploads for good (BL-7156).
+    [TestMethod]
+    public async Task PeeksEnd_OverASocketWhoseBytesAnotherReadTook_IsFalseWithoutWaiting()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var client = new TcpClient();
+        await client.ConnectAsync((IPEndPoint)listener.LocalEndpoint);
+        using TcpClient peer = await listener.AcceptTcpClientAsync();
+
+        bool endSeen = await Task.Run(() => StreamConnection.PeeksEnd(client.Client)).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.IsFalse(endSeen);
+        Assert.IsTrue(client.Client.Blocking, "The socket was left in non-blocking mode.");
+    }
+
     [TestMethod]
     public async Task HasUnreadBytesOrEndBeforeWrite_OverASocketWhosePeerReset_IsFalse()
     {

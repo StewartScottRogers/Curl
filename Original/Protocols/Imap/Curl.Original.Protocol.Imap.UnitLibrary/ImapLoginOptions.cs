@@ -31,7 +31,7 @@ internal sealed class ImapLoginOptions
     /// <summary>The SASL mechanisms curl 8.21.0 knows by name (<c>lib/curl_sasl.c</c>).</summary>
     private static readonly HashSet<string> KnownMechanisms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "NTLM", "XOAUTH2", "OAUTHBEARER", "SCRAM-SHA-1", "SCRAM-SHA-256",
+        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "XOAUTH2", "OAUTHBEARER", "SCRAM-SHA-1", "SCRAM-SHA-256",
     };
 
     private readonly HashSet<string> namedMechanisms = new(StringComparer.OrdinalIgnoreCase);
@@ -51,6 +51,12 @@ internal sealed class ImapLoginOptions
 
     /// <summary>Gets the SASL mechanisms the options name one by one, compared in any case.</summary>
     public IReadOnlySet<string> NamedMechanisms => namedMechanisms;
+
+    /// <summary>
+    /// Gets a value indicating whether <c>GSSAPI</c> is the one mechanism the options prefer, as curl's <c>prefmech</c> then equals
+    /// <c>SASL_MECH_GSSAPI</c>.
+    /// </summary>
+    public bool PrefersGssapiAlone => !AllowsAnyMechanism && namedMechanisms.Count == 1 && namedMechanisms.Contains("GSSAPI");
 
     /// <summary>Gets a value indicating whether the last option was <c>AUTH=+LOGIN</c>.</summary>
     public bool PrefersLogin { get; private set; }

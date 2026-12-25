@@ -17,9 +17,15 @@ namespace Curl.Original.Protocol.Smtp;
 /// an SMTP upload before stuffing it (upstream test941, BL-1994), so <c>a\n.b</c> goes out as
 /// <c>a\r\n..b</c>; the byte before carries across chunks here too.
 /// </para>
+/// <para>
+/// An upload whose size is <see cref="long.MaxValue" /> cannot hold a doubled dot, so the first one
+/// ends the encoding with <see cref="SmtpUploadTooLargeException" />, as curl 8.24.0 ends it with
+/// <c>CURLE_TOO_LARGE</c> (<c>smtp: avoid signed overflow in dot-stuffing</c>, BL-6772).
+/// </para>
 /// </remarks>
 /// <param name="convertsLineFeeds">Whether <c>--crlf</c> converts each bare line feed to CRLF.</param>
-internal sealed class SmtpDotStuffer(bool convertsLineFeeds = false)
+/// <param name="uploadLength">The size of the upload, or <see langword="null" /> when it is not known.</param>
+internal sealed class SmtpDotStuffer(bool convertsLineFeeds = false, long? uploadLength = null)
 {
     private const byte Dot = (byte)'.';
 
@@ -66,6 +72,11 @@ internal sealed class SmtpDotStuffer(bool convertsLineFeeds = false)
     {
         if (atLineStart && next == Dot)
         {
+            if (uploadLength == long.MaxValue)
+            {
+                throw new SmtpUploadTooLargeException();
+            }
+
             encoded.Add(Dot);
         }
 

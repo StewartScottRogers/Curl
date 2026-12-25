@@ -2,8 +2,8 @@ using Curl.Api.Options;
 using Curl.Api.Options.Behaviour;
 using Curl.Api.Options.Http;
 using Curl.Api.Options.Network;
-using Curl.Api.Options.Proxy;
 using Curl.Api.Options.Protocols;
+using Curl.Api.Options.Proxy;
 using Curl.Api.Options.Tls;
 
 namespace Curl.Mcp;

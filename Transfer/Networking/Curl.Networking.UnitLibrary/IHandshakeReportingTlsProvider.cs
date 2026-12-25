@@ -51,10 +51,11 @@ internal interface IHandshakeReportingTlsProvider : ITlsProvider
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Performs the handshake as the overload without a diagnostic log does, and writes the
+    /// Performs the handshake as the overload without a diagnostic log does, offering and keeping TLS sessions for
+    /// <paramref name="sessionPeer" /> rather than the connection's own <see cref="IConnection.TlsSessionPeer" />, and writes the
     /// failures of a below-anchor revocation list fetch to <paramref name="diagnosticLog" />
     /// (<c>tls</c>, <c>warning</c>); <paramref name="cancellationToken" />, the connect's limit,
-    /// also ends such a fetch. By default the log is not used.
+    /// also ends such a fetch. By default neither the log nor the peer is used.
     /// </summary>
     /// <param name="plaintext">The connection to upgrade; ownership transfers to the provider.</param>
     /// <param name="targetHost">The host name to validate the server certificate against.</param>
@@ -62,6 +63,7 @@ internal interface IHandshakeReportingTlsProvider : ITlsProvider
     /// <param name="isProxy"><see langword="true" /> when the handshake is with an HTTPS proxy.</param>
     /// <param name="applicationProtocols">The protocols to offer through ALPN, in preference order.</param>
     /// <param name="diagnosticLog">The connect target's diagnostic log.</param>
+    /// <param name="sessionPeer">The server and route a TLS session of this handshake belongs to, or <see langword="null" /> to offer and keep none.</param>
     /// <param name="cancellationToken">Cancels the handshake at the connect's limit.</param>
     /// <returns>The same result the overload without a log returns.</returns>
     ValueTask<ConnectResult> AuthenticateAsClientAsync(
@@ -71,6 +73,7 @@ internal interface IHandshakeReportingTlsProvider : ITlsProvider
         bool isProxy,
         IReadOnlyList<string> applicationProtocols,
         IDiagnosticLog diagnosticLog,
+        TlsSessionPeer? sessionPeer,
         CancellationToken cancellationToken) =>
         AuthenticateAsClientAsync(plaintext, targetHost, events, isProxy, applicationProtocols, cancellationToken);
 }

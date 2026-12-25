@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Curl.Tls;
 
 /// <summary>
@@ -5,7 +7,9 @@ namespace Curl.Tls;
 /// <c>SslStream</c> gives: writes go out as protected application data records of at most
 /// 2^14 bytes (after an empty one in TLS 1.0 CBC unless
 /// <see cref="Tls12ClientSettings.InsertEmptyFragment" /> is off), reads return application
-/// data. A server's HelloRequest is ignored, as Curl never renegotiates. <c>close_notify</c>
+/// data. A read that takes in a server's HelloRequest renegotiates before it returns, as OpenSSL's
+/// <c>SSL_read</c> does, writes waiting meanwhile (ADR-1760); while a write is still under way it reads
+/// on instead, as OpenSSL does, and renegotiates once the write ends (BL-7325). <c>close_notify</c>
 /// ends the stream, and so does the transport ending without one, as with
 /// <c>SslStream</c>: <see cref="CloseNotifyReceived" /> tells the two apart, so the caller
 /// can fail an unfinished transfer with curl's exit 56 (ADR-0157). Any other alert, or a
@@ -18,23 +22,27 @@ public sealed class Tls12ClientStream : Stream
 {
     private readonly Stream transport;
     private readonly Tls12RecordLayer layer;
+    private readonly Tls12ClientConnection connection;
     private readonly List<byte> postHandshakeBytes = [];
+    private readonly SemaphoreSlim writesAllowed = new(1, 1);
     private byte[] pending = [];
     private int pendingOffset;
     private bool endOfStream;
     private bool shutdownSent;
     private bool disposed;
     private TlsAlertException? failure;
+    private byte[]? owedHelloRequest;
 
-    internal Tls12ClientStream(Stream transport, Tls12RecordLayer layer, Tls12ClientHandshake handshake)
+    internal Tls12ClientStream(Stream transport, Tls12RecordLayer layer, Tls12ClientConnection connection)
     {
         this.transport = transport;
         this.layer = layer;
-        Handshake = handshake;
+        this.connection = connection;
+        Handshake = connection.Handshake;
     }
 
-    /// <summary>Gets the completed handshake: the negotiated version, suite, group, ALPN protocol, server certificates and the session to resume.</summary>
-    public Tls12ClientHandshake Handshake { get; }
+    /// <summary>Gets the handshake that completed last, the first or a renegotiation: the negotiated version, suite, group, ALPN protocol, server certificates and the session to resume.</summary>
+    public Tls12ClientHandshake Handshake { get; private set; }
 
     /// <summary>Gets a value indicating whether the stream ended with the server's <c>close_notify</c>, rather than with the transport ending.</summary>
     public bool CloseNotifyReceived { get; private set; }
@@ -116,7 +124,16 @@ public sealed class Tls12ClientStream : Stream
 
         if (!buffer.IsEmpty)
         {
-            await layer.SendAsync(TlsContentType.ApplicationData, buffer, cancellationToken).ConfigureAwait(false);
+            await writesAllowed.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                ThrowIfUnusable();
+                await layer.SendAsync(TlsContentType.ApplicationData, buffer, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                writesAllowed.Release();
+            }
         }
     }
 
@@ -137,8 +154,10 @@ public sealed class Tls12ClientStream : Stream
         }
     }
 
-    /// <inheritdoc />
-    public override Task FlushAsync(CancellationToken cancellationToken) => layer.FlushAsync(cancellationToken);
+    /// <summary>Does nothing: every write has flushed the transport before it returns.</summary>
+    /// <param name="cancellationToken">Not used.</param>
+    /// <returns>A completed task.</returns>
+    public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <inheritdoc />
     public override void Flush() => transport.Flush();
@@ -178,7 +197,7 @@ public sealed class Tls12ClientStream : Stream
         ObjectDisposedException.ThrowIf(disposed, this);
         if (failure is not null)
         {
-            throw new TlsAlertException(failure.Alert, failure.IsFromServer);
+            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader };
         }
     }
 
@@ -214,7 +233,16 @@ public sealed class Tls12ClientStream : Stream
 
     private async Task ReceiveRecordContentAsync(CancellationToken cancellationToken)
     {
-        Tls12RecordContent? record = await layer.ReceiveAsync(cancellationToken).ConfigureAwait(false);
+        Task<Tls12RecordContent?> receive = layer.ReceiveAsync(cancellationToken);
+        if (owedHelloRequest is { } helloRequest && !shutdownSent && await AreWritesHeldOffBeforeAsync(receive, cancellationToken).ConfigureAwait(false))
+        {
+            layer.PutBack(receive);
+            owedHelloRequest = null;
+            await RenegotiateHoldingWritesAsync(helloRequest, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        Tls12RecordContent? record = await receive.ConfigureAwait(false);
         if (record is null)
         {
             // The transport ended without close_notify: the stream ends as SslStream's does, and
@@ -226,8 +254,7 @@ public sealed class Tls12ClientStream : Stream
         switch (record.Type)
         {
             case TlsContentType.ApplicationData:
-                pending = record.Content;
-                pendingOffset = 0;
+                KeepApplicationData(record.Content);
                 break;
             case TlsContentType.Alert:
                 ReceiveAlert(record.Content);
@@ -238,6 +265,13 @@ public sealed class Tls12ClientStream : Stream
             default:
                 throw Unexpected();
         }
+    }
+
+    // The last record is read to its end before the next is received, but a renegotiation may keep several.
+    private void KeepApplicationData(byte[] content)
+    {
+        pending = pendingOffset == pending.Length ? content : [.. pending, .. content];
+        pendingOffset = 0;
     }
 
     private void ReceiveAlert(byte[] content)
@@ -252,21 +286,65 @@ public sealed class Tls12ClientStream : Stream
         endOfStream = true;
     }
 
-    /// <summary>Takes handshake content after completion: HelloRequests, whole or split across records, are ignored; any other message is unexpected.</summary>
+    /// <summary>Takes handshake content after completion: a HelloRequest, whole or split across records, is owed a renegotiation; any other message is unexpected.</summary>
     private void ReceivePostHandshake(byte[] content)
     {
         postHandshakeBytes.AddRange(content);
+        HandshakeMessage? helloRequest = null;
         while (true)
         {
-            HandshakeMessageReadResult read = HandshakeMessageReader.Read(postHandshakeBytes.ToArray());
+            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(postHandshakeBytes), RefusalOf);
             if (read.Message is null)
             {
                 ThrowIfFailed(read);
-                return;
+                break;
             }
 
             postHandshakeBytes.RemoveRange(0, read.BytesConsumed);
-            CheckHelloRequest(read.Message);
+            helloRequest = read.Message;
+        }
+
+        // The rest of a second HelloRequest is waited for.
+        if (helloRequest is not null && postHandshakeBytes.Count == 0)
+        {
+            owedHelloRequest = helloRequest.Encode();
+        }
+    }
+
+    /// <summary>
+    /// Waits for the write under way to end, unless <paramref name="record" /> arrives first: a server may read nothing
+    /// more and answer all the same.
+    /// </summary>
+    /// <returns><see langword="true" /> when this read now holds <see cref="writesAllowed" />.</returns>
+    private async Task<bool> AreWritesHeldOffBeforeAsync(Task record, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task heldOff = writesAllowed.WaitAsync(waiting.Token);
+        await Task.WhenAny(heldOff, record).ConfigureAwait(false);
+        await waiting.CancelAsync().ConfigureAwait(false);
+        await heldOff.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return heldOff.IsCompletedSuccessfully;
+    }
+
+    private async Task RenegotiateHoldingWritesAsync(byte[] helloRequest, CancellationToken cancellationToken)
+    {
+        try
+        {
+            endOfStream = !await connection.RenegotiateAsync(helloRequest, KeepApplicationData, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TlsAlertException alert) when (alert.IsFromServer && alert.Alert == TlsAlertDescription.CloseNotify)
+        {
+            CloseNotifyReceived = true;
+            endOfStream = true;
+        }
+        finally
+        {
+            writesAllowed.Release();
+        }
+
+        if (!endOfStream)
+        {
+            Handshake = connection.Handshake;
         }
     }
 
@@ -274,20 +352,11 @@ public sealed class Tls12ClientStream : Stream
     {
         if (read.Alert is { } alert)
         {
-            throw new TlsAlertException(alert, false);
+            throw new TlsAlertException(alert, false) { IsMessageRefusedByHeader = true };
         }
     }
 
-    private static void CheckHelloRequest(HandshakeMessage message)
-    {
-        if (message.Type != HandshakeType.HelloRequest)
-        {
-            throw Unexpected();
-        }
-
-        if (message.Body.Length != 0)
-        {
-            throw new TlsAlertException(TlsAlertDescription.DecodeError, false);
-        }
-    }
+    // Only a HelloRequest, which has no body, may come once connected.
+    private static TlsAlertDescription? RefusalOf(HandshakeType type, int length) =>
+        type == HandshakeType.HelloRequest ? HandshakeMessageLimits.RefusalInTls12Of(type, length) : TlsAlertDescription.UnexpectedMessage;
 }

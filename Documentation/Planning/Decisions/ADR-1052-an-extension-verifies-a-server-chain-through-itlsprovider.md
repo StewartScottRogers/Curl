@@ -1,6 +1,6 @@
 # ADR-1052: An extension verifies a server chain through ITlsProvider
 
-- Status: Accepted
+- Status: Accepted; amended by ADR-1695
 - Date: 2026-10-29
 - Decided by Claude under Stewart's delegation (BL-4249)
 
@@ -31,8 +31,9 @@ so `Curl.Tls`'s `IServerCertificateVerifier` cannot be the contract.
   90 and an unreadable `--cacert` exit 77, with the handshake's messages, in each build. No stapled
   OCSP response is passed, so `--cert-status` is not checked here; a DTLS handler wanting it is
   future work.
-- Decorators outside `Curl.Networking` (`CertificateCheckingTlsProvider` in
-  `Curl.Extension.Abstractions`) forward the method under their own task.
+- `CertificateCheckingTlsProvider` in `Curl.Extension.Abstractions` does not forward an acceptance: the method cannot run
+  a certificate check, so it refuses with exit 60. An extension's handshake asks `HandshakeCertificateChecks` instead,
+  which gives this verdict and then runs the checks (ADR-1695).
 
 ## Consequences
 

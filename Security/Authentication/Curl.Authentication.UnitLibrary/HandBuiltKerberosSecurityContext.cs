@@ -99,28 +99,11 @@ internal sealed class HandBuiltKerberosSecurityContext(
             ? SecurityContextStatus.NoCredentials
             : SecurityContextStatus.Refused;
 
-    /// <summary>
-    /// Gets the Kerberos token inside a NegTokenResp: its <c>responseToken</c>, or
-    /// <see langword="null" /> when the acceptor rejected the exchange or sent none.
-    /// </summary>
-    private static ReadOnlyMemory<byte>? AcceptedTokenOf(ReadOnlyMemory<byte> incomingToken)
-    {
-        SpnegoNegotiationResponse response = SpnegoNegotiationResponse.Decode(incomingToken);
-        return response.State == SpnegoNegotiationState.Reject ? null : response.ResponseToken;
-    }
-
     private SecurityContextStep ReplyStep(KerberosGssContext context, ReadOnlyMemory<byte> incomingToken)
     {
         try
         {
-            ReadOnlyMemory<byte>? mechanismToken = request.Mechanism == SecurityMechanism.Negotiate ? AcceptedTokenOf(incomingToken) : incomingToken;
-            if (mechanismToken is not { } token)
-            {
-                return Failure(SecurityContextStatus.Refused);
-            }
-
-            context.NextToken(token.Span);
-            return new SecurityContextStep(SecurityContextStatus.Completed, []);
+            return ReplyToAcceptorsToken(context, incomingToken);
         }
         catch (SpnegoTokenException)
         {
@@ -131,6 +114,38 @@ internal sealed class HandBuiltKerberosSecurityContext(
             return Failure(failure.Error == KerberosGssError.MalformedToken ? SecurityContextStatus.MalformedToken : SecurityContextStatus.Refused);
         }
     }
+
+    /// <summary>
+    /// Steps <paramref name="context" /> with the Kerberos token inside the acceptor's NegTokenResp
+    /// (its <c>responseToken</c>), or with <paramref name="incomingToken" /> itself when the mechanism
+    /// is not Negotiate. A rejecting NegTokenResp is <see cref="SecurityContextStatus.NoMechanism" />, as
+    /// MIT's SPNEGO answers it with <c>GSS_S_BAD_MECH</c>, "SPNEGO failed to negotiate a mechanism"
+    /// (curl 8.24.0, STD-496); one with no <c>responseToken</c> is <see cref="SecurityContextStatus.Refused" />.
+    /// </summary>
+    private SecurityContextStep ReplyToAcceptorsToken(KerberosGssContext context, ReadOnlyMemory<byte> incomingToken)
+    {
+        SpnegoNegotiationResponse? response = DecodeResponse(incomingToken);
+        if (response is { State: SpnegoNegotiationState.Reject })
+        {
+            return Failure(SecurityContextStatus.NoMechanism);
+        }
+
+        if (MechanismTokenOf(response, incomingToken) is not { } token)
+        {
+            return Failure(SecurityContextStatus.Refused);
+        }
+
+        context.NextToken(token.Span);
+        return new SecurityContextStep(SecurityContextStatus.Completed, []);
+    }
+
+    /// <summary>Decodes the NegTokenResp of a Negotiate exchange; <see langword="null" /> for any other mechanism, whose token is the mechanism's own.</summary>
+    private SpnegoNegotiationResponse? DecodeResponse(ReadOnlyMemory<byte> incomingToken) =>
+        request.Mechanism == SecurityMechanism.Negotiate ? SpnegoNegotiationResponse.Decode(incomingToken) : null;
+
+    /// <summary>Gets the token to step the context with: the NegTokenResp's <c>responseToken</c>, or <paramref name="incomingToken" /> when there is no response to decode.</summary>
+    private static ReadOnlyMemory<byte>? MechanismTokenOf(SpnegoNegotiationResponse? response, ReadOnlyMemory<byte> incomingToken) =>
+        response is null ? incomingToken : response.ResponseToken;
 
     private static KerberosDelegation DelegationOf(SecurityDelegation delegation) => delegation switch
     {

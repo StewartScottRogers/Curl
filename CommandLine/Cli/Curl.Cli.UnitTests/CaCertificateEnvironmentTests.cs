@@ -7,7 +7,7 @@ namespace Curl.Cli;
 /// <c>--cacert</c> or <c>--capath</c>, curl 8.22.0's OpenSSL build takes the CA file from
 /// <c>CURL_CA_BUNDLE</c>, or else the CA folder from <c>SSL_CERT_DIR</c> and the CA file from
 /// <c>SSL_CERT_FILE</c>; the command line wins, <c>-k</c> skips the lookup unless a checked
-/// <c>--doh-url</c> needs it, and the Schannel build reads none of them.
+/// <c>--doh-url</c> needs it, and the Windows build reads them the same way for HTTP/3 alone (BL-7276, ADR-1896).
 /// </summary>
 [TestClass]
 public sealed class CaCertificateEnvironmentTests
@@ -60,16 +60,42 @@ public sealed class CaCertificateEnvironmentTests
         AssertCaLocations(expectedFile, expectedDirectory, options);
     }
 
+    // Measured with curl 8.24.0 on Windows and --http3-only; Schannel reads none of the three over TCP.
     [TestMethod]
-    public void Parse_SchannelBuild_ReadsNoneOfTheVariables()
+    [DataRow("ca.pem", "certs", "file.pem", "ca.pem", null)]
+    [DataRow(null, "certs", null, null, "certs")]
+    [DataRow(null, null, "file.pem", "file.pem", null)]
+    [DataRow(null, "certs", "file.pem", "file.pem", "certs")]
+    [DataRow("", null, "file.pem", "file.pem", null)]
+    [DataRow(null, null, null, null, null)]
+    public void Parse_SchannelBuild_TakesTheCaLocationsFromTheEnvironmentForHttp3Alone(string? bundle, string? directory, string? file, string? expectedFile, string? expectedDirectory)
     {
-        List<string> asked = [];
-
-        CommandLineOptions options = Accept([Url], name => { asked.Add(name); return "set"; }, isWindows: true);
+        CommandLineOptions options = Accept([Url], Environment(bundle, directory, file), isWindows: true);
 
         AssertCaLocations(null, null, options);
-        Diagnostics.Assert("variables read", "", string.Join(',', asked.Where(name => name.StartsWith("SSL_CERT", StringComparison.Ordinal) || name == "CURL_CA_BUNDLE")));
-        Assert.IsFalse(asked.Any(name => name.StartsWith("SSL_CERT", StringComparison.Ordinal) || name == "CURL_CA_BUNDLE"));
+        AssertHttp3CaLocations(expectedFile, expectedDirectory, options);
+    }
+
+    [TestMethod]
+    [DataRow("--cacert", "given.pem")]
+    [DataRow("--capath", "given")]
+    [DataRow("-k", null)]
+    public void Parse_SchannelBuildWithACaOptionOrInsecure_TakesNothingFromTheEnvironmentForHttp3(string option, string? value)
+    {
+        string[] arguments = value is null ? [option, Url] : [option, value, Url];
+
+        CommandLineOptions options = Accept(arguments, Environment("ca.pem", "certs", "file.pem"), isWindows: true);
+
+        AssertHttp3CaLocations(null, null, options);
+    }
+
+    // Every connection of the OpenSSL build takes the environment's locations, so it needs none for HTTP/3 alone.
+    [TestMethod]
+    public void Parse_OffSchannel_NamesNoCaLocationForHttp3Alone()
+    {
+        CommandLineOptions options = Accept([Url], Environment("ca.pem", null, null), isWindows: false);
+
+        AssertHttp3CaLocations(null, null, options);
     }
 
     [TestMethod]
@@ -113,6 +139,14 @@ public sealed class CaCertificateEnvironmentTests
         Diagnostics.Assert("CA folder", expectedDirectory, options.CaCertificateDirectory);
         Assert.AreEqual(expectedFile, options.CaCertificateFile);
         Assert.AreEqual(expectedDirectory, options.CaCertificateDirectory);
+    }
+
+    private void AssertHttp3CaLocations(string? expectedFile, string? expectedDirectory, CommandLineOptions options)
+    {
+        Diagnostics.Assert("CA file for HTTP/3", expectedFile, options.Http3CaCertificateFile);
+        Diagnostics.Assert("CA folder for HTTP/3", expectedDirectory, options.Http3CaCertificateDirectory);
+        Assert.AreEqual(expectedFile, options.Http3CaCertificateFile);
+        Assert.AreEqual(expectedDirectory, options.Http3CaCertificateDirectory);
     }
 
     private CommandLineOptions Accept(string[] arguments, Func<string, string?> environment, bool isWindows)

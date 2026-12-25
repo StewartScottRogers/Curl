@@ -1,6 +1,6 @@
 # ADR-0011 — `--ciphers` and `--tls13-ciphers`: Schannel behaviour on Windows, honoured through `CipherSuitesPolicy` on Linux and macOS
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR-1802 (Linux sets a policy of OpenSSL's default suites when neither option is given)
 - **Date:** 2026-09-26
 
 ## Context

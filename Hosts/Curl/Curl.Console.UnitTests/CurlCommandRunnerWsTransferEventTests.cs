@@ -50,10 +50,9 @@ public sealed class CurlCommandRunnerWsTransferEventTests
         Assert.AreEqual(
             "*   Trying 127.0.0.1:47932..." + InfoEnd
             + "* Established connection to 127.0.0.1 (127.0.0.1 port 47932) from 127.0.0.1 port 59509 " + InfoEnd
-            + "* using HTTP/1.x" + InfoEnd
             + "> GET /p HTTP/1.1" + HeaderEnd
             + "> Host: 127.0.0.1:47932" + HeaderEnd
-            + "> User-Agent: curl/8.23.0" + HeaderEnd
+            + "> User-Agent: curl/8.24.0" + HeaderEnd
             + "> Accept: */*" + HeaderEnd
             + "> Upgrade: websocket" + HeaderEnd
             + "> Sec-WebSocket-Version: 13" + HeaderEnd
@@ -99,7 +98,6 @@ public sealed class CurlCommandRunnerWsTransferEventTests
             + "* [WS] decoded passing [TEXT payload=2/2]" + InfoEnd
             + "* [WS] decoded decoded [CLOSE payload=0/0]" + InfoEnd
             + "* [WS] websocket established, callback mode" + InfoEnd
-            + "{ [0 bytes data]" + InfoEnd
             + "* shutting down connection #0" + InfoEnd);
         Assert.AreEqual("hi", Encoding.Latin1.GetString(standardOutput.ToArray()));
     }
@@ -174,11 +172,10 @@ public sealed class CurlCommandRunnerWsTransferEventTests
         Assert.AreEqual(
             "*   Trying 127.0.0.1:47932...\n"
             + "* Established connection to 127.0.0.1 (127.0.0.1 port 47932) from 127.0.0.1 port 61657 \n"
-            + "* using HTTP/1.x\n"
             + "=> Send header, 193 bytes (0xc1)\n"
             + "0000: GET /p HTTP/1.1\n"
             + "0011: Host: 127.0.0.1:47932\n"
-            + "0028: User-Agent: curl/8.23.0\n"
+            + "0028: User-Agent: curl/8.24.0\n"
             + "0041: Accept: */*\n"
             + "004e: Upgrade: websocket\n"
             + "0062: Sec-WebSocket-Version: 13\n"
@@ -196,7 +193,6 @@ public sealed class CurlCommandRunnerWsTransferEventTests
             + "<= Recv data, 11 bytes (0xb)\n"
             + "0000: ..hello....\n"
             + "hello\x03\xe8"
-            + "<= Recv data, 0 bytes (0x0)\n"
             + "* shutting down connection #0\n",
             WithMeasuredKey(Encoding.Latin1.GetString(standardOutput.ToArray())));
     }

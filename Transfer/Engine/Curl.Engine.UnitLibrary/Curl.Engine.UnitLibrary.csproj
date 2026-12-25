@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="curl" />
+    <InternalsVisibleTo Include="Curl.Api.UnitTests" />
     <InternalsVisibleTo Include="Curl.Console.UnitTests" />
     <InternalsVisibleTo Include="Curl.Console.IntegrationTests" />
     <InternalsVisibleTo Include="Curl.Conformance.UnitProgram.UnitLibrary" />

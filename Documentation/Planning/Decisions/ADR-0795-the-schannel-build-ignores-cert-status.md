@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-23
+- **Limited to TCP by:** ADR-1795 (over HTTP/3 the Windows build checks the status), and to groups that do not ask for HTTP/3 by ADR-1822
 - **Supersedes in part:** ADR-0191 (the Schannel build's `--cert-status` row)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-3291

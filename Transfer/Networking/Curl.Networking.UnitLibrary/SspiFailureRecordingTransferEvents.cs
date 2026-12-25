@@ -19,6 +19,9 @@ internal sealed class SspiFailureRecordingTransferEvents(ITransferEvents inner) 
     /// <summary>Gets the first SSPI failure line reported, or <see langword="null" /> when none was.</summary>
     public string? FirstSspiFailure { get; private set; }
 
+    /// <summary>Gets a value indicating whether a <c>schannel: InitializeSecurityContext failed:</c> line was reported.</summary>
+    public bool SawSchannelFailure { get; private set; }
+
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
@@ -27,6 +30,7 @@ internal sealed class SspiFailureRecordingTransferEvents(ITransferEvents inner) 
             FirstSspiFailure = text;
         }
 
+        SawSchannelFailure |= text.StartsWith("schannel: " + SspiFailurePrefix, StringComparison.Ordinal);
         inner.ReportInfo(text);
     }
 

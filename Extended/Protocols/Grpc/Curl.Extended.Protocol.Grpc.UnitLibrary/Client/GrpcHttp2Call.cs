@@ -18,46 +18,29 @@ internal static class GrpcHttp2Call
     /// <param name="onMessage">Takes each response message as soon as it is decoded, before the next frame is read.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The response's status and head report; the messages went to <paramref name="onMessage" />.</returns>
+    /// <remarks>
+    /// The two directions of the stream run together: the request is sent as the flow-control windows allow, and response
+    /// frames that come before it is all sent are read as they come. Only the response's status ends the sending.
+    /// </remarks>
     /// <exception cref="GrpcWireException">The response breaks PROTOCOL-HTTP2.md.</exception>
     /// <exception cref="GrpcClientException">The server closed the connection before the call ended (exit 16).</exception>
     public static async Task<GrpcCallResult> RunAsync(GrpcHttp2Session session, IReadOnlyList<KeyValuePair<string, string>> headers, byte[] message, Func<GrpcMessage, ValueTask> onMessage, CancellationToken cancellationToken)
     {
         int streamId = await session.OpenStreamAsync(headers, cancellationToken).ConfigureAwait(false);
-        Http2StreamFrame? early = await SendMessageAsync(session.Connection, streamId, LengthPrefixedMessage.Frame(message, isCompressed: false), cancellationToken).ConfigureAwait(false);
-        return await ReadResponseAsync(session, early, onMessage, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Sends the framed message as the window allows, reading the peer's frames for WINDOW_UPDATE while it waits.
-    /// </summary>
-    /// <returns>A response frame that came before the message was all sent, which ends the sending; otherwise <see langword="null" />.</returns>
-    private static async Task<Http2StreamFrame?> SendMessageAsync(Http2Connection connection, int streamId, ReadOnlyMemory<byte> framed, CancellationToken cancellationToken)
-    {
-        ReadOnlyMemory<byte> unsent = framed;
-        while (true)
-        {
-            unsent = unsent[await connection.WriteDataAsync(streamId, unsent, isEndStream: true, cancellationToken).ConfigureAwait(false)..];
-            if (unsent.IsEmpty)
-            {
-                return null;
-            }
-
-            Http2StreamFrame? frame = await connection.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
-            if (frame is not null || connection.IsClosedByPeer)
-            {
-                return frame;
-            }
-        }
-    }
-
-    private static async Task<GrpcCallResult> ReadResponseAsync(GrpcHttp2Session session, Http2StreamFrame? early, Func<GrpcMessage, ValueTask> onMessage, CancellationToken cancellationToken)
-    {
         Http2Connection connection = session.Connection;
+        ReadOnlyMemory<byte> unsent = LengthPrefixedMessage.Frame(message, isCompressed: false);
         var response = new ResponseReader(session.Decoder);
-        Http2StreamFrame? frame = early ?? await connection.ReadStreamFrameAsync(cancellationToken).ConfigureAwait(false);
         int delivered = 0;
-        while (frame is not null)
+        while (!connection.IsClosedByPeer)
         {
+            unsent = await SendWithinWindowAsync(connection, streamId, unsent, cancellationToken).ConfigureAwait(false);
+
+            // One frame at a time, so a WINDOW_UPDATE lets the rest of the request go before any response frame.
+            if (await connection.ReadFrameAsync(cancellationToken).ConfigureAwait(false) is not { } frame)
+            {
+                continue;
+            }
+
             GrpcStatus? status = response.Read(frame);
             for (; delivered < response.Messages.Count; delivered++)
             {
@@ -68,12 +51,17 @@ internal static class GrpcHttp2Call
             {
                 return new GrpcCallResult(ended, response.Report);
             }
-
-            frame = await connection.ReadStreamFrameAsync(cancellationToken).ConfigureAwait(false);
         }
 
         throw new GrpcClientException(Curl.Protocol.Abstractions.CurlExitCode.Http2, "The server closed the HTTP/2 connection before the gRPC call ended");
     }
+
+    /// <summary>Sends as much of the framed message as the windows allow, ending the stream with its last byte.</summary>
+    /// <returns>What is still to be sent; empty once the stream has been ended.</returns>
+    private static async Task<ReadOnlyMemory<byte>> SendWithinWindowAsync(Http2Connection connection, int streamId, ReadOnlyMemory<byte> unsent, CancellationToken cancellationToken) =>
+        unsent.IsEmpty
+            ? unsent
+            : unsent[await connection.WriteDataAsync(streamId, unsent, isEndStream: true, cancellationToken).ConfigureAwait(false)..];
 
     /// <summary>Reads one response's stream frames in order: the Response-Headers, the messages and the Trailers.</summary>
     /// <param name="decoder">The connection's HPACK decoder.</param>

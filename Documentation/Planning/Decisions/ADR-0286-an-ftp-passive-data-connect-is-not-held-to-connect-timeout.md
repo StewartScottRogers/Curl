@@ -1,6 +1,6 @@
 # ADR-0286 — An FTP passive data connect is not held to `--connect-timeout`, and a dial the system timed out is exit 28
 
-- **Status:** Accepted
+- **Status:** Accepted; decision 1's "Only -m or the system ends it" superseded by ADR-1738
 - **Date:** 2026-09-30
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-797.

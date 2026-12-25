@@ -1,17 +1,17 @@
 namespace Curl.Networking;
 
 /// <summary>
-/// CGR-292 (BL-3821): the OpenSSL build's <c>SSL_read</c> failure texts name the Linux reference
-/// build's OpenSSL, 3.5.5, not a different version.
+/// CGR-292 (BL-3821), STD-502: the OpenSSL build's missing close_notify text is curl 8.24.0's own wording, which
+/// names no OpenSSL version; curl 8.23.0 printed <c>SSL_read</c>'s error string with the Linux reference build's 3.5.5.
 /// </summary>
 [TestClass]
 public sealed class Cgr292Tests
 {
     [TestMethod]
-    public void MissingCloseNotify_OpenSslBuild_NamesOpenSsl355()
+    public void MissingCloseNotify_OpenSslBuild_IsCurl824sOwnText()
     {
         Assert.AreEqual(
-            "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000126:SSL routines::unexpected eof while reading, errno 0",
+            "Unexpected TLS EOF (missing close_notify)",
             TlsFailureMessages.MissingCloseNotify(matchesSchannelBuild: false));
     }
 }

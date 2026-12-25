@@ -83,8 +83,8 @@ public sealed partial class CurlCompositionTests
 
         await RunWithFakeConnectorsAsync(url, connector, new RecordingDatagramConnector(CurlExitCode.CouldntConnect, ConnectFailure));
 
-        ConnectTarget expected = new("h", port, useTls) { PoolScheme = poolScheme, SpeaksHttp = url.StartsWith("http", StringComparison.Ordinal) || url.StartsWith("ws", StringComparison.Ordinal) };
-        ConnectTarget actual = connector.Targets.Single() with { Events = NoTransferEvents.Instance, DiagnosticLog = NoDiagnosticLog.Instance };
+        ConnectTarget expected = new("h", port, useTls) { PoolScheme = poolScheme, RequestIdentity = url.StartsWith("http", StringComparison.Ordinal) ? new HttpRequestIdentity(null, null, null) : null, SpeaksHttp = url.StartsWith("http", StringComparison.Ordinal) || url.StartsWith("ws", StringComparison.Ordinal) };
+        ConnectTarget actual = connector.Targets.Single() with { Events = NoTransferEvents.Instance, DiagnosticLog = NoDiagnosticLog.Instance, AcceptsKeptSession = null };
         Diagnostics.Act("connector target", actual);
         Diagnostics.Assert("connector target", expected, actual);
         Assert.AreEqual(expected, actual);
@@ -340,7 +340,7 @@ public sealed partial class CurlCompositionTests
         IProtocolHandler[] handlers = [.. CapturedDependency<Dictionary<string, IProtocolHandler>>(dispatch.Dispatcher).Values.Distinct()];
         IConnector ftpData = Unrecorded(CapturedDependency<IConnector>(FtpHandlerOf(dispatch), "dataConnector"));
         IConnector[] connectors = [.. handlers.SelectMany(ConnectorsOf).Where(connector => !ReferenceEquals(connector, ftpData))];
-        string[] connectingHandlers = [.. handlers.Where(handler => ConnectorsOf(handler).Any()).Select(handler => Unwrapped(handler).GetType().Name).Order()];
+        string[] connectingHandlers = [.. handlers.Where(handler => ConnectorsOf(handler).Any()).Select(handler => ExtensionHandlerOf(Unwrapped(handler)).GetType().Name).Order()];
         Diagnostics.Act("connecting handlers", string.Join(", ", connectingHandlers));
         Diagnostics.Act("connector count", connectors.Length);
         Diagnostics.Assert("connecting handler count", 32, connectingHandlers.Length);
@@ -393,7 +393,7 @@ public sealed partial class CurlCompositionTests
 
         TransferDispatch dispatch = CurlComposition.CreateTransferDispatch(transports);
 
-        // BL-797: curl 8.21.0 does not hold a passive data connect to --connect-timeout.
+        // The FTP handler limits the passive data connect itself (ADR-1738), so the connector holds it to none.
         PoolingConnector data = (PoolingConnector)Unrecorded(CapturedDependency<IConnector>(FtpHandlerOf(dispatch), "dataConnector"));
         Diagnostics.Act("data connector is the main pooling connector", ReferenceEquals(transports.PoolingConnector, data));
         Diagnostics.Assert("data connector is the main pooling connector", false, ReferenceEquals(transports.PoolingConnector, data));
@@ -472,7 +472,7 @@ public sealed partial class CurlCompositionTests
         Diagnostics.Assert("standard output", "ab", output);
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual("ab", Encoding.Latin1.GetString(standardOutput.ToArray()));
-        Assert.AreEqual(new ConnectTarget("h", 18233, false) { PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
+        Assert.AreEqual(new ConnectTarget("h", 18233, false) { RequestIdentity = new HttpRequestIdentity(null, null, null), PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
     }
 
     [TestMethod]
@@ -682,6 +682,13 @@ public sealed partial class CurlCompositionTests
     /// </summary>
     private static IProtocolHandler Unwrapped(IProtocolHandler handler) =>
         ((EndPointReportingProtocolHandler)handler).Handler;
+
+    /// <summary>
+    /// The extension's handler inside <paramref name="handler" />, as composition wraps every extended protocol's
+    /// handler to escape control characters (ADR-1861); <paramref name="handler" /> itself for curl's own.
+    /// </summary>
+    private static IProtocolHandler ExtensionHandlerOf(IProtocolHandler handler) =>
+        handler.GetType().Name == "ControlCharacterEscapingProtocolHandler" ? CapturedDependency<IProtocolHandler>(handler) : handler;
 
     /// <summary>
     /// The connector <paramref name="connector" /> records the connections of, as every handler

@@ -27,16 +27,15 @@ internal static class SmtpSessionMessages
 
     /// <summary>
     /// The text curl prints when a reply cannot be read: curl formats whatever <c>errno</c> holds, which
-    /// is 0 on Windows (Schannel build) and the <c>EINPROGRESS</c> left by the non-blocking connect on
-    /// the OpenSSL builds: 115 on Linux, measured with curl 8.23.0 (BL-6456, STD-322; it supersedes
-    /// ADR-0976's <c>errno: 0</c> on every platform), and 36 on macOS, its value there, not measured.
+    /// is 0 on Windows (Schannel build) and the <c>EAGAIN</c>, 11, of the last empty read on Linux, as curl 8.24.0's
+    /// OpenSSL builds print it (STD-584), and 36 on macOS, not measured.
     /// </summary>
     /// <param name="isWindows">Whether the operating system is Windows.</param>
     /// <param name="isMacOs">Whether the operating system is macOS.</param>
     /// <returns>The message.</returns>
     internal static string ResponseReadingFailedWithErrno(bool isWindows, bool isMacOs)
     {
-        int errno = isWindows ? 0 : isMacOs ? 36 : 115;
+        int errno = isWindows ? 0 : isMacOs ? 36 : 11;
         return string.Create(CultureInfo.InvariantCulture, $"response reading failed (errno: {errno})");
     }
 
@@ -48,6 +47,9 @@ internal static class SmtpSessionMessages
 
     /// <summary>A reply line reached 65536 bytes (exit 100).</summary>
     internal const string ReplyLineTooLarge = "A value or data field grew larger than allowed";
+
+    /// <summary>Dot-stuffing would grow an upload of size <see cref="long.MaxValue" /> past what the size holds (exit 120, BL-6772).</summary>
+    internal const string UploadTooLarge = "A value or data field grew larger than allowed";
 
     /// <summary>
     /// A <c>--mail-from</c>, <c>--mail-auth</c> or <c>--mail-rcpt</c> address held a CR or LF
@@ -116,13 +118,4 @@ internal static class SmtpSessionMessages
     /// <summary><c>--ssl-reqd</c> and <c>STARTTLS</c> was answered with something other than 220 (exit 64).</summary>
     internal static string StartTlsDenied(int code) =>
         string.Create(CultureInfo.InvariantCulture, $"STARTTLS denied, code {code}");
-
-    /// <summary>
-    /// <c>--connect-timeout</c> passed before the session was open (exit 28), curl 8.22.0's text,
-    /// <paramref name="milliseconds" /> counted from the start of the request (BL-3532).
-    /// </summary>
-    /// <param name="milliseconds">The time since the request started.</param>
-    /// <returns>The message.</returns>
-    internal static string OperationTimedOut(long milliseconds) =>
-        string.Create(CultureInfo.InvariantCulture, $"Operation timed out after {milliseconds} milliseconds with 0 bytes received");
 }

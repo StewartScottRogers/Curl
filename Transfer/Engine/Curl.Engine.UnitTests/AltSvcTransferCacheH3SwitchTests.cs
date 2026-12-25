@@ -8,9 +8,8 @@ using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 namespace Curl.Engine;
 
 /// <summary>
-/// Pins when a stored <c>h3</c> alt-svc entry switches a transfer to HTTP/3 (BL-5549, ADR-1309): off Windows, with no
-/// version option, and with <c>--http3</c> and <c>--http3-only</c>, but not with <c>--http1.1</c> or <c>--http2</c>;
-/// on Windows, with no version option, <c>h2</c> and <c>h3</c> entries are ignored (ADR-1313).
+/// Pins when a stored <c>h3</c> alt-svc entry switches a transfer to HTTP/3 (BL-5549, ADR-1309): on every platform (ADR-1659), with no
+/// version option, and with <c>--http3</c> and <c>--http3-only</c>, but not with <c>--http1.1</c> or <c>--http2</c>.
 /// </summary>
 [TestClass]
 public sealed class AltSvcTransferCacheH3SwitchTests
@@ -19,64 +18,32 @@ public sealed class AltSvcTransferCacheH3SwitchTests
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
-    /// <summary>Windows (the Schannel build, measured, ADR-1313): with no version option an <c>h2</c> or <c>h3</c> entry leaves the transfer on the origin.</summary>
+    /// <summary>On every platform, Windows included (ADR-1659, the official curl 8.24.0 build has HTTP/2 and HTTP/3): with no version option an <c>h2</c> or <c>h3</c> entry for another port is used (STD-479).</summary>
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    [DataRow("h3=\":8443\"")]
-    [DataRow("h2=\":8443\"")]
-    public async Task ApplyTo_NoVersionOptionOnWindows_IgnoresH2AndH3Entries(string header)
+    [DataRow("h3=\":8443\"", "h3")]
+    [DataRow("h2=\":8443\"", "h2")]
+    public async Task ApplyTo_NoVersionOption_UsesAnH2OrH3EntryForAnotherPort(string header, string expectedAlpn)
     {
         AltSvcTransferCache cache = await AltSvcTransferCache.OpenAsync(new EasyHttpOptions { AltSvc = string.Empty }, [], new NoFileSystem(), TimeProvider.System);
         cache.StoreFromResponse(CurlUrl.Parse("https://h.test/"), header, System.Net.HttpVersion.Version11, DateTimeOffset.UtcNow);
-
-        HttpRequestOptions actual = cache.ApplyTo(CurlUrl.Parse("https://h.test/"), new HttpRequestOptions());
-        Diagnostics.Act("route", actual.AltSvcRoute);
-
-        Assert.IsNull(actual.AltSvcRoute);
-    }
-    /// <summary>With <c>onWindows: true</c> (ADR-1313) an <c>h2</c> or <c>h3</c> entry gives no route with no version option, on every platform.</summary>
-    [TestMethod]
-    [DataRow("h3=\":8443\"")]
-    [DataRow("h2=\":8443\"")]
-    public async Task ApplyTo_NoVersionOptionWithOnWindowsTrue_GivesNoRouteForH2AndH3Entries(string header)
-    {
-        AltSvcTransferCache cache = await AltSvcTransferCache.OpenAsync(new EasyHttpOptions { AltSvc = string.Empty }, [], new NoFileSystem(), TimeProvider.System, onWindows: true);
-        cache.StoreFromResponse(CurlUrl.Parse("https://h.test/"), header, System.Net.HttpVersion.Version11, DateTimeOffset.UtcNow);
-
-        HttpRequestOptions actual = cache.ApplyTo(CurlUrl.Parse("https://h.test/"), new HttpRequestOptions());
-        Diagnostics.Act("route", actual.AltSvcRoute);
-
-        Assert.IsNull(actual.AltSvcRoute);
-    }
-
-
-    /// <summary>Other platforms (the OpenSSL build): with no version option an <c>h2</c> entry for another port is used.</summary>
-    [TestMethod]
-    public async Task ApplyTo_NoVersionOptionOffWindows_UsesAnH2Entry()
-    {
-        AltSvcTransferCache cache = await AltSvcTransferCache.OpenAsync(new EasyHttpOptions { AltSvc = string.Empty }, [], new NoFileSystem(), TimeProvider.System, onWindows: false);
-        cache.StoreFromResponse(CurlUrl.Parse("https://h.test/"), "h2=\":8443\"", System.Net.HttpVersion.Version11, DateTimeOffset.UtcNow);
 
         AltSvcRoute? actual = cache.ApplyTo(CurlUrl.Parse("https://h.test/"), new HttpRequestOptions()).AltSvcRoute;
         Diagnostics.Act("route", actual);
 
         Assert.IsNotNull(actual);
-        Assert.AreEqual("h2", actual.Alternative.Alpn);
+        Assert.AreEqual(expectedAlpn, actual.Alternative.Alpn);
         Assert.AreEqual("h.test", actual.Alternative.Host);
         Assert.AreEqual(8443, actual.Alternative.Port);
     }
 
     [TestMethod]
-    [DataRow(false, "H1,H2,H3")]
-    [DataRow(true, "H1")]
-    public void LookupOf_NoVersionOption_AllowsH1AloneOnWindowsAndEveryVersionElsewhere(bool isWindows, string expected)
+    public void LookupOf_NoVersionOption_AllowsEveryVersionOnEveryPlatform()
     {
-        string actual = string.Join(",", AltSvcTransferCache.LookupOf(HttpVersion.None, isWindows).Allowed.Order());
+        string actual = string.Join(",", AltSvcTransferCache.LookupOf(HttpVersion.None).Allowed.Order());
         Diagnostics.Act("allowed", actual);
 
-        Assert.AreEqual(expected, actual);
+        Assert.AreEqual("H1,H2,H3", actual);
     }
-
     [TestMethod]
     [DataRow(HttpVersion.None, true, true, DisplayName = "no option, learned over h2")]
     [DataRow(HttpVersion.None, false, true, DisplayName = "no option, learned over h1")]
@@ -86,7 +53,7 @@ public sealed class AltSvcTransferCacheH3SwitchTests
     public async Task ApplyTo_StoredH3EntryForAnotherPort_SwitchesToHttp3AlonePerTheVersionOption(HttpVersion option, bool learnedOverH2, bool switches)
     {
         Diagnostics.Arrange("option and learned over", $"{option} {learnedOverH2}");
-        AltSvcTransferCache cache = await AltSvcTransferCache.OpenAsync(new EasyHttpOptions { AltSvc = string.Empty, HttpVersion = option }, [], new NoFileSystem(), TimeProvider.System, onWindows: false);
+        AltSvcTransferCache cache = await AltSvcTransferCache.OpenAsync(new EasyHttpOptions { AltSvc = string.Empty, HttpVersion = option }, [], new NoFileSystem(), TimeProvider.System);
         cache.StoreFromResponse(CurlUrl.Parse("https://h.test/"), "h3=\":8443\"", learnedOverH2 ? System.Net.HttpVersion.Version20 : System.Net.HttpVersion.Version11, DateTimeOffset.UtcNow);
 
         HttpRequestOptions actual = cache.ApplyTo(CurlUrl.Parse("https://h.test/"), new HttpRequestOptions());

@@ -19,8 +19,8 @@ public sealed class SmbWriteRequestTests
     {
         byte[] data = Encoding.ASCII.GetBytes(SmbRecordedExchange.FileContent);
 
-        Diagnostics.Arrange("encode arguments", "0x0064, 0x0007, 0x4001, 0, data.Length, data");
-        byte[] request = SmbWriteRequest.Encode(0x0064, 0x0007, 0x4001, 0, data.Length, data);
+        Diagnostics.Arrange("encode arguments", "0x0064, 0x0007, 0x4001, 0, data");
+        byte[] request = SmbWriteRequest.Encode(0x0064, 0x0007, 0x4001, 0, data);
 
         Diagnostics.Act("request", SmbDiagnostics.Messages(request));
         Diagnostics.Bytes("request", request);
@@ -29,22 +29,10 @@ public sealed class SmbWriteRequestTests
     }
 
     [TestMethod]
-    public void Encode_FewerBytesThanDeclared_DeclaresTheLengthAndSendsWhatItHas()
-    {
-        Diagnostics.Arrange("encode arguments", "0x0064, 0x0007, 0x4001, 5, 6, []");
-        byte[] request = SmbWriteRequest.Encode(0x0064, 0x0007, 0x4001, 5, 6, []);
-
-        Diagnostics.Act("request", SmbDiagnostics.Messages(request));
-        Diagnostics.Bytes("request", request);
-        Diagnostics.Diff("request", SmbRecordedExchange.ShortWriteRequest, request);
-        CollectionAssert.AreEqual(SmbRecordedExchange.ShortWriteRequest, request);
-    }
-
-    [TestMethod]
     public void Encode_OffsetPast4GiB_SplitsItIntoTheLowAndHighWords()
     {
-        Diagnostics.Arrange("encode arguments", "0x0064, 0x0007, 0x4001, 0x1_2345_8000, 0, []");
-        byte[] request = SmbWriteRequest.Encode(0x0064, 0x0007, 0x4001, 0x1_2345_8000, 0, []);
+        Diagnostics.Arrange("encode arguments", "0x0064, 0x0007, 0x4001, 0x1_2345_8000, []");
+        byte[] request = SmbWriteRequest.Encode(0x0064, 0x0007, 0x4001, 0x1_2345_8000, []);
 
         Diagnostics.Act("request", SmbDiagnostics.Messages(request));
         Diagnostics.Bytes("request", request);

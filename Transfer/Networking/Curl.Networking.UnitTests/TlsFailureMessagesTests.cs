@@ -483,11 +483,12 @@ public sealed partial class TlsFailureMessagesTests
     }
 
     [TestMethod]
-    [DataRow("otherhost", "otherhost")]
-    [DataRow("10.1.2.3", "10.1.2.3")]
-    [DataRow("fd00::1", "[fd00::1]")]
-    public void OpenSslPeerFailedVerification_WithANameMismatchAgainstNoAlternativeNames_IsTheMeasuredSubjectNameLine(
+    [DataRow("otherhost", "hostname", "otherhost")]
+    [DataRow("10.1.2.3", "IPv4 address", "10.1.2.3")]
+    [DataRow("fd00::1", "IPv6 address", "[fd00::1]")]
+    public void OpenSslPeerFailedVerification_WithANameMismatchAgainstNoAlternativeNames_NamesTheKindOfTarget(
         string targetHost,
+        string kind,
         string shownHost)
     {
         using var chain = BuildLeafChain(null);
@@ -500,14 +501,14 @@ public sealed partial class TlsFailureMessagesTests
 
         Diagnostics.Act("message", message);
         Diagnostics.Assert(
-            "message", $"SSL: certificate subject name 'localhost' does not match target hostname '{shownHost}'", message);
+            "message", $"SSL: no alternative certificate subject name matches target {kind} '{shownHost}'", message);
 
-        Assert.AreEqual($"SSL: certificate subject name 'localhost' does not match target hostname '{shownHost}'", message);
+        Assert.AreEqual($"SSL: no alternative certificate subject name matches target {kind} '{shownHost}'", message);
     }
 
-    // curl matches the common name when subjectAltName names no DNS name and no IP address.
+    // Since curl 8.24.0 curl never matches the common name, even when subjectAltName names no DNS name and no IP address.
     [TestMethod]
-    public void OpenSslPeerFailedVerification_WithANameMismatchAgainstOnlyAnEmailAlternativeName_IsTheSubjectNameLine()
+    public void OpenSslPeerFailedVerification_WithANameMismatchAgainstOnlyAnEmailAlternativeName_HasNoMatchingAlternativeName()
     {
         using var chain = BuildLeafChain(names => names.AddEmailAddress("someone@example.test"));
 
@@ -519,14 +520,14 @@ public sealed partial class TlsFailureMessagesTests
 
         Diagnostics.Act("message", message);
         Diagnostics.Assert(
-            "message", "SSL: certificate subject name 'localhost' does not match target hostname 'otherhost'", message);
+            "message", "SSL: no alternative certificate subject name matches target hostname 'otherhost'", message);
 
-        Assert.AreEqual("SSL: certificate subject name 'localhost' does not match target hostname 'otherhost'", message);
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'otherhost'", message);
     }
 
-    // AF-0031: the line names the certificate's subject, never its issuer.
+    // AF-0031, BL-6745: the line names neither the certificate's subject nor its issuer.
     [TestMethod]
-    public void OpenSslPeerFailedVerification_WithANameMismatchOnAnIssuedCertificate_NamesTheSubjectNotTheIssuer()
+    public void OpenSslPeerFailedVerification_WithANameMismatchOnAnIssuedCertificate_NamesTheTargetOnly()
     {
         using var authority = CreateAuthority(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
         using var leaf = CreateLeaf(authority);
@@ -541,9 +542,9 @@ public sealed partial class TlsFailureMessagesTests
 
         Diagnostics.Act("message", message);
         Diagnostics.Assert(
-            "message", "SSL: certificate subject name 'localhost' does not match target hostname 'otherhost'", message);
+            "message", "SSL: no alternative certificate subject name matches target hostname 'otherhost'", message);
 
-        Assert.AreEqual("SSL: certificate subject name 'localhost' does not match target hostname 'otherhost'", message);
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'otherhost'", message);
     }
 
     // BL-150, measured: an untrusted or expired certificate that also names another host
@@ -562,9 +563,9 @@ public sealed partial class TlsFailureMessagesTests
 
         Diagnostics.Act("message", message);
         Diagnostics.Assert(
-            "message", "SSL: certificate subject name 'localhost' does not match target hostname 'other'", message);
+            "message", "SSL: no alternative certificate subject name matches target hostname 'other'", message);
 
-        Assert.AreEqual("SSL: certificate subject name 'localhost' does not match target hostname 'other'", message);
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'other'", message);
     }
 
     [TestMethod]
@@ -996,7 +997,7 @@ public sealed partial class TlsFailureMessagesTests
 
         var failure = await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
 
-        Assert.AreEqual("OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000416:SSL routines::sslv3 alert certificate unknown, errno 0", failure.Message);
+        Assert.AreEqual("OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000416:SSL routines::ssl/tls alert certificate unknown, errno 0", failure.Message);
     }
 
     [TestMethod]

@@ -6,6 +6,7 @@ using Curl.Networking;
 using Curl.Output;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -112,7 +113,6 @@ public sealed class EngineCompositionDohSubTransferTraceTests
             "* [DoH] Established connection to 127.0.0.1 (127.0.0.1 port 47112) from 127.0.0.1 port 50000 ",
             "* [DoH] [DNS] removing connected setup filter",
             "* [DoH] [DNS] destroy",
-            "* [DoH] using HTTP/1.x",
             "> POST /dns-query HTTP/1.1",
             "> Host: 127.0.0.1:47112",
             "> Accept: */*",
@@ -148,7 +148,7 @@ public sealed class EngineCompositionDohSubTransferTraceTests
         Assert.IsTrue(parsed.IsAccepted);
         CommandLineOptions options = parsed.Options;
         FlowScopedTransferEvents? resolverEvents = EngineComposition.TracesDns(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new() : null;
-        TcpConnector dohConnector = EngineComposition.CreateDohConnector(EasyOptionsFromCommandLine.TraceComponentsOf(options), EasyOptionsFromCommandLine.TlsOf(options), new ScriptedTcpDialer(new ScriptedConnector(dohAnswers)), TimeProvider.System);
+        TcpConnector dohConnector = EngineComposition.CreateDohConnector(EasyOptionsFromCommandLine.TraceComponentsOf(options), EasyOptionsFromCommandLine.TlsOf(options), HttpVersion.None, new ScriptedTcpDialer(new ScriptedConnector(dohAnswers)), TimeProvider.System);
         TcpConnector connector = EngineComposition.CreateTcpConnector(
             EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.TraceComponentsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options),
             EngineComposition.CreateDohResolver(DohUrl, dohConnector, AddressFamily.Unspecified, resolverEvents),

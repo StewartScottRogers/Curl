@@ -19,6 +19,8 @@
                 mcp-server      a Curl.Mcp NuGet package (the tool, or one platform's native binary)
                 dotnet-tool     a Surly.Curl NuGet package (the tool, or one platform's curl)
                 dotnet-library  a Curl.Api or Libcurl NuGet package, platform-neutral
+                symbols         a .snupkg (portable PDBs of a library) or an archive of the native
+                                symbols of one native-AOT binary (BL-6868, BL-6869)
                 checksums       SHA256SUMS, covering the curl archives and the .nupkg files
                 ai-help         ai-help.md, the output of "curl --ai-help all" from this build
       platform  a runtime identifier (win-x64, win-arm64, linux-x64, linux-arm64, osx-x64,
@@ -46,6 +48,20 @@ $blob = "$site/blob/master"
 
 function Get-ResourceDescription([string]$File) {
     switch -Regex ($File) {
+        '^Surly\.(?<package>Curl\.Api|Libcurl)\.\d.*\.snupkg$' {
+            $package = $Matches['package']
+            return @{ name = "$package symbols"; kind = 'symbols'; platform = 'any'
+                use = "The portable PDBs of Surly.$package with Source Link to this commit's source, for debugging into it. nuget.org takes it with the package; to step into the code from a package source folder, keep it beside the nupkg file."
+                docs = "$blob/DOWNLOAD.md" }
+        }
+        '^curl-(?<product>mcp|tool)?-?(?<rid>(win|linux|osx)-(x64|arm64))-symbols\.(zip|tar\.gz)$' {
+            $rid = $Matches['rid']
+            $product = switch ($Matches['product']) { 'mcp' { 'Curl.Mcp' } 'tool' { 'Surly.Curl' } default { 'curl' } }
+            $holds = if ($rid -like 'win-*') { 'the native .pdb' } elseif ($rid -like 'linux-*') { 'the .dbg' } else { 'the .dSYM bundle' }
+            return @{ name = "$product native symbols ($rid)"; kind = 'symbols'; platform = $rid
+                use = "Extract the archive: it holds $holds of the native binary of $product for $rid, and symbols-id.txt with the identifier (PDB GUID and age, GNU build-id or Mach-O UUID) the release checked against the binary. Put it beside the binary, or point the debugger at it, to see source lines and disassemble the released code."
+                docs = "$blob/DOWNLOAD.md" }
+        }
         '^curl-(?<rid>[a-z0-9-]+)\.(zip|tar\.gz)$' {
             $rid = $Matches['rid']
             $exe = if ($rid -like 'win-*') { 'curl.exe' } else { 'curl' }

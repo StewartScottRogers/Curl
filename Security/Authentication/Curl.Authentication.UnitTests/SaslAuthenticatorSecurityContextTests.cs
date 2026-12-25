@@ -8,10 +8,10 @@ using Curl.Testing;
 namespace Curl.Authentication;
 
 /// <summary>
-/// Pins <see cref="SaslAuthenticator" />'s GSSAPI and NTLM (BL-538, ADR-0184): where they rank,
-/// the context each asks for, the NTLM exchange curl 8.21.0 (Schannel) made with
-/// <c>Record-CurlExchange.ps1 -Smtp</c> on 2026-09-29 (BL-538 Notes), and RFC 4752's GSSAPI
-/// exchange with its security-layer message, which cannot be measured without a KDC.
+/// Pins <see cref="SaslAuthenticator" />'s GSSAPI (BL-538, ADR-0184): where it ranks, when curl 8.24.0's
+/// GSS-API build chooses it for a user with a password (BL-6743), the context it asks for, RFC 4752's GSSAPI
+/// exchange with its security-layer message, which cannot be measured without a KDC, and that NTLM is neither
+/// chosen nor built, as curl 8.24.0 dropped it from SASL (BL-6743).
 /// </summary>
 [TestClass]
 public sealed class SaslAuthenticatorSecurityContextTests
@@ -22,16 +22,10 @@ public sealed class SaslAuthenticatorSecurityContextTests
 
     private static readonly Encoding Windows1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
-    private static readonly byte[] Type1 = Convert.FromBase64String("TlRMTVNTUAABAAAAB4IIogAAAAAAAAAAAAAAAAAAAAAKAPRlAAAADw==");
-
-    private static readonly byte[] Type2 = Convert.FromBase64String(HandBuiltNtlmSecurityContextTests.MeasuredChallenge);
-
-    private static readonly byte[] Type3 = Convert.FromBase64String(HandBuiltNtlmSecurityContextTests.MeasuredType3);
-
     private static readonly byte[] KerberosToken = [0x60, 0x01, 0x02];
 
-    private static readonly string[] AllNine =
-        ["EXTERNAL", "GSSAPI", "DIGEST-MD5", "CRAM-MD5", "NTLM", "OAUTHBEARER", "XOAUTH2", "LOGIN", "PLAIN"];
+    private static readonly string[] AllEight =
+        ["EXTERNAL", "GSSAPI", "DIGEST-MD5", "CRAM-MD5", "OAUTHBEARER", "XOAUTH2", "LOGIN", "PLAIN"];
 
     [TestMethod]
     [DataRow(@"DOMAIN\u", "GSSAPI", DisplayName = @"-u DOMAIN\u:p: GSSAPI")]
@@ -46,9 +40,9 @@ public sealed class SaslAuthenticatorSecurityContextTests
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("user", user);
         diagnostics.Arrange("password", "p");
-        diagnostics.Arrange("offered", string.Join(",", AllNine));
+        diagnostics.Arrange("offered", string.Join(",", AllEight));
 
-        string? chosen = Authenticator(new ScriptedSecurityContextFactory()).ChooseMechanism(Request(new NetworkCredential(user, "p")), AllNine);
+        string? chosen = Authenticator(new ScriptedSecurityContextFactory(), sspiBuild: true).ChooseMechanism(Request(new NetworkCredential(user, "p")), AllEight);
 
         diagnostics.Act("chosen mechanism", chosen);
         diagnostics.Assert("mechanism", expected, chosen);
@@ -56,11 +50,12 @@ public sealed class SaslAuthenticatorSecurityContextTests
     }
 
     [TestMethod]
-    [DataRow(new[] { "NTLM", "OAUTHBEARER", "XOAUTH2", "LOGIN", "PLAIN" }, "NTLM", DisplayName = "Without the MD5 mechanisms: NTLM")]
-    [DataRow(new[] { "CRAM-MD5", "NTLM", "PLAIN" }, "CRAM-MD5", DisplayName = "CRAM-MD5 ranks above NTLM")]
-    [DataRow(new[] { "GSSAPI", "NTLM", "PLAIN" }, "NTLM", DisplayName = "GSSAPI without a domain user: NTLM")]
+    [DataRow(new[] { "NTLM", "OAUTHBEARER", "XOAUTH2", "LOGIN", "PLAIN" }, "PLAIN", DisplayName = "Without the MD5 mechanisms: NTLM is passed over for PLAIN")]
+    [DataRow(new[] { "CRAM-MD5", "NTLM", "PLAIN" }, "CRAM-MD5", DisplayName = "CRAM-MD5 ranks above PLAIN, NTLM unknown")]
+    [DataRow(new[] { "NTLM" }, null, DisplayName = "NTLM alone: nothing is chosen")]
+    [DataRow(new[] { "GSSAPI", "NTLM", "PLAIN" }, "PLAIN", DisplayName = "GSSAPI without a domain user, NTLM unknown: PLAIN")]
     [DataRow(new[] { "GSSAPI", "PLAIN" }, "PLAIN", DisplayName = "GSSAPI without a domain user: PLAIN")]
-    public void ChooseMechanism_WithSecurityContexts_RanksNtlmAsCurl(string[] offered, string expected)
+    public void ChooseMechanism_WithSecurityContexts_RanksMechanismsAsCurl(string[] offered, string? expected)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("offered", string.Join(",", offered));
@@ -73,6 +68,97 @@ public sealed class SaslAuthenticatorSecurityContextTests
         Assert.AreEqual(expected, chosen);
     }
 
+    // curl 8.24.0 sasl_choose_krb5, upstream tests 5033 to 5037: off Windows (no USE_WINDOWS_SSPI) GSSAPI is not chosen
+    // for a user with a password unless GSSAPI is the one mechanism preferred; an empty password allows it, and the
+    // Windows (SSPI) build chooses it whatever the password.
+    [TestMethod]
+    [DataRow(false, "p", null, "DIGEST-MD5", DisplayName = "GSS-API build, password, no AUTH= option: DIGEST-MD5 (test5037)")]
+    [DataRow(false, "p", "*", "DIGEST-MD5", DisplayName = "GSS-API build, password, AUTH=*: DIGEST-MD5 (test5033, 5036)")]
+    [DataRow(false, "p", "GSSAPI", "GSSAPI", DisplayName = "GSS-API build, password, AUTH=GSSAPI alone: GSSAPI (test5034)")]
+    [DataRow(false, "p", "gssapi", "GSSAPI", DisplayName = "GSS-API build, password, AUTH=gssapi alone: GSSAPI")]
+    [DataRow(false, "", null, "GSSAPI", DisplayName = "GSS-API build, empty password: GSSAPI (test5035)")]
+    [DataRow(true, "p", null, "GSSAPI", DisplayName = "SSPI build, password, no AUTH= option: GSSAPI")]
+    [DataRow(true, "p", "*", "GSSAPI", DisplayName = "SSPI build, password, AUTH=*: GSSAPI")]
+    public void ChooseMechanism_DomainUserWithAPassword_ChoosesGssapiAsCurl8240Does(bool sspiBuild, string password, string? requiredMechanism, string expected)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("sspi build", sspiBuild);
+        diagnostics.Arrange("password", password);
+        diagnostics.Arrange("required mechanism", requiredMechanism);
+        SaslRequest request = Request(new NetworkCredential("user@curl.test", password)) with { RequiredMechanism = requiredMechanism };
+
+        string? chosen = Authenticator(new ScriptedSecurityContextFactory(), sspiBuild).ChooseMechanism(request, ["GSSAPI", "DIGEST-MD5", "PLAIN"]);
+
+        diagnostics.Act("chosen mechanism", chosen);
+        diagnostics.Assert("mechanism", expected, chosen);
+        Assert.AreEqual(expected, chosen);
+    }
+
+    [TestMethod]
+    public void ChooseMechanism_NtlmIsTheOnlyOneOffered_ChoosesNothingWhateverTheRequiredMechanism()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("offered", "NTLM");
+        SaslRequest request = Request(new NetworkCredential("u", "p")) with { RequiredMechanism = "NTLM" };
+
+        string? chosen = Authenticator(new ScriptedSecurityContextFactory()).ChooseMechanism(request, ["NTLM"]);
+
+        diagnostics.Act("chosen mechanism", chosen);
+        diagnostics.Assert("mechanism", null, chosen);
+        Assert.IsNull(chosen);
+    }
+
+    [TestMethod]
+    [DataRow("u", "", null, DisplayName = "-u u: no domain")]
+    [DataRow("u", "NETDOM", "NETDOM", DisplayName = "The credential's own domain")]
+    [DataRow(@"DOM\u", "NETDOM", "DOM", DisplayName = "The domain in the user name wins")]
+    public void Begin_GssapiUserWithoutDomain_AsksForTheCredentialsDomain(string user, string domain, string? expected)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("user", user);
+        diagnostics.Arrange("domain", domain);
+        ScriptedSecurityContextFactory factory = new(new ScriptedSecurityContext());
+
+        Authenticator(factory).Begin("GSSAPI", Request(new NetworkCredential(user, "p", domain)));
+
+        diagnostics.Act("requested domain", factory.Requests.Single().Domain);
+        diagnostics.Assert("domain", expected, factory.Requests.Single().Domain);
+        Assert.AreEqual(expected, factory.Requests.Single().Domain);
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "-u :p")]
+    [DataRow(false, DisplayName = "No credential")]
+    public void Begin_GssapiEmptyUser_AsksForTheDefaultCredentials(bool hasCredential)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("has credential", hasCredential);
+        ScriptedSecurityContextFactory factory = new(new ScriptedSecurityContext());
+
+        Authenticator(factory).Begin("GSSAPI", Request(hasCredential ? new NetworkCredential(string.Empty, "p") : null));
+
+        diagnostics.Act("user name", factory.Requests.Single().UserName);
+        diagnostics.Assert("user name", null, factory.Requests.Single().UserName);
+        Assert.IsNull(factory.Requests.Single().UserName);
+        Assert.IsNull(factory.Requests.Single().Domain);
+    }
+
+    [TestMethod]
+    public void Begin_NtlmWithSecurityContexts_Throws()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("mechanism", "NTLM");
+        ScriptedSecurityContextFactory factory = new();
+
+        ArgumentException exception = Assert.ThrowsExactly<ArgumentException>(
+            () => Authenticator(factory).Begin("NTLM", Request(new NetworkCredential("u", "p"))));
+
+        diagnostics.Act("exception message", exception.Message);
+        diagnostics.Assert("param name", "mechanism", exception.ParamName!);
+        Assert.AreEqual("mechanism", exception.ParamName);
+        Assert.IsEmpty(factory.Requests);
+    }
+
     [TestMethod]
     [DataRow(null, "tok", DisplayName = "A token and no user: OAUTHBEARER")]
     [DataRow(@"DOMAIN\u", "tok", DisplayName = "A domain user and a token: OAUTHBEARER")]
@@ -83,7 +169,7 @@ public sealed class SaslAuthenticatorSecurityContextTests
         diagnostics.Arrange("bearer token", token);
         NetworkCredential? credential = user is null ? null : new NetworkCredential(user, "p");
 
-        string? chosen = Authenticator(new ScriptedSecurityContextFactory()).ChooseMechanism(Request(credential, bearerToken: token), AllNine);
+        string? chosen = Authenticator(new ScriptedSecurityContextFactory()).ChooseMechanism(Request(credential, bearerToken: token), AllEight);
 
         diagnostics.Act("chosen mechanism", chosen);
         diagnostics.Assert("mechanism", "OAUTHBEARER", chosen);
@@ -153,101 +239,6 @@ public sealed class SaslAuthenticatorSecurityContextTests
     }
 
     [TestMethod]
-    public async Task Begin_Ntlm_SendsType1ThenType3AsCurl()
-    {
-        // Measured: AUTH NTLM <Type 1> (or AUTH NTLM, 334, <Type 1>), 334 <Type 2>, <Type 3>, 235.
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("mechanism", "ntlm");
-        diagnostics.Arrange("credential", @"DOMAIN\user:pass");
-        diagnostics.Bytes("scripted Type 1", Type1);
-        diagnostics.Bytes("scripted Type 3", Type3);
-        diagnostics.Bytes("server Type 2", Type2);
-        ScriptedSecurityContext context = new(new(SecurityContextStatus.ContinueNeeded, Type1), new(SecurityContextStatus.Completed, Type3));
-        ScriptedSecurityContextFactory factory = new(context);
-        ISaslExchange exchange = Authenticator(factory).Begin("ntlm", Request(new NetworkCredential(@"DOMAIN\user", "pass")));
-
-        byte[]? initial = await exchange.GetInitialResponseAsync(CancellationToken.None);
-        byte[]? final = await exchange.RespondAsync(Type2, CancellationToken.None);
-
-        diagnostics.Act("exchange mechanism", exchange.Mechanism);
-        diagnostics.Bytes("initial response", initial);
-        diagnostics.Bytes("final response", final);
-        diagnostics.Assert("mechanism", "NTLM", exchange.Mechanism);
-        diagnostics.Diff("initial response", Type1, initial);
-        diagnostics.Diff("final response", Type3, final);
-        Assert.AreEqual("NTLM", exchange.Mechanism);
-        CollectionAssert.AreEqual(Type1, initial);
-        CollectionAssert.AreEqual(Type3, final);
-        Assert.IsTrue(context.IsDisposed, "Nothing follows Type 3.");
-        Assert.IsNull(await exchange.RespondAsync(Type2, CancellationToken.None));
-        CollectionAssert.AreEqual(Type2, context.IncomingTokens[1]);
-        Assert.AreEqual(
-            new SecurityContextRequest(SecurityMechanism.Ntlm, "smtp", Host) { UserName = "user", Password = "pass", Domain = "DOMAIN" },
-            factory.Requests.Single());
-    }
-
-    [TestMethod]
-    [DataRow("u", "", null, DisplayName = "-u u:: no domain")]
-    [DataRow("u", "NETDOM", "NETDOM", DisplayName = "The credential's own domain")]
-    public void Begin_NtlmUserWithoutDomain_AsksForTheCredentialsDomain(string user, string domain, string? expected)
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("user", user);
-        diagnostics.Arrange("password", "p");
-        diagnostics.Arrange("domain", domain);
-        ScriptedSecurityContextFactory factory = new(new ScriptedSecurityContext());
-
-        Authenticator(factory).Begin("NTLM", Request(new NetworkCredential(user, "p", domain)));
-
-        diagnostics.Act("requested domain", factory.Requests.Single().Domain);
-        diagnostics.Act("requested user", factory.Requests.Single().UserName);
-        diagnostics.Assert("domain", expected, factory.Requests.Single().Domain);
-        diagnostics.Assert("user", user, factory.Requests.Single().UserName);
-        Assert.AreEqual(expected, factory.Requests.Single().Domain);
-        Assert.AreEqual(user, factory.Requests.Single().UserName);
-    }
-
-    [TestMethod]
-    [DataRow(true, DisplayName = "-u :p")]
-    [DataRow(false, DisplayName = "No credential")]
-    public void Begin_NtlmEmptyUser_AsksForTheDefaultCredentials(bool hasCredential)
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("has credential", hasCredential);
-        diagnostics.Arrange("service and host", "smtp " + Host);
-        ScriptedSecurityContextFactory factory = new(new ScriptedSecurityContext());
-
-        Authenticator(factory).Begin("NTLM", Request(hasCredential ? new NetworkCredential(string.Empty, "p") : null));
-
-        SecurityContextRequest expected = new(SecurityMechanism.Ntlm, "smtp", Host);
-        diagnostics.Act("context request", factory.Requests.Single());
-        diagnostics.Assert("context request", expected, factory.Requests.Single());
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Ntlm, "smtp", Host), factory.Requests.Single());
-    }
-
-    [TestMethod]
-    public async Task Begin_NtlmContextCompletedByType1_AnswersNothingMore()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("mechanism", "NTLM");
-        diagnostics.Arrange("credential", "u:p");
-        diagnostics.Bytes("scripted Type 1", Type1);
-        diagnostics.Bytes("server Type 2", Type2);
-        ScriptedSecurityContext context = new(new SecurityContextStep(SecurityContextStatus.Completed, Type1)) { IsCompleted = true };
-        ISaslExchange exchange = Authenticator(new ScriptedSecurityContextFactory(context)).Begin("NTLM", Request(new NetworkCredential("u", "p")));
-        await exchange.GetInitialResponseAsync(CancellationToken.None);
-
-        byte[]? answer = await exchange.RespondAsync(Type2, CancellationToken.None);
-
-        diagnostics.Act("answer", answer);
-        diagnostics.Bytes("answer", answer);
-        diagnostics.Assert("context disposed", true, context.IsDisposed);
-        Assert.IsNull(answer);
-        Assert.IsTrue(context.IsDisposed);
-    }
-
-    [TestMethod]
-    [DataRow("NTLM", "u", DisplayName = "NTLM, no Type 1")]
     [DataRow("GSSAPI", @"DOMAIN\u", DisplayName = "GSSAPI, no first token (measured with no KDC)")]
     public async Task Begin_NoCredentialsForTheFirstToken_FailsWithExit94(string mechanism, string user)
     {
@@ -268,73 +259,7 @@ public sealed class SaslAuthenticatorSecurityContextTests
         Assert.AreEqual(CurlExitCode.AuthError, failure.ExitCode);
         Assert.AreEqual("An authentication function returned an error", failure.Message);
         Assert.IsTrue(context.IsDisposed);
-        Assert.IsNull(await exchange.RespondAsync(Type2, CancellationToken.None));
-    }
-
-    [TestMethod]
-    public async Task Begin_NtlmType2Refused_AnswersNullSoTheHandlerCancels()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("mechanism", "NTLM");
-        diagnostics.Arrange("credential", "u:p");
-        diagnostics.Bytes("scripted Type 1", Type1);
-        diagnostics.Bytes("server Type 2", "bad"u8);
-        ScriptedSecurityContext context = new(new(SecurityContextStatus.ContinueNeeded, Type1), new(SecurityContextStatus.MalformedToken, []));
-        ISaslExchange exchange = new SaslAuthenticator(Windows1252, new ScriptedSecurityContextFactory(context)) { WordsGssapiFailuresAsSspi = false }.Begin("NTLM", Request(new NetworkCredential("u", "p")));
-        await exchange.GetInitialResponseAsync(CancellationToken.None);
-
-        byte[]? answer = await exchange.RespondAsync("bad"u8.ToArray(), CancellationToken.None);
-
-        diagnostics.Act("answer", answer);
-        diagnostics.Bytes("answer", answer);
-        diagnostics.Assert("context disposed", true, context.IsDisposed);
-        Assert.IsNull(answer);
-        Assert.IsTrue(context.IsDisposed);
-    }
-
-    [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public async Task Begin_NtlmOnCurlsOwnNtlm_SendsCurlsType1AndAType3()
-    {
-        // Off Windows the router gives curl's own NTLM, whose Type 1 HandBuiltNtlmSecurityContextTests pins.
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("mechanism", "NTLM");
-        diagnostics.Arrange("credential", "u:p");
-        diagnostics.Bytes("server Type 2", Type2);
-        ISaslExchange exchange = Authenticator(HandBuiltSecurityContextFactoryTests.Factory(new FakeKdc())).Begin("NTLM", Request(new NetworkCredential("u", "p")));
-
-        byte[]? type1 = await exchange.GetInitialResponseAsync(CancellationToken.None);
-        byte[]? type3 = await exchange.RespondAsync(Type2, CancellationToken.None);
-
-        diagnostics.Act("Type 1", Convert.ToBase64String(type1!));
-        diagnostics.Bytes("Type 3", type3);
-        diagnostics.Assert("Type 1", HandBuiltNtlmSecurityContextTests.CurlType1, Convert.ToBase64String(type1!));
-        Assert.AreEqual(HandBuiltNtlmSecurityContextTests.CurlType1, Convert.ToBase64String(type1!));
-        AssertIsType3(type3);
-    }
-
-    [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task Begin_NtlmOnSspi_SendsSspisType1AndAType3()
-    {
-        // Measured: SSPI's Type 1 starts NTLMSSP, type 1, flags 0xA2088207; later Windows builds add flag bits and the OS version after varies by build, so the header and the measured flag bits are pinned.
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("mechanism", "NTLM");
-        diagnostics.Arrange("credential", @"DOMAIN\user:pass");
-        diagnostics.Bytes("server Type 2", Type2);
-        ISaslExchange exchange = Authenticator(new SystemSecurityContextFactory()).Begin("NTLM", Request(new NetworkCredential(@"DOMAIN\user", "pass")));
-
-        byte[]? type1 = await exchange.GetInitialResponseAsync(CancellationToken.None);
-        byte[]? type3 = await exchange.RespondAsync(Type2, CancellationToken.None);
-
-        diagnostics.Bytes("Type 1 prefix", type1![..16]);
-        diagnostics.Bytes("Type 3", type3);
-        diagnostics.Act("Type 3 length", type3?.Length);
-        diagnostics.Diff("Type 1 header", Type1[..12], type1[..12]);
-        CollectionAssert.AreEqual(Type1[..12], type1![..12]);
-        uint measuredFlags = BitConverter.ToUInt32(Type1, 12);
-        Assert.AreEqual(measuredFlags, BitConverter.ToUInt32(type1, 12) & measuredFlags);
-        AssertIsType3(type3);
+        Assert.IsNull(await exchange.RespondAsync("challenge"u8.ToArray(), CancellationToken.None));
     }
 
     [TestMethod]
@@ -397,22 +322,6 @@ public sealed class SaslAuthenticatorSecurityContextTests
         diagnostics.Assert("mechanism", SecurityMechanism.Kerberos, factory.Requests.Single().Mechanism);
         Assert.AreEqual(delegation, factory.Requests.Single().Delegation);
         Assert.AreEqual(SecurityMechanism.Kerberos, factory.Requests.Single().Mechanism);
-    }
-
-    [TestMethod]
-    public void Begin_NtlmWithDelegationAlways_NeverAsksTheContextToDelegate()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("delegation", SecurityDelegation.Always);
-        diagnostics.Arrange("credential", "alice:pw");
-        ScriptedSecurityContextFactory factory = new(new ScriptedSecurityContext());
-        SaslAuthenticator authenticator = new(Windows1252, factory) { GssapiDelegation = SecurityDelegation.Always };
-
-        authenticator.Begin("NTLM", Request(new NetworkCredential("alice", "pw")));
-
-        diagnostics.Act("requested delegation", factory.Requests.Single().Delegation);
-        diagnostics.Assert("delegation", SecurityDelegation.None, factory.Requests.Single().Delegation);
-        Assert.AreEqual(SecurityDelegation.None, factory.Requests.Single().Delegation);
     }
 
     [TestMethod]
@@ -497,31 +406,6 @@ public sealed class SaslAuthenticatorSecurityContextTests
     }
 
     [TestMethod]
-    public async Task Begin_NtlmRefusedType2_NeverSetsCancelReason()
-    {
-        ScriptedSecurityContext context = new(new(SecurityContextStatus.ContinueNeeded, Type1), new(SecurityContextStatus.Refused, []));
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("mechanism", "NTLM");
-        diagnostics.Arrange("credential", "u:p");
-        diagnostics.Bytes("scripted Type 1", Type1);
-        diagnostics.Bytes("server Type 2", Type2);
-        ISaslExchange exchange = new SaslAuthenticator(Windows1252, new ScriptedSecurityContextFactory(context)) { WordsGssapiFailuresAsSspi = false }.Begin("NTLM", Request(new NetworkCredential("u", "p")));
-
-        byte[]? initial = await exchange.GetInitialResponseAsync(CancellationToken.None);
-        byte[]? answer = await exchange.RespondAsync(Type2, CancellationToken.None);
-
-        diagnostics.Bytes("initial response", initial);
-        diagnostics.Act("answer", answer);
-        diagnostics.Act("cancel reason", exchange.CancelReason);
-        diagnostics.Diff("initial response", Type1, initial);
-        CollectionAssert.AreEqual(Type1, initial);
-        Assert.IsNull(answer);
-        Assert.IsNull(exchange.CancelReason);
-        Assert.IsNull(await exchange.RespondAsync(Type2, CancellationToken.None));
-        Assert.IsNull(exchange.CancelReason);
-    }
-
-    [TestMethod]
     public async Task Begin_GssapiApReplyRefused_AnswersNull()
     {
         ScriptedSecurityContext context = new(new(SecurityContextStatus.ContinueNeeded, KerberosToken), new(SecurityContextStatus.Refused, []));
@@ -578,17 +462,11 @@ public sealed class SaslAuthenticatorSecurityContextTests
         Assert.IsFalse(encrypted, "curl wraps its choice without encryption.");
     }
 
-    private static void AssertIsType3(byte[]? message)
-    {
-        Assert.IsNotNull(message);
-        CollectionAssert.AreEqual("NTLMSSP\0"u8.ToArray(), message[..8]);
-        Assert.AreEqual(3, message[8]);
-    }
-
     // ScriptedSecurityContext unwraps by dropping the first byte.
     private static byte[] WrappedOffer(params byte[] offer) => [(byte)'X', .. offer];
 
-    private static SaslAuthenticator Authenticator(ISecurityContextFactory factory) => new(Windows1252, factory);
+    private static SaslAuthenticator Authenticator(ISecurityContextFactory factory, bool sspiBuild = false) =>
+        new(Windows1252, factory) { WordsGssapiFailuresAsSspi = sspiBuild };
 
     private static SaslRequest Request(NetworkCredential? credential, string? authorizationIdentity = null, string? bearerToken = null) =>
         new(credential, authorizationIdentity, bearerToken, RequiredMechanism: null, "smtp", Host);

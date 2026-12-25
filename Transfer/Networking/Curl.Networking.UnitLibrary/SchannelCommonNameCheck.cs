@@ -35,7 +35,7 @@ public static class SchannelCommonNameCheck
     /// <summary>
     /// Whether a DNS subjectAltName of <paramref name="certificate" /> matches the host name
     /// <paramref name="targetHost" /> as curl's Schannel build matches it, which .NET's own
-    /// check does not when one side has a trailing dot (BL-5808).
+    /// check does not when the host has a trailing dot (BL-5808).
     /// </summary>
     /// <param name="certificate">The server certificate.</param>
     /// <param name="targetHost">The host the certificate was checked against.</param>
@@ -46,8 +46,8 @@ public static class SchannelCommonNameCheck
             .Any(names => names.EnumerateDnsNames().Any(name => PatternMatchesHost(name, targetHost)));
 
     /// <summary>
-    /// curl's <c>Curl_cert_hostcheck</c>: one trailing dot is ignored on each side and case
-    /// is ignored; a pattern starting <c>*.</c> with at least one more dot stands for any
+    /// curl's <c>Curl_cert_hostcheck</c>: one trailing dot of the host is ignored, one of the
+    /// certificate's name is not (curl 8.24.0), and case is ignored; a pattern starting <c>*.</c> with at least one more dot stands for any
     /// one non-empty left-most label of a host name that is not an IP literal.
     /// </summary>
     /// <param name="pattern">The name in the certificate.</param>
@@ -60,7 +60,6 @@ public static class SchannelCommonNameCheck
             return false;
         }
 
-        pattern = WithoutTrailingDot(pattern);
         host = WithoutTrailingDot(host);
         if (!pattern.StartsWith("*.", StringComparison.Ordinal))
         {

@@ -28,6 +28,8 @@ internal sealed class SmallSendsConnection(IConnection inner, int? firstWriteLim
 
     public bool HasPeerClosed => inner.HasPeerClosed;
 
+    public bool HasInputPending => inner.HasInputPending;
+
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => inner.ReadAsync(buffer, cancellationToken);
 
     public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)

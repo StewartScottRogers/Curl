@@ -49,7 +49,7 @@ public sealed class HttpProtocolHandlerPriorKnowledgeProxyTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PriorKnowledgeThroughAForwardingProxy_SaysItIsIgnoredBeforeNamingTheVersion()
+    public async Task ExecuteAsync_PriorKnowledgeThroughAForwardingProxy_SaysItIsIgnoredAndNamesNoHttp1Version()
     {
         RecordingTransferEvents events = new();
 
@@ -58,7 +58,7 @@ public sealed class HttpProtocolHandlerPriorKnowledgeProxyTests
         Diagnostics.Act("info lines", string.Join(" | ", events.Info));
         int ignoring = events.Info.IndexOf(Ignoring);
         Assert.IsGreaterThanOrEqualTo(0, ignoring);
-        Assert.AreEqual("using HTTP/1.x", events.Info[ignoring + 1]);
+        Assert.DoesNotContain("using HTTP/1.x", events.Info);
         Assert.AreEqual(1, events.Info.Count(line => line == Ignoring));
     }
 
@@ -89,7 +89,7 @@ public sealed class HttpProtocolHandlerPriorKnowledgeProxyTests
             new HttpRequestOptions { ForwardProxy = HttpProxy });
 
         Diagnostics.Act("info lines", string.Join(" | ", events.Info));
-        Assert.Contains("using HTTP/1.x", events.Info);
+        Assert.DoesNotContain("using HTTP/1.x", events.Info);
         Assert.DoesNotContain(Ignoring, events.Info);
     }
 
@@ -109,7 +109,7 @@ public sealed class HttpProtocolHandlerPriorKnowledgeProxyTests
         Diagnostics.Act("exit code and info lines", $"{result.ExitCode}: {string.Join(" | ", events.Info)}");
         Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
         StringAssert.StartsWith(connection.Written, Http2Preface, StringComparison.Ordinal);
-        Assert.Contains("using HTTP/2", events.Info);
+        Assert.DoesNotContain("using HTTP/2", events.Info);
         Assert.DoesNotContain(Ignoring, events.Info);
     }
 
@@ -139,7 +139,7 @@ public sealed class HttpProtocolHandlerPriorKnowledgeProxyTests
         Assert.AreEqual("Issue another request to this URL: 'http://a/'", events.Info[leftIntact + 1]);
         int ignoringAgain = events.Info.IndexOf(Ignoring, leftIntact);
         Assert.IsGreaterThan(leftIntact, ignoringAgain);
-        Assert.AreEqual("using HTTP/1.x", events.Info[ignoringAgain + 1]);
+        Assert.DoesNotContain("using HTTP/1.x", events.Info);
         Assert.AreEqual(2, events.Info.Count(line => line == Ignoring));
     }
 

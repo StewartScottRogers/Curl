@@ -7,7 +7,7 @@ using Curl.Testing;
 namespace Curl.Networking;
 
 /// <summary>
-/// Pins that <see cref="TcpConnector" /> reports <c>Connection timed out after &lt;n&gt; milliseconds</c>
+/// Pins that <see cref="TcpConnector" /> reports <c>Connection timeout after &lt;n&gt; ms</c>
 /// for a connect <c>-m</c> ends, whether the caller's <c>-m</c> cancellation or the connector's own
 /// limit fires first, as curl 8.18.0 prints it on Linux (BL-6039, ADR-1457). The caller's token
 /// stands for <c>-m</c>, whose clock starts before the connect's.
@@ -33,7 +33,7 @@ public sealed class TcpConnectorTimedOutLineTests
         var time = new ManualTimeProvider();
         var dialer = new StallingTcpDialer { OnStalled = () => AdvanceThenCancel(time, elapsed, maxTime) };
 
-        await AssertTimedOutLineAsync(Connector(dialer, time, limit), maxTime.Token, $"Connection timed out after {reported} milliseconds");
+        await AssertTimedOutLineAsync(Connector(dialer, time, limit), maxTime.Token, $"Connection timeout after {reported} ms");
     }
 
     [TestMethod]
@@ -42,7 +42,7 @@ public sealed class TcpConnectorTimedOutLineTests
         var time = new EarlyTimerTimeProvider();
         var dialer = new StallingTcpDialer { OnStalled = () => time.FireTimerAt(2000) };
 
-        await AssertTimedOutLineAsync(Connector(dialer, time, 3000), CancellationToken.None, "Connection timed out after 3000 milliseconds");
+        await AssertTimedOutLineAsync(Connector(dialer, time, 3000), CancellationToken.None, "Connection timeout after 3000 ms");
     }
 
     [TestMethod]
@@ -96,7 +96,7 @@ public sealed class TcpConnectorTimedOutLineTests
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(line, result.ErrorMessage);
-        Assert.AreEqual(line, events.Info[^1]);
+        Assert.Contains(line, events.Info);
     }
 
     /// <summary>A resolver that never answers, until its token is cancelled.</summary>

@@ -1,6 +1,7 @@
 # ADR-1156: The Dane extension checks TLSA records validated from the root with --dane
 
 - Status: Accepted
+- Amended by [ADR-1828](ADR-1828-a-certificate-checks-own-lookups-go-through-the-tunnel-or-are-refused.md) (2026-12-23, BL-7238): with a tunnel option, the lookups go through the tunnel or are refused.
 - Date: 2026-10-30
 - Task: BL-4151
 - Decided by Claude under Stewart's delegation
@@ -18,7 +19,7 @@ catalogue lines. Upstream curl does no DANE, so the behaviour follows RFC 4033-4
   `[IPv6]:port` (port 53 by default). A value always names its resolver: the system's resolver configuration is not
   portable to read from the BCL, and a validating stub needs a resolver that passes DNSSEC records through.
 - The hook (ADR-1016) runs after curl accepted the chain. It looks up `_<port>._tcp.<host>`'s TLSA RRset (RFC 6698
-  section 3) with DO and CD set and validates it itself from the IANA root trust anchors, never trusting AD
+  section 3; the same name over HTTP/3, ADR-1682; `_udp` for DNS over QUIC and `coaps://`, ADR-1695) with DO and CD set and validates it itself from the IANA root trust anchors, never trusting AD
   (RFC 4035 section 4.9.3). Then, following RFC 6698 section 4.1 and RFC 7671 section 4:
   - secure records with a usable one matching the chain: the chain stands;
   - secure records none of which is usable: treated as no records, the chain stands (RFC 7671 section 4.1);

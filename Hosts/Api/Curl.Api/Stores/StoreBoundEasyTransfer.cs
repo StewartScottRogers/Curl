@@ -67,6 +67,9 @@ internal sealed class StoreBoundEasyTransfer(IEasyTransfer inner, CurlStores sto
     /// <inheritdoc/>
     public IEasyTransfer PerformingTransfer => inner.PerformingTransfer;
 
+    /// <inheritdoc/>
+    public bool IsAddedToMulti => inner.IsAddedToMulti;
+
     /// <summary>Leaves the last perform's cookie list in the cookie store, then disposes the wrapped handle.</summary>
     /// <returns>A task that completes when the wrapped handle is disposed.</returns>
     public ValueTask DisposeAsync()

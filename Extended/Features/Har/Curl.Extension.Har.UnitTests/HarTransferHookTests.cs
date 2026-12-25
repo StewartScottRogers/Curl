@@ -61,7 +61,7 @@ public sealed class HarTransferHookTests
 
         var request = (await EntryOfAsync(Context(http), Origin(200, string.Empty))).GetProperty("request");
 
-        CollectionAssert.AreEqual(new[] { "User-Agent: " + HarTransferHook.DefaultUserAgent, "Cookie: sid=abc", "X-One: 1" }, NameValues(request.GetProperty("headers")));
+        CollectionAssert.AreEqual(new[] { "User-Agent: " + HarTransferHook.DefaultUserAgent, "Cookie: REDACTED", "X-One: 1" }, NameValues(request.GetProperty("headers")));
         Assert.AreEqual(0, request.GetProperty("cookies").GetArrayLength());
     }
 
@@ -72,7 +72,17 @@ public sealed class HarTransferHookTests
 
         var request = (await EntryOfAsync(Context(http), Origin(200, string.Empty))).GetProperty("request");
 
-        CollectionAssert.AreEqual(new[] { "User-Agent: mine/1", "cookie: x=y" }, NameValues(request.GetProperty("headers")));
+        CollectionAssert.AreEqual(new[] { "User-Agent: mine/1", "cookie: REDACTED" }, NameValues(request.GetProperty("headers")));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AHeaderLineStartingWithAColon_KeepsItsValueUnderAnEmptyName()
+    {
+        var http = new HttpRequestOptions { UserAgent = "mine/1", Headers = [":value"] };
+
+        var request = (await EntryOfAsync(Context(http), Origin(200, string.Empty))).GetProperty("request");
+
+        CollectionAssert.AreEqual(new[] { "User-Agent: mine/1", ": value" }, NameValues(request.GetProperty("headers")));
     }
 
     [TestMethod]
@@ -256,6 +266,7 @@ public sealed class HarTransferHookTests
     [DataRow("http://example.com", "http://example.com")]
     [DataRow("x", "x")]
     [DataRow("", "")]
+    [DataRow("http://@example.com/", "http://REDACTED:REDACTED@example.com/")]
     [DataRow("user:secret@example.com/path", "REDACTED:REDACTED@example.com/path")]
     [DataRow("example.com/?u=http://a@b/", "example.com/?u=http://a@b/")]
     public void Redacted_AUrl_ReplacesOnlyTheUserInfo(string url, string expected) =>
@@ -335,6 +346,18 @@ public sealed class HarTransferHookTests
         public override DateTimeOffset GetUtcNow() => Now;
 
         public override long TimestampFrequency => 1000;
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ArchiveFileAlreadyThere_RestrictsItToItsOwnerBeforeWritingIt_Ext221()
+    {
+        await File.WriteAllTextAsync(_path, "old");
+        List<(string Name, long Length)> restricted = [];
+        var hook = new HarTransferHook(_path, setsOwnerOnlyMode: false, stream => restricted.Add((((FileStream)stream).Name, stream.Length)));
+
+        await hook.ExecuteAsync(Context(), Origin(200, "x"));
+
+        CollectionAssert.AreEqual(new[] { (Path.GetFullPath(_path), 0L) }, restricted);
     }
 
     [TestMethod]

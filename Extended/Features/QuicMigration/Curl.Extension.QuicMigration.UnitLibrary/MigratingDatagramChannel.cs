@@ -9,18 +9,21 @@ namespace Curl.Extension.QuicMigration;
 /// channel to the same server through curl's datagram connector, disposes the old one and carries on, so the QUIC
 /// packets go out byte for byte as before from the new address, which the server validates as RFC 9000 section 9.3
 /// says. Before that, and for any other failure, the failure ends the transfer as it would without the extension.
+/// A download whose path is lost fails nothing, as the client only listens, so after the handshake the channel also
+/// moves when a path check finds the server reached from another local address than the one it opened with (ADR-1886).
 /// </summary>
 /// <remarks>
 /// It holds one path at a time, as draft-ietf-quic-multipath section 2 requires of an endpoint that has not negotiated
 /// multipath: the old channel is disposed before the new one is used.
 /// </remarks>
-internal sealed class MigratingDatagramChannel : IDatagramChannel
+internal sealed class MigratingDatagramChannel : IPathCheckingDatagramChannel
 {
     private readonly IDatagramConnector connector;
     private readonly string host;
     private readonly int port;
     private readonly SemaphoreSlim migrating = new(1, 1);
     private volatile IDatagramChannel current;
+    private IPAddress? openedFrom;
     private volatile bool sentOneRtt;
     private volatile bool receivedOneRtt;
 
@@ -32,6 +35,7 @@ internal sealed class MigratingDatagramChannel : IDatagramChannel
     public MigratingDatagramChannel(IDatagramChannel first, IDatagramConnector connector, string host, int port)
     {
         current = first;
+        openedFrom = LocalAddressOf(first);
         this.connector = connector;
         this.host = host;
         this.port = port;
@@ -45,6 +49,9 @@ internal sealed class MigratingDatagramChannel : IDatagramChannel
     /// each way (RFC 9000 section 9: no migration before the handshake is confirmed).
     /// </summary>
     public bool HandshakeComplete => sentOneRtt && receivedOneRtt;
+
+    /// <inheritdoc />
+    public TimeSpan QuietBeforePathCheck => TimeSpan.FromSeconds(1);
 
     /// <inheritdoc />
     public EndPoint ServerEndPoint => current.ServerEndPoint;
@@ -88,10 +95,59 @@ internal sealed class MigratingDatagramChannel : IDatagramChannel
     }
 
     /// <inheritdoc />
+    /// <remarks>It opens a channel through curl's connector and keeps it only when its local address differs.</remarks>
+    public async ValueTask CheckPathAsync(CancellationToken cancellationToken)
+    {
+        if (!HandshakeComplete)
+        {
+            return;
+        }
+
+        await migrating.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            DatagramOpenResult opened = await connector.OpenAsync(host, port, cancellationToken).ConfigureAwait(false);
+            if (opened.Channel is not { } probe)
+            {
+                return;
+            }
+
+            if (IsAnotherRoute(openedFrom, LocalAddressOf(probe)))
+            {
+                await AdoptAsync(probe).ConfigureAwait(false);
+            }
+            else
+            {
+                await probe.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            migrating.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await current.DisposeAsync().ConfigureAwait(false);
         migrating.Dispose();
+    }
+
+    private static IPAddress? LocalAddressOf(IDatagramChannel channel) => (channel.LocalEndPoint as IPEndPoint)?.Address;
+
+    // An unspecified address is what a socket with no route to the server reports, so it is no path to move to.
+    private static bool IsAnotherRoute(IPAddress? openedFrom, IPAddress? now) =>
+        now is not null && !now.Equals(openedFrom) && !now.Equals(IPAddress.Any) && !now.Equals(IPAddress.IPv6Any);
+
+    // Carries on over the new channel and disposes the old one, one path at a time. The caller holds the migrating lock.
+    private async ValueTask AdoptAsync(IDatagramChannel moved)
+    {
+        IDatagramChannel replaced = current;
+        current = moved;
+        openedFrom = LocalAddressOf(moved);
+        Migrations++;
+        await replaced.DisposeAsync().ConfigureAwait(false);
     }
 
     /// <summary>
@@ -118,9 +174,7 @@ internal sealed class MigratingDatagramChannel : IDatagramChannel
 
             DatagramOpenResult opened = await connector.OpenAsync(host, port, cancellationToken).ConfigureAwait(false);
             IDatagramChannel moved = opened.Channel ?? throw error;
-            current = moved;
-            Migrations++;
-            await failed.DisposeAsync().ConfigureAwait(false);
+            await AdoptAsync(moved).ConfigureAwait(false);
             return moved;
         }
         finally

@@ -164,6 +164,87 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.DoesNotContain("Negotiate auth restarted", events.Info);
     }
 
+    // curl 8.24.0's http_auth_nego_fail: a bare challenge after a token was sent says so and closes the connection.
+    [TestMethod]
+    public async Task ExecuteAsync_BareNegotiateChallengeToASentToken_WritesTheClosingLineAndShutsTheConnectionDown()
+    {
+        HttpNegotiateConnectionState state = new();
+        ScriptedTokenSource tokens = new(new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [1, 2, 3]));
+        Diagnostics.Arrange("scripted response", "401 Negotiate without a token to the first token");
+
+        (RecordingTransferEvents events, _) = await NegotiateOnKeptConnectionAsync(state, tokens, NegotiateChallengeHead(string.Empty) + "nope");
+
+        WriteEvents("events", events.Events);
+        int challenge = events.Events.IndexOf("< WWW-Authenticate: Negotiate \r\n");
+        Diagnostics.Assert("line before the challenge", "* " + HttpNegotiateConnectionState.FailedAfterTokenLine, challenge > 0 ? events.Events[challenge - 1] : "(none)");
+        Assert.AreEqual("* " + HttpNegotiateConnectionState.FailedAfterTokenLine, events.Events[challenge - 1]);
+        Assert.IsTrue(state.ClosesConnection);
+        Assert.Contains("shutting down connection #0", events.Info);
+        Assert.IsFalse(events.Info.Any(line => line.Contains("left intact", StringComparison.Ordinal)));
+    }
+
+    // STD-496: SPNEGO rejects the mechanism on the second leg (the Linux GSS-API build's words).
+    [TestMethod]
+    public async Task ExecuteAsync_SpnegoRejectsTheMechanismAfterAToken_WritesTheGssLinesAndShutsTheConnectionDownOnLinux()
+    {
+        HttpNegotiateConnectionState state = new();
+        ScriptedTokenSource tokens = new(
+            new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [1, 2, 3]),
+            new SecurityContextStep(SecurityContextStatus.NoMechanism, []));
+        Diagnostics.Arrange("scripted response", "401 Negotiate oQcwBaADCgEC (an SPNEGO reject) to the first token");
+
+        (RecordingTransferEvents events, _) = await NegotiateOnKeptConnectionAsync(state, tokens, wordsFailuresAsSspi: false, NegotiateChallengeHead("oQcwBaADCgEC") + "nope");
+
+        WriteEvents("events", events.Events);
+        int challenge = events.Events.IndexOf("< WWW-Authenticate: Negotiate oQcwBaADCgEC\r\n");
+        string[] expected =
+        [
+            "* gss_init_sec_context() failed: An unsupported mechanism was requested. SPNEGO failed to negotiate a mechanism. ",
+            "* " + HttpNegotiateConnectionState.FailedAfterTokenLine,
+        ];
+        Diagnostics.Assert("lines before the challenge", string.Join(" | ", expected), challenge > 1 ? string.Join(" | ", events.Events[(challenge - 2)..challenge]) : "(none)");
+        CollectionAssert.AreEqual(expected, events.Events.GetRange(challenge - 2, 2));
+        Assert.IsTrue(state.ClosesConnection);
+        Assert.Contains("shutting down connection #0", events.Info);
+        Assert.IsFalse(events.Info.Any(line => line.Contains("left intact", StringComparison.Ordinal)));
+    }
+
+    // The same failure on the Windows SSPI build: curl 8.24.0's http_auth_nego_fail closes the connection whatever the wording.
+    [TestMethod]
+    public async Task ExecuteAsync_ContextRefusesTheAcceptorsTokenAfterAToken_WritesTheSspiLineAndShutsTheConnectionDownOnWindows()
+    {
+        HttpNegotiateConnectionState state = new();
+        ScriptedTokenSource tokens = new(
+            new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [1, 2, 3]),
+            new SecurityContextStep(SecurityContextStatus.Refused, []));
+        Diagnostics.Arrange("scripted response", "401 Negotiate BAUG to the first token");
+
+        (RecordingTransferEvents events, _) = await NegotiateOnKeptConnectionAsync(state, tokens, wordsFailuresAsSspi: true, NegotiateChallengeHead("BAUG") + "nope");
+
+        WriteEvents("info lines", events.Info);
+        Assert.Contains("InitializeSecurityContext failed: SEC_E_LOGON_DENIED (0x8009030c) - The logon attempt failed", events.Info);
+        Assert.Contains(HttpNegotiateConnectionState.FailedAfterTokenLine, events.Info);
+        Assert.IsTrue(state.ClosesConnection);
+        Assert.Contains("shutting down connection #0", events.Info);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ContextCompletesWithTheAcceptorsToken_LeavesTheConnectionIntact()
+    {
+        HttpNegotiateConnectionState state = new();
+        ScriptedTokenSource tokens = new(
+            new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [1, 2, 3]),
+            new SecurityContextStep(SecurityContextStatus.Completed, [7, 8, 9]));
+        Diagnostics.Arrange("scripted responses", "401 Negotiate BAUG then 200");
+
+        (RecordingTransferEvents events, _) = await NegotiateOnKeptConnectionAsync(state, tokens, wordsFailuresAsSspi: false, NegotiateChallengeHead("BAUG") + "nope", OkHead + "ok");
+
+        WriteEvents("info lines", events.Info);
+        Assert.IsFalse(state.ClosesConnection);
+        Assert.DoesNotContain(HttpNegotiateConnectionState.FailedAfterTokenLine, events.Info);
+        Assert.IsTrue(events.Info.Any(line => line.Contains("left intact", StringComparison.Ordinal)));
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_BareNegotiateChallengeOnANewConnection_IsReceived()
     {
@@ -211,14 +292,18 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.DoesNotContain(NegotiateCleanupInfo, events.Info);
     }
 
-    private const string NoAuthorizationRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+    private const string NoAuthorizationRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     /// <summary>
     /// Sends one <c>--negotiate -u :</c> request to <see cref="AuthUrl" /> on a connection that
     /// answers with <paramref name="responses" /> and keeps <paramref name="state" />, and gives
     /// its events and the bytes written.
     /// </summary>
-    private async Task<(RecordingTransferEvents Events, string Written)> NegotiateOnKeptConnectionAsync(HttpNegotiateConnectionState? state, ScriptedTokenSource tokens, params string[] responses)
+    private Task<(RecordingTransferEvents Events, string Written)> NegotiateOnKeptConnectionAsync(HttpNegotiateConnectionState? state, ScriptedTokenSource tokens, params string[] responses) =>
+        NegotiateOnKeptConnectionAsync(state, tokens, wordsFailuresAsSspi: null, responses);
+
+    /// <summary>Does what the overload without <paramref name="wordsFailuresAsSspi" /> does, with the failures worded as that platform's curl words them.</summary>
+    private async Task<(RecordingTransferEvents Events, string Written)> NegotiateOnKeptConnectionAsync(HttpNegotiateConnectionState? state, ScriptedTokenSource tokens, bool? wordsFailuresAsSspi, params string[] responses)
     {
         TurnTakingConnection connection = new(65536, responses);
         RecordingTransferEvents events = new();
@@ -226,7 +311,7 @@ public sealed partial class HttpProtocolHandlerTests
         string written = string.Empty;
         NegotiateKeepingConnection kept = new(connection, state) { WrittenAtDispose = text => written = text };
 
-        TransferResult result = await NegotiateHandler(QueueConnector.For(kept), tokens).ExecuteAsync(context);
+        TransferResult result = await NegotiateHandler(QueueConnector.For(kept), tokens, wordsFailuresAsSspi).ExecuteAsync(context);
 
         WriteResult(result);
         return (events, written);

@@ -21,4 +21,8 @@ public sealed record Tls12Session(
     byte[]? Ticket,
     uint TicketLifetimeHint,
     byte[] MasterSecret,
-    bool ExtendedMasterSecret);
+    bool ExtendedMasterSecret)
+{
+    /// <summary>Gets a value indicating whether the session is resumed by its session ID, having no ticket.</summary>
+    internal bool IsResumedById => Ticket is null && SessionId.Length > 0;
+}

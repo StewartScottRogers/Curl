@@ -17,6 +17,7 @@ public sealed class CurlTimerOptionsTests
     [DataRow("--speed-time")]
     [DataRow("--speed-limit")]
     [DataRow("--expect100-timeout")]
+    [DataRow("--rate")]
     [DataRow("-m")]
     [DataRow("-y")]
     [DataRow("-Y")]

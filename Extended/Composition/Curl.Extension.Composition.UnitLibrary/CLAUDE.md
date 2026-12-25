@@ -11,6 +11,8 @@ Namespace `Curl.Extension.Composition`.
   is `0`. `Curl.Console`'s `CurlComposition` passes it in both production compositions. The factory
   builds every extension over the services with `ReadEnvironmentVariable` set to that reader, so an
   in-process run's environment reaches the extensions (ADR-1192).
+- `ControlCharacterEscapingProtocolHandler` goes around every extended protocol's handler and writes each control character
+  of a failure message as `\xHH` (ADR-1861). Option extensions escape server text in their messages themselves.
 - `ExtensionCatalogue.Entries` holds one handler factory per extension, one line each. An extension
   task adds its own line and nothing else here; the file is `merge=union` and a shared list file.
 - `ExtensionOptionCatalogue.Entries` holds each extension's long command-line option (`ExtensionOption`),
@@ -41,7 +43,7 @@ Namespace `Curl.Extension.Composition`.
   file. `CurlComposition.ExtensionCertificateCheckHooksOf` passes them to `CertificateCheckHooks.ActivatedBy` for each
   option group and hands the engine its `ConnectorOver` and `TlsProviderOver` as `extensionCertificateConnector` and
   `extensionTlsProvider`, or `null` for both without a hook; every activated check runs, and the first refusal fails
-  the transfer with exit 60. FTPS data connections are not checked yet (ADR-1016).
+  the transfer with exit 60. The connector lent to the transfer and scheme hooks is checked too (ADR-1682). FTPS data connections are not checked yet (ADR-1016).
 - `ExtensionArgumentExpanderCatalogue.Entries` holds each extension's `IArgumentExpander`, one line each, also
   `merge=union` and a shared list file. `CurlCommandRunner.RunAsync` hands them to `ArgumentExpansion.Expand`, which
   replaces each expander's option and value with the expander's curl arguments before the command line is parsed,

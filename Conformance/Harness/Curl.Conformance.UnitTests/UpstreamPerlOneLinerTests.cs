@@ -32,6 +32,20 @@ public sealed class UpstreamPerlOneLinerTests
     }
 
     [TestMethod]
+    [DataRow(960898200L, 1)]
+    [DataRow(1234567890L, 0)]
+    public void Run_StatModificationTimeEqualsEpoch_ExitsOneOnlyWhenTheTimeMatches(long fileSeconds, int expectedExitCode)
+    {
+        string file = $"{folder}/3041";
+        File.WriteAllText(file, "x");
+        File.SetLastWriteTimeUtc(file, DateTimeOffset.FromUnixTimeSeconds(fileSeconds).UtcDateTime);
+
+        var result = UpstreamPerlOneLiner.Run($"-e 'exit((stat(\"{file}\"))[9] == 960898200)'", "linux");
+
+        Assert.AreEqual(new UpstreamPerlOneLinerResult(expectedExitCode, ""), result);
+    }
+
+    [TestMethod]
     public void Run_StatModificationTimeOfAMissingFile_ComparesZero()
     {
         Assert.AreEqual(1, UpstreamPerlOneLiner.Run($"-e 'exit((stat(\"{folder}/missing\"))[9] != 960898200)'", "linux")!.ExitCode);

@@ -36,7 +36,7 @@ public sealed class FtpProtocolHandlerTransferTypeTests
     private const string InDirectorySent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\n";
 
     /// <summary>What curl sent for an ASCII download of <c>f.txt</c>: no <c>SIZE</c>.</summary>
-    private const string AsciiDownloadSent = InDirectorySent + "EPSV\r\nTYPE A\r\nRETR f.txt\r\nQUIT\r\n";
+    private const string AsciiDownloadSent = InDirectorySent + "EPSV\r\nTYPE A\r\nRETR f.txt\r\n";
 
     [TestMethod]
     public async Task ExecuteAsync_UseAscii_SendsTypeAAndNoSizeAndCopiesTheBytesUnchanged()
@@ -81,8 +81,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl -B ftp://127.0.0.1:47633/dir/f.txt;type=i
         FtpRun run = await DownloadAsync(diagnostics, Url + suffix, Typed + "213 7\r\n" + Transferred + Bye, context => context.UseAscii = true);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
         Assert.AreEqual(File, run.OutputText);
     }
 
@@ -97,8 +97,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl ftp://127.0.0.1:47633/dir/f.txt;type=d
         FtpRun run = await DownloadAsync(diagnostics, Url + suffix, Typed + Transferred + Bye);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\n", run.Sent);
         Assert.AreEqual(FtpAsciiOutput.Of(File), run.OutputText);
     }
 
@@ -110,8 +110,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl -l ftp://127.0.0.1:47633/dir/f.txt;type=a
         FtpRun run = await DownloadAsync(diagnostics, Url + ";type=a", Typed + Transferred + Bye, context => context.ListOnly = true);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nNLST\r\n", run.Sent);
     }
 
     [TestMethod]
@@ -122,8 +122,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl ftp://127.0.0.1:47633/dir/;type=a
         FtpRun run = await DownloadAsync(diagnostics, "ftp://127.0.0.1:47633/dir/;type=a", Typed + Transferred + Bye);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
     }
 
     [TestMethod]
@@ -140,8 +140,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl ftp://127.0.0.1:47633/dir/f.txt;TYPE=A
         FtpRun run = await DownloadAsync(diagnostics, "ftp://127.0.0.1:47633/dir/" + name, Typed + "213 7\r\n" + Transferred + Bye);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE " + sentName + "\r\nRETR " + sentName + "\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE " + sentName + "\r\nRETR " + sentName + "\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE " + sentName + "\r\nRETR " + sentName + "\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE " + sentName + "\r\nRETR " + sentName + "\r\n", run.Sent);
     }
 
     [TestMethod]
@@ -153,10 +153,10 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         FtpRun run = await DownloadAsync(diagnostics, "ftp://127.0.0.1:47633/dir;type=a/f.txt", Typed + "213 7\r\n" + Transferred + Bye);
 
         diagnostics.DiffSent(
-            "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir;type=a\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n",
+            "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir;type=a\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n",
             run.Sent);
         Assert.AreEqual(
-            "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir;type=a\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n",
+            "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir;type=a\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n",
             run.Sent);
     }
 
@@ -186,8 +186,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
             context => context.UseAscii = true,
             range: ByteRange.Bounded(1, 3));
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nRETR f.txt\r\nABOR\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nRETR f.txt\r\nABOR\r\n", run.Sent);
         Assert.AreEqual("l1\n", run.OutputText);
         diagnostics.Assert("result", TransferResult.Success(3), run.Result);
         Assert.AreEqual(TransferResult.Success(3), run.Result);
@@ -218,8 +218,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         FtpRun run = await FtpRun.ExecuteAsync(Url, replies, "", c => new TransferContext { Url = c.Url, Output = c.Output, NoBody = true, RemoteTime = true, HeaderOutput = c.Output, UseAscii = true });
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(InDirectorySent + "MDTM f.txt\r\nTYPE A\r\nSIZE f.txt\r\nREST 0\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "MDTM f.txt\r\nTYPE A\r\nSIZE f.txt\r\nREST 0\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "MDTM f.txt\r\nTYPE A\r\nSIZE f.txt\r\nREST 0\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "MDTM f.txt\r\nTYPE A\r\nSIZE f.txt\r\nREST 0\r\n", run.Sent);
         Assert.AreEqual(
             "Last-Modified: Sun, 27 Sep 2026 12:34:56 GMT\r\nContent-Length: 7\r\nAccept-ranges: bytes\r\n",
             run.OutputText);
@@ -234,8 +234,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl -T up.txt -B
         FtpRun run = await UploadAsync(diagnostics, Url, Typed + Transferred + Bye, context => context.UseAscii = true);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         diagnostics.Assert("result", TransferResult.Success(7), run.Result);
         Assert.AreEqual(TransferResult.Success(7), run.Result);
@@ -250,8 +250,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl -T up.txt -B, built with CURL_PREFER_LF_LINEENDS as upstream's test475 expects.
         FtpRun run = await UploadAsync(diagnostics, Url, Typed + Transferred + Bye, context => context.UseAscii = true);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
         Assert.AreEqual("a\r\nb\r\nc\r\n", Encoding.Latin1.GetString(run.Data.Sent));
         diagnostics.Assert("result", TransferResult.Success(9), run.Result);
         Assert.AreEqual(TransferResult.Success(9), run.Result);
@@ -266,8 +266,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl -T up.txt ftp://127.0.0.1:47633/dir/f.txt;type=a
         FtpRun run = await UploadAsync(diagnostics, Url + ";type=a", Typed + Transferred + Bye);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
     }
 
@@ -280,8 +280,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl -T up.txt ftp://127.0.0.1:47633/dir/f.txt;type=a, as upstream's test475 runs it.
         FtpRun run = await UploadAsync(diagnostics, Url + ";type=a", Typed + Transferred + Bye);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nSTOR f.txt\r\n", run.Sent);
         Assert.AreEqual("a\r\nb\r\nc\r\n", Encoding.Latin1.GetString(run.Data.Sent));
     }
 
@@ -293,15 +293,15 @@ public sealed class FtpProtocolHandlerTransferTypeTests
         // curl -T up.txt -a
         FtpRun run = await UploadAsync(diagnostics, Url, Typed + Transferred + Bye, context => context.Append = true);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nAPPE f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nAPPE f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nAPPE f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nAPPE f.txt\r\n", run.Sent);
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         diagnostics.Assert("result", TransferResult.Success(7), run.Result);
         Assert.AreEqual(TransferResult.Success(7), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_AppendResumingAtTheRemoteSize_SendsSizeThenQuit()
+    public async Task ExecuteAsync_AppendResumingAtTheRemoteSize_SendsSize()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
@@ -316,8 +316,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
                 context.ResumeUploadFromUnknownOffset = true;
             });
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\n", run.Sent);
         Assert.AreEqual(0, run.Data.Sent.Length);
         diagnostics.Assert("result", TransferResult.Success(0), run.Result);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -342,8 +342,8 @@ public sealed class FtpProtocolHandlerTransferTypeTests
                 context.Progress = progress;
             });
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\n", run.Sent);
         Assert.AreEqual("a\r\nb\r\nc\r\n", Encoding.Latin1.GetString(run.Data.Sent));
         diagnostics.Assert("result", TransferResult.Success(9), run.Result);
         Assert.AreEqual(TransferResult.Success(9), run.Result);

@@ -119,8 +119,10 @@ internal static class HttpDownloadConditions
     /// <summary>
     /// Determines whether a response is a 416 to a resumed GET - a <c>-C</c> offset, no
     /// <c>-I</c> and no request body - which curl 8.21.0's <c>http_should_fail</c> takes as a
-    /// file already completely downloaded, not a failure, so <c>-f</c> and
-    /// <c>--fail-with-body</c> pass it whatever its <c>Content-Range</c> says (upstream test194).
+    /// file already completely downloaded, not a failure, so <c>-f</c> passes it (upstream test194).
+    /// A <c>Content-Range</c> that gives another size has failed it before
+    /// (<see cref="FindSizeMismatch" />), and <c>--fail-with-body</c>, which curl's tool checks by the status alone, does not
+    /// pass it (curl 8.24.0, STD-607).
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <param name="sendsBody"><see langword="true" /> when the request has a body.</param>
@@ -133,9 +135,25 @@ internal static class HttpDownloadConditions
             && !sendsBody;
 
     /// <summary>
+    /// Finds the <c>Content-Range</c> of a 416 to a resumed GET (<see cref="IsResumeAlreadyComplete" />) that gives a
+    /// remote size other than the <c>-C</c> offset, at which curl 8.24.0 stops reading the head and ends with exit 33
+    /// whatever <c>-f</c> or <c>--fail-with-body</c> say (STD-607, measured, BL-7154): the local file is not the remote one.
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <param name="sendsBody"><see langword="true" /> when the request has a body.</param>
+    /// <param name="head">The final response's head.</param>
+    /// <returns>The refused header and its failure, or <see langword="null" /> when none is refused.</returns>
+    internal static HttpHeadRefusal? FindSizeMismatch(ITransferContext context, bool sendsBody, HttpResponseHead head) =>
+        IsResumeAlreadyComplete(context, sendsBody, head)
+            && HttpContentRange.IndexOfOtherSize(head, context.ResumeFrom.GetValueOrDefault()) is { } index
+            ? new HttpHeadRefusal(index, HttpTransferException.Failf(CurlExitCode.RangeError, HttpTransferMessages.RemoteSizeDiffersFromOffset))
+            : null;
+
+    /// <summary>
     /// Determines whether a document last modified at <paramref name="documentTime" /> meets
-    /// <paramref name="condition" />: newer than its time for <c>-z date</c>, older for
-    /// <c>-z -date</c>, so an equal time meets neither; an unknown time always meets it.
+    /// <paramref name="condition" />: strictly newer than its time for <c>-z date</c>, not newer
+    /// (older or equal) for <c>-z -date</c>, as curl 8.24.0 refuses <c>-z -date</c> only when the
+    /// document's time is greater; an unknown time always meets it.
     /// </summary>
     /// <param name="condition">The <c>-z</c> condition.</param>
     /// <param name="documentTime">
@@ -148,7 +166,7 @@ internal static class HttpDownloadConditions
     internal static bool IsMet(TimeCondition condition, long? documentTime) =>
         documentTime is not { } time
         || time == 0
-        || (condition.Kind == TimeConditionKind.IfUnmodifiedSince ? time < condition.ValueUnixSeconds : time > condition.ValueUnixSeconds);
+        || (condition.Kind == TimeConditionKind.IfUnmodifiedSince ? time <= condition.ValueUnixSeconds : time > condition.ValueUnixSeconds);
 
     /// <summary>
     /// Compares the response's <c>Last-Modified</c> with the <c>-z</c> condition, when there is

@@ -70,9 +70,9 @@ public sealed class Tls13ClientStreamTests
         await server.SendKeyUpdateAsync(requestUpdate: true);
         await server.SendAsync(TlsContentType.ApplicationData, "after"u8.ToArray());
         byte[] afterUpdate = await ReadAsync(stream, 5);
+        await stream.WriteAsync("reply"u8.ToArray());
         Tls13RecordContent answer = (await server.ReceiveAsync())!;
         server.UpdateReadKeys();
-        await stream.WriteAsync("reply"u8.ToArray());
         byte[] reply = await server.ReceiveApplicationDataAsync(5);
 
         Diagnostics.Bytes("read after the update", afterUpdate);
@@ -431,8 +431,8 @@ public sealed class Tls13ClientStreamTests
         await AssertClientAnswersAsync(TlsAlertDescription.UnexpectedMessage, "KeyUpdate followed by more bytes [18 00 00 01 00 04 00]", server => server.SendAsync(TlsContentType.Handshake, [24, 0, 0, 1, 0, 4, 0]));
 
     [TestMethod]
-    public async Task KeyUpdateOfTwoBytesIsADecodeError() =>
-        await AssertClientAnswersAsync(TlsAlertDescription.DecodeError, "two-byte KeyUpdate [18 00 00 02 00 00]", server => server.SendAsync(TlsContentType.Handshake, [24, 0, 0, 2, 0, 0]));
+    public async Task KeyUpdateOfNoBytesIsADecodeError() =>
+        await AssertClientAnswersAsync(TlsAlertDescription.DecodeError, "empty KeyUpdate [18 00 00 00]", server => server.SendAsync(TlsContentType.Handshake, [24, 0, 0, 0]));
 
     [TestMethod]
     public async Task KeyUpdateWithAnUnknownRequestIsAnIllegalParameter() =>

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Net;
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.EncryptedDns.Wire;
 using Curl.Protocol.Abstractions;
 
@@ -25,13 +26,19 @@ public sealed class DnsOverTlsResolver(IConnector connector, ITlsProvider tlsPro
     private const int LengthPrefixLength = 2;
 
     /// <summary>
+    /// Gets what chooses the proxy the connection tunnels through, by the URL that stands for the server (ADR-1716); by
+    /// default none, to connect directly. A lookup whose proxy cannot be used finds nothing and connects nowhere.
+    /// </summary>
+    public EndpointProxySelector SelectProxy { get; init; } = EndpointProxySelection.Always(null);
+
+    /// <summary>
     /// Resolves <paramref name="host" />: an address literal as itself, any other name through the server.
     /// </summary>
     /// <param name="host">The host name or literal address to resolve.</param>
     /// <param name="cancellationToken">Cancels the lookup.</param>
     /// <returns>
-    /// The AAAA answer's addresses, then the A answer's; none when the name cannot be encoded, the connection or
-    /// handshake fails, the server ends the connection early, or both answers fail.
+    /// The AAAA answer's addresses, then the A answer's; none when the name cannot be encoded, the proxy cannot be used, the
+    /// connection or handshake fails, the server ends the connection early, or both answers fail.
     /// </returns>
     public async ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken)
     {
@@ -70,7 +77,12 @@ public sealed class DnsOverTlsResolver(IConnector connector, ITlsProvider tlsPro
 
     private async ValueTask<IReadOnlyList<IPAddress>> AskServerAsync(string host, byte[] queries, CancellationToken cancellationToken)
     {
-        ConnectResult tcp = await connector.ConnectAsync(new ConnectTarget(server.Host, server.Port, UseTls: false), cancellationToken).ConfigureAwait(false);
+        if (!EncryptedDnsProxyAccess.TrySelect(SelectProxy, server.Host, server.Port, out ProxyEndpoint? proxy))
+        {
+            return [];
+        }
+
+        ConnectResult tcp = await connector.ConnectAsync(new ConnectTarget(server.Host, server.Port, UseTls: false) { Proxy = proxy }, cancellationToken).ConfigureAwait(false);
         if (tcp.Connection is null)
         {
             return [];

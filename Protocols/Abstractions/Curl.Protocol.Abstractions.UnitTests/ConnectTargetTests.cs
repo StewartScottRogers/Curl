@@ -170,6 +170,16 @@ public sealed class ConnectTargetTests
     }
 
     [TestMethod]
+    public void AcceptsKeptSession_IsNullUntilSet_ThenRoundTrips()
+    {
+        Func<IConnectionSession, bool> accepts = _ => false;
+        var target = new ConnectTarget("example.com", 143, false);
+
+        Assert.IsNull(target.AcceptsKeptSession);
+        Assert.AreSame(accepts, (target with { AcceptsKeptSession = accepts }).AcceptsKeptSession);
+    }
+
+    [TestMethod]
     public void PoolScheme_WhenNotSet_IsNull()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

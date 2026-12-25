@@ -140,4 +140,18 @@ public sealed class Amqp1ProtocolHandlerTests
     }
 
     private static TransferContext Context(string url, Stream output) => new() { Url = CurlUrl.Parse(url), Output = output };
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("hi"), settled: true), .. Closed]);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("amqp1://broker/q"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new Amqp1ProtocolHandler(new ScriptedAmqp1Connector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

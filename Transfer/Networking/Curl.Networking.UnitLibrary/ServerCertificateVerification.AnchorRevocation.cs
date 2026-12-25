@@ -60,6 +60,7 @@ internal sealed partial class ServerCertificateVerification
         new(options, matchesSchannelBuild, timeProvider)
         {
             IsProxy = isProxy,
+            SecurityLevel = SecurityLevel,
             FetchRevocationList = FetchRevocationList,
             FetchOcspResponse = FetchOcspResponse,
             RevocationFetchBudget = RevocationFetchBudget,

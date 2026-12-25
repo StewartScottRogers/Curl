@@ -30,6 +30,14 @@ public sealed class ConnectStreamReplyTests
     }
 
     [TestMethod]
+    public void Read_AnErrorHoldingControlCharacters_EscapesThem()
+    {
+        Assert.AreEqual(
+            "Connect error bad\\x0A: \\x1B[31mred",
+            ConnectStreamReply.Read(Framed((2, "{\"error\":{\"code\":\"bad\\n\",\"message\":\"\\u001b[31mred\"}}"))).Error);
+    }
+
+    [TestMethod]
     public void Read_AnErrorWithNoMessage_GivesItsCodeAlone()
     {
         Assert.AreEqual("Connect error internal", ConnectStreamReply.Read(Framed((2, "{\"error\":{\"code\":\"internal\",\"message\":5}}"))).Error);

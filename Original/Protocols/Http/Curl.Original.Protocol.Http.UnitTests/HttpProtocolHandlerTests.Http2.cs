@@ -23,10 +23,10 @@ public sealed partial class HttpProtocolHandlerTests
     private const string MeasuredUserAgent = "curl/8.18.0";
 
     /// <summary>
-    /// The two WINDOW_UPDATEs curl 8.18.0 sends on stream 1 right after the frame that ends the
+    /// The WINDOW_UPDATE curl 8.24.0 sends on stream 1 (8.18.0 to 8.23.0 sent it twice, BL-6816) right after the frame that ends the
     /// request, growing its window to 10 MiB from the default 65535 (measured, BL-817 Notes).
     /// </summary>
-    private const string StreamOneWindowUpdates = "000004080000000001009F0001" + "000004080000000001009F0001";
+    private const string StreamOneWindowUpdates = "000004080000000001009F0001";
 
     /// <summary>
     /// The GOAWAY curl 8.18.0 sends when it closes an HTTP/2 connection: last stream 0,
@@ -206,12 +206,13 @@ public sealed partial class HttpProtocolHandlerTests
             Http2FrameFactory.CreateRstStream(1, errorCode));
         MemoryStream output = new();
         MemoryStream headerOutput = new();
+        RecordingTransferEvents events = new();
 
         Diagnostics.Arrange("url, error code", $"http://127.0.0.1:18662/, {errorCode}");
         Diagnostics.Arrange("response frames", "HEADERS 200 length 10, DATA hello, RST_STREAM");
 
         TransferResult result = await Handler(QueueConnector.For(new ScriptedConnection(response, 65536)))
-            .ExecuteAsync(Http2Context("http://127.0.0.1:18662/", output, headerOutput));
+            .ExecuteAsync(Http2Context("http://127.0.0.1:18662/", output, headerOutput, events: events));
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
@@ -222,6 +223,11 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual("HTTP/2 200 \r\ncontent-length: 10\r\n\r\n", Latin1(headerOutput.ToArray()));
         Diagnostics.Assert("body", "hello", Latin1(output.ToArray()));
         Assert.AreEqual("hello", Latin1(output.ToArray()));
+        // curl 8.24.0 writes the message as a -v line before it leaves the connection intact (BL-7335).
+        int reset = events.Info.IndexOf(message);
+        Diagnostics.Assert("reset line then left intact", "Connection #0 to host 127.0.0.1:18662 left intact", string.Join(" | ", events.Info.Skip(reset + 1)));
+        Assert.IsGreaterThan(-1, reset, string.Join('\n', events.Info));
+        CollectionAssert.AreEqual(new[] { "Connection #0 to host 127.0.0.1:18662 left intact" }, events.Info.Skip(reset + 1).ToArray());
     }
 
     [TestMethod]
@@ -353,7 +359,7 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2DataBeforeTheHead_ResetsTheStreamAndFailsWithExit92()
+    public async Task ExecuteAsync_Http2DataBeforeTheHead_ShutsTheConnectionDownAndFailsWithExit16()
     {
         byte[] response = Http2Response(Http2FrameFactory.CreateData(1, "x"u8.ToArray(), isEndStream: true));
 
@@ -364,10 +370,10 @@ public sealed partial class HttpProtocolHandlerTests
             .ExecuteAsync(Http2Context("http://example.com/", new MemoryStream()));
 
         WriteResult(result);
-        Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
-        Diagnostics.Assert("error message", "[HTTP2] [1] received invalid frame: FRAME[DATA, len=1, eos=1, padlen=0], error -505: Protocol error", result.ErrorMessage);
-        Assert.AreEqual("[HTTP2] [1] received invalid frame: FRAME[DATA, len=1, eos=1, padlen=0], error -505: Protocol error", result.ErrorMessage);
+        Diagnostics.Assert("exit code", CurlExitCode.Http2, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+        Diagnostics.Assert("error message", "nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", result.ErrorMessage);
+        Assert.AreEqual("nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -433,13 +439,13 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Diagnostics.Assert("written starts with", "PRI * HTTP/2.0", Latin1(connection.Written).Substring(0, 14));
         StringAssert.StartsWith(Latin1(connection.Written), "PRI * HTTP/2.0");
-        Diagnostics.Assert("info contains", "using HTTP/2", events.Info.Contains("using HTTP/2") ? "using HTTP/2" : "(missing)");
-        CollectionAssert.Contains(events.Info, "using HTTP/2");
+        Diagnostics.Assert("using HTTP/ lines", 0, events.Info.Count(line => line.StartsWith("using HTTP/", StringComparison.Ordinal)));
+        CollectionAssert.DoesNotContain(events.Info, "using HTTP/2");
         Diagnostics.Assert(
             "request head event",
-            OneLine("> GET / HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n"),
+            OneLine("> GET / HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n"),
             OneLine(events.Events.First(line => line.StartsWith("> ", StringComparison.Ordinal))));
-        Assert.AreEqual("> GET / HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n", events.Events.First(line => line.StartsWith("> ", StringComparison.Ordinal)));
+        Assert.AreEqual("> GET / HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n", events.Events.First(line => line.StartsWith("> ", StringComparison.Ordinal)));
     }
 
     [TestMethod]
@@ -471,9 +477,9 @@ public sealed partial class HttpProtocolHandlerTests
                 "* [HTTP/2] [1] [:scheme: https]",
                 "* [HTTP/2] [1] [:authority: example.com]",
                 "* [HTTP/2] [1] [:path: /?x]",
-                "* [HTTP/2] [1] [user-agent: curl/8.23.0]",
+                "* [HTTP/2] [1] [user-agent: curl/8.24.0]",
                 "* [HTTP/2] [1] [accept: */*]",
-                "> GET /?x HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n",
+                "> GET /?x HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n",
             ],
             events.Events.Skip(opened).Take(8));
         CollectionAssert.AreEqual(
@@ -484,9 +490,9 @@ public sealed partial class HttpProtocolHandlerTests
                 "* [HTTP/2] [1] [:scheme: https]",
                 "* [HTTP/2] [1] [:authority: example.com]",
                 "* [HTTP/2] [1] [:path: /?x]",
-                "* [HTTP/2] [1] [user-agent: curl/8.23.0]",
+                "* [HTTP/2] [1] [user-agent: curl/8.24.0]",
                 "* [HTTP/2] [1] [accept: */*]",
-                "> GET /?x HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n",
+                "> GET /?x HTTP/2\r\nHost: example.com\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n",
             },
             events.Events.Skip(opened).Take(8).ToArray());
     }
@@ -770,7 +776,7 @@ public sealed partial class HttpProtocolHandlerTests
         string firstRequest = "000022010500000001" + "8286" + "418B089D5C0B8170DC0BCF05DF" + "04022F61" + "7A8825B650C3CB85E5C1" + "53032A2F2A";
         string settingsAcknowledgement = "000000040100000000";
         string secondRequest = "000009010500000003" + "8286C004022F62BFBE";
-        string streamThreeWindowUpdates = "000004080000000003009F0000" + "000004080000000003009F0000";
+        string streamThreeWindowUpdates = "000004080000000003009F0000";
         HpackEncoder server = new();
         byte[] response = Http2Response(
             Http2FrameFactory.CreateHeaders(1, server.Encode([new(":status", "200"), new("x-served", "one")]), isEndStream: true, isEndHeaders: true),
@@ -853,13 +859,14 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
     }
 
-    private static TransferContext Http2Context(string url, Stream output, Stream? headerOutput = null, HttpRequestOptions? options = null, Stream? upload = null) =>
+    private static TransferContext Http2Context(string url, Stream output, Stream? headerOutput = null, HttpRequestOptions? options = null, Stream? upload = null, ITransferEvents? events = null) =>
         new()
         {
             Url = CurlUrl.Parse(url),
             Output = output,
             HeaderOutput = headerOutput,
             Upload = upload,
+            Events = events ?? NoTransferEvents.Instance,
             Http = (options ?? new HttpRequestOptions()) with { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = (options?.UserAgent) ?? MeasuredUserAgent },
         };
 

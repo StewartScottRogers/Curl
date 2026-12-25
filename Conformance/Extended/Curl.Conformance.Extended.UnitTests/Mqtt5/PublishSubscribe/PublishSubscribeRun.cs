@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
 using Curl.Conformance.Extended.Mqtt5.PublishSubscribe;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5.PublishSubscribe;
@@ -36,11 +37,11 @@ internal static class PublishSubscribeRun
         IReadOnlyDictionary<int, Func<Mqtt5WirePacket, byte[]>> responders, byte[]? connAck, params string[] arguments)
     {
         Mqtt5ReferenceBroker broker = new(connAck, responders);
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", .. arguments]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", .. arguments]);
         return (result, broker);
     }
 
-    /// <summary>Runs <c>curl -sS -m 3 mqtt5://localhost/t</c> against a broker answering SUBSCRIBE with a SUBACK granting QoS 0 and then <paramref name="packets"/>.</summary>
+    /// <summary>Runs <c>curl -sS mqtt5://localhost/t</c> against a broker answering SUBSCRIBE with a SUBACK granting QoS 0 and then <paramref name="packets"/>.</summary>
     internal static Task<(CurlRunResult Result, Mqtt5ReferenceBroker Broker)> SubscribeAsync(
         IReadOnlyDictionary<int, Func<Mqtt5WirePacket, byte[]>>? moreResponders, params byte[][] packets)
     {
@@ -48,7 +49,7 @@ internal static class PublishSubscribeRun
         {
             [Mqtt5WirePacket.Subscribe] = _ => [.. Mqtt5PublishSubscribeBytes.SubAck(1, 0x00), .. packets.SelectMany(packet => packet)],
         };
-        return RunAsync(responders, null, "-m", "3", "mqtt5://localhost/t");
+        return RunAsync(responders, null, "mqtt5://localhost/t");
     }
 
     /// <summary>Gets the packet types the broker read, in order.</summary>

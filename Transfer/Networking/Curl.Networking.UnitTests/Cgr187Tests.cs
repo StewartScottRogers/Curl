@@ -50,7 +50,7 @@ public sealed class Cgr187Tests
         var result = await connector.ConnectAsync(new ConnectTarget("10.255.255.1", 80, UseTls: false), CancellationToken.None);
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 11 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 11 ms", result.ErrorMessage);
     }
 
     private sealed class TokenCheckingTcpDialer(Action beforeChecking) : ITcpDialer

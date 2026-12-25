@@ -158,7 +158,7 @@ public sealed class ConnectToMappings
 
     // A host in Unicode is matched as its punycode form, the entry's and the URL's alike (measured with
     // curl 8.23.0: an entry for the Unicode name and one for its xn-- form both match the URL's host).
-    private static string IdnForm(string host) =>
+    internal static string IdnForm(string host) =>
         !Ascii.IsValid(host) && CurlUrl.TryParse("http://" + host + "/", pathAsIs: false, out var url) ? url.IdnHost : host;
 
     // curl compares the entry as written (STD-379): a Unicode entry never matches a URL typed in punycode,

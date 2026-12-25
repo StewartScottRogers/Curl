@@ -11,7 +11,7 @@ namespace Curl.Original.Protocol.Ws;
 /// Pins the <c>-v</c> auth lines of a WebSocket upgrade against curl 8.21.0 Schannel, measured on
 /// 2026-09-30 with <c>Record-CurlExchange.ps1</c> for <c>ws://127.0.0.1:18953/c -v -u u:p</c>
 /// (BL-953 Notes): <c>Server auth using &lt;scheme&gt; with user 'u'</c> after
-/// <c>using HTTP/1.x</c> for <c>--digest</c>, <c>--ntlm</c> and <c>--basic</c>, none for
+/// the connect lines for <c>--digest</c>, <c>--ntlm</c> and <c>--basic</c>, none for
 /// <c>--anyauth</c>, and for a refused Basic value <c>Basic authentication problem, ignoring.</c>
 /// just before the 401's <c>WWW-Authenticate: Basic</c> header, ahead of
 /// <c>Refused WebSocket upgrade: 401</c>. The authenticator is a fake giving the value each
@@ -39,12 +39,12 @@ public sealed class WsProtocolHandlerAuthLinesTests
 
         RecordingTransferEvents events = await RunAsync(BasicDenied, new RecordingAuthenticator(authorization), schemes);
 
-        string[] expectedLines = ["* using HTTP/1.x", expected];
+        string[] expectedLines = [expected];
         diagnostics.Act("events", Show(events.Transcript));
-        diagnostics.Assert("first two events", Show(expectedLines), Show(events.Transcript.Take(2)));
-        diagnostics.Assert("third event starts with", "> GET /c HTTP/1.1", events.Transcript[2]);
-        CollectionAssert.AreEqual(expectedLines, events.Transcript.Take(2).ToArray());
-        Assert.StartsWith("> GET /c HTTP/1.1", events.Transcript[2]);
+        diagnostics.Assert("first event", Show(expectedLines), Show(events.Transcript.Take(1)));
+        diagnostics.Assert("second event starts with", "> GET /c HTTP/1.1", events.Transcript[1]);
+        CollectionAssert.AreEqual(expectedLines, events.Transcript.Take(1).ToArray());
+        Assert.StartsWith("> GET /c HTTP/1.1", events.Transcript[1]);
     }
 
     [TestMethod]
@@ -68,8 +68,8 @@ public sealed class WsProtocolHandlerAuthLinesTests
             "* closing connection #0",
         ];
         diagnostics.Act("events", Show(events.Transcript));
-        diagnostics.Assert("events after the request", Show(expected), Show(events.Transcript.Skip(3)));
-        CollectionAssert.AreEqual(expected, events.Transcript.Skip(3).ToArray());
+        diagnostics.Assert("events after the request", Show(expected), Show(events.Transcript.Skip(2)));
+        CollectionAssert.AreEqual(expected, events.Transcript.Skip(2).ToArray());
     }
 
     [TestMethod]
@@ -133,9 +133,9 @@ public sealed class WsProtocolHandlerAuthLinesTests
 
         bool problem = events.Transcript.Any(line => line.Contains("problem", StringComparison.Ordinal));
         diagnostics.Act("events", Show(events.Transcript));
-        diagnostics.Assert("second event", "* Server auth using Digest with user 'u'", events.Transcript[1]);
+        diagnostics.Assert("first event", "* Server auth using Digest with user 'u'", events.Transcript[0]);
         diagnostics.Assert("a problem line was written", false, problem);
-        Assert.AreEqual("* Server auth using Digest with user 'u'", events.Transcript[1]);
+        Assert.AreEqual("* Server auth using Digest with user 'u'", events.Transcript[0]);
         Assert.IsFalse(problem);
     }
 

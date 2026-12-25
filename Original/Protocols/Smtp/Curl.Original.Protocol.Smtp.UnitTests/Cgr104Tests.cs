@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Curl.Original.Protocol.Smtp.Fakes;
 using Curl.Protocol.Abstractions;
+using Curl.Testing;
 
 namespace Curl.Original.Protocol.Smtp;
 
@@ -19,9 +20,13 @@ public sealed class Cgr104Tests
 {
     [TestMethod]
     [DataRow("AUTH=BOGUS")]
+    [DataRow("AUTH=NTLM")]
     [DataRow("FOO=BAR")]
     [DataRow("AUTH=")]
     [DataRow("AUTH=PLAIN;FOO=BAR")]
+    [DataRow(";AUTH=PLAIN")]
+    [DataRow("AUTH=PLAIN;;AUTH=LOGIN")]
+    [DataRow("AUTH=PLAIN;;")]
     public async Task ExecuteAsync_LoginOptionsCurlRefuses_ExitsThreeHavingSentNothing(string loginOptions)
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 localhost ESMTP\r\n"));
@@ -32,6 +37,33 @@ public sealed class Cgr104Tests
         Assert.AreEqual(CurlExitCode.UrlMalformat, result.ExitCode);
         Assert.AreEqual("URL using bad/illegal format or missing URL", result.ErrorMessage);
         Assert.IsEmpty(connection.Sent);
+    }
+
+    /// <summary>
+    /// STD-516: curl 8.24.0's <c>-v</c> writes no <c>* URL using bad/illegal format or missing URL</c> line for the
+    /// refusal, only <c>closing connection #0</c>; the <c>curl: (3)</c> line is the error message's alone.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_LoginOptionsCurlRefuses_WritesNoVerboseLineOfTheErrorMessage()
+    {
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 localhost ESMTP\r\n"));
+        var events = new RecordingTransferEvents();
+        var handler = new SmtpProtocolHandler(
+            new QueuedConnector(ConnectResult.Connected(connection, null)), new QueuedTlsProvider(), new FakeSaslAuthenticator("PLAIN", [1]));
+        var context = new TransferContext
+        {
+            Url = CurlUrl.Parse("smtp://127.0.0.1:18733"),
+            Output = Stream.Null,
+            Credentials = new NetworkCredential("u", "p"),
+            Mail = new MailRequestOptions { Recipients = ["x"], LoginOptions = "AUTH=BOGUS" },
+            Events = events,
+        };
+
+        TransferResult result = await handler.ExecuteAsync(context);
+
+        Assert.IsTrue(result.IsErrorMessageEchoed);
+        Assert.DoesNotContain("* URL using bad/illegal format", events.Transcript);
+        Assert.Contains("* closing connection #0", events.Transcript);
     }
 
     [TestMethod]

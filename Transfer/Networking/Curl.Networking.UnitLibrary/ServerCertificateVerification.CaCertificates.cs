@@ -28,6 +28,12 @@ internal sealed partial class ServerCertificateVerification
     // The --cacert certificates, then the --capath ones.
     private X509Certificate2Collection ReadCaCertificates(OpenSslCaFile directory)
     {
+        if (options.CaCertificateBlob is null && CaCertificateFile is null)
+        {
+            rejectedCaCertificates = directory.RejectedForServerAuthentication;
+            return directory.Certificates;
+        }
+
         var pem = options.CaCertificateBlob is { } blob
             ? Encoding.ASCII.GetString(blob.Span)
             : ReadCaCertificateFile(CaCertificateFile!);
@@ -39,6 +45,28 @@ internal sealed partial class ServerCertificateVerification
         var trusted = OpenSslCaFile.Read(pem).FollowedBy(directory);
         rejectedCaCertificates = trusted.RejectedForServerAuthentication;
         return trusted.Certificates;
+    }
+
+    // The roots given beside the Windows stores. curl loads the file and the directory in one call that stops at a file it cannot
+    // use, says "error setting certificate verify locations, continuing anyway" and trusts the stores alone (measured with
+    // curl 8.24.0, ADR-1867).
+    private OpenSslCaFile ReadCaFileAndDirectoryOrNeither()
+    {
+        var directory = ReadCaCertificateDirectory();
+        if (options.CaCertificateFile is not { } file)
+        {
+            return directory;
+        }
+
+        try
+        {
+            return OpenSslCaFile.Read(ReadCaCertificateFile(file)).FollowedBy(directory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            IgnoredUnusableCaCertificates = true;
+            return OpenSslCaFile.Of([]);
+        }
     }
 
     // OpenSSL, with partial chains allowed as curl sets it, stops at the lowest certificate above
@@ -69,8 +97,8 @@ internal sealed partial class ServerCertificateVerification
     private bool IsRejectedBesideTheSystemStore(X509Certificate2 certificate, X509Chain systemChain) =>
         IsRejected(certificate) && !IsRootOfASoundChain(systemChain, certificate);
 
-    // A root the system store's chain ends at without fault is in OpenSSL's default CA file, which
-    // it loads before it looks in the --capath, so the file's copy and not the directory's counts.
+    // Over QUIC beside the Windows stores: a root the system store's chain ends at without fault is trusted there, so that
+    // copy and not the directory's counts.
     private static bool IsRootOfASoundChain(X509Chain chain, X509Certificate2 certificate) =>
         chain.ChainStatus.Length == 0 && chain.ChainElements[^1].Certificate.Thumbprint == certificate.Thumbprint;
 
@@ -89,14 +117,22 @@ internal sealed partial class ServerCertificateVerification
             : File.ReadAllText(path);
 
     // The OpenSSL build reads a --capath file's certificate blocks and the settings following any
-    // of them (BL-5917, BL-5927), an earlier directory's or file's copy winning.
+    // of them (BL-5917, BL-5927), and in a later directory only the names no earlier one holds (ADR-1917).
     private OpenSslCaFile ReadCaCertificateDirectory() =>
-        OpenSslCaFile.Of(CaCertificateDirectories().SelectMany(ReadHashedDirectory));
+        CaCertificateDirectories()
+            .Select(directory => OpenSslCaFile.Of(ReadHashedDirectory(directory)))
+            .Aggregate(OpenSslCaFile.Of([]), (earlier, later) => earlier.FollowedBy(later));
 
     private string[] CaCertificateDirectories() =>
-        matchesSchannelBuild || options.CaCertificateDirectory is not { } directories
+        matchesSchannelBuild
             ? []
-            : directories.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+            : options.CaCertificateDirectory?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? DefaultDirectoryBesideTheCaFile();
+
+    // --cacert and CURL_CA_BUNDLE replace the built-in bundle file and not the directory beside it, which --capath replaces
+    // (measured with curl 8.24.0, ADR-1866). Without either, .NET's system store reads the directory itself; beside a
+    // CURLOPT_CAINFO_BLOB it was not measured.
+    private string[] DefaultDirectoryBesideTheCaFile() =>
+        HasCaCertificates && options.CaCertificateBlob is null && DefaultCaCertificateDirectory is { } directory ? [directory] : [];
 
     private static IEnumerable<(X509Certificate2 Certificate, bool Rejects)> ReadHashedDirectory(string directory) =>
         SubjectHashesNamedIn(directory).SelectMany(subjectHash => ReadHashedCertificates(directory, subjectHash));
@@ -137,7 +173,7 @@ internal sealed partial class ServerCertificateVerification
 
     // A --capath that is empty, malformed, missing, not a directory or cannot be listed adds
     // nothing, as in curl's OpenSSL build (GF-0097).
-    private static string[] ListFilesOrNothing(string directory)
+    internal static string[] ListFilesOrNothing(string directory)
     {
         try
         {

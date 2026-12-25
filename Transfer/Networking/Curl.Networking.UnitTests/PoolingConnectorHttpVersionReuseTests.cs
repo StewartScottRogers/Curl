@@ -46,6 +46,24 @@ public sealed class PoolingConnectorHttpVersionReuseTests
     }
 
     [TestMethod]
+    [DataRow(null, false)]
+    [DataRow("http/1.1", false)]
+    [DataRow("h2", true)]
+    public async Task ConnectAsync_ForAnIdleConnectionWithInputPending_ReusesItOnlyWhenItMultiplexes(string? applicationProtocol, bool reuses)
+    {
+        // curl 8.24.0 Curl_cpool_conn_seems_healthy: input pending is unhealthy unless the connection multiplexes.
+        var cache = new ConnectionCache(_time);
+        _inner.ApplicationProtocol = applicationProtocol;
+        await ReturnToCacheAsync(Pool(cache, ReusableHttpVersions.Any), Target("http"), session: null);
+        _inner.Opened[0].HasInputPending = true;
+
+        ConnectResult result = await Pool(cache, ReusableHttpVersions.Any).ConnectAsync(Target("http"), CancellationToken.None);
+
+        Diagnostics.Assert("reused", reuses, result.IsReused);
+        Assert.AreEqual(reuses, result.IsReused);
+    }
+
+    [TestMethod]
     [DataRow("http", null, ReusableHttpVersions.Http1, true)]
     [DataRow("http", 100, ReusableHttpVersions.Http1, false)]
     [DataRow("https", 0, ReusableHttpVersions.Http1, false)]

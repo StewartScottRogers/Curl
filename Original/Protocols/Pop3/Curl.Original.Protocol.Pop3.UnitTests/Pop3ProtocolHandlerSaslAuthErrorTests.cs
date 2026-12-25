@@ -54,10 +54,10 @@ public sealed class Pop3ProtocolHandlerSaslAuthErrorTests
     public async Task ExecuteAsync_ExchangeFailsWithAnInfoLine_WritesItThenFailsWithAuthError()
     {
         // BL-6230: curl 8.23.0 (SSPI) writes the type-3 failure line, then ends with exit 94.
-        const string InfoLine = "NTLM handshake failure (type-3 message): Status=0x80090302\n";
-        var sasl = new RejectingSaslAuthenticator("NTLM", infoLine: InfoLine);
+        const string InfoLine = "GSSAPI handshake failure (decryption failed)\n";
+        var sasl = new RejectingSaslAuthenticator("PLAIN", infoLine: InfoLine);
         var events = new RecordingTransferEvents();
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("+OK POP3 ready\r\n+OK\r\nUSER\r\nSASL NTLM\r\n.\r\n+ \r\n+OK Bye\r\n"));
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("+OK POP3 ready\r\n+OK\r\nUSER\r\nSASL PLAIN\r\n.\r\n+ \r\n+OK Bye\r\n"));
         var context = new TransferContext { Url = CurlUrl.Parse(Url), Output = Stream.Null, Credentials = new NetworkCredential("user", "pencil"), Events = events };
 
         TransferResult result = await new Pop3ProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider(), sasl)
@@ -66,6 +66,7 @@ public sealed class Pop3ProtocolHandlerSaslAuthErrorTests
         Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), result);
         CollectionAssert.Contains(events.Transcript, "* " + InfoLine);
+        CollectionAssert.DoesNotContain(events.Transcript, "* An authentication function returned an error");
     }
 
     [TestMethod]
@@ -101,22 +102,4 @@ public sealed class Pop3ProtocolHandlerSaslAuthErrorTests
         Assert.IsEmpty(sasl.Challenges);
     }
 
-    [TestMethod]
-    public async Task ExecuteAsync_NtlmServerSaysOkToTheType1Message_DeniesTheLoginSendingNothingMore()
-    {
-        // BL-5014: +OK before the Type-2 challenge is a mechanism that has not finished.
-        var sasl = new ScriptedSaslAuthenticator(("NTLM", ["T1", "T3"]));
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("+OK hi\r\n+OK\r\nSASL NTLM\r\n.\r\n+ \r\n+OK early\r\n+OK message\r\n"));
-        var context = new TransferContext { Url = CurlUrl.Parse(Url), Output = Stream.Null, Credentials = new NetworkCredential("user", "secret") };
-        Diagnostics.ArrangeRun(Url, connection.Script);
-
-        TransferResult result = await new Pop3ProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider(), sasl)
-            .ExecuteAsync(context);
-        Diagnostics.ActResult(result);
-
-        string sent = Encoding.Latin1.GetString(connection.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), result);
-        Assert.StartsWith("CAPA\r\nAUTH NTLM\r\nVDE=\r\n", sent);
-        Assert.DoesNotContain("RETR", sent);
-    }
 }

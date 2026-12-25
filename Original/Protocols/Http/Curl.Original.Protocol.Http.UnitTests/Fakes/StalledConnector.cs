@@ -15,11 +15,26 @@ public sealed class StalledConnector : IConnector
     /// </summary>
     public Task Started => started.Task;
 
+    /// <summary>
+    /// Gets a value indicating whether the stall is a TLS handshake over an open TCP connection: the
+    /// cancellation then carries the open-connection result, as the real connector's does.
+    /// </summary>
+    public bool StallsInHandshake { get; init; }
+
     /// <inheritdoc />
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         started.TrySetResult();
-        await Task.Delay(Timeout.Infinite, cancellationToken);
+        try
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+        catch (OperationCanceledException canceled) when (StallsInHandshake)
+        {
+            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message).WithTcpConnectedBeforeFailure(true);
+            throw;
+        }
+
         throw new InvalidOperationException("An infinite wait ended without cancellation.");
     }
 

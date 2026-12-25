@@ -96,10 +96,7 @@ internal static class CurlUrlIPv4Address
     }
 
     private static bool IsDigit(char character, int radix) =>
-        char.IsAsciiHexDigit(character) && HexDigitValue(character) < radix;
-
-    private static int HexDigitValue(char character) =>
-        char.IsAsciiDigit(character) ? character - '0' : (character | 0x20) - 'a' + 10;
+        char.IsAsciiHexDigit(character) && int.Parse(new ReadOnlySpan<char>(in character), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture) < radix;
 
     private static bool TryFormat(List<uint> parts, out string address)
     {

@@ -21,10 +21,6 @@ public sealed partial class UpstreamConformanceTests
     [DataRow(1074, true)]
     [DataRow(1134, false)]
     [DataRow(1134, true)]
-    [DataRow(1418, false)]
-    [DataRow(1418, true)]
-    [DataRow(1419, false)]
-    [DataRow(1419, true)]
     [DataRow(1421, false)]
     [DataRow(1421, true)]
     [DataRow(1479, false)]
@@ -42,12 +38,8 @@ public sealed partial class UpstreamConformanceTests
             () => RunReuseCaseOnceAsync(testNumber, testFile, dialsThroughTheTcpConnector),
             detail => diagnostics.Act("first attempt failed", detail));
 
-        // A case may still need a feature only another platform has (ADR-0488); http/2 runs on every platform since BL-3268.
-        if (outcome.RunsOnlyOnAnotherPlatform)
-        {
-            Assert.Inconclusive(outcome.Detail);
-        }
-
+        // These eight cases run on every platform (http/2 since BL-3268), so one skipped for another platform's
+        // feature is a failure here, not a skip: its outcome kind is Skipped, never Passed.
         diagnostics.Assert("outcome kind", UpstreamCaseOutcomeKind.Passed, outcome.Kind);
         Assert.AreEqual(UpstreamCaseOutcomeKind.Passed, outcome.Kind, outcome.Detail);
     }

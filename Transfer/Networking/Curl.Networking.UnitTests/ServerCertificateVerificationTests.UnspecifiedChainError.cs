@@ -23,7 +23,7 @@ public sealed class ServerCertificateVerificationUnspecifiedChainErrorTests
 
     private const string UnspecifiedBuildMessage = "OpenSSL mapping function MapOpenSsl30Code reported unhandled error code '1'.";
 
-    private const string UnspecifiedRefusal = "SSL certificate OpenSSL verify result: unspecified certificate verification error (1)";
+    private const string UnspecifiedRefusal = "SSL certificate problem: unspecified certificate verification error";
 
     public TestContext TestContext { get; set; } = null!;
 

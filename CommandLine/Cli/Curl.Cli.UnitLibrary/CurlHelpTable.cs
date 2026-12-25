@@ -1,9 +1,9 @@
 namespace Curl.Cli;
 
 /// <summary>
-/// Every row curl 8.22.0 prints in its option help, in its order: the option as shown, its one-line
+/// Every row curl 8.24.0 prints in its option help, in its order: the option as shown, its one-line
 /// description and its categories, copied from curl's generated <c>src/tool_listhelp.c</c> at tag
-/// <c>curl-8_21_0</c> and re-measured against the curl 8.22.0 reference build's help pages (BL-2136). It lists all of curl's options, not only those <see cref="CommandLineOptionTable"/>
+/// <c>curl-8_24_0</c> (BL-2136, BL-6746). It lists all of curl's options, not only those <see cref="CommandLineOptionTable"/>
 /// parses, because curl's help lists them all (ADR-0069). One row is Curl's own and not curl's:
 /// <c>--ai-help</c>, so an AI agent running <c>curl --help all</c> finds the Markdown help (BL-2985, ADR-0224).
 /// </summary>
@@ -58,7 +58,7 @@ internal static class CurlHelpTable
         new("    --doh-insecure", "Allow insecure DoH server connections", CurlHelpCategories.Dns | CurlHelpCategories.Tls),
         new("    --doh-url <URL>", "Resolve hostnames over DoH", CurlHelpCategories.Dns),
         new("    --dump-ca-embed", "Write the embedded CA bundle to standard output", CurlHelpCategories.Http | CurlHelpCategories.Proxy | CurlHelpCategories.Tls),
-        new("-D, --dump-header <filename>", "Write the received headers to <filename>", CurlHelpCategories.Http | CurlHelpCategories.Ftp),
+        new("-D, --dump-header <filename>", "Write the received headers to <filename>", CurlHelpCategories.Http | CurlHelpCategories.Ftp | CurlHelpCategories.File | CurlHelpCategories.Imap | CurlHelpCategories.Pop3 | CurlHelpCategories.Smtp),
         new("    --ech <config>", "Configure ECH", CurlHelpCategories.Tls),
         new("    --egd-file <file>", "EGD socket path for random data", CurlHelpCategories.Deprecated),
         new("    --engine <name>", "Crypto engine to use", CurlHelpCategories.Tls),
@@ -228,7 +228,7 @@ internal static class CurlHelpTable
         new("    --sasl-ir", "Initial response in SASL authentication", CurlHelpCategories.Auth | CurlHelpCategories.Imap | CurlHelpCategories.Ldap | CurlHelpCategories.Pop3 | CurlHelpCategories.Smtp),
         new("    --service-name <name>", "SPNEGO service name", CurlHelpCategories.Auth),
         new("-S, --show-error", "Show error even when -s is used", CurlHelpCategories.Curl | CurlHelpCategories.Global),
-        new("-i, --show-headers", "Show response headers in output", CurlHelpCategories.Important | CurlHelpCategories.Verbose | CurlHelpCategories.Output | CurlHelpCategories.Http | CurlHelpCategories.Ftp),
+        new("-i, --show-headers", "Show response headers in output", CurlHelpCategories.Important | CurlHelpCategories.Verbose | CurlHelpCategories.Output | CurlHelpCategories.Http | CurlHelpCategories.Ftp | CurlHelpCategories.File),
         new("    --sigalgs <list>", "TLS signature algorithms to use", CurlHelpCategories.Tls),
         new("-s, --silent", "Silent mode", CurlHelpCategories.Important | CurlHelpCategories.Verbose),
         new("    --skip-existing", "Skip download if local file already exists", CurlHelpCategories.Curl | CurlHelpCategories.Output),
@@ -259,7 +259,7 @@ internal static class CurlHelpTable
         new("-t, --telnet-option <opt=val>", "Set telnet option", CurlHelpCategories.Telnet),
         new("    --tftp-blksize <value>", "Set TFTP BLKSIZE option", CurlHelpCategories.Tftp),
         new("    --tftp-no-options", "Do not send any TFTP options", CurlHelpCategories.Tftp),
-        new("-z, --time-cond <time>", "Transfer based on a time condition", CurlHelpCategories.Http | CurlHelpCategories.Ftp),
+        new("-z, --time-cond <time>", "Transfer based on a time condition", CurlHelpCategories.Http | CurlHelpCategories.Ftp | CurlHelpCategories.File),
         new("    --tls-earlydata", "Allow use of TLSv1.3 early data (0RTT)", CurlHelpCategories.Tls),
         new("    --tls-max <VERSION>", "Maximum allowed TLS version", CurlHelpCategories.Tls),
         new("    --tls13-ciphers <list>", "TLS 1.3 cipher suites to use", CurlHelpCategories.Tls),

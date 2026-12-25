@@ -117,6 +117,11 @@ internal sealed partial class CurlCommandRunner
             await WriteFailureLinesAsync(result).ConfigureAwait(false);
         }
 
+        if (state.AbandonedRetryWarning is { } abandonedRetryWarning)
+        {
+            await WriteWarningUnlessSilentAsync(options, abandonedRetryWarning).ConfigureAwait(false);
+        }
+
         if (state.ProgressBar is { HasBeenCalled: true })
         {
             await WriteErrorLineAsync(string.Empty).ConfigureAwait(false);

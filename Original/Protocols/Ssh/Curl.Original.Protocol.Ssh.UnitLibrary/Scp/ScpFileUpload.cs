@@ -29,11 +29,10 @@ internal sealed class ScpFileUpload(SshTransport transport, ITransferEvents even
     internal SshStateTrace Trace { get; init; } = SshStateTrace.Off;
 
     /// <summary>
-    /// Gets whether <c>--crlf</c> asked to send every line feed not already after a carriage
-    /// return as a carriage-return line-feed pair. As curl 8.18.0 does (measured 2026-12-07,
-    /// libssh2 1.11.1, and <c>lib/sendf.c</c> <c>cr_lc</c> reader in 8.23.0), the bytes sent
-    /// are converted but the <c>C</c> line still announces the unconverted size, which is
-    /// also the size progress reports.
+    /// Gets whether <c>--crlf</c> was given. As curl 8.24.0 does (<c>lib/vssh/libssh2.c</c>
+    /// <c>SSH_SCP_TRANS_INIT</c>), a non-empty upload with it fails before any channel is
+    /// opened, exit 25 and <c>SCP cannot do CRLF conversions on upload</c>; an empty one
+    /// uploads. Curl 8.18.0 converted the bytes instead (BL-6539); 8.24.0 does not (BL-6845).
     /// </summary>
     internal bool ConvertLineEndings { get; init; }
 
@@ -87,6 +86,11 @@ internal sealed class ScpFileUpload(SshTransport transport, ITransferEvents even
         Trace.Enter("SSH_SCP_TRANS_INIT");
         Trace.Enter("SSH_SCP_UPLOAD_INIT");
         long size = upload.CanSeek ? Math.Max(0, upload.Length - upload.Position) : throw SshTransferException.ScpUploadSizeUnknown();
+        if (size != 0 && ConvertLineEndings)
+        {
+            throw SshTransferException.ScpUploadCannotConvertLineEndings();
+        }
+
         byte[] path = ScpRemotePath.Resolve(urlPath);
         SshSessionChannel channel = new(transport);
         await RunStepAsync(() => OpenAsync(channel, cancellationToken), "SCP failure").ConfigureAwait(false);
@@ -98,7 +102,7 @@ internal sealed class ScpFileUpload(SshTransport transport, ITransferEvents even
 
         Trace.Rest();
         Trace.Write("DO phase is complete");
-        TransferResult result = await new Copy(channel, ConvertLineEndings ? new CrlfUploadStream(upload) : upload, progress, size, events).RunAsync(cancellationToken).ConfigureAwait(false);
+        TransferResult result = await new Copy(channel, upload, progress, size, events).RunAsync(cancellationToken).ConfigureAwait(false);
         if (result.IsSuccess)
         {
             events.ReportInfo(SshInfoLines.UploadSent(result.BytesTransferred));
@@ -112,7 +116,7 @@ internal sealed class ScpFileUpload(SshTransport transport, ITransferEvents even
         await IgnoringConnectionFailureAsync(() => channel.CloseAsync(cancellationToken)).ConfigureAwait(false);
         Trace.Write("SCP DONE phase complete");
         Trace.Rest();
-        return result with { Report = new TransferReport { UploadSize = result.BytesTransferred } };
+        return result with { Report = new TransferReport { UploadSize = result.BytesTransferred, RequestSize = result.BytesTransferred } };
     }
 
     /// <summary>

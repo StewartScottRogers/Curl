@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Curl.Extended.Protocol.Kafka.Wire;
 using Curl.Extended.Protocol.Kafka.Wire.KafkaSasl;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Kafka.Client;
@@ -27,7 +28,7 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
     private const string SecureScheme = "kafkas";
 
     /// <summary>What a transfer carries from one connection to the next: the SASL mechanism to try and the leader retries used.</summary>
-    private sealed record KafkaTransferState(StrongBox<string> Mechanism, StrongBox<int> LeaderRetries);
+    private sealed record KafkaTransferState(StrongBox<string> Mechanism, StrongBox<int> LeaderRetries, Stream Output);
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = ["kafka", SecureScheme];
@@ -36,6 +37,11 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         KafkaAddress address;
         try
         {
@@ -46,7 +52,7 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
             return TransferResult.Failure(malformed.ExitCode, malformed.Message);
         }
 
-        return await TransferAsync(context, address).ConfigureAwait(false);
+        return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, address, output)).ConfigureAwait(false);
     }
 
     /// <summary>Gives where to connect: the URL's host, its port or the scheme's default, and TLS for <c>kafkas</c>.</summary>
@@ -109,13 +115,13 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
             DiagnosticLog = context.DiagnosticLog,
         };
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, KafkaAddress address)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, KafkaAddress address, Stream output)
     {
         ReadOnlyMemory<byte>? body = await RequestBodyAsync(context).ConfigureAwait(false);
         long timestamp = context.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
         ConnectTarget target = TargetOf(context);
         ConnectTarget? next = null;
-        KafkaTransferState state = new(new(KafkaSaslMechanisms.Plain), new(0));
+        KafkaTransferState state = new(new(KafkaSaslMechanisms.Plain), new(0), output);
         TransferResult result = await TransferOverAsync(context, target, state, async flow =>
         {
             next = RedirectOf(context, target, await flow.FindLeaderAsync(address).ConfigureAwait(false))
@@ -133,9 +139,17 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
 
     private async ValueTask<TransferResult> TransferOverAsync(ITransferContext context, ConnectTarget target, KafkaTransferState state, Func<KafkaClientFlow, ValueTask> exchange)
     {
-        string tried = state.Mechanism.Value!;
-        TransferResult result = await TransferOnceAsync(context, target, state, exchange).ConfigureAwait(false);
-        return state.Mechanism.Value == tried ? result : await TransferOnceAsync(context, target, state, exchange).ConfigureAwait(false);
+        // A broker that offers another mechanism ends the connection with a new one in the state: connect again with it. It changes
+        // at most twice (PLAIN, then SCRAM-SHA-512, then SCRAM-SHA-256), so the loop ends.
+        string tried;
+        TransferResult result;
+        do
+        {
+            tried = state.Mechanism.Value!;
+            result = await TransferOnceAsync(context, target, state, exchange).ConfigureAwait(false);
+        }
+        while (state.Mechanism.Value != tried);
+        return result;
     }
 
     private async ValueTask<TransferResult> TransferOnceAsync(ITransferContext context, ConnectTarget target, KafkaTransferState state, Func<KafkaClientFlow, ValueTask> exchange)
@@ -149,7 +163,7 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new KafkaClientFlow(connection, context.Output, context.Progress, context.TimeProvider, context.CancellationToken, state.LeaderRetries, nonceSource);
+            var flow = new KafkaClientFlow(connection, state.Output, context.Progress, context.TimeProvider, context.CancellationToken, state.LeaderRetries, nonceSource);
             try
             {
                 if (context.Credentials is { } credentials)

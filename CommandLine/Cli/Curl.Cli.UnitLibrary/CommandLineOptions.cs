@@ -296,6 +296,16 @@ public sealed class CommandLineOptions
     public bool ActsAsCAresBuild { get => globals.ActsAsCAresBuild; internal set => globals.ActsAsCAresBuild = value; }
 
     /// <summary>
+    /// <see langword="true"/> when the command line is read as a curl built with NTLM reads it: <c>--ntlm</c>,
+    /// <c>--proxy-ntlm</c> and <c>--no-proxy-ntlm</c> are accepted and answer over Curl's hand-built NTLM.
+    /// <see langword="false"/> as curl 8.24.0, which dropped NTLM, reads it: it refuses all three with
+    /// <see cref="CommandLineRefusal.InstalledLibcurlDoesNotSupport"/> (<see cref="CommandLineOption.RefusedWithoutNtlm"/>,
+    /// ADR-1641), and still accepts <c>--no-ntlm</c>. The executable never sets it yet; it is the seam the NTLM
+    /// extension turns on (BL-6744), and tests ask <see cref="CommandLineParser"/> for it to reach the NTLM code.
+    /// </summary>
+    public bool ActsAsNtlmBuild { get => globals.ActsAsNtlmBuild; internal set => globals.ActsAsNtlmBuild = value; }
+
+    /// <summary>
     /// Reads an environment variable for <c>--variable %name</c>; <see langword="null"/> when it is not set.
     /// This process's environment unless <see cref="CommandLineParser"/> is given the run's own reader (BL-1943).
     /// </summary>
@@ -1323,6 +1333,15 @@ public sealed class CommandLineOptions
 
     /// <summary>The <c>--capath</c> directory, verbatim and unchecked; <see langword="null"/> when not given. The last value wins.</summary>
     public string? CaCertificateDirectory { get; internal set; }
+
+    /// <summary>
+    /// The CA file the environment names for HTTP/3 connections alone, verbatim; <see langword="null"/> for none. Only the Windows
+    /// build has one: it reads <c>CURL_CA_BUNDLE</c>, or else <c>SSL_CERT_FILE</c>, over QUIC and not over TCP (ADR-1896).
+    /// </summary>
+    public string? Http3CaCertificateFile { get; internal set; }
+
+    /// <summary>The CA directory the environment names for HTTP/3 connections alone (<c>SSL_CERT_DIR</c>), as <see cref="Http3CaCertificateFile"/> is the file.</summary>
+    public string? Http3CaCertificateDirectory { get; internal set; }
 
     /// <summary>
     /// The <c>--crlfile</c> certificate revocation list file, verbatim, checked as <c>--cacert</c> is;
@@ -2590,7 +2609,7 @@ public sealed class CommandLineOptions
     /// <see langword="true"/> once <c>--anyauth</c> was given: curl 8.21.0's tool then starts from libcurl's
     /// <c>CURLAUTH_ANY</c>, which a later <c>--no-</c> scheme option takes bits out of.
     /// </summary>
-    internal bool EveryAuthSchemeRequested => everyAuthSchemeWanted;
+    public bool EveryAuthSchemeRequested => everyAuthSchemeWanted;
 
     /// <summary>
     /// <see langword="true"/> when any of <c>--proxy-basic</c>, <c>--proxy-digest</c>, <c>--proxy-ntlm</c>,

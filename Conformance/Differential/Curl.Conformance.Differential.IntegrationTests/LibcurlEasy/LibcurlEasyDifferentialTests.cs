@@ -12,7 +12,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.LibcurlEasy;
 /// <see cref="LibcurlHeaderCases"/>, its <c>h_in.json</c>; and every named case of its
 /// <c>easytest.py</c>, <c>LibcurlEasyCases/EasyCases.json</c>) through Curl's Libcurl and the
 /// reference libcurl 8.22.0 against the loopback server, and writes the <c>easy_report.txt</c>
-/// report (ADR-0792). Inconclusive unless <c>CURL_DIFFERENTIAL_REFERENCE_LIBRARY</c> names the
+/// report (ADR-0792). Fails (real curl missing) unless <c>CURL_DIFFERENTIAL_REFERENCE_LIBRARY</c> names the
 /// reference shared library; the report goes to <c>CURL_DIFFERENTIAL_REPORT</c> when it names a
 /// file, else to a temporary directory.
 /// </summary>
@@ -38,7 +38,7 @@ public sealed class LibcurlEasyDifferentialTests
     {
         if (Environment.GetEnvironmentVariable(ReferenceLibraryVariable) is not { Length: > 0 } referencePath)
         {
-            Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.23.0 shared library.");
+            Assert.Fail($"Real curl is missing: {ReferenceLibraryVariable} does not name the reference libcurl 8.24.0 shared library, so Curl cannot be compared with it. Run Set-DifferentialEnvironment.ps1 to set it.");
             return;
         }
 
@@ -73,6 +73,7 @@ public sealed class LibcurlEasyDifferentialTests
         await File.WriteAllTextAsync(reportPath, LibcurlEasyReportWriter.Write(outcomes), TestContext.CancellationToken);
         TestContext.WriteLine($"{LibcurlEasyReportWriter.Summary(outcomes)}; report: {reportPath}");
         Assert.IsNotEmpty(outcomes);
+        Assert.IsEmpty(outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Name), $"Curl differs from real curl in: see report {reportPath}");
     }
 
     private static DifferentialLoopbackServer StartOnFreePorts()

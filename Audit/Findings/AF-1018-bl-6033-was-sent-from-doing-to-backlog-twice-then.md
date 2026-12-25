@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:BL-6033:redone-work
 reproduction: none
-task: BL-6368
-tasks: BL-6368
+task: BL-6923
+tasks: BL-6368, BL-6923
 found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
@@ -41,6 +41,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 - Actual: BL-6033 claims 2; two 'Doing -> Backlog' log lines (2026-11-26 and 2026-11-28).
 
 ## Re-audits
+
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | Same window evidence as AF-1017: BL-6918 requeued 3 times (tool: requeues 3, tasksClaimedMoreThanOnce 1) and never split or deferred.
 
 ## Log
 

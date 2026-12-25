@@ -18,4 +18,13 @@ internal sealed class RtspTransferException(CurlExitCode exitCode, string messag
 
     /// <summary>Gets or sets how many head bytes were received when the transfer failed, for <c>%{size_header}</c> (STD-438); 0 when none were counted.</summary>
     internal int HeaderLength { get; set; }
+
+    /// <summary>Gets or sets how many bytes the request that was answered took, for <c>%{size_request}</c> (BL-7018).</summary>
+    internal int RequestSize { get; set; }
+
+    /// <summary>
+    /// Gets or sets the status line the parser refused, when the refusal is one the handler writes after its message as a
+    /// reply header line - a line after an interim reply, as curl 8.24.0 does (STD-510); <see langword="null" /> for none.
+    /// </summary>
+    internal byte[]? RefusedLine { get; set; }
 }

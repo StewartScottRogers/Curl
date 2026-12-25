@@ -23,15 +23,23 @@ public sealed class QueuedConnector(params ConnectResult[] results) : IConnector
     /// </summary>
     public Action<ITransferEvents>? DataConnectReports { get; init; }
 
+    private readonly Lock gate = new();
+
     /// <inheritdoc />
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
-        Targets.Add(target with { Events = NoTransferEvents.Instance });
-        if (Targets.Count == 2)
+        int position;
+        lock (gate)
+        {
+            Targets.Add(target with { Events = NoTransferEvents.Instance });
+            position = Targets.Count;
+        }
+
+        if (position == 2)
         {
             DataConnectReports?.Invoke(target.Events);
         }
 
-        return ValueTask.FromResult(results[Targets.Count - 1]);
+        return ValueTask.FromResult(results[position - 1]);
     }
 }

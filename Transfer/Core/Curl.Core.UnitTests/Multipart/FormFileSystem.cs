@@ -18,6 +18,8 @@ internal sealed class FormFileSystem : IFileSystem
 
     private readonly HashSet<string> unreadable = new(StringComparer.Ordinal);
 
+    private readonly Dictionary<string, int> pipeInstances = new(StringComparer.Ordinal);
+
     /// <summary>Gets every stream this file system has opened, in order.</summary>
     internal List<TrackedStream> Opened { get; } = [];
 
@@ -45,6 +47,13 @@ internal sealed class FormFileSystem : IFileSystem
         return WithFile(path, asciiContent);
     }
 
+    /// <summary>A named pipe whose server has <paramref name="instances" />: each open uses one up, and one more fails.</summary>
+    internal FormFileSystem WithPipe(string path, string asciiContent, int instances)
+    {
+        pipeInstances[path] = instances;
+        return WithUnseekableFile(path, asciiContent);
+    }
+
     internal FormFileSystem WithUnreadableFile(string path)
     {
         unreadable.Add(path);
@@ -57,6 +66,16 @@ internal sealed class FormFileSystem : IFileSystem
         if (failures.TryGetValue(path, out FileAccessStatus status))
         {
             return ValueTask.FromResult(FileOpenResult.Failed(status));
+        }
+
+        if (pipeInstances.TryGetValue(path, out int free))
+        {
+            if (free == 0)
+            {
+                return ValueTask.FromResult(FileOpenResult.Failed(FileAccessStatus.NotFound));
+            }
+
+            pipeInstances[path] = free - 1;
         }
 
         byte[] content = files[path];

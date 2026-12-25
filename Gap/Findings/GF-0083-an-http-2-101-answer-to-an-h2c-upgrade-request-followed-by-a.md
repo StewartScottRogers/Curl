@@ -9,12 +9,12 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-15_0751
-closed: 2026-10-19_0804
-regression: false
+closed: 2026-12-16_1923
+regression: true
 items: [behaviour:test1704]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
-task: BL-2715
-tasks: [BL-2326, BL-2715]
+task: BL-6830
+tasks: [BL-2326, BL-2715, BL-6830]
 ---
 # GF-0083 - An 'HTTP/2 101' answer to an h2c upgrade request followed by an HTTP/1.1 200 exits 0 instead of 8
 
@@ -52,6 +52,10 @@ In Curl.Protocol.Http.UnitLibrary, fail with exit 8 (CURLE_WEIRD_SERVER_REPLY) w
 - 2026-12-04_0119: 0 of 1 items are gaps.
 - 2026-12-06_1618: 0 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-16_1923: 1 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps.
+- 2026-12-18_1134: 0 of 1 items are gaps.
+- 2026-12-18_2049: 0 of 1 items are gaps.
 
 ## Log
 
@@ -59,3 +63,6 @@ In Curl.Protocol.Http.UnitLibrary, fail with exit 8 (CURLE_WEIRD_SERVER_REPLY) w
 - 2026-10-15_0900: Filed BL-2326.
 - 2026-10-17_2318: Filed BL-2715.
 - 2026-10-19_0804: Closed: run 2026-10-19_0804 measured every item as match or excluded on linux.
+- 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test1704 as gap again on linux.
+- 2026-12-16_2109: Filed BL-6830.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on linux.

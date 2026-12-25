@@ -10,6 +10,21 @@ public interface IConnectionHook
     /// <summary>Gets the option that activated the hook, named when two hooks claim one transfer's connection.</summary>
     ExtensionOption Option { get; }
 
+    /// <summary>
+    /// Gets a value indicating whether every connection the hook opens reaches the one endpoint its option names, such as a
+    /// named pipe, whatever host is asked for. The requests extensions make of their own, to a token endpoint or a
+    /// collector, then keep curl's connector, as that endpoint is not the host they name; through a hook that reaches any
+    /// host, a tunnel, they go like the transfer (ADR-1815).
+    /// </summary>
+    bool ReachesOneEndpointOnly => false;
+
+    /// <summary>
+    /// Gets a value indicating whether the hook carries the transfer past curl's own network path to any host, as a tunnel
+    /// does. Every lookup a certificate check makes then goes through it too, or is refused (ADR-1828). It is so unless the
+    /// hook says otherwise: one that keeps curl's stream connector has no other path to protect.
+    /// </summary>
+    bool OpensTunnel => !ReachesOneEndpointOnly;
+
     /// <summary>Gives the connector a transfer's stream connections open through.</summary>
     /// <param name="curlConnector">The connector curl would use, for a hook that reaches its transport through it.</param>
     /// <returns>The extension's connector.</returns>

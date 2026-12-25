@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
+using System.Net.Sockets;
 using Curl.Extended.Protocol.DnsQuery.Client;
+using Curl.Extended.Protocol.DnsQuery.Transport.Udp;
 using Curl.Extended.Protocol.DnsQuery.Wire;
 using Curl.Protocol.Abstractions;
 using Curl.Quic;
@@ -14,7 +16,8 @@ namespace Curl.Extended.Protocol.DnsQuery.Transport.Quic;
 /// stream with FIN (sections 4.2 and 4.2.1). The answer is handed back with the query's own message ID, so the caller
 /// matches it as for any transport. An answer whose Message ID is not 0 or that is not exactly one length-prefixed
 /// message closes the connection with DOQ_PROTOCOL_ERROR and is exit 8; otherwise the connection closes with
-/// DOQ_NO_ERROR (sections 4.3 and 4.5). A query to UDP port 53 is refused unsent with exit 7 (section 4.1.1, ADR-1233).
+/// DOQ_NO_ERROR (sections 4.3 and 4.5). A server address whose UDP port is closed is passed over for the name's next
+/// one, and with none left the transfer ends with exit 7 (EXT-279). A query to UDP port 53 is refused unsent with exit 7 (section 4.1.1, ADR-1233).
 /// </summary>
 /// <param name="connector">Opens the UDP datagram channel to the server.</param>
 /// <param name="tlsProvider">Judges the certificate chain the server presents.</param>
@@ -63,27 +66,88 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
             throw new DnsQueryException(CurlExitCode.CouldntConnect, ForbiddenPortMessage);
         }
 
+        (QuicClientConnectionState state, IDatagramChannel channel, DnsQuicCertificateVerifier verifier) = await HandshakeAtAnAddressAsync(host, port, context).ConfigureAwait(false);
+        QuicConnection connection = new(state, channel, context.TimeProvider);
+        await using (connection.ConfigureAwait(false))
+        {
+            if (await verifier.RefusalOfChecksAsync(port, context.CancellationToken).ConfigureAwait(false) is { } refusal)
+            {
+                throw new DnsQueryException(CurlExitCode.PeerFailedVerification, refusal);
+            }
+
+            byte[] answer = await AskAsync(connection, query, context.CancellationToken).ConfigureAwait(false);
+            query.AsSpan(0, MessageIdLength).CopyTo(answer);
+            return answer;
+        }
+    }
+
+    /// <summary>
+    /// Opens the channel and runs the QUIC handshake at the host's first address and, when its port answers with an
+    /// ICMP port unreachable, at the next resolved address, as <c>--dns-transport udp</c> does (EXT-279). With no
+    /// address left the first refusal ends the transfer, exit 7.
+    /// </summary>
+    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel, DnsQuicCertificateVerifier Verifier)> HandshakeAtAnAddressAsync(string host, int port, ITransferContext context)
+    {
         DatagramOpenResult open = await connector.OpenAsync(host, port, context.CancellationToken).ConfigureAwait(false);
+        var walk = new DatagramAddressWalk(open.Resolution);
+        SocketException? firstRefusal = null;
+        while (true)
+        {
+            try
+            {
+                return await HandshakeOverOpenedAsync(host, open, walk, context).ConfigureAwait(false);
+            }
+            catch (SocketException refused) when (DatagramAddressWalk.IsPortUnreachable(refused))
+            {
+                firstRefusal ??= refused;
+                open = await OpenNextAddressAsync(port, walk, context.CancellationToken).ConfigureAwait(false) is { Channel: not null } reopened
+                    ? reopened
+                    : throw firstRefusal;
+            }
+        }
+    }
+
+    // Opens the next resolved address that has not refused, by its address literal (the connector's resolution already
+    // applied -4, -6 and --resolve), or gives null when none is left.
+    private async ValueTask<DatagramOpenResult?> OpenNextAddressAsync(int port, DatagramAddressWalk walk, CancellationToken cancellationToken) =>
+        walk.Next() is { } next ? await connector.OpenAsync(next.ToString(), port, cancellationToken).ConfigureAwait(false) : null;
+
+    // Runs the handshake over the channel open gives, connected so that Linux and macOS report a closed port as
+    // Windows does rather than let the handshake time out; a refused channel is disposed, recorded in the walk, and
+    // the refusal rethrown.
+    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel, DnsQuicCertificateVerifier Verifier)> HandshakeOverOpenedAsync(string host, DatagramOpenResult open, DatagramAddressWalk walk, ITransferContext context)
+    {
         if (open.Channel is not { } channel)
         {
             throw new DnsQueryException(open.ExitCode, open.ErrorMessage!);
         }
 
-        QuicClientConnectionState state = new(CreateQuicSettings(host), SystemTlsRandomSource.Instance, new DnsQuicCertificateVerifier(tlsProvider, host), context.TimeProvider);
-        if (await new QuicClientConnector(context.TimeProvider).RunHandshakeAsync(state, channel, null, context.CancellationToken).ConfigureAwait(false) is { } failure)
+        DnsUdpTransport.ConnectToServer(channel);
+        DnsQuicCertificateVerifier verifier = new(tlsProvider, host);
+        QuicClientConnectionState state = new(CreateQuicSettings(host), SystemTlsRandomSource.Instance, verifier, context.TimeProvider);
+        Exception refusal;
+        try
         {
-            state.Dispose();
-            await channel.DisposeAsync().ConfigureAwait(false);
-            throw new DnsQueryException(failure.ExitCode, failure.Message);
+            if (await new QuicClientConnector(context.TimeProvider).RunHandshakeAsync(state, channel, null, context.CancellationToken).ConfigureAwait(false) is { } failure)
+            {
+                throw new DnsQueryException(failure.ExitCode, failure.Message);
+            }
+
+            return (state, channel, verifier);
+        }
+        catch (SocketException refused)
+        {
+            walk.Refused(channel.ServerEndPoint);
+            refusal = refused;
+        }
+        catch (DnsQueryException failed)
+        {
+            refusal = failed;
         }
 
-        QuicConnection connection = new(state, channel, context.TimeProvider);
-        await using (connection.ConfigureAwait(false))
-        {
-            byte[] answer = await AskAsync(connection, query, context.CancellationToken).ConfigureAwait(false);
-            query.AsSpan(0, MessageIdLength).CopyTo(answer);
-            return answer;
-        }
+        state.Dispose();
+        await channel.DisposeAsync().ConfigureAwait(false);
+        throw refusal;
     }
 
     private static async ValueTask<byte[]> AskAsync(QuicConnection connection, byte[] query, CancellationToken cancellationToken)

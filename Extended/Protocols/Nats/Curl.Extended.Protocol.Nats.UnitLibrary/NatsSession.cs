@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Nats;
@@ -6,12 +8,14 @@ namespace Curl.Extended.Protocol.Nats;
 /// <summary>
 /// Runs one NATS transfer over an open connection (NATS client protocol): reads INFO, sends CONNECT,
 /// the request's SUB, UNSUB and PUB lines and a PING, answers the server's PINGs, and writes the
-/// messages the request asks for to the output (ADR-1065).
+/// messages the request asks for to the output (ADR-1065). A status 100 message is neither written nor counted, its reply subject is answered, and so no
+/// subscription sets an <c>UNSUB</c> limit (ADR-1764, ADR-1777).
 /// </summary>
 /// <param name="connection">The connection.</param>
 /// <param name="context">The transfer, for its credentials, output and cancellation.</param>
 /// <param name="newInbox">Gives a fresh reply subject for a request.</param>
-internal sealed class NatsSession(IConnection connection, ITransferContext context, Func<string> newInbox)
+/// <param name="output">Where the messages are written.</param>
+internal sealed class NatsSession(IConnection connection, ITransferContext context, Func<string> newInbox, Stream output)
 {
     /// <summary>The <c>sid</c> of the one subscription a transfer makes.</summary>
     public const string SubscriptionId = "1";
@@ -29,6 +33,9 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     /// <summary>Gets the payload bytes the session wrote to the connection: <c>0</c> until the PUB line is sent, so a payload refused for the server's <c>max_payload</c> sent none (BL-6669).</summary>
     public long PayloadBytesSent { get; private set; }
 
+    /// <summary>Gets the clock stamp at which the in-stream TLS handshake finished, or <see langword="null"/> when the session started none or it failed (EXT-227).</summary>
+    public long? TlsUpgradeCompletedAt { get; private set; }
+
     private int received;
 
     /// <summary>Gets the connection the transfer runs over now: the TLS one once the session upgraded it, so the caller disposes the right one.</summary>
@@ -43,13 +50,14 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     public async ValueTask<long> RunAsync(NatsRequest request, bool isSecure, NatsTlsUpgrade? upgrade = null)
     {
         NatsServerInfo info = NatsServerInfo.Parse(await ReadInfoLineAsync(upgrade).ConfigureAwait(false));
-        if (!isSecure && info.TlsRequired)
+        bool isEncrypted = isSecure || TlsUpgradeCompletedAt is not null;
+        if (!isEncrypted && info.TlsRequired)
         {
             throw new NatsException(CurlExitCode.SslConnectError, NatsMessages.TlsRequired);
         }
 
         maxPayload = info.MaxPayload;
-        await SendAsync([.. NatsConnect.LineFor(isSecure, context.Credentials, request.Kind == NatsRequestKind.Request), .. OpeningLinesOf(request), .. NatsConnect.Line(NatsOperations.Ping)]).ConfigureAwait(false);
+        await SendAsync([.. NatsConnect.LineFor(isEncrypted, context.Credentials, request.Kind == NatsRequestKind.Request), .. OpeningLinesOf(request), .. NatsConnect.Line(NatsOperations.Ping)]).ConfigureAwait(false);
         PayloadBytesSent = request.Payload?.Length ?? 0;
         while (await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) is { } line)
         {
@@ -71,6 +79,11 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
             return await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) ?? string.Empty;
         }
 
+        if (upgrade.OnlyWhenOffered)
+        {
+            return await UpgradeWhenOfferedAsync(upgrade).ConfigureAwait(false);
+        }
+
         string? plainInfo = await ReadPlainInfoLineAsync(upgrade).ConfigureAwait(false);
         if (plainInfo is not null)
         {
@@ -79,6 +92,21 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
 
         await UpgradeAsync(upgrade).ConfigureAwait(false);
         return plainInfo ?? await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) ?? string.Empty;
+    }
+
+    /// <summary>Reads the plain <c>INFO</c> line and starts TLS when it offers it; otherwise the transfer ends before <c>CONNECT</c> (ADR-1704).</summary>
+    private async ValueTask<string> UpgradeWhenOfferedAsync(NatsTlsUpgrade upgrade)
+    {
+        string line = await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) ?? string.Empty;
+        NatsServerInfo info = NatsServerInfo.Parse(line);
+        if (!info.TlsRequired && !info.TlsAvailable)
+        {
+            TransferResult refusal = SslRequiredRefusal.Result(context.Url.Scheme, NatsProtocolHandler.SecureScheme);
+            throw new NatsException(refusal.ExitCode, refusal.ErrorMessage!);
+        }
+
+        await UpgradeAsync(upgrade).ConfigureAwait(false);
+        return line;
     }
 
     /// <summary>Reads the plain <c>INFO</c> line, or gives <see langword="null"/> when the server stays silent: it waits for the client's hello.</summary>
@@ -107,6 +135,7 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         }
 
         Connection = secureConnection;
+        TlsUpgradeCompletedAt = context.TimeProvider.GetTimestamp();
         reader = new NatsWireReader(secureConnection);
     }
 
@@ -118,13 +147,11 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
             : new NatsException(CurlExitCode.WeirdServerReply, $"NATS server error: {text}");
     }
 
-    private static byte[] SubscribeLines(string subject, int? maxMessages) => maxMessages is { } count
-        ? [.. NatsConnect.Line($"SUB {subject} {SubscriptionId}"), .. NatsConnect.Line(string.Create(CultureInfo.InvariantCulture, $"UNSUB {SubscriptionId} {count}"))]
-        : NatsConnect.Line($"SUB {subject} {SubscriptionId}");
+    private static byte[] SubscribeLines(string subject) => NatsConnect.Line($"SUB {subject} {SubscriptionId}");
 
     private byte[] OpeningLinesOf(NatsRequest request) => request.Kind switch
     {
-        NatsRequestKind.Subscribe => SubscribeLines(request.Subject, request.MaxMessages),
+        NatsRequestKind.Subscribe => SubscribeLines(request.Subject),
         NatsRequestKind.Publish => PublishLines(request.Subject, null, request.Payload!.Value),
         _ => RequestLines(request),
     };
@@ -132,7 +159,7 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     private byte[] RequestLines(NatsRequest request)
     {
         string inbox = newInbox();
-        return [.. SubscribeLines(inbox, 1), .. PublishLines(request.Subject, inbox, request.Payload ?? ReadOnlyMemory<byte>.Empty)];
+        return [.. SubscribeLines(inbox), .. PublishLines(request.Subject, inbox, request.Payload ?? ReadOnlyMemory<byte>.Empty)];
     }
 
     private byte[] PublishLines(string subject, string? replyTo, ReadOnlyMemory<byte> payload) =>
@@ -160,28 +187,93 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         }
     }
 
-    private async ValueTask<bool> DeliverAsync(NatsMessageLine message, NatsRequest request)
+    /// <summary>Gives the status of a header block whose <c>NATS/1.0</c> line states one of 400 or above, else <see langword="null"/>.</summary>
+    private static string? ErrorStatusOf(ReadOnlySpan<byte> headers)
     {
-        byte[] body = await reader.ReadPayloadAsync(message.HeaderLength + message.PayloadLength, context.CancellationToken).ConfigureAwait(false);
-        if (body.AsSpan(0, message.HeaderLength).StartsWith(NoRespondersStatus))
+        string line = Encoding.ASCII.GetString(headers).Split('\r')[0];
+        return line.StartsWith("NATS/1.0 4", StringComparison.Ordinal) || line.StartsWith("NATS/1.0 5", StringComparison.Ordinal)
+            ? line["NATS/1.0 ".Length..]
+            : null;
+    }
+
+    /// <summary>
+    /// Gives whether a message is a status to wait past; a status that is a failure throws. A status 100 message is the
+    /// server's own (a JetStream idle heartbeat or flow control), never one that was published (ADR-1777).
+    /// </summary>
+    private static bool IsPassedOver(ReadOnlySpan<byte> headers, NatsRequestKind kind)
+    {
+        if (headers.StartsWith(NoRespondersStatus))
         {
             throw new NatsException(CurlExitCode.RecvError, NatsMessages.NoResponders);
         }
 
+        if (kind == NatsRequestKind.Request && ErrorStatusOf(headers) is { } status)
+        {
+            // A JetStream pull that ends without a message answers 404 or 408, which is not an empty message (ADR-1749).
+            throw new NatsException(CurlExitCode.RecvError, $"NATS server answered the request with status {status}");
+        }
+
+        return headers.StartsWith("NATS/1.0 100"u8);
+    }
+
+    private async ValueTask<bool> DeliverAsync(NatsMessageLine message, NatsRequest request)
+    {
+        byte[] body = await reader.ReadPayloadAsync(message.HeaderLength + message.PayloadLength, context.CancellationToken).ConfigureAwait(false);
+        if (IsPassedOver(body.AsSpan(0, message.HeaderLength), request.Kind))
+        {
+            await AnswerFlowControlAsync(message, body.AsMemory(0, message.HeaderLength)).ConfigureAwait(false);
+            return false;
+        }
+
         byte[] payload = body[message.HeaderLength..];
-        await context.Output.WriteAsync(payload, context.CancellationToken).ConfigureAwait(false);
-        written += payload.Length;
-        context.Progress.ReportDownloaded(written, null);
+        await WriteOutputAsync(payload, endsMessage: false).ConfigureAwait(false);
         if (request.Kind == NatsRequestKind.Request)
         {
             return true;
         }
 
-        await context.Output.WriteAsync("\n"u8.ToArray(), context.CancellationToken).ConfigureAwait(false);
-        written++;
-        context.Progress.ReportDownloaded(written, null);
+        await WriteOutputAsync("\n"u8.ToArray(), endsMessage: true).ConfigureAwait(false);
         received++;
         return received == request.MaxMessages;
+    }
+
+    // A JetStream flow control message names the subject to answer in its reply subject; a heartbeat to a stalled consumer
+    // names it in a Nats-Consumer-Stalled header. The server holds back messages until an empty one is published there.
+    private async ValueTask AnswerFlowControlAsync(NatsMessageLine status, ReadOnlyMemory<byte> headers)
+    {
+        if ((status.ReplyTo ?? StalledSubjectOf(headers.Span)) is { } subject)
+        {
+            await SendAsync(NatsConnect.Publish(subject, null, [])).ConfigureAwait(false);
+        }
+    }
+
+    private static string? StalledSubjectOf(ReadOnlySpan<byte> headers)
+    {
+        const string stalled = "Nats-Consumer-Stalled:";
+        string? line = Array.Find(Encoding.ASCII.GetString(headers).Split("\r\n"), header => header.StartsWith(stalled, StringComparison.OrdinalIgnoreCase));
+        return line?[stalled.Length..].Trim();
+    }
+
+    /// <summary>Writes bytes of a message to the output; a failed write is curl's write error, not a lost connection.
+    /// The write that ends a subscribed message declares it unrepeatable.</summary>
+    private async ValueTask WriteOutputAsync(byte[] bytes, bool endsMessage)
+    {
+        try
+        {
+            await output.WriteAsync(bytes, context.CancellationToken).ConfigureAwait(false);
+            if (endsMessage)
+            {
+                // Core NATS keeps no message for a later subscriber, so --retry must not empty it from the output (ADR-1692).
+                await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, context.CancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (IOException)
+        {
+            throw new NatsException(CurlExitCode.WriteError, string.Create(CultureInfo.InvariantCulture, $"Failure writing output to destination, passed {bytes.Length} returned 0"));
+        }
+
+        written += bytes.Length;
+        context.Progress.ReportDownloaded(written, null);
     }
 
     private async ValueTask SendAsync(byte[] bytes)

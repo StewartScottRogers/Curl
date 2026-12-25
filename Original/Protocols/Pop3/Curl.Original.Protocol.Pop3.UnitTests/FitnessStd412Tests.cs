@@ -63,13 +63,13 @@ public sealed class FitnessStd412Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_BodyCutByCleanClose_StillExitsZero()
+    public async Task ExecuteAsync_BodyCutByCleanClose_ExitsPartialFile()
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(Opening + PartialBody));
 
         Pop3Run run = await Pop3Run.ExecuteAsync(Diagnostics, Url, connection);
 
-        Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode);
+        Assert.AreEqual(CurlExitCode.PartialFile, run.Result.ExitCode);
         Assert.AreEqual("partial body", Encoding.Latin1.GetString(run.Output));
     }
 }

@@ -10,7 +10,7 @@ namespace Curl.Engine;
 /// <summary>
 /// The cookies of one run, as curl 8.21.0's tool sets them up from <c>-b</c>, <c>-c</c> and
 /// <c>-j</c>: one <see cref="CookieStore" /> shared by every URL, the <c>-b</c> files loaded into
-/// it before the first <c>http</c> or <c>https</c> transfer, and the <c>-c</c> jar written from it after each HTTP transfer.
+/// it before each <c>http</c> or <c>https</c> transfer, and the <c>-c</c> jar written from it after each HTTP transfer.
 /// </summary>
 /// <remarks>
 /// Measured on curl 8.21.0 (mingw, Schannel) against a loopback recorder on 2026-09-26 (BL-237
@@ -53,8 +53,6 @@ internal sealed class CookieEngine
     private readonly bool discardSessionCookies;
 
     private readonly IReadOnlyList<string> cookieList;
-
-    private bool cookieFilesLoaded;
 
     private readonly Encoding cookieStringEncoding;
 
@@ -189,42 +187,23 @@ internal sealed class CookieEngine
     }
 
     /// <summary>
-    /// Loads every <c>-b</c> file, in command-line order, dropping session cookies under <c>-j</c>,
-    /// the first time it is called; later calls load nothing. A file that cannot be opened loads
-    /// nothing and is not an error, as in curl. <c>-b -</c> reads standard input to its end, so a
-    /// second <c>-b -</c> finds it empty (measured on curl 8.21.0 on 2026-09-27, BL-316 Notes).
+    /// Loads every <c>-b</c> file, in command-line order, dropping session cookies under <c>-j</c>, every time it is
+    /// called: curl reads them again before each transfer, where a cookie from a file never replaces one a response
+    /// set (measured on curl 8.23.0 on 2026-12-22, BL-7006, ADR-1732). A file that cannot be opened loads nothing and
+    /// is not an error, as in curl. <c>-b -</c> reads standard input to its end, so a second read finds it empty
+    /// (measured on curl 8.21.0 on 2026-09-27, BL-316 Notes). Loading stops after the first file that holds a line too
+    /// long, as curl's <c>Curl_cookie_loadfiles</c> stops at its first error.
     /// </summary>
     /// <param name="fileSystem">Opens the files.</param>
     /// <param name="standardInput">What <c>-b -</c> reads; it is left open.</param>
     /// <param name="now">The time that decides which loaded cookies have expired.</param>
     /// <param name="events">Where the <c>-v</c> line for each refused <c>Set-Cookie:</c> line is reported.</param>
     /// <returns>
-    /// <see langword="false" /> when this call loaded the files and one of them held a line longer than
-    /// <see cref="NetscapeCookieFile.LongestLine" />, curl 8.22.0's <c>CURLE_TOO_LARGE</c>, which fails the
-    /// transfer with exit 100 before it sends anything (BL-2971); otherwise <see langword="true" />.
+    /// <see langword="false" /> when a file held a line longer than <see cref="NetscapeCookieFile.LongestLine" />,
+    /// curl 8.22.0's <c>CURLE_TOO_LARGE</c>, which fails the transfer with exit 100 before it sends anything (BL-2971);
+    /// otherwise <see langword="true" />.
     /// </returns>
     internal async Task<bool> LoadCookieFilesAsync(IFileSystem fileSystem, Stream standardInput, DateTimeOffset now, ITransferEvents events)
-    {
-        if (cookieFilesLoaded)
-        {
-            return true;
-        }
-
-        cookieFilesLoaded = true;
-        return await LoadEveryCookieFileAsync(fileSystem, standardInput, now, events).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Loads every <c>-b</c> file, in command-line order, as <see cref="LoadCookieFilesAsync" /> does, however often it is
-    /// called, stopping after the first file that holds a line too long, as curl's <c>Curl_cookie_loadfiles</c> stops at
-    /// its first error.
-    /// </summary>
-    /// <param name="fileSystem">Opens the files.</param>
-    /// <param name="standardInput">What <c>-b -</c> reads; it is left open.</param>
-    /// <param name="now">The time that decides which loaded cookies have expired.</param>
-    /// <param name="events">Where the <c>-v</c> line for each refused <c>Set-Cookie:</c> line is reported.</param>
-    /// <returns><see langword="false" /> when a file held a line longer than <see cref="NetscapeCookieFile.LongestLine" />.</returns>
-    private async Task<bool> LoadEveryCookieFileAsync(IFileSystem fileSystem, Stream standardInput, DateTimeOffset now, ITransferEvents events)
     {
         foreach (string cookieFile in cookieFiles)
         {
@@ -315,7 +294,7 @@ internal sealed class CookieEngine
     /// </summary>
     /// <param name="http">The option group's HTTP options.</param>
     /// <returns><see langword="true" /> when the cookie engine is on.</returns>
-    private static bool TurnsTheEngineOn(EasyHttpOptions http) =>
+    internal static bool TurnsTheEngineOn(EasyHttpOptions http) =>
         http.CookieFiles.Count > 0 || http.CookieJar is not null || http.CookieList.Any(item => !IsCookieListCommand(item));
 
     /// <summary>Tells whether a <c>CURLOPT_COOKIELIST</c> item is one of libcurl's commands, in any case, rather than a cookie line.</summary>
@@ -355,7 +334,7 @@ internal sealed class CookieEngine
         }
         else if (IsCommand(item, "RELOAD"))
         {
-            return LoadEveryCookieFileAsync(fileSystem, standardInput, now, events);
+            return LoadCookieFilesAsync(fileSystem, standardInput, now, events);
         }
         else
         {
@@ -384,14 +363,14 @@ internal sealed class CookieEngine
     /// <param name="cookieStrings">The group's <c>-b name=value</c> strings.</param>
     private sealed class GroupCookies(CookieStore store, IReadOnlyList<string> cookieStrings) : ICookieStore
     {
-        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            store.GetCookieHeader(url, secure, now, cookieStrings, events);
+        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            store.GetCookieHeader(url, secure, now, cookieStrings, events, usedProxy);
 
-        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            store.GetCookieHeader(url, secure, now, events);
+        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            store.GetCookieHeader(url, secure, now, events, usedProxy);
 
-        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events) =>
-            store.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events);
+        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            store.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events, usedProxy);
     }
 
     /// <summary>
@@ -401,13 +380,13 @@ internal sealed class CookieEngine
     /// <param name="cookieStrings">The group's <c>-b name=value</c> strings.</param>
     private sealed class CookieStringSender(IReadOnlyList<string> cookieStrings) : ICookieStore
     {
-        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
+        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
             cookieStrings.Count == 0 ? null : string.Join("; ", cookieStrings);
 
-        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
+        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
             null;
 
-        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events) =>
+        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
             storedFromResponse;
     }
 }

@@ -1,5 +1,6 @@
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Kafka;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Kafka.KafkaCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Kafka;
@@ -25,7 +26,7 @@ public sealed class KafkaFramingTests
         {
             KafkaReferenceBroker broker = new(Metadata(1));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "-m", "10", $"kafka://localhost/{Topic}/0"]);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], ["-sS", $"kafka://localhost/{Topic}/0"]);
 
             CollectionAssert.AreEqual(MetadataRequest, result.Exchanges[0].ClientBytes[..MetadataRequest.Length]);
             KafkaReferenceRequest first = broker.Requests[0];
@@ -41,7 +42,7 @@ public sealed class KafkaFramingTests
             byte[] response = new KafkaWireWriter().Int32(4 + body.Length).Int32(2).Raw(body).ToArray();
             ScriptedReferenceServer server = new(ScriptStep.ReceiveUntil(Topic + "\u0001"), ScriptStep.Send(response));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-m", "10", $"kafka://localhost/{Topic}/0"]);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, server)], ["-sS", $"kafka://localhost/{Topic}/0"]);
 
             Assert.AreEqual(8, result.ExitCode);
             Assert.AreEqual(string.Empty, Text(result.StandardOutput));
@@ -55,7 +56,7 @@ public sealed class KafkaFramingTests
         {
             ScriptedReferenceServer server = new(ScriptStep.ReceiveUntil(Topic + "\u0001"), ScriptStep.Send(new KafkaWireWriter().Int32(100).Int32(1).Int32(0).ToArray()));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, server)], ["-sS", "-m", "10", $"kafka://localhost/{Topic}/0"]);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, server)], ["-sS", $"kafka://localhost/{Topic}/0"]);
 
             Assert.AreEqual(56, result.ExitCode);
             Assert.AreEqual(string.Empty, Text(result.StandardOutput));

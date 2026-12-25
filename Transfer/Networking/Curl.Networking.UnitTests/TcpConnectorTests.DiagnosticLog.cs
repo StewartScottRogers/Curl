@@ -288,9 +288,9 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 80, UseTls: false) { DiagnosticLog = log });
 
-        Diagnostics.Assert("log.Lines", string.Join(" | ", new[] { (DiagnosticLogLevel.Error, DiagnosticLogComponents.Connect, "failed with OperationTimedOut (28): Connection timed out after 1001 milliseconds") }), string.Join(" | ", log.Lines));
+        Diagnostics.Assert("log.Lines", string.Join(" | ", new[] { (DiagnosticLogLevel.Error, DiagnosticLogComponents.Connect, "failed with OperationTimedOut (28): Connection timeout after 1001 ms") }), string.Join(" | ", log.Lines));
         CollectionAssert.AreEqual(
-            new[] { (DiagnosticLogLevel.Error, DiagnosticLogComponents.Connect, "failed with OperationTimedOut (28): Connection timed out after 1001 milliseconds") },
+            new[] { (DiagnosticLogLevel.Error, DiagnosticLogComponents.Connect, "failed with OperationTimedOut (28): Connection timeout after 1001 ms") },
             log.Lines);
     }
 

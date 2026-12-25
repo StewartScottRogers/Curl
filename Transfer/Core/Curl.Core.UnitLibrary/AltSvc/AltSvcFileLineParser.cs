@@ -41,7 +41,7 @@ public static class AltSvcFileLineParser
         int[] numbers = [ReadNumber(fields[2], ushort.MaxValue), ReadNumber(fields[5], ushort.MaxValue), ReadNumber(fields[8], 1), ReadNumber(fields[9], 0)];
         AltSvcAlpn? sourceAlpn = AltSvcAlpnToken.Parse(fields[0]);
         AltSvcAlpn? destinationAlpn = AltSvcAlpnToken.Parse(fields[3]);
-        if (Array.IndexOf(numbers, -1) >= 0 || sourceAlpn is null || destinationAlpn is null)
+        if (Array.IndexOf(numbers, -1) >= 0 || sourceAlpn is null || destinationAlpn is null || !AltSvcDestinationHost.IsValid(fields[4]))
         {
             return null;
         }

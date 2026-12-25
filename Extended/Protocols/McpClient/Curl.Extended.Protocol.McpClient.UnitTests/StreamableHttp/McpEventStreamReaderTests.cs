@@ -49,11 +49,14 @@ public sealed class McpEventStreamReaderTests
     }
 
     [TestMethod]
-    public async Task ReadEventDataAsync_LineLongerThanTheLimit_Throws()
+    public async Task ReadEventDataAsync_LineLongerThanAResponseHeadLineMayBe_ReadsItWhole()
     {
-        var exception = await Assert.ThrowsExactlyAsync<McpHttpException>(() => ReadAll("data: " + new string('a', McpHttpConnectionReader.MaxLineLength)));
+        // The standard sets no length on an event-stream line, and one data line holds a whole JSON-RPC message (EXT-247).
+        var message = new string('a', McpHttpConnectionReader.MaxLineLength * 3);
 
-        Assert.AreEqual(McpHttpFailure.LineTooLong, exception.Failure);
+        var events = await ReadAll("data: " + message + "\n\n");
+
+        CollectionAssert.AreEqual(new[] { message }, events);
     }
 
     private async Task<List<string>> ReadAll(string stream, int readSize = int.MaxValue)

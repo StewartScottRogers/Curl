@@ -25,7 +25,7 @@ public sealed class Unit1397CertHostCheckTests
         UnitProgramResult result = await RunAsync(new Unit1397CertHostCheck((_, _) => true), standardError);
 
         string written = standardError.ToString();
-        Assert.AreEqual(27, result.ExitCode);
+        Assert.AreEqual(32, result.ExitCode);
         StringAssert.StartsWith(written, "unit1397: HOST: .hello.com PTRN: *.hello.com did MATCH" + Environment.NewLine);
         Assert.DoesNotContain("did NOT MATCH", written);
     }
@@ -38,7 +38,7 @@ public sealed class Unit1397CertHostCheckTests
         UnitProgramResult result = await RunAsync(new Unit1397CertHostCheck((_, _) => false), standardError);
 
         string written = standardError.ToString();
-        Assert.AreEqual(19, result.ExitCode);
+        Assert.AreEqual(18, result.ExitCode);
         StringAssert.StartsWith(written, "unit1397: HOST: a.hello.com PTRN: *.hello.com did NOT MATCH" + Environment.NewLine);
     }
 

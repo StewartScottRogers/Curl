@@ -12,8 +12,9 @@ namespace Curl.Core;
 /// A transfer is retried when it failed with exit 28, 6, 5 or 12
 /// (<see cref="TransferRetryReason.Timeout" />); under <c>--retry-connrefused</c>, when it
 /// failed with exit 7 because the peer refused the connect
-/// (<see cref="TransferRetryReason.ConnectionRefused" />); when an http:// or https:// transfer
-/// succeeded, or failed with exit 22 under <c>-f</c>, with status 408, 429, 500, 502, 503,
+/// (<see cref="TransferRetryReason.ConnectionRefused" />); when an http:// or https:// transfer,
+/// or an extension's over HTTP (<see cref="TransferReport.AnsweredOverHttp" />, EXT-285),
+/// succeeded, or failed with exit 22 as under <c>-f</c>, with status 408, 429, 500, 502, 503,
 /// 504, 522 or 524 (<see cref="TransferRetryReason.HttpError" />); when any other failure of
 /// an ftp:// or ftps:// transfer carries a 4xx <see cref="TransferReport.ResponseCode" />
 /// (<see cref="TransferRetryReason.FtpError" />); and, under <c>--retry-all-errors</c>, when
@@ -192,7 +193,7 @@ public sealed class TransferRetrier(Func<ITransferContext, ValueTask<TransferRes
     private static bool IsTransientHttpError(CurlUrl url, TransferReport? report) =>
         report is not null
         && TransientHttpStatuses.Contains(report.ResponseCode)
-        && LastScheme(url, report) is "http" or "https";
+        && (report.AnsweredOverHttp || LastScheme(url, report) is "http" or "https");
 
     private static string LastScheme(CurlUrl url, TransferReport report) =>
         report.EffectiveUrl is { } effective && CurlUrl.TryParse(effective, pathAsIs: false, out CurlUrl? last)

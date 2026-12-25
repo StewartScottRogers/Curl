@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Curl.Extension.Abstractions;
 
 namespace Curl.Extension.ConnectRpc;
 
@@ -52,11 +53,11 @@ internal sealed record ConnectStreamReply(byte[] Messages, string? Error)
         }
     }
 
-    /// <summary>Gives "Connect error &lt;code&gt;: &lt;message&gt;", the code <c>unknown</c> when the error names none ("Error Codes").</summary>
+    /// <summary>Gives "Connect error &lt;code&gt;: &lt;message&gt;", the code <c>unknown</c> when the error names none ("Error Codes"), control characters escaped.</summary>
     private static string Describe(JsonElement error)
     {
         string code = TextOf(error, "code") ?? "unknown";
-        return TextOf(error, "message") is { } message ? $"Connect error {code}: {message}" : $"Connect error {code}";
+        return ServerTextEscaping.EscapeControlCharacters(TextOf(error, "message") is { } message ? $"Connect error {code}: {message}" : $"Connect error {code}");
     }
 
     /// <summary>Gives the string member <paramref name="name" /> of <paramref name="element" />, or <see langword="null" />.</summary>

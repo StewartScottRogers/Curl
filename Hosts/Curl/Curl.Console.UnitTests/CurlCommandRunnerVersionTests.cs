@@ -64,7 +64,7 @@ public sealed class CurlCommandRunnerVersionTests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Assert.AreEqual(0, exitCode);
-        string expectedStart = "curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP" + Environment.NewLine + "Release-Date: 2026-10-14";
+        string expectedStart = "curl 8.24.0 (x86_64-w64-mingw32) libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP" + Environment.NewLine + "Release-Date: 2026-12-09";
         string actual = Encoding.UTF8.GetString(standardOutput.ToArray());
         Diagnostics.Diff(
             "stdout start",
@@ -72,7 +72,7 @@ public sealed class CurlCommandRunnerVersionTests
             Normalized(actual)[..Math.Min(Normalized(actual).Length, Normalized(expectedStart).Length)]);
         StringAssert.StartsWith(
             Encoding.UTF8.GetString(standardOutput.ToArray()),
-            "curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP" + Environment.NewLine + "Release-Date: 2026-10-14");
+            "curl 8.24.0 (x86_64-w64-mingw32) libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP" + Environment.NewLine + "Release-Date: 2026-12-09");
     }
 
     private static string Normalized(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);

@@ -7,11 +7,12 @@ namespace Curl.Extended.Protocol.Kafka.Client;
 public sealed class KafkaAddressTests
 {
     [TestMethod]
-    [DataRow("kafka://b/orders", "orders", 0, 0L)]
-    [DataRow("kafka://b/orders/3", "orders", 3, 0L)]
+    [DataRow("kafka://b/orders", "orders", 0, null)]
+    [DataRow("kafka://b/orders/3", "orders", 3, null)]
     [DataRow("kafka://b/my%20topic/1?offset=42", "my topic", 1, 42L)]
-    [DataRow("kafka://b/orders?", "orders", 0, 0L)]
-    public void Parse_GivesTopicPartitionAndOffset(string url, string topic, int partition, long offset) =>
+    [DataRow("kafka://b/orders?", "orders", 0, null)]
+    [DataRow("kafka://b/orders?offset=0", "orders", 0, 0L)]
+    public void Parse_GivesTopicPartitionAndOffset(string url, string topic, int partition, long? offset) =>
         Assert.AreEqual(new KafkaAddress(topic, partition, offset), KafkaAddress.Parse(CurlUrl.Parse(url)));
 
     [TestMethod]

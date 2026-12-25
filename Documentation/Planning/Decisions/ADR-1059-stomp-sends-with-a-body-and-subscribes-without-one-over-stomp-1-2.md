@@ -23,7 +23,7 @@ ports, a mapping from curl's options to frames, and exit codes for the failures.
 - With a body (`-d` and friends), the flow sends `SEND` with `destination` and `content-length` (so the body may hold
   NUL), then `DISCONNECT` with `receipt:disconnect`, and ends when the matching `RECEIPT` arrives: the
   specification's graceful disconnect, which also confirms the server processed the `SEND`.
-- Without a body, the flow sends `SUBSCRIBE` with `id:0` and `ack:auto` and writes each `MESSAGE` body to the output
+- Without a body, the flow sends `SUBSCRIBE` with `id:0` and `ack:client-individual` (it was `ack:auto` until EXT-218, BL-6899: a failed write to the output lost the message) and writes each `MESSAGE` body to the output, then sends an `ACK` naming the message by its `ack` header; a body that cannot be written is never acknowledged, so the broker keeps the message
   until the server closes the connection between frames, which ends with exit 0 (as `mqtt://` subscribing runs until
   the connection ends; a STOMP server has no other way to end a subscription gracefully).
 - Exit codes: an `ERROR` frame, an unexpected frame or a malformed frame is 8 (`STOMP server sent ERROR: <message>`);
@@ -37,7 +37,7 @@ ports, a mapping from curl's options to frames, and exit codes for the failures.
 
 - Heart-beating is not negotiated (`0,0`): a curl transfer is short-lived, and a subscription ends when the server
   closes. A server that sends EOL heart-beats anyway is handled.
-- `ack` modes other than `auto`, transactions (`BEGIN`, `COMMIT`, `ABORT`), `UNSUBSCRIBE` and custom `SEND` headers
+- `client` ack mode, transactions (`BEGIN`, `COMMIT`, `ABORT`), `UNSUBSCRIBE` and custom `SEND` headers
   (`content-type`, `-H`) are not offered: no curl option maps onto them without inventing new options. A later task
   can add options for them through the extension option catalogue.
 - STOMP 1.0 and 1.1 are not offered: the task follows STOMP 1.2.

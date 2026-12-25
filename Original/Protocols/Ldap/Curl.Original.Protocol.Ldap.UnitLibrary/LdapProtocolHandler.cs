@@ -178,10 +178,9 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
 
         // The OpenLDAP build reads the URL before it connects and again to search; the Windows
         // build reads it only once connected.
-        if (dialect == LdapDialect.OpenLdap && OpenLdapUrlReader.Read(context.Url).Failure is { } refused)
+        if (dialect == LdapDialect.OpenLdap && OpenLdapUrlReader.Read(context.Url, context.UserNameGivenEmpty).Failure is { } refused)
         {
             LdapVerboseLines.ReportFailure(context.Events, refused);
-            context.Events.ReportInfo(LdapVerboseLines.Closing(LdapVerboseLines.NoConnection));
             return refused;
         }
 
@@ -189,19 +188,19 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         (ConnectResult connect, TransferResult? connectFailure) = await ConnectAsync(target, context).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
-            return connectFailure!;
+            return WithPeerCertificates(connectFailure!, connect.PeerCertificates);
         }
 
         context.Progress.ReportTransferStarted();
-        TransferResult result = await SearchAsync(connection, target, context).ConfigureAwait(false);
-        ReportConnectionEnd(context.Events, result, target, connect.ConnectionNumber);
-        return result;
+        LdapSearchOutcome outcome = await SearchAsync(connection, target, context).ConfigureAwait(false);
+        ReportConnectionEnd(context.Events, outcome, connect.ConnectionNumber);
+        return WithPeerCertificates(outcome.PrintedResult, connect.PeerCertificates);
     }
 
-    // Over ldaps with -u and no proxy WinLDAP checks the certificate against the Windows store
-    // itself, so -k does not help (BL-5285); curl's own handshake is that connection, so a
-    // handshake it refuses is curl's own failure (exit 60, SEC_E_UNTRUSTED_ROOT), not the bind's
-    // Server Down (BL-5461). Through a proxy curl's own handshake obeys -k (measured, BL-6091).
+    // Over ldaps with -u and no proxy curl's own handshake is the connection WinLDAP binds on, so
+    // it trusts only the Windows store (BL-5285), and a handshake it refuses is curl's own failure
+    // (exit 60, SEC_E_UNTRUSTED_ROOT), not the bind's Server Down (BL-5461). -k turns the check
+    // off, the host name included (ADR-0992, ADR-1675), as it does through a proxy (BL-6091).
     private async ValueTask<(ConnectResult Connect, TransferResult? Failure)> ConnectAsync(ConnectTarget target, ITransferContext context)
     {
         bool winLdapChecksCertificate = dialect == LdapDialect.WinLdap && target.UseTls && !SearchesBesideCurlsConnection(target, context);
@@ -246,7 +245,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// <see cref="SearchesBesideCurlsConnection" /> says so, on a second connection WinLDAP opens
     /// beside it.
     /// </summary>
-    private ValueTask<TransferResult> SearchAsync(IConnection connection, ConnectTarget target, ITransferContext context) =>
+    private ValueTask<LdapSearchOutcome> SearchAsync(IConnection connection, ConnectTarget target, ITransferContext context) =>
         SearchesBesideCurlsConnection(target, context)
             ? SearchBesideEmptyConnectionAsync(connection, target, context)
             : SearchOnAsync(connection, context);
@@ -269,14 +268,14 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// second connection to <paramref name="target" /> for the binds and the search, as curl
     /// 8.22.0's Schannel build does (CGR-234, BL-3999, ADR-0978, ADR-1471).
     /// </summary>
-    private async ValueTask<TransferResult> SearchBesideEmptyConnectionAsync(IConnection curlConnection, ConnectTarget target, ITransferContext context)
+    private async ValueTask<LdapSearchOutcome> SearchBesideEmptyConnectionAsync(IConnection curlConnection, ConnectTarget target, ITransferContext context)
     {
         await using (curlConnection.ConfigureAwait(false))
         {
             ConnectResult winLdap = await connector.ConnectAsync(WinLdapTargetOf(target), context.CancellationToken).ConfigureAwait(false);
             return winLdap.Connection is { } connection
                 ? await SearchOnAsync(connection, context).ConfigureAwait(false)
-                : WinLdapConnectFailure(winLdap, target, context);
+                : new LdapSearchOutcome(WinLdapConnectFailure(winLdap, target, context));
         }
     }
 
@@ -321,12 +320,12 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         { Events = NoTransferEvents.Instance, Proxy = null, FailsOnHttpErrorStatus = false };
 
     /// <summary>Reads the URL, then binds and searches on <paramref name="connection" />, which it disposes.</summary>
-    private async ValueTask<TransferResult> SearchOnAsync(IConnection connection, ITransferContext context)
+    private async ValueTask<LdapSearchOutcome> SearchOnAsync(IConnection connection, ITransferContext context)
     {
         await using (connection.ConfigureAwait(false))
         {
             (LdapSearchParameters? search, TransferResult? refused) = ReadSearch(context);
-            return search is null ? refused! : await BindAndSearchAsync(connection, context, search).ConfigureAwait(false);
+            return search is null ? new LdapSearchOutcome(refused!) : await BindAndSearchAsync(connection, context, search).ConfigureAwait(false);
         }
     }
 
@@ -359,19 +358,28 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     }
 
     /// <summary>
-    /// Writes the lines each build's <c>-v</c> ends a transfer with: a failure's message, unless
+    /// Writes the lines each build's <c>-v</c> ends a transfer with: the TLS library's text when the
+    /// server ended the TLS connection without <c>close_notify</c>; a failure's message, unless
     /// it is curl's text for the exit code; then <c>shutting down connection #N</c> from WinLDAP's
-    /// build, and from the OpenLDAP build <c>Connection #N to host H:P left intact</c> after a
-    /// success and <c>closing connection #N</c> after a failure.
+    /// build and, since curl 8.23.0, from the OpenLDAP build after a success (LDAP connections are
+    /// never kept: BL-6912, STD-500), and <c>closing connection #N</c> from the OpenLDAP build after a failure.
     /// </summary>
-    private void ReportConnectionEnd(ITransferEvents events, TransferResult result, ConnectTarget target, long connectionNumber)
+    private void ReportConnectionEnd(ITransferEvents events, LdapSearchOutcome outcome, long connectionNumber)
     {
-        LdapVerboseLines.ReportFailure(events, result);
+        if (outcome.MissingCloseNotifyText is { } text)
+        {
+            events.ReportInfo(text);
+        }
+
+        LdapVerboseLines.ReportFailure(events, outcome.Result);
         events.ReportInfo(
-            dialect == LdapDialect.WinLdap ? LdapVerboseLines.ShuttingDown(connectionNumber)
-            : result.ExitCode == CurlExitCode.Ok ? LdapVerboseLines.LeftIntact(connectionNumber, target.Host, target.Port)
+            dialect == LdapDialect.WinLdap || outcome.Result.ExitCode == CurlExitCode.Ok ? LdapVerboseLines.ShuttingDown(connectionNumber)
             : LdapVerboseLines.Closing(connectionNumber));
     }
+
+    // curl lists %{certs} whatever ends a transfer whose handshake it made, or refused once made (ADR-1713).
+    private static TransferResult WithPeerCertificates(TransferResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        peerCertificates.Count == 0 ? result : result with { Report = (result.Report ?? new TransferReport()) with { PeerCertificates = peerCertificates } };
 
     /// <summary>
     /// The host and port the transfer's URL names, with TLS from the first byte for
@@ -397,18 +405,16 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// binds with the transfer's credentials; without them anonymously on OpenLDAP and as the
     /// logged-on user on WinLDAP; then runs the search.
     /// </summary>
-    private async ValueTask<TransferResult> BindAndSearchAsync(IConnection connection, ITransferContext context, LdapSearchParameters search)
+    private async ValueTask<LdapSearchOutcome> BindAndSearchAsync(IConnection connection, ITransferContext context, LdapSearchParameters search)
     {
         var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog));
         await using (exchange.ConfigureAwait(false))
         {
             TransferResult? bindFailure = await StartTlsAndBindAsync(exchange, connection, context).ConfigureAwait(false);
-            if (bindFailure is not null)
-            {
-                return bindFailure;
-            }
-
-            return await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
+            TransferResult result = bindFailure ?? await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
+            return new LdapSearchOutcome(
+                WithPeerCertificates(result, exchange.PeerCertificates),
+                dialect == LdapDialect.OpenLdap ? exchange.MissingCloseNotifyText : null);
         }
     }
 
@@ -480,7 +486,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// <summary>
     /// How the transfer binds: on OpenLDAP SASL when <c>AUTH=</c> login options are given or the auth mask is not exactly Basic (as with --anyauth),
     /// otherwise a simple bind (ADR-1299, ADR-1362); on WinLDAP what <see cref="LdapBindKindChoice" />
-    /// picks from <c>-u</c> and the auth mask, so <c>--ntlm</c>, <c>--digest</c> and <c>--negotiate</c> never send a simple bind.
+    /// picks from <c>-u</c> and the auth mask, so <c>--digest</c> and <c>--negotiate</c> never send a simple bind.
     /// </summary>
     private LdapBindKind ChooseBindKind(ITransferContext context) =>
         dialect == LdapDialect.WinLdap

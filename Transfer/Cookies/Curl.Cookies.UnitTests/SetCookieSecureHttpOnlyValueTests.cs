@@ -4,7 +4,7 @@ namespace Curl.Cookies;
 
 /// <summary>
 /// Pins that a <c>Secure</c> or <c>HttpOnly</c> attribute that carries a value is still the flag, as curl 8.23.0 does
-/// (BL-6377, STD-287). Measured on 2026-12-04 with the reference curl 8.23.0 (<c>Record-CurlExchange.ps1 -Tls</c>, <c>-c -</c>):
+/// (BL-6377, STD-287). Measured on 2026-12-04 with the reference curl 8.24.0 (<c>Record-CurlExchange.ps1 -Tls</c>, <c>-c -</c>):
 /// <c>Secure=1</c>, <c>Secure=</c>, <c>Secure=1=2</c> and <c>Secure =x</c> print TRUE in the secure column, and
 /// <c>HttpOnly=yes</c>, <c>HttpOnly=</c> and <c>HttpOnly =x</c> print the <c>#HttpOnly_</c> prefix.
 /// </summary>

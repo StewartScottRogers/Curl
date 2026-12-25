@@ -17,11 +17,19 @@ internal sealed partial class ServerCertificateVerification
     private SslPolicyErrors WithTheNameCheckCurlRuns(SslPolicyErrors errors, X509Chain? chain, string targetHost) =>
         matchesSchannelBuild
             ? WithoutNameMismatchSchannelAccepts(errors, chain, targetHost)
-            : WithNameMismatchOpenSslFinds(errors, chain, targetHost);
+            : WithoutNameMismatchAFailingChainOutranks(WithNameMismatchOpenSslFinds(errors, chain, targetHost));
 
-    // curl's OpenSSL build never matches a host name by the common name of a certificate
-    // whose subjectAltName holds only IP addresses, which .NET on Windows does (BL-460), nor
-    // accepts a matched common name holding a NUL (BL-5921).
+    // curl 8.24.0's OpenSSL build refuses a failing chain inside the handshake, before its own host name
+    // check runs, so a chain that fails outranks a name that does not match: the refusal is the chain's
+    // (measured with curl 8.24.0 on OpenSSL, an untrusted chain and a name mismatch: "SSL certificate
+    // problem: unable to get local issuer certificate", verify result 20; BL-6918, ADR-1666).
+    private SslPolicyErrors WithoutNameMismatchAFailingChainOutranks(SslPolicyErrors errors) =>
+        VerifiesChainInHandshake && (errors & SslPolicyErrors.RemoteCertificateChainErrors) != 0
+            ? errors & ~SslPolicyErrors.RemoteCertificateNameMismatch
+            : errors;
+
+    // curl 8.24.0's OpenSSL build never matches a host name by the common name, which .NET
+    // does when the subjectAltName holds no name of the target's kind (BL-460, BL-6745).
     private static SslPolicyErrors WithNameMismatchOpenSslFinds(SslPolicyErrors errors, X509Chain? chain, string targetHost)
     {
         if (chain is not { ChainElements.Count: > 0 })
@@ -35,13 +43,10 @@ internal sealed partial class ServerCertificateVerification
             errors |= SslPolicyErrors.RemoteCertificateChainErrors;
         }
 
-        return OpenSslRefusesTheCommonName(leaf, targetHost)
+        return OpenSslCommonNameRefusal.RefusesHostName(leaf, targetHost)
             ? errors | SslPolicyErrors.RemoteCertificateNameMismatch
             : WithoutNameMismatchOpenSslTrailingDotAccepts(errors, leaf, targetHost);
     }
-
-    private static bool OpenSslRefusesTheCommonName(X509Certificate2 leaf, string targetHost) =>
-        OpenSslCommonNameRefusal.RefusesHostName(leaf, targetHost) || OpenSslCommonNameRefusal.MatchedCommonNameHoldsANul(leaf);
 
     // OpenSSL's check ignores one trailing dot on each side, .NET's on Linux does not
     // (BL-5855, STD-187).

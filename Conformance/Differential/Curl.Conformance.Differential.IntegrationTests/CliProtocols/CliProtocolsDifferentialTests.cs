@@ -17,7 +17,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.CliProtocols;
 /// curl against the C# ports of proto_servers.py, proto2_servers.py and proxy_server.py, the plain loopback
 /// server for <c>{U}</c> and the TLS loopback servers for <c>https://127.0.0.1:18100</c>, and writes the
 /// <c>### DIFF</c> report (ADR-0782). Every protocol server shares one wire log, read from the FTP server's
-/// control port, so the cases run one at a time. Inconclusive unless <c>CURL_DIFFERENTIAL_REFERENCE</c> names
+/// control port, so the cases run one at a time. Fails unless <c>CURL_DIFFERENTIAL_REFERENCE</c> names
 /// the reference binary and <c>CURL_DIFFERENTIAL_PKI</c> names the tester's <c>pki</c> directory; the report
 /// goes to <c>CURL_DIFFERENTIAL_REPORT</c> when it names a file, else to a temporary directory.
 /// </summary>
@@ -55,8 +55,7 @@ public sealed class CliProtocolsDifferentialTests
         var pki = Environment.GetEnvironmentVariable(PkiVariable);
         if (reference is null || string.IsNullOrEmpty(pki))
         {
-            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} and {PkiVariable} must name the reference curl 8.23.0 binary and the tester's pki directory.");
-            return;
+            Assert.Fail($"{DifferentialBinaries.ReferenceVariable} and {PkiVariable} must both be set, to the reference curl 8.24.0 binary and the tester's pki directory: there is no real curl to compare Curl with without them.");
         }
 
         var cases = ReadCliProtocolCases().Select(differentialCase => DifferentialTlsEndpoints.Substitute(differentialCase, pki)).ToList();
@@ -88,6 +87,8 @@ public sealed class CliProtocolsDifferentialTests
         await File.WriteAllTextAsync(reportPath, report, TestContext.CancellationToken);
         TestContext.WriteLine($"Report: {reportPath}");
         Assert.HasCount(cases.Count(differentialCase => differentialCase.RunsAgainstReferenceBuild), outcomes);
+        var differing = outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Case.Name).ToList();
+        Assert.IsEmpty(differing, $"Curl differs from the reference curl in {differing.Count} case(s): {string.Join(", ", differing)}. See the report for each difference.");
     }
 
     /// <summary>Reads every case file embedded under <c>Cases/CliProtocols</c>, in resource name order.</summary>

@@ -10,7 +10,7 @@ namespace Curl.Extension.Dane;
 
 /// <summary>
 /// The <c>--dane &lt;resolver&gt;</c> extension (ADR-1156): DNSSEC (RFC 4033-4035) and DANE TLSA (RFC 6698, RFC 7671).
-/// After curl verified a server's chain, it looks up <c>_&lt;port&gt;._tcp.&lt;host&gt;</c>'s TLSA records through the
+/// After curl verified a server's chain, it looks up <c>_&lt;port&gt;._tcp.&lt;host&gt;</c>'s TLSA records, <c>_udp</c> for a UDP service, through the
 /// named recursive resolver, validates them itself from the root trust anchors down, and refuses the connection with
 /// exit 60 when they are bogus, cannot be fetched, or are secure and none matches the chain.
 /// <c>Curl.Extension.Composition</c> registers its option, description and certificate check hook.
@@ -26,7 +26,7 @@ public static class DaneExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "dane",
-        "Validates the server's TLSA records with DNSSEC from the root trust anchors and refuses a certificate chain they do not match (exit 60) (RFC 4033-4035, RFC 6698, RFC 7671).",
+        "Validates the server's TLSA records with DNSSEC from the root trust anchors and refuses a certificate chain they do not match (exit 60) (RFC 4033-4035, RFC 6698, RFC 7671). With --ssh-jump, --wireguard or --masque the resolver is asked through the tunnel, and a transfer whose lookup the tunnel cannot carry fails.",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc6698"));
@@ -40,23 +40,26 @@ public static class DaneExtension
     public static ICertificateCheckHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.ValueOf(Option) is { } resolver ? new DaneCheckHook(resolver, LookupThrough) : null;
+        return values.ValueOf(Option) is { } resolver ? new DaneCheckHook(resolver, TimeProvider.System, LookupThrough) : null;
     }
 
-    /// <summary>Builds a lookup that queries <paramref name="resolver" /> over the network, checked against the system clock.</summary>
+    /// <summary>Builds a lookup that queries <paramref name="resolver" /> over the network, or through the tunnel, checked against the system clock.</summary>
     /// <param name="resolver">The recursive resolver <c>--dane</c> named.</param>
+    /// <param name="tunnel">The tunnel every query goes through, or <see langword="null" /> to query directly (ADR-1828).</param>
     /// <returns>The lookup, from the root trust anchors.</returns>
-    internal static TlsaLookup LookupThrough(DaneResolverAddress resolver)
+    internal static TlsaLookup LookupThrough(DaneResolverAddress resolver, CertificateCheckTunnel? tunnel)
+    {
+        CertificateCheckTunnel path = tunnel ?? DirectPath();
+        var transport = new DnssecQueryTransport(path.DatagramConnector, path.Connector, resolver.Host, resolver.Port, TimeProvider.System, QueryTimeout);
+        return new TlsaLookup(transport, new RrsigVerifier(TimeProvider.System), RootTrustAnchors.DelegationSigners);
+    }
+
+    private static CertificateCheckTunnel DirectPath()
     {
         var systemResolver = new SystemDnsResolver();
         var tlsProvider = new SslStreamTlsProvider(new TlsClientOptions(), TimeProvider.System);
-        var transport = new DnssecQueryTransport(
-            new UdpDatagramConnector(systemResolver, TimeProvider.System),
+        return new(
             new TcpConnector(systemResolver, new TcpDialer(), tlsProvider, TimeProvider.System),
-            resolver.Host,
-            resolver.Port,
-            TimeProvider.System,
-            QueryTimeout);
-        return new TlsaLookup(transport, new RrsigVerifier(TimeProvider.System), RootTrustAnchors.DelegationSigners);
+            new UdpDatagramConnector(systemResolver, TimeProvider.System));
     }
 }

@@ -7,7 +7,7 @@ using Curl.Testing;
 namespace Curl.Output;
 
 /// <summary>
-/// Pins <see cref="OpenSslHostNameText"/> to <c>ossl_verifyhost</c> in curl 8.21.0's
+/// Pins <see cref="OpenSslHostNameText"/> to <c>ossl_verifyhost</c> in curl 8.24.0's
 /// <c>lib/vtls/openssl.c</c> and <c>hostmatch</c> in <c>lib/vtls/hostcheck.c</c> for the
 /// cases the measured exchanges in BL-405's Notes do not reach.
 /// </summary>
@@ -18,8 +18,10 @@ public sealed class OpenSslHostNameTextTests
 
     [TestMethod]
     [DataRow("*.example.test", "a.example.test", true)]
-    [DataRow("*.example.test.", "a.example.test", true)]
+    [DataRow("*.example.test.", "a.example.test", false)]
     [DataRow("example.test", "EXAMPLE.test.", true)]
+    [DataRow("example.test.", "example.test", false)]
+    [DataRow("example.test.", "example.test.", false)]
     [DataRow("*.example.test", "a.b.example.test", false)]
     [DataRow("*.example.test", "example.test", false)]
     [DataRow("*.example.test", "nodot", false)]
@@ -93,13 +95,12 @@ public sealed class OpenSslHostNameTextTests
     }
 
     [TestMethod]
-    [DataRow("CN=first, CN=localhost", "localhost", " common name: localhost (matched)", true)]
-    [DataRow("CN=localhost, CN=last", "localhost", null, false)]
-    [DataRow("O=no common name", "localhost", null, false)]
-    [DataRow("CN=\"\"", "localhost", null, false)]
-    [DataRow("CN=localhost", "", null, false)]
-    [DataRow("CN=*.0.0.1", "127.0.0.1", null, false)]
-    public void Matches_NoAlternativeNames_UsesTheLastCommonName(string subject, string hostName, string? expectedLine, bool expected)
+    [DataRow("CN=localhost", "localhost", " subjectAltName does not match hostname localhost")]
+    [DataRow("CN=first, CN=localhost", "localhost", " subjectAltName does not match hostname localhost")]
+    [DataRow("O=no common name", "localhost", " subjectAltName does not match hostname localhost")]
+    [DataRow("CN=*.0.0.1", "127.0.0.1", " subjectAltName does not match IPv4 address 127.0.0.1")]
+    [DataRow("CN=::1", "::1", " subjectAltName does not match IPv6 address ::1")]
+    public void Matches_NoAlternativeNames_NeverUsesTheCommonName(string subject, string hostName, string expectedLine)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("subject", subject);
@@ -108,13 +109,13 @@ public sealed class OpenSslHostNameTextTests
 
         bool actual = OpenSslHostNameText.Matches(certificate, hostName, out var line);
 
-        Report(diagnostics, expected, actual, expectedLine, line);
-        Assert.AreEqual(expected, actual);
+        Report(diagnostics, false, actual, expectedLine, line);
+        Assert.IsFalse(actual);
         Assert.AreEqual(expectedLine, line);
     }
 
     [TestMethod]
-    public void Matches_AlternativeNamesWithoutDnsOrIp_UsesTheCommonName()
+    public void Matches_AlternativeNamesWithoutDnsOrIp_NeverUsesTheCommonName()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("subject", "CN=localhost");
@@ -123,41 +124,51 @@ public sealed class OpenSslHostNameTextTests
 
         bool actual = OpenSslHostNameText.Matches(certificate, "localhost", out var line);
 
-        Report(diagnostics, true, actual, " common name: localhost (matched)", line);
-        Assert.IsTrue(actual);
-        Assert.AreEqual(" common name: localhost (matched)", line);
+        Report(diagnostics, false, actual, " subjectAltName does not match hostname localhost", line);
+        Assert.IsFalse(actual);
+        Assert.AreEqual(" subjectAltName does not match hostname localhost", line);
     }
 
     [TestMethod]
-    public void Matches_CommonNameInAMultiValuedName_IsSkipped()
+    public void Matches_DnsAlternativeNameHoldingNul_IsSkipped()
     {
-        X500DistinguishedNameBuilder builder = new();
-        builder.AddCommonName("localhost");
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("subject", "SET { CN=localhost, O=xy }");
-        using var certificate = Certificate(MultiValuedCommonName(), alternativeNames: null);
+        diagnostics.Arrange("alternative name", "localhost<NUL>.evil");
+        using var certificate = CertificateWithRawDnsName("localhost\0.evil");
 
         bool actual = OpenSslHostNameText.Matches(certificate, "localhost", out var line);
 
-        Report(diagnostics, false, actual, null, line);
+        Report(diagnostics, false, actual, " subjectAltName does not match hostname localhost", line);
         Assert.IsFalse(actual);
-        Assert.IsNull(line);
+        Assert.AreEqual(" subjectAltName does not match hostname localhost", line);
     }
 
     [TestMethod]
-    public void Matches_CommonNameHoldingNul_FailsWithNoLine()
+    [DataRow("", "localhost")]
+    [DataRow("localhost", "")]
+    public void Matches_EmptyNameOrHost_NeverMatches(string dnsName, string hostName)
     {
-        X500DistinguishedNameBuilder builder = new();
-        builder.AddCommonName("localhost\0.evil");
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("common name", "localhost<NUL>.evil");
-        using var certificate = Certificate(builder.Build(), alternativeNames: null);
+        diagnostics.Arrange("alternative name", dnsName);
+        using var certificate = CertificateWithRawDnsName(dnsName);
+
+        bool actual = OpenSslHostNameText.Matches(certificate, hostName, out var line);
+
+        diagnostics.Act("matches", actual);
+        diagnostics.Act("line", line);
+        Assert.IsFalse(actual);
+    }
+
+    [TestMethod]
+    public void Matches_SubjectAlternativeNameExtensionAbsent_ListsNoNames()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        using var certificate = Certificate("CN=localhost", alternativeNames: null);
 
         bool actual = OpenSslHostNameText.Matches(certificate, "localhost", out var line);
 
-        Report(diagnostics, false, actual, null, line);
+        Report(diagnostics, false, actual, " subjectAltName does not match hostname localhost", line);
         Assert.IsFalse(actual);
-        Assert.IsNull(line);
     }
 
     private static void Report(TestDiagnostics diagnostics, bool expected, bool actual, string? expectedLine, string? line)
@@ -168,15 +179,14 @@ public sealed class OpenSslHostNameTextTests
         diagnostics.Assert("line", expectedLine, line);
     }
 
-    // SET { CN=localhost, O=x }: one relative name with two attributes.
-    private static X500DistinguishedName MultiValuedCommonName()
+    private static X509Certificate2 CertificateWithRawDnsName(string dnsName)
     {
-        return new X500DistinguishedName(
-        [
-            0x30, 0x1F, 0x31, 0x1D,
-            0x30, 0x10, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0C, 0x09, (byte)'l', (byte)'o', (byte)'c', (byte)'a', (byte)'l', (byte)'h', (byte)'o', (byte)'s', (byte)'t',
-            0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x0A, 0x0C, 0x02, (byte)'x', (byte)'y',
-        ]);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        CertificateRequest request = new("CN=x", key, HashAlgorithmName.SHA256);
+        byte[] name = System.Text.Encoding.ASCII.GetBytes(dnsName);
+        byte[] extension = [0x30, (byte)(name.Length + 2), 0x82, (byte)name.Length, .. name];
+        request.CertificateExtensions.Add(new X509Extension(new Oid("2.5.29.17"), extension, false));
+        return request.CreateSelfSigned(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(1));
     }
 
     private static X509Certificate2 Certificate(string subject, Action<SubjectAlternativeNameBuilder>? alternativeNames)

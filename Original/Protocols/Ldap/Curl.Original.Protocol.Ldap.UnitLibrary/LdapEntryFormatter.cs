@@ -15,7 +15,8 @@ namespace Curl.Original.Protocol.Ldap;
 /// the value needs it as curl 8.22.0's <c>ldap_value_needs_base64</c> decides (ADR-1242,
 /// measured by BL-4913): it starts with a space, a tab, a colon or a less-than sign, ends with
 /// a space or a tab, or holds a byte that is not printable ASCII (tab, line feed and carriage
-/// return included). An empty value, and any other, is written as it is.
+/// return included). An empty value, and any other, is written as it is. Both builds apply this
+/// one rule to the DN and to values (ADR-1794, measured by BL-7152 against curl 8.24.0).
 /// </para>
 /// <para>
 /// WinLDAP: <c>DN: &lt;dn&gt;</c>, each value <c>\t&lt;name&gt;: &lt;value&gt;</c> or
@@ -76,7 +77,7 @@ internal static class LdapEntryFormatter
             foreach (byte[] value in values)
             {
                 AddNameAndColon(pieces, name);
-                bool binary = IsBinary(LdapDialect.WinLdap, name, value);
+                bool binary = IsBinary(name, value);
                 Add(pieces, binary ? ": " : " ");
                 pieces.Add(binary ? Base64(value) : value);
                 Add(pieces, "\n");
@@ -103,7 +104,7 @@ internal static class LdapEntryFormatter
             foreach (byte[] value in attribute.Values)
             {
                 AddNameAndColon(pieces, attribute.Name);
-                bool binary = IsBinary(LdapDialect.OpenLdap, attribute.Name, value);
+                bool binary = IsBinary(attribute.Name, value);
                 AddSpaced(pieces, binary ? ": " : " ", binary ? Base64(value) : value);
                 Add(pieces, "\n");
             }
@@ -121,7 +122,7 @@ internal static class LdapEntryFormatter
     /// </summary>
     private static void AddDn(List<byte[]> pieces, LdapDialect dialect, byte[] dn)
     {
-        bool binary = !IsPrintable(dialect, dn);
+        bool binary = !IsPrintable(dn);
         string prefix = binary ? "DN:: " : "DN: ";
         byte[] text = binary ? Base64(dn) : dn;
         if (dialect == LdapDialect.WinLdap)
@@ -151,19 +152,15 @@ internal static class LdapEntryFormatter
         Add(pieces, ":");
     }
 
-    private static bool IsBinary(LdapDialect dialect, byte[] name, byte[] value) =>
+    private static bool IsBinary(byte[] name, byte[] value) =>
         (name.Length > BinarySuffix.Length && Encoding.Latin1.GetString(name).EndsWith(BinarySuffix, StringComparison.OrdinalIgnoreCase))
-        || !IsPrintable(dialect, value);
+        || !IsPrintable(value);
 
-    private static bool IsPrintable(LdapDialect dialect, byte[] value) =>
+    private static bool IsPrintable(byte[] value) =>
         value.Length == 0
-        || (!StartsUnsafe(dialect, value[0]) && !IsBlank(value[^1]) && Array.TrueForAll(value, octet => IsPrintableAscii(octet) || (dialect == LdapDialect.OpenLdap && IsWhitespaceControl(octet))));
+        || (!StartsUnsafe(value[0]) && !IsBlank(value[^1]) && Array.TrueForAll(value, IsPrintableAscii));
 
-    private static bool IsWhitespaceControl(byte octet) => octet is >= 0x09 and <= 0x0D;
-
-    private static bool StartsUnsafe(LdapDialect dialect, byte octet) => IsBlank(octet) || (dialect == LdapDialect.WinLdap && UnsafeFirstOctets.Contains(octet));
-
-    private static readonly byte[] UnsafeFirstOctets = [0x3A, 0x3C, 0x0A, 0x0D];
+    private static bool StartsUnsafe(byte octet) => IsBlank(octet) || octet is (byte)':' or (byte)'<';
 
     private static bool IsBlank(byte octet) => octet is 0x20 or 0x09;
 

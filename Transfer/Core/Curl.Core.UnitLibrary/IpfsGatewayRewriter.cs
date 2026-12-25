@@ -21,16 +21,15 @@ namespace Curl.Core;
 /// is <see cref="IpfsGatewayFailure.GatewayDetectionFailed" />.
 /// </para>
 /// <para>
-/// The result has the gateway's scheme, host and port, the port always written (a gateway
-/// with none gets its scheme's default), and the input's user information as written,
-/// even an empty user or password (<c>u:@</c>, <c>@</c>), query and fragment; an empty
-/// query or fragment is dropped. The path is the gateway's, a
+/// The result has the gateway's scheme and host, its port when it wrote one, and the input's
+/// user information as written, even an empty user or password (<c>u:@</c>, <c>@</c>), query
+/// and fragment; an empty query or fragment is dropped. The path is the gateway's, a
 /// <c>/</c>, the input's scheme in lower case, a <c>/</c>, the cid or name, then the
-/// input's path unless that is only <c>/</c>. Each part is percent-decoded and the whole
-/// path encoded again: a space, <c>" # % &lt; &gt; ? \ ^ `</c>, <c>|</c> and every byte from
-/// 0x7F up become upper-case <c>%XX</c>, and a decoded byte below 0x20 makes the URL
-/// <see cref="IpfsGatewayFailure.MalformedTargetUrl" />, as does a gateway with a query, an
-/// IPv6 host, no host or a scheme curl does not know. The gateway's user information and
+/// input's path unless that is only <c>/</c>. As curl 8.24.0 does, neither path is
+/// percent-decoded: each stays as written (<see cref="CurlUrl.RequestPath" />, so a byte above
+/// <c>~</c> becomes <c>%XX</c>) with the hex digits of every <c>%XX</c> in upper case (BL-7115).
+/// A gateway with a query, an IPv6 host, no host or a scheme curl does not know makes the URL
+/// <see cref="IpfsGatewayFailure.MalformedTargetUrl" />. The gateway's user information and
 /// fragment are ignored. Measured against curl 8.21.0 on 2026-09-27 (BL-210).
 /// </para>
 /// <para>
@@ -60,11 +59,6 @@ public sealed class IpfsGatewayRewriter(
 
     /// <summary>The environment variable naming the home folder whose <c>.ipfs</c> folder is the default IPFS data folder.</summary>
     public const string HomeVariableName = "HOME";
-
-    /// <summary>Marks a slash that came from <c>%2F</c>: it is written back as <c>%2F</c>, so it never becomes a path separator (curl keeps it encoded).</summary>
-    private const int EncodedSlash = 0x12F;
-
-    private const string EncodedPathBytes = " \"#%<>?\\^`|";
 
     private readonly Func<string, string?> readEnvironmentVariable =
         readEnvironmentVariable ?? throw new ArgumentNullException(nameof(readEnvironmentVariable));
@@ -109,14 +103,14 @@ public sealed class IpfsGatewayRewriter(
         }
 
         failure = IpfsGatewayFailure.MalformedTargetUrl;
-        if (!IsUsableGateway(gateway) || !TryBuildPath(gateway, url, out string? path))
+        if (!IsUsableGateway(gateway))
         {
             return false;
         }
 
         failure = null;
         gatewayUrl = gateway.Scheme + "://" + UserInformation(url) + gateway.Host
-            + ":" + gateway.Port.ToString(CultureInfo.InvariantCulture) + path
+            + WrittenPort(gateway) + BuildPath(gateway, url)
             + Suffix('?', url.Query) + Suffix('#', url.Fragment);
         return true;
     }
@@ -166,6 +160,13 @@ public sealed class IpfsGatewayRewriter(
         return false;
     }
 
+    /// <summary>
+    /// The gateway's port, with its colon, only when the gateway URL wrote one, as curl 8.24.0 keeps it,
+    /// so that a later scheme change (an HSTS upgrade) gets the new scheme's default port.
+    /// </summary>
+    private static string WrittenPort(CurlUrl gateway) =>
+        gateway.PortWasWritten ? ":" + gateway.Port.ToString(CultureInfo.InvariantCulture) : string.Empty;
+
     private static bool IsUsableGateway(CurlUrl gateway) =>
         string.IsNullOrEmpty(gateway.Query)
         && gateway.Host.Length > 0
@@ -178,84 +179,35 @@ public sealed class IpfsGatewayRewriter(
     private static bool IsKnownScheme(string scheme) =>
         CurlUrl.Parse(scheme + "://host").Port != -1;
 
-    private static bool TryBuildPath(CurlUrl gateway, CurlUrl url, [NotNullWhen(true)] out string? path)
+    // curl 8.24.0 appends the input's path to the gateway's without decoding either.
+    private static string BuildPath(CurlUrl gateway, CurlUrl url)
     {
-        string gatewayPath = gateway.AbsolutePath.EndsWith('/') ? gateway.AbsolutePath : gateway.AbsolutePath + "/";
-        string inputPath = url.AbsolutePath == "/" ? string.Empty : url.AbsolutePath;
-        List<int> decoded = [];
-        PercentDecode(gatewayPath + url.Scheme + "/", decoded);
-        foreach (byte hostByte in Encoding.UTF8.GetBytes(url.Host))
-        {
-            decoded.Add(hostByte);
-        }
+        string gatewayPath = gateway.RequestPath.EndsWith('/') ? gateway.RequestPath : gateway.RequestPath + "/";
+        string inputPath = url.AbsolutePath == "/" ? string.Empty : url.RequestPath;
 
-        PercentDecode(inputPath, decoded);
-
-        return TryPercentEncodePath(decoded, out path);
+        return WithUpperCaseEscapes(gatewayPath + url.Scheme + "/" + EncodedHost(url.Host) + inputPath);
     }
 
-    private static void PercentDecode(string text, List<int> bytes)
+    private static string WithUpperCaseEscapes(string path)
     {
-        int index = 0;
-        while (index < text.Length)
+        char[] characters = path.ToCharArray();
+        for (int index = 0; index + 2 < characters.Length; index++)
         {
-            if (TryReadEscape(text, index, out int value))
+            if (characters[index] == '%' && char.IsAsciiHexDigit(characters[index + 1]) && char.IsAsciiHexDigit(characters[index + 2]))
             {
-                bytes.Add(value);
-                index += 3;
-            }
-            else
-            {
-                int length = char.IsSurrogatePair(text, index) ? 2 : 1;
-                foreach (byte utf8 in Encoding.UTF8.GetBytes(text.Substring(index, length)))
-                {
-                    bytes.Add(utf8);
-                }
-
-                index += length;
-            }
-        }
-    }
-
-    /// <summary>Reads the <c>%XX</c> at <paramref name="index" />; a decoded slash comes back as <see cref="EncodedSlash" />.</summary>
-    private static bool TryReadEscape(string text, int index, out int value)
-    {
-        value = 0;
-        if (text[index] != '%'
-            || index + 2 >= text.Length
-            || !byte.TryParse(text.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte decoded))
-        {
-            return false;
-        }
-
-        value = decoded == (byte)'/' ? EncodedSlash : decoded;
-        return true;
-    }
-
-    private static bool TryPercentEncodePath(List<int> bytes, [NotNullWhen(true)] out string? path)
-    {
-        path = null;
-        StringBuilder builder = new(bytes.Count);
-        foreach (int value in bytes)
-        {
-            if (value < 0x20)
-            {
-                return false;
-            }
-
-            if (value >= 0x7F || EncodedPathBytes.Contains((char)value, StringComparison.Ordinal))
-            {
-                builder.Append('%').Append((value & 0xFF).ToString("X2", CultureInfo.InvariantCulture));
-            }
-            else
-            {
-                builder.Append((char)value);
+                characters[index + 1] = char.ToUpperInvariant(characters[index + 1]);
+                characters[index + 2] = char.ToUpperInvariant(characters[index + 2]);
             }
         }
 
-        path = builder.ToString();
-        return true;
+        return new string(characters);
     }
+
+    private static string EncodedHost(string host) =>
+        string.Concat(Encoding.UTF8.GetBytes(host).Select(value => value <= '~'
+            ? ((char)value).ToString()
+            : "%" + value.ToString("X2", CultureInfo.InvariantCulture)));
+
 
     private static string UserInformation(CurlUrl url) =>
         url.User is null ? string.Empty : url.User + (url.Password is null ? string.Empty : ":" + url.Password) + "@";

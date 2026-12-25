@@ -1,4 +1,4 @@
-﻿namespace Curl.Protocol.Abstractions.UnitTests;
+namespace Curl.Protocol.Abstractions.UnitTests;
 
 /// <summary>
 /// STD-404: WinIDN maps the capital sharp s U+1E9E to <c>ss</c>; the IDNA table maps it to <c>ß</c>, which

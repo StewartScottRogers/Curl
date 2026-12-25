@@ -19,6 +19,8 @@ internal sealed class ConnectTransferHook(string value) : ITransferHook
     /// <summary>The media type of a streaming call's request ("Streaming-Content-Type" with the JSON codec).</summary>
     internal const string StreamingMediaType = "application/connect+json";
 
+    private const int Ok = 200;
+
     /// <summary>The largest <c>Connect-Timeout-Ms</c>, ten digits ("Timeout").</summary>
     private const long MaxTimeoutMilliseconds = 9_999_999_999;
 
@@ -86,9 +88,19 @@ internal sealed class ConnectTransferHook(string value) : ITransferHook
         return result.IsSuccess ? await WriteReplyAsync(context, received.GetBuffer().AsMemory(0, (int)received.Length), result).ConfigureAwait(false) : result;
     }
 
-    /// <summary>Writes the messages of a streaming response, failing when it carries an error or is not a Connect stream.</summary>
+    /// <summary>
+    /// Writes the messages of a streaming response, failing when it carries an error or is not a Connect stream. An answer
+    /// with any status but 200, the only one a streaming response has ("Streaming-Response"), is written as it came, as a
+    /// unary call's is (ADR-1863).
+    /// </summary>
     private static async ValueTask<TransferResult> WriteReplyAsync(ITransferContext context, ReadOnlyMemory<byte> framed, TransferResult result)
     {
+        if (result.Report is { ResponseCode: not Ok })
+        {
+            await context.Output.WriteAsync(framed, context.CancellationToken).ConfigureAwait(false);
+            return result;
+        }
+
         ConnectStreamReply reply;
         try
         {

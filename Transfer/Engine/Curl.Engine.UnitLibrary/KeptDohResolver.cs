@@ -2,6 +2,7 @@ using Curl.Api.Options.Network;
 using Curl.Api.Options.Tls;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -9,8 +10,8 @@ namespace Curl.Engine;
 /// The <c>--doh-url</c> resolvers kept beside one connection cache from perform to perform, so a later perform over
 /// that cache asks the DoH server over the connections an earlier one opened, whichever handle ran it, as libcurl keeps
 /// them in its connection cache (ADR-1453, ADR-1458). There is one resolver for each set of options one was built from:
-/// the TLS options, and the network options but for the URL, the port and the <c>--connect-to</c> mappings a perform
-/// goes to. At most <see cref="MostKept" /> are kept, the one asked for longest ago being closed to make room.
+/// the TLS options, what they and the HTTP version ask of the DoH server's handshake (ADR-1840), the network options but for the URL, the port and the <c>--connect-to</c> mappings a perform
+/// goes to, and the certificate checks its connections passed, so none opened without a check serves a perform with one (ADR-1703). At most <see cref="MostKept" /> are kept, the one asked for longest ago being closed to make room.
 /// Disposing it closes every connection its resolvers kept; it keeps new ones afterwards.
 /// </summary>
 internal sealed class KeptDohResolver : IAsyncDisposable
@@ -33,9 +34,11 @@ internal sealed class KeptDohResolver : IAsyncDisposable
     /// </summary>
     /// <param name="network">The transfer's network options.</param>
     /// <param name="tls">The transfer's TLS options.</param>
+    /// <param name="httpVersion">The transfer's HTTP version, which decides whether the Schannel build checks <c>--doh-cert-status</c>.</param>
     /// <param name="create">Builds the resolver the options pick.</param>
+    /// <param name="certificateCheckOptions">The options, each with its value, of the certificate checks <paramref name="create" /> puts the resolver's connections through; <see langword="null" /> for none.</param>
     /// <returns>The resolver.</returns>
-    internal IDnsResolver ResolverFor(EasyNetworkOptions network, EasyTlsOptions tls, Func<IDnsResolver> create)
+    internal IDnsResolver ResolverFor(EasyNetworkOptions network, EasyTlsOptions tls, HttpVersion httpVersion, Func<IDnsResolver> create, IReadOnlyList<string>? certificateCheckOptions = null)
     {
         if (network.DohUrl is null)
         {
@@ -44,10 +47,12 @@ internal sealed class KeptDohResolver : IAsyncDisposable
 
         // The lists compare by reference in a record, so --resolve's entries are compared one by one.
         EasyNetworkOptions settings = network with { Url = null, UrlHandle = null, Port = 0, ConnectTo = [], Resolve = [] };
+        TlsClientOptions dohTls = TlsClientOptionsMapping.DohOf(tls, httpVersion, OperatingSystem.IsWindows());
         string[] resolveEntries = [.. network.Resolve];
+        string[] checkOptions = [.. certificateCheckOptions ?? []];
         lock (gate)
         {
-            int index = kept.FindIndex(held => held.Network == settings && held.Tls == tls && held.ResolveEntries.SequenceEqual(resolveEntries));
+            int index = kept.FindIndex(held => held.Network == settings && held.Tls == tls && held.DohTls == dohTls && held.ResolveEntries.SequenceEqual(resolveEntries) && held.CheckOptions.SequenceEqual(checkOptions));
             if (index >= 0)
             {
                 Kept held = kept[index];
@@ -59,7 +64,7 @@ internal sealed class KeptDohResolver : IAsyncDisposable
             IDnsResolver created = create();
             if (created is DohDnsResolver doh)
             {
-                kept.Add(new Kept(settings, resolveEntries, tls, doh));
+                kept.Add(new Kept(settings, resolveEntries, tls, dohTls, checkOptions, doh));
                 DropBeyondMostKept();
             }
 
@@ -102,5 +107,5 @@ internal sealed class KeptDohResolver : IAsyncDisposable
     }
 
     // A kept resolver and the options it was built from.
-    private sealed record Kept(EasyNetworkOptions Network, string[] ResolveEntries, EasyTlsOptions Tls, DohDnsResolver Resolver);
+    private sealed record Kept(EasyNetworkOptions Network, string[] ResolveEntries, EasyTlsOptions Tls, TlsClientOptions DohTls, string[] CheckOptions, DohDnsResolver Resolver);
 }

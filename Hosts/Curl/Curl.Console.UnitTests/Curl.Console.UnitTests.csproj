@@ -18,4 +18,8 @@
     <ProjectReference Include="..\..\..\Original\Protocols\Ssh\Curl.Original.Protocol.Ssh.UnitTests\Curl.Original.Protocol.Ssh.UnitTests.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\..\Conformance\Harness\Curl.Conformance.UnitLibrary\InMemoryDuplexStream.cs" Link="Fakes\InMemoryDuplexStream.cs" />
+  </ItemGroup>
+
 </Project>

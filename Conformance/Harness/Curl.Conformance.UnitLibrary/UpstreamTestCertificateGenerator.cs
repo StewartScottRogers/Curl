@@ -18,7 +18,9 @@ namespace Curl.Conformance;
 /// <c>.crt</c>, <c>.der</c>, <c>.crl</c> (a PEM CRL from the CA revoking that certificate) and
 /// <c>.pem</c> (the <c>.prm</c> text, the key and the certificate, concatenated as genserv.pl
 /// does). Where OpenSSL puts a text dump before the PEM block of <c>.cacert</c> and
-/// <c>.crt</c>, these files hold the PEM block alone; curl reads only the block.
+/// <c>.crt</c>, these files hold the PEM block alone; curl reads only the block. The certificates
+/// leave out the two extensions that name a file on upstream's web server
+/// (<see cref="ExtensionsWindowsWouldFetch"/>).
 /// </remarks>
 public sealed class UpstreamTestCertificateGenerator(TimeProvider timeProvider)
 {
@@ -30,6 +32,14 @@ public sealed class UpstreamTestCertificateGenerator(TimeProvider timeProvider)
     private const string ServerAuthOid = "1.3.6.1.5.5.7.3.1";
     private const string ClientAuthOid = "1.3.6.1.5.5.7.3.2";
     private const string SubjectAlternativeNameOid = "2.5.29.17";
+
+    /// <summary>
+    /// The extensions a <c>.prm</c> may name that no generated certificate carries: the issuer's certificate and the
+    /// revocation list, both at <c>http://test.curl.se/</c>. Windows downloads them while it builds a chain, on the thread
+    /// that asked and for about 15 seconds when no answer comes, so an in-memory case waited on the network, and the thread
+    /// pool lost a thread without seeing it blocked (BL-7071, ADR-1709).
+    /// </summary>
+    private static readonly HashSet<string> ExtensionsWindowsWouldFetch = new(StringComparer.Ordinal) { "authorityInfoAccess", "crlDistributionPoints" };
 
     /// <summary>
     /// Generates the CA from <c>test-ca.prm</c> in <paramref name="parametersFolder"/>, then every
@@ -139,7 +149,10 @@ public sealed class UpstreamTestCertificateGenerator(TimeProvider timeProvider)
         byte[] authorityKeyIdentifier = issuerKeyIdentifier ?? subjectKeyIdentifier.SubjectKeyIdentifierBytes.ToArray();
         foreach (KeyValuePair<string, string> pair in parameters.Section(ExtensionsSection(parameters)))
         {
-            request.CertificateExtensions.Add(Extension(parameters, pair.Key, pair.Value, subjectKeyIdentifier, authorityKeyIdentifier));
+            if (!ExtensionsWindowsWouldFetch.Contains(pair.Key))
+            {
+                request.CertificateExtensions.Add(Extension(pair.Key, pair.Value, subjectKeyIdentifier, authorityKeyIdentifier));
+            }
         }
 
         return request;
@@ -173,8 +186,6 @@ public sealed class UpstreamTestCertificateGenerator(TimeProvider timeProvider)
         ["subjectAltName"] = value => SubjectAlternativeName(value.Body, value.Critical),
         ["subjectKeyIdentifier"] = value => value.SubjectKeyIdentifier,
         ["authorityKeyIdentifier"] = value => X509AuthorityKeyIdentifierExtension.CreateFromSubjectKeyIdentifier(value.AuthorityKeyIdentifier),
-        ["authorityInfoAccess"] = value => new X509AuthorityInformationAccessExtension(null, Uris(value.Parameters, value.Body), value.Critical),
-        ["crlDistributionPoints"] = value => CertificateRevocationListBuilder.BuildCrlDistributionPointExtension(Uris(value.Parameters, value.Body), value.Critical),
     };
 
     private static readonly Dictionary<string, X509KeyUsageFlags> KeyUsageFlags = new(StringComparer.Ordinal)
@@ -193,7 +204,7 @@ public sealed class UpstreamTestCertificateGenerator(TimeProvider timeProvider)
     };
 
     private static X509Extension Extension(
-        UpstreamCertificateParameters parameters, string name, string value, X509SubjectKeyIdentifierExtension subjectKeyIdentifier, byte[] authorityKeyIdentifier)
+        string name, string value, X509SubjectKeyIdentifierExtension subjectKeyIdentifier, byte[] authorityKeyIdentifier)
     {
         if (!ExtensionWriters.TryGetValue(name, out Func<ExtensionValue, X509Extension>? write))
         {
@@ -202,7 +213,7 @@ public sealed class UpstreamTestCertificateGenerator(TimeProvider timeProvider)
 
         bool critical = value.StartsWith("critical,", StringComparison.Ordinal);
         string body = critical ? value["critical,".Length..] : value;
-        return write(new(parameters, body, critical, subjectKeyIdentifier, authorityKeyIdentifier));
+        return write(new(body, critical, subjectKeyIdentifier, authorityKeyIdentifier));
     }
 
     private static X509KeyUsageFlags KeyUsages(string list)
@@ -255,23 +266,6 @@ public sealed class UpstreamTestCertificateGenerator(TimeProvider timeProvider)
         return builder.Build(critical);
     }
 
-    // The URIs of the @section a value names: keys URI.n or caIssuers;URI.n.
-    private static string[] Uris(UpstreamCertificateParameters parameters, string reference)
-    {
-        if (!reference.StartsWith('@'))
-        {
-            throw new FormatException($"The .prm gives a URI list this generator does not read: {reference}");
-        }
-
-        List<string> uris = [];
-        foreach (KeyValuePair<string, string> pair in parameters.Section(reference[1..]))
-        {
-            uris.Add(pair.Value);
-        }
-
-        return [.. uris];
-    }
-
     private readonly record struct ExtensionValue(
-        UpstreamCertificateParameters Parameters, string Body, bool Critical, X509SubjectKeyIdentifierExtension SubjectKeyIdentifier, byte[] AuthorityKeyIdentifier);
+        string Body, bool Critical, X509SubjectKeyIdentifierExtension SubjectKeyIdentifier, byte[] AuthorityKeyIdentifier);
 }

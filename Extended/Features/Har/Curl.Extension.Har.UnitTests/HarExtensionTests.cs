@@ -45,5 +45,15 @@ public sealed class HarExtensionTests
         StringAssert.Contains(ExtensionListing.Markdown(_ => null), "--har");
     }
 
+    [TestMethod]
+    public void TheHelpAndTheAiHelp_SayWhatIsRedactedAndWhatIsWrittenAsItIs()
+    {
+        StringAssert.Contains(HarExtension.Option.Help, "credential headers, URL parameters and form fields written as REDACTED");
+        StringAssert.Contains(HarExtension.Option.Help, "other bodies as they are");
+        StringAssert.Contains(HarExtension.Description.Summary, "Authorization, Proxy-Authorization, Cookie, Set-Cookie");
+        StringAssert.Contains(HarExtension.Description.Summary, "may hold secrets");
+        StringAssert.Contains(ExtensionListing.Markdown(_ => null), HarExtension.Option.Help);
+    }
+
     private static ExtensionOptionValues Given() => new(new Dictionary<string, string> { [HarExtension.Option.Name] = "out.har" });
 }

@@ -45,7 +45,7 @@ public sealed class SigstoreTransferHookTests
         var result = await Hook(ValidBundle()).ExecuteAsync(context, Serve(Encoding.ASCII.GetBytes("tampered")));
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
-        StringAssert.Contains(result.ErrorMessage, "SHA-256");
+        StringAssert.Contains(result.ErrorMessage, "SHA-2 digest");
         Assert.AreEqual(0, context.Output.Length);
     }
 
@@ -100,6 +100,44 @@ public sealed class SigstoreTransferHookTests
         var malformed = await Hook(Write("bad.sigstore.json", "{\"mediaType\": 1}")).ExecuteAsync(Context(), NoServer);
 
         Assert.AreEqual((CurlExitCode.ReadError, CurlExitCode.ReadError), (missing.ExitCode, malformed.ExitCode));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ARootFileBesideATrustedRoot_TakesTheCertificateAuthoritiesFromTheRootFile()
+    {
+        using SigstoreFixture other = new();
+        var bundle = ValidBundle();
+
+        var ownRoot = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, RootFile(), TrustedRootFile())).ExecuteAsync(Context(), Serve(Artifact));
+        var otherRoot = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, Write("other.pem", SigstoreFixture.RootPem(other.Root)), TrustedRootFile())).ExecuteAsync(Context(), Serve(Artifact));
+
+        Assert.AreEqual((CurlExitCode.Ok, CurlExitCode.PeerFailedVerification), (ownRoot.ExitCode, otherRoot.ExitCode));
+        StringAssert.Contains(otherRoot.ErrorMessage, "chain");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_OnlyARootFileAndALogThatIsNotThePublicOne_FailsWith60OnTheUnprovenTime_Ext239()
+    {
+        var context = Context();
+
+        var result = await new SigstoreTransferHook(new(ValidBundle(), SigstoreFixture.Email, null, RootFile())).ExecuteAsync(context, Serve(Artifact));
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, "--sigstore-bundle: the bundle does not prove when it was signed");
+        Assert.AreEqual(0, context.Output.Length);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ATrustedRootMissingOrMalformed_FailsWith26BeforeTransferring()
+    {
+        var bundle = ValidBundle();
+        var missingPath = Path.Combine(directory, "missing.json");
+
+        var missing = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, null, missingPath)).ExecuteAsync(Context(), NoServer);
+        var malformed = await new SigstoreTransferHook(new(bundle, SigstoreFixture.Email, null, null, Write("malformed.json", "{}"))).ExecuteAsync(Context(), NoServer);
+
+        Assert.AreEqual((CurlExitCode.ReadError, CurlExitCode.ReadError), (missing.ExitCode, malformed.ExitCode));
+        Assert.AreEqual($"--sigstore-trusted-root: {missingPath} is not a readable Sigstore trusted root", missing.ErrorMessage);
     }
 
     [TestMethod]
@@ -189,14 +227,50 @@ public sealed class SigstoreTransferHookTests
         return TransferResult.Success(body.Length) with { Report = report };
     };
 
+    [TestMethod]
+    public async Task ExecuteAsync_ABundleSignedWithAManagedKey_VerifiesOnlyWithThatKey_CosignVerifyBlobKey()
+    {
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var bundle = Write("artifact.sigstore.json", fulcio.KeyBundle(signer.ExportSubjectPublicKeyInfo(), Artifact, SigstoreFixture.Sign(signer, Artifact)));
+        var context = Context();
+        var tampered = Context();
+
+        var good = await KeyHook(bundle, signer.ExportSubjectPublicKeyInfoPem()).ExecuteAsync(context, Serve(Artifact));
+        var wrongKey = await KeyHook(bundle, other.ExportSubjectPublicKeyInfoPem()).ExecuteAsync(tampered, Serve(Artifact));
+        var unnamed = await Hook(bundle).ExecuteAsync(tampered, Serve(Artifact));
+
+        Assert.AreEqual(CurlExitCode.Ok, good.ExitCode);
+        CollectionAssert.AreEqual(Artifact, Bytes(context.Output));
+        Assert.AreEqual((CurlExitCode.PeerFailedVerification, "--sigstore-bundle: the bundle's signature does not verify with the key of --sigstore-key"), (wrongKey.ExitCode, wrongKey.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.PeerFailedVerification, "--sigstore-bundle: the bundle is signed with a managed key, and --sigstore-key does not name it"), (unnamed.ExitCode, unnamed.ErrorMessage));
+        Assert.AreEqual(0, tampered.Output.Length);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnUnreadableKeyFile_FailsWith26BeforeTransferring()
+    {
+        var bundle = ValidBundle();
+        var missing = Path.Combine(directory, "missing.pub");
+
+        var noFile = await new SigstoreTransferHook(new(bundle, null, null, null, KeyPath: missing)).ExecuteAsync(Context(), NoServer);
+        var noKey = await KeyHook(bundle, "not a key").ExecuteAsync(Context(), NoServer);
+
+        Assert.AreEqual((CurlExitCode.ReadError, $"--sigstore-key: {missing} holds no readable PEM public key of a supported kind"), (noFile.ExitCode, noFile.ErrorMessage));
+        Assert.AreEqual(CurlExitCode.ReadError, noKey.ExitCode);
+    }
+
+    private SigstoreTransferHook KeyHook(string bundlePath, string pem) => new(new(bundlePath, null, null, null, TrustedRootFile(), Write("key.pub", pem)));
+
     private string ValidBundle()
     {
         using var certificate = fulcio.Issue(signer);
-        return Write("artifact.sigstore.json", SigstoreFixture.Bundle(certificate, Artifact, SigstoreFixture.Sign(signer, Artifact)));
+        return Write("artifact.sigstore.json", fulcio.Bundle(certificate, Artifact, SigstoreFixture.Sign(signer, Artifact)));
     }
 
     private SigstoreTransferHook Hook(string bundlePath, string identity = SigstoreFixture.Email) =>
-        new(new(bundlePath, identity, SigstoreFixture.Issuer, RootFile()));
+        new(new(bundlePath, identity, SigstoreFixture.Issuer, null, TrustedRootFile()));
+
+    private string TrustedRootFile() => Write("trusted_root.json", fulcio.TrustedRootJson);
 
     private string RootFile() => Write("fulcio.pem", SigstoreFixture.RootPem(fulcio.Root));
 

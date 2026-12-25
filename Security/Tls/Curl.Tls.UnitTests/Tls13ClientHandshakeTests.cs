@@ -553,6 +553,46 @@ public sealed class Tls13ClientHandshakeTests
         CollectionAssert.AreEqual(clientCredential.Certificate, server.ClientCertificates[0]);
     }
 
+    [TestMethod]
+    public void ARequestedCertificateWhoseChainIsRefusedEndsTheHandshakeWithInternalError()
+    {
+        TestServerCredential clientCredential = TestServerCredential.Rsa(TlsSignatureScheme.RsaPssRsaeSha256);
+        Tls13TestServer server = new(TestServerCredential.Ed25519()) { RequestClientCertificate = true };
+        using Tls13ClientHandshake client = Client(DefaultSettings with
+        {
+            ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey) { IsChainRefused = true },
+        });
+
+        Tls13HandshakeOutput output = RunTimed(client, server);
+
+        WriteOutput(output);
+        Diagnostics.Assert("alert", TlsAlertDescription.InternalError, output.Failure?.Alert);
+        Assert.IsFalse(output.IsComplete);
+        Assert.AreEqual(TlsAlertDescription.InternalError, output.Failure!.Alert);
+        Assert.IsTrue(output.Failure.ClientCertificateChainRefused);
+        Assert.IsFalse(client.ClientCertificateSent);
+    }
+
+    [TestMethod]
+    public void ACertificateWhoseChainIsRefusedMattersOnlyOnceRequestedEvenAfterTheHandshake()
+    {
+        TestServerCredential clientCredential = TestServerCredential.Rsa(TlsSignatureScheme.RsaPssRsaeSha256);
+        Tls13TestServer server = new(TestServerCredential.Ed25519());
+        using Tls13ClientHandshake client = Client(DefaultSettings with
+        {
+            ExtensionOrder = [.. Tls13ClientSettings.DefaultExtensionOrder, TlsExtensionType.PostHandshakeAuth],
+            ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey) { IsChainRefused = true },
+        });
+        Assert.IsTrue(RunTimed(client, server).IsComplete, "no request, no refusal");
+
+        Tls13HandshakeOutput answer = client.Receive(TlsEncryptionLevel.Application, server.CreatePostHandshakeCertificateRequest([5]));
+
+        WriteOutput(answer);
+        Assert.IsEmpty(answer.BytesToSend);
+        Assert.AreEqual(TlsAlertDescription.InternalError, answer.Failure!.Alert);
+        Assert.IsTrue(answer.Failure.ClientCertificateChainRefused);
+    }
+
     /// <summary>Completes a handshake whose client offers only <paramref name="credential" />'s scheme, which the default settings do not offer.</summary>
     private void AssertCompletesOfferingIt(TestServerCredential credential) =>
         AssertCompletes(credential, DefaultSettings with { SignatureAlgorithms = [credential.Scheme] });

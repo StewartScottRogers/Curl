@@ -272,6 +272,23 @@ public sealed class RecordReplayTransferHookTests
     public void RedactedHead_UrlFieldsWithUserInfo_ReplacesOnlyTheirUserInfo_Ext090(string head, string expected) =>
         Assert.AreEqual(expected, Encoding.Latin1.GetString(RecordReplayTransferHook.RedactedHead(Encoding.Latin1.GetBytes(head))));
 
+    [TestMethod]
+    public async Task ExecuteAsync_RecordAUrlWithACredentialQuery_WritesItRedactedAndReplayTellsValuesApart_Adr1689()
+    {
+        const string url = "http://example.com/r?token=QUERYSECRET1";
+        await Hook(record: _directory).ExecuteAsync(Context(url), new FakeServer(Head, "body").Invoke);
+
+        var replayed = await Hook(replay: _directory).ExecuteAsync(Context(url), NeverCalled);
+        var other = await Hook(replay: _directory).ExecuteAsync(Context("http://example.com/r?token=QUERYSECRET2"), NeverCalled);
+
+        var text = Encoding.Latin1.GetString(File.ReadAllBytes(Directory.GetFiles(_directory).Single()));
+        Assert.StartsWith("CURL-EXCHANGE 1\nGET http://example.com/r?token=REDACTED\n", text);
+        Assert.AreEqual(url, replayed.Report!.EffectiveUrl);
+        Assert.AreEqual(CurlExitCode.CouldntConnect, other.ExitCode);
+        Assert.Contains("http://example.com/r?token=REDACTED", other.ErrorMessage!);
+        Assert.DoesNotContain("QUERYSECRET2", other.ErrorMessage!);
+    }
+
     private static ValueTask<TransferResult> NeverCalled(ITransferContext context) => throw new AssertFailedException("The server was contacted.");
 
     private static string Text(Stream stream) => Encoding.Latin1.GetString(((MemoryStream)stream).ToArray());

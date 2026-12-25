@@ -6,6 +6,11 @@
 
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <Using Include="Curl.Extension.Abstractions.UnitTests.CertificateTransparency" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\..\Abstractions\Curl.Extension.Abstractions.UnitTests\CertificateTransparency\CertificateTransparencyChain.cs" Link="CertificateTransparencyChain.cs" />
   </ItemGroup>
 
   <ItemGroup>

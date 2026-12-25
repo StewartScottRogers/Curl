@@ -166,7 +166,7 @@ public sealed class CurlCommandRunnerHstsTests
             StandardErrorText,
             "* Connection #0 to host localhost:18443 left intact\r\n"
             + "* Issue another request to this URL: 'http://localhost:18443/x'\r\n"
-            + Switched + "https://localhost:18443/x\r\n* using HTTP/1.x\r\n");
+            + Switched + "https://localhost:18443/x\r\n");
         Assert.AreEqual("https", server.Targets[1].PoolScheme);
         Assert.AreEqual("hihttps://localhost:18443/x 1", StandardOutputText);
         Assert.AreEqual(CacheFileText("localhost \"20260929 14:23:10\""), SavedCacheFile());

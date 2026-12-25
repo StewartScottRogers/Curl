@@ -40,7 +40,8 @@ public sealed class FitnessStd417Tests
             scheme,
             _ => ValueTask.FromResult(
                 (succeeds ? TransferResult.Success(0) : TransferResult.Failure(CurlExitCode.CouldntConnect, "Failed to connect"))
-                with { Report = new TransferReport() }));
+                with
+                { Report = new TransferReport() }));
 
         await new CurlCommandRunner(
             _ => new TransferDispatch(new ProtocolDispatcher([handler])),

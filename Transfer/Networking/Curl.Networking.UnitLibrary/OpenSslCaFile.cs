@@ -96,19 +96,23 @@ internal sealed record OpenSslCaFile(X509Certificate2Collection Certificates, IR
     }
 
     /// <summary>
-    /// This file's certificates, then the <c>--capath</c> ones: a certificate both hold keeps this
-    /// file's settings, as OpenSSL loads the file before it looks in the directory.
+    /// This file's or directory's certificates, then the ones of a <c>--capath</c> directory whose subject names it does not hold: OpenSSL
+    /// looks in a directory only for a name nothing before it holds, so another certificate of such a name is not trusted (ADR-1917).
     /// </summary>
-    /// <param name="directory">The certificates of the <c>--capath</c> directories.</param>
+    /// <param name="directory">The certificates of the directory looked in next.</param>
     /// <returns>All the certificates and which of them are rejected.</returns>
     internal OpenSslCaFile FollowedBy(OpenSslCaFile directory)
     {
+        var heldNames = Certificates.Select(NameOf).ToHashSet(StringComparer.Ordinal);
+        X509Certificate2[] lookedUp = [.. directory.Certificates.Where(certificate => !heldNames.Contains(NameOf(certificate)))];
         var rejected = directory.RejectedForServerAuthentication
-            .Except(Certificates.Select(certificate => certificate.Thumbprint))
+            .Intersect(lookedUp.Select(certificate => certificate.Thumbprint))
             .Union(RejectedForServerAuthentication)
             .ToHashSet(StringComparer.Ordinal);
-        return new OpenSslCaFile([.. Certificates, .. directory.Certificates], rejected);
+        return new OpenSslCaFile([.. Certificates, .. lookedUp], rejected);
     }
+
+    private static string NameOf(X509Certificate2 certificate) => OpenSslSubjectNameHash.ComparedFormOf(certificate.SubjectName);
 
     private static IEnumerable<(X509Certificate2 Certificate, bool Rejects)> ReadBlocks(string pem, bool everyLabelMayHoldSettings)
     {

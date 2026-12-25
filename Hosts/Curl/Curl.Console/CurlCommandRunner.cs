@@ -283,6 +283,11 @@ namespace Curl.Console;
 /// accepting <c>--ech</c>; off by default, as every reference build refuses it (ADR-0918). Tests and the conformance
 /// harness turn it on to reach the hand-built ECH.
 /// </param>
+/// <param name="parsesAsNtlmBuild">
+/// Whether the command line is read as a curl built with NTLM reads it (<see cref="CommandLineOptions.ActsAsNtlmBuild" />),
+/// accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and <c>--no-proxy-ntlm</c> and keeping <c>CURLAUTH_NTLM</c> in <c>--anyauth</c>;
+/// by default whatever the NTLM extension says (on unless <c>CURL_EXTENSIONS</c> is <c>0</c>, ADR-1644); <see langword="false" /> reads it as curl 8.24.0, which dropped NTLM, does (ADR-1641).
+/// </param>
 /// <param name="maxNoClobberNumber">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default, as in curl's release build (ADR-1530, BL-6203).</param>
 /// <param name="debugWriteOut">What <c>-w</c> prints in place of the clock, the measured values and the library version under curl's debug-build test variables; <see langword="null" />, the default, prints them as measured (ADR-0732, BL-2909).</param>
 /// <param name="extensionOptions">The extensions' long options the parser reads where curl has no option of that name (ADR-1006); <see langword="null" />, the default, reads every registered extension's (<see cref="ExtensionCommandLineOptions.For" />). None is read under <c>CURL_EXTENSIONS=0</c>. Tests pass their own to reach an option no extension registers yet.</param>
@@ -323,6 +328,7 @@ internal sealed partial class CurlCommandRunner(
     Func<Api.Options.EasyOptions, IReadOnlyList<EasySetopt>>? easySetoptsOf = null,
     DebugWriteOutStandIn? debugWriteOut = null,
     bool parsesAsEchBuild = false,
+    bool? parsesAsNtlmBuild = null,
     IReadOnlyList<ExtensionOption>? extensionOptions = null,
     IReadOnlyList<IArgumentExpander>? argumentExpanders = null,
     int maxNoClobberNumber = NoClobberFileName.LastNumber)
@@ -379,6 +385,17 @@ internal sealed partial class CurlCommandRunner(
     /// <c>--stderr</c> replaces it with its file or standard output (<see cref="RedirectStandardErrorAsync" />).
     /// </summary>
     private Stream standardError = standardError;
+
+    /// <summary><see cref="standardError" /> as it stands now, for the writer the extension hooks are lent, which is made before the runner is (BL-7340).</summary>
+    internal Stream CurrentStandardError => standardError;
+
+    /// <summary>
+    /// Gets where <c>--stderr</c> sends standard error, behind the write gate the run puts in front of it before its
+    /// first transfer, or <see langword="null" /> while standard error is the process's own. A program an extension starts has its
+    /// standard error copied there (BL-7351).
+    /// </summary>
+    internal Stream? RedirectedStandardError =>
+        standardErrorFile is not null || standardErrorIsStandardOutput ? standardError : null;
 
     /// <summary>
     /// What curl's C <c>stderr</c> is, where <c>-D %</c> writes: the stream the runner was given, until a
@@ -519,6 +536,21 @@ internal sealed partial class CurlCommandRunner(
     /// before the remaining URLs, as curl does, and its own line replaces the <c>curl: (1)</c> line.
     /// </summary>
     private static readonly TransferResult IpfsQueryFailure =
+        TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol");
+
+    /// <summary>
+    /// The result of <c>-G</c> or <c>--url-query</c> on a URL curl cannot parse: exit 3, whose <c>%{errormsg}</c> is
+    /// curl's generic text for the code (STD-532, BL-7004). It is compared by reference, so that the run ends at it,
+    /// and <see cref="WriteQueryRejectedLineAsync" />'s line replaces the <c>curl: (3)</c> line.
+    /// </summary>
+    private static readonly TransferResult QueryRejectedFailure =
+        TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL");
+
+    /// <summary>
+    /// The result of <c>-G</c> or <c>--url-query</c> on a URL of a scheme that is not served: exit 1 (BL-7268). Compared by
+    /// reference and reported as <see cref="QueryRejectedFailure" /> is.
+    /// </summary>
+    private static readonly TransferResult QueryOnUnservedSchemeFailure =
         TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol");
 
     /// <summary>
@@ -813,16 +845,16 @@ internal sealed partial class CurlCommandRunner(
         await WriteDefaultConfigFileNoteAsync(parsed.NotedDefaultConfigFile).ConfigureAwait(false);
         await OpenDiagnosticLogAsync(parsed, filesTriedWhileParsing).ConfigureAwait(false);
 
-        int exitCode = await RunAcceptedAsync(parsed.Options, parsed.Groups, parsed.WarningLinesAfterTransfers).ConfigureAwait(false);
-        if (parsed.RefusalAfterGroups is not { } refusalAfterGroups)
+        if (await RefuseLaterMethodConflictAsync(parsed).ConfigureAwait(false) is { } conflictExitCode)
         {
-            return exitCode;
+            return conflictExitCode;
         }
 
         // curl 8.21.0 refuses a later -:/--next group only once the groups before it have run
         // (test686: "htdhdhdtp://localhost --next" exits 2).
-        await WriteRefusalLinesAsync(refusalAfterGroups).ConfigureAwait(false);
-        return (int)refusalAfterGroups.ExitCode;
+        return parsed.RefusalAfterGroups is { } refusalAfterGroups
+            ? await RunBeforeRefusedGroupAsync(parsed, refusalAfterGroups).ConfigureAwait(false)
+            : await RunAcceptedAsync(parsed.Options, parsed.Groups, parsed.WarningLinesAfterTransfers).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -904,6 +936,9 @@ internal sealed partial class CurlCommandRunner(
         RemoteNameUrlMalformedFailure,
         RemoteNameUnsupportedSchemeFailure,
         IpfsQueryFailure,
+        QueryRejectedFailure,
+        QueryOnUnservedSchemeFailure,
+        UploadUrlMalformedFailure,
         TransferPerformer.InterfaceSetoptFailure,
         TransferPerformer.EchSetoptFailure,
     };

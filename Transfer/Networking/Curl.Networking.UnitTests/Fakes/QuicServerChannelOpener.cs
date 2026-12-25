@@ -32,6 +32,9 @@ public sealed class QuicServerChannelOpener : IUdpChannelOpener
     /// <summary>Gets an exception every receive throws, or <see langword="null" /> to receive normally.</summary>
     public Exception? ReceiveFailure { get; init; }
 
+    /// <summary>Gets whether a send throws once the server has the client's Finished, as when the server is gone by then.</summary>
+    public bool SendFailsAfterTheHandshake { get; init; }
+
     /// <summary>Gets every channel opened, in order.</summary>
     internal List<Channel> Opened { get; } = [];
 
@@ -109,6 +112,11 @@ public sealed class QuicServerChannelOpener : IUdpChannelOpener
 
         public ValueTask SendAsync(ReadOnlyMemory<byte> datagram, EndPoint destination, CancellationToken cancellationToken)
         {
+            if (opener.SendFailsAfterTheHandshake && server is { ClientFinishedReceived: true })
+            {
+                throw new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused);
+            }
+
             lock (_inbound)
             {
                 foreach (var answer in server?.Receive(datagram.ToArray()) ?? [])

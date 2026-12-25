@@ -86,19 +86,19 @@ internal sealed partial class CurlCommandRunner
                 url,
                 transferOptions,
                 () => new EngineToolTransferOutputs(
-                    RateLimited(options, toStandardOutput ? FlushedEachWriteUnderNoBuffer(options, InTextModeUnderUseAscii(options, GuardedStandardOutput(terminalGuard))) : Stream.Null),
+                    RateLimited(options, url, toStandardOutput ? FlushedEachWriteUnderNoBuffer(options, InTextModeUnderUseAscii(options, GuardedStandardOutput(terminalGuard))) : Stream.Null),
                     headerOutput,
                     BodyHeaderStyles: toStandardOutput ? HeaderStylesFor(options, url) : null),
                 _ =>
                 {
                     rewinder.Rewind();
-                    return AttemptInputsOf(options, range, options.ResumeFrom, formBody, upload, proxy);
+                    return AttemptInputsOf(options, url, range, options.ResumeFrom, formBody, upload, proxy);
                 });
             TransferResult result = toStandardOutput
                 ? await TransferToStandardOutputAsync(follower, options, attempt, terminalGuard).ConfigureAwait(false)
                 : await FollowRetryingAsync(follower, options, attempt, options.ResumeFrom, null).ConfigureAwait(false);
 
-            return await WriteProgressAndAbandonedRetryWarningAsync(options, result, options.ResumeFrom, toStandardOutput)
+            return await WriteProgressAndAbandonedRetryWarningAsync(options, await SaveKeptEtagAsync(options, result).ConfigureAwait(false), options.ResumeFrom, toStandardOutput)
                 .ConfigureAwait(false);
         }
 
@@ -109,16 +109,15 @@ internal sealed partial class CurlCommandRunner
                 follower, options, url, target, range, resumeFrom, headerOutput, formBody, upload, proxy)
             .ConfigureAwait(false);
 
-        return await WriteProgressAndAbandonedRetryWarningAsync(options, fileResult, resumeFrom, toStandardOutput: false)
+        return await WriteProgressAndAbandonedRetryWarningAsync(options, await SaveKeptEtagAsync(options, fileResult).ConfigureAwait(false), resumeFrom, toStandardOutput: false)
             .ConfigureAwait(false);
     }
 
     /// <summary>
     /// Writes the transfer's progress meter (<see cref="WriteProgressAsync" />), then the held
-    /// <c>-o</c> open warning (<see cref="RunningTransferState.OutputFileOpenWarning" />), then the warning
-    /// <c>--retry</c> gave up its retries with, if any, unless <c>-s</c>: curl 8.21.0 printed
-    /// test366's <c>Retry-After</c> warning after the meter's last line, not inside it (measured
-    /// 2026-10-10, BL-2008 Notes).
+    /// <c>-o</c> open warning (<see cref="RunningTransferState.OutputFileOpenWarning" />). The warning
+    /// <c>--retry</c> gave up its retries with is written later, by <see cref="ReportAsync" />, after the
+    /// failure line (curl 8.24.0, test5031) and so after the meter's last line (test366, BL-2008 Notes).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="result">The transfer's result.</param>
@@ -136,11 +135,6 @@ internal sealed partial class CurlCommandRunner
         {
             Running.OutputFileOpenWarning = null;
             await WriteErrorLineAsync(openWarning).ConfigureAwait(false);
-        }
-
-        if (Running.AbandonedRetryWarning is { } warning)
-        {
-            await WriteWarningUnlessSilentAsync(options, warning).ConfigureAwait(false);
         }
 
         return written;

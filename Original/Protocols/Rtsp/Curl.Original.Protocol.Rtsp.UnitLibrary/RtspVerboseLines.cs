@@ -49,7 +49,7 @@ internal static class RtspVerboseLines
     /// <param name="port">The port the connection was opened to.</param>
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:554 left intact</c>.</returns>
     internal static string LeftIntact(long connectionNumber, string host, int port) =>
-        string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {host}:{port} left intact");
+        ConnectionLeftIntactLine.Format(connectionNumber, host, port);
 
     /// <summary>
     /// Reports the head of a <c>401</c> the request is sent again on the same connection to answer, as curl 8.23.0 does
@@ -60,6 +60,14 @@ internal static class RtspVerboseLines
     internal static void ReportIgnoredBody(ITransferEvents events, RtspReplyHead head)
     {
         events.ReportInfo("Ignoring the response-body");
+        ReportIgnoredBodySize(events, head);
+    }
+
+    /// <summary>Reports the size set while ignoring a reply's body, when a <c>Content-Length</c> gave one.</summary>
+    /// <param name="events">The transfer's events.</param>
+    /// <param name="head">The reply's head.</param>
+    internal static void ReportIgnoredBodySize(ITransferEvents events, RtspReplyHead head)
+    {
         if (head.HeaderLines.Any(line => line.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)))
         {
             events.ReportInfo("setting size while ignoring");
@@ -88,10 +96,19 @@ internal static class RtspVerboseLines
         });
     }
 
-    /// <summary>Formats the line curl writes before it sends a request with <paramref name="authorization" />, such as <c>Server auth using Basic with user 'a'</c>.</summary>
-    /// <param name="authorization">The <c>Authorization</c> header value; its first word is the scheme.</param>
-    /// <param name="userName">The user name the credentials carry.</param>
-    /// <returns>The line.</returns>
-    internal static string ServerAuthUsing(string authorization, string? userName) =>
-        string.Create(CultureInfo.InvariantCulture, $"Server auth using {authorization.Split(' ')[0]} with user '{userName}'");
+    /// <summary>
+    /// Formats the line curl writes before it sends a request with an auth scheme picked, such as
+    /// <c>Server auth using Basic with user 'a'</c>, or gives <see langword="null" /> when it picked none (STD-510).
+    /// </summary>
+    /// <param name="authorization">The <c>Authorization</c> header value the request sends, or <see langword="null" /> for none; its first word is the scheme.</param>
+    /// <param name="allowedSchemes">The schemes the transfer allows: <c>--digest</c> picks Digest before any challenge even though no value is sent.</param>
+    /// <param name="userName">The user name the credentials carry, or <see langword="null" /> when there are no credentials.</param>
+    /// <returns>The line, or <see langword="null" />.</returns>
+    internal static string? ServerAuthUsing(string? authorization, HttpAuthSchemes allowedSchemes, string? userName)
+    {
+        string? scheme = authorization is not null
+            ? authorization.Split(' ')[0]
+            : (allowedSchemes == HttpAuthSchemes.Digest && userName is not null ? "Digest" : null);
+        return scheme is null ? null : string.Create(CultureInfo.InvariantCulture, $"Server auth using {scheme} with user '{userName}'");
+    }
 }

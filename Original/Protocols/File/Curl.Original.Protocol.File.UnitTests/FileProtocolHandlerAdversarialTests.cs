@@ -20,7 +20,7 @@ public sealed class FileProtocolHandlerAdversarialTests
 {
     private const string ResumeFailedMessage = "failed to resume file:// transfer";
 
-    private const string CouldNotResumeDownloadMessage = "Could not resume download";
+    private static readonly string CouldNotResumeDownloadMessage = FileTransferMessages.OffsetBeyondFileSize(long.MaxValue, 10);
 
     /// <summary>
     /// The write size curl uses for a <c>file://</c> download body.

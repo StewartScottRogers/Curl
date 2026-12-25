@@ -1,6 +1,7 @@
 using Curl.Extended.Protocol.McpClient.Stdio;
 using Curl.Extended.Protocol.McpClient.StreamableHttp;
 using Curl.Extended.Protocol.McpClient.Wire;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.McpClient.Client;
@@ -12,7 +13,8 @@ namespace Curl.Extended.Protocol.McpClient.Client;
 /// </summary>
 /// <param name="connector">Opens the connection to an HTTP endpoint.</param>
 /// <param name="processStarter">Starts a local server.</param>
-internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcessStarter processStarter) : IProtocolHandler
+/// <param name="redirectedStandardError">Gives where <c>--stderr</c> sends a local server's standard error, or <see langword="null"/> to leave it on the process's own (<see cref="ProtocolHandlerServices.RedirectedStandardError"/>).</param>
+internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcessStarter processStarter, Func<Stream?>? redirectedStandardError = null) : IProtocolHandler
 {
     /// <summary>The scheme of the local-process form.</summary>
     internal const string StdioScheme = "mcp+stdio";
@@ -33,12 +35,22 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if ((RefusalUnderSslRequired(context) ?? PartialTransferRefusal(context)) is { } refusal)
+        {
+            return refusal;
+        }
+
         McpToolCall? call = context.PostData is { } body ? McpToolCall.From(body) : null;
         if (context.PostData is not null && call is null)
         {
-            return TransferResult.Failure(CurlExitCode.BadFunctionArgument, NotAToolCall);
+            return TransferResult.Failure(CurlExitCode.FailedInit, NotAToolCall);
         }
 
+        return await WholeResultTransfer.RunAsync(context, output => RunSessionAsync(context, call, output)).ConfigureAwait(false);
+    }
+
+    private async ValueTask<TransferResult> RunSessionAsync(ITransferContext context, McpToolCall? call, Stream output)
+    {
         IMcpSession session;
         try
         {
@@ -52,10 +64,34 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
         context.Progress.ReportTransferStarted();
         await using (session.ConfigureAwait(false))
         {
-            var flow = new McpClientFlow(session, context.Output, context.CancellationToken);
-            return await TransferAsync(flow, session, call, context.CancellationToken).ConfigureAwait(false);
+            var flow = new McpClientFlow(session, output, context.CancellationToken);
+            return await TransferAsync(flow, session, call, context.PostData?.Length ?? 0, context.CancellationToken).ConfigureAwait(false);
         }
     }
+
+    // mcp+stdio:// runs a local program and opens no connection, so there is nothing for TLS to protect.
+    private static TransferResult? RefusalUnderSslRequired(ITransferContext context) =>
+        string.Equals(context.Url.Scheme, StdioScheme, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : SslRequiredRefusal.RefusalOf(context, McpHttpSession.SecureScheme);
+
+    // MCP has no way to ask for part of a result, so -r and -C are refused rather than ignored: a resumed download
+    // would append the whole result to the partial file (EXT-293). A resume from offset 0 asks for all of it.
+    private static TransferResult? PartialTransferRefusal(ITransferContext context)
+    {
+        bool ranged = context.RangeText is not null || context.Range is not null;
+        if (!ranged && !context.ResumeUploadFromUnknownOffset && context.ResumeFrom.GetValueOrDefault() == 0)
+        {
+            return null;
+        }
+
+        string option = ranged ? "-r/--range" : "-C/--continue-at";
+        return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support {option}; it transfers only whole results");
+    }
+
+    // A tool call the server received and then refused still sent its body: %{size_upload} counts it (EXT-224, BL-6905).
+    private static TransferReport UploadReportOf(McpClientFlow flow, long bodyLength) =>
+        new() { UploadSize = flow.ToolCallWasSent ? bodyLength : 0 };
 
     /// <summary>Gives the exit code an exception from the exchange ends the transfer with, or <see langword="null"/> for one it does not handle.</summary>
     internal static CurlExitCode? ExitCodeOf(Exception exception) => exception switch
@@ -70,7 +106,7 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
     private static CurlExitCode ExitCodeOfHttp(McpHttpException exception) =>
         exception.StatusCode == 401 ? CurlExitCode.LoginDenied : CurlExitCode.WeirdServerReply;
 
-    private static async Task<TransferResult> TransferAsync(McpClientFlow flow, IMcpSession session, McpToolCall? call, CancellationToken cancellationToken)
+    private static async Task<TransferResult> TransferAsync(McpClientFlow flow, IMcpSession session, McpToolCall? call, long bodyLength, CancellationToken cancellationToken)
     {
         try
         {
@@ -88,11 +124,11 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
             await session.EndAsync(cancellationToken).ConfigureAwait(false);
             return succeeded
                 ? TransferResult.Success(flow.BytesWritten)
-                : new TransferResult(CurlExitCode.HttpReturnedError, flow.BytesWritten, ToolReportedError);
+                : new TransferResult(CurlExitCode.HttpReturnedError, flow.BytesWritten, ToolReportedError) { Report = UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten } };
         }
         catch (Exception failure) when (ExitCodeOf(failure) is { } exitCode)
         {
-            return new TransferResult(exitCode, flow.BytesWritten, failure.Message);
+            return new TransferResult(exitCode, flow.BytesWritten, ServerTextEscaping.EscapeControlCharacters(failure.Message)) { Report = UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten } };
         }
     }
 
@@ -105,6 +141,6 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
 
         McpStdioCommand command = McpStdioCommand.From(context.Url)
             ?? throw new McpClientException(CurlExitCode.UrlMalformat, NoLocalCommand);
-        return McpStdioClientSession.Start(processStarter, command, context.TimeProvider, context.MaxTime, context.OperationStarted);
+        return McpStdioClientSession.Start(processStarter, command, context.TimeProvider, context.MaxTime, context.OperationStarted, redirectedStandardError?.Invoke());
     }
 }

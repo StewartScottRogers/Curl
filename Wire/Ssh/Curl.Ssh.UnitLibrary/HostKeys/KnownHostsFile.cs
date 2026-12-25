@@ -99,15 +99,15 @@ internal sealed class KnownHostsFile
 
         await using (content.ConfigureAwait(false))
         {
-            using StreamReader reader = new(content, Encoding.UTF8);
+            using StreamReader reader = new(content, Utf8WithoutMark, detectEncodingFromByteOrderMarks: false);
             return Parse(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false));
         }
     }
 
     /// <summary>
-    /// Finds the entry curl 8.23.0 narrows the host-key list by: the first entry that is plain and
+    /// Finds the entry curl 8.24.0 narrows the host-key list by: the first entry that is plain and
     /// equals <paramref name="host" />, is <c>[name]:port</c> with this port and a <c>name</c>
-    /// <paramref name="host" /> starts with (curl compares only the bracketed name's length), or is
+    /// equal to <paramref name="host" /> (curl 8.24.0 also compares the length; 8.23.0 took a prefix), or is
     /// hashed and has a key that <c>libssh2_knownhost_checkp</c> finds for <paramref name="host" />
     /// among the entries of its type (a hashed name cannot be read, so curl asks libssh2 whether
     /// the host has that very key). A <c>[</c> entry without <c>]:</c> is skipped.
@@ -237,7 +237,7 @@ internal sealed class KnownHostsFile
         }
 
         int end = name.IndexOf("]:", StringComparison.Ordinal);
-        return end >= 0 && LeadingNumber(name[(end + 2)..]) == port && host.StartsWith(name[1..end], StringComparison.Ordinal);
+        return end >= 0 && LeadingNumber(name[(end + 2)..]) == port && name[1..end] == host;
     }
 
     private static int LeadingNumber(string text)

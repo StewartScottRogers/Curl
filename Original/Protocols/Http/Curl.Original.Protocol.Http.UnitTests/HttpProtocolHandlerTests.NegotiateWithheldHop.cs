@@ -18,7 +18,7 @@ namespace Curl.Original.Protocol.Http;
 public sealed partial class HttpProtocolHandlerTests
 {
     private const string WithheldHopRequest =
-        "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+        "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     [TestMethod]
     [DataRow(SecurityDelegation.None, DisplayName = "(1), (3), (4) without --delegation")]

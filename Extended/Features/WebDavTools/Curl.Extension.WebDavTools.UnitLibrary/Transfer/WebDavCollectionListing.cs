@@ -1,4 +1,5 @@
 using System.Text;
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebDavTools.Multistatus;
 using Curl.Extension.WebDavTools.Propfind;
@@ -59,7 +60,7 @@ internal sealed record WebDavCollectionListing(TransferResult Result, IReadOnlyL
         var read = WebDavMultistatusReader.Read(body);
         return read.Entries is { } entries
             ? new(result, entries)
-            : Failed(CurlExitCode.WeirdServerReply, "The 207 Multistatus body was refused: " + read.Failure);
+            : Failed(CurlExitCode.WeirdServerReply, "The 207 Multistatus body was refused: " + ServerTextEscaping.EscapeControlCharacters(read.Failure!));
     }
 
     private static WebDavCollectionListing Failed(CurlExitCode exitCode, string message) => new(TransferResult.Failure(exitCode, message), null);

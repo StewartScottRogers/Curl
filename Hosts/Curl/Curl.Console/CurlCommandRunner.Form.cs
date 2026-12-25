@@ -20,7 +20,7 @@ internal sealed partial class CurlCommandRunner
             standardInput)
         {
             SevenBitRefusalWaitsForSend = true,
-            DirectoryReadFailsAtSend = true,
+            ReadFailureWaitsForSend = true,
         };
 
     /// <summary>
@@ -54,10 +54,10 @@ internal sealed partial class CurlCommandRunner
 
         await using (form.Body.Content.ConfigureAwait(false))
         {
-            return StandardInputFormShortRead(options, mimePost, form.Body)
-                ?? await TransferWithFormBodyAsync(
-                        follower, dispatch, options, transferUrl, transfer, range, headerOutput, form.Body, upload, mimeMessage)
-                    .ConfigureAwait(false);
+            StreamBody sent = FormBodyToSend(options, form);
+            return await TransferWithFormBodyAsync(
+                    follower, dispatch, options, transferUrl, transfer, range, headerOutput, sent, upload, mimeMessage)
+                .ConfigureAwait(false);
         }
     }
 
@@ -95,36 +95,28 @@ internal sealed partial class CurlCommandRunner
         parallelRun is not null && transfer.UrlIndex != options.Urls.Count - 1;
 
     /// <summary>
-    /// The length of each option group's first <c>-F</c> body that read standard input, by group, so a later
-    /// transfer of the group, whose <c>@-</c> part finds standard input drained, fails as curl 8.22.0's does.
+    /// The length of each option group's first <c>-F</c> body that read standard input, by group, which a later
+    /// transfer of the group, whose <c>@-</c> part finds standard input drained, still declares.
     /// </summary>
     private readonly Dictionary<CommandLineOptions, long> standardInputFormLengths = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
-    /// Fails a transfer whose <c>-F</c> body reads standard input after an earlier transfer of its option group drained
-    /// it: curl 8.22.0 keeps the length its group's form first declared, so the shorter read fails before anything is
-    /// sent with exit 26, <c>client mime read EOF fail, only &lt;read&gt;/&lt;needed&gt; of needed bytes read</c>, and
-    /// <c>%{size_upload}</c> the bytes read (CGR-175, ADR-0958).
+    /// The body a built form's transfer sends: the built one, or, when it reads standard input that an earlier
+    /// transfer of its option group drained, one declared as long as that group's first that fails with exit 26
+    /// <c>read error getting mime data</c> where the input would start, as curl 8.24.0 does (BL-7204, ADR-1901).
     /// </summary>
-    /// <returns>The failure, or <see langword="null" /> to send the body.</returns>
-    private TransferResult? StandardInputFormShortRead(CommandLineOptions options, EasyMimeBody mimePost, StreamBody body)
+    private StreamBody FormBodyToSend(CommandLineOptions options, MultipartFormBuildResult form)
     {
-        if (!MultipartFormPartMapping.FromMimeBody(mimePost).Any(part => part.ReadsStandardInput))
+        StreamBody body = form.Body!;
+        if (form.StandardInputDataOffset is not { } offset)
         {
-            return null;
+            return body;
         }
 
-        long read = body.Length.GetValueOrDefault();
-        if (standardInputFormLengths.TryAdd(options, read) || read >= standardInputFormLengths[options])
-        {
-            return null;
-        }
-
-        return TransferResult.Failure(
-                CurlExitCode.ReadError,
-                $"client mime read EOF fail, only {read}/{standardInputFormLengths[options]} of needed bytes read")
-            with
-        { Report = new TransferReport { UploadSize = read } };
+        long length = body.Length.GetValueOrDefault();
+        return standardInputFormLengths.TryAdd(options, length) || length >= standardInputFormLengths[options]
+            ? body
+            : MultipartFormBodyBuilder.FailingWhereStandardInputRanOut(body, offset, standardInputFormLengths[options]);
     }
 
     /// <summary>
@@ -176,6 +168,15 @@ internal sealed partial class CurlCommandRunner
     private static TransferResult FormRunEndingFailureOf(TransferResult failure) =>
         failure.ExitCode == CurlExitCode.ReadError && failure.ErrorMessage == MultipartFormBodyBuilder.OpenFailedMessage ? CannotOpenUploadFileFailure : failure;
 
+    private static bool IsRefusedFormEncoder(TransferResult failure) =>
+        failure.ExitCode == CurlExitCode.BadFunctionArgument && failure.ErrorMessage == MultipartFormBodyBuilder.UnknownEncoderMessage;
+
+    private static void NoteFormEncoderRefused(RunningTransferState running, CommandLineOptions options, UrlTransfer transfer)
+    {
+        running.OutputFileName = NamedOutputFileOf(options, transfer);
+        running.FormEncoderRefused = true;
+    }
+
     /// <summary>
     /// Turns a <c>-F</c> form whose file cannot be opened into <see cref="CannotOpenUploadFileFailure" />, which ends
     /// the run and leaves <c>%{conn_id}</c> and <c>%{xfer_id}</c> at -1 as for <c>-T</c> (STD-124, BL-5442).
@@ -188,6 +189,11 @@ internal sealed partial class CurlCommandRunner
     {
         Running.EndedBeforeLibcurlWasSetUp = true;
         NoteLibcurlSetupFailure(LibcurlSetupFailure.FormNotBuilt);
+        if (IsRefusedFormEncoder(failure))
+        {
+            NoteFormEncoderRefused(Running, options, transfer);
+        }
+
         if (!ReferenceEquals(FormRunEndingFailureOf(failure), CannotOpenUploadFileFailure))
         {
             return failure;

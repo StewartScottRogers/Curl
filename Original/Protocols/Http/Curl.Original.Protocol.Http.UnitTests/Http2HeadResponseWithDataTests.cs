@@ -45,7 +45,7 @@ public sealed class Http2HeadResponseWithDataTests
     }
 
     [TestMethod]
-    public async Task ReadToEndAsync_GetStreamEndingAtFinalHeadWithContentLength_EndsWithoutGoAway()
+    public async Task ReadToEndAsync_GetStreamEndingAtFinalHeadAndAPeerThatCloses_FailsWith16()
     {
         HpackEncoder server = new();
         List<byte> scripted = [.. Http2FrameCodec.Serialize(Http2FrameFactory.CreateSettings([]))];
@@ -56,11 +56,10 @@ public sealed class Http2HeadResponseWithDataTests
         byte[] buffer = new byte[256];
 
         int read = await stream.ReadAsync(buffer, CancellationToken.None);
-        await stream.ReadToEndAsync(CancellationToken.None);
-        int tail = await stream.ReadAsync(buffer, CancellationToken.None);
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(async () => await stream.ReadToEndAsync(CancellationToken.None));
 
-        Assert.AreEqual(0, tail);
         Assert.IsTrue(read > 0);
+        Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
     }
 
     [TestMethod]

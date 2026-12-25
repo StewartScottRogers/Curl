@@ -95,7 +95,7 @@ public sealed class RoutingFtpProtocolHandlerTests
         Diagnostics.ActWritten(server);
         Diagnostics.Act("ports", string.Join(", ", server.Targets.Select(target => target.Port)));
 
-        const string ExpectedCommands = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+        const string ExpectedCommands = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
         Diagnostics.AssertWritten(ExpectedCommands, server);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual("hello", Encoding.Latin1.GetString(output.ToArray()));

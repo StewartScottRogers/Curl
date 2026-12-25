@@ -4,16 +4,18 @@ using Curl.Authentication;
 namespace Curl.Conformance.UnitProgram.Hashes;
 
 /// <summary>
-/// The port of curl 8.22.0's <c>tests/unit/unit1979.c</c>: AWS SigV4's <c>canon_path</c>, here
-/// <see cref="AwsSigV4UriEncoding.CanonicalPath"/>. curl normalizes the path for every service but S3, so a
-/// row that does not normalize runs with the service <c>s3</c> and one that does with <c>execute-api</c>.
+/// The port of curl 8.24.0's <c>tests/unit/unit1979.c</c>: AWS SigV4's <c>canon_path</c>, here
+/// <see cref="AwsSigV4UriEncoding.CanonicalPath"/>. curl keeps a path's <c>%XX</c> escapes for S3 alone, so a
+/// row that does not normalize runs with the service <c>s3</c> and one that does with <c>execute-api</c> (BL-7151).
 /// </summary>
 public sealed class Unit1979AwsSigV4CanonicalPath : IUnitProgram
 {
     private static readonly (string Name, bool Normalize, string UrlPart, string CanonicalUrl)[] Rows =
     [
         ("test-equals-encode", true, "/a=b", "/a%3Db"),
-        ("test-equals-noencode", false, "/a=b", "/a=b"),
+        ("test-equals-noencode", false, "/a=b", "/a%3Db"),
+        ("test-colon-noencode", false, "/bucket/test:key", "/bucket/test%3Akey"),
+        ("test-already-encoded-noencode", false, "/bucket/test%3Akey", "/bucket/test%3Akey"),
         ("test-s3-tables", true,
             "/tables/arn%3Aaws%3As3tables%3Aus-east-1%3A022954301426%3Abucket%2Fjasoehartablebucket/jasoeharnamespace/jasoehartable/encryption",
             "/tables/arn%253Aaws%253As3tables%253Aus-east-1%253A022954301426%253Abucket%252Fjasoehartablebucket/jasoeharnamespace/jasoehartable/encryption"),

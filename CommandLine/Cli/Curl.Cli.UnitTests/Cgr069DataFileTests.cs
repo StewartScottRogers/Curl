@@ -66,14 +66,14 @@ public sealed class Cgr069DataFileTests
     }
 
     [TestMethod]
-    public void OpensAsUnreadableDirectory_RegularFileOffWindows_IsFalse()
+    public void OpensButCannotBeRead_RegularFileOffWindows_IsFalse()
     {
         string file = Path.GetTempFileName();
         try
         {
-            bool opens = DiskDataFileReader.ForPlatform(false).OpensAsUnreadableDirectory(file);
+            bool opens = DiskDataFileReader.ForPlatform(false).OpensButCannotBeRead(file);
 
-            Diagnostics.Assert("opens as unreadable directory", false, opens);
+            Diagnostics.Assert("opens but cannot be read", false, opens);
             Assert.IsFalse(opens);
         }
         finally
@@ -83,13 +83,13 @@ public sealed class Cgr069DataFileTests
     }
 
     [TestMethod]
-    public void OpensAsUnreadableDirectory_DefaultMember_IsFalse()
+    public void OpensButCannotBeRead_DefaultMember_IsFalse()
     {
         IDataFileReader reader = new RecordingDataFileReader();
 
-        bool opens = reader.OpensAsUnreadableDirectory(Path.GetTempPath());
+        bool opens = reader.OpensButCannotBeRead(Path.GetTempPath());
 
-        Diagnostics.Assert("opens as unreadable directory", false, opens);
+        Diagnostics.Assert("opens but cannot be read", false, opens);
         Assert.IsFalse(opens);
     }
 

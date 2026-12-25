@@ -137,7 +137,7 @@ public sealed partial class EngineCompositionTests
     }
 
     [TestMethod]
-    public void CreateTransports_NoTimeProviderGiven_SslStreamTlsProviderTimesOnTimeProviderSystem()
+    public void CreateTransports_NoTimeProviderGiven_TlsProviderTimesOnTimeProviderSystem()
     {
         Diagnostics.Arrange("arguments", "gophers://example.com/");
         CurlTransports transports = EngineComposition.CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(NoOptions()), EasyOptionsFromCommandLine.NetworkOf(NoOptions()), EasyOptionsFromCommandLine.TlsOf(NoOptions()), EasyOptionsFromCommandLine.HttpOf(NoOptions()), EasyOptionsFromCommandLine.ProxyOf(NoOptions()), EasyOptionsFromCommandLine.AuthenticationOf(NoOptions()));
@@ -149,7 +149,7 @@ public sealed partial class EngineCompositionTests
     }
 
     [TestMethod]
-    public void CreateTransports_GivenTimeProvider_SslStreamTlsProviderSharesTheTcpConnectorsTimeProvider()
+    public void CreateTransports_GivenTimeProvider_TlsProviderSharesTheTcpConnectorsTimeProvider()
     {
         TimeProvider timeProvider = new ReplacementTimeProvider();
         Diagnostics.Arrange("time provider", timeProvider.GetType().Name);
@@ -164,16 +164,20 @@ public sealed partial class EngineCompositionTests
         Assert.AreSame(timeProvider, CapturedDependency<TimeProvider>(transports.UdpDatagramConnector));
     }
 
-    // ADR-0140: SslStream for every option set it can honour, the hand-built client for a
+    // The client of a connection no option routes: SslStream in the Schannel build, the hand-built client in the OpenSSL build (ADR-1878).
+    private static Type PlainTlsProvider => OperatingSystem.IsWindows() ? typeof(SslStreamTlsProvider) : typeof(HandBuiltTlsProvider);
+
+    // ADR-0140: the platform's plain client for every option set it can honour, the hand-built client for a
     // --tls-max of TLS 1.0 or 1.1 (the legacy-versions row), origin and proxy alike.
     [TestMethod]
-    [DataRow(TlsVersion.SystemDefault, typeof(SslStreamTlsProvider))]
-    [DataRow(TlsVersion.Tls12, typeof(SslStreamTlsProvider))]
-    [DataRow(TlsVersion.Tls13, typeof(SslStreamTlsProvider))]
+    [DataRow(TlsVersion.SystemDefault, null)]
+    [DataRow(TlsVersion.Tls12, null)]
+    [DataRow(TlsVersion.Tls13, null)]
     [DataRow(TlsVersion.Tls10, typeof(HandBuiltTlsProvider))]
     [DataRow(TlsVersion.Tls11, typeof(HandBuiltTlsProvider))]
-    public void CreateTlsProvider_ByTheCeiling_IsTheProviderTheRoutingRuleChooses(TlsVersion maximumVersion, Type expected)
+    public void CreateTlsProvider_ByTheCeiling_IsTheProviderTheRoutingRuleChooses(TlsVersion maximumVersion, Type? routed)
     {
+        var expected = routed ?? PlainTlsProvider;
         Diagnostics.Arrange("maximum version", maximumVersion);
         var options = new TlsClientOptions(MaximumVersion: maximumVersion);
 
@@ -186,7 +190,7 @@ public sealed partial class EngineCompositionTests
     }
 
     [TestMethod]
-    public void CreateTransports_WithTlsMax10_UpgradesTheOriginWithTheHandBuiltClientAndTheProxyWithSslStream()
+    public void CreateTransports_WithTlsMax10_UpgradesTheOriginWithTheHandBuiltClientAndTheProxyWithThePlatformsClient()
     {
         Diagnostics.Arrange("arguments", "--tls-max 1.0 https://example.com/");
         CurlTransports transports = EngineComposition.CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(Parse("--tls-max", "1.0", "https://example.com/")), EasyOptionsFromCommandLine.NetworkOf(Parse("--tls-max", "1.0", "https://example.com/")), EasyOptionsFromCommandLine.TlsOf(Parse("--tls-max", "1.0", "https://example.com/")), EasyOptionsFromCommandLine.HttpOf(Parse("--tls-max", "1.0", "https://example.com/")), EasyOptionsFromCommandLine.ProxyOf(Parse("--tls-max", "1.0", "https://example.com/")), EasyOptionsFromCommandLine.AuthenticationOf(Parse("--tls-max", "1.0", "https://example.com/")));
@@ -195,7 +199,7 @@ public sealed partial class EngineCompositionTests
         Diagnostics.Act("proxy tls provider type", transports.ProxyTlsProvider.GetType().Name);
         Diagnostics.Assert("origin tls provider type", nameof(HandBuiltTlsProvider), transports.TlsProvider.GetType().Name);
         Assert.IsInstanceOfType<HandBuiltTlsProvider>(transports.TlsProvider);
-        Assert.IsInstanceOfType<SslStreamTlsProvider>(transports.ProxyTlsProvider);
+        Assert.IsInstanceOfType(transports.ProxyTlsProvider, PlainTlsProvider);
         Assert.AreSame(transports.TlsProvider, CapturedDependency<ITlsProvider>(transports.TcpConnector, "<tlsProvider>"));
     }
 
@@ -213,11 +217,11 @@ public sealed partial class EngineCompositionTests
         Diagnostics.Act("proxy tls provider type", transports.ProxyTlsProvider.GetType().Name);
         Diagnostics.Assert("origin tls provider type", nameof(HandBuiltTlsProvider), transports.TlsProvider.GetType().Name);
         Assert.IsInstanceOfType<HandBuiltTlsProvider>(transports.TlsProvider);
-        Assert.IsInstanceOfType<SslStreamTlsProvider>(transports.ProxyTlsProvider);
+        Assert.IsInstanceOfType(transports.ProxyTlsProvider, PlainTlsProvider);
     }
 
     [TestMethod]
-    public void CreateTransports_TcpConnector_ReceivesTcpDialerAndSecureSslStreamTlsProvider()
+    public void CreateTransports_TcpConnector_ReceivesTcpDialerAndSecureTlsProvider()
     {
         Diagnostics.Arrange("arguments", "gophers://example.com/");
         CurlTransports transports = EngineComposition.CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(NoOptions()), EasyOptionsFromCommandLine.NetworkOf(NoOptions()), EasyOptionsFromCommandLine.TlsOf(NoOptions()), EasyOptionsFromCommandLine.HttpOf(NoOptions()), EasyOptionsFromCommandLine.ProxyOf(NoOptions()), EasyOptionsFromCommandLine.AuthenticationOf(NoOptions()));
@@ -289,7 +293,7 @@ public sealed partial class EngineCompositionTests
     }
 
     [TestMethod]
-    public void CreateTransports_InsecureCaCertificateAndTlsv13_SslStreamTlsProviderReceivesMappedOptions()
+    public void CreateTransports_InsecureCaCertificateAndTlsv13_TlsProviderReceivesMappedOptions()
     {
         Diagnostics.Arrange("arguments", "-k --cacert x.pem --tlsv1.3 gophers://example.com/");
         CommandLineOptions options = Parse("-k", "--cacert", "x.pem", "--tlsv1.3", "gophers://example.com/");
@@ -345,7 +349,7 @@ public sealed partial class EngineCompositionTests
     }
 
     [TestMethod]
-    public void CreateTransports_CaPathCertKeyAndCiphers_SslStreamTlsProviderReceivesMappedOptions()
+    public void CreateTransports_CaPathCertKeyAndCiphers_TlsProviderReceivesMappedOptions()
     {
         Diagnostics.Arrange("arguments", "--capath certs --cert c.p12:pw --key k.pem --ciphers AES128-SHA --tls13-ciphers TLS_AES_128_GCM_SHA256 https://example.com/");
         CommandLineOptions options = Parse(

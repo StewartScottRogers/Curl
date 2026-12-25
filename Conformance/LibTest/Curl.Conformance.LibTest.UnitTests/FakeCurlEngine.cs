@@ -63,7 +63,7 @@ internal sealed class FakeCurlEngine : ICurlEngine
     public IEasyTransfer CreateEasy()
     {
         CreatingEasy?.Invoke();
-        var easy = new FakeEasyTransfer(PerformResult, Info, Performing) { Importing = Importing, Informing = Informing, ConnectOnly = ConnectOnly, Pauses = Pauses, TransferHeaders = Headers, WebSocketConnection = WebSocket, Disposing = () => { DisposedEasyCount++; EasyDisposing?.Invoke(); } };
+        var easy = new FakeEasyTransfer(PerformResult, Info, Performing) { Importing = Importing, Informing = Informing, ConnectOnly = ConnectOnly, Pauses = Pauses, Pausing = Pausing, TransferHeaders = Headers, WebSocketConnection = WebSocket, Disposing = () => { DisposedEasyCount++; EasyDisposing?.Invoke(); } };
         CreatedEasies.Add(easy);
         return easy;
     }
@@ -110,6 +110,9 @@ internal sealed class FakeCurlEngine : ICurlEngine
     /// <summary>Every <c>curl_easy_pause</c> any of its easy transfers was given.</summary>
     public List<CurlPause> Pauses { get; } = [];
 
+    /// <summary>When set, the answer of every <c>curl_easy_pause</c> of its easy transfers; otherwise it answers <see cref="CurlCode.Ok"/>.</summary>
+    public Func<CurlPause, CurlCode>? Pausing { get; init; }
+
     /// <summary>How many of its easy transfers were disposed (<c>curl_easy_cleanup</c>).</summary>
     public int DisposedEasyCount { get; private set; }
 
@@ -149,10 +152,12 @@ internal sealed class FakeCurlEngine : ICurlEngine
 
         public List<CurlPause> Pauses { get; init; } = [];
 
+        public Func<CurlPause, CurlCode>? Pausing { get; init; }
+
         public CurlCode Pause(CurlPause directions)
         {
             Pauses.Add(directions);
-            return CurlCode.Ok;
+            return Pausing?.Invoke(directions) ?? CurlCode.Ok;
         }
 
         public ValueTask<CurlCode> UpkeepAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

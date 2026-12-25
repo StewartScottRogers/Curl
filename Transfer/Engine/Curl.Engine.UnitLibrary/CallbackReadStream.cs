@@ -49,6 +49,12 @@ internal class CallbackReadStream(ReadCallback callback, EasyPauseGate? pauseGat
     internal bool Aborted { get; private set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether an abort fails the read with a <see cref="RequestBodyReadFailedException" /> that
+    /// ends the transfer with exit 42, for a handler such as telnet that takes any other failed read as the end of the upload.
+    /// </summary>
+    internal bool AbortFailsTransfer { get; set; }
+
+    /// <summary>
     /// Gets or sets how many bytes the read callback has given since the stream was made or last rewound; a move back to
     /// an offset through the seek callback counts the bytes before it as given.
     /// </summary>
@@ -230,7 +236,7 @@ internal class CallbackReadStream(ReadCallback callback, EasyPauseGate? pauseGat
         if (read == ReadCallbackResult.Abort)
         {
             Aborted = true;
-            throw new IOException(AbortedText);
+            throw AbortFailsTransfer ? new RequestBodyReadFailedException(CurlExitCode.AbortedByCallback, AbortedText) : new IOException(AbortedText);
         }
 
         if (read < 0 || read > length)

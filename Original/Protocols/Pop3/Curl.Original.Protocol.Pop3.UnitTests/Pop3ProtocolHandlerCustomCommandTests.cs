@@ -100,18 +100,19 @@ public sealed class Pop3ProtocolHandlerCustomCommandTests
     [DataRow("MSG", "MSG 1", "+OK", DisplayName = "-X MSG /1")]
     [DataRow("XTND", "XTND 1", "+OK", DisplayName = "-X XTND /1")]
     [DataRow("TOP", "TOP 1", "+OK", DisplayName = "-X TOP /1")]
-    public async Task ExecuteAsync_BodyExpectedButOnlyAStatusLineComes_WaitsForTheBodyUntilTheServerHangsUp(
+    public async Task ExecuteAsync_BodyExpectedButOnlyAStatusLineComes_WaitsForTheBodyUntilTheServerHangsUpThenFailsPartialFile(
         string custom, string line, string reply)
     {
-        // Measured: curl waited until the recorder hung up, then exit 0 with nothing written and no QUIT.
+        // curl waits until the recorder hangs up, then (8.24.0) exit 18 with nothing written and no QUIT.
         Pop3Run run = await RunAsync(Url + "1", Mail(custom), Opening, reply + "\r\n");
 
         Diagnostics.Diff("sent", Capa + line + "\r\n", run.Sent);
         Assert.AreEqual(Capa + line + "\r\n", run.Sent);
         Diagnostics.AssertValues("run.Output count", 0, run.Output.Count());
         Assert.IsEmpty(run.Output);
-        Diagnostics.AssertResult(TransferResult.Success(0), run.Result);
-        Assert.AreEqual(TransferResult.Success(0), run.Result);
+        TransferResult expected = TransferResult.Failure(CurlExitCode.PartialFile, Pop3SessionMessages.BodyEndedBeforeEndMarker);
+        Diagnostics.AssertResult(expected, run.Result);
+        Assert.AreEqual(expected, run.Result);
     }
 
     [TestMethod]

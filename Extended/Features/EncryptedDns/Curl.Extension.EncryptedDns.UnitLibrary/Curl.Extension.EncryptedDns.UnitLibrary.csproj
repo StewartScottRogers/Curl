@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Transfer\Core\Curl.Core.UnitLibrary\Curl.Core.UnitLibrary.csproj" />
     <ProjectReference Include="..\..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
     <ProjectReference Include="..\..\..\Abstractions\Curl.Extension.Abstractions.UnitLibrary\Curl.Extension.Abstractions.UnitLibrary.csproj" />
     <ProjectReference Include="..\..\..\..\Wire\Quic\Curl.Quic.UnitLibrary\Curl.Quic.UnitLibrary.csproj" />

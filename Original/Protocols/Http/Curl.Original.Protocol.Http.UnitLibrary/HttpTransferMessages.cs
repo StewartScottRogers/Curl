@@ -102,6 +102,12 @@ internal static class HttpTransferMessages
     internal const string CarriageReturnInHeader = "Carriage return found in header";
 
     /// <summary>
+    /// The exit 8 message for a head line after the status line that starts with a carriage
+    /// return but is not exactly a carriage return and line feed (curl 8.24.0, <c>http_rw_hd</c>).
+    /// </summary>
+    internal const string InvalidHeaderTermination = "Invalid header termination";
+
+    /// <summary>
     /// The exit 8 message for a Content-Length header that is not a list of equal decimal
     /// numbers, or that disagrees with another Content-Length header.
     /// </summary>
@@ -124,8 +130,8 @@ internal static class HttpTransferMessages
     internal const string ReceiveFailed = "Failure when receiving data from the peer";
 
     /// <summary>
-    /// The exit 56 message for an HTTP/2 connection a GOAWAY with an error ended part way
-    /// through a response (CGR-272, measured on curl 8.18.0 with nghttp2).
+    /// The exit 56 message for a stream a GOAWAY with NO_ERROR left unprocessed before its final head,
+    /// which the handler sends again on a new connection.
     /// </summary>
     internal const string Http2GoAwayReceiveFailure = ReceiveFailurePrefix + "Connection reset by peer";
 
@@ -146,16 +152,16 @@ internal static class HttpTransferMessages
     /// <summary>
     /// The exit 56 message for an HTTP/3 field section whose header name or value is longer than
     /// nghttp3 allows: nghttp3 fails the read, curl closes the QUIC connection, and the error its
-    /// closing connection then reports is the one curl 8.23.0 prints (BL-6517; inferred from
-    /// <c>cf-ngtcp2-cmn.c</c>, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// closing connection then reports is the one curl 8.24.0 prints, <c>ERR_CALLBACK_FAILURE</c>
+    /// (curl 8.23.0 printed <c>ERR_CLOSING</c>; BL-6517, BL-6912, STD-501).
     /// </summary>
-    internal const string Http3HeaderTooLarge = "ngtcp2_conn_writev_stream returned error: ERR_CLOSING";
+    internal const string Http3HeaderTooLarge = "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE";
 
     /// <summary>
     /// The exit 56 message for an HTTP/3 response body that breaks its head's framing (DATA past
     /// <c>content-length</c>, a body on a 204, a 304 or a response to HEAD, or a stream that ends
     /// short of it): the same closing-connection error as <see cref="Http3HeaderTooLarge" />, since
-    /// nghttp3 fails the read the same way (BL-6491, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// nghttp3 fails the read the same way (BL-6491, curl 8.24.0 ends it with <c>ERR_CALLBACK_FAILURE</c>).
     /// </summary>
     internal const string Http3MessageFramingBroken = Http3HeaderTooLarge;
 
@@ -372,7 +378,7 @@ internal static class HttpTransferMessages
     /// its start, such as stdin: curl 8.21.0's <c>cr_in_rewind</c> (<c>lib/sendf.c</c>) fails with
     /// it when the tool's seek callback answers <c>CURL_SEEKFUNC_CANTSEEK</c>, which is 2 (ADR-0279).
     /// </summary>
-    internal const string UploadSeekFailed = "seek callback returned error 2";
+    internal const string UploadSeekFailed = IRewindableUpload.SeekFailedMessage;
 
     /// <summary>
     /// The <c>-v</c> line curl 8.21.0's <c>Curl_client_start</c> (<c>lib/sendf.c</c>) writes after
@@ -420,19 +426,8 @@ internal static class HttpTransferMessages
     internal static string Http3ReadStreamFailed(string errorName) =>
         $"nghttp3_conn_read_stream returned error: {errorName}";
 
-    /// <summary>
-    /// Gives an HTTP/2 error code's name as nghttp2's <c>nghttp2_http2_strerror</c> gives it,
-    /// <c>unknown</c> for a code RFC 9113 does not list.
-    /// </summary>
-    internal static string Http2ErrorName(Curl.Http2.Http2ErrorCode errorCode) =>
-        (uint)errorCode < Http2ErrorNames.Length ? Http2ErrorNames[(uint)errorCode] : "unknown";
-
-    private static readonly string[] Http2ErrorNames =
-    [
-        "NO_ERROR", "PROTOCOL_ERROR", "INTERNAL_ERROR", "FLOW_CONTROL_ERROR", "SETTINGS_TIMEOUT",
-        "STREAM_CLOSED", "FRAME_SIZE_ERROR", "REFUSED_STREAM", "CANCEL", "COMPRESSION_ERROR",
-        "CONNECT_ERROR", "ENHANCE_YOUR_CALM", "INADEQUATE_SECURITY", "HTTP_1_1_REQUIRED",
-    ];
+    /// <summary>Gives an HTTP/2 error code's name as curl prints it (<see cref="Curl.Http2.Http2ErrorCodeName.Of" />).</summary>
+    internal static string Http2ErrorName(Curl.Http2.Http2ErrorCode errorCode) => Curl.Http2.Http2ErrorCodeName.Of(errorCode);
 
     /// <summary>
     /// The exit 100 message for one head line, or one header with its continuation lines
@@ -627,6 +622,18 @@ internal static class HttpTransferMessages
     /// </summary>
     internal const string BadContentEncoding = "Unrecognized or bad HTTP Content or Transfer-Encoding";
 
+    /// <summary>The exit 61 message for a gzip body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string GzipStreamEndedBeforeCompletion = "Gzip stream ended before completion";
+
+    /// <summary>The exit 61 message for a deflate body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string DeflateStreamEndedBeforeCompletion = "Deflate stream ended before completion";
+
+    /// <summary>The exit 61 message for a Brotli body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string BrotliStreamEndedBeforeCompletion = "Brotli stream ended before completion";
+
+    /// <summary>The exit 61 message for a Zstandard body that ends before its frame does (curl 8.24.0, BL-6838).</summary>
+    internal const string ZstdStreamEndedBeforeCompletion = "Zstd stream ended before completion";
+
     /// <summary>
     /// The exit 23 message for a <c>--compressed</c> body with bytes after the end of its
     /// gzip, zlib or Brotli stream (measured, BL-281 Notes).
@@ -653,6 +660,12 @@ internal static class HttpTransferMessages
     /// The exit 33 message for a <c>-C</c> resume the response does not honour.
     /// </summary>
     internal const string ResumeNotSupported = "HTTP server does not seem to support byte ranges. Cannot resume.";
+
+    /// <summary>
+    /// The exit 33 message for a <c>-C</c> resume a 416 refuses while its <c>Content-Range</c> gives another size than
+    /// the offset (curl 8.24.0, STD-607).
+    /// </summary>
+    internal const string RemoteSizeDiffersFromOffset = "Cannot resume: remote file size differs from offset";
 
     /// <summary>
     /// The exit 63 message for a Content-Length over the <c>--max-filesize</c> limit.
@@ -815,6 +828,15 @@ internal static class HttpTransferMessages
         string.Create(CultureInfo.InvariantCulture, $"Connection timed out after {elapsedMilliseconds} milliseconds");
 
     /// <summary>
+    /// Formats the exit 28 message for a connect that <c>--connect-timeout</c> ended, as curl 8.24.0 prints it
+    /// (<c>lib/cf-ip-happy.c</c>, BL-6808): not <see cref="ConnectionTimedOut" />, which is what <c>-m</c> ending a connect prints.
+    /// </summary>
+    /// <param name="elapsedMilliseconds">Milliseconds since this request started.</param>
+    /// <returns>The message, such as <c>Connection timeout after 1020 ms</c>.</returns>
+    internal static string ConnectionTimeout(long elapsedMilliseconds) =>
+        string.Create(CultureInfo.InvariantCulture, $"Connection timeout after {elapsedMilliseconds} ms");
+
+    /// <summary>
     /// Formats the exit 28 message for a name resolve that a time limit ended (measured, BL-6074).
     /// </summary>
     /// <param name="elapsedMilliseconds">Milliseconds since this request started.</param>
@@ -876,6 +898,14 @@ internal static class HttpTransferMessages
         string.Create(
             CultureInfo.InvariantCulture,
             $"Failure writing output to destination, passed {passed} returned {returned}");
+
+    /// <summary>
+    /// Formats the exit 23 message for a header write the header output failed.
+    /// </summary>
+    /// <param name="passed">The size of the header line offered to the output.</param>
+    /// <returns>The message, such as <c>client returned ERROR on write of 20 bytes</c>.</returns>
+    internal static string ClientReturnedWriteError(int passed) =>
+        string.Create(CultureInfo.InvariantCulture, $"client returned ERROR on write of {passed} bytes");
 
     /// <summary>
     /// Formats the exit 26 message for a request body stream that failed a read, or ended,

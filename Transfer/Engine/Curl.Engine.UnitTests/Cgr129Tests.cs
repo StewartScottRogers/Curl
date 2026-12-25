@@ -38,6 +38,7 @@ public sealed class Cgr129Tests
                 CloseSocket = socket =>
                 {
                     closed.Add((socket.Handle, SocketTypeOf(socket.Handle)));
+                    new SafeSocketHandle(socket.Handle, ownsHandle: true).Dispose();
                     return 0;
                 },
             },
@@ -55,29 +56,84 @@ public sealed class Cgr129Tests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_OpenerAskedAndConnectionHasASocket_ClosesThatSocketBeforeTheConnection()
+    public async Task ConnectAsync_OpenerAskedAndGivenTheDialersSocket_ClosesThatSocketAfterTheConnection()
     {
         List<string> calls = [];
         SocketCallbackConnector connector = Create(
-            new OpenerAskingConnector(opener => opener.Open(new IPEndPoint(IPAddress.Loopback, 1)), ConnectResult.Connected(new HandleConnection(calls, 5150))),
+            new OpenerAskingConnector(
+                opener =>
+                {
+                    opener.Open(new IPEndPoint(IPAddress.Loopback, 1));
+                    opener.CreatedSocketTaker!(new IPEndPoint(IPAddress.Loopback, 1), 5150);
+                },
+                ConnectResult.Connected(new HandleConnection(calls, 5150))),
             calls);
 
         ConnectResult result = await connector.ConnectAsync(new("h", 1, UseTls: false), CancellationToken.None);
         await result.Connection!.DisposeAsync();
 
-        CollectionAssert.AreEqual(new[] { "close 5150", "dispose" }, calls);
+        CollectionAssert.AreEqual(new[] { "dispose", "close 5150" }, calls);
     }
 
     [TestMethod]
-    public async Task ConnectAsync_OpenerNotAskedAndConnectionHasASocket_ClosesThatSocketBeforeTheConnection()
+    public async Task ConnectAsync_OpenerNotAskedButGivenTheDialersSocket_ClosesThatSocketAfterTheConnection()
     {
         List<string> calls = [];
-        SocketCallbackConnector connector = Create(new OpenerAskingConnector(_ => { }, ConnectResult.Connected(new HandleConnection(calls, 6060))), calls);
+        SocketCallbackConnector connector = Create(
+            new OpenerAskingConnector(opener => opener.CreatedSocketTaker!(new UnixDomainSocketEndPoint("/tmp/s"), 6060), ConnectResult.Connected(new HandleConnection(calls, 6060))),
+            calls);
 
         ConnectResult result = await connector.ConnectAsync(new("h", 1, UseTls: false), CancellationToken.None);
         await result.Connection!.DisposeAsync();
 
-        CollectionAssert.AreEqual(new[] { "close 6060", "dispose" }, calls);
+        CollectionAssert.AreEqual(new[] { "dispose", "close 6060" }, calls);
+    }
+
+    // The connection closes such a socket itself, so the callback must not be given its number (ADR-1836).
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ConnectAsync_ConnectionKeepsItsSocket_ClosesTheEngineNumber(bool asked)
+    {
+        List<string> calls = [];
+        SocketCallbackConnector connector = Create(
+            new OpenerAskingConnector(
+                opener =>
+                {
+                    if (asked)
+                    {
+                        opener.Open(new IPEndPoint(IPAddress.Loopback, 1));
+                    }
+                },
+                ConnectResult.Connected(new HandleConnection(calls, 7070))),
+            calls);
+
+        ConnectResult result = await connector.ConnectAsync(new("h", 1, UseTls: false), CancellationToken.None);
+        await result.Connection!.DisposeAsync();
+
+        CollectionAssert.AreEqual(new[] { "dispose", "close 1" }, calls);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_SocketOptionAloneAndOpenerNotAsked_GetsTheConnectionsSocket()
+    {
+        List<nint> seen = [];
+        SocketCallbackConnector connector = new(
+            new OpenerAskingConnector(_ => { }, ConnectResult.Connected(new HandleConnection([], 6060))),
+            new EasyCallbackOptions
+            {
+                SocketOption = (socket, _) =>
+                {
+                    seen.Add(socket.Handle);
+                    return SocketOptionResult.Ok;
+                },
+            },
+            new CurlSocketHandles(),
+            TimeProvider.System);
+
+        await connector.ConnectAsync(new("h", 1, UseTls: false), CancellationToken.None);
+
+        CollectionAssert.AreEqual(new nint[] { 6060 }, seen);
     }
 
     [TestMethod]

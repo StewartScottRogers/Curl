@@ -311,6 +311,38 @@ public sealed class TransferRetrierTests
         CollectionAssert.AreEqual(Seconds(5), run.Waits);
     }
 
+    // EXT-285: a storage or registry extension's 503 is the same transient answer as http://'s.
+    [TestMethod]
+    [DataRow("s3://b/k")]
+    [DataRow("gs://b/k")]
+    [DataRow("az://a/c/b")]
+    [DataRow("abfs://f@a/p")]
+    [DataRow("oci://r/n:t")]
+    public async Task RunAsync_AnExtensionAnsweredOverHttp_RetriesATransientStatusAfterRetryAfter(string url)
+    {
+        TransferResult throttled = Failed(CurlExitCode.HttpReturnedError, 503) with { Report = Report(503, "3") with { AnsweredOverHttp = true } };
+
+        Run run = await Retry(new RetryPolicy { Retries = 2 }, CurlUrl.Parse(url), throttled, Http(200));
+
+        Expect("run.Waits", Seconds(3), run.Waits);
+        CollectionAssert.AreEqual(Seconds(3), run.Waits);
+        Expect("run.Result.ExitCode", CurlExitCode.Ok, run.Result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode);
+    }
+
+    [TestMethod]
+    [DataRow(true, 404)]
+    [DataRow(false, 503)]
+    public async Task RunAsync_AnotherSchemesStatusThatIsNotTransientHttp_IsFinal(bool answeredOverHttp, int status)
+    {
+        TransferResult failed = Failed(CurlExitCode.HttpReturnedError, status) with { Report = Report(status) with { AnsweredOverHttp = answeredOverHttp } };
+
+        Run run = await Retry(new RetryPolicy { Retries = 2 }, CurlUrl.Parse("s3://b/k"), failed, Http(200));
+
+        Expect("run.Attempts", 1, run.Attempts);
+        Assert.AreEqual(1, run.Attempts);
+    }
+
     [TestMethod]
     public async Task RunAsync_RetryAfterHeaderNameInAnyCase_IsRead()
     {

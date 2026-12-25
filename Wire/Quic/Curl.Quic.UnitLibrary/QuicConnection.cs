@@ -9,7 +9,9 @@ namespace Curl.Quic;
 /// offered through the multiplexed-connection contract HTTP/3 uses (ADR-0144, BL-721). One
 /// loop owns the channel: it sends what the connection has queued, receives the server's
 /// datagrams and runs the loss detection timer, and wakes whenever a stream is written,
-/// read or aborted so what that queued goes out, and runs the idle timer (keep-alive PING, idle timeout). Readers, writers and openers never touch
+/// read or aborted so what that queued goes out, and runs the idle timer (keep-alive PING, idle timeout). Over an
+/// <see cref="IPathCheckingDatagramChannel" /> it also has the path checked and sends a PING each time nothing has
+/// arrived for the channel's quiet time (ADR-1886). Readers, writers and openers never touch
 /// the channel; they change the <see cref="QuicClientConnectionState" />'s streams under one lock
 /// and wait for the loop to report that something arrived.
 /// </summary>
@@ -22,6 +24,11 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
     private readonly IDatagramChannel channel;
 
     private readonly TimeProvider timeProvider;
+
+    private readonly IPathCheckingDatagramChannel? pathChecking;
+
+    // When a datagram last arrived from the server or the path was last checked; only the loop touches it.
+    private long quietSince;
 
     private readonly Lock gate = new();
 
@@ -61,6 +68,8 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         this.state = handshake;
         this.channel = channel;
         this.timeProvider = timeProvider;
+        pathChecking = channel as IPathCheckingDatagramChannel;
+        quietSince = timeProvider.GetTimestamp();
         loop = RunAsync();
     }
 
@@ -342,7 +351,12 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         await SendAsync(datagrams).ConfigureAwait(false);
     }
 
-    // Waits for a datagram until the loss detection or idle timer is due, the pacer lets held data go, or a stream change wakes the loop.
+    // How long until the path is due a check: never on a channel that cannot check it.
+    private TimeSpan TimeUntilPathCheck => pathChecking is null
+        ? Timeout.InfiniteTimeSpan
+        : TimeSpan.FromTicks(Math.Max(0, (pathChecking.QuietBeforePathCheck - timeProvider.GetElapsedTime(quietSince)).Ticks));
+
+    // Waits for a datagram until the loss detection, idle or path check timer is due, the pacer lets held data go, or a stream change wakes the loop.
     private async Task ReceiveOrTimeOutAsync(byte[] buffer)
     {
         TimeSpan untilTimeout;
@@ -350,6 +364,7 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         lock (gate)
         {
             untilTimeout = Earlier(Earlier(state.TimeUntilLossDetectionTimeout, state.TimeUntilIdleTimer), state.TimeUntilPacedSend);
+            untilTimeout = Earlier(untilTimeout, TimeUntilPathCheck);
             wakeToken = wake.Token;
         }
 
@@ -360,6 +375,7 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
             var received = await channel.ReceiveAsync(buffer, linked.Token).ConfigureAwait(false);
             if (received.RemoteEndPoint.Equals(channel.ServerEndPoint))
             {
+                quietSince = timeProvider.GetTimestamp();
                 await ReceiveAsync(buffer.AsMemory(0, received.Length)).ConfigureAwait(false);
             }
         }
@@ -377,14 +393,26 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
     // operation (Windows reports SocketError.OperationAborted when the cancel races the read); neither is a channel failure (BL-5565).
     private static bool IsAbortedRead(Exception error) => error is OperationCanceledException or SocketException { SocketErrorCode: SocketError.OperationAborted };
 
-    // Runs the loss detection timer and the idle timer, whichever is due: probes and
-    // keep-alives go out, and an idle timeout fails the connection. When only the pacer was due,
-    // neither does anything and the loop's next turn sends what the pacer now lets go.
-    private Task RunDueTimersAsync() => RunStepAsync(() =>
+    // Runs the path check, the loss detection timer and the idle timer, whichever is due: probes,
+    // keep-alives and the PING that follows a path check go out, and an idle timeout fails the
+    // connection. When only the pacer was due, none does anything and the loop's next turn sends
+    // what the pacer now lets go.
+    private async Task RunDueTimersAsync()
     {
-        IReadOnlyList<byte[]> probes = state.TimeUntilLossDetectionTimeout == TimeSpan.Zero ? state.OnLossDetectionTimeout() : [];
-        return [.. probes, .. state.OnIdleTimer()];
-    });
+        var checksPath = TimeUntilPathCheck == TimeSpan.Zero;
+        if (checksPath)
+        {
+            await pathChecking!.CheckPathAsync(stop.Token).ConfigureAwait(false);
+            quietSince = timeProvider.GetTimestamp();
+        }
+
+        await RunStepAsync(() =>
+        {
+            IReadOnlyList<byte[]> pathPing = checksPath ? state.PingPath() : [];
+            IReadOnlyList<byte[]> probes = state.TimeUntilLossDetectionTimeout == TimeSpan.Zero ? state.OnLossDetectionTimeout() : [];
+            return [.. pathPing, .. probes, .. state.OnIdleTimer()];
+        }).ConfigureAwait(false);
+    }
 
     private Task ReceiveAsync(ReadOnlyMemory<byte> datagram) => RunStepAsync(() => state.Receive(datagram));
 

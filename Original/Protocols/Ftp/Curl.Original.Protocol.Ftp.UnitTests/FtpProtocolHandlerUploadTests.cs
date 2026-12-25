@@ -55,8 +55,8 @@ public sealed class FtpProtocolHandlerUploadTests
             Seekable(Upload),
             progress: progress);
 
-        diagnostics.DiffSent(LogInSent + "CWD dir\r\nCWD sub\r\n" + PassiveSent + "STOR file.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD dir\r\nCWD sub\r\n" + PassiveSent + "STOR file.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD dir\r\nCWD sub\r\n" + PassiveSent + "STOR file.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD dir\r\nCWD sub\r\n" + PassiveSent + "STOR file.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         diagnostics.Assert("data connection disposed", true, run.Data.IsDisposed);
@@ -83,8 +83,8 @@ public sealed class FtpProtocolHandlerUploadTests
             LoggedIn + DirectoryChanged + Passive + Opened + Complete + Bye,
             Seekable(Upload));
 
-        diagnostics.DiffSent(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR up.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR up.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR up.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR up.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(TransferResult.Success(12), run.Result);
@@ -103,8 +103,8 @@ public sealed class FtpProtocolHandlerUploadTests
             LoggedIn + DirectoryChanged + Passive + Opened + Complete + Bye,
             Seekable(string.Empty));
 
-        diagnostics.DiffSent(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR e.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR e.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR e.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR e.txt\r\n", run.Sent);
         diagnostics.Assert("bytes sent on the data connection", 0, run.Data.Sent.Length);
         Assert.AreEqual(0, run.Data.Sent.Length);
         Assert.IsTrue(run.Data.IsDisposed);
@@ -128,7 +128,7 @@ public sealed class FtpProtocolHandlerUploadTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_StorRefusedWith553_FailsWithExit25AfterQuit()
+    public async Task ExecuteAsync_StorRefusedWith553_FailsWithExit25()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("upload", Upload);
@@ -140,28 +140,28 @@ public sealed class FtpProtocolHandlerUploadTests
             LoggedIn + DirectoryChanged + Passive + "553 Not allowed\r\n" + Bye,
             Seekable(Upload));
 
-        diagnostics.DiffSent(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD dir\r\n" + PassiveSent + "STOR f.txt\r\n", run.Sent);
         diagnostics.Assert("bytes sent on the data connection", 0, run.Data.Sent.Length);
         Assert.AreEqual(0, run.Data.Sent.Length);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.UploadFailed, "Failed FTP upload: 553"), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_StorRefusedWith550_FailsWithExit25AfterQuit()
+    public async Task ExecuteAsync_StorRefusedWith550_FailsWithExit25()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("upload", Upload);
 
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + "550 No\r\n" + Bye, Seekable(Upload));
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.UploadFailed, "Failed FTP upload: 550"), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_CwdRefusedDuringUpload_FailsWithExit9AfterQuitAndSendsNoMkd()
+    public async Task ExecuteAsync_CwdRefusedDuringUpload_FailsWithExit9AndSendsNoMkd()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("upload", Upload);
@@ -174,21 +174,21 @@ public sealed class FtpProtocolHandlerUploadTests
             LoggedIn + "550 No such dir\r\n" + Bye,
             Seekable(Upload));
 
-        diagnostics.DiffSent(LogInSent + "CWD dir\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "CWD dir\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + "CWD dir\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD dir\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RemoteAccessDenied, "Server denied you to change to the given directory"), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EndOfUploadAnswered451_FailsWithExit18AfterQuit()
+    public async Task ExecuteAsync_EndOfUploadAnswered451_FailsWithExit18()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("upload", Upload);
 
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Opened + "451 Local error\r\n" + Bye, Seekable(Upload));
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(CurlExitCode.PartialFile, run.Result.ExitCode);
@@ -204,8 +204,8 @@ public sealed class FtpProtocolHandlerUploadTests
 
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Opened + "250 ok\r\n" + Bye, Seekable(Upload));
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Success(12), run.Result);
     }
 
@@ -218,8 +218,8 @@ public sealed class FtpProtocolHandlerUploadTests
         // curl -C 5 -T up.txt: no SIZE; APPE with the seven bytes past the offset.
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Opened + Complete + Bye, Seekable(Upload), resumeFrom: 5);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "APPE f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "APPE f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "APPE f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "APPE f.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", " world\n", Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(" world\n", Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(TransferResult.Success(7), run.Result);
@@ -233,15 +233,15 @@ public sealed class FtpProtocolHandlerUploadTests
 
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Opened + Complete + Bye, Seekable(Upload), resumeFrom: 0);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Success(12), run.Result);
     }
 
     [TestMethod]
     [DataRow(12L, DisplayName = "-C 12, the file's length")]
     [DataRow(20L, DisplayName = "-C 20, past the file's end")]
-    public async Task ExecuteAsync_ContinueAtOrPastTheEnd_SendsOnlyQuitAndSucceeds(long offset)
+    public async Task ExecuteAsync_ContinueAtOrPastTheEnd_SendsNothingMoreAndSucceeds(long offset)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("upload", Upload);
@@ -250,8 +250,8 @@ public sealed class FtpProtocolHandlerUploadTests
         var events = new RecordingTransferEvents();
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Bye, Seekable(Upload), resumeFrom: offset, events: events);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent, run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent, run.Sent);
         Assert.AreEqual(0, run.Data.Sent.Length);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
         diagnostics.Assert("informational messages contain", "File already completely uploaded", string.Join("|", events.Info));
@@ -259,7 +259,7 @@ public sealed class FtpProtocolHandlerUploadTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EndOfUploadAnswered552_FailsWithExit70AfterQuit()
+    public async Task ExecuteAsync_EndOfUploadAnswered552_FailsWithExit70()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("upload", Upload);
@@ -267,8 +267,8 @@ public sealed class FtpProtocolHandlerUploadTests
         // curl 8.21.0 ftp_done: 552 is "Exceeded storage allocation", CURLE_REMOTE_DISK_FULL.
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Opened + "552 Quota exceeded\r\n" + Bye, Seekable(Upload));
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(CurlExitCode.RemoteDiskFull, run.Result.ExitCode);
@@ -285,8 +285,8 @@ public sealed class FtpProtocolHandlerUploadTests
         // curl -C 5 -T empty.txt: APPE with no bytes, exit 0.
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Opened + Complete + Bye, Seekable(string.Empty), resumeFrom: 5);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "APPE f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "APPE f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "APPE f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "APPE f.txt\r\n", run.Sent);
         Assert.AreEqual(0, run.Data.Sent.Length);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
     }
@@ -309,8 +309,8 @@ public sealed class FtpProtocolHandlerUploadTests
             resumeFrom: offset,
             progress: progress);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "APPE f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "APPE f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "APPE f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "APPE f.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(TransferResult.Success(12), run.Result);
@@ -327,8 +327,8 @@ public sealed class FtpProtocolHandlerUploadTests
         // curl -C - -T up.txt, SIZE answered 213 3: APPE with the nine bytes past it.
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + "213 3\r\n" + Opened + Complete + Bye, Seekable(Upload), fromUnknownOffset: true);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "SIZE f.txt\r\nAPPE f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "SIZE f.txt\r\nAPPE f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "SIZE f.txt\r\nAPPE f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "SIZE f.txt\r\nAPPE f.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", "lo world\n", Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual("lo world\n", Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(TransferResult.Success(9), run.Result);
@@ -345,15 +345,15 @@ public sealed class FtpProtocolHandlerUploadTests
         // curl -C - -T up.txt, SIZE answered 550 or 213 0: STOR with the whole file.
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + sizeReply + "\r\n" + Opened + Complete + Bye, Seekable(Upload), fromUnknownOffset: true);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "SIZE f.txt\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "SIZE f.txt\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "SIZE f.txt\r\nSTOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "SIZE f.txt\r\nSTOR f.txt\r\n", run.Sent);
         diagnostics.Diff("uploaded", Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(Upload, Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(TransferResult.Success(12), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ContinueFromTheServersSizeCoveringTheFile_SendsOnlyQuit()
+    public async Task ExecuteAsync_ContinueFromTheServersSizeCoveringTheFile_SendsNothingMore()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("SIZE reply", "213 12");
@@ -361,8 +361,8 @@ public sealed class FtpProtocolHandlerUploadTests
         // curl -C - -T up.txt, SIZE answered 213 12 (and 213 20 alike): no upload, exit 0.
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + "213 12\r\n" + Bye, Seekable(Upload), resumeFrom: 3, fromUnknownOffset: true);
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "SIZE f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "SIZE f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "SIZE f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "SIZE f.txt\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
     }
 
@@ -423,7 +423,7 @@ public sealed class FtpProtocolHandlerUploadTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerRefusedWith552BeforeTheWriteFailed_FailsWithExit70AfterQuit()
+    public async Task ExecuteAsync_ServerRefusedWith552BeforeTheWriteFailed_FailsWithExit70()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var data = ResettingDataConnection();
@@ -433,7 +433,7 @@ public sealed class FtpProtocolHandlerUploadTests
 
         Assert.AreEqual(CurlExitCode.RemoteDiskFull, run.Result.ExitCode);
         Assert.IsTrue(data.IsDisposed);
-        StringAssert.EndsWith(run.Sent, "QUIT\r\n");
+        Assert.DoesNotContain("QUIT", run.Sent);
     }
 
     [TestMethod]
@@ -567,8 +567,8 @@ public sealed class FtpProtocolHandlerUploadTests
 
         FtpRun run = await RunAsync(diagnostics, Url, LoggedIn + Passive + Opened + Complete + Bye, new ReadFailingStream());
 
-        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + PassiveSent + "STOR f.txt\r\n", run.Sent);
         Assert.AreEqual(0, run.Data.Sent.Length);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
     }

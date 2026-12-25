@@ -9,12 +9,12 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-15_1657
-closed: 2026-10-17_2225
-regression: false
+closed: 2026-12-16_1923
+regression: true
 items: [behaviour:test60]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
-task: BL-2371
-tasks: [BL-2371]
+task: BL-6832
+tasks: [BL-2371, BL-6832]
 ---
 # GF-0095 - A chunked -T - upload that waited for 100 Continue sends its closing chunk in a separate write, so Curl exits 56 on macOS where curl exits 0
 
@@ -51,9 +51,15 @@ In Curl.Protocol.Http.UnitLibrary, HttpRequestBodyWriter.StartReading sets heldB
 - 2026-12-04_0234: 0 of 1 items are gaps.
 - 2026-12-06_1618: 0 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-16_1923: 1 of 1 items are gaps.
+- 2026-12-18_1134: 0 of 1 items are gaps.
+- 2026-12-18_2049: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-10-15_1657: Opened by gap-behaviour.
 - 2026-10-15_1753: Filed BL-2371.
 - 2026-10-17_2225: Closed: run 2026-10-17_2225 measured every item as match or excluded on macos.
+- 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test60 as gap again on macos.
+- 2026-12-16_2109: Filed BL-6832.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on macos.

@@ -3,6 +3,7 @@ using Curl.Console;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -21,7 +22,7 @@ public sealed class EngineCompositionDnsServersTests
     [TestMethod]
     public void CreateDnsResolver_WithoutACaresOption_IsTheSystemResolver()
     {
-        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(Parse()), EasyOptionsFromCommandLine.TlsOf(Parse()), TimeProvider.System, new TcpDialer());
+        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(Parse()), EasyOptionsFromCommandLine.TlsOf(Parse()), HttpVersion.None, TimeProvider.System, new TcpDialer());
         Diagnostics.Act("resolver type", resolver.GetType().Name);
 
         Diagnostics.Assert("resolver type", nameof(SystemDnsResolver), resolver.GetType().Name);
@@ -35,7 +36,7 @@ public sealed class EngineCompositionDnsServersTests
     [DataRow("--dns-ipv6-addr", "::1")]
     public void CreateDnsResolver_WithACaresOption_IsTheHandBuiltResolver(string option, string value)
     {
-        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(Parse(option, value)), EasyOptionsFromCommandLine.TlsOf(Parse(option, value)), TimeProvider.System, new TcpDialer());
+        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(Parse(option, value)), EasyOptionsFromCommandLine.TlsOf(Parse(option, value)), HttpVersion.None, TimeProvider.System, new TcpDialer());
         Diagnostics.Act("resolver type", resolver.GetType().Name);
 
         Diagnostics.Assert("resolver type", nameof(DnsServerResolver), resolver.GetType().Name);

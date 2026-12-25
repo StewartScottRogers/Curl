@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 using Curl.Http2;
 
@@ -82,10 +83,10 @@ public sealed class GrpcFramingCases
             string proto = Path.Combine(directory, "greeter.proto");
             await File.WriteAllTextAsync(proto, GrpcUnaryCases.Proto);
             GrpcReferenceServer server = new(new GrpcScriptedService(GrpcUnaryCases.MethodPath, reply));
-            return await ExtendedConformanceHarness.RunAsync(
+            return await UnmovingClockRun.RunAsync(
                 CurlRunner,
                 [ReferenceRoute.Tcp(GrpcUnaryCases.Port, server)],
-                ["-sS", "-m", "10", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{GrpcUnaryCases.Port}{GrpcUnaryCases.MethodPath}"]);
+                ["-sS", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{GrpcUnaryCases.Port}{GrpcUnaryCases.MethodPath}"]);
         }
         finally
         {

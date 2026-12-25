@@ -158,11 +158,10 @@ public sealed class MqttProtocolHandlerTransferEventsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PublishPayloadInTwoPendingParts_ReportsEachPartAsItArrivesWithTheRemainState()
+    public async Task ExecuteAsync_PublishPayloadInTwoPartsWithinASecond_ReportsAgainOnlyForTheFirstRun()
     {
-        // Measured (BL-1434, BL-1442): 30 0B, a gap, 00 01 74 68 65 6C, a gap, 6C 6F 77 6F 72;
-        // curl wrote each part as it arrived, with "mqtt_doing: state [6]" before each run
-        // after the first and "EEEE AAAAGAIN" for each run that found nothing waiting.
+        // Measured (STD-578, curl 8.24.0): 30 0B, a gap, 00 01 74 68 65 6C, 300 ms, 6C 6F 77 6F 72;
+        // the run that read the second part wrote only "mqtt_doing: state [6]" first.
         Run run = await RunHeldAsync(
             "mqtt://h/t", null, [3, 4], Hex(Connack), Hex(Suback), Hex("30 0B"), Hex("00 01 74 68 65 6C"), Hex("6C 6F 77 6F 72"));
 
@@ -172,11 +171,56 @@ public sealed class MqttProtocolHandlerTransferEventsTests
                 [
                     State(0), Received("30"), Received("0B"), State(5), "* Remaining length: 11 bytes",
                     "* EEEE AAAAGAIN", State(6), "<= " + Latin1("00 01 74 68 65 6C"),
-                    State(6), "* EEEE AAAAGAIN", State(6), "<= " + Latin1("6C 6F 77 6F 72"),
+                    State(6), "<= " + Latin1("6C 6F 77 6F 72"),
                     State(0), "* Connection disconnected", "* shutting down connection #0",
                 ])
                 .ToArray()),
             run.Transcript);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_PublishPayloadStalledForASecond_ReportsTheRunThatFoundNothing()
+    {
+        // Measured (STD-578, curl 8.24.0): while the rest of a PUBLISH is awaited, each second
+        // passed writes "mqtt_doing: state [6]" and "EEEE AAAAGAIN"; nothing is written before.
+        ScriptedConnection connection = new(Hex(Connack), Hex(Suback), Hex("30 0B 00 01 74"), Hex("68 65 6C 6C 6F 77 6F 72"));
+        connection.HeldReads.Add(3);
+        ManualTimeProvider clock = new();
+        TranscriptTransferEvents events = new();
+        events.Recorded = () =>
+        {
+            if (events.Transcript[^1] == "* EEEE AAAAGAIN")
+            {
+                connection.ReleaseHeldRead();
+            }
+        };
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("mqtt://h/t"),
+            Output = new RecordingStream(),
+            Events = events,
+            TimeProvider = clock,
+        };
+
+        Task<TransferResult> transfer = ExecuteAsync(connection, context, 0);
+        CollectionAssert.DoesNotContain(events.Transcript, "* EEEE AAAAGAIN");
+        while (!transfer.IsCompleted)
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await Task.Yield();
+        }
+
+        await transfer;
+        CollectionAssert.AreEqual(
+            DiffTranscript(ConnectedAndSubscribed()
+                .Concat(
+                [
+                    State(0), Received("30"), Received("0B"), State(5), "* Remaining length: 11 bytes",
+                    "<= " + Latin1("00 01 74"), State(6), "* EEEE AAAAGAIN", State(6), "<= " + Latin1("68 65 6C 6C 6F 77 6F 72"),
+                    State(0), "* Connection disconnected", "* shutting down connection #0",
+                ])
+                .ToArray()),
+            events.Transcript);
     }
 
     [TestMethod]
@@ -204,26 +248,22 @@ public sealed class MqttProtocolHandlerTransferEventsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EmptyPacketThenBodies_ReportsStateNotHandled()
+    public async Task ExecuteAsync_EmptyPacketAfterSuback_ReportsTheMessageThenShuttingDown()
     {
-        // Measured: SUBACK, then 40 00, 30 02 00 01, 20 05 ...: curl read 00 01 as a fixed
-        // header and ended with "State not handled yet", exit 0.
-        Run run = await RunAsync("mqtt://h/t", Hex(Connack), Hex(Suback + "40 00 30 02 00 01 20 05 61 62 63 64 65"));
+        // curl 8.24.0: SUBACK, then 40 00 is "Broker sent unexpected zero-length packet", exit 8.
+        Run run = await RunAsync("mqtt://h/t", Hex(Connack), Hex(Suback + "40 00"));
 
-        Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, run.Result.ExitCode);
         CollectionAssert.AreEqual(
             DiffTranscript(ConnectedAndSubscribed()
                 .Concat(
                 [
                     State(0), Received("40"), Received("00"),
-                    State(0), Received("30"), Received("02"),
-                    State(0), Received("00"), Received("01"),
-                    State(7), "* State not handled yet", "* shutting down connection #0",
+                    "* Broker sent unexpected zero-length packet (header byte=0x40)", "* shutting down connection #0",
                 ])
                 .ToArray()),
             run.Transcript);
     }
-
     [TestMethod]
     public async Task ExecuteAsync_PublishOverOneRead_ReportsEachSliceWithTheRemainState()
     {

@@ -39,7 +39,7 @@ public sealed partial class SmbFileTransferTests
     [TestMethod]
     public async Task TransferAsync_NoBodyEmptyFile_SucceedsAsNoBytesArrive()
     {
-        var connection = new ScriptedConnection(Replies(ReadResponse([])));
+        var connection = new ScriptedConnection(EmptyFileReplies());
 
         TransferResult result = await RunAsync(Download(connection, noBody: true), connection, SmbRecordedExchange.Host, DownloadPath());
 
@@ -127,7 +127,7 @@ public sealed partial class SmbFileTransferTests
         Diagnostics.ArrangeContext(context);
 
         TransferResult result = await RunAsync(
-            new SmbFileTransfer(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context),
+            new SmbFileTransfer(connection, new SmbMessageReader(connection), UserId, context),
             connection,
             SmbRecordedExchange.Host,
             DownloadPath());
@@ -157,6 +157,6 @@ public sealed partial class SmbFileTransferTests
             MaxFileSize = maxFileSize,
         };
         Diagnostics.ArrangeContext(context);
-        return new(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context);
+        return new(connection, new SmbMessageReader(connection), UserId, context);
     }
 }

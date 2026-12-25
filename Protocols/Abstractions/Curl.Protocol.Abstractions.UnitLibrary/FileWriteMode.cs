@@ -30,10 +30,10 @@ public enum FileWriteMode
 
     /// <summary>
     /// Replace the file whole. Off Windows, a path naming a regular file, or nothing yet, is
-    /// first opened as <see cref="Truncate" /> opens it, then the content goes to a temporary
+    /// first opened for writing without truncating it, then the content goes to a temporary
     /// file beside it that is renamed over the path when the stream closes with every write
     /// done: a symbolic link is replaced rather than written through, and the new file takes
-    /// the old one's mode, narrowed by the umask. A device or pipe is written in place. On
+    /// the old one's exact mode when its owner and group match, else <c>0600</c>. A device or pipe is written in place. On
     /// Windows an existing file is not opened: the content goes to a temporary file beside it
     /// that is renamed over the path in the same way, and the rename of a file that is
     /// read-only or held open is retried for a second when the stream closes asynchronously;

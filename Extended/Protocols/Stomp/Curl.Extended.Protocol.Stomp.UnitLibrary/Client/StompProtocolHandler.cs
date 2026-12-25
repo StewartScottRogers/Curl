@@ -31,6 +31,11 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         string path = context.Url.AbsolutePath;
         if (path.Length <= 1)
         {
@@ -44,7 +49,7 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
         }
 
         return UrlPercentDecoding.Utf8TextOf(DestinationPath(path)) is { } destination
-            ? await TransferAsync(context, destination).ConfigureAwait(false)
+            ? await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, destination, output)).ConfigureAwait(false)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, StompClientMessages.DestinationNotUtf8);
     }
 
@@ -157,7 +162,7 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
         return body.ToArray();
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string destination)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string destination, Stream output)
     {
         ConnectResult connect = await connector.ConnectAsync(TargetOf(context), context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
@@ -168,7 +173,7 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new StompClientFlow(connection, context.Output, context.Progress, context.TimeProvider, context.CancellationToken);
+            var flow = new StompClientFlow(connection, output, context.Progress, context.TimeProvider, context.CancellationToken);
             try
             {
                 await flow.RunAsync(ConnectFor(VirtualHostOf(context.Http?.Headers), context.Credentials), destination, await RequestBodyAsync(context).ConfigureAwait(false), ContentTypeOf(context.Http?.Headers)).ConfigureAwait(false);
@@ -176,7 +181,7 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
             }
             catch (StompClientException failure)
             {
-                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message) { Report = new TransferReport { UploadSize = flow.BodyBytesSent, UploadSizeIsFinal = true } };
+                return new TransferResult(failure.ExitCode, flow.BytesWritten, ServerTextEscaping.EscapeControlCharacters(failure.Message)) { Report = new TransferReport { UploadSize = flow.BodyBytesSent, UploadSizeIsFinal = true } };
             }
         }
     }

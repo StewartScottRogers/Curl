@@ -32,8 +32,10 @@ namespace Curl.Original.Protocol.Imap;
 /// <see cref="ImapAuthentication" /> describes, reading the capabilities <c>SASL-IR</c>,
 /// <c>LOGINDISABLED</c> and <c>AUTH=&lt;mech&gt;</c> in any case; login options curl rejects
 /// (<see cref="ImapLoginOptions" />) are exit 3 before the greeting is read.</item>
-/// <item>No failure above sends <c>LOGOUT</c>. Once the session is open, <c>LOGOUT</c>'s
-/// response is read and whatever it says, or the server hanging up, is ignored.</item>
+/// <item>Once the session is open, a server response timeout, a response line that is too long and a NUL byte
+/// still send <c>LOGOUT</c>, and so does <c>-m</c> passing while a <c>FETCH</c> or <c>APPEND</c> completion is
+/// awaited (STD-587); a failure before that, a server that closes and <c>-m</c> elsewhere send none.
+/// <c>LOGOUT</c>'s response is read and whatever it says, or the server hanging up, is ignored.</item>
 /// <item>Once the session is open, the URL's path is read as <see cref="ImapUrlPath" />
 /// describes; a malformed one is exit 3. A mailbox with a <c>UID</c> or <c>MAILINDEX</c>
 /// sends <c>SELECT</c> (the name as <see cref="ImapQuoting" /> writes it), then
@@ -157,7 +159,15 @@ internal sealed class ImapSession(
     /// </summary>
     private async ValueTask<TransferResult> RunCatchingAsync(Func<ImapLoginOptions, ValueTask<TransferResult>> run)
     {
-        if (ImapLoginOptions.Parse(context.Mail?.LoginOptions ?? context.Url.Options) is not { } loginOptions)
+        TransferResult result = await RunTurningExceptionsIntoFailuresAsync(run).ConfigureAwait(false);
+
+        // A failed APPEND still reports the bytes it sent as %{size_upload} and %{size_request} (STD-581).
+        return result.Report is null && sentUploadReport is { } report ? result with { Report = report } : result;
+    }
+
+    private async ValueTask<TransferResult> RunTurningExceptionsIntoFailuresAsync(Func<ImapLoginOptions, ValueTask<TransferResult>> run)
+    {
+        if (ImapLoginOptions.Parse(context.Mail?.LoginOptions ?? context.Url.DecodedOptions) is not { } loginOptions)
         {
             return TransferResult.Failure(CurlExitCode.UrlMalformat, ImapSessionMessages.MalformedUrl);
         }
@@ -165,6 +175,12 @@ internal sealed class ImapSession(
         try
         {
             return await run(loginOptions).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (connectPhaseDone && IsFollowedByLogout(failure))
+        {
+            // Once the connect phase is over curl 8.24.0 still says goodbye (STD-415, STD-587).
+            await LogoutAsync().ConfigureAwait(false);
+            return TransferFailureOf(failure);
         }
         catch (ImapResponseMissingException missing)
         {
@@ -175,24 +191,9 @@ internal sealed class ImapSession(
             // No LOGOUT: the connection is gone, as curl's send error leaves it (STD-440).
             return TransferResult.Failure(CurlExitCode.SendError, sendFailed.Message);
         }
-        catch (ServerResponseTimeoutException timedOut)
+        catch (Exception failure) when (failure is ServerResponseTimeoutException or InvalidDataException or ImapWeirdResponseException)
         {
-            // curl's pingpong timeout: no LOGOUT (STD-439).
-            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message);
-        }
-        catch (InvalidDataException)
-        {
-            return TransferResult.Failure(CurlExitCode.TooLarge, ImapSessionMessages.ResponseLineTooLarge);
-        }
-        catch (ImapWeirdResponseException weird) when (weird.HoldsNulByte && connectPhaseDone)
-        {
-            // A NUL byte once the connect phase is over still ends with LOGOUT, as curl 8.23.0 does (STD-415).
-            await LogoutAsync().ConfigureAwait(false);
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, weird.Message);
-        }
-        catch (ImapWeirdResponseException weird)
-        {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, weird.Message);
+            return TransferFailureOf(failure);
         }
         catch (ImapHeaderWriteFailedException failed)
         {
@@ -211,6 +212,20 @@ internal sealed class ImapSession(
         }
     }
 
+    private static bool IsFollowedByLogout(Exception failure) =>
+        failure is ServerResponseTimeoutException or InvalidDataException or ImapWeirdResponseException { HoldsNulByte: true };
+
+    /// <summary>The result of a server response timeout, a response line that is too long, or a response curl refuses.</summary>
+    private static TransferResult TransferFailureOf(Exception failure) => failure switch
+    {
+        ServerResponseTimeoutException => TransferResult.Failure(CurlExitCode.OperationTimedOut, failure.Message),
+        InvalidDataException => TransferResult.Failure(CurlExitCode.TooLarge, ImapSessionMessages.ResponseLineTooLarge),
+        _ => TransferResult.Failure(CurlExitCode.WeirdServerReply, failure.Message),
+    };
+
+    /// <summary>The report of the bytes an <c>APPEND</c> sent, or <see langword="null" /> when it sent none.</summary>
+    private TransferReport? sentUploadReport;
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -222,6 +237,9 @@ internal sealed class ImapSession(
 
     /// <summary>Whether the connect phase is over, or the session carries on one a previous URL left, so a NUL byte later still ends with <c>LOGOUT</c>.</summary>
     private bool connectPhaseDone;
+
+    /// <summary>The engine's key for the report a cancelled transfer leaves on its exception.</summary>
+    private const string CancelledReportDataKey = "Curl.Engine.TransferReport";
 
     /// <summary>Keeps no untagged response: the greeting, <c>STARTTLS</c> and <c>LOGOUT</c> want none.</summary>
     private static readonly Func<string, bool> NoUntagged = static _ => false;
@@ -506,6 +524,8 @@ internal sealed class ImapSession(
         ConnectResult secured = await tlsProvider
             .AuthenticateAsClientAsync(channel.Connection, context.Url.IdnHost, context.Events, channel.CancellationToken)
             .ConfigureAwait(false);
+        // A refused certificate's failure lists what the server sent too (STD-529, ADR-1713).
+        UpgradePeerCertificates = secured.PeerCertificates;
         if (secured.Connection is not { } connection)
         {
             return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!) with { IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
@@ -517,7 +537,6 @@ internal sealed class ImapSession(
         }
 
         UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
-        UpgradePeerCertificates = secured.PeerCertificates;
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;
@@ -567,8 +586,15 @@ internal sealed class ImapSession(
         {
             result = await append.AppendAsync(path.Mailbox, upload).ConfigureAwait(false);
         }
+        catch (OperationCanceledException cancelled) when (append.ReportOfBytesSent() is { } report)
+        {
+            // -m or --speed-limit ending the upload: the engine takes the report off the exception (STD-581).
+            cancelled.Data[CancelledReportDataKey] = report;
+            throw;
+        }
         finally
         {
+            sentUploadReport = append.ReportOfBytesSent();
             if (append.IsMessageSent)
             {
                 Phase = ImapSessionPhase.Completing;
@@ -719,7 +745,7 @@ internal sealed class ImapSession(
             written += line.Length;
             if (literalSize is { } size)
             {
-                return await CopyListedLiteralAsync(size, written, writtenBeforeLine).ConfigureAwait(false);
+                return await CopyListedLiteralAsync(size, written, writtenBeforeLine, ignoresContinuation).ConfigureAwait(false);
             }
         }
     }
@@ -746,18 +772,52 @@ internal sealed class ImapSession(
     /// listed lines against the literal's size and ends the transfer with exit 18 and no
     /// <c>LOGOUT</c> (measured with curl 8.23.0, 2026-12-07; STD-357).
     /// </summary>
-    private async ValueTask<TransferResult> CopyListedLiteralAsync(long size, long written, long writtenByEarlierLines)
+    private async ValueTask<TransferResult> CopyListedLiteralAsync(long size, long written, long writtenByEarlierLines, bool isCustomCommand)
     {
         Phase = ImapSessionPhase.Transferring;
+
+        // curl sets up no download, so no final FETCH state, when the literal came whole with its line.
+        bool literalCameWhole = channel.UnreadByteCount >= size;
         if (await CopyLiteralAsync(size, written, reportsProgress: false).ConfigureAwait(false) is { } failure)
         {
             return await LogoutIfBodyRefusedAsync(failure).ConfigureAwait(false);
         }
 
-        return writtenByEarlierLines > 0
-            ? TransferResult.Failure(CurlExitCode.PartialFile, ImapSessionMessages.TransferClosedPastTheLiteral(writtenByEarlierLines), written + size)
-            : await LogoutAndSucceedAsync(written + size).ConfigureAwait(false);
+        // curl 8.24.0 fails a response whose already-read remainder holds another literal (BL-6803).
+        if (channel.UnreadBytesHoldLiteral())
+        {
+            return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, ImapSessionMessages.MultipleLiterals, written + size).ConfigureAwait(false);
+        }
+
+        if (writtenByEarlierLines > 0)
+        {
+            return TransferResult.Failure(CurlExitCode.PartialFile, ImapSessionMessages.TransferClosedPastTheLiteral(writtenByEarlierLines), written + size);
+        }
+
+        return await FinishListedLiteralAsync(isCustomCommand && !literalCameWhole, written + size).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Ends a listing whose literal is copied: a custom command whose literal did not come whole with its
+    /// line first waits for its completion, as curl's final <c>FETCH</c> state does (BL-6803); then <c>LOGOUT</c>.
+    /// </summary>
+    private async ValueTask<TransferResult> FinishListedLiteralAsync(bool waitsForCompletion, long bytesWritten)
+    {
+        if (!waitsForCompletion)
+        {
+            return await LogoutAndSucceedAsync(bytesWritten).ConfigureAwait(false);
+        }
+
+        ImapResponse completion = await channel.ReadFetchCompletionAsync(ignoresContinuation: true).ConfigureAwait(false)
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
+        return completion.Status == ImapResponseStatus.Ok
+            ? await LogoutAndSucceedAsync(bytesWritten).ConfigureAwait(false)
+            : await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, FetchCompletionFailureText(completion.Status), bytesWritten).ConfigureAwait(false);
+    }
+
+    /// <summary>The text curl prints when the final <c>FETCH</c> state ends with <paramref name="status" /> in place of <c>OK</c>.</summary>
+    private static string FetchCompletionFailureText(ImapResponseStatus status) =>
+        status == ImapResponseStatus.MultipleLiterals ? ImapSessionMessages.MultipleLiterals : ImapSessionMessages.WeirdServerReply;
 
     /// <summary>
     /// Sends <c>LOGOUT</c> before returning <paramref name="failure" /> when it is a listing's
@@ -806,6 +866,7 @@ internal sealed class ImapSession(
     private async ValueTask<TransferResult> DownloadAsync(long size)
     {
         Phase = ImapSessionPhase.Transferring;
+        context.Progress.ReportDataPhaseBegan();
         if (await CopyLiteralAsync(size, 0, reportsProgress: true).ConfigureAwait(false) is { } failure)
         {
             // -I refusing the literal sends LOGOUT unless the server has already hung up (CGR-233, BL-4935); --max-filesize cutting it
@@ -816,15 +877,40 @@ internal sealed class ImapSession(
         }
 
         Phase = ImapSessionPhase.Completing;
-        ImapResponse completion = await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
+        context.Progress.ReportControlPhaseBegan();
+        if (await ReadDownloadCompletionAsync().ConfigureAwait(false) is not { } completion)
+        {
+            return await LogoutAndFailAsync(CurlExitCode.OperationTimedOut, ReplyToMessageTimeoutException.MessageTextAfterMessage, size).ConfigureAwait(false);
+        }
+
         if (completion.Status != ImapResponseStatus.Ok)
         {
-            return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, ImapSessionMessages.WeirdServerReply, size).ConfigureAwait(false);
+            return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, FetchCompletionFailureText(completion.Status), size).ConfigureAwait(false);
         }
 
         await LogoutOrKeepAsync(keeps: true).ConfigureAwait(false);
         return TransferResult.Success(size);
+    }
+
+    /// <summary>
+    /// The completion of a <c>FETCH</c> whose literal is written, or <see langword="null" /> when the server response
+    /// timeout or <c>-m</c> passed waiting for it, which curl 8.24.0 reports as <c>Timeout was reached</c> (STD-580).
+    /// </summary>
+    private async ValueTask<ImapResponse?> ReadDownloadCompletionAsync()
+    {
+        try
+        {
+            return await channel.ReadFetchCompletionAsync(ignoresContinuation: false).ConfigureAwait(false)
+                ?? throw new ImapResponseMissingException(channel.LastReadFailure);
+        }
+        catch (ServerResponseTimeoutException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     /// <summary>

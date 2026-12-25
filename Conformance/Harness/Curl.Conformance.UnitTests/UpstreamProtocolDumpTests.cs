@@ -17,11 +17,11 @@ public sealed class UpstreamProtocolDumpTests
         http.Record(Bytes("GET /1\r\n"));
         ftp.Record(Bytes("USER a\r\n"));
         http.Record(Bytes("GET /2\r\n"));
-        ftp.Record(Bytes("QUIT\r\n"));
+        ftp.Record(Bytes("PASS a\r\n"));
 
         byte[] merged = UpstreamProtocolDump.Merge([(http.Bytes, http.Entries), (ftp.Bytes, ftp.Entries)]);
 
-        Assert.AreEqual("GET /1\r\nUSER a\r\nGET /2\r\nQUIT\r\n", Encoding.Latin1.GetString(merged));
+        Assert.AreEqual("GET /1\r\nUSER a\r\nGET /2\r\nPASS a\r\n", Encoding.Latin1.GetString(merged));
     }
 
     [TestMethod]

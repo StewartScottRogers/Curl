@@ -267,6 +267,18 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_SslReqd_GivesTheProviderAKeptOpenViewOfTheConnectorsConnection()
+    {
+        var server = new ScriptedConnection(StartTlsResponse("00"));
+        var tls = new FixedTlsProvider(ConnectResult.Failed(CurlExitCode.SslConnectError, "unused"));
+
+        await RunAsync(server, TransportSecurityLevel.Required, tls, null);
+
+        var given = Assert.IsInstanceOfType<KeptOpenConnection>(tls.Given);
+        Assert.AreSame(server, given.Plaintext);
+    }
+
+    [TestMethod]
     [DataRow("02", CurlExitCode.UnsupportedProtocol)]
     [DataRow("31", CurlExitCode.LoginDenied)]
     [DataRow("32", CurlExitCode.RemoteAccessDenied)]
@@ -301,6 +313,36 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.StartsWith(StartTlsRequest + BindV3AsMessage2 + "3012020103600d0201020404636e3d6180027077", Sent(server));
+    }
+
+    /// <summary>curl 8.24.0 lists <c>%{certs}</c> over <c>ldaps</c> and StartTLS as over any handshake it made (ADR-1713, BL-7101).</summary>
+    [TestMethod]
+    [DataRow("ldaps", true)]
+    [DataRow("ldaps", false)]
+    [DataRow("ldap", true)]
+    [DataRow("ldap", false)]
+    public async Task ExecuteAsync_HandshakeMade_ReportsTheServersCertificates(string scheme, bool accepted)
+    {
+        ReadOnlyMemory<byte>[] certificates = [new byte[] { 0x30, 0x00 }];
+        ScriptedConnection server = scheme == "ldap" ? new(StartTlsResponse("00")) : new(BindResponse(1, "00"), SearchDone(2));
+        ConnectResult handshake = (accepted
+            ? ConnectResult.Connected(scheme == "ldap" ? new ScriptedConnection(SearchDone(2)) : server)
+            : ConnectResult.Failed(CurlExitCode.PeerFailedVerification, "refused")).WithPeerCertificates(certificates);
+        var handler = new LdapProtocolHandler(
+            new RecordingConnector(scheme == "ldap" ? ConnectResult.Connected(server) : handshake),
+            LdapDialect.OpenLdap,
+            new FakeLogonTokenSource(0),
+            new FixedTlsProvider(handshake));
+
+        TransferResult result = await handler.ExecuteAsync(new TransferContext
+        {
+            Url = CurlUrl.Parse($"{scheme}://127.0.0.1:21900/dc=x"),
+            Output = new MemoryStream(),
+            SslLevel = scheme == "ldap" ? TransportSecurityLevel.Required : TransportSecurityLevel.None,
+        });
+
+        Assert.AreEqual(accepted, result.ExitCode == CurlExitCode.Ok);
+        CollectionAssert.AreEqual(certificates, result.Report!.PeerCertificates.ToArray());
     }
 
     private static string Sent(ScriptedConnection server) => Convert.ToHexStringLower(server.Sent);
@@ -356,7 +398,12 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
     /// <summary>Answers every handshake with one fixed result.</summary>
     private sealed class FixedTlsProvider(ConnectResult result) : ITlsProvider
     {
-        public ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(result);
+        public IConnection? Given { get; private set; }
+
+        public ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, CancellationToken cancellationToken = default)
+        {
+            Given = plaintext;
+            return ValueTask.FromResult(result);
+        }
     }
 }

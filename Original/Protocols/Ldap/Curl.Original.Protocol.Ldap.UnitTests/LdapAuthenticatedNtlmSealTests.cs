@@ -16,6 +16,8 @@ namespace Curl.Original.Protocol.Ldap;
 [TestClass]
 public sealed class LdapAuthenticatedNtlmSealTests
 {
+    private const byte SearchRequestTag = 0x63;
+
     private const string Password = "secret";
 
     private const string UserName = "cn=u,dc=x";
@@ -23,15 +25,16 @@ public sealed class LdapAuthenticatedNtlmSealTests
     /// <summary>The repro's challenge flags: SIGN, SEAL, extended session security, target info, 128-bit and key exchange.</summary>
     private const uint ChallengeFlags = 0xe2898235;
 
-    private static readonly byte[] BindSuccess2 = Hex.Bytes("30 0c 02 01 02 61 07 0a 01 00 04 00 04 00");
+    private static byte[] BindSuccess(int id) => Hex.Bytes($"30 0c 02 01 {id:x2} 61 07 0a 01 00 04 00 04 00");
+
+    private static byte[] Done(int id) => Hex.Bytes($"30 0c 02 01 {id:x2} 65 07 0a 01 00 04 00 04 00");
 
     [TestMethod]
-    [DataRow(HttpAuthSchemes.Ntlm)]
-    public async Task ExecuteAsync_ExplicitCredentials_OffersSignAndSealInTheNegotiateMessage(HttpAuthSchemes schemes)
+    public async Task ExecuteAsync_ExplicitCredentials_OffersSignAndSealInTheNegotiateMessage()
     {
         var standIn = new UnsealingStandIn();
 
-        await RunAsync(schemes, standIn);
+        await RunAsync(HttpAuthSchemes.Negotiate, standIn);
 
         byte[] negotiate = [.. "NTLMSSP\0"u8, 0x01, 0x00, 0x00, 0x00, 0xb7, 0x82, 0x08, 0xe2];
         Assert.IsTrue(standIn.Sent.AsSpan().IndexOf(negotiate) > 0);
@@ -39,12 +42,11 @@ public sealed class LdapAuthenticatedNtlmSealTests
     }
 
     [TestMethod]
-    [DataRow(HttpAuthSchemes.Ntlm)]
-    public async Task ExecuteAsync_BoundWithSealing_SealsTheSearchAndTheUnbindForAServerThatUnseals(HttpAuthSchemes schemes)
+    public async Task ExecuteAsync_BoundWithSealing_SealsTheSearchAndTheUnbindForAServerThatUnseals()
     {
         var standIn = new UnsealingStandIn();
 
-        TransferResult result = await RunAsync(schemes, standIn);
+        TransferResult result = await RunAsync(HttpAuthSchemes.Negotiate, standIn);
 
         Assert.AreEqual(TransferResult.Success(0), result);
         CollectionAssert.AreEqual(new byte[] { 0x63, 0x42 }, standIn.UnsealedOperations);
@@ -92,12 +94,12 @@ public sealed class LdapAuthenticatedNtlmSealTests
     [DataRow("00 00 00 14 01 00 00 00 5e 5e 5e 5e 5e 5e 5e 5e 00 00 00 00 30 0c 02 01", DisplayName = "Signature that does not check")]
     public async Task ExecuteAsync_ServerCannotUnseal_FailsWith39Unavailable(string reply)
     {
-        var connection = new ScriptedConnection(ChallengeReply(), BindSuccess2, Hex.Bytes(reply));
+        var connection = new ScriptedConnection(Done(1), Done(2), Done(3), ChallengeReply(4), BindSuccess(5), Hex.Bytes(reply));
 
-        TransferResult result = await RunAsync(HttpAuthSchemes.Ntlm, connection);
+        TransferResult result = await RunAsync(HttpAuthSchemes.Negotiate, connection);
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapSearchFailed, "LDAP remote: Unavailable"), result);
-        Assert.IsFalse(connection.Sent.AsSpan().IndexOf("\x30\x84\x00\x00\x00\x05\x02\x01\x03\x42"u8) >= 0);
+        Assert.IsFalse(connection.Sent.AsSpan().IndexOf("\x30\x84\x00\x00\x00\x05\x02\x01\x07\x42"u8) >= 0);
     }
 
     [TestMethod]
@@ -109,8 +111,8 @@ public sealed class LdapAuthenticatedNtlmSealTests
         Assert.IsNull(authentication.NextToken([1, 2, 3]));
     }
 
-    /// <summary>A sicilyNegotiate BindResponse (messageID 1) carrying the repro's challenge, with no target info, in matchedDN.</summary>
-    private static byte[] ChallengeReply()
+    /// <summary>A sicilyNegotiate BindResponse (messageID <paramref name="id" />) carrying the repro's challenge, with no target info, in matchedDN.</summary>
+    private static byte[] ChallengeReply(int id)
     {
         byte[] challenge = new byte[48];
         "NTLMSSP\0"u8.CopyTo(challenge);
@@ -119,7 +121,7 @@ public sealed class LdapAuthenticatedNtlmSealTests
         BinaryPrimitives.WriteUInt32LittleEndian(challenge.AsSpan(20), ChallengeFlags);
         new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }.CopyTo(challenge, 24);
         BinaryPrimitives.WriteUInt32LittleEndian(challenge.AsSpan(44), 48);
-        return Hex.Bytes($"30 {challenge.Length + 12:x2} 02 01 01 61 {challenge.Length + 7:x2} 0a 01 00 04 {challenge.Length:x2} {Convert.ToHexString(challenge)} 04 00");
+        return Hex.Bytes($"30 {challenge.Length + 12:x2} 02 01 {id:x2} 61 {challenge.Length + 7:x2} 0a 01 00 04 {challenge.Length:x2} {Convert.ToHexString(challenge)} 04 00");
     }
 
     private static Task<TransferResult> RunAsync(HttpAuthSchemes schemes, IConnection connection) =>
@@ -214,16 +216,22 @@ public sealed class LdapAuthenticatedNtlmSealTests
 
             byte[] message = [.. pending.Take(MessageLength([.. pending]))];
             pending.RemoveRange(0, message.Length);
+            if (message[9] == SearchRequestTag)
+            {
+                replies.AddRange(Done(message[8]));
+                return true;
+            }
+
             binds++;
             if (binds == 1)
             {
-                replies.AddRange(ChallengeReply());
+                replies.AddRange(ChallengeReply(message[8]));
                 return true;
             }
 
             security = NtlmSessionSecurity.CreateServer((NtlmNegotiateFlags)ChallengeFlags, ExportedSessionKey(message.AsSpan(message.AsSpan().IndexOf("NTLMSSP\0"u8))));
             bindEnd = sent.Count;
-            replies.AddRange(BindSuccess2);
+            replies.AddRange(BindSuccess(message[8]));
             return true;
         }
 

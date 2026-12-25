@@ -52,12 +52,13 @@ public sealed class S3ReferenceEndpointTests
     }
 
     [TestMethod]
-    public async Task ServeAsync_CurlClosingBeforeTheRequestEnds_Throws()
+    public async Task ServeAsync_ClientClosingBeforeTheRequestEnds_Throws()
     {
         S3ReferenceEndpoint endpoint = S3CaseRun.EndpointWithBucket("data");
+        using MemoryStream requestThatNeverEnds = new([.. "data\r\n"u8]);
+        ReferenceConnection connection = new(requestThatNeverEnds, new WireExchange(S3CaseRun.CustomEndpointPort, ReferenceTransport.Tcp));
 
-        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
-            S3CaseRun.RunAsync(endpoint, ["-m", "1", "gopher://localhost:9000/1data"]));
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() => endpoint.ServeAsync(connection, CancellationToken.None));
     }
 
     [TestMethod]

@@ -76,6 +76,19 @@ public sealed class StreamConnectionTests
     }
 
     [TestMethod]
+    public async Task HasInputPending_OverAStreamWithNoSocket_IsFalse()
+    {
+        Diagnostics.Arrange("stream", "memory stream, no socket to ask");
+
+        await using var connection = new StreamConnection(new MemoryStream(), null);
+
+        Diagnostics.Act("has input pending", connection.HasInputPending);
+        Diagnostics.Assert("has input pending", false, connection.HasInputPending);
+
+        Assert.IsFalse(connection.HasInputPending);
+    }
+
+    [TestMethod]
     public async Task ReadAsync_ReturnsTheStreamsBytesThenZero()
     {
         await using var connection = new StreamConnection(new MemoryStream([1, 2, 3]), null);

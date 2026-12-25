@@ -365,7 +365,6 @@ public sealed partial class HttpProtocolHandlerTests
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "* using HTTP/1.x",
                     "* Request completely sent off",
                     "< " + statusLine,
                     "< Content-Length: 5\r\n",

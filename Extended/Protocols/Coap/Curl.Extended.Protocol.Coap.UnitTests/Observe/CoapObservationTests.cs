@@ -37,6 +37,21 @@ public sealed class CoapObservationTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_RetriedObservation_KeepsTheNotificationsAndAppendsTheRepeats_Adr1750()
+    {
+        using var output = new RetriedOutputStream();
+
+        foreach (string payload in new[] { "first", "second" })
+        {
+            var channel = Channel(request => [Piggybacked(request, 5, payload), Notification(CoapMessageType.NonConfirmable, 2, null, "gone")]);
+            output.CutBackForRetry();
+            await Handler(channel).ExecuteAsync(Observed(output));
+        }
+
+        Assert.AreEqual("first\ngone\nsecond\ngone\n", output.Text);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AServerIgnoringObserve_GivesOnePlainResponse()
     {
         var channel = Channel(request => [
@@ -227,6 +242,24 @@ public sealed class CoapObservationTests
         CollectionAssert.AreEqual(CoapObservation.BlockFetchTokenOf(Token), blockFetch.Token);
         CollectionAssert.AreEqual(new[] { 3, 11, 23 }, blockFetch.Options.Select(option => option.Number).ToArray());
         CollectionAssert.AreEqual(new CoapBlockValue(1, false, 0).Encode(), blockFetch.Options[^1].Value);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ANotificationWhoseLaterBlockComesWithoutBlock2_FailsWithExit56AndWritesNothing()
+    {
+        var channel = new ScriptedDatagramChannel((count, sent) => count switch
+        {
+            1 => [Encode(new CoapMessage(CoapMessageType.Acknowledgement, CoapCode.Content, sent.MessageId, sent.Token, [Observe(5), Block2(0, true)], Encoding.ASCII.GetBytes("0123456789abcdef")))],
+            2 => [Encode(new CoapMessage(CoapMessageType.Acknowledgement, CoapCode.Content, sent.MessageId, sent.Token, [], Encoding.ASCII.GetBytes("tail")))],
+            _ => [],
+        });
+        var output = new MemoryStream();
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Observed(output));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("CoAP server answered 2.05 without Block2 after 16 bytes: the download is incomplete", result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
     }
 
     [TestMethod]

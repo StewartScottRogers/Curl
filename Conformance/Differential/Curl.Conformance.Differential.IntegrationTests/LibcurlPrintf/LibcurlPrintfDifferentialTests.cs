@@ -9,7 +9,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.LibcurlPrintf;
 /// Curl's <c>curl_msnprintf</c> and the reference libcurl 8.22.0's, and writes the
 /// <c>pf_report.txt</c> report (ADR-0876). Windows only: the reference call passes a
 /// <c>double</c> in an integer slot, as only the x64 Windows variadic convention reads it.
-/// Inconclusive unless <c>CURL_DIFFERENTIAL_REFERENCE_LIBRARY</c> names the reference shared
+/// Fails (real curl missing) unless <c>CURL_DIFFERENTIAL_REFERENCE_LIBRARY</c> names the reference shared
 /// library; the report goes to <c>CURL_DIFFERENTIAL_REPORT</c> when it names a file, else to a
 /// temporary directory.
 /// </summary>
@@ -33,7 +33,7 @@ public sealed class LibcurlPrintfDifferentialTests
     {
         if (Environment.GetEnvironmentVariable(ReferenceLibraryVariable) is not { Length: > 0 } referencePath)
         {
-            Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.23.0 shared library.");
+            Assert.Fail($"Real curl is missing: {ReferenceLibraryVariable} does not name the reference libcurl 8.24.0 shared library, so Curl cannot be compared with it. Run Set-DifferentialEnvironment.ps1 to set it.");
             return;
         }
 
@@ -53,6 +53,7 @@ public sealed class LibcurlPrintfDifferentialTests
         await File.WriteAllTextAsync(reportPath, LibcurlPrintfComparer.Write(outcomes), TestContext.CancellationToken);
         TestContext.WriteLine($"{LibcurlPrintfComparer.Summary(outcomes)}; report: {reportPath}");
         Assert.HasCount(2, outcomes);
+        Assert.IsEmpty(outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Name), $"Curl differs from real curl in: see report {reportPath}");
     }
 
     private static string RunOurs(LibcurlPrintfScenario scenario)

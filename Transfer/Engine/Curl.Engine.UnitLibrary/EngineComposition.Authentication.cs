@@ -144,5 +144,5 @@ internal static partial class EngineComposition
     /// <param name="diagnosticLog">The run's diagnostic log, which the authenticators and security contexts write their choices to (BL-923); <see langword="null" /> for none.</param>
     /// <param name="digestRandomBytes">Where DIGEST-MD5 draws its client nonce's bytes from (ADR-0751, BL-2834); <see langword="null" /> for <see cref="RandomNumberGenerator" />. DIGEST-MD5 answers in curl's own form, not SSPI's, over the hand-built contexts, as for HTTP Digest.</param>
     internal static ISaslAuthenticator CreateSaslAuthenticator(ISecurityContextFactory securityContexts, SecurityDelegation gssapiDelegation = SecurityDelegation.None, IDiagnosticLog? diagnosticLog = null, Func<int, byte[]>? digestRandomBytes = null) =>
-        new SaslAuthenticator(CredentialEncoding.CommandLineText, DigestClientNonce.HexFrom(digestRandomBytes ?? SystemRandomBytes), MatchesSspiBuild(securityContexts), securityContexts, diagnosticLog) { GssapiDelegation = gssapiDelegation };
+        new SaslAuthenticator(CredentialEncoding.CommandLineText, DigestClientNonce.HexFrom(digestRandomBytes ?? SystemRandomBytes), MatchesSspiBuild(securityContexts), securityContexts, diagnosticLog) { GssapiDelegation = gssapiDelegation, WordsGssapiFailuresAsSspi = MatchesSspiBuild(securityContexts) };
 }

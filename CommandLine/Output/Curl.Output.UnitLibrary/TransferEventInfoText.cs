@@ -49,8 +49,9 @@ internal static class TransferEventInfoText
     /// </summary>
     /// <param name="handshake">The facts the handshake negotiated.</param>
     /// <param name="tlsBackend">The curl build whose wording to use.</param>
+    /// <param name="echoesCertificateInfo">Whether certificate info is on (<c>-w</c>), which makes the Schannel build echo the certificates after the ALPN lines (BL-6912, STD-495).</param>
     /// <returns>The lines, in the order curl prints them.</returns>
-    public static IReadOnlyList<string> TlsHandshake(TlsHandshakeEvent handshake, TlsBackend tlsBackend)
+    public static IReadOnlyList<string> TlsHandshake(TlsHandshakeEvent handshake, TlsBackend tlsBackend, bool echoesCertificateInfo = false)
     {
         var alpnLines = AlpnLines(handshake);
         if (tlsBackend == TlsBackend.OpenSsl)
@@ -58,7 +59,7 @@ internal static class TransferEventInfoText
             return OpenSslHandshakeText.Lines(handshake, alpnLines);
         }
 
-        return handshake.IsQuic ? OpenSslHandshakeText.LibreSslLines(handshake, alpnLines) : SchannelLines(handshake, alpnLines);
+        return handshake.IsQuic ? OpenSslHandshakeText.LibreSslLines(handshake, alpnLines) : SchannelLines(handshake, alpnLines, echoesCertificateInfo);
     }
 
     /// <summary>
@@ -83,12 +84,13 @@ internal static class TransferEventInfoText
     /// </summary>
     /// <param name="message">The message.</param>
     /// <param name="tlsBackend">The curl build whose wording to use.</param>
+    /// <param name="echoesCertificateInfo">Whether certificate info is on, which the Schannel build echoes after a renegotiation's host name check (BL-6912).</param>
     /// <returns>The lines, without the <c>* </c> prefix, in the order curl prints them.</returns>
-    public static IReadOnlyList<string> TlsMessage(TlsMessageEvent message, TlsBackend tlsBackend)
+    public static IReadOnlyList<string> TlsMessage(TlsMessageEvent message, TlsBackend tlsBackend, bool echoesCertificateInfo = false)
     {
         if (tlsBackend == TlsBackend.Schannel)
         {
-            return SchannelRenegotiationText.Lines(message);
+            return SchannelRenegotiationText.Lines(message, echoesCertificateInfo);
         }
 
         return OpenSslMessageText.Line(message) is { } line ? [line] : [];
@@ -107,11 +109,11 @@ internal static class TransferEventInfoText
         return handshake.PinnedPublicKeyHash is { } hash ? [" public key hash: " + hash] : [];
     }
 
-    private static IReadOnlyList<string> SchannelLines(TlsHandshakeEvent handshake, IReadOnlyList<string> alpnLines)
+    private static IReadOnlyList<string> SchannelLines(TlsHandshakeEvent handshake, IReadOnlyList<string> alpnLines, bool echoesCertificateInfo)
     {
         // A failed handshake never reached the server's ALPN answer (BL-1149).
         var hashLines = PinnedPublicKeyHashLines(handshake);
-        return [.. alpnLines.Take(1), .. hashLines, .. SchannelVerificationText.Lines(handshake), .. alpnLines.Skip(handshake.Failed ? 2 : 1)];
+        return [.. alpnLines.Take(1), .. hashLines, .. SchannelVerificationText.Lines(handshake), .. alpnLines.Skip(handshake.Failed ? 2 : 1), .. (echoesCertificateInfo && !handshake.Failed ? SchannelCertificateInfoText.Lines(handshake) : [])];
     }
 
     private static IReadOnlyList<string> AlpnLines(TlsHandshakeEvent handshake)
@@ -124,9 +126,17 @@ internal static class TransferEventInfoText
         return
         [
             "ALPN: curl offers " + string.Join(',', handshake.OfferedApplicationProtocols),
-            handshake.NegotiatedApplicationProtocol is { } accepted
-                ? "ALPN: server accepted " + accepted
-                : "ALPN: server did not agree on a protocol. Uses default.",
+            AlpnAnswerLine(handshake),
         ];
+    }
+
+    private static string AlpnAnswerLine(TlsHandshakeEvent handshake)
+    {
+        if (handshake.NegotiatedApplicationProtocol is not { } accepted)
+        {
+            return "ALPN: server did not agree on a protocol. Uses default.";
+        }
+
+        return handshake.WasDeferredForEarlyData ? $"ALPN: server confirmed to use '{accepted}'" : "ALPN: server accepted " + accepted;
     }
 }

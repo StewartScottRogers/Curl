@@ -25,10 +25,12 @@ internal static partial class EngineComposition
     /// <param name="tls">The option group's TLS options, which the pool's settings hold.</param>
     /// <param name="http">The option group's HTTP options, whose ALPN setting the pool's settings hold and whose HTTP version says which connections the connector may reuse (ADR-1491).</param>
     /// <param name="proxy">The option group's proxy options, whose pre-proxy and HAProxy line the pool's settings hold.</param>
+    /// <param name="authentication">The option group's authentication options, whose proxy schemes say whether a connection Negotiate authenticated to its proxy may be reused (ADR-1677), and whose <c>--delegation</c> level the pool's settings hold.</param>
     /// <param name="connector">Opens a connection when the pool has none to reuse.</param>
     /// <param name="timeProvider">The clock a pool of its own measures idle time on.</param>
     /// <param name="runConnections">The run's connection cache, or <see langword="null" />.</param>
     /// <param name="featureMask">The features the run behaves as built without, which its <c>--connect-to</c> mappings parse under (<see cref="ConnectToMappingsOf" />).</param>
+    /// <param name="extensionConnection">The extension option that supplies the group's connections, which the pool's settings hold (ADR-1813); <see langword="null" /> for none.</param>
     /// <returns>The pooling connector.</returns>
     internal static PoolingConnector CreatePoolingConnector(
         EngineToolOptions tool,
@@ -36,16 +38,18 @@ internal static partial class EngineComposition
         EasyTlsOptions tls,
         EasyHttpOptions http,
         EasyProxyOptions proxy,
+        EasyAuthenticationOptions authentication,
         IConnector connector,
         TimeProvider timeProvider,
         ConnectionCache? runConnections,
-        EngineFeatureMask featureMask = EngineFeatureMask.None)
+        EngineFeatureMask featureMask = EngineFeatureMask.None,
+        string? extensionConnection = null)
     {
         bool waitsForMultiplexing = WaitsForMultiplexing(tool);
         bool plainTcpMayMultiplex = http.HttpVersion is HttpVersion.Http2 or HttpVersion.Http2PriorKnowledge;
         return runConnections is null
-            ? new PoolingConnector(connector, timeProvider) { WaitsForMultiplexing = waitsForMultiplexing, PlainTcpMayMultiplex = plainTcpMayMultiplex, MaximumConnectionLifetime = network.MaxConnectionLifetime, FreshConnect = network.FreshConnect, ForbidReuse = network.ForbidReuse, ReusableHttpVersions = HttpVersionMapping.ReusableHttpVersionsOf(http.HttpVersion) }
-            : new PoolingConnector(connector, runConnections, OptionGroupConnectionSettings.Of(tool, network, tls, http, proxy), ConnectToMappingsOf(network, featureMask)) { WaitsForMultiplexing = waitsForMultiplexing, PlainTcpMayMultiplex = plainTcpMayMultiplex, MaximumConnectionLifetime = network.MaxConnectionLifetime, FreshConnect = network.FreshConnect, ForbidReuse = network.ForbidReuse, ReusableHttpVersions = HttpVersionMapping.ReusableHttpVersionsOf(http.HttpVersion) };
+            ? new PoolingConnector(connector, timeProvider) { WaitsForMultiplexing = waitsForMultiplexing, PlainTcpMayMultiplex = plainTcpMayMultiplex, MaximumConnectionLifetime = network.MaxConnectionLifetime, FreshConnect = network.FreshConnect, ForbidReuse = network.ForbidReuse, ReusableHttpVersions = HttpVersionMapping.ReusableHttpVersionsOf(http.HttpVersion), ProxyAuthSchemes = HttpRequestOptionsMapping.ProxyAuthSchemesOf(authentication) }
+            : new PoolingConnector(connector, runConnections, OptionGroupConnectionSettings.Of(tool, network, tls, http, proxy, authentication) with { ExtensionConnection = extensionConnection }, ConnectToMappingsOf(network, featureMask)) { WaitsForMultiplexing = waitsForMultiplexing, PlainTcpMayMultiplex = plainTcpMayMultiplex, MaximumConnectionLifetime = network.MaxConnectionLifetime, FreshConnect = network.FreshConnect, ForbidReuse = network.ForbidReuse, ReusableHttpVersions = HttpVersionMapping.ReusableHttpVersionsOf(http.HttpVersion), ProxyAuthSchemes = HttpRequestOptionsMapping.ProxyAuthSchemesOf(authentication) };
     }
 
     /// <summary>
@@ -162,6 +166,7 @@ internal static partial class EngineComposition
             TracesTimerExpiry = TracesMulti(traces),
             TracedConnectTimeout = network.ConnectTimeout > TimeSpan.Zero ? network.ConnectTimeout : null,
             TracedTransferTimeout = tool.MaxTime > TimeSpan.Zero ? tool.MaxTime : null,
+            IsConnectLimitMaxTime = IsMaxTimeTheConnectLimit(network, tool.MaxTime),
             TracesHttpsConnectFilter = TracesHttpsConnect(traces),
             HttpsConnectFirstAttemptVersion = HttpsConnectFirstAttemptVersionOf(http.HttpVersion),
             HttpsConnectSecondAttemptVersion = http.HttpVersion == HttpVersion.Http3 ? "h2" : null,
@@ -239,6 +244,17 @@ internal static partial class EngineComposition
         IpResolve.V6 => AddressFamily.InterNetworkV6,
         _ => AddressFamily.Unspecified,
     };
+
+    /// <summary>
+    /// Says whether a positive <c>-m</c> runs out before the connect timeout, so it is the limit
+    /// <see cref="ConnectTimeoutOf" /> gives and a connect it ends prints curl's <c>Connection timed out after N
+    /// milliseconds</c> rather than the <c>--connect-timeout</c> text (BL-6808).
+    /// </summary>
+    /// <param name="network">The option group's network options.</param>
+    /// <param name="maxTime">The <c>-m</c> value, if any.</param>
+    /// <returns><see langword="true" /> when <c>-m</c> is the connect limit.</returns>
+    internal static bool IsMaxTimeTheConnectLimit(EasyNetworkOptions network, TimeSpan? maxTime) =>
+        ConnectTimeoutOf(network, maxTime) != ConnectTimeoutOf(network, null);
 
     /// <summary>
     /// The connect timeout <see cref="CreateTcpConnector" /> gives the connector: the

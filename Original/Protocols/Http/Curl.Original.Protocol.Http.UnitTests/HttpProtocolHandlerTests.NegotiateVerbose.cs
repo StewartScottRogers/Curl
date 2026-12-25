@@ -82,7 +82,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 SspiNoCredentials,
                 "* Server auth using Negotiate with user ''",
                 "> " + NegotiateVerboseRequest,
@@ -137,11 +136,10 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual("Server auth using Basic with user 'u'", events.Info.Single(line => line.StartsWith("Server auth", StringComparison.Ordinal)));
     }
 
-    private const string NegotiateVerboseRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+    private const string NegotiateVerboseRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     private static string[] ExpectedNegotiateWithoutATicketEvents(string failure, string quotedUser) =>
     [
-        "* using HTTP/1.x",
         failure,
         "* Server auth using Negotiate with user " + quotedUser,
         "> " + NegotiateVerboseRequest,

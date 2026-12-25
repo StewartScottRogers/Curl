@@ -38,6 +38,8 @@ internal static class ExtensionOptionCatalogue
         Curl.Extension.Sigstore.SigstoreExtension.IdentityOption,
         Curl.Extension.Sigstore.SigstoreExtension.IssuerOption,
         Curl.Extension.Sigstore.SigstoreExtension.RootOption,
+        Curl.Extension.Sigstore.SigstoreExtension.TrustedRootOption,
+        Curl.Extension.Sigstore.SigstoreExtension.KeyOption,
         Curl.Extension.EncryptedDns.EncryptedDnsExtension.DnsOverTlsOption,
         Curl.Extension.EncryptedDns.EncryptedDnsExtension.DnsOverQuicOption,
         Curl.Extension.ObliviousDoh.ObliviousDohExtension.ProxyOption,

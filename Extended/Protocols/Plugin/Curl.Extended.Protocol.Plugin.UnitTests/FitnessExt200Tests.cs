@@ -34,7 +34,7 @@ public sealed class FitnessExt200Tests
         TransferResult result = await new HelperProtocolHandler(Programs, starter).ExecuteAsync(context);
 
         Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
-        Assert.AreEqual("r8ok:// cannot take -u credentials: the curl-proto helper protocol has no channel for them", result.ErrorMessage);
+        Assert.AreEqual("r8ok:// cannot take credentials from -u, --netrc or --netrc-file: the curl-proto helper protocol has no channel for them", result.ErrorMessage);
         Assert.IsNull(starter.StartedProgram);
     }
 

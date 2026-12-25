@@ -174,6 +174,12 @@ namespace Curl.Networking;
 /// process-wide session cache, so <see cref="TlsClientRouting" /> sends such a connection to
 /// <see cref="HandBuiltTlsProvider" />, which then neither offers nor keeps a session (ADR-0151, BL-713).
 /// </param>
+/// <param name="ResumesOnlyFtpControlSession">
+/// <see langword="true" /> while a certificate check of an extension is active: the only session offered is an FTP
+/// control connection's, to the data connections of that very connection, and the run's session cache is neither
+/// read nor added to (ADR-1690). <see cref="TlsClientRouting" /> sends such a connection to
+/// <see cref="HandBuiltTlsProvider" />, as it does under <paramref name="NoSessionId" />, which still resumes nothing.
+/// </param>
 /// <param name="AllowBeast">
 /// <see langword="true" /> for curl's <c>--ssl-allow-beast</c> (<c>--proxy-ssl-allow-beast</c> for an HTTPS
 /// proxy): a TLS 1.0 CBC write goes out whole, without the empty application data record OpenSSL sends
@@ -245,8 +251,18 @@ public sealed record TlsClientOptions(
     IPemPassPhrasePrompt? PemPassPhrasePrompt = null,
     bool TracesHandshakeMessages = false,
     ReadOnlyMemory<byte>? ClientCertificateBlob = null,
-    ReadOnlyMemory<byte>? PrivateKeyBlob = null)
+    ReadOnlyMemory<byte>? PrivateKeyBlob = null,
+    bool ResumesOnlyFtpControlSession = false)
 {
+    /// <summary>
+    /// Gets whether <c>--ca-native</c> is given. Only a QUIC connect of the Windows build reads it: there <c>--capath</c>
+    /// alone replaces the Windows stores (ADR-1796). Elsewhere the system store is trusted without it (ADR-0124).
+    /// </summary>
+    public bool UsesNativeCaStore { get; init; }
+
+    /// <summary>Gets what the system's <c>openssl.cnf</c> holds the OpenSSL build to where no option says otherwise (ADR-1879).</summary>
+    internal OpenSslSystemPolicy SystemPolicy { get; init; } = OpenSslSystemPolicy.None;
+
     /// <summary>
     /// Whether the chain must lead to roots of the handshake's own, a <see cref="CaCertificateFile" />
     /// or a <see cref="CaCertificateBlob" />, in place of the system store.

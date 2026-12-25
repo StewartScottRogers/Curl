@@ -24,6 +24,9 @@ internal static class QuicHandshakeFailures
     /// <summary>The failure of a connection lost after the handshake, to a transport error, a stateless reset or the server's CONNECTION_CLOSE: exit 56 with curl's message for it.</summary>
     public static QuicHandshakeFailure ConnectionLost { get; } = new(CurlExitCode.RecvError, ReceiveFailureMessage);
 
+    /// <summary>The failure for transport parameters the client refuses, or a server that sent none: exit 56 with no reason, as ngtcp2 gives curl 8.24.0 none (ADR-1895).</summary>
+    public static QuicHandshakeFailure TransportParametersRefused { get; } = new(CurlExitCode.RecvError, string.Empty) { EndsWithFailedToConnect = true };
+
     /// <summary>Returns the transport error that carries a TLS alert, <c>CRYPTO_ERROR</c> 0x0100 plus the alert (RFC 9001 section 4.8).</summary>
     public static QuicTransportErrorCode CryptoError(TlsAlertDescription alert) => QuicTransportErrorCode.CryptoErrorBase + (byte)alert;
 
@@ -45,20 +48,26 @@ internal static class QuicHandshakeFailures
         return new QuicHandshakeFailure(exitCode, $"The server closed the QUIC connection with {Describe(close)}.") { ServerClose = close, EndsWithFailedToConnect = true };
     }
 
-    /// <summary>Maps a transport error the client detected in what the server sent: exit 7 with its reason during the handshake, exit 56 once it is complete.</summary>
+    /// <summary>
+    /// Maps a transport error the client detected in what the server sent: during the handshake <see cref="TransportParametersRefused" />
+    /// for its transport parameters, the version in them included, and exit 7 with the reason for anything else; exit 56 once it is complete.
+    /// </summary>
     public static QuicHandshakeFailure FromTransportError(QuicTransportException error, bool handshakeComplete) => handshakeComplete
         ? ConnectionLost
+        : error.ErrorCode is QuicTransportErrorCode.TransportParameterError or QuicTransportErrorCode.VersionNegotiationError
+        ? TransportParametersRefused
         : new QuicHandshakeFailure(CurlExitCode.CouldntConnect, error.Message);
 
     /// <summary>
     /// Maps a TLS failure the client detected: the verifier rejecting the certificate is the exit code and message it gave as an
-    /// (exit code, message) pair (90 for a <c>--pinnedpubkey</c> mismatch, EXT-212), else exit 60 with its reason; any other failure is exit 35.
+    /// (exit code, message) pair (90 for a <c>--pinnedpubkey</c> mismatch, EXT-212), else exit 60 with its reason. Any other failure
+    /// is exit 60 with no reason, whatever the server's certificate: curl 8.24.0 asks its TLS library for none over QUIC (ADR-1895).
     /// </summary>
     public static QuicHandshakeFailure FromTls(TlsHandshakeFailure failure) => failure.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
         ? new QuicHandshakeFailure(rejected.Item1, rejected.Item2, failure)
         : failure.IsCertificateRejection
         ? new QuicHandshakeFailure(CurlExitCode.PeerFailedVerification, $"{failure.CertificateRejection}", failure)
-        : new QuicHandshakeFailure(CurlExitCode.SslConnectError, $"The QUIC TLS handshake failed with alert {failure.Alert}.", failure);
+        : new QuicHandshakeFailure(CurlExitCode.PeerFailedVerification, string.Empty, failure) { EndsWithFailedToConnect = true };
 
     private static string Describe(QuicConnectionCloseFrame close)
     {

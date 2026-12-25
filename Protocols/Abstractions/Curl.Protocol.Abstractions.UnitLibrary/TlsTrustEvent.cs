@@ -54,6 +54,13 @@ public sealed record TlsTrustEvent
     public bool UsesWindowsSystemStores { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether a CA file that cannot be used was passed over, with the CA directory beside it, since
+    /// the Windows stores are trusted too (<c>--ca-native</c> over QUIC), which curl words as
+    /// <c>error setting certificate verify locations, continuing anyway</c> (ADR-1867).
+    /// </summary>
+    public bool UnusableCaCertificatesIgnored { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the trust is a QUIC connect's (HTTP/3), which on
     /// Windows curl.se's LibreSSL build words rather than the Schannel build (ADR-0144).
     /// </summary>

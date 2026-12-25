@@ -37,6 +37,14 @@ internal sealed class TunnelTestPeer : IWireGuardUdpOpener, IWireGuardUdpChannel
 
     public WireGuardEndpoint? OpenedEndpoint { get; private set; }
 
+    private readonly TaskCompletionSource disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Gets how many UDP sockets were opened to the peer: one for each tunnel.</summary>
+    public int OpenCount { get; private set; }
+
+    /// <summary>Gets or sets what every send on the UDP socket fails with, or <see langword="null" />.</summary>
+    public SocketException? SendFailure { get; set; }
+
     public bool IsDisposed { get; private set; }
 
     public static string ConfigurationText(string addresses = "10.0.0.2/32, fd00::2/128", string allowedIps = "10.0.0.0/24, fd00::/64", string extraInterfaceLine = "") =>
@@ -64,23 +72,60 @@ internal sealed class TunnelTestPeer : IWireGuardUdpOpener, IWireGuardUdpChannel
     public ValueTask<IWireGuardUdpChannel> OpenAsync(WireGuardEndpoint endpoint, CancellationToken cancellationToken)
     {
         OpenedEndpoint = endpoint;
+        OpenCount++;
         return OpenFailure is null ? ValueTask.FromResult<IWireGuardUdpChannel>(this) : ValueTask.FromException<IWireGuardUdpChannel>(OpenFailure);
     }
 
     public ValueTask SendAsync(ReadOnlyMemory<byte> datagram, CancellationToken cancellationToken)
     {
+        if (SendFailure is { } failure)
+        {
+            return ValueTask.FromException(failure);
+        }
+
         sent.Writer.TryWrite(datagram.ToArray());
         return ValueTask.CompletedTask;
     }
 
-    public async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken cancellationToken) =>
-        await inbound.Reader.ReadAsync(cancellationToken);
+    public async ValueTask<ReadOnlyMemory<byte>> ReceiveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await inbound.Reader.ReadAsync(cancellationToken);
+        }
+        catch (ChannelClosedException closed)
+        {
+            throw closed.InnerException!;
+        }
+    }
+
+    /// <summary>Has every receive on the UDP socket fail with <paramref name="failure" /> from now on.</summary>
+    public void FailReceiving(SocketException failure) => inbound.Writer.Complete(failure);
+
+    /// <summary>Whether the initiator has sent a datagram the test has not read.</summary>
+    public bool HasUnreadDatagram => sent.Reader.TryPeek(out _);
+
+    /// <summary>Reads what the initiator has sent so far and says whether a handshake initiation was among it.</summary>
+    public bool HasUnreadInitiation()
+    {
+        bool found = false;
+        while (sent.Reader.TryRead(out byte[]? datagram))
+        {
+            found |= datagram[0] == 1;
+        }
+
+        return found;
+    }
 
     public ValueTask DisposeAsync()
     {
         IsDisposed = true;
+        disposed.TrySetResult();
         return ValueTask.CompletedTask;
     }
+
+    /// <summary>Waits until the UDP socket is closed, for a close nothing in the test awaits.</summary>
+    public Task WaitForDisposeAsync() => disposed.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
     public void Deliver(byte[] datagram) => inbound.Writer.TryWrite(datagram);
 
@@ -146,11 +191,17 @@ internal sealed class TunnelTestPeer : IWireGuardUdpOpener, IWireGuardUdpChannel
         return Responder.SealTransport(initiatorIndex, counter++, padded);
     }
 
-    /// <summary>Answers the SYN with a SYN-ACK and takes the ACK.</summary>
+    /// <summary>Takes the next SYN, skipping what an earlier connection in the tunnel sent last, answers it with a SYN-ACK and takes the ACK.</summary>
     public async Task<(IpPacket Packet, TcpSegment Syn)> AcceptTcpAsync()
     {
-        var (packet, syn) = await ReceiveSegmentAsync();
-        Assert.IsTrue(syn.Flags.HasFlag(TcpFlags.Syn));
+        IpPacket packet;
+        TcpSegment syn;
+        do
+        {
+            (packet, syn) = await ReceiveSegmentAsync();
+        }
+        while (!syn.Flags.HasFlag(TcpFlags.Syn));
+
         Reply(packet, new TcpSegment(syn.DestinationPort, syn.SourcePort, ServerInitialSequenceNumber, syn.SequenceNumber + 1, TcpFlags.Syn | TcpFlags.Ack, 65535, 1200, []));
         await ReceiveSegmentAsync(TcpFlags.Ack);
         return (packet, syn);

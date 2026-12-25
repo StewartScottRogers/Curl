@@ -61,6 +61,9 @@ public sealed class MutableContext
 
     public CancellationToken CancellationToken { get; set; }
 
+    /// <summary>Gets or sets <c>--connect-timeout</c>.</summary>
+    public TimeSpan? ConnectTimeout { get; set; }
+
     public Stream? HeaderOutput { get; set; }
 
     public ITransferEvents Events { get; set; } = NoTransferEvents.Instance;
@@ -103,6 +106,7 @@ public sealed class MutableContext
             DiagnosticLog = mutable.DiagnosticLog,
             TimeProvider = mutable.TimeProvider,
             CancellationToken = mutable.CancellationToken,
+            ConnectTimeout = mutable.ConnectTimeout,
             Events = mutable.Events,
         };
     }

@@ -167,7 +167,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
         var verdict = HandBuiltVerdict(issued, matchesSchannelBuild: false);
 
         Diagnostics.Act("message", RejectionOf(verdict).Message);
-        StringAssert.Contains(RejectionOf(verdict).Message, "OpenSSL verify result: unsuitable certificate purpose (26)");
+        StringAssert.Contains(RejectionOf(verdict).Message, "SSL certificate problem: unsuitable certificate purpose");
     }
 
     [TestMethod]
@@ -189,6 +189,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
         using var trusted = IssuedChain.Create();
         using var servedKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest($"CN={Host}", servedKey, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(TestCertificateNames.ForDnsName(Host));
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
         using var served = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
@@ -199,7 +200,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
         var verdict = verifier.Verify(new ServerCertificateChain([served.RawData], Host, null));
 
         Diagnostics.Act("rejection", verdict.Rejection);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", RejectionOf(verdict).Message);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", RejectionOf(verdict).Message);
     }
 
     [TestMethod]
@@ -211,7 +212,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
 
         Diagnostics.Act("rejection", verdict.Rejection);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, RejectionOf(verdict).ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: unsuitable certificate purpose (26)", RejectionOf(verdict).Message);
+        Assert.AreEqual("SSL certificate problem: unsuitable certificate purpose", RejectionOf(verdict).Message);
     }
 
     [TestMethod]
@@ -260,7 +261,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void VerifyServerCertificateChain_OpenSslIpTargetAgainstCertificateWithoutSubjectAltName_AcceptsIt(bool handBuilt)
+    public void VerifyServerCertificateChain_OpenSslIpTargetAgainstCertificateWithoutSubjectAltName_RefusesIt(bool handBuilt)
     {
         using var trusted = IssuedChain.Create(commonName: "127.0.0.1", withDnsName: false);
         var provider = Provider(trusted.TrustingOptions(), handBuilt, matchesSchannelBuild: false);
@@ -268,7 +269,8 @@ public sealed class ServerCertificateVerificationVerifyChainTests
         var verdict = provider.VerifyServerCertificateChain([trusted.Leaf.RawData], "127.0.0.1");
 
         Diagnostics.Act("message", verdict.ErrorMessage);
-        Assert.IsTrue(verdict.IsAccepted, verdict.ErrorMessage);
+        Assert.IsFalse(verdict.IsAccepted);
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target IPv4 address '127.0.0.1'", verdict.ErrorMessage);
     }
 
     [TestMethod]

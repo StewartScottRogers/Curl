@@ -10,7 +10,7 @@ namespace Curl.Console;
 /// The one diagnostic log of a run, opened from its global <c>--log-level</c> and <c>--log-file</c>
 /// (ADR-0222): <see cref="NoDiagnosticLog.Instance" /> at <c>none</c>, with no file created;
 /// otherwise a <see cref="DiagnosticLogWriter" /> over standard error or over the <c>--log-file</c>,
-/// created or truncated and written as UTF-8 without a byte order mark. Disposing it closes the file.
+/// created or truncated, restricted to its owner (ADR-1705) and written as UTF-8 without a byte order mark. Disposing it closes the file.
 /// </summary>
 internal sealed class RunDiagnosticLog : IAsyncDisposable
 {
@@ -57,6 +57,7 @@ internal sealed class RunDiagnosticLog : IAsyncDisposable
     /// <param name="timeProvider">The clock each line's timestamp reads.</param>
     /// <param name="lineEnd">The line end the runner writes after its own standard-error lines.</param>
     /// <param name="gate">The run's write gate, which every line is written holding (<see cref="GatedDiagnosticLog" />).</param>
+    /// <param name="restrictToOwner">Restricts the opened <c>--log-file</c>, which may have existed with a wider mode (ADR-1705); <see cref="OwnerOnlyFile.RestrictToOwner(Stream)" /> when <see langword="null" />.</param>
     /// <returns>The log.</returns>
     internal static async Task<RunDiagnosticLog> OpenAsync(
         DiagnosticLogLevel level,
@@ -65,7 +66,8 @@ internal sealed class RunDiagnosticLog : IAsyncDisposable
         Func<Stream> currentStandardError,
         TimeProvider timeProvider,
         string lineEnd,
-        WriteGate gate)
+        WriteGate gate,
+        Action<Stream>? restrictToOwner = null)
     {
         if (level == DiagnosticLogLevel.None)
         {
@@ -74,7 +76,7 @@ internal sealed class RunDiagnosticLog : IAsyncDisposable
 
         if (logFilePath is null)
         {
-            return new(new GatedDiagnosticLog(new DiagnosticLogWriter(new StandardErrorLogTarget(currentStandardError), level, timeProvider, lineEnd), gate), null, logFileOpenFailed: false);
+            return new(new GatedDiagnosticLog(new DiagnosticLogWriter(new CurrentStandardErrorWriter(currentStandardError), level, timeProvider, lineEnd), gate), null, logFileOpenFailed: false);
         }
 
         FileOpenResult opened = await fileSystem
@@ -85,6 +87,7 @@ internal sealed class RunDiagnosticLog : IAsyncDisposable
             return new(NoDiagnosticLog.Instance, null, logFileOpenFailed: true);
         }
 
+        (restrictToOwner ?? OwnerOnlyFile.RestrictToOwner)(file);
         StreamWriter logFile = new(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         return new(new GatedDiagnosticLog(new DiagnosticLogWriter(logFile, level, timeProvider, lineEnd), gate), logFile, logFileOpenFailed: false);
     }

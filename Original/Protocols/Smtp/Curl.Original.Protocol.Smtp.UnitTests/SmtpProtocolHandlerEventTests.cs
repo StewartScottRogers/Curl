@@ -150,7 +150,7 @@ public sealed class SmtpProtocolHandlerEventTests
 
         SmtpRun run = await RunAsync(Greeting + EhloReply + Ok + Ok + StartData + "554 re\0jected\r\n" + Bye, events, "hi\r\n");
 
-        string[] expected = ["* upload completely sent off: 7 bytes", "* NUL byte in server response line", "* shutting down connection #0"];
+        string[] expected = ["* upload completely sent off: 7 bytes", "* NUL byte in server response line", "* Connection #0 to host 127.0.0.1:18025 left intact"];
         Diagnostics.AssertValues("exit code", CurlExitCode.WeirdServerReply, run.Result.ExitCode);
         AssertTranscript(expected, events.Transcript.TakeLast(3));
         Assert.AreEqual(CurlExitCode.WeirdServerReply, run.Result.ExitCode);

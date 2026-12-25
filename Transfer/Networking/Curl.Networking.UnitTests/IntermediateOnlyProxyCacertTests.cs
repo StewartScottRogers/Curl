@@ -598,16 +598,13 @@ public sealed class IntermediateOnlyProxyCacertTests
     public void VerifyPeer_StalledFetch_EndsWithinTheBudgetAsUnfetchable()
     {
         using var pki = new Pki(revokeLeaf: false);
-        var started = System.Diagnostics.Stopwatch.StartNew();
+        var clock = new ManualTimeProvider();
+        var stall = new StalledFetch(clock, endsAfterMilliseconds: 100);
 
-        var failure = VerifyStubbedWith(
-            pki,
-            (_, token) => { token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30)); token.ThrowIfCancellationRequested(); return []; },
-            NoDiagnosticLog.Instance,
-            TimeSpan.FromMilliseconds(100));
+        var failure = VerifyStubbedWith(pki, stall.Fetch, NoDiagnosticLog.Instance, TimeSpan.FromMilliseconds(100), clock: clock);
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.IsLessThan(TimeSpan.FromSeconds(20), started.Elapsed);
+        CollectionAssert.AreEqual(new[] { (false, true) }, stall.CancelledJustBeforeAndAtTheEnd);
     }
 
     [TestMethod]
@@ -640,19 +637,21 @@ public sealed class IntermediateOnlyProxyCacertTests
     public void ForHandshake_StalledFetch_DoesNotOutlastTheConnectLimit()
     {
         using var pki = new Pki(revokeLeaf: false);
-        using var connectLimit = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-        var started = System.Diagnostics.Stopwatch.StartNew();
+        var clock = new ManualTimeProvider();
+        using var connectLimit = new CancellationTokenSource(TimeSpan.FromMilliseconds(100), clock);
+        var stall = new StalledFetch(clock, endsAfterMilliseconds: 100);
 
         var failure = VerifyStubbedWith(
             pki,
-            (_, token) => { token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30)); token.ThrowIfCancellationRequested(); return []; },
+            stall.Fetch,
             NoDiagnosticLog.Instance,
             TimeSpan.FromMinutes(5),
             viaHandshake: true,
-            limit: connectLimit.Token);
+            limit: connectLimit.Token,
+            clock: clock);
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.IsLessThan(TimeSpan.FromSeconds(20), started.Elapsed);
+        CollectionAssert.AreEqual(new[] { (false, true) }, stall.CancelledJustBeforeAndAtTheEnd);
     }
 
     [TestMethod]
@@ -662,17 +661,36 @@ public sealed class IntermediateOnlyProxyCacertTests
         var sslStream = new SslStreamTlsProvider(new TlsClientOptions());
         var handBuilt = new HandBuiltTlsProvider(new TlsClientOptions(), TimeProvider.System);
 
-        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await sslStream.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, CancellationToken.None));
-        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await handBuilt.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await sslStream.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, null, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await handBuilt.AuthenticateAsClientAsync(null!, Host, events, false, [], NoDiagnosticLog.Instance, null, CancellationToken.None));
     }
 
-    private (CurlExitCode ExitCode, string Message)? VerifyStubbedWith(Pki pki, Func<Uri, CancellationToken, byte[]> fetch, IDiagnosticLog log, TimeSpan budget, bool viaHandshake = false, CancellationToken limit = default)
+    /// <summary>
+    /// A server that never answers: each fetch moves the clock to one millisecond before the end it expects and then to the end,
+    /// notes whether the fetch was cancelled at each, and fails as a cancelled fetch does.
+    /// </summary>
+    private sealed class StalledFetch(ManualTimeProvider clock, long endsAfterMilliseconds)
+    {
+        public List<(bool JustBefore, bool AtTheEnd)> CancelledJustBeforeAndAtTheEnd { get; } = [];
+
+        public byte[] Fetch(Uri address, CancellationToken token)
+        {
+            clock.Advance(endsAfterMilliseconds - 1);
+            var justBefore = token.IsCancellationRequested;
+            clock.Advance(1);
+            CancelledJustBeforeAndAtTheEnd.Add((justBefore, token.IsCancellationRequested));
+            token.ThrowIfCancellationRequested();
+            return [];
+        }
+    }
+
+    private (CurlExitCode ExitCode, string Message)? VerifyStubbedWith(Pki pki, Func<Uri, CancellationToken, byte[]> fetch, IDiagnosticLog log, TimeSpan budget, bool viaHandshake = false, CancellationToken limit = default, TimeProvider? clock = null)
     {
         var caFile = Path.Combine(_directory, "proxy-cacert.pem");
         File.WriteAllText(caFile, pki.Intermediate.ExportCertificatePem());
         X509ChainStatus[] partial = [new() { Status = X509ChainStatusFlags.PartialChain | X509ChainStatusFlags.RevocationStatusUnknown }];
         X509ChainStatus[] unknown = [new() { Status = X509ChainStatusFlags.RevocationStatusUnknown }];
-        var verification = new ServerCertificateVerification(new TlsClientOptions(CaCertificateFile: caFile), true, TimeProvider.System)
+        var verification = new ServerCertificateVerification(new TlsClientOptions(CaCertificateFile: caFile), true, clock ?? TimeProvider.System)
         {
             FetchRevocationList = fetch,
             RevocationDiagnosticLog = viaHandshake ? NoDiagnosticLog.Instance : log,

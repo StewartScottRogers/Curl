@@ -15,7 +15,7 @@ public static class MasqueExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "masque",
-        "Proxies UDP (CONNECT-UDP, RFC 9298) or IP (CONNECT-IP, RFC 9484) through an HTTP proxy, so QUIC and HTTP/3 run through it; the template's variables pick which. CONNECT-UDP hands the proxy the target's host name to resolve, so the local resolver never sees it.",
+        "Proxies UDP (CONNECT-UDP, RFC 9298) or IP (CONNECT-IP, RFC 9484) through an HTTP proxy, so QUIC and HTTP/3 run through it; the template's variables pick which. Only an HTTP/1.1 proxy that answers the Upgrade with status 101 works, not one that offers MASQUE over HTTP/2 or HTTP/3 alone. A user:password@ in the template is sent to the proxy as Basic authorization. CONNECT-UDP hands the proxy the target's host name to resolve, so the local resolver never sees it. TCP is never tunnelled and never sent directly: a transfer that needs it, such as one without --http3 or --http3-only or a redirect to http://, fails with exit 7, and --http3 does not fall back to TCP. Cannot be combined with -x or another proxy for HTTP/3.",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc9298"));

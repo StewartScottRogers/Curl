@@ -10,14 +10,22 @@ public sealed partial class HttpProtocolHandler
     /// Reads the response head; on a reused connection, a reply that cannot begin <c>HTTP/</c>
     /// fails with exit 8, <c>Invalid status line</c>, as curl 8.21.0 never takes HTTP/0.9 on
     /// a reused connection (upstream test1479), rather than with exit 1. A failure that carries
-    /// the head bytes accepted before it writes them to the header output first (test580).
+    /// the head bytes accepted before it writes them to the header output first (test580), and a
+    /// cancelled read writes the lines read by then (STD-540).
     /// </summary>
     private static async ValueTask<HttpResponseHead> ReadHeadAsync(HttpResponseHeadReader headReader, Stream? headerOutput, bool newConnection, CancellationToken cancellationToken)
     {
-        HttpTransferException headFailure;
+        Exception stopped;
+        ReadOnlyMemory<byte> linesRead;
+        CancellationToken writing = cancellationToken;
         try
         {
             return await headReader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            // curl writes each head line as it arrives, so -m leaves -D with the lines read (STD-540).
+            (stopped, linesRead, writing) = (cancelled, headReader.HeadBytesReceived, CancellationToken.None);
         }
         catch (HttpTransferException failure) when (!newConnection && failure.Message == HttpTransferMessages.Http09NotAllowed)
         {
@@ -25,11 +33,11 @@ public sealed partial class HttpProtocolHandler
         }
         catch (HttpTransferException failure) when (failure.HeadBytesBeforeFailure.Length > 0)
         {
-            headFailure = failure;
+            (stopped, linesRead) = (failure, failure.HeadBytesBeforeFailure);
         }
 
-        await WriteHeadersAsync(headerOutput, headFailure.HeadBytesBeforeFailure, cancellationToken).ConfigureAwait(false);
-        throw headFailure;
+        await WriteHeadersAsync(headerOutput, linesRead, writing).ConfigureAwait(false);
+        throw stopped;
     }
 
     /// <summary>
@@ -71,7 +79,7 @@ public sealed partial class HttpProtocolHandler
             CookieHeaderFor(context, plan.Options),
             plan.ForwardProxy is not null,
             plan.ProxyAuthorization,
-            HttpRangeHeader.ValueFor(context, plan.Framing.Body is not null),
+            HttpRangeHeader.ValueFor(context, plan.Framing.HasOwnBody),
             context.TimeCondition,
             plan.Framing,
             upgradesToH2c,
@@ -81,25 +89,17 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Reports <c>using HTTP/1.x</c>, <c>using HTTP/2</c> or <c>using HTTP/3</c>, before the first request on a
-    /// connection this transfer opened; curl 8.21.0 prints nothing of the kind for a connection
-    /// it reuses (measured, BL-407 Notes). When prior knowledge is ignored for a forwarding
-    /// proxy (<see cref="IgnoresPriorKnowledge" />), curl says so first (measured, BL-6152 Notes).
+    /// Reports, before the first request on a connection this transfer opened, that prior knowledge
+    /// is ignored for a forwarding proxy (<see cref="IgnoresPriorKnowledge" />), as curl does
+    /// (measured, BL-6152 Notes). curl 8.24.0 names no version there: it writes no
+    /// <c>using HTTP/</c> line for HTTP/1.x, HTTP/2 or HTTP/3 (BL-6907, BL-7335, ADR-1938).
     /// </summary>
-    private static void ReportProtocolChosen(HttpRequestPlan plan, bool newConnection, IHttpStreamSession? streams)
+    private static void ReportIgnoredPriorKnowledge(HttpRequestPlan plan, bool newConnection)
     {
-        if (!newConnection)
+        if (newConnection && IgnoresPriorKnowledge(plan))
         {
-            return;
+            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.IgnoringPriorKnowledgeForProxy);
         }
-
-        ITransferEvents events = plan.Context.Events;
-        if (IgnoresPriorKnowledge(plan))
-        {
-            events.ReportInfo(HttpConnectionInfoLines.IgnoringPriorKnowledgeForProxy);
-        }
-
-        events.ReportInfo(streams?.UsingLine ?? HttpConnectionInfoLines.UsingHttp1);
     }
 
     /// <summary>

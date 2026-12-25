@@ -19,6 +19,9 @@ internal sealed class ScriptedStompConnection(params byte[][] chunks) : IConnect
 
     public bool FailsWrites { get; init; }
 
+    /// <summary>The number of writes that succeed before every later one fails; unlimited when null.</summary>
+    public int? FailsWritesAfter { get; init; }
+
     public List<byte[]> Writes { get; } = [];
 
     public bool IsDisposed { get; private set; }
@@ -55,7 +58,7 @@ internal sealed class ScriptedStompConnection(params byte[][] chunks) : IConnect
 
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
-        if (FailsWrites)
+        if (FailsWrites || Writes.Count >= FailsWritesAfter)
         {
             throw new IOException("reset");
         }

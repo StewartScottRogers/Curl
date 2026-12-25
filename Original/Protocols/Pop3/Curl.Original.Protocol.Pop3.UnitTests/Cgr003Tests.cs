@@ -11,8 +11,8 @@ namespace Curl.Original.Protocol.Pop3;
 /// <c>CAPA</c> and the login - counted from the start of the request. Measured on curl 8.22.0
 /// Schannel against a listener that accepts and never sends a byte:
 /// <c>curl -sS -w '%{exitcode}|%{errormsg}\n' pop3://127.0.0.1:20700/ --connect-timeout 2</c>
-/// is exit 28 after about 2 s with <c>Operation timed out after 2007 milliseconds with 0 bytes
-/// received</c>, and nothing is sent. Each test runs on a manual clock so no second is real.
+/// was exit 28 after about 2 s; curl 8.24.0 prints <c>server response timeout</c> there (STD-579),
+/// and nothing is sent. Each test runs on a manual clock so no second is real.
 /// </summary>
 [TestClass]
 public sealed class Cgr003Tests
@@ -30,10 +30,10 @@ public sealed class Cgr003Tests
     private readonly ManualClock clock = new();
 
     [TestMethod]
-    public async Task ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28AndCurlsOperationMessage()
+    public async Task ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28AndServerResponseTimeout()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("test", "ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28AndCurlsOperationMessage");
+        diagnostics.Arrange("test", "ExecuteAsync_NoGreetingBeforeTheConnectTimeout_EndsWithExit28AndServerResponseTimeout");
         var connection = new StallingConnection(string.Empty);
         Task<TransferResult> run = StartAsync(Url, connection, TwoSeconds);
         await connection.Stalled;
@@ -43,7 +43,7 @@ public sealed class Cgr003Tests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.OperationTimedOut, "Operation timed out after 2000 milliseconds with 0 bytes received"),
+            TransferResult.Failure(CurlExitCode.OperationTimedOut, "server response timeout"),
             (await run) with { Report = null });
         Assert.AreEqual(string.Empty, connection.SentText);
     }
@@ -121,7 +121,7 @@ public sealed class Cgr003Tests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.IsTrue(runningBeforeTheDefault);
-        Assert.AreEqual("Operation timed out after 300000 milliseconds with 0 bytes received", (await run).ErrorMessage);
+        Assert.AreEqual("server response timeout", (await run).ErrorMessage);
     }
 
     [TestMethod]
@@ -141,7 +141,7 @@ public sealed class Cgr003Tests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.IsTrue(runningAfterTheEarlyFire);
-        Assert.AreEqual("Operation timed out after 2000 milliseconds with 0 bytes received", (await run).ErrorMessage);
+        Assert.AreEqual("server response timeout", (await run).ErrorMessage);
     }
 
     [TestMethod]
@@ -156,7 +156,7 @@ public sealed class Cgr003Tests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual("Operation timed out after 2500 milliseconds with 0 bytes received", result.ErrorMessage);
+        Assert.AreEqual("server response timeout", result.ErrorMessage);
         Assert.AreEqual(string.Empty, connection.SentText);
     }
 

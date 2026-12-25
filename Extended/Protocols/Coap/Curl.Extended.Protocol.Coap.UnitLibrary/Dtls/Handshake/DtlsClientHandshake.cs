@@ -3,6 +3,7 @@ using Curl.Extended.Protocol.Coap.Client;
 using Curl.Extended.Protocol.Coap.Dtls.Record;
 using Curl.Extended.Protocol.Coap.Dtls.Retransmission;
 using Curl.Extended.Protocol.Coap.Dtls.Wire;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Protocol.Abstractions;
 using Curl.Tls;
 using TlsContentType = Curl.Tls.TlsContentType;
@@ -13,13 +14,13 @@ namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 /// Runs a DTLS 1.2 client handshake over a datagram channel (RFC 6347 section 4.2, RFC 5246 section
 /// 7.3): a ClientHello, again with the cookie of a HelloVerifyRequest; the server's ServerHello,
 /// Certificate, ServerKeyExchange and ServerHelloDone; the chain checked by the transfer's
-/// <see cref="ITlsProvider.VerifyServerCertificateChain" /> and the ECDHE parameters' signature by its
+/// <see cref="ITlsProvider" /> and then by its certificate checks (ADR-1695), and the ECDHE parameters' signature by its
 /// leaf; then ClientKeyExchange, ChangeCipherSpec and Finished, and the server's Finished checked. Each
 /// flight is resent by <see cref="DtlsFlightRetransmitter" />. A rejected chain fails with the verdict's
 /// exit code (60 for an untrusted one); every other failure, giving up after the retransmissions
 /// included, with exit 35.
 /// </summary>
-internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider tlsProvider, string targetHost, TimeProvider timeProvider)
+internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider tlsProvider, string targetHost, int targetPort, TimeProvider timeProvider)
 {
     private const int MaximumDatagramLength = 65535;
 
@@ -128,7 +129,7 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
         Require(hello.LegacyVersion == DtlsRecordHeader.Dtls12Version, "the server did not choose DTLS 1.2");
         Require(DtlsClientHello.CipherSuites.Contains(hello.CipherSuite), $"the server chose cipher suite 0x{hello.CipherSuite:X4}, which the client did not offer");
         cipherSuite = hello.CipherSuite;
-        byte[] leaf = VerifyCertificateChain(Decoded(Tls12CertificateMessage.Decode(serverFlight[1].Body), HandshakeType.Certificate));
+        byte[] leaf = await VerifyCertificateChainAsync(Decoded(Tls12CertificateMessage.Decode(serverFlight[1].Body), HandshakeType.Certificate), cancellationToken).ConfigureAwait(false);
         Tls12ServerKeyExchange keyExchange = Decoded(Tls12ServerKeyExchange.Decode(serverFlight[2].Body, Tls12KeyExchange.Ecdhe, true, true), HandshakeType.ServerKeyExchange);
         Tls12EcdheParameters parameters = (Tls12EcdheParameters)keyExchange.Parameters;
         Require(parameters.NamedGroup == TlsNamedGroup.Secp256r1, $"the server chose group 0x{parameters.NamedGroup:X4}, which the client did not offer");
@@ -149,13 +150,19 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
         return await FinishAsync(masterSecret, DtlsKeyBlock.Derive(masterSecret, clientRandom, hello.Random, bulkCipher), bulkCipher, keyExchangeFragment, cancellationToken).ConfigureAwait(false);
     }
 
-    private byte[] VerifyCertificateChain(Tls12CertificateMessage certificate)
+    private async ValueTask<byte[]> VerifyCertificateChainAsync(Tls12CertificateMessage certificate, CancellationToken cancellationToken)
     {
         Require(certificate.CertificateList.Count > 0, "the server sent no certificate");
-        ServerCertificateChainVerdict verdict = tlsProvider.VerifyServerCertificateChain([.. certificate.CertificateList.Select(der => (ReadOnlyMemory<byte>)der)], targetHost);
+        ReadOnlyMemory<byte>[] chain = [.. certificate.CertificateList.Select(der => (ReadOnlyMemory<byte>)der)];
+        ServerCertificateChainVerdict verdict = tlsProvider.VerifyChainBeforeChecks(chain, targetHost);
         if (!verdict.IsAccepted)
         {
             throw new CoapException(verdict.ExitCode, verdict.ErrorMessage!);
+        }
+
+        if (await tlsProvider.RefusalOfChecksAsync(chain, targetHost, targetPort, ServerTransport.Udp, cancellationToken).ConfigureAwait(false) is { } refusal)
+        {
+            throw new CoapException(CurlExitCode.PeerFailedVerification, refusal);
         }
 
         return certificate.CertificateList[0];

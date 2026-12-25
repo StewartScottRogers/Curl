@@ -42,6 +42,15 @@ public sealed class NoTransferProgressTests
     }
 
     [TestMethod]
+    public void ReportPhases_OnASinkThatDoesNotImplementThem_DoNothing()
+    {
+        ITransferProgress progress = new StubTransferProgress();
+
+        progress.ReportControlPhaseBegan();
+        progress.ReportDataPhaseBegan();
+    }
+
+    [TestMethod]
     public void ReportDownloadSizeKnown_OnASinkThatDoesNotImplementIt_DoesNothing()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

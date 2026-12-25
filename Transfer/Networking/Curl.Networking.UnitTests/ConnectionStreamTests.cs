@@ -38,6 +38,26 @@ public sealed class ConnectionStreamTests
     }
 
     [TestMethod]
+    public async Task FlushAsync_WhenWritesAreHeldUntilFlushed_SendsThemInOneWrite()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await using var stream = new ConnectionStream(new StreamConnection(client, null)) { HoldsWritesUntilFlushed = true };
+        var received = new byte[8];
+
+        await stream.WriteAsync(new byte[] { 1, 2 });
+        await stream.WriteAsync(new byte[] { 3 });
+        await stream.FlushAsync();
+        var first = received[..await server.ReadAsync(received)];
+        await stream.FlushAsync();
+        await stream.WriteAsync(new byte[] { 4 });
+        await stream.FlushAsync();
+        var second = received[..await server.ReadAsync(received)];
+
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, first);
+        CollectionAssert.AreEqual(new byte[] { 4 }, second);
+    }
+
+    [TestMethod]
     public async Task ArrayOverloads_WriteToAndReadFromTheConnection()
     {
         var (client, server) = InMemoryDuplexStream.CreatePair();

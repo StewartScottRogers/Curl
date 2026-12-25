@@ -48,8 +48,17 @@ public sealed class ExtensionHookActivationValuesTests
 
         Assert.IsEmpty(values.ConnectionOverrides.ResolveEntries);
         Assert.IsEmpty(values.ConnectionOverrides.ConnectToMappings);
+        Assert.IsNull(values.ConnectionOverrides.PreProxy);
         Assert.AreEqual(new ExtensionClientCertificates(), values.ClientCertificates);
         Assert.AreEqual(new ExtensionSshTrust(), values.SshTrust);
+    }
+
+    [TestMethod]
+    public void ValuesOf_APreProxy_GivesItAsTheConnectionOverridesPreProxy()
+    {
+        ExtensionOptionValues values = ExtensionHookActivation.ValuesOf(new EasyOptions { Proxy = new() { PreProxy = "socks5://192.0.2.7:1080" } });
+
+        Assert.AreEqual("socks5://192.0.2.7:1080", values.ConnectionOverrides.PreProxy);
     }
 
     private static ITransferHook? Recorded(ExtensionOptionValues values, Action<ExtensionOptionValues> record)

@@ -50,7 +50,13 @@ internal sealed class DebugCallbackTransferEvents(DebugCallback debug, TlsBacken
     public void ReportInfo(string text) => ReportText(text);
 
     /// <inheritdoc />
-    public void ReportConnectionOpened(ConnectionOpenedEvent opened) => ReportText(TransferEventInfoText.ConnectionOpened(opened));
+    public void ReportConnectionOpened(ConnectionOpenedEvent opened)
+    {
+        if (!opened.IsInfoLineHeld)
+        {
+            ReportText(TransferEventInfoText.ConnectionOpened(opened));
+        }
+    }
 
     /// <inheritdoc />
     public void ReportConnectionReused(ConnectionReusedEvent reused) => ReportText(TransferEventInfoText.ConnectionReused(reused));

@@ -43,7 +43,8 @@
     lines (the "% Total" and "Dload" header lines and the lines of digits, colons and
     dashes), whose times differ from run to run, and the number in every "after <n> ms" and
     "after <n> milliseconds" becomes one fixed token, since how long a connect or a transfer
-    took differs too (test1293); every
+    took differs too (test1293); every non-zero seconds value of six decimals in stdout
+    (-w %{time_*}) becomes one fixed token, as test1697's <stripfile> does (GF-0143); every
     multipart boundary= the request names is replaced by one fixed token in the request and
     stdout; and every number from 32768 to 65535 in the request, stdout and stderr by
     another, since each binary's source port is the system's pick. No <strip> rule of the
@@ -153,10 +154,14 @@ function Read-Bytes([string] $Path) {
     return ,([byte[]]@())
 }
 
-# stderr without the progress meter, whose times differ between runs.
+# stderr without the progress meter, whose times differ between runs. A meter row that a message
+# such as "Warning: Failed to open the file" is written straight after (no newline between them)
+# loses its row first, so how many times the meter refreshed before the message is no difference
+# (test489: one binary refreshed once more than the other).
 function Remove-ProgressMeter([byte[]] $Bytes) {
     $text = [System.Text.Encoding]::GetEncoding(28591).GetString($Bytes)
-    $kept = @($text -split '(?<=[\r\n])' | Where-Object { $_ -notmatch '^\s*%\s+Total|^\s*Dload\s|^[\s\d.:kMGTP-]+\r?\n?$' -or $_ -match '^\r?\n$' })
+    $segments = @($text -split '(?<=[\r\n])' | ForEach-Object { $_ -replace '^(?:[ \t]*[\d.:kMGTP-]+){8,}[ \t]*(?=[A-Za-z])', '' })
+    $kept = @($segments | Where-Object { $_ -notmatch '^\s*%\s+Total|^\s*Dload\s|^[\s\d.:kMGTP-]+\r?\n?$' -or $_ -match '^\r?\n$' })
     return ($kept -join '')
 }
 
@@ -195,6 +200,16 @@ function Set-FixedElapsedTimes([string] $Text) {
     return [regex]::Replace($Text, '(?<=\bafter )[0-9]+(?= (?:ms|milliseconds)\b)', '<elapsed>')
 }
 
+# Bytes with every non-zero seconds value of six decimals (-w %{time_pretransfer}, %{time_total}
+# and the like print 0.001217) replaced by one fixed token, as test1697's own <stripfile> turns a
+# non-zero time into [non-zero]: an elapsed time differs from run to run and binary to binary
+# (GF-0143). A zero time (0.000000) is kept, so a timer left unset is still seen.
+function Set-FixedElapsedSeconds([byte[]] $Bytes) {
+    $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+    $text = [regex]::Replace($latin1.GetString($Bytes), '(?<![0-9.])(?!0\.0+(?![0-9]))[0-9]+\.[0-9]{6}(?![0-9])', '<elapsed-seconds>')
+    return ,([byte[]]$latin1.GetBytes($text))
+}
+
 function Read-Recording([string] $Folder) {
     $exit = ''
     if (Test-Path -LiteralPath (Join-Path $Folder 'exitcode.txt')) { $exit = ([System.IO.File]::ReadAllText((Join-Path $Folder 'exitcode.txt'))).Trim() }
@@ -206,7 +221,7 @@ function Read-Recording([string] $Folder) {
     return [pscustomobject]@{
         ExitCode = $exit
         Request = Set-FixedEphemeralPorts (Set-FixedMultipartBoundary $request $request)
-        Stdout = Set-FixedEphemeralPorts (Set-FixedMultipartBoundary (Read-Bytes (Join-Path $Folder 'stdout.bin')) $request)
+        Stdout = Set-FixedEphemeralPorts (Set-FixedMultipartBoundary (Set-FixedElapsedSeconds (Read-Bytes (Join-Path $Folder 'stdout.bin'))) $request)
         Stderr = $latin1.GetString((Set-FixedEphemeralPorts ([byte[]]$latin1.GetBytes($stderr))))
     }
 }
@@ -401,6 +416,11 @@ if ($SelfTest) {
         Report ($s['behaviour:test4'].state -eq 'gap' -and $s['behaviour:test4'].expected -like 'reference curl exits 7;*' -and $s['behaviour:test4'].actual -eq 'stderr differs at byte 2') 'differ, gap: stays gap with the reference output as expected'
         Report ($s['behaviour:test5'].state -eq 'unmeasured' -and $s['behaviour:test6'].state -eq 'match' -and $s['behaviour:test7'].state -eq 'gap' -and $s['behaviour:test7'].actual -eq 'request differs') 'left-out cases keep their in-process verdict'
         Report ($s['behaviour:test8'].state -eq 'match') 'progress meter lines in stderr are not a difference'
+        $meterLatin1 = [System.Text.Encoding]::GetEncoding(28591)
+        $oneRow = $meterLatin1.GetBytes("  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current`r`n                                 Dload  Upload   Total   Spent    Left  Speed`r`n`r  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0Warning: Failed to open the file x`n")
+        $twoRows = $meterLatin1.GetBytes("  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current`r`n                                 Dload  Upload   Total   Spent    Left  Speed`r`n`r  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0`r  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0Warning: Failed to open the file x`n")
+        Report ((Remove-ProgressMeter $oneRow) -ceq (Remove-ProgressMeter $twoRows) -and (Remove-ProgressMeter $twoRows).TrimStart("`r`n") -ceq "Warning: Failed to open the file x`n") 'a meter row glued to a message, and an extra refresh before it, are not a difference (test489)'
+        Report ((Remove-ProgressMeter ($meterLatin1.GetBytes("curl: (7) Failed to connect to 127.0.0.1 port 1 after 0 ms`n"))) -ceq "curl: (7) Failed to connect to 127.0.0.1 port 1 after 0 ms`n") 'a message with numbers but no meter row before it is kept whole'
         Report ($s['behaviour:test9'].state -eq 'match' -and $null -eq $s['behaviour:test9'].reason) 'recordings that differ only in their multipart boundary agree'
         $latin1 = [System.Text.Encoding]::GetEncoding(28591)
         $nested = $latin1.GetBytes("Content-Type: text/info; boundary=---outer`r`n`r`n-----outer`r`nContent-Type: multipart/mixed; boundary=---inner`r`n`r`n-----inner--`r`n")
@@ -408,6 +428,7 @@ if ($SelfTest) {
         Report ($latin1.GetString((Set-FixedEphemeralPorts $latin1.GetBytes("PROXY TCP4 127.0.0.1 127.0.0.1 55052 18990`r`nlocal port == 32768 65535 32767 65536 123456`r`n"))) -eq "PROXY TCP4 127.0.0.1 127.0.0.1 <ephemeral-port> 18990`r`nlocal port == <ephemeral-port> <ephemeral-port> 32767 65536 123456`r`n") 'numbers 32768 to 65535 are fixed, as a source port; others are kept (test1455, test435)'
         Report ($s['behaviour:test10'].state -eq 'match' -and $null -eq $s['behaviour:test10'].reason) 'recordings that differ only in an elapsed time in stderr agree (test1293)'
         Report ((Set-FixedElapsedTimes "after 16 ms: x`nafter 1001 milliseconds with`nafter 7 seconds`nafter 5 msx`n") -ceq "after <elapsed> ms: x`nafter <elapsed> milliseconds with`nafter 7 seconds`nafter 5 msx`n") 'after <n> ms and after <n> milliseconds lose their number; other numbers are kept'
+        Report ($latin1.GetString((Set-FixedElapsedSeconds $latin1.GetBytes("pre=0.001217`r`npost=12.345678`r`nstart=0.000000`r`nx=0.0000001 1.2345 1.00001"))) -ceq "pre=<elapsed-seconds>`r`npost=<elapsed-seconds>`r`nstart=0.000000`r`nx=0.0000001 1.2345 1.00001") 'non-zero six-decimal seconds in stdout are fixed; zero and other numbers are kept (test1697)'
         $keepAlive = $latin1.GetBytes("HTTP/1.1 401 Authorization Required`r`nContent-Length: 0`r`n`r`n")
         $connectionClose = $latin1.GetBytes("HTTP/1.1 200 OK`r`nContent-Length: 6`r`nconnection:  Close`r`n`r`n-foo-`n")
         $swsclose = $latin1.GetBytes("HTTP/1.0 200 OK swsclose`r`nContent-Length: 6`r`n`r`n-foo-`n")

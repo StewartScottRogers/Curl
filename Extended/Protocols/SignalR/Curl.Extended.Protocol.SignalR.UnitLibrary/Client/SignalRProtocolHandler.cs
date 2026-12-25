@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Curl.Extended.Protocol.SignalR.Transport;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 
@@ -25,9 +27,15 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
+        var callBytesSent = new StrongBox<long>();
         try
         {
-            return TransferResult.Success(await TransferAsync(context).ConfigureAwait(false));
+            return await WholeResultTransfer.RunAsync(context, async output => TransferResult.Success(await TransferAsync(context, callBytesSent, output).ConfigureAwait(false))).ConfigureAwait(false);
         }
         catch (SignalRConnectException failure)
         {
@@ -35,21 +43,25 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
         }
         catch (SignalRHubException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return FailureAfterCall(failure.ExitCode, failure.Message, callBytesSent);
         }
         catch (SignalRTransportException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, $"SignalR: {failure.Message}");
+            return FailureAfterCall(failure.ExitCode, $"SignalR: {failure.Message}", callBytesSent);
         }
         catch (SignalRWireFormatException failure)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, $"SignalR: {failure.Message}");
+            return FailureAfterCall(CurlExitCode.WeirdServerReply, $"SignalR: {failure.Message}", callBytesSent);
         }
         catch (IOException)
         {
-            return TransferResult.Failure(CurlExitCode.RecvError, ConnectionReset);
+            return FailureAfterCall(CurlExitCode.RecvError, ConnectionReset, callBytesSent);
         }
     }
+
+    // A call the hub received and then failed still sent its body: %{size_upload} counts those bytes (EXT-224, as EXT-198 did for the brokers).
+    private static TransferResult FailureAfterCall(CurlExitCode exitCode, string message, StrongBox<long> callBytesSent) =>
+        TransferResult.Failure(exitCode, ServerTextEscaping.EscapeControlCharacters(message)) with { Report = new TransferReport { UploadSize = callBytesSent.Value } };
 
     /// <summary>
     /// Gives the hub's endpoint URL for <paramref name="url"/>: <c>http</c> for <c>signalr</c> and <c>https</c> for
@@ -81,9 +93,10 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
         return body.ToArray();
     }
 
-    private async Task<long> TransferAsync(ITransferContext context)
+    private async Task<long> TransferAsync(ITransferContext context, StrongBox<long> callBytesSent, Stream output)
     {
-        byte[]? callRecord = SignalRCall.RecordFor(await CallBodyAsync(context).ConfigureAwait(false));
+        ReadOnlyMemory<byte>? body = await CallBodyAsync(context).ConfigureAwait(false);
+        byte[]? callRecord = SignalRCall.RecordFor(body);
         IReadOnlyList<KeyValuePair<string, string>> requestFields = HandshakeHeaderFields.Of(context);
         var negotiator = new SignalRNegotiator(async (url, cancellationToken) =>
         {
@@ -92,13 +105,24 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
             // Past connect: curl sends the negotiate POST as the transfer's request, so -m during it is "Operation timed out".
             context.Progress.ReportTransferStarted();
             return negotiation;
-        }, requestFields, context.Http?.SendsCredentialsToOtherOrigins ?? false);
+        }, requestFields, context.Http?.SendsCredentialsToOtherOrigins ?? false,
+            (url, fields) => FurtherRequestFields.SignedFor(context, "POST", url, fields));
         NegotiatedWebSocketEndpoint endpoint = await negotiator.NegotiateAsync(EndpointUrlOf(context.Url), context.CancellationToken);
         await using IConnection connection = await OpenAsync(endpoint.WebSocketUrl, context, context.CancellationToken);
+        // The negotiator was given fields, so the endpoint it answers has them.
+        IReadOnlyList<KeyValuePair<string, string>> upgradeFields = FurtherRequestFields.SignedFor(context, "GET", endpoint.WebSocketUrl, endpoint.RequestFields!);
         SignalRWebSocketSession session = await SignalRWebSocketUpgrade.UpgradeAsync(
-            connection, endpoint.WebSocketUrl, endpoint.AccessToken, randomSource, context.CancellationToken, endpoint.RequestFields);
+            connection, endpoint.WebSocketUrl, endpoint.AccessToken, randomSource, context.CancellationToken, upgradeFields);
         context.Progress.ReportTransferStarted();
-        return await new SignalRHubSession(session, callRecord, context.Output, context.Progress, timeProvider ?? TimeProvider.System).RunAsync(context.CancellationToken);
+        var hub = new SignalRHubSession(session, callRecord, output, context.Progress, timeProvider ?? TimeProvider.System);
+        try
+        {
+            return await hub.RunAsync(context.CancellationToken);
+        }
+        finally
+        {
+            callBytesSent.Value = hub.CallWasSent ? body.GetValueOrDefault().Length : 0;
+        }
     }
 
     private async ValueTask<IConnection> OpenAsync(Uri url, ITransferContext context, CancellationToken cancellationToken)

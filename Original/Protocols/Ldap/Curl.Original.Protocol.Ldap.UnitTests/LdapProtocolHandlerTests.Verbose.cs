@@ -88,16 +88,16 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_OpenLdapSearch_ReportsTheUrlOnceBoundTheDataAndLeavesTheConnectionIntact()
+    public async Task ExecuteAsync_OpenLdapSearch_ReportsTheUrlOnceBoundTheDataAndShutsTheConnectionDown()
     {
         List<string> lines = await VerboseLinesAsync(LdapDialect.OpenLdap, Url, BindSuccess1, EntryOuX2, SearchDone2);
 
         Diagnostics.Assert("first line", "LDAP local: ldap://127.0.0.1:18389/dc=example", lines[0]);
-        Diagnostics.Assert("last line", "Connection #0 to host 127.0.0.1:18389 left intact", lines[^1]);
+        Diagnostics.Assert("last line", "shutting down connection #0", lines[^1]);
         Assert.AreEqual("LDAP local: ldap://127.0.0.1:18389/dc=example", lines[0]);
         Assert.AreEqual("{ [4 bytes data]", lines[1]);
         Assert.IsTrue(lines[1..^1].All(line => line.StartsWith('{')));
-        Assert.AreEqual("Connection #0 to host 127.0.0.1:18389 left intact", lines[^1]);
+        Assert.AreEqual("shutting down connection #0", lines[^1]);
     }
 
     [TestMethod]
@@ -121,12 +121,15 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_OpenLdapBadScope_ReportsTheFailureAndClosesConnectionMinusOne()
+    [DataRow("ldap://127.0.0.1:18389/dc=x?a?bogus", "LDAP local: bad or missing scope")]
+    [DataRow("ldap://127.0.0.1:18389/x?????", "LDAP local: bad URL")]
+    public async Task ExecuteAsync_OpenLdapRefusedUrl_ReportsTheFailureAloneWithNoClosingLine(string url, string refusal)
     {
-        List<string> lines = await VerboseLinesAsync(LdapDialect.OpenLdap, "ldap://127.0.0.1:18389/dc=x?a?bogus");
+        // curl 8.24.0 (OpenLDAP 2.7.2) writes the refusal line and no closing line (BL-7309).
+        List<string> lines = await VerboseLinesAsync(LdapDialect.OpenLdap, url);
 
-        Diagnostics.Assert("line count", 2, lines.Count);
-        CollectionAssert.AreEqual(new[] { "LDAP local: bad or missing scope", "closing connection #-1" }, lines);
+        Diagnostics.Assert("line count", 1, lines.Count);
+        CollectionAssert.AreEqual(new[] { refusal }, lines);
     }
 
     [TestMethod]

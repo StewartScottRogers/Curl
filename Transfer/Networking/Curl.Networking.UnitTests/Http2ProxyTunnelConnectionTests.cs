@@ -2,6 +2,7 @@ using System.Text;
 
 using Curl.Http2;
 using Curl.Networking.Fakes;
+using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
 namespace Curl.Networking;
@@ -34,15 +35,13 @@ public sealed class Http2ProxyTunnelConnectionTests
     }
 
     [TestMethod]
-    public async Task OpenAsync_SkipsInterimStatusesDataAndBlocksWithoutAStatus_UntilTheFinalOne()
+    public async Task OpenAsync_SkipsInterimStatusesAndData_UntilTheFinalOne()
     {
         var proxy = new ScriptedConnection(TcpConnectorTests.ProxyFrames(
-            Http2FrameFactory.CreateHeaders(1, new HpackEncoder().Encode([new HeaderField("x-note", "no status")]), isEndStream: false, isEndHeaders: true),
-            TcpConnectorTests.StatusHeaders(1, "1x0"),
             TcpConnectorTests.StatusHeaders(1, "100"),
             Http2FrameFactory.CreateData(1, "early"u8.ToArray(), isEndStream: false),
             TcpConnectorTests.StatusHeaders(1, "200")));
-        Diagnostics.Arrange("proxy frames", "HEADERS without :status, :status 1x0, :status 100, DATA \"early\", :status 200");
+        Diagnostics.Arrange("proxy frames", ":status 100, DATA \"early\", :status 200");
 
         int statusCode;
         Http2ProxyTunnelConnection? tunnel;
@@ -112,16 +111,18 @@ public sealed class Http2ProxyTunnelConnectionTests
     }
 
     [TestMethod]
-    public async Task ReadAsync_WhenTheProxyClosesTheConnection_ReturnsZero()
+    public async Task ReadAsync_WhenTheProxyClosesTheConnectionBeforeTheStreamsEnd_FailsWithNoMessageOfCurls()
     {
         var tunnel = await OpenTunnelAsync(new ScriptedConnection(TcpConnectorTests.ProxyFrames(TcpConnectorTests.StatusHeaders(1, "200"))));
         Diagnostics.Arrange("proxy frames", ":status 200, then the connection closes");
 
-        var read = await tunnel.ReadAsync(new byte[4], CancellationToken.None);
+        // curl 8.24.0 fails such a transfer with exit 56 (measured, BL-6979 Notes).
+        var exception = await Assert.ThrowsExactlyAsync<HttpProxyTunnelEndedException>(async () =>
+            await tunnel.ReadAsync(new byte[4], CancellationToken.None));
 
-        Diagnostics.Act("read", read);
-        Diagnostics.Assert("read", 0, read);
-        Assert.AreEqual(0, read);
+        Diagnostics.Act("curl message", exception.CurlMessage ?? "none");
+        Diagnostics.Assert("curl message", "none", exception.CurlMessage ?? "none");
+        Assert.IsNull(exception.CurlMessage);
     }
 
     [TestMethod]
@@ -181,17 +182,17 @@ public sealed class Http2ProxyTunnelConnectionTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_WhenTheProxyClosesWhileTheWindowsAreSpent_ThrowsIOException()
+    public async Task WriteAsync_WhenTheProxyClosesWhileTheWindowsAreSpent_ThrowsTheTunnelsEnd()
     {
         var tunnel = await OpenTunnelAsync(new ScriptedConnection(TcpConnectorTests.ProxyFrames(TcpConnectorTests.StatusHeaders(1, "200"))));
         Diagnostics.Arrange("proxy frames", ":status 200, then the connection closes");
         Diagnostics.Arrange("payload length", Http2Settings.DefaultInitialWindowSize + 1);
 
-        var exception = await Assert.ThrowsExactlyAsync<IOException>(async () =>
+        var exception = await Assert.ThrowsExactlyAsync<HttpProxyTunnelEndedException>(async () =>
             await tunnel.WriteAsync(new byte[Http2Settings.DefaultInitialWindowSize + 1], CancellationToken.None));
 
         Diagnostics.Act("exception", $"{exception.GetType().Name}: {exception.Message}");
-        Diagnostics.Assert("exception type", nameof(IOException), exception.GetType().Name);
+        Diagnostics.Assert("exception type", nameof(HttpProxyTunnelEndedException), exception.GetType().Name);
     }
 
     [TestMethod]

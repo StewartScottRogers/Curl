@@ -27,16 +27,32 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state,
         TransferResult firstFailure)
     {
-        TransferResult skipped = ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure)
+        // A rejected query is kept as it is: curl prints no line for the transfers it ends this way, only the one
+        // errorf wrote at set-up.
+        TransferResult skipped = ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure) || IsQueryRejection(firstFailure)
             ? firstFailure
             : TransferResult.Failure(firstFailure.ExitCode, CurlEasyErrorText.Of(firstFailure.ExitCode));
+        NoteSetupFailureOfSkipped(firstFailure, options, transfer, state);
+        state.EndedBeforeBeingPerformed = true;
+        return ReportAsync(dispatch, options, transfer, state, skipped, transfer.Url, UnperformedTransferUrlOf(options, transfer));
+    }
+
+    /// <summary>Records, for <c>-w</c>, the set-up failure a skipped transfer shares with the first one.</summary>
+    /// <param name="firstFailure">The failure that ended the run.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    private void NoteSetupFailureOfSkipped(TransferResult firstFailure, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
         if (ReferenceEquals(firstFailure, CannotOpenUploadFileFailure) || ReferenceEquals(firstFailure, cannotOpenUploadFileAfterFailure))
         {
             NoteUploadFileCouldNotBeOpened(state, options, transfer);
         }
 
-        state.EndedBeforeBeingPerformed = true;
-        return ReportAsync(dispatch, options, transfer, state, skipped, transfer.Url, UnperformedTransferUrlOf(options, transfer));
+        if (IsRefusedFormEncoder(firstFailure))
+        {
+            NoteFormEncoderRefused(state, options, transfer);
+        }
     }
 
     /// <summary>

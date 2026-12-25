@@ -11,7 +11,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.LibcurlFormadd;
 /// Replays the formadd cases (<see cref="LibcurlFormaddCases"/>) through Curl's Libcurl and the
 /// reference libcurl 8.22.0: each case's <c>curl_formadd</c> codes, its <c>curl_formget</c> output
 /// and its <c>CURLOPT_HTTPPOST</c> post to the loopback server's <c>/echo</c>, compared and
-/// reported as the MIME cases are (ADR-0792). Inconclusive unless
+/// reported as the MIME cases are (ADR-0792). Fails (real curl missing) unless
 /// <c>CURL_DIFFERENTIAL_REFERENCE_LIBRARY</c> names the reference shared library; the report goes
 /// to <c>CURL_DIFFERENTIAL_REPORT</c> when it names a file, else to a temporary directory, which
 /// also holds the <c>formfile.txt</c> and <c>formfile.json</c> the cases post.
@@ -35,7 +35,7 @@ public sealed class LibcurlFormaddDifferentialTests
     {
         if (Environment.GetEnvironmentVariable(ReferenceLibraryVariable) is not { Length: > 0 } referencePath)
         {
-            Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.23.0 shared library.");
+            Assert.Fail($"Real curl is missing: {ReferenceLibraryVariable} does not name the reference libcurl 8.24.0 shared library, so Curl cannot be compared with it. Run Set-DifferentialEnvironment.ps1 to set it.");
             return;
         }
 
@@ -64,6 +64,7 @@ public sealed class LibcurlFormaddDifferentialTests
         await File.WriteAllTextAsync(reportPath, LibcurlMimeReportWriter.Summary(outcomes) + "\n" + LibcurlMimeReportWriter.Write(outcomes), TestContext.CancellationToken);
         TestContext.WriteLine($"{LibcurlMimeReportWriter.Summary(outcomes)}; report: {reportPath}");
         Assert.IsNotEmpty(outcomes);
+        Assert.IsEmpty(outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Name), $"Curl differs from real curl in: see report {reportPath}");
     }
 
     private static DifferentialLoopbackServer StartOnFreePorts()

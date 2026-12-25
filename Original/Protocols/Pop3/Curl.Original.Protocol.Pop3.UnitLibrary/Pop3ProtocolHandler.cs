@@ -96,6 +96,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
         if (HasControlByte(context.Credentials?.UserName) || HasControlByte(context.Credentials?.Password))
         {
             // curl 8.22.0 refuses such credentials before it connects, so no command is sent (BL-2177).
+            context.Events.ReportInfo(Pop3SessionMessages.CredentialsHaveControlCode);
             return TransferResult.Failure(CurlExitCode.BadFunctionArgument, Pop3SessionMessages.CredentialsHaveControlCode);
         }
 
@@ -117,6 +118,8 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             Events = connectEvents,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = url.Scheme,
+            // The pool keys sessions by PoolScheme, so the one it asks about is this protocol's own.
+            AcceptsKeptSession = session => ((Pop3KeptConnection)session).Serves(Pop3KeptConnection.LoginKeyOf(context)),
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         string loginKey = Pop3KeptConnection.LoginKeyOf(context);
@@ -129,6 +132,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
 
         long connectEnded = context.TimeProvider.GetTimestamp();
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         await using (connection.ConfigureAwait(false))
         {
             Pop3KeptConnection? reused = connected.IsReused ? (connection.Session as Pop3KeptConnection)?.ResumedOn(connection) : null;
@@ -138,7 +142,16 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             TransferResult result;
             await using (session.ConfigureAwait(false))
             {
-                result = await session.RunAsync().ConfigureAwait(false);
+                try
+                {
+                    result = await session.RunAsync().ConfigureAwait(false);
+                }
+                catch (OperationCanceledException cancelled)
+                {
+                    // -m or -Y ended the transfer: the engine writes this after its own line, as curl does (STD-578).
+                    cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"closing connection #{connected.ConnectionNumber}");
+                    throw;
+                }
             }
 
             ReportConnectionEnd(context.Events, result, session.IsOpen, target, connected.ConnectionNumber);
@@ -172,7 +185,12 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
         }
 
-        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
+        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage)
+        {
+            IsConnectionRefused = connected.IsConnectionRefused,
+            // A refused certificate's chain is still %{certs} (STD-529, ADR-1713).
+            Report = connected.PeerCertificates.Count > 0 ? new TransferReport { PeerCertificates = connected.PeerCertificates } : null,
+        };
     }
 
     /// <summary>
@@ -205,17 +223,20 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
         }
     }
 
+    /// <summary>Whether a logged-in session that failed with <paramref name="exitCode" /> closes with no <c>QUIT</c>.</summary>
+    private static bool SendsNoQuit(CurlExitCode exitCode) => exitCode is CurlExitCode.SendError or CurlExitCode.WriteError or CurlExitCode.PartialFile;
+
     /// <summary>
     /// Writes the lines curl 8.21.0's <c>-v</c> ends a POP3 transfer with (BL-552): a success
     /// ends with <c>Connection #N to host H:P left intact</c>; a failure with its message, when
     /// curl reports it (<see cref="Pop3SessionMessages.IsWrittenByVerbose" />), then
     /// <c>shutting down connection #N</c> once the session was logged in and
-    /// <c>closing connection #N</c> before or after a send failure, which sends no <c>QUIT</c>
-    /// (BL-1252).
+    /// <c>closing connection #N</c> before login, after a send failure, which sends no <c>QUIT</c>
+    /// (BL-1252), after the output refused the body (STD-547) or after the body was cut off (STD-589).
     /// </summary>
     private static void ReportConnectionEnd(ITransferEvents events, TransferResult result, bool sessionOpen, ConnectTarget target, long connectionNumber)
     {
-        sessionOpen &= result.ExitCode != CurlExitCode.SendError;
+        sessionOpen &= !SendsNoQuit(result.ExitCode);
         if (result.ExitCode == CurlExitCode.Ok)
         {
             events.ReportInfo(Pop3ConnectionInfoLines.LeftIntact(connectionNumber, target.Host, target.Port));
@@ -255,6 +276,6 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
 
         long completed = context.TimeProvider.GetTimestamp();
         var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded, completed);
-        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.PeerCertificates } };
+        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.IsReused ? [] : connected.PeerCertificates } };
     }
 }

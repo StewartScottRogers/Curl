@@ -66,6 +66,16 @@ public sealed class Pop3ProtocolHandlerTransferTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_Retr_MeasuresTheSpeedOnlyWhileTheBodyComes()
+    {
+        // STD-485: curl applies --speed-limit to the data transfer, not to the wait for a command's reply.
+        Pop3Run run = await RunAsync(Url + "1", Opening, RetrReply, Bye);
+
+        Diagnostics.Act("phases", string.Join(", ", run.Progress.Phases));
+        CollectionAssert.AreEqual(new[] { "control", "data", "control" }, run.Progress.Phases);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Retr_ReportsStartAndEachChunkDownloaded()
     {
         Pop3Run run = await RunAsync(Url + "1", Opening, RetrReply, Bye);
@@ -159,17 +169,21 @@ public sealed class Pop3ProtocolHandlerTransferTests
     [DataRow("+OK\r\nabc\r\n", "abc", DisplayName = "no terminator: the held-back CRLF is lost")]
     [DataRow("+OK\r\nabc\r\n.\r\nextra\r\n", "abc\r\n.\r\nextra", DisplayName = "bytes after the terminator in the same read")]
     [DataRow("+OK\nabc\n.\n\r\n", "abc\n.\n", DisplayName = "LF-only line ends")]
-    public async Task ExecuteAsync_ServerClosesBeforeATerminatorEndsARead_SucceedsWithWhatItWroteAndNoQuit(string reply, string written)
+    [DataRow("+OK\r\nline1\r\nline2\r\n", "line1\r\nline2", DisplayName = "lines then close: held-back CRLF is lost")]
+    [DataRow("+OK\r\nline1\r\nline2", "line1\r\nline2", DisplayName = "no final CRLF")]
+    [DataRow("+OK\r\n", "", DisplayName = "nothing after +OK")]
+    public async Task ExecuteAsync_ServerClosesBeforeATerminatorEndsARead_WritesWhatArrivedThenFailsPartialFileAndNoQuit(string reply, string written)
     {
-        // Measured: exit 0 once the recorder hung up, and no QUIT.
+        // Measured against curl 8.24.0 (BL-6804): exit 18, "POP3 response ended before the end-of-body marker", and no QUIT.
         Pop3Run run = await RunAsync(Url + "1", Opening, reply);
 
         Diagnostics.Diff("sent", Capa + "RETR 1\r\n", run.Sent);
         Assert.AreEqual(Capa + "RETR 1\r\n", run.Sent);
         Diagnostics.Diff("output", written, Encoding.Latin1.GetString(run.Output));
         Assert.AreEqual(written, Encoding.Latin1.GetString(run.Output));
-        Diagnostics.AssertResult(TransferResult.Success(written.Length), run.Result);
-        Assert.AreEqual(TransferResult.Success(written.Length), run.Result);
+        TransferResult expected = TransferResult.Failure(CurlExitCode.PartialFile, Pop3SessionMessages.BodyEndedBeforeEndMarker, written.Length);
+        Diagnostics.AssertResult(expected, run.Result);
+        Assert.AreEqual(expected, run.Result);
     }
 
     [TestMethod]

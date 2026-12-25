@@ -16,8 +16,8 @@ namespace Curl.Original.Protocol.Ftp;
 /// <c>Record-CurlExchange.ps1 -Ftp</c> (BL-431). A refused login is exit 67
 /// (<see cref="CurlExitCode.LoginDenied" />) with <c>Access denied: 430</c> for a
 /// <c>430</c> reply. Once logged in or refused, the result's
-/// <see cref="TransferReport.ResponseCode" /> is the code of the last reply read before
-/// <c>QUIT</c>, as curl 8.21.0 reports <c>%{response_code}</c> for FTP (BL-392).
+/// <see cref="TransferReport.ResponseCode" /> is the code of the last reply read at the end of
+/// the transfer, as curl 8.21.0 reports <c>%{response_code}</c> for FTP (BL-392).
 /// </para>
 /// <para>
 /// When <see cref="ITransferContext.Proxy" /> is set both connections are tunnelled
@@ -170,8 +170,8 @@ public sealed class FtpProtocolHandler : IProtocolHandler
     /// <summary>
     /// Initializes a handler that serves <c>ftp</c> and <c>ftps</c> as the five-argument
     /// constructor does, but opens each passive data connection through
-    /// <paramref name="dataConnector" />, one that does not hold the connect to
-    /// <c>--connect-timeout</c>, as curl 8.21.0 does not (measured, BL-797).
+    /// <paramref name="dataConnector" />, one that holds the connect to no limit of its own: the
+    /// handler cancels it once <c>--connect-timeout</c> has passed (ADR-1738).
     /// </summary>
     /// <param name="connector">
     /// Supplies the control connection, made with TLS for <c>ftps</c> (port 990 unless the URL
@@ -300,10 +300,23 @@ public sealed class FtpProtocolHandler : IProtocolHandler
         bool implicitTls = context.Url.Scheme == ImplicitTlsScheme;
         var trace = new FtpStateTrace(context.Events, TracesStateMachine);
         trace.SetupConnection();
-        var controlConnectEvents = new InfoLineStoppingTransferEvents(context.Events);
-        var connectEvents = new ConnectionOpenedCapturingTransferEvents(controlConnectEvents);
-        ConnectTarget target = ControlTargetOf(context, implicitTls, connectEvents);
-        ConnectResult connected = await ConnectControlAsync(target, FtpKeptConnection.LoginKeyOf(context), context.CancellationToken).ConfigureAwait(false);
+        var connectEvents = new ConnectionOpenedCapturingTransferEvents(context.Events) { HoldsInfoLine = true };
+        string loginKey = FtpKeptConnection.LoginKeyOf(context);
+
+        // The pool asks before it reports a reuse, so a session of another login is passed over and kept, unannounced.
+        ConnectTarget target = ControlTargetOf(context, implicitTls, connectEvents) with { AcceptsKeptSession = session => ((FtpKeptConnection)session).Serves(loginKey) };
+        ConnectResult connected;
+        try
+        {
+            connected = await ConnectControlAsync(target, loginKey, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled) when (context.Proxy is not null)
+        {
+            // -m ended the wait for the proxy: curl has counted the connection to it (curl 8.24.0, BL-7221).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { ConnectionCount = 1 };
+            throw;
+        }
+
         if (connected.Connection is not { } connection)
         {
             // curl 8.22.0 closes every control connection it could not open (measured, BL-6083).
@@ -313,11 +326,9 @@ public sealed class FtpProtocolHandler : IProtocolHandler
             return new FtpConnectOnlyOutcome(failed, null);
         }
 
-        // Past the TCP connect, so -m's runner ends a stall with curl's Operation message (BL-512).
-        context.Progress.ReportTransferStarted();
         var name = new FtpControlConnectionName(connected.ConnectionNumber, target.Host, target.Port);
         FtpKeptConnection? reused = connected.IsReused ? connection.Session as FtpKeptConnection : null;
-        return await CloseUnlessHandedBackAsync(connection, () => TransferAsync(connection, name, connectEvents.Opened, controlConnectEvents, context, implicitTls, started, connected.Timings, trace, reused, run)).ConfigureAwait(false);
+        return await CloseUnlessHandedBackAsync(connection, () => TransferAsync(connection, name, connectEvents.Opened, context, implicitTls, started, connected.Timings, connected.IsReused ? [] : connected.PeerCertificates, trace, reused, run)).ConfigureAwait(false);
     }
 
     /// <summary>The control connection's target: the URL's host, and its port or the scheme's default.</summary>
@@ -360,7 +371,12 @@ public sealed class FtpProtocolHandler : IProtocolHandler
             return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
         }
 
-        return new TransferResult(connected.ExitCode, 0, connectorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
+        return new TransferResult(connected.ExitCode, 0, connectorMessage)
+        {
+            IsConnectionRefused = connected.IsConnectionRefused,
+            // A refused certificate's chain is still %{certs} (STD-529, ADR-1713).
+            Report = connected.PeerCertificates.Count > 0 ? new TransferReport { PeerCertificates = connected.PeerCertificates } : null,
+        };
     }
 
     /// <summary>
@@ -380,9 +396,10 @@ public sealed class FtpProtocolHandler : IProtocolHandler
 
     /// <summary>
     /// Connects the control connection, which the run's connection cache may serve from a
-    /// connection a previous URL left intact (BL-1981); one kept for another login is closed,
-    /// with its <c>QUIT</c>, and the connect tried again, as curl 8.21.0 reuses an FTP
-    /// connection only for the same login.
+    /// connection a previous URL left intact (BL-1981), as curl 8.21.0 reuses an FTP
+    /// connection only for the same login. The cache passes over one kept for another login
+    /// (<see cref="ConnectTarget.AcceptsKeptSession" />, BL-7217); one a connector hands out
+    /// all the same is closed, and the connect tried again, so it is never used.
     /// </summary>
     private async ValueTask<ConnectResult> ConnectControlAsync(ConnectTarget target, string loginKey, CancellationToken cancellationToken)
     {
@@ -396,11 +413,11 @@ public sealed class FtpProtocolHandler : IProtocolHandler
         return connected;
     }
 
-    private async ValueTask<FtpConnectOnlyOutcome> TransferAsync(IConnection control, FtpControlConnectionName name, ConnectionOpenedEvent? controlOpened, InfoLineStoppingTransferEvents controlConnectEvents, ITransferContext context, bool implicitTls, long started, ConnectTimings? controlConnectTimings, FtpStateTrace trace, FtpKeptConnection? reused, Func<FtpSession, ValueTask<FtpConnectOnlyOutcome>> run)
+    private async ValueTask<FtpConnectOnlyOutcome> TransferAsync(IConnection control, FtpControlConnectionName name, ConnectionOpenedEvent? controlOpened, ITransferContext context, bool implicitTls, long started, ConnectTimings? controlConnectTimings, IReadOnlyList<ReadOnlyMemory<byte>> controlPeerCertificates, FtpStateTrace trace, FtpKeptConnection? reused, Func<FtpSession, ValueTask<FtpConnectOnlyOutcome>> run)
     {
         var connections = new FtpSessionConnections(dataConnector, listener, tlsProvider, dnsResolver, interfaceLookup, controlOpened);
         using var connectPhase = new FtpConnectPhaseLimit(context, started);
-        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput, controlConnectEvents), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, TransferStarted = started, ControlConnectTimings = controlConnectTimings };
+        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, TransferStarted = started, ControlConnectTimings = controlConnectTimings, ControlPeerCertificates = controlPeerCertificates };
         await using (session.ConfigureAwait(false))
         {
             return await run(session).ConfigureAwait(false);

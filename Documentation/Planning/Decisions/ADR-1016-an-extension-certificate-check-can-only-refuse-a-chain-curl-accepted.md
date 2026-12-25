@@ -1,6 +1,6 @@
 # ADR-1016: An extension certificate check can only refuse a chain curl accepted
 
-- Status: Accepted
+- Status: Accepted; amended by ADR-1682 for QUIC connects and reused connections, and by ADR-1695 for handshakes extensions run
 - Date: 2026-10-29
 - Decided by Claude under Stewart's delegation (BL-4097)
 
@@ -23,11 +23,12 @@ extension may add a refusal but never overrule curl's verification.
 - `CertificateCheckHooks.ActivatedBy` keeps every activated hook, unlike connection and resolver hooks:
   checks compose, each only narrowing what is accepted. They run in activator order and the first refusal
   disposes the connection and fails the connect.
-- A reused connection was checked when it opened and is not checked again. A connector's connection that
-  reported no certificate had no TLS and is not checked; a TLS provider's upgrade is always checked, even
+- A reused connection these checks accepted is not checked again; one they have not seen, such as one another `--next`
+  group opened without them, is checked (ADR-1682). A connector's connection to
+  a target without TLS that reported no certificate is not checked; one to a TLS target is, on an empty chain (ADR-1682); a TLS provider's upgrade is always checked, even
   when its provider reported no certificate, so a provider that does not report its chain cannot let one
-  through unchecked. A QUIC connect through `ConnectMultiplexedAsync` reports no chain and passes through;
-  `ConnectMultiplexedSessionAsync` is checked.
+  through unchecked. A QUIC connect, through `ConnectMultiplexedAsync` or `ConnectMultiplexedSessionAsync`, reports
+  its chain and is always checked too, even when it reported no certificate (ADR-1682, which replaced letting it pass).
 - The check runs whenever curl accepted the chain, `-k` included: the extension's option asked for it, and
   the hook can read the options itself if it wants to stand aside under `-k`.
 - `EngineComposition.CreateProtocolHandlers` takes `extensionCertificateConnector`, applied over the
@@ -37,5 +38,5 @@ extension may add a refusal but never overrule curl's verification.
 ## Consequences
 
 A host still has to build `CertificateCheckHooks` from its option group and pass both functions to the
-engine; that wiring is its own task, as BL-4192 is for connection hooks. FTPS data connections opened
-through `ftpDataConnector` are not checked yet.
+engine; that wiring is its own task, as BL-4192 is for connection hooks. FTPS data connections are
+opened through `ftpDataConnector`, which no check wraps, but secured through `extensionTlsProvider`, which checks them (ADR-1690).

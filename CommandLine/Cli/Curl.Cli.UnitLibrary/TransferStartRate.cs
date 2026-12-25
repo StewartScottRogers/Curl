@@ -7,9 +7,9 @@ namespace Curl.Cli;
 /// given, in whole milliseconds rounded down.
 /// </summary>
 /// <remarks>
-/// Only the leading digits of <c>N</c> are read, so <c>2 /s</c> and <c>1x/s</c> are two and one per
-/// second; no digit, a sign, a leading blank or a number above <see cref="long.MaxValue"/> is not a
-/// proper number, and zero is badly used. After the <c>/</c>, <c>M</c> is read when it is digits that fit
+/// <c>N</c> is digits and must be followed by nothing or by the <c>/</c>, so <c>2 /s</c>, <c>1x/s</c> and
+/// <c>2.5/s</c> are not proper numbers (curl 8.24.0, BL-6781); no digit, a sign, a leading blank or a number
+/// above <see cref="long.MaxValue"/> is not a proper number either, and zero is badly used. After the <c>/</c>, <c>M</c> is read when it is digits that fit
 /// a <see cref="long"/>, else taken as one with the unit read from where it began, and anything after the
 /// unit letter is ignored (<c>2/sx</c> is two per second). An unknown unit is badly used, with
 /// <c>curl: unsupported --rate unit</c>; <c>M</c> times the unit (an unknown unit counting as an hour)
@@ -46,15 +46,10 @@ internal static class TransferStartRate
             return CommandLineRefusal.BadlyUsedHere(spelledOption);
         }
 
-        int slash = value.IndexOf('/', StringComparison.Ordinal);
-        long periodMilliseconds = MillisecondsPerHour;
-        if (slash >= 0)
+        CommandLineRefusal? periodRefusal = ReadPeriodAfterTransfers(spelledOption, value, position, errorsHidden, out long periodMilliseconds);
+        if (periodRefusal is not null)
         {
-            CommandLineRefusal? periodRefusal = ReadPeriod(spelledOption, value, slash + 1, errorsHidden, out periodMilliseconds);
-            if (periodRefusal is not null)
-            {
-                return periodRefusal;
-            }
+            return periodRefusal;
         }
 
         if (transfers > periodMilliseconds)
@@ -64,6 +59,23 @@ internal static class TransferStartRate
 
         milliseconds = periodMilliseconds / transfers;
         return null;
+    }
+
+    /// <summary>
+    /// Reads what follows the transfer count: nothing is per hour, a <c>/</c> and <c>[M]U</c> is that period,
+    /// and anything else is not a proper number.
+    /// </summary>
+    private static CommandLineRefusal? ReadPeriodAfterTransfers(string spelledOption, string value, int position, bool errorsHidden, out long periodMilliseconds)
+    {
+        periodMilliseconds = MillisecondsPerHour;
+        if (position >= value.Length)
+        {
+            return null;
+        }
+
+        return value[position] == '/'
+            ? ReadPeriod(spelledOption, value, position + 1, errorsHidden, out periodMilliseconds)
+            : CommandLineRefusal.ExpectedProperNumericalParameter(spelledOption);
     }
 
     /// <summary>Reads the <c>[M]U</c> after the <c>/</c> into the period's length in milliseconds.</summary>

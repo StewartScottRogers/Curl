@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Extended.Protocol.GoogleCloudStorage.Http;
 using Curl.Extended.Protocol.GoogleCloudStorage.Signing;
 using Curl.Extended.Protocol.GoogleCloudStorage.Xml;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
@@ -100,7 +101,7 @@ internal sealed class GcsClient(IConnector connector, ITransferContext context, 
     /// <returns>The failure.</returns>
     internal static GcsTransferException ErrorOf(int statusCode, string body) =>
         GcsErrorResponseParser.Parse(body).Value is { } error
-            ? new GcsTransferException(CurlExitCode.HttpReturnedError, $"Cloud Storage returned error {statusCode}: {error.Code}: {error.Message}")
+            ? new GcsTransferException(CurlExitCode.HttpReturnedError, ServerTextEscaping.EscapeControlCharacters($"Cloud Storage returned error {statusCode}: {error.Code}: {error.Message}"))
             : new GcsTransferException(CurlExitCode.HttpReturnedError, $"Cloud Storage returned error {statusCode}");
 
     private GcsHttpRequest RequestFor(string method, string path, IReadOnlyList<KeyValuePair<string, string>> query, byte[]? body, string? range)

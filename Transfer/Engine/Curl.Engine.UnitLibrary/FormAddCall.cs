@@ -244,13 +244,18 @@ internal sealed class FormAddCall
 
     private CurlFormAddCode ReadShowFileName(object? value)
     {
+        if (value is not string name)
+        {
+            return CurlFormAddCode.Null;
+        }
+
         if (Current.ShowFileName is not null)
         {
             return CurlFormAddCode.OptionTwice;
         }
 
-        Current.ShowFileName = value as string;
-        return Current.ShowFileName is null ? CurlFormAddCode.Null : CurlFormAddCode.Ok;
+        Current.ShowFileName = name;
+        return CurlFormAddCode.Ok;
     }
 
     /// <summary>Adds a file node right after the current one and makes it current: upstream's <c>AddFormInfo</c>.</summary>

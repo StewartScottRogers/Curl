@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Curl.Extension.HttpCache;
 
 /// <summary>
@@ -17,4 +19,23 @@ public sealed record StoredResponse(
     IReadOnlyList<KeyValuePair<string, string>> Headers,
     byte[] Body,
     DateTimeOffset RequestTime,
-    DateTimeOffset ResponseTime);
+    DateTimeOffset ResponseTime)
+{
+    /// <summary>
+    /// This response with one <c>Age</c> field saying <paramref name="currentAge"/>, in place of any it arrived with,
+    /// as a response reused without validation is sent (RFC 9111 §4, §5.1): whole seconds, from 0 to
+    /// <see cref="DeltaSeconds.Greatest"/>.
+    /// </summary>
+    public StoredResponse WithAge(TimeSpan currentAge)
+    {
+        var seconds = Math.Clamp((long)currentAge.TotalSeconds, 0, DeltaSeconds.Greatest);
+        return this with
+        {
+            Headers =
+            [
+                .. Headers.Where(field => !field.Key.Equals("Age", StringComparison.OrdinalIgnoreCase)),
+                new("Age", seconds.ToString(CultureInfo.InvariantCulture)),
+            ],
+        };
+    }
+}

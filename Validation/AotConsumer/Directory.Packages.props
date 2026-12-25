@@ -1,0 +1,6 @@
+<Project>
+  <!-- Stops the repository's central package management applying: the consumer names the Surly packages itself. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

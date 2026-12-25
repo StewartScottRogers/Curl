@@ -26,6 +26,20 @@ public sealed partial class SmbFileTransferTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
+    public async Task TransferAsync_RefusalCarryingControlCharacters_KeepsThemOutOfTheMessage()
+    {
+        byte[] refused = [.. SmbRecordedExchange.TreeConnectAccepted, 0x1b, 0x0a];
+        refused[3] += 2;
+        refused[9] = 1;
+        var connection = new ScriptedConnection(refused);
+
+        TransferResult result = await RunAsync(Transfer(connection), connection, SmbRecordedExchange.Host, DownloadPath());
+
+        Assert.AreEqual(CurlExitCode.RemoteFileNotFound, result.ExitCode);
+        Assert.AreEqual("Remote file not found", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task TransferAsync_HostTooLongForTheTreeConnect_Exits63WithNothingSent()
     {
         var connection = new ScriptedConnection();
@@ -141,7 +155,7 @@ public sealed partial class SmbFileTransferTests
     public async Task TransferAsync_EmptyFile_SucceedsWithNothingWritten()
     {
         var output = new MemoryStream();
-        var connection = new ScriptedConnection(Replies(ReadResponse([])));
+        var connection = new ScriptedConnection(EmptyFileReplies());
 
         TransferResult result = await RunAsync(Transfer(connection, output), connection, SmbRecordedExchange.Host, DownloadPath());
 
@@ -156,12 +170,12 @@ public sealed partial class SmbFileTransferTests
     public async Task TransferAsync_EmptyFile_ReportsNoDataReceived()
     {
         var events = new TranscriptTransferEvents();
-        var connection = new ScriptedConnection(Replies(ReadResponse([])));
+        var connection = new ScriptedConnection(EmptyFileReplies());
         var context = new TransferContext { Url = CurlUrl.Parse(SmbRecordedExchange.DownloadUrl), Output = new MemoryStream(), Events = events };
         Diagnostics.ArrangeContext(context);
 
         TransferResult result = await RunAsync(
-            new SmbFileTransfer(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context),
+            new SmbFileTransfer(connection, new SmbMessageReader(connection), UserId, context),
             connection,
             SmbRecordedExchange.Host,
             DownloadPath());
@@ -313,7 +327,7 @@ public sealed partial class SmbFileTransferTests
     }
 
     [TestMethod]
-    public async Task TransferAsync_ServerWritesFewerBytesThanSent_WritesTheRestFromItsCount()
+    public async Task TransferAsync_ServerWritesFewerBytesThanSent_ResendsTheRestFromItsCount()
     {
         var connection = new ScriptedConnection(UploadReplies(
             SmbRecordedExchange.WriteAccepted(5), SmbRecordedExchange.WriteAccepted(6)));
@@ -321,13 +335,14 @@ public sealed partial class SmbFileTransferTests
         TransferResult result = await RunAsync(
             Upload(connection, Encoding.ASCII.GetBytes(SmbRecordedExchange.FileContent)), connection, SmbRecordedExchange.Host, DownloadPath());
 
+        byte[] rest = SmbWriteRequest.Encode(UserId, 0x0007, 0x4001, 5, " world"u8);
         Diagnostics.AssertResult(CurlExitCode.Ok, null, result);
         Diagnostics.DiffSentEnding(
-            [.. SmbRecordedExchange.WriteRequest, .. SmbRecordedExchange.ShortWriteRequest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest],
+            [.. SmbRecordedExchange.WriteRequest, .. rest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest],
             connection.Sent);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsTrue(connection.Sent.AsSpan().EndsWith(
-            [.. SmbRecordedExchange.WriteRequest, .. SmbRecordedExchange.ShortWriteRequest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest]));
+            [.. SmbRecordedExchange.WriteRequest, .. rest, .. SmbRecordedExchange.CloseRequest, .. SmbRecordedExchange.TreeDisconnectRequest]));
     }
 
     [TestMethod]
@@ -391,7 +406,7 @@ public sealed partial class SmbFileTransferTests
             Progress = progress ?? new RecordingProgress(),
         };
         Diagnostics.ArrangeContext(context);
-        return new(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context);
+        return new(connection, new SmbMessageReader(connection), UserId, context);
     }
 
     private static byte[][] UploadReplies(params byte[][] writes) =>
@@ -407,7 +422,7 @@ public sealed partial class SmbFileTransferTests
     {
         var context = new TransferContext { Url = CurlUrl.Parse(SmbRecordedExchange.DownloadUrl), Output = output ?? new MemoryStream() };
         Diagnostics.ArrangeContext(context);
-        return new(connection, new SmbMessageReader(connection, TimeProvider.System), UserId, context);
+        return new(connection, new SmbMessageReader(connection), UserId, context);
     }
 
     // Runs the transfer, writing the host, path and replies before and the result and bytes sent after.
@@ -438,6 +453,14 @@ public sealed partial class SmbFileTransferTests
     }
 
     private static SmbUrlPath DownloadPath() => Path("/share/dir/x.txt");
+
+    // The replies for a file whose open response gives size 0, so its one read is empty.
+    private static byte[][] EmptyFileReplies()
+    {
+        byte[][] replies = Replies(ReadResponse([]));
+        BinaryPrimitives.WriteInt64LittleEndian(replies[1].AsSpan(92), 0);
+        return replies;
+    }
 
     private static byte[][] Replies(byte[]? read = null) =>
     [

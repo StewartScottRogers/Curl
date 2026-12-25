@@ -6,7 +6,7 @@ namespace Curl.Conformance.Differential.IntegrationTests.Cases.CliHttp;
 /// Replays the tester's CLI HTTP cases (<c>CliHttp/CliHttpCases.json</c>, ported from
 /// <c>cases.py</c>, and <c>CliHttp/CliHttpMoreCases.json</c>, the HTTP cases of
 /// <c>cases_more.py</c>) through Curl and the reference curl against the loopback server and
-/// writes the <c>### DIFF</c> report (ADR-0782). Inconclusive unless
+/// writes the <c>### DIFF</c> report (ADR-0782). Fails unless
 /// <c>CURL_DIFFERENTIAL_REFERENCE</c> names the reference binary; the report goes to
 /// <c>CURL_DIFFERENTIAL_REPORT</c> when it names a file, else to a temporary directory.
 /// </summary>
@@ -30,8 +30,7 @@ public sealed class CliHttpDifferentialTests
         var reference = DifferentialBinaries.FindReference();
         if (reference is null)
         {
-            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} does not name the reference curl 8.23.0 binary.");
-            return;
+            Assert.Fail($"{DifferentialBinaries.ReferenceVariable} is not set, so there is no real curl to compare Curl with; set it to the reference curl 8.24.0 binary.");
         }
 
         var cases = DifferentialCaseFileReader.ReadEmbedded("CliHttp/CliHttpCases.json")
@@ -49,5 +48,7 @@ public sealed class CliHttpDifferentialTests
         await File.WriteAllTextAsync(reportPath, report, TestContext.CancellationToken);
         TestContext.WriteLine($"Report: {reportPath}");
         Assert.IsNotEmpty(outcomes);
+        var differing = outcomes.Where(outcome => outcome.Differences.Count > 0).Select(outcome => outcome.Case.Name).ToList();
+        Assert.IsEmpty(differing, $"Curl differs from the reference curl in {differing.Count} case(s): {string.Join(", ", differing)}. See the report for each difference.");
     }
 }

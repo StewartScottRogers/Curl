@@ -11,8 +11,14 @@ namespace Curl.Engine;
 /// <param name="figuresLock">The meter's lock, taken for every change.</param>
 internal sealed class ParallelTransferProgress(ParallelProgressMeter meter, object figuresLock) : ITransferProgress
 {
-    /// <summary>Gets the bytes received so far.</summary>
-    internal long Downloaded { get; private set; }
+    /// <summary>The bytes the current attempt reported received, apart from <see cref="RetainedDownloaded" />.</summary>
+    private long attemptDownloaded;
+
+    /// <summary>Gets the bytes received so far: those kept from earlier attempts and the current attempt's, as curl's <c>dlnow</c> plus <c>dlretry</c>.</summary>
+    internal long Downloaded => attemptDownloaded + RetainedDownloaded;
+
+    /// <summary>Gets the bytes earlier attempts received and the output file kept for a resumed one, as curl's <c>dlretry</c>.</summary>
+    internal long RetainedDownloaded { get; private set; }
 
     /// <summary>Gets the expected download size; zero while unknown, as curl's <c>dltotal</c>.</summary>
     internal long DownloadTotal { get; private set; }
@@ -62,6 +68,24 @@ internal sealed class ParallelTransferProgress(ParallelProgressMeter meter, obje
     /// </summary>
     internal void ReportConnectAttemptStarted() => meter.DrawIfDue();
 
+    /// <summary>
+    /// Readies the transfer for a retried attempt, as curl's <c>progress_reset_retry</c> does: the bytes
+    /// the output file keeps for the attempt to resume after count on (curl's <c>dlretry</c>), and the
+    /// figures the attempt reports start again, so the meter counts the whole file once.
+    /// </summary>
+    /// <param name="bytesKept">The bytes the retried attempt wrote that the output file keeps; zero when none.</param>
+    internal void ResetForRetry(long bytesKept)
+    {
+        lock (figuresLock)
+        {
+            RetainedDownloaded += bytesKept;
+            attemptDownloaded = 0;
+            Uploaded = 0;
+            DownloadTotal = 0;
+            UploadTotal = 0;
+        }
+    }
+
     /// <summary>Ends the transfer on the meter (<see cref="ParallelProgressMeter.EndTransfer" />).</summary>
     internal void End() => meter.EndTransfer(this);
 
@@ -86,12 +110,13 @@ internal sealed class ParallelTransferProgress(ParallelProgressMeter meter, obje
     }
 
     /// <inheritdoc />
+    /// <remarks>A size the handler knows counts the bytes kept from earlier attempts too, as curls <c>xferinfo_cb</c> adds <c>dlretry</c> to <c>dltotal</c>.</remarks>
     public void ReportDownloaded(long bytesSoFar, long? expectedTotal)
     {
         lock (figuresLock)
         {
-            Downloaded = bytesSoFar;
-            DownloadTotal = expectedTotal ?? 0;
+            attemptDownloaded = bytesSoFar;
+            DownloadTotal = expectedTotal is > 0 ? expectedTotal.Value + RetainedDownloaded : 0;
         }
 
         meter.DrawIfDue();

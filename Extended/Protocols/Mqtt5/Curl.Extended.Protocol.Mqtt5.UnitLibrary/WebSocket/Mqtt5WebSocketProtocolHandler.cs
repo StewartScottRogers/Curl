@@ -47,7 +47,7 @@ public sealed class Mqtt5WebSocketProtocolHandler : IProtocolHandler
         ArgumentNullException.ThrowIfNull(context);
         try
         {
-            return await TransferAsync(context, Mqtt5UrlTopic.Decode(context.Url)).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, Mqtt5UrlTopic.Decode(context.Url), output)).ConfigureAwait(false);
         }
         catch (Mqtt5ClientException failure)
         {
@@ -63,7 +63,7 @@ public sealed class Mqtt5WebSocketProtocolHandler : IProtocolHandler
             DiagnosticLog = context.DiagnosticLog,
         };
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string topic)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string topic, Stream output)
     {
         ConnectResult connect = await connector.ConnectAsync(TargetOf(context), context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
@@ -76,7 +76,7 @@ public sealed class Mqtt5WebSocketProtocolHandler : IProtocolHandler
             // Past connect: curl sends the upgrade as the transfer's request, so -m during it is "Operation timed out".
             context.Progress.ReportTransferStarted();
             Mqtt5WebSocketConnection upgraded = await UpgradeAsync(context, connection).ConfigureAwait(false);
-            var flow = new Mqtt5ClientFlow(upgraded, context.Output, context.Progress, context.TimeProvider, context.CancellationToken);
+            var flow = new Mqtt5ClientFlow(upgraded, output, context.Progress, context.TimeProvider, context.CancellationToken);
             try
             {
                 Mqtt5Connect connectPacket = Mqtt5ProtocolHandler.ConnectFor(Mqtt5ProtocolHandler.ClientIdentifierPrefix + clientIdentifierSuffixSource(), context.Credentials);

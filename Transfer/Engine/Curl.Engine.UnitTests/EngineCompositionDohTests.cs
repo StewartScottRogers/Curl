@@ -14,6 +14,7 @@ using Curl.Core;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -139,7 +140,6 @@ public sealed class EngineCompositionDohTests
                 "[DNS] created DNS filter for example.test:48712, transport=3, queries=3",
                 "[DNS] added",
                 "[DNS] cf_dns_start host example.test:48712",
-                "[DoH] using HTTP/1.x",
                 "[DoH] upload completely sent off: 30 bytes",
                 "[DoH] Connection #1 to host 127.0.0.1:48711 left intact",
                 "[DoH] [DoH] [AAAA] error decoding response: Unexpected TYPE",
@@ -304,8 +304,8 @@ public sealed class EngineCompositionDohTests
     [TestMethod]
     public void DohFromCommandLine_TakesTheDohFlagsAndNotTheTransfersInsecureOrCertStatus()
     {
-        TlsClientOptions dohOnly = TlsClientOptionsMapping.DohOf(TlsOf("--doh-insecure", "--doh-cert-status"));
-        TlsClientOptions transferOnly = TlsClientOptionsMapping.DohOf(TlsOf("-k", "--cert-status"));
+        TlsClientOptions dohOnly = TlsClientOptionsMapping.DohOf(TlsOf("--doh-insecure", "--doh-cert-status"), HttpVersion.None, OperatingSystem.IsWindows());
+        TlsClientOptions transferOnly = TlsClientOptionsMapping.DohOf(TlsOf("-k", "--cert-status"), HttpVersion.None, OperatingSystem.IsWindows());
         Diagnostics.Act("DoH-only options", dohOnly);
         Diagnostics.Act("transfer-only options", transferOnly);
 
@@ -332,7 +332,7 @@ public sealed class EngineCompositionDohTests
             "--ssl-revoke-best-effort",
             "--ssl-auto-client-cert",
             "--cert", "client.pem",
-            "--tlsv1.3"));
+            "--tlsv1.3"), HttpVersion.None, OperatingSystem.IsWindows());
         Diagnostics.Act("DoH options", options);
 
         Diagnostics.Assert("DoH CA file", "root.pem", options.CaCertificateFile);
@@ -352,7 +352,7 @@ public sealed class EngineCompositionDohTests
     public void CreateDohConnector_OffersOnlyHttp11AndTakesNoResolveEntries()
     {
         TcpConnector connector = EngineComposition.CreateDohConnector(
-            EngineTraceComponents.None, new EasyTlsOptions(), new TcpDialer(), TimeProvider.System);
+            EngineTraceComponents.None, new EasyTlsOptions(), HttpVersion.None, new TcpDialer(), TimeProvider.System);
         Diagnostics.Act("ALPN offer", string.Join(", ", connector.HttpOverTlsApplicationProtocols.ToArray()));
         Diagnostics.Act("Unix socket", connector.UnixSocket?.ToString() ?? "(none)");
 
@@ -373,7 +373,7 @@ public sealed class EngineCompositionDohTests
 
     private IDnsResolver CreateDnsResolver(params string[] arguments)
     {
-        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(Parse(arguments)), EasyOptionsFromCommandLine.TlsOf(Parse(arguments)), TimeProvider.System, new TcpDialer());
+        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(Parse(arguments)), EasyOptionsFromCommandLine.TlsOf(Parse(arguments)), HttpVersion.None, TimeProvider.System, new TcpDialer());
         Diagnostics.Act("resolver type", resolver.GetType().Name);
         return resolver;
     }
@@ -564,12 +564,60 @@ public sealed class EngineCompositionDohTests
         await using KeptDohResolver keeper = new();
         EasyNetworkOptions network = new() { DohUrl = PlainDohUrl, Resolve = ["a.test:80:192.0.2.1"], ConnectTo = ["::b.test:"] };
         Func<IDnsResolver> create = () => EngineComposition.CreateDohResolver(PlainDohUrl, new ScriptedConnector([]), AddressFamily.Unspecified, readEnvironmentVariable: _ => null);
-        IDnsResolver kept = keeper.ResolverFor(network, new EasyTlsOptions(), create);
+        IDnsResolver kept = keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, create);
 
-        IDnsResolver again = keeper.ResolverFor(network with { Resolve = ["a.test:80:192.0.2.1"], ConnectTo = ["::c.test:"] }, new EasyTlsOptions(), create);
+        IDnsResolver again = keeper.ResolverFor(network with { Resolve = ["a.test:80:192.0.2.1"], ConnectTo = ["::c.test:"] }, new EasyTlsOptions(), HttpVersion.None, create);
 
         Diagnostics.Assert("kept resolver given again", true, ReferenceEquals(kept, again));
         Assert.AreSame(kept, again);
+    }
+
+    // A resolver whose connections no check judged must not serve a transfer with one (ADR-1703).
+    [TestMethod]
+    public async Task ResolverFor_OtherCertificateChecks_BuildsAnotherResolver()
+    {
+        await using KeptDohResolver keeper = new();
+        EasyNetworkOptions network = new() { DohUrl = PlainDohUrl };
+        Func<IDnsResolver> create = () => EngineComposition.CreateDohResolver(PlainDohUrl, new ScriptedConnector([]), AddressFamily.Unspecified, readEnvironmentVariable: _ => null);
+
+        IDnsResolver withoutCheck = keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, create);
+        IDnsResolver daneOverOne = keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, create, ["--dane", "192.0.2.1"]);
+        IDnsResolver daneOverTwo = keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, create, ["--dane", "192.0.2.2"]);
+
+        Assert.AreNotSame(withoutCheck, daneOverOne);
+        Assert.AreNotSame(daneOverOne, daneOverTwo);
+        Assert.AreSame(daneOverOne, keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, create, ["--dane", "192.0.2.1"]));
+        Assert.AreSame(withoutCheck, keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, create, []));
+    }
+
+    // A DoH connection whose status was not checked must not serve a transfer that has it checked (ADR-1840); the
+    // OpenSSL build checks it whatever the HTTP version, so it keeps the one resolver.
+    [TestMethod]
+    public async Task ResolverFor_DohVerifyStatusFirstWithoutHttp3_SharesTheResolverOnlyWhereBothAreCheckedAlike()
+    {
+        await using KeptDohResolver keeper = new();
+        EasyNetworkOptions network = new() { DohUrl = PlainDohUrl };
+        EasyTlsOptions tls = new() { DohVerifyStatus = true };
+        Func<IDnsResolver> create = () => EngineComposition.CreateDohResolver(PlainDohUrl, new ScriptedConnector([]), AddressFamily.Unspecified, readEnvironmentVariable: _ => null);
+
+        IDnsResolver withoutHttp3 = keeper.ResolverFor(network, tls, HttpVersion.None, create);
+        IDnsResolver underHttp3 = keeper.ResolverFor(network, tls, HttpVersion.Http3, create);
+
+        Assert.AreEqual(!OperatingSystem.IsWindows(), ReferenceEquals(withoutHttp3, underHttp3));
+        Assert.AreSame(underHttp3, keeper.ResolverFor(network, tls, HttpVersion.Http3Only, create));
+        Assert.AreSame(withoutHttp3, keeper.ResolverFor(network, tls, HttpVersion.Http2, create));
+    }
+
+    [TestMethod]
+    public async Task ResolverFor_OtherHttpVersionWithoutDohVerifyStatus_GivesTheKeptResolver()
+    {
+        await using KeptDohResolver keeper = new();
+        EasyNetworkOptions network = new() { DohUrl = PlainDohUrl };
+        Func<IDnsResolver> create = () => EngineComposition.CreateDohResolver(PlainDohUrl, new ScriptedConnector([]), AddressFamily.Unspecified, readEnvironmentVariable: _ => null);
+
+        IDnsResolver kept = keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, create);
+
+        Assert.AreSame(kept, keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.Http3, create));
     }
 
     [TestMethod]
@@ -710,11 +758,11 @@ public sealed class EngineCompositionDohTests
     {
         await using KeptDohResolver keeper = new();
         EasyNetworkOptions network = new() { DohUrl = PlainDohUrl };
-        IDnsResolver kept = keeper.ResolverFor(network, new EasyTlsOptions(), () => EngineComposition.CreateDohResolver(PlainDohUrl, new ScriptedConnector([]), AddressFamily.Unspecified, readEnvironmentVariable: _ => null));
+        IDnsResolver kept = keeper.ResolverFor(network, new EasyTlsOptions(), HttpVersion.None, () => EngineComposition.CreateDohResolver(PlainDohUrl, new ScriptedConnector([]), AddressFamily.Unspecified, readEnvironmentVariable: _ => null));
         UnusableDohUrlResolver unusable = new();
 
-        IDnsResolver other = keeper.ResolverFor(network with { DohUrl = "bogus" }, new EasyTlsOptions(), () => unusable);
-        IDnsResolver again = keeper.ResolverFor(network with { Url = "http://other.test/", Port = 8080 }, new EasyTlsOptions(), () => unusable);
+        IDnsResolver other = keeper.ResolverFor(network with { DohUrl = "bogus" }, new EasyTlsOptions(), HttpVersion.None, () => unusable);
+        IDnsResolver again = keeper.ResolverFor(network with { Url = "http://other.test/", Port = 8080 }, new EasyTlsOptions(), HttpVersion.None, () => unusable);
 
         Diagnostics.Assert("kept resolver given again", kept.GetType().Name, again.GetType().Name);
         Assert.AreSame(unusable, other);

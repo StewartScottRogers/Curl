@@ -228,6 +228,51 @@ public sealed class Tls13ClientConnectionTests
         Diagnostics.Assert("alert", TlsAlertDescription.CloseNotify, result.Failure?.Alert);
         Assert.AreEqual(TlsHandshakeFailureOrigin.TransportClosed, result.Failure!.Origin);
         Assert.AreEqual(TlsAlertDescription.CloseNotify, result.Failure.Alert);
+        Assert.IsFalse(result.Failure.ClosedInsideRecordOrMessage);
+    }
+
+    // The OpenSSL build answers a transport that closes inside a record or a handshake message with a decode_error alert, one that
+    // closes between records with none (STD-434, BL-6911).
+    [TestMethod]
+    [DataRow("16-03-03", DisplayName = "inside a record header")]
+    [DataRow("16-03-03-00-04-02-00", DisplayName = "inside a record")]
+    [DataRow("16-03-03-00-02-02-00", DisplayName = "inside a handshake message header")]
+    [DataRow("16-03-03-00-04-02-00-00-40", DisplayName = "inside a handshake message body")]
+    public async Task TransportClosingInsideARecordOrAMessageIsReportedAsClosedInsideIt(string replyHex)
+    {
+        Diagnostics.Arrange("server reply", replyHex + " then the transport closes");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, Stream serverEnd) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex.Replace("-", string.Empty, StringComparison.Ordinal)));
+        await serverEnd.DisposeAsync();
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("origin", TlsHandshakeFailureOrigin.TransportClosed, result.Failure?.Origin);
+        Diagnostics.Assert("closed inside", true, result.Failure?.ClosedInsideRecordOrMessage);
+        Assert.AreEqual(TlsHandshakeFailureOrigin.TransportClosed, result.Failure!.Origin);
+        Assert.IsTrue(result.Failure.ClosedInsideRecordOrMessage);
+    }
+
+    // A record of an unknown content type under major version 3 is no record of another major version (STD-434, BL-6911).
+    [TestMethod]
+    [DataRow("63-03-03-00-02-00-00", false, DisplayName = "an unknown content type of major version 3")]
+    [DataRow("48-54-54-50-2F-31-2E-31-20-34-30-30", true, DisplayName = "an HTTP reply")]
+    [DataRow("16-04-03-00-02-00-00", true, DisplayName = "a handshake record of major version 4")]
+    public async Task ReplyThatIsNoTlsRecordSaysWhetherItNamedAnotherMajorVersion(string replyHex, bool namedAnotherMajorVersion)
+    {
+        Diagnostics.Arrange("server reply", replyHex);
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex.Replace("-", string.Empty, StringComparison.Ordinal)));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("another major version", namedAnotherMajorVersion, result.Failure?.ReceivedRecordOfAnotherMajorVersion);
+        Assert.AreEqual(namedAnotherMajorVersion, result.Failure!.ReceivedRecordOfAnotherMajorVersion);
+        Assert.IsTrue(result.Failure.ReceivedMalformedRecord);
     }
 
     [TestMethod]

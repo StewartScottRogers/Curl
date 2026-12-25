@@ -36,6 +36,11 @@ public sealed class Amqp1ProtocolHandler : IProtocolHandler
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         string path = context.Url.AbsolutePath;
         if (path.Length <= 1)
         {
@@ -43,7 +48,7 @@ public sealed class Amqp1ProtocolHandler : IProtocolHandler
         }
 
         return UrlPercentDecoding.Utf8TextOf(path[1..]) is { } address
-            ? await TransferAsync(context, address).ConfigureAwait(false)
+            ? await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, address, output)).ConfigureAwait(false)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, Amqp1ClientMessages.AddressNotUtf8);
     }
 
@@ -72,7 +77,7 @@ public sealed class Amqp1ProtocolHandler : IProtocolHandler
         return body.ToArray();
     }
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string address)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, string address, Stream output)
     {
         ConnectResult connect = await connector.ConnectAsync(TargetOf(context), context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
@@ -83,7 +88,7 @@ public sealed class Amqp1ProtocolHandler : IProtocolHandler
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new Amqp1ClientFlow(connection, context.Output, context.Progress, context.TimeProvider, context.CancellationToken);
+            var flow = new Amqp1ClientFlow(connection, output, context.Progress, context.TimeProvider, context.CancellationToken);
             try
             {
                 await flow.RunAsync(context.Credentials, context.Url.IdnHost, $"curl-{Guid.NewGuid():N}", address, await RequestBodyAsync(context).ConfigureAwait(false)).ConfigureAwait(false);

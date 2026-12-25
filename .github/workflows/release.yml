@@ -8,7 +8,15 @@
 # resources.json and ai-help.md (BL-3147) are made by the describe job, for the dry run too.
 #
 # Surly.Curl.Api.<version>.nupkg and Surly.Libcurl.<version>.nupkg (BL-3146) are packed once each, platform-neutral,
-# and listed in SHA256SUMS beside the others (the checksum step covers every *.nupkg).
+# and listed in SHA256SUMS beside the others (the checksum step covers every *.nupkg and *.snupkg).
+# Each also has a .snupkg beside it (BL-6868): portable PDBs, bundled libraries included, with Source Link
+# to the commit; a numbered tag's release job pushes them to nuget.org after the packages and the release
+# holds them as assets. A .NET tool package (Surly.Curl, Surly.Curl.Mcp) cannot have one.
+#
+# Every native-AOT binary has its native symbols released beside it (BL-6869, ADR-1655): curl-<rid>-symbols,
+# curl-mcp-<rid>-symbols and curl-tool-<rid>-symbols (not for the managed Windows tool packages), each a .zip
+# (Windows: the native .pdb) or .tar.gz (Linux: the .dbg; macOS: the .dSYM). Save-NativeSymbols.ps1 fails the job
+# unless the symbols' PDB GUID and age, GNU build-id or Mach-O UUID equal the binary's.
 #
 #   * Pushing a tag `v*` (e.g. v0.1.0) builds all six curl archives and the 16 `.nupkg` files
 #     (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl), stamped with
@@ -44,6 +52,8 @@ on:
       - Hosts/Mcp/Curl.Mcp/**
       - Hosts/Api/Curl.Api/**
       - Hosts/Libcurl/Libcurl/**
+      - Validation/AotConsumer/**
+      - Validation/DebuggingChecks/**
       - Directory.Build.props
       - global.json
   workflow_dispatch:
@@ -130,6 +140,21 @@ jobs:
         with:
           name: ${{ env.PACKAGE }}
           path: ${{ env.PACKAGE }}
+          if-no-files-found: error
+
+      # The binary is stripped (Linux, macOS) or linked apart from its symbols (Windows), so its native
+      # symbols are released as an archive of their own (BL-6869, ADR-1655). The script fails the job
+      # unless they carry the binary's own identifier: PDB GUID and age, GNU build-id or Mach-O UUID.
+      - name: Check the native symbols match the binary and archive them
+        shell: pwsh
+        run: |
+          $binary = if ($IsWindows) { 'publish/curl.exe' } else { 'publish/curl' }
+          ./.github/release/Save-NativeSymbols.ps1 -BinaryPath $binary -SymbolsDirectory "Hosts/Curl/Curl.Console/bin/Release/net10.0/${{ matrix.rid }}/native" -ArchiveName "curl-${{ matrix.rid }}-symbols" -OutputDirectory curl-symbols
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: curl-${{ matrix.rid }}-symbols
+          path: curl-symbols/*
           if-no-files-found: error
 
   # Curl.Mcp packs as a .NET tool of native-AOT binaries (ADR-0599): with -p:PublishAot=true,
@@ -253,6 +278,24 @@ jobs:
           path: curl-mcp-packages/*.nupkg
           if-no-files-found: error
 
+      # The runtime package holds the native binary alone, so its native symbols are released as an
+      # archive of their own (BL-6869, ADR-1655). The binary is read back out of the package, and the
+      # job fails unless the symbols carry its own identifier.
+      - name: Check the native symbols match the packaged binary and archive them
+        if: matrix.rid != 'any'
+        shell: pwsh
+        run: |
+          $binary = if ($env:RID -like 'win-*') { 'Curl.Mcp.exe' } else { 'Curl.Mcp' }
+          $package = (Get-ChildItem curl-mcp-packages -Filter '*.nupkg').FullName
+          ./.github/release/Save-NativeSymbols.ps1 -PackagePath $package -BinaryPath $binary -RuntimeIdentifier $env:RID -SymbolsDirectory "Hosts/Mcp/Curl.Mcp/bin/Release/net10.0/$env:RID/native" -ArchiveName "curl-mcp-$env:RID-symbols" -OutputDirectory curl-mcp-symbols
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.rid != 'any'
+        with:
+          name: curl-mcp-${{ matrix.rid }}-symbols
+          path: curl-mcp-symbols/*
+          if-no-files-found: error
+
   # Curl.Console packs as the .NET tool Surly.Curl, command `curl` (BL-6078, ADR-1464), in the
   # shape of pack-mcp: a plain `dotnet pack` makes the tool package that points at the six runtime
   # packages, and `dotnet pack -r <rid>`, on a runner of that OS, makes each one: native AOT off
@@ -370,6 +413,23 @@ jobs:
           path: curl-tool-packages/*.nupkg
           if-no-files-found: error
 
+      # A runtime package off Windows holds a stripped native binary alone, so its native symbols are
+      # released as an archive of their own (BL-6869, ADR-1655), checked against the packaged binary. A
+      # Windows one is managed: its portable PDBs, with Source Link, are inside the package.
+      - name: Check the native symbols match the packaged binary and archive them
+        if: matrix.rid != 'any' && !startsWith(matrix.rid, 'win-')
+        shell: pwsh
+        run: |
+          $package = (Get-ChildItem curl-tool-packages -Filter '*.nupkg').FullName
+          ./.github/release/Save-NativeSymbols.ps1 -PackagePath $package -BinaryPath curl -RuntimeIdentifier $env:RID -SymbolsDirectory "Hosts/Curl/Curl.Console/bin/Release/net10.0/$env:RID/native" -ArchiveName "curl-tool-$env:RID-symbols" -OutputDirectory curl-tool-symbols
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.rid != 'any' && !startsWith(matrix.rid, 'win-')
+        with:
+          name: curl-tool-${{ matrix.rid }}-symbols
+          path: curl-tool-symbols/*
+          if-no-files-found: error
+
   # Curl.Api and Libcurl are plain managed libraries, so each packs once as a platform-neutral
   # .nupkg that bundles the Curl libraries it references (BL-3146). No AOT, no runtime packages.
   pack-libraries:
@@ -402,7 +462,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: curl-library-packages
-          path: curl-library-packages/*.nupkg
+          path: |
+            curl-library-packages/*.nupkg
+            curl-library-packages/*.snupkg
           if-no-files-found: error
 
   # Lists the release's files in resources.json (BL-3147) and saves the help for AI agents as
@@ -425,7 +487,7 @@ jobs:
 
       - name: Checksums
         working-directory: dist
-        run: sha256sum curl-* *.nupkg > SHA256SUMS && cat SHA256SUMS
+        run: sha256sum curl-* *.nupkg *.snupkg > SHA256SUMS && cat SHA256SUMS
 
       - name: Save the help for AI agents
         run: |
@@ -456,9 +518,84 @@ jobs:
             dist/ai-help.md
           if-no-files-found: error
 
+  # The gate before anything is released or pushed to nuget.org (BL-6870): packs Curl.Api and
+  # Libcurl into a temporary feed, restores the separate Validation/AotConsumer application from
+  # it by package version, publishes it native AOT with warnings as errors (any IL2xxx or IL3xxx
+  # warning fails), runs the binary, and requires a loopback transfer through each package to
+  # succeed. AOT cannot cross-compile, so each runtime is validated on a runner of its own OS.
+  # The release job needs this job, so a failure here stops the release and the nuget.org push.
+  validate-aot-consumer:
+    name: Validate the AOT consumer ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,    runner: windows-latest }
+          - { rid: linux-x64,  runner: ubuntu-22.04 }
+          - { rid: osx-arm64,  runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install the native toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Pack, publish native AOT with warnings as errors, and run the consumer
+        shell: pwsh
+        run: ./Validation/AotConsumer/Test-AotConsumer.ps1 -RuntimeIdentifier '${{ matrix.rid }}'
+
+  # The second gate before anything is released or pushed to nuget.org (BL-6871): the two debugging checks.
+  # Test A (managed) needs the .snupkg PDBs to match their assemblies, Source Link to name the commit,
+  # sequence points to exist and the JIT to disassemble Curl methods; it also needs the Source Link
+  # URL of a real source file to resolve, so the commit must be pushed (it is, for a tag or master).
+  # Test B (Native AOT) publishes the consumer native AOT, runs it, checks the native symbols against
+  # the binary and disassembles a Curl method with dumpbin or objdump. Test A does not stand
+  # in for Test B. A failure of either stops the release and the nuget.org push.
+  validate-debugging:
+    name: Validate the debugging checks ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,    runner: windows-latest }
+          - { rid: linux-x64,  runner: ubuntu-22.04 }
+          - { rid: osx-arm64,  runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install the native toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev binutils
+
+      - name: Test A, managed debugging (PDBs, Source Link, sequence points, JIT disassembly)
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
+        shell: pwsh
+        run: ./Validation/DebuggingChecks/Test-ManagedDebugging.ps1 -ResolveSourceUrl
+
+      - name: Test A, managed debugging, without resolving the pushed commit (a branch or pull request build)
+        if: ${{ !(startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master') }}
+        shell: pwsh
+        run: ./Validation/DebuggingChecks/Test-ManagedDebugging.ps1
+
+      - name: Test B, Native AOT debugging (native symbols, disassembly)
+        shell: pwsh
+        run: ./Validation/DebuggingChecks/Test-NativeAotDebugging.ps1 -RuntimeIdentifier '${{ matrix.rid }}'
+
   release:
     name: Create the GitHub release
-    needs: [describe]
+    needs: [describe, validate-aot-consumer, validate-debugging]
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
@@ -516,5 +653,13 @@ jobs:
           packages=(*".$version.nupkg")
           if [ ${#packages[@]} -ne 16 ]; then echo "::error::expected 16 packages at $version, found ${#packages[@]}: ${packages[*]}"; exit 1; fi
           for package in "${packages[@]}"; do
-            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+            dotnet nuget push "$package" --no-symbols --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
+          # The symbol packages (BL-6868): portable PDBs with Source Link, for Surly.Curl.Api and
+          # Surly.Libcurl. Pushed on their own, after their packages, to the same source; nuget.org
+          # keeps them on its symbol server. A .NET tool package makes no .snupkg.
+          symbols=(*".$version.snupkg")
+          if [ ${#symbols[@]} -ne 2 ]; then echo "::error::expected 2 symbol packages at $version, found ${#symbols[@]}: ${symbols[*]}"; exit 1; fi
+          for symbol in "${symbols[@]}"; do
+            dotnet nuget push "$symbol" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done

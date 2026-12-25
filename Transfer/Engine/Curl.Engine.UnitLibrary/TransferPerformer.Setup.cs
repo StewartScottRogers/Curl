@@ -351,6 +351,7 @@ internal sealed partial class TransferPerformer
     /// <param name="fileSystem">Opens the file.</param>
     /// <param name="diagnosticLog">Where the cache logs.</param>
     /// <param name="usesOverHttp">Whether the cache also serves plain <c>http</c> origins (<c>CURL_ALTSVC_HTTP</c>).</param>
+    /// <param name="clock">The clock the cache's expiry times are read on, as curl's debug build fixes it under <c>CURL_TIME</c>; the performer's own when <see langword="null" />.</param>
     /// <returns>A task that completes when the file is read.</returns>
     internal async Task OpenAltSvcCacheAsync(
         EngineTransferState state,
@@ -360,12 +361,13 @@ internal sealed partial class TransferPerformer
         string transferUrl,
         IFileSystem fileSystem,
         IDiagnosticLog diagnosticLog,
-        bool usesOverHttp)
+        bool usesOverHttp,
+        TimeProvider? clock = null)
     {
         if (http.AltSvc is not null && IsHttpUrl(settings.AppendUrlQuery(transferUrl)))
         {
             state.AltSvc = await AltSvcTransferCache
-                .OpenAsync(http, network.ConnectTo, fileSystem, timeProvider, diagnosticLog, usesOverHttp)
+                .OpenAsync(http, network.ConnectTo, fileSystem, clock ?? timeProvider, diagnosticLog, usesOverHttp)
                 .ConfigureAwait(false);
         }
     }

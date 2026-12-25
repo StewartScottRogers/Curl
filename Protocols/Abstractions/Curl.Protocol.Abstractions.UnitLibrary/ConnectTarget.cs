@@ -75,6 +75,20 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public string? ConnectFailureDestination { get; init; }
 
     /// <summary>
+    /// Gets who the HTTP request the connection is for acts as at the origin, or <see langword="null" />,
+    /// the default, for a transfer that acts as nobody. A connection pool hands out a connection NTLM or
+    /// Negotiate authenticated only for the identity it was authenticated for (STD-520, ADR-1677).
+    /// </summary>
+    public HttpRequestIdentity? RequestIdentity { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the request may answer the origin with Negotiate
+    /// (<c>--negotiate</c>, <c>--anyauth</c>); <see langword="false" /> by default. A connection pool hands
+    /// out a connection Negotiate authenticated for no other request (ADR-1677).
+    /// </summary>
+    public bool AllowsNegotiate { get; init; }
+
+    /// <summary>
     /// Gets the forward proxy <see cref="Host" /> and <see cref="Port" /> name when
     /// <see cref="IsForwardProxy" /> is set, with the credential each request is sent it, or
     /// <see langword="null" />, the default, when the pool need not tell its users apart.
@@ -122,6 +136,13 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// neither takes an idle <c>https</c> connection to the same origin nor shares one.
     /// </remarks>
     public string? PoolScheme { get; init; }
+
+    /// <summary>
+    /// Gets the test a pooled connection's kept protocol session must pass for this transfer to reuse it, or
+    /// <see langword="null" /> when any will do. A mail handler refuses a session logged in as another user, so
+    /// the pool opens a new connection and writes no <c>Reusing existing</c> line, as curl does (STD-589).
+    /// </summary>
+    public Func<IConnectionSession, bool>? AcceptsKeptSession { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the connection is kept out of the pool in both
@@ -192,6 +213,28 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// with that filter for the QUIC one (measured, BL-1320 Notes; BL-1360).
     /// </remarks>
     public string? TcpFirstAttemptVersion { get; init; }
+
+    /// <summary>
+    /// Gets where the connector reports how far this target's QUIC connect has come, or <see langword="null" />,
+    /// the default, when nobody waits on it. The HTTP handler sets it on both attempts' target when an
+    /// <c>--http3</c> race starts with QUIC (ADR-1852).
+    /// </summary>
+    public QuicConnectProgress? QuicConnectProgress { get; init; }
+
+    /// <summary>
+    /// Gets where the connector reports whether this target's TCP connect has seen any data, or <see langword="null" />,
+    /// the default, when nobody waits on it. The HTTP handler sets it on both attempts' target when an
+    /// <c>--alt-svc</c> entry starts an <c>--http3</c> race with TCP (BL-7297).
+    /// </summary>
+    public TcpConnectProgress? TcpConnectProgress { get; init; }
+
+    /// <summary>
+    /// Gets when the <c>--http3</c> race this connect is the second attempt of started, a timestamp of the transfer's
+    /// clock, or <see langword="null" />, the default, for any other connect. The connector then counts its
+    /// <c>Failed to connect to</c> line from it and writes no DNS cache lines, the first attempt having reported the
+    /// name, as curl 8.24.0 does (measured, BL-7300).
+    /// </summary>
+    public long? RaceStarted { get; init; }
 
     /// <summary>
     /// Gets the hook asked before each TCP connect attempt how its socket opens, and told when an

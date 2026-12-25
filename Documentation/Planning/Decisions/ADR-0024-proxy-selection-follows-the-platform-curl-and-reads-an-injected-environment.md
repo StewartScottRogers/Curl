@@ -44,7 +44,7 @@ header a loopback listener received. The cases are pinned in `NoProxyMatcherTest
   ignoring ASCII case, one trailing dot and one leading entry dot; IPv4 and IPv6 hosts
   match only address entries, with an optional all-digit `/bits` where `/0` or none means
   the whole address and too many bits matches nothing.
-- **Proxy text** (`ProxyUrlParser`): schemes `http` (and none) on 80, `https` on 443,
+- **Proxy text** (`ProxyUrlParser`): schemes `http` (and none) on 1080 (80 until ADR-1648, BL-6800), `https` on 443,
   `socks4`, `socks4a`, `socks5`, `socks5h` on 1080, any case; user information split at
   the first `@` and `:` and percent-decoded; path, query and fragment ignored. Syntax
   errors are exit 5 with `Unsupported proxy syntax in '<text>': <reason>` for the six

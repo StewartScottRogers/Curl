@@ -1,5 +1,5 @@
 using Curl.Core;
-using Curl.Original.Protocol.Http;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
 
@@ -20,10 +20,23 @@ namespace Curl.Console;
 /// <param name="inner">The upload source.</param>
 /// <param name="bytesPerSecond">The <c>--limit-rate</c>, in bytes per second; at least 1.</param>
 /// <param name="timeProvider">The clock the waits are measured and taken on.</param>
-internal sealed class RateLimitedUploadStream(Stream inner, long bytesPerSecond, TimeProvider timeProvider)
+internal class RateLimitedUploadStream(Stream inner, long bytesPerSecond, TimeProvider timeProvider)
     : Stream, IRewindableUpload
 {
     private RateLimitedStream? limiter;
+
+    /// <summary>
+    /// Gives the rate-limited view of <paramref name="inner" />: a <see cref="RewindableRateLimitedUploadStream" /> when it
+    /// is an <see cref="IUploadRewinder" />, as standard input redirected from a file is, so a resend sends it whole.
+    /// </summary>
+    /// <param name="inner">The upload source.</param>
+    /// <param name="bytesPerSecond">The <c>--limit-rate</c>, in bytes per second; at least 1.</param>
+    /// <param name="timeProvider">The clock the waits are measured and taken on.</param>
+    /// <returns>The upload stream.</returns>
+    internal static RateLimitedUploadStream Over(Stream inner, long bytesPerSecond, TimeProvider timeProvider) =>
+        inner is IUploadRewinder rewinder
+            ? new RewindableRateLimitedUploadStream(inner, rewinder, bytesPerSecond, timeProvider)
+            : new RateLimitedUploadStream(inner, bytesPerSecond, timeProvider);
 
     /// <summary>
     /// Gets a value indicating whether the wrapped stream could be rewound for a resend: unless it

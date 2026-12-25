@@ -42,6 +42,8 @@ Select-String -Path Curl.Networking.UnitTests/TcpConnectorStd231Tests.cs -Patter
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the reproduction on the nested path Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorStd231Tests.cs: lines 44-45 assert OperationTimedOut and new ConnectTimings(Started: 0, NameResolved: 0, Connected: 5, TlsHandshakeCompleted: null) exactly.
+
 ## Log
 
 - 2026-12-04: filed proposed.

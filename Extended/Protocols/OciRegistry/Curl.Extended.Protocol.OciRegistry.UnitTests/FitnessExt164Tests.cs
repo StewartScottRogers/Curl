@@ -1,7 +1,7 @@
-using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 using System.Text;
 using Curl.Extended.Protocol.OciRegistry.Client;
 using Curl.Protocol.Abstractions;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
 namespace Curl.Extended.Protocol.OciRegistry;
 

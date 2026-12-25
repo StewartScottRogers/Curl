@@ -161,7 +161,7 @@ FtpProtocolHandler(IConnector, TimeProvider)
         │               those live only in Curl.<Area>.IntegrationTests projects.
         │
         └─ production → the connector in Curl.Networking.UnitLibrary: DNS, a
-                        socket, wrapped by SslStream when the scheme is secure.
+                        socket, wrapped by a TLS client when the scheme is secure.
 ```
 
 Every protocol's wire behaviour — FTP's `227` PASV reply parsing, SMTP's multiline
@@ -169,12 +169,13 @@ continuations, chunked transfer decoding, MQTT packet framing — becomes an ass
 over a byte array. `TimeProvider` is injected for the same reason, so timeout and
 retry logic is testable without `Thread.Sleep`.
 
-**TLS uses `SslStream` where it can and a hand-built client where it cannot.** Over
-TCP, `Curl.Networking.UnitLibrary` hands the handshake to .NET's `SslStream` whenever
-`SslStream` can honour the transfer's options. QUIC always, and TCP options `SslStream`
-cannot express (TLS 1.0/1.1 limits, `--curves`, `--sigalgs`, TLS-SRP, ECH, early data
-and the like), run on the hand-built TLS 1.0-1.3 client in `Curl.Tls.UnitLibrary`
-([ADR-0140](../Planning/Decisions/ADR-0140-the-hand-built-tls-client-runs-quic-always-and-tcp-only-where-sslstream-cannot.md),
+**TLS runs on a hand-built client, except where Windows' `SslStream` can do the job.** QUIC
+always, and every TLS connection on Linux and macOS, runs on the hand-built TLS 1.0-1.3
+client in `Curl.Tls.UnitLibrary`. On Windows, `Curl.Networking.UnitLibrary` hands a TCP
+handshake to .NET's `SslStream` unless the transfer's options are ones it cannot express
+(TLS 1.0/1.1 limits, `--curves`, `--sigalgs`, TLS-SRP, ECH, early data and the like)
+([ADR-1878](../Planning/Decisions/ADR-1878-every-openssl-build-connection-runs-on-the-hand-built-tls-client.md),
+[ADR-0140](../Planning/Decisions/ADR-0140-the-hand-built-tls-client-runs-quic-always-and-tcp-only-where-sslstream-cannot.md),
 [ADR-0162](../Planning/Decisions/ADR-0162-the-hand-built-tls-client-is-offered-through-itlsprovider-with-the-sslstream-providers-verifier-and-text.md)).
 Both sit behind the same `ITlsProvider` and share one certificate verifier. The
 hand-built client is isolated in its own library, held to the same quality gates, and
@@ -204,7 +205,7 @@ its own library with its own tests and the same quality gates
 | Project | Hand-builds |
 | --- | --- |
 | `Curl.Cryptography.UnitLibrary` | Primitives the BCL lacks on some platform: X25519, X448, Ed25519, ChaCha20-Poly1305, DSA, Brainpool ECDSA, ML-KEM, ML-DSA, MD4, RC4, DES, CAST-128 and more. References nothing. |
-| `Curl.Tls.UnitLibrary` | A TLS 1.0-1.3 client for QUIC and for what `SslStream` cannot do. |
+| `Curl.Tls.UnitLibrary` | A TLS 1.0-1.3 client for QUIC, for every connection off Windows, and for what `SslStream` cannot do on Windows. |
 | `Curl.Quic.UnitLibrary` | A QUIC version 1 client transport (RFC 9000-9002), with CUBIC congestion control. |
 | `Curl.Http2.UnitLibrary` | HPACK and HTTP/2 framing ([ADR-0141](../Planning/Decisions/ADR-0141-http-2-is-hand-built-and-accepted-everywhere-with-h2-offered-by-default-off-windows.md)). |
 | `Curl.Http3.UnitLibrary` | QPACK and HTTP/3 framing over QUIC ([ADR-0144](../Planning/Decisions/ADR-0144-http-3-is-hand-built-over-a-hand-built-quic-and-http3-races-tcp-as-curls-ngtcp2-build-does.md)). |

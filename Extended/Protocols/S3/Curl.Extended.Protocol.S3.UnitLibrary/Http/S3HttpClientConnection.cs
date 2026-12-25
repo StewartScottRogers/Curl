@@ -35,15 +35,55 @@ public sealed class S3HttpClientConnection(IConnection connection, S3HttpHeadRep
     {
         ArgumentNullException.ThrowIfNull(request);
         byte[] head = Encoding.Latin1.GetBytes(FormatHead(request));
-        await connection.WriteAsync(head, cancellationToken);
+        try
+        {
+            await WriteRequestAsync(request, head, cancellationToken);
+        }
+        catch (S3HttpException failure) when (failure.Failure == S3HttpFailure.SendFailed)
+        {
+            return await ReadRefusalAsync(request.Method, failure, cancellationToken);
+        }
+
+        return await ReadResponseAsync(request.Method, cancellationToken);
+    }
+
+    private async Task WriteRequestAsync(S3HttpRequest request, byte[] head, CancellationToken cancellationToken)
+    {
+        await SendOrFailAsync(() => connection.WriteAsync(head, cancellationToken));
         headReporter.ReportRequestHead(head);
         if (request.Body is not null)
         {
             await WriteBodyAsync(request.Body, request.BodyLength, cancellationToken);
         }
 
-        await connection.FlushAsync(cancellationToken);
-        return await ReadResponseAsync(request.Method, cancellationToken);
+        await SendOrFailAsync(() => connection.FlushAsync(cancellationToken));
+    }
+
+    // A server that closes without reading the whole request fails the send; curl names that exit 55.
+    private static async ValueTask SendOrFailAsync(Func<ValueTask> send)
+    {
+        try
+        {
+            await send();
+        }
+        catch (IOException failure)
+        {
+            throw new S3HttpException(S3HttpFailure.SendFailed, "Send failure: Connection was reset", failure);
+        }
+    }
+
+    // A server that refuses an upload may answer before it closes: its answer says why, so it wins over the failed send.
+    private async Task<S3HttpResponse> ReadRefusalAsync(string method, S3HttpException sendFailure, CancellationToken cancellationToken)
+    {
+        try
+        {
+            S3HttpResponse response = await ReadResponseAsync(method, cancellationToken);
+            return response.StatusCode >= 300 ? response : throw sendFailure;
+        }
+        catch (S3HttpException)
+        {
+            throw sendFailure;
+        }
     }
 
     private static string FormatHead(S3HttpRequest request)
@@ -81,7 +121,7 @@ public sealed class S3HttpClientConnection(IConnection connection, S3HttpHeadRep
                 throw new S3HttpException(S3HttpFailure.RequestBodyTooShort, $"The request body ended {remaining} bytes before its length of {length}.");
             }
 
-            await connection.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            await SendOrFailAsync(() => connection.WriteAsync(buffer.AsMemory(0, read), cancellationToken));
             remaining -= read;
         }
     }

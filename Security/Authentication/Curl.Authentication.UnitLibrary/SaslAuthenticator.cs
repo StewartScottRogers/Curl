@@ -7,9 +7,9 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Authentication;
 
 /// <summary>
-/// Chooses a SASL mechanism as curl 8.21.0 does and answers PLAIN, LOGIN, EXTERNAL, XOAUTH2,
-/// OAUTHBEARER, CRAM-MD5 and DIGEST-MD5 with the bytes curl sends, and GSSAPI and NTLM through
-/// security contexts (ADR-0121, ADR-0123, ADR-0139, ADR-0184).
+/// Chooses a SASL mechanism as curl 8.24.0 does and answers PLAIN, LOGIN, EXTERNAL, XOAUTH2,
+/// OAUTHBEARER, CRAM-MD5 and DIGEST-MD5 with the bytes curl sends, and GSSAPI through
+/// a security context (ADR-0121, ADR-0123, ADR-0139, ADR-0184); NTLM is not chosen or answered, as curl 8.24.0 dropped it (BL-6743).
 /// </summary>
 /// <param name="credentialEncoding">
 /// The encoding the user name, password, authorization identity and token are sent in; see
@@ -26,18 +26,17 @@ namespace Curl.Authentication;
 /// the transfer with exit 67.
 /// </param>
 /// <param name="securityContexts">
-/// Makes the Kerberos and NTLM contexts GSSAPI and NTLM run on, ADR-0142's router in
-/// production; <see langword="null" /> treats both mechanisms as not offered.
+/// Makes the Kerberos context GSSAPI runs on, ADR-0142's router in
+/// production; <see langword="null" /> treats GSSAPI as not offered.
 /// </param>
 /// <remarks>
 /// <para>
-/// The preference order is EXTERNAL, GSSAPI, DIGEST-MD5, CRAM-MD5, NTLM, OAUTHBEARER,
+/// The preference order is EXTERNAL, GSSAPI, DIGEST-MD5, CRAM-MD5, OAUTHBEARER,
 /// XOAUTH2, PLAIN, LOGIN.
 /// </para>
 /// <para>
-/// GSSAPI and NTLM run on a context for the SASL service on the server's host
-/// (<c>smtp/host</c>). NTLM's initial response is the Type 1 message and its one answer the
-/// Type 3 message. GSSAPI's is the raw Kerberos token (RFC 4752, not SPNEGO); its answers are
+/// GSSAPI runs on a context for the SASL service on the server's host (<c>smtp/host</c>).
+/// GSSAPI's initial response is the raw Kerberos token (RFC 4752, not SPNEGO); its answers are
 /// the context's tokens until it is established, then the server's wrapped security-layer
 /// offer is answered with no layer, a zero size and the authorization identity, wrapped
 /// without encryption, as curl's <c>Curl_auth_create_gssapi_security_message</c> does.
@@ -66,7 +65,7 @@ public sealed class SaslAuthenticator(
 
     /// <summary>
     /// Initializes an authenticator that answers DIGEST-MD5 as the platform's curl does, with
-    /// a random client nonce, and treats GSSAPI and NTLM as not offered.
+    /// a random client nonce, and treats GSSAPI as not offered.
     /// </summary>
     /// <param name="credentialEncoding">
     /// The encoding the user name, password, authorization identity and token are sent in;
@@ -79,13 +78,13 @@ public sealed class SaslAuthenticator(
 
     /// <summary>
     /// Initializes an authenticator that answers DIGEST-MD5 as the platform's curl does, with
-    /// a random client nonce, and GSSAPI and NTLM on the contexts <paramref name="securityContexts" /> makes.
+    /// a random client nonce, and GSSAPI on the context <paramref name="securityContexts" /> makes.
     /// </summary>
     /// <param name="credentialEncoding">
     /// The encoding the user name, password, authorization identity and token are sent in;
     /// see <see cref="CredentialEncoding.CommandLineText" />.
     /// </param>
-    /// <param name="securityContexts">Makes the Kerberos and NTLM contexts; ADR-0142's router in production.</param>
+    /// <param name="securityContexts">Makes the Kerberos context; ADR-0142's router in production.</param>
     /// <param name="diagnosticLog">Where the mechanism choices are logged; <see langword="null" /> logs nothing.</param>
     public SaslAuthenticator(Encoding credentialEncoding, ISecurityContextFactory securityContexts, IDiagnosticLog? diagnosticLog = null)
         : this(credentialEncoding, DigestClientNonce.CreateRandomHex, OperatingSystem.IsWindows(), securityContexts, diagnosticLog)
@@ -120,29 +119,30 @@ public sealed class SaslAuthenticator(
     /// <summary>
     /// Gets the <c>--delegation</c> level GSSAPI's Kerberos context is asked for, as curl's
     /// GSS-API build passes <c>CURLOPT_GSSAPI_DELEGATION</c> to <c>gss_init_sec_context</c> for
-    /// SASL too (BL-874); <see cref="SecurityDelegation.None" /> when not set. NTLM's context
-    /// never delegates.
+    /// SASL too (BL-874); <see cref="SecurityDelegation.None" /> when not set.
     /// </summary>
     public SecurityDelegation GssapiDelegation { get; init; }
 
     /// <summary>
-    /// Gets whether a GSSAPI security-layer offer curl cannot answer is worded as curl's
-    /// Windows (SSPI) build words it rather than as its GSS-API build does (BL-1336); the
-    /// platform's build by default, so both wordings are testable everywhere.
+    /// Gets whether GSSAPI behaves as curl's Windows (SSPI) build has it rather than its GSS-API build: a
+    /// security-layer offer curl cannot answer is worded as that build words it (BL-1336), and GSSAPI is
+    /// also chosen when the user gave a password, which the GSS-API build does only when GSSAPI is the one
+    /// mechanism preferred (curl 8.24.0's <c>sasl_choose_krb5</c>, BL-6743); the platform's build by default,
+    /// so both are testable everywhere.
     /// </summary>
     public bool WordsGssapiFailuresAsSspi { get; init; } = OperatingSystem.IsWindows();
 
     /// <inheritdoc />
     public string? ChooseMechanism(SaslRequest request, IReadOnlyList<string> offeredMechanisms)
     {
-        string? picked = SaslMechanismRanking.PickFirst(request, offeredMechanisms, securityContexts is not null);
+        string? picked = SaslMechanismRanking.PickFirst(request, offeredMechanisms, securityContexts is not null, WordsGssapiFailuresAsSspi);
         log.SaslMechanismPicked(offeredMechanisms, picked);
         return picked;
     }
 
     /// <inheritdoc />
     /// <exception cref="ArgumentException">
-    /// <paramref name="mechanism" /> is not one this authenticator builds, or is GSSAPI or NTLM
+    /// <paramref name="mechanism" /> is not one this authenticator builds, or is GSSAPI
     /// and it has no security context factory.
     /// </exception>
     public ISaslExchange Begin(string mechanism, SaslRequest request)
@@ -155,7 +155,7 @@ public sealed class SaslAuthenticator(
             return new ScriptedSaslExchange(name, messages[0], messages[1..]);
         }
 
-        return securityContexts is not null && name is SaslMechanismRanking.Gssapi or SaslMechanismRanking.Ntlm
+        return securityContexts is not null && name == SaslMechanismRanking.Gssapi
             ? BeginOnSecurityContext(name, request, securityContexts)
             : BeginAnsweringChallenges(name, mechanism, request);
     }
@@ -191,19 +191,17 @@ public sealed class SaslAuthenticator(
     }
 
     // GSSAPI runs on the raw Kerberos mechanism with the --delegation level and no required
-    // message protection; NTLM on an NTLM context with neither. Curl 8.21.0's SSPI build asks
+    // message protection. Curl 8.24.0's SSPI build asks
     // InitializeSecurityContext for no flags, and its context still wraps the security-layer
     // answer. Asking ProtectionLevel.Sign adds ISC_REQ_INTEGRITY, and with it SSPI's Kerberos
     // wraps that answer with sequence number 0 rather than the authenticator's, which an RFC 4121
     // acceptor refuses (535, exit 67; BL-5281).
     private SecurityContextSaslExchange BeginOnSecurityContext(string name, SaslRequest request, ISecurityContextFactory contexts) =>
-        name == SaslMechanismRanking.Gssapi
-            ? new SecurityContextSaslExchange(
-                name,
-                contexts.Create(SecurityContextSaslExchange.ContextRequestFor(SecurityMechanism.Kerberos, request) with { MessageProtection = ProtectionLevel.None, Delegation = GssapiDelegation }),
-                credentialEncoding.GetBytes(request.AuthorizationIdentity ?? string.Empty),
-                WordsGssapiFailuresAsSspi)
-            : new SecurityContextSaslExchange(name, contexts.Create(SecurityContextSaslExchange.ContextRequestFor(SecurityMechanism.Ntlm, request)), securityLayerAuthorizationIdentity: null, WordsGssapiFailuresAsSspi);
+        new(
+            name,
+            contexts.Create(SecurityContextSaslExchange.ContextRequestFor(SecurityMechanism.Kerberos, request) with { MessageProtection = ProtectionLevel.None, Delegation = GssapiDelegation }),
+            credentialEncoding.GetBytes(request.AuthorizationIdentity ?? string.Empty),
+            WordsGssapiFailuresAsSspi);
 
     // RFC 2195: the user name, a space, and the HMAC-MD5 of the challenge keyed with the
     // password, in lower-case hexadecimal.
@@ -232,11 +230,13 @@ public sealed class SaslAuthenticator(
         }
 
         return SaslDigestMd5.AnswerAsSspi(challenge, credentialEncoding, UserOf(request), PasswordOf(request), digestUri, createClientNonce())
-            ?? throw DigestMd5Failed();
+            ?? throw DigestMd5Failed("schannel: InitializeSecurityContext failed: " + SaslDigestMd5.SspiRefusalStatusOf(challenge, UserOf(request)));
     }
 
     // An empty challenge is cancelled with * and the next mechanism tried, as curl does
-    // (BL-5033); the rspauth answer that follows is empty.
+    // (BL-5033), after its -v line in the SSPI build alone (STD-589); so is a challenge curl's own code cannot use (no nonce,
+    // a qop without auth, an algorithm other than md5-sess), with no line, since curl writes
+    // none (BL-6892). The rspauth answer that follows is empty.
     private ChallengeSaslExchange BeginDigestMd5(string name, SaslRequest request)
     {
         ChallengeSaslExchange? exchange = null;
@@ -244,19 +244,39 @@ public sealed class SaslAuthenticator(
             name,
             challenge =>
             {
-                exchange!.CancelReason = challenge.Length == 0 ? EmptyDigestMd5ChallengeReason : null;
-                return challenge.Length == 0 ? null : DigestMd5Answer(request, challenge);
+                byte[]? answer = challenge.Length == 0 ? null : DigestMd5Answer(request, challenge);
+                exchange!.CancelReason = CancelReasonFor(challenge, answer);
+                return answer;
             },
             _ => []);
         return exchange;
     }
 
+    // The -v line curl writes before it cancels: the SSPI build's own for an empty challenge, an empty one
+    // (cancel and write nothing) for a challenge curl's own code cannot use, an empty one included, none when an
+    // answer was given or when the Schannel build's SSPI refused an empty user, which fails
+    // the transfer instead (BL-5968).
+    private string? CancelReasonFor(byte[] challenge, byte[]? answer)
+    {
+        if (answer is not null)
+        {
+            return null;
+        }
+
+        if (!answerDigestMd5AsSspi)
+        {
+            return string.Empty;
+        }
+
+        return challenge.Length == 0 ? EmptyDigestMd5ChallengeReason : null;
+    }
+
     private const string EmptyDigestMd5ChallengeReason = "DIGEST-MD5 handshake failure (empty challenge message)";
 
-    private SaslAuthenticationFailedException DigestMd5Failed()
+    private SaslAuthenticationFailedException DigestMd5Failed(string infoLine)
     {
         log.Failed(SaslMechanismRanking.DigestMd5, CurlExitCode.AuthError, AuthErrorMessage);
-        return new SaslAuthenticationFailedException(CurlExitCode.AuthError, AuthErrorMessage);
+        return new SaslAuthenticationFailedException(CurlExitCode.AuthError, AuthErrorMessage, infoLine);
     }
 
     // curl sends an empty user name, password or token for one that was not given.

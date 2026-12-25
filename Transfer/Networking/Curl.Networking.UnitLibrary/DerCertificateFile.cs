@@ -122,6 +122,7 @@ internal static class DerCertificateFile
         long length = 0;
         for (var index = 2; index < headerLength; index++)
         {
+            // A long-form DER length is 1 to 4 octets, a variable width with no fixed-size BinaryPrimitives read, so it stays hand-built.
             length = (length << 8) | contents[index];
         }
 

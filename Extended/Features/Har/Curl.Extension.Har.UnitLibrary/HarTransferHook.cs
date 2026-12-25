@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using Curl.Core.FileSystem;
 using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.Har;
@@ -12,11 +13,14 @@ namespace Curl.Extension.Har;
 /// </summary>
 /// <param name="path">The file the archive is written to.</param>
 /// <param name="setsOwnerOnlyMode">Whether a file this hook creates gets the owner-only Unix mode <c>0600</c>, which throws on Windows.</param>
-internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITransferHook
+/// <param name="restrictToOwner">Restricts the opened file, which may have existed with a wider mode; <see cref="OwnerOnlyFile.RestrictToOwner(Stream)"/> when <see langword="null"/>.</param>
+internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode, Action<Stream>? restrictToOwner = null) : ITransferHook
 {
+    private readonly Action<Stream> _restrictToOwner = restrictToOwner ?? OwnerOnlyFile.RestrictToOwner;
+
     private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
-    /// <summary>Initializes a new instance of the <see cref="HarTransferHook"/> class; the file is owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-206).</summary>
+    /// <summary>Initializes a new instance of the <see cref="HarTransferHook"/> class; the file, new or existing, is owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-206, EXT-221).</summary>
     /// <param name="path">The file the archive is written to.</param>
     public HarTransferHook(string path)
         : this(path, !OperatingSystem.IsWindows())
@@ -24,14 +28,14 @@ internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITr
     }
 
     /// <summary>The <c>User-Agent</c> curl sends when <c>-A</c> is not given.</summary>
-    internal const string DefaultUserAgent = "curl/8.23.0";
+    internal const string DefaultUserAgent = "curl/8.24.0";
 
     /// <summary>What a recorded URL puts in place of a user and password (ADR-1134 uses the same text for <c>url.full</c>).</summary>
     internal const string RedactedUserInfo = "REDACTED:REDACTED";
 
-    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />.</summary>
+    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />, and redacts its credential parameters (ADR-1689).</summary>
     /// <param name="url">The URL as given.</param>
-    /// <returns>The URL with no credentials; a URL with no user information is returned unchanged.</returns>
+    /// <returns>The URL with no credentials; a URL with none is returned unchanged.</returns>
     internal static string Redacted(string url)
     {
         var schemeEnd = url.IndexOf("://", StringComparison.Ordinal);
@@ -40,7 +44,8 @@ internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITr
         var authorityEnd = url.IndexOfAny(['/', '?', '#'], authorityStart);
         var authority = authorityEnd < 0 ? url[authorityStart..] : url[authorityStart..authorityEnd];
         var at = authority.LastIndexOf('@');
-        return at < 0 ? url : url[..authorityStart] + RedactedUserInfo + url[(authorityStart + at)..];
+        var withoutUserInfo = at < 0 ? url : url[..authorityStart] + RedactedUserInfo + url[(authorityStart + at)..];
+        return CredentialQueryRedactor.Redacted(withoutUserInfo);
     }
 
     private readonly List<HarExchange> _exchanges = [];
@@ -131,6 +136,7 @@ internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITr
             _exchanges.Add(exchange);
             await using (var stream = new FileStream(path, ArchiveCreateOptions()))
             {
+                _restrictToOwner(stream);
                 await stream.WriteAsync(HarDocument.Write(_exchanges), cancellationToken);
             }
 

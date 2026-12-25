@@ -19,7 +19,7 @@ namespace Curl.Engine.UnitTests;
 public sealed class TftpUnresolvedSocksProxyTests
 {
     [TestMethod]
-    public async Task PerformAsync_SocksProxyNameDoesNotResolve_FailsWithCouldNotResolveProxyTimedAtTheEnd()
+    public async Task PerformAsync_SocksProxyNameDoesNotResolve_FailsWithCouldNotResolveProxyLeavingPreAndStartTransferZero()
     {
         RecordingDatagramConnector datagrams = new(CurlExitCode.CouldntResolveHost, "Could not resolve host: nonexistent.invalid");
         await using ManagedCurlEngine engine = CreateEngine(datagrams);
@@ -30,8 +30,8 @@ public sealed class TftpUnresolvedSocksProxyTests
         Assert.AreEqual(CurlCode.CouldntResolveProxy, code);
         Assert.AreEqual("Could not resolve proxy: nonexistent.invalid", transfer.ErrorText);
         CollectionAssert.AreEqual(new[] { ("nonexistent.invalid", 1) }, datagrams.Opens);
-        Assert.IsGreaterThan(TimeSpan.Zero, transfer.Info.PreTransferTime);
-        Assert.IsGreaterThan(TimeSpan.Zero, transfer.Info.StartTransferTime);
+        Assert.AreEqual(TimeSpan.Zero, transfer.Info.PreTransferTime);
+        Assert.AreEqual(TimeSpan.Zero, transfer.Info.StartTransferTime);
         Assert.AreEqual(0, transfer.Info.NumConnects);
         Assert.AreEqual(1, transfer.Info.UsedProxy);
     }

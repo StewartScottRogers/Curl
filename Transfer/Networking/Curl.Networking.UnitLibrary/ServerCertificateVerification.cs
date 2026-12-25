@@ -99,7 +99,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
 
     /// <summary>
     /// The built-in CA bundle the OpenSSL build trusts in place of the system store, or
-    /// <see langword="null" /> to trust the system store (ADR-1168). .NET's OpenSSL store reads
+    /// <see langword="null" /> for none (ADR-1168). It is trusted beside <c>--capath</c>, which replaces the default hashed
+    /// directory and not the bundle, whatever the environment names (ADR-1869). Without <c>--capath</c>, .NET's OpenSSL store reads
     /// <c>SSL_CERT_FILE</c> and <c>SSL_CERT_DIR</c> itself, and either set to the empty string
     /// leaves it with nothing, where curl's built-in bundle does not depend on them: then, and
     /// only in the OpenSSL build without <c>--cacert</c>, the first of
@@ -120,11 +121,17 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     }
 
     // A host that sets no CA option (Curl.Api) gets what the console's CaCertificateEnvironment gives
-    // its options: CURL_CA_BUNDLE names the CA file (BL-5642).
+    // its options: CURL_CA_BUNDLE names the CA file (BL-5642), and does not beside --capath (ADR-1869).
     private string? FindDefaultCaBundleFile() =>
-        matchesSchannelBuild || options.HasCaCertificates || options.Insecure
+        ReadsNoCaBundle || NamesItsOwnRoots || options.Insecure
             ? null
-            : IsProxy ? BuiltInBundleForAProxy() : NonEmptyCurlCaBundle() ?? BuiltInBundleForAnEmptiedSystemStore();
+            : options.CaCertificateDirectory is null ? DefaultCaBundleFileWithoutADirectory() : FirstExistingBuiltInBundle();
+
+    private string? DefaultCaBundleFileWithoutADirectory() =>
+        IsProxy ? BuiltInBundleForAProxy() : NonEmptyCurlCaBundle() ?? BuiltInBundleForAnEmptiedSystemStore();
+
+    // The Windows builds have no bundle file of their own.
+    private bool ReadsNoCaBundle => matchesSchannelBuild || TrustsOwnRootsBesideTheWindowsStores;
 
     /// <summary>
     /// Whether the handshake is with an HTTPS proxy. The OpenSSL build then verifies the proxy
@@ -147,16 +154,43 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     private bool EmptiesSystemStore() =>
         ReadEnvironmentVariable("SSL_CERT_FILE") is "" || ReadEnvironmentVariable("SSL_CERT_DIR") is "";
 
-    // --cacert, or else the built-in bundle that stands in for an emptied system store.
-    private bool HasCaCertificates => options.HasCaCertificates || DefaultCaBundleFile is not null;
+    /// <summary>
+    /// Gets whether the <c>--capath</c> directory's roots are the only ones trusted, not the system store's beside them: a QUIC
+    /// connect of curl's Windows build with <c>--capath</c> alone (measured with curl 8.24.0, ADR-1796).
+    /// </summary>
+    internal bool TrustsCaCertificateDirectoryAlone { get; init; }
 
-    private string? CaCertificateFile => options.CaCertificateFile ?? DefaultCaBundleFile;
+    /// <summary>
+    /// Gets whether the <c>--cacert</c> and <c>--capath</c> roots are trusted beside the Windows stores: a QUIC connect of curl's
+    /// Windows build with <c>--ca-native</c>, judged as the OpenSSL build judges but for the revocation check the Windows stores
+    /// have elsewhere (measured with curl 8.24.0, ADR-1867). So is a connect with <c>--crlfile</c> and no root given, which adds none:
+    /// the lists apply to a chain the Windows stores trust (ADR-1897).
+    /// </summary>
+    internal bool TrustsOwnRootsBesideTheWindowsStores { get; init; }
+
+    /// <summary>
+    /// Gets whether <see cref="ReadTrustAnchors" /> passed over a <c>--cacert</c> file it could not use, and the <c>--capath</c>
+    /// with it, as curl does beside the Windows stores.
+    /// </summary>
+    internal bool IgnoredUnusableCaCertificates { get; private set; }
+
+    // --cacert, or --capath alone where it replaces the system store.
+    private bool NamesItsOwnRoots => (options.HasCaCertificates && !TrustsOwnRootsBesideTheWindowsStores) || TrustsCaCertificateDirectoryAlone;
+
+    // The options' own roots, or else the built-in bundle. The OpenSSL build never trusts the system store beside --capath:
+    // without a bundle the directory is all there is (ADR-1869).
+    private bool HasCaCertificates => NamesItsOwnRoots || DefaultCaBundleFile is not null || (!ReadsNoCaBundle && options.CaCertificateDirectory is not null);
+
+    /// <summary>
+    /// The CA file the chain is verified against, <c>--cacert</c>'s or else <see cref="DefaultCaBundleFile" />, or
+    /// <see langword="null" /> for the system store.
+    /// </summary>
+    internal string? CaCertificateFile => options.CaCertificateFile ?? DefaultCaBundleFile;
 
     /// <summary>
     /// Reads the roots the chain may lead to. The chain policy replaces the system store,
-    /// from <c>--cacert</c> or the OpenSSL build's <see cref="DefaultCaBundleFile" />; without
-    /// either the chain is verified against the system
-    /// store, with the <c>--capath</c> roots trusted beside it, and the chain policy is the
+    /// from <c>--cacert</c> or the OpenSSL build's <see cref="DefaultCaBundleFile" />, with the <c>--capath</c> roots; without
+    /// any of them the chain is verified against the system store, and the chain policy is the
     /// Schannel build's revocation check (online, every certificate but the root, ADR-0930),
     /// or <see langword="null" /> under <c>--ssl-no-revoke</c> and in the OpenSSL build. With
     /// <c>--cacert</c> the Schannel build checks revocation below the root unless
@@ -164,8 +198,9 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// revocation endpoint fails with exit 60 as in curl (ADR-0321); the OpenSSL build never
     /// checks it. The OpenSSL build then loads the <c>--crlfile</c> lists, as curl loads them
     /// after the <c>--cacert</c> file (BL-609), and has them look up the <c>--capath</c>
-    /// directories' <c>&lt;hash&gt;.r&lt;n&gt;</c> lists too (ADR-1484); the Schannel build ignores <c>--crlfile</c>.
-    /// Under <c>-k</c> no trust anchor is read; the OpenSSL build still gets the policy that disables certificate downloads.
+    /// directories' <c>&lt;hash&gt;.r&lt;n&gt;</c> lists too (ADR-1484). Beside a CA file and without <c>--capath</c>
+    /// it reads <see cref="DefaultCaCertificateDirectory" /> as it would a <c>--capath</c> (ADR-1866); the Schannel build ignores <c>--crlfile</c>.
+    /// Under <c>-k</c> no trust anchor is read, and either build gets the policy that disables certificate downloads.
     /// </summary>
     /// <returns>
     /// The chain policy, or <see langword="null" />, the roots trusted beside the system store, and
@@ -182,8 +217,9 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     {
         if (options.Insecure)
         {
-            // The OpenSSL build follows no AIA link even under -k (BL-5450).
-            return (matchesSchannelBuild ? null : SystemStoreChainPolicy(), [], null);
+            // Neither build fetches a certificate or a revocation list under -k: curl builds no chain there, and Windows
+            // would fetch one on this thread, about 15 seconds that no time limit can end (BL-5450, BL-7213).
+            return (ChainPolicyWithoutDownloads(), [], null);
         }
 
         var (chainPolicy, anchorsBesideSystemStore) = ReadChainAnchors();
@@ -241,11 +277,11 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
 
     private (X509ChainPolicy? ChainPolicy, X509Certificate2Collection AnchorsBesideSystemStore) ReadChainAnchors()
     {
-        var directory = ReadCaCertificateDirectory();
         if (!HasCaCertificates)
         {
-            rejectedCaCertificates = directory.RejectedForServerAuthentication;
-            return (SystemStoreChainPolicy(), directory.Certificates);
+            var besideSystemStore = TrustsOwnRootsBesideTheWindowsStores ? ReadCaFileAndDirectoryOrNeither() : ReadCaCertificateDirectory();
+            rejectedCaCertificates = besideSystemStore.RejectedForServerAuthentication;
+            return (SystemStoreChainPolicy(), besideSystemStore.Certificates);
         }
 
         var chainPolicy = new X509ChainPolicy
@@ -257,7 +293,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             DisableCertificateDownloads = !matchesSchannelBuild,
         };
         chainPolicy.ApplicationPolicy.Add(ServerAuthentication);
-        chainPolicy.CustomTrustStore.AddRange(ReadCaCertificates(directory));
+        chainPolicy.CustomTrustStore.AddRange(ReadCaCertificates(ReadCaCertificateDirectory()));
         return (chainPolicy, []);
     }
 
@@ -265,18 +301,13 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     // flags do: online, CRL distribution points and OCSP, every certificate but the root,
     // unless --ssl-no-revoke (ADR-0930). The OpenSSL build checks none: SslStream's default.
     // The OpenSSL build follows no AIA link, so a server that omits its intermediate is
-    // refused with exit 60 as OpenSSL curl does (ADR-1296).
+    // refused with exit 60 as OpenSSL curl does (ADR-1296). Beside the roots given to a QUIC connect the
+    // Windows stores keep the Schannel build's check: whether curl checks there was not measured (ADR-1867).
     private X509ChainPolicy? SystemStoreChainPolicy()
     {
-        if (!matchesSchannelBuild)
+        if (!matchesSchannelBuild && (!TrustsOwnRootsBesideTheWindowsStores || options.SkipRevocationCheck))
         {
-            var openSslPolicy = new X509ChainPolicy
-            {
-                RevocationMode = X509RevocationMode.NoCheck,
-                DisableCertificateDownloads = true,
-            };
-            openSslPolicy.ApplicationPolicy.Add(ServerAuthentication);
-            return openSslPolicy;
+            return ChainPolicyWithoutDownloads();
         }
 
         if (options.SkipRevocationCheck)
@@ -288,6 +319,18 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         {
             RevocationMode = X509RevocationMode.Online,
             RevocationFlag = X509RevocationFlag.ExcludeRoot,
+            DisableCertificateDownloads = !matchesSchannelBuild,
+        };
+        chainPolicy.ApplicationPolicy.Add(ServerAuthentication);
+        return chainPolicy;
+    }
+
+    private static X509ChainPolicy ChainPolicyWithoutDownloads()
+    {
+        var chainPolicy = new X509ChainPolicy
+        {
+            RevocationMode = X509RevocationMode.NoCheck,
+            DisableCertificateDownloads = true,
         };
         chainPolicy.ApplicationPolicy.Add(ServerAuthentication);
         return chainPolicy;
@@ -307,7 +350,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// exception: it judges the pin first, so a certificate that fails both is exit 90
     /// (ADR-0504, BL-2270). Before the pin, a certificate
     /// <see cref="VerifyPeer" /> accepts is checked against the <c>--crlfile</c> lists, when
-    /// there are any: a refusal is exit 60 with OpenSSL's verify result (ADR-0197, BL-609).
+    /// there are any: a refusal is exit 60 with OpenSSL's verify result (ADR-0197, BL-609). The OpenSSL
+    /// build also refuses a key or signature below <see cref="SecurityLevel" />, exit 60 (ADR-1684, BL-6975).
     /// </summary>
     /// <param name="errors">What was found wrong with the chain, as <see cref="SslStream" /> reports it.</param>
     /// <param name="chain">The chain built, if a certificate was presented.</param>
@@ -324,7 +368,22 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         X509Certificate2Collection anchorsBesideSystemStore,
         CertificateRevocationListFile? revocationLists,
         ReadOnlyMemory<byte>[] peerCertificates,
-        byte[]? stapledResponse = null)
+        byte[]? stapledResponse = null) =>
+        WithSecurityLevelRefusal(
+            JudgeAtAnySecurityLevel(errors, chain, targetHost, anchorsBesideSystemStore, revocationLists, peerCertificates, stapledResponse),
+            chain,
+            anchorsBesideSystemStore,
+            peerCertificates);
+
+    // Every check but OpenSSL's security level.
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) JudgeAtAnySecurityLevel(
+        SslPolicyErrors errors,
+        X509Chain? chain,
+        string targetHost,
+        X509Certificate2Collection anchorsBesideSystemStore,
+        CertificateRevocationListFile? revocationLists,
+        ReadOnlyMemory<byte>[] peerCertificates,
+        byte[]? stapledResponse)
     {
         if (RelyingOnAnUnsentIntermediate(chain, anchorsBesideSystemStore, peerCertificates))
         {
@@ -344,8 +403,91 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             HostNameMismatched = RefusesTheName(anchoredErrors) && anchoredErrors == SslPolicyErrors.RemoteCertificateNameMismatch,
         };
         (observed, var refusal) = Refusal(observed, anchoredErrors, chain, targetHost, revocationLists, stapled, anchorsBesideSystemStore, reasonChain);
-        return WithPinnedPublicKey(observed, refusal, peerCertificates);
+        var (judged, failure) = WithPinnedPublicKey(observed, refusal, peerCertificates);
+        return WithSignatureFailureAsConnectError(judged, failure is { } refused ? AsRefusedInHandshake(refused) : null, reasonChain ?? chain);
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the handshake judged runs over QUIC, where a wrong signature keeps its verify
+    /// result: curl's connect error for it was measured over TCP only (BL-7223, ADR-1817).
+    /// </summary>
+    internal bool IsOverQuic { get; init; }
+
+    private const string SignatureFailureRefusal = OpenSslHandshakeVerifyFailurePrefix + "certificate signature failure";
+
+    // curl 8.24.0 on OpenSSL 4.1.1 reports a wrong signature as the handshake's own error, exit 35 with verify result 1,
+    // not as the verify result's exit 60 (BL-7223, ADR-1817). Only a chain that was built can have been refused for one.
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) WithSignatureFailureAsConnectError(
+        PeerVerification observed,
+        (CurlExitCode ExitCode, string Message)? failure,
+        X509Chain? chain)
+    {
+        if (IsOverQuic || failure?.Message != SignatureFailureRefusal)
+        {
+            return (observed, failure);
+        }
+
+        return (observed with { VerifyResult = OpenSslVerifyResult.Unspecified }, (CurlExitCode.SslConnectError, OpenSslSignatureFailure.MessageOf(chain!)));
+    }
+
+    private const string OpenSslVerifyResultRefusalPrefix = "SSL certificate OpenSSL verify result: ";
+
+    private const string OpenSslHandshakeVerifyFailurePrefix = "SSL certificate problem: ";
+
+    /// <summary>
+    /// Whether OpenSSL verifies the server's chain inside the handshake: curl 8.24.0's OpenSSL build sets
+    /// <c>SSL_VERIFY_PEER</c> whenever it verifies the peer, so a chain that fails is refused when the server's
+    /// Certificate message arrives, with an alert and before any client certificate is sent; curl 8.23.0 and
+    /// 8.18.0 set <c>SSL_VERIFY_NONE</c> and judged the chain once the handshake was over (STD-471, BL-6880).
+    /// The host name and the pinned public key are still curl's own checks, made after the handshake.
+    /// </summary>
+    internal bool VerifiesChainInHandshake => !matchesSchannelBuild && !options.Insecure;
+
+    /// <summary>
+    /// Whether the server's certificate is judged already when the server asks for a client certificate, as well as
+    /// when the platform validates it: always but in the Schannel build under <c>-k</c>, which judges no certificate.
+    /// </summary>
+    internal bool JudgesCertificateOnClientCertificateRequest => !matchesSchannelBuild || !options.Insecure;
+
+    /// <summary>
+    /// Whether <paramref name="message" /> is the refusal of a chain OpenSSL verified inside the handshake:
+    /// <c>SSL certificate problem: &lt;reason&gt;</c>, which <c>ossl_connect_step2</c> words from
+    /// <c>SSL_get_verify_result</c> when <c>SSL_connect</c> fails with <c>certificate verify failed</c>, or a wrong
+    /// signature's <see cref="OpenSslSignatureFailure">connect error</see>.
+    /// </summary>
+    /// <param name="message">A refusal's message.</param>
+    /// <returns><see langword="true" /> for a refusal made inside the handshake.</returns>
+    internal static bool IsRefusedInHandshake(string message) =>
+        message.StartsWith(OpenSslHandshakeVerifyFailurePrefix, StringComparison.Ordinal) || OpenSslSignatureFailure.Is(message);
+
+    /// <summary>
+    /// Returns <paramref name="failed" /> carrying <paramref name="peerCertificates" /> when curl's OpenSSL build
+    /// has listed them before the refusal it gives: a certificate for another name, a public key that is not
+    /// pinned or an OCSP status <c>--cert-status</c> refuses, all judged once the handshake is over. A chain
+    /// refused inside the handshake, and any other failure, lists none (measured with curl 8.24.0, STD-529,
+    /// ADR-1713).
+    /// </summary>
+    /// <param name="failed">The failed handshake's result.</param>
+    /// <param name="peerCertificates">The DER of what the server sent, its own certificate first.</param>
+    /// <returns>The result, with the certificates or as it was.</returns>
+    internal static ConnectResult ListingCertificatesRefusedAfterHandshake(ConnectResult failed, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        failed.ExitCode is CurlExitCode.PeerFailedVerification or CurlExitCode.SslPinnedPubKeyNotMatch or CurlExitCode.SslInvalidCertStatus
+            && !IsRefusedInHandshake(failed.ErrorMessage!)
+            ? failed.WithPeerCertificates(peerCertificates)
+            : failed;
+
+    // curl 8.24.0's OpenSSL build refuses a chain inside the handshake, so OpenSSL's verify result is worded
+    // "SSL certificate problem: <reason>", without the code, in place of the "SSL certificate OpenSSL verify
+    // result: <reason> (<code>)" curl 8.23.0 wrote once the handshake was over (measured with curl 8.24.0 on
+    // OpenSSL 3.5.10 and 4.1.1, STD-471, BL-6880). A name or pin refusal keeps its own text.
+    private (CurlExitCode ExitCode, string Message) AsRefusedInHandshake((CurlExitCode ExitCode, string Message) refusal) =>
+        VerifiesChainInHandshake && refusal.Message.StartsWith(OpenSslVerifyResultRefusalPrefix, StringComparison.Ordinal)
+            ? (refusal.ExitCode, OpenSslHandshakeVerifyFailurePrefix + WithoutVerifyResultCode(refusal.Message[OpenSslVerifyResultRefusalPrefix.Length..]))
+            : refusal;
+
+    // "unable to get local issuer certificate (20)" without its " (20)".
+    private static string WithoutVerifyResultCode(string reason) =>
+        reason[..reason.LastIndexOf(" (", StringComparison.Ordinal)];
 
     // The verdict once the verification refusal is known: the Schannel build with --cacert judges the
     // pinned public key first, so its failure wins; every other build judges it only for a certificate
@@ -382,9 +524,11 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             && chain.ChainElements.Skip(1).Take(Math.Max(0, AnchorIndexOf(chain) - 1)).Any(element => !WasSent(element.Certificate, peerCertificates, anchors));
     }
 
+    // Beside the Windows stores curl reads their CA store, so an intermediate from it needs no sending (ADR-1867).
     private bool RelyingOnAnUnsentIntermediate(X509Chain? chain, X509Certificate2Collection anchors, ReadOnlyMemory<byte>[] peerCertificates) =>
-        RelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates)
-        || AnchoredChainRelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates);
+        !TrustsOwnRootsBesideTheWindowsStores
+        && (RelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates)
+            || AnchoredChainRelyingOnAnIntermediateTheServerDidNotSend(chain, anchors, peerCertificates));
 
     // The same test for the chain rebuilt against the --capath roots, which the system store's
     // intermediates reach too when the SslStream chain does not end at an anchor (BL-5827).

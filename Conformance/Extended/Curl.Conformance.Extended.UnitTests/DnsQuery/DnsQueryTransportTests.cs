@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Conformance.Extended.DnsQuery.Reference;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.DnsQuery;
@@ -34,7 +35,7 @@ public sealed class DnsQueryTransportTests
                 ? [new DnsReferenceReply { Flags = 0x8380, Answers = [DnsReferenceRecord.A(Name, 60, "192.0.2.66")] }]
                 : [new DnsReferenceReply { Answers = [DnsReferenceRecord.A(Name, 300, "192.0.2.1")] }]);
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 InProcessCurl.RunAsync,
                 [ReferenceRoute.Udp(53, server), ReferenceRoute.Tcp(53, server)],
                 ["-sS", Url]);

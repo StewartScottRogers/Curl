@@ -27,8 +27,8 @@ namespace Curl.Conformance;
 /// <summary>
 /// Runs every vendored upstream test case through curl in process, one data row per case named
 /// by its test number, as the ratchet of ADR-0013 decision 5: a case on
-/// <c>PassingUpstreamCases.txt</c> must pass, and every other case is reported
-/// <c>Inconclusive</c> with its first difference, its skip reason, or a note that it can be listed.
+/// <c>PassingUpstreamCases.txt</c> must pass, and every other case is run but not held: its row passes and
+/// writes its first difference, its skip reason, or a note that it can be listed to the test output.
 /// </summary>
 [TestClass]
 public sealed partial class UpstreamConformanceTests
@@ -124,20 +124,23 @@ public sealed partial class UpstreamConformanceTests
         diagnostics.Act("verdict kind", verdict.Kind);
         diagnostics.Act("verdict message", verdict.Message);
         diagnostics.Assert("verdict kind is not Fail", true, verdict.Kind != UpstreamCaseVerdictKind.Fail);
-        switch (verdict.Kind)
+        if (verdict.Kind == UpstreamCaseVerdictKind.Fail)
         {
-            case UpstreamCaseVerdictKind.Fail:
-                Assert.Fail(verdict.Message);
-                break;
-            case UpstreamCaseVerdictKind.Inconclusive:
-                Assert.Inconclusive(WithPlatformHoldReason(verdict.Message, testFile));
-                break;
+            Assert.Fail(verdict.Message);
+        }
+
+        // An unlisted case is not held by the ratchet: its row passes and says what it found, so the
+        // difference, the skip reason or "add it to the list" stays in the row's output instead of the
+        // row ending in Assert.Inconclusive, which CI counts as skipped (AF-1046).
+        if (verdict.Kind == UpstreamCaseVerdictKind.Inconclusive)
+        {
+            TestContext.WriteLine($"Not held by the ratchet: {WithPlatformHoldReason(verdict.Message, testFile)}");
         }
     }
 
     // The stand-in for upstream's test sshd, on %SSHPORT, for the platform's curl build:
-    // the RSA keys for curl's WinCNG build on Windows, the Ed25519 ones elsewhere (BL-1954, BL-2217).
-    private static readonly UpstreamSshServer SshServer = UpstreamSshServerFactory.Create(OperatingSystem.IsWindows());
+    // the Ed25519 keys on every platform, because every platform's curl links the OpenSSL libssh2 (BL-6889).
+    private static readonly UpstreamSshServer SshServer = UpstreamSshServerFactory.Create(windowsBuildOfCurl: false);
 
     // The stand-in for upstream's http/2 server, nghttpx serving h2c in front of sws, on %HTTP2PORT (BL-2230), and HTTP/2 over TLS on %HTTP2TLSPORT (BL-2245).
     private static readonly UpstreamHttp2Server Http2Server = new(UpstreamHttp2ServerFactory.Create, UpstreamHttp2ServerFactory.CreateTls);
@@ -170,7 +173,15 @@ public sealed partial class UpstreamConformanceTests
         return await runCase();
     }
 
+    // A failure after the first sample says what the thread pool was doing at half of curl's limit, at that limit and at
+    // the case's own, so a hang only CI meets names whether it waited on the pool (BL-7071, ADR-1709).
     private static async Task<UpstreamCaseOutcome> RunCaseOnceAsync(int testNumber, byte[] testFile)
+    {
+        using CaseThreadPoolSampler sampler = new(TimeProvider.System, TimeLimit / 2, TimeLimit, CaseHangLimit);
+        return sampler.AddSamplesTo(await RunCaseWithinHangLimitAsync(testNumber, testFile));
+    }
+
+    private static async Task<UpstreamCaseOutcome> RunCaseWithinHangLimitAsync(int testNumber, byte[] testFile)
     {
         DirectoryInfo logDirectory = Directory.CreateDirectory(Path.Combine(LogFolder, $"test{testNumber}-{Guid.NewGuid():N}"));
         try
@@ -251,7 +262,7 @@ public sealed partial class UpstreamConformanceTests
             createDispatcher: null,
             CurlEasyErrorText.Of,
             name => invocation.EnvironmentVariables.GetValueOrDefault(name),
-            new EngineDialing(new InMemoryServerTcpDialer(invocation.Connector), new StalledLookupDnsResolver(new LoopbackOnlyDnsResolver(), TimeProvider.System), invocation.DatagramConnector, invocation.ConnectionListener, UsesHandBuiltNtlm: true),
+            new EngineDialing(new InMemoryServerTcpDialer(invocation.Connector), new StalledLookupDnsResolver(new LoopbackOnlyDnsResolver(), TimeProvider.System), invocation.DatagramConnector, invocation.ConnectionListener, UsesHandBuiltNtlm: true, SuppliedSockets: invocation.SocketPairs),
             signingClock: SigningClockFor(invocation.EnvironmentVariables),
             webSocketRandomSource: WebSocketRandomSourceFor(invocation.EnvironmentVariables),
             standardInput: invocation.StandardInput,

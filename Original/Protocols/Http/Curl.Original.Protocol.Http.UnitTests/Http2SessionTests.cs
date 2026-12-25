@@ -45,7 +45,7 @@ public sealed class Http2SessionTests
     }
 
     [TestMethod]
-    public async Task StartUpgradedAsync_SendsTheTwoStream1WindowUpdatesRightAfterThePreface()
+    public async Task StartUpgradedAsync_SendsTheOneStream1WindowUpdateRightAfterThePreface()
     {
         ScriptedConnection connection = new([], 65536);
         Http2Session session = new(connection);
@@ -57,8 +57,9 @@ public sealed class Http2SessionTests
         string written = Convert.ToHexString(connection.Written);
         const string StreamOneWindowUpdate = "000004080000000001009F0001";
         Diagnostics.Act("bytes written (hex)", written);
-        Diagnostics.Assert("ends with the two stream 1 WINDOW_UPDATEs, increment 10420225", true, written.EndsWith(StreamOneWindowUpdate + StreamOneWindowUpdate, StringComparison.Ordinal));
-        Assert.IsTrue(written.EndsWith(StreamOneWindowUpdate + StreamOneWindowUpdate, StringComparison.Ordinal));
+        Diagnostics.Assert("ends with the one stream 1 WINDOW_UPDATE, increment 10420225", true, written.EndsWith(StreamOneWindowUpdate, StringComparison.Ordinal));
+        Assert.IsTrue(written.EndsWith(StreamOneWindowUpdate, StringComparison.Ordinal));
+        Assert.AreEqual(1, written.Split(StreamOneWindowUpdate).Length - 1, "curl 8.24.0 sends one WINDOW_UPDATE, not two");
     }
 
     [TestMethod]

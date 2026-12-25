@@ -14,12 +14,20 @@ internal sealed class EchoMcpServer : IDisposable
     /// <summary>The argument that makes the server exit when its standard input closes.</summary>
     public const string ExitOnEndOfInputArgument = "exit-on-end-of-input";
 
+    /// <summary>What the server writes to its standard error when it starts.</summary>
+    public const string StandardErrorLine = "echo server started\n";
+
     private const string Source = """
         #:property TargetFramework=net10.0
         using System.Text;
         using System.Text.Json;
 
         var exitOnEndOfInput = args.Length > 0 && args[0] == "exit-on-end-of-input";
+        using (var error = Console.OpenStandardError())
+        {
+            await error.WriteAsync(Encoding.UTF8.GetBytes("echo server started\n"));
+        }
+
         using var reader = new StreamReader(Console.OpenStandardInput());
         using var output = Console.OpenStandardOutput();
         string? line;

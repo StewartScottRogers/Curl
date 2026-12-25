@@ -1,6 +1,6 @@
 # ADR-0284 — `--curves` and `--sigalgs` read OpenSSL 3.5's lists on every platform and fail as the build that applies them
 
-- **Status:** Accepted; the Schannel build's `--curves` and `--sigalgs` part superseded by [ADR-0874](ADR-0874-the-schannel-build-ignores-curves-and-sigalgs.md)
+- **Status:** Accepted; the Schannel build's `--curves` and `--sigalgs` part superseded by [ADR-0874](ADR-0874-the-schannel-build-ignores-curves-and-sigalgs.md); over HTTP/3 on Windows `--curves` is read as [ADR-1923](ADR-1923-over-http-3-on-windows-curves-is-read-as-libressl-reads-it.md) says
 - **Date:** 2026-09-30
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-709.

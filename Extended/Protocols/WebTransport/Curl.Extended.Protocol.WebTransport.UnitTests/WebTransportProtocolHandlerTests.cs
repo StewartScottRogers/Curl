@@ -53,7 +53,7 @@ public sealed class WebTransportProtocolHandlerTests
         Assert.IsTrue(connect.IsWriteEnded, "the session stream is ended after WT_CLOSE_SESSION");
         List<HeaderFieldText> fields = DecodeRequest(connect.Written.ToArray());
         CollectionAssert.AreEqual(
-            new[] { new HeaderFieldText(":method", "CONNECT"), new(":protocol", "webtransport-h3"), new(":scheme", "https"), new(":authority", "example.com:4433"), new(":path", "/chat?room=1"), new("user-agent", "curl/8.23.0") },
+            new[] { new HeaderFieldText(":method", "CONNECT"), new(":protocol", "webtransport-h3"), new(":scheme", "https"), new(":authority", "example.com:4433"), new(":path", "/chat?room=1"), new("user-agent", "curl/8.24.0") },
             fields);
     }
 
@@ -359,6 +359,20 @@ public sealed class WebTransportProtocolHandlerTests
 
     [TestMethod]
     [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ExecuteAsync_CloseReasonWithControlCharacters_EscapesThem()
+    {
+        ScriptedHttp3Connection connection = new()
+        {
+            ConnectAnswer = [.. ScriptedHttp3Connection.Headers("200"), .. new Http3DataFrame(new WebTransportCloseSession(7, "go\u001b\naway").ToCapsuleBytes()).ToBytes()],
+        };
+
+        (TransferResult result, _) = await RunAsync(connection, "webtransport://example.com/", "hi");
+
+        Assert.AreEqual("The server closed the WebTransport session: code 7, go\\x1B\\x0Aaway", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task ExecuteAsync_Section6_ServerClose_EndsTheTransferWithExit56AndTheClientSendsOnlyFin()
     {
         byte[] otherCapsule = CapsuleCodec.Encode(new Capsule(0x99, new byte[] { 1 }));
@@ -491,6 +505,33 @@ public sealed class WebTransportProtocolHandlerTests
         byte[] written = stream.Written.ToArray();
         stream.Receive(written[3..]);
         stream.EndReceiving();
+    }
+
+    [TestMethod]
+    [DataRow("0-9", null, DisplayName = "-r")]
+    [DataRow(null, 5L, DisplayName = "-C")]
+    public async Task ExecuteAsync_RangeOrResume_IsExit4BeforeDialling(string? range, long? resumeFrom)
+    {
+        TransferContext context = new() { Url = CurlUrl.Parse("webtransport://example.com/echo"), Output = new MemoryStream(), RangeText = range, ResumeFrom = resumeFrom };
+
+        TransferResult result = await new WebTransportProtocolHandler((_, _) => throw new AssertFailedException("The server was dialled.")).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.StartsWith(result.ErrorMessage, "webtransport:// does not support -");
+    }
+
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ExecuteAsync_AnAnswerPastMaxFileSize_IsExit63AndIsNotWritten()
+    {
+        ScriptedHttp3Connection connection = new() { AnswerStream = Echo };
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("webtransport://example.com/echo"), Output = output, PostData = "hello"u8.ToArray(), MaxFileSize = 3 };
+
+        TransferResult result = await new WebTransportProtocolHandler((_, _) => ValueTask.FromResult<IMultiplexedConnection>(connection)).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
     }
 
     private static async Task<(TransferResult Result, string Output)> RunAsync(IMultiplexedConnection connection, string url, string? data)

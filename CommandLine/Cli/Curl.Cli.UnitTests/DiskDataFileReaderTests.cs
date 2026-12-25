@@ -104,6 +104,23 @@ public sealed class DiskDataFileReaderTests
     }
 
     [TestMethod]
+    public void ReadStandardInputUpTo_Limit_ReadsOnlyThatManyBytesAndLeavesTheRestForTheNextRead()
+    {
+        MemoryStream standardInput = new([0x61, 0x62, 0x63, 0x64, 0x65]);
+        DiskDataFileReader reader = new(_ => [], () => standardInput, NoModificationTime, true);
+
+        byte[] first = reader.ReadStandardInputUpTo(2);
+        byte[] second = reader.ReadStandardInputUpTo(10);
+        byte[] third = reader.ReadStandardInputUpTo(0);
+        Diagnostics.Bytes("first", first);
+        Diagnostics.Bytes("second", second);
+
+        CollectionAssert.AreEqual(new byte[] { 0x61, 0x62 }, first);
+        CollectionAssert.AreEqual(new byte[] { 0x63, 0x64, 0x65 }, second);
+        Assert.IsEmpty(third);
+    }
+
+    [TestMethod]
     public void TryReadModificationTime_Readable_ReturnsTheTimeToTheWholeSecond()
     {
         Diagnostics.Arrange("injected last write time", new DateTime(2026, 9, 26, 21, 5, 24, 602, DateTimeKind.Utc).ToString("o"));

@@ -105,7 +105,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="transfer">The transfer.</param>
     /// <returns><see langword="true" /> when a query, even an empty one, is to be appended to an IPFS URL.</returns>
     private static bool AppendsQueryToIpfsUrl(CommandLineOptions options, UrlTransfer transfer) =>
-        ((options.DataInQuery && options.PostData is not null) || options.UrlQuery is not null)
+        AsksForQuery(options)
         && CurlUrl.TryParse(transfer.Url, pathAsIs: false, out CurlUrl? parsed)
         && IpfsGatewayRewriter.IsIpfsUrl(parsed);
 
@@ -131,16 +131,21 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Rewrites <paramref name="url" /> to its IPFS gateway URL when it is an <c>ipfs://</c> or
-    /// <c>ipns://</c> URL, with <see cref="IpfsGatewayRewriter" />.
+    /// <c>ipns://</c> URL, with <see cref="IpfsGatewayRewriter" />. A <c>-T</c> file's name is appended to an IPFS
+    /// URL that names no file before the rewrite, as curl 8.24.0 does (<c>setup_transfer_upload</c> runs before
+    /// <c>ipfs_url_rewrite</c>): the rewrite drops a path of <c>/</c>, so afterwards the URL would look to name one
+    /// (BL-7019).
     /// </summary>
     /// <param name="options">The accepted command line, whose <c>--ipfs-gateway</c> comes first.</param>
     /// <param name="url">The URL as the glob expanded it.</param>
+    /// <param name="uploadFile">The transfer's <c>-T</c> file, or <see langword="null" />.</param>
     /// <param name="rewrittenUrl">The gateway URL, or <paramref name="url" /> when it is not an IPFS URL or cannot be rewritten.</param>
     /// <param name="failure">Why an IPFS URL could not be rewritten; <see langword="null" /> otherwise.</param>
     /// <returns><see langword="false" /> only for an IPFS URL that could not be rewritten.</returns>
     private bool TryRewriteIpfsUrl(
         CommandLineOptions options,
         string url,
+        string? uploadFile,
         out string rewrittenUrl,
         [NotNullWhen(false)] out IpfsGatewayFailure? failure)
     {
@@ -149,6 +154,11 @@ internal sealed partial class CurlCommandRunner
         if (!CurlUrl.TryParse(url, pathAsIs: false, out CurlUrl? parsed) || !IpfsGatewayRewriter.IsIpfsUrl(parsed))
         {
             return true;
+        }
+
+        if (uploadFile is not null)
+        {
+            parsed = CurlUrl.Parse(UploadUrl.AppendLocalFileNameWhenUrlNamesNoFile(url, uploadFile));
         }
 
         IpfsGatewayRewriter rewriter = new(EnvironmentVariables, ReadGatewayFileText);

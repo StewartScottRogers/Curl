@@ -46,12 +46,18 @@ public sealed class Lib568 : ILibTest
         {
             var requests = new LibTestRtspRequests(steps, easy, context.Url);
             steps.EasySetOptions(easy, [(CurlOption.Headerdata, context.StandardOutput), (CurlOption.Writedata, context.StandardOutput), (CurlOption.Url, context.Url)]);
-            _ = await requests.UploadAsync(context.Argument2, context.StandardError, RtspRequest.Announce, [(CurlOption.Verbose, 1L)], cancellationToken).ConfigureAwait(false)
+            _ = await requests.UploadAsync(context.Argument2, context.StandardError, RtspRequest.Announce, UploadOptions(context.Argument3), cancellationToken).ConfigureAwait(false)
                 && await requests.PerformNextAsync([(CurlOption.RtspRequest, (long)RtspRequest.Describe)], cancellationToken).ConfigureAwait(false)
                 && await AnnounceFieldsAsync(steps, easy, requests, cancellationToken).ConfigureAwait(false)
                 && await requests.PerformNextAsync([(CurlOption.RtspRequest, (long)RtspRequest.Options)], cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>The first <c>ANNOUNCE</c>'s options after the size: verbose, and <c>CURLOPT_CRLF</c> when the third argument is <c>crlf</c>.</summary>
+    /// <param name="argument3">The case's third argument, or <see langword="null"/>.</param>
+    /// <returns>The options.</returns>
+    public static (CurlOption Option, object? Value)[] UploadOptions(string? argument3) =>
+        argument3 == "crlf" ? [(CurlOption.Verbose, 1L), (CurlOption.Crlf, 1L)] : [(CurlOption.Verbose, 1L)];
 
     /// <summary>
     /// The second <c>ANNOUNCE</c>: the next stream URI, then <see cref="PostFields"/> posted with a custom content type,

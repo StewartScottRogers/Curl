@@ -21,6 +21,9 @@ internal static class Http2ResponseHead
     private static readonly FrozenSet<string> ConnectionSpecificNames =
         FrozenSet.Create(StringComparer.Ordinal, "connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade");
 
+    private static readonly SearchValues<char> ForbiddenValueCharacters =
+        SearchValues.Create("\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\n\u000B\u000C\r\u000E\u000F\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F\u007F");
+
     /// <summary>
     /// Finds the <c>:status</c> of a response header block: three digits from 100 to 999, or
     /// <see langword="null" /> when it has none or another value, which makes the response
@@ -35,6 +38,60 @@ internal static class Http2ResponseHead
             ? int.Parse(status, CultureInfo.InvariantCulture)
             : null;
     }
+
+    /// <summary>
+    /// Finds the first field curl's HTTP/2 and HTTP/3 libraries refuse in a header block: the one
+    /// <see cref="IndexOfInvalidField" /> finds, or a <c>content-length</c> that may not be there -
+    /// any in a 1xx head, other than <c>0</c> in a 204 head (BL-7014, BL-7111), or any in trailers
+    /// that may carry none (STD-569) - whichever comes first; -1 when there is none.
+    /// </summary>
+    /// <param name="fields">The decoded header block.</param>
+    /// <param name="isTrailer">Whether the block came after the final head.</param>
+    /// <param name="forbidsTrailerContentLength">Whether the trailers may carry no <c>content-length</c>: the head had one, or was a 204.</param>
+    /// <returns>The index of the first refused field, or -1.</returns>
+    internal static int IndexOfRejectedField(IReadOnlyList<HeaderField> fields, bool isTrailer, bool forbidsTrailerContentLength = false)
+    {
+        int invalidIndex = IndexOfInvalidField(fields, isTrailer);
+        int forbiddenIndex = IndexOfForbiddenContentLength(fields, isTrailer, forbidsTrailerContentLength);
+        return forbiddenIndex < 0 || (invalidIndex >= 0 && invalidIndex < forbiddenIndex) ? invalidIndex : forbiddenIndex;
+    }
+
+    /// <summary>
+    /// Gives the fields curl writes for a head: nghttp2 and nghttp3 take a 204's
+    /// <c>content-length: 0</c> out of the fields they hand to curl (BL-7014, BL-7111).
+    /// </summary>
+    /// <param name="statusCode">The head's status code.</param>
+    /// <param name="fields">The head's fields, or those before a refused one.</param>
+    /// <returns>The fields without <c>content-length</c> for a 204, else all of them.</returns>
+    internal static IReadOnlyList<HeaderField> FieldsWritten(int statusCode, IReadOnlyList<HeaderField> fields) =>
+        statusCode == 204 ? [.. fields.Where(field => field.Name != "content-length")] : fields;
+
+    private static int IndexOfForbiddenContentLength(IReadOnlyList<HeaderField> fields, bool isTrailer, bool forbidsTrailerContentLength)
+    {
+        int? statusCode = isTrailer ? null : StatusOf(fields);
+        bool forbidsAny = isTrailer ? forbidsTrailerContentLength : statusCode < 200;
+        return forbidsAny || statusCode == 204
+            ? fields.ToList().FindIndex(field => IsContentLength(field) && (forbidsAny || field.Value != "0"))
+            : -1;
+    }
+
+    private static bool IsContentLength(HeaderField field) => field.Name == "content-length" && !IsIgnored(field);
+
+    /// <summary>
+    /// Gives the fields of an HTTP/3 block that nghttp3 hands to curl: it drops one whose value starts
+    /// or ends with a space or a tab, and the <c>content-length</c> of a 1xx head or of trailers
+    /// (curl 8.24.0, STD-570). nghttp2 does neither.
+    /// </summary>
+    /// <param name="fields">The decoded header block.</param>
+    /// <param name="isTrailer">Whether the block came after the final head.</param>
+    /// <returns>The fields kept.</returns>
+    internal static IReadOnlyList<HeaderField> Http3FieldsKept(IReadOnlyList<HeaderField> fields, bool isTrailer)
+    {
+        bool dropsContentLength = isTrailer || StatusOf(fields) < 200;
+        return [.. fields.Where(field => field.Name.StartsWith(':') || !(HasOuterBlank(field.Value) || (dropsContentLength && field.Name == "content-length")))];
+    }
+
+    private static bool HasOuterBlank(string value) => value.AsSpan().Trim(" \t").Length != value.Length;
 
     /// <summary>
     /// Finds the first field of a response header block that nghttp2 1.68 rejects as an invalid
@@ -131,7 +188,7 @@ internal static class Http2ResponseHead
 
     /// <summary>
     /// Joins a line for each header that is not a pseudo-header, leaving out any field whose
-    /// value holds a CR, LF or NUL, or whose name is empty or holds a character that is not a
+    /// value holds a control character other than a tab, or whose name is empty or holds a character that is not a
     /// token character (a space or a colon, say): nghttp2 treats such a field as malformed (RFC
     /// 9113 section 8.2.1) and curl ignores it without a message, so a server cannot inject
     /// header lines (CGR-011, CGR-137).
@@ -140,11 +197,12 @@ internal static class Http2ResponseHead
         string.Concat(fields.Where(field => !field.Name.StartsWith(':') && !IsIgnored(field)).Select(field => $"{field.Name}: {field.Value}\r\n"));
 
     /// <summary>
-    /// Tells whether nghttp2 ignores a regular field without a message: its value holds a CR, LF
-    /// or NUL, or its name is not a token (<see cref="HeaderLines" />).
+    /// Tells whether nghttp2 and nghttp3 ignore a regular field without a message: its value holds a
+    /// control character other than a tab, DEL included, or its name is not a token
+    /// (<see cref="HeaderLines" />; STD-570).
     /// </summary>
     internal static bool IsIgnored(HeaderField field) =>
-        !IsTokenName(field.Name) || field.Value.AsSpan().ContainsAny("\r\n\0");
+        !IsTokenName(field.Name) || field.Value.AsSpan().ContainsAny(ForbiddenValueCharacters);
 
     /// <summary>
     /// Tells whether <paramref name="name" /> is a field name nghttp2 hands on: one or more

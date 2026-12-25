@@ -134,6 +134,16 @@ public sealed class RedisProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ServerErrorWithControlCharacters_EscapesThem()
+    {
+        ScriptedRedisConnection connection = ScriptedRedisConnection.Replaying("-ERR unknown command 'HELLO'\r\n", "-ERR bad\u001b[2J\r\n");
+
+        TransferResult result = await ExecuteAsync(connection, "redis://cache/PING", new MemoryStream(), new NetworkCredential("u", "p"));
+
+        Assert.AreEqual("Redis server answered AUTH with error: ERR bad\\x1B[2J", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Resp2AuthRefused_EndsWithLoginDenied()
     {
         ScriptedRedisConnection connection = ScriptedRedisConnection.Replaying("-ERR unknown command 'HELLO'\r\n", "-ERR invalid password\r\n");
@@ -265,5 +275,20 @@ public sealed class RedisProtocolHandlerTests
             PostData = postData is null ? (ReadOnlyMemory<byte>?)null : Encoding.UTF8.GetBytes(postData),
         };
         return await new RedisProtocolHandler(new ScriptedRedisConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+    }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        ScriptedRedisConnection connection = ScriptedRedisConnection.Replaying(HelloReply, "$10\r\n0123456789\r\n");
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("redis://cache/GET/k"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new RedisProtocolHandler(new ScriptedRedisConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
     }
 }

@@ -1,6 +1,7 @@
 # ADR-0944: A staple whose issuer the server did not send is `Error computing OCSP ID`
 
 - **Status:** Accepted
+- **Amended by:** ADR-1795 (curl 8.24.0 finds the issuer in the verified chain)
 - **Date:** 2026-10-28
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-3917.

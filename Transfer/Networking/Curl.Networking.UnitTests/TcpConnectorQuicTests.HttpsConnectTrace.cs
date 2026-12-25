@@ -130,12 +130,14 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhileTheQuicConnectForTheSameTargetIsStillConnecting_CallsItInconclusiveAndCountsBothSockets()
+    [DataRow(false, "[HTTPS-CONNECT] h3 inconclusive after 200, starting h2", DisplayName = "nothing known of the server")]
+    [DataRow(true, "[HTTPS-CONNECT] h3 has not seen any data after 100ms, starting h2", DisplayName = "the server is silent")]
+    public async Task ConnectAsync_WhileTheQuicConnectForTheSameTargetIsStillConnecting_SaysWhyTcpStartsAndCountsBothSockets(bool reportsProgress, string startingLine)
     {
-        // curl 8.22.0 --http3 against a silent QUIC peer (BL-1284 Notes).
+        // curl 8.24.0 --http3 against a peer whose answers cannot be read, and against a silent one (BL-7280 Notes).
         var events = new RecordingTransferEvents();
         var connector = TracingConnector(new QuicServerChannelOpener(), "h2");
-        var target = Target(events);
+        var target = Target(events) with { QuicConnectProgress = reportsProgress ? new QuicConnectProgress() : null };
         using var abandoned = new CancellationTokenSource();
         Diagnostics.Arrange("QUIC peer", "silent, abandoned after the TCP connect");
 
@@ -155,7 +157,7 @@ public sealed partial class TcpConnectorQuicTests
                 OneSocketPollset,
                 Connecting,
                 OneSocketPollset,
-                "[HTTPS-CONNECT] h3 inconclusive after 200, starting h2",
+                startingLine,
                 "[SETUP] happy eyeballing to origin quic.test:443",
                 "  Trying 127.0.0.1:443...",
                 Connecting,

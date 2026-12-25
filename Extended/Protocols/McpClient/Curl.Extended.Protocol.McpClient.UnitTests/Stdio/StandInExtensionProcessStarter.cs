@@ -15,10 +15,18 @@ internal sealed class StandInExtensionProcessStarter(IExtensionProcess? process,
 
     public IReadOnlyList<string> ReadVariables => readVariables;
 
+    public bool PipedStandardError { get; private set; }
+
     public string? ReadEnvironmentVariable(string name)
     {
         readVariables.Add(name);
         return environment?.GetValueOrDefault(name);
+    }
+
+    public IExtensionProcess StartWithStandardErrorPiped(string program, IReadOnlyList<string> arguments)
+    {
+        PipedStandardError = true;
+        return Start(program, arguments);
     }
 
     public IExtensionProcess Start(string program, IReadOnlyList<string> arguments)

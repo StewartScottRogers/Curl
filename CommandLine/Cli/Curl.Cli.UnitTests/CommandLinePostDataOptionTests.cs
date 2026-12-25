@@ -13,8 +13,8 @@ namespace Curl.Cli;
 /// <c>a+b%26c%3Dd</c>; <c>'n=a b&amp;c=d'</c> sends <c>n=a+b%26c%3Dd</c>; <c>@f.txt</c> sends
 /// <c>a+b%0D%0Ac%0A</c>; <c>n@f.txt</c> sends <c>n=a+b%0D%0Ac%0A</c>; <c>a=b@c</c> sends <c>a=b%40c</c>;
 /// <c>f.txt@f.txt=x</c> sends <c>f.txt@f.txt=x</c>; <c>n@-</c> with <c>q r</c> on standard input sends
-/// <c>n=q+r</c>; <c>n=</c> sends <c>n=</c>; <c>n@empty.txt</c> sends nothing, and between <c>x</c> and
-/// <c>y</c> sends <c>x&amp;&amp;y</c>; <c>'n=x+y' '~'</c> sends <c>n=x%2By&amp;~</c>.
+/// <c>n=q+r</c>; <c>n=</c> sends <c>n=</c>; <c>n@empty.txt</c> sends <c>n=</c> since curl 8.24.0 (it sent nothing before), and between <c>x</c> and
+/// <c>y</c> sends <c>x&amp;n=&amp;y</c>; <c>'n=x+y' '~'</c> sends <c>n=x%2By&amp;~</c>.
 /// <c>--data-binary @f.txt --data-binary x</c> sends the file unchanged then <c>&amp;x</c>;
 /// <c>--data-raw @f.txt --data-raw '' --data-raw y</c> sends <c>@f.txt&amp;&amp;y</c>;
 /// <c>--data-ascii @f.txt</c> sends <c>a bc</c>. <c>--json '{"a":1}' --json '{"b":2}'</c> sends
@@ -92,17 +92,38 @@ public sealed class CommandLinePostDataOptionTests
     }
 
     [TestMethod]
-    public void Parse_DataUrlencodeNameAtEmptyFile_AddsAnEmptyPieceWithoutTheName()
+    public void Parse_DataUrlencodeNameAtEmptyFile_KeepsTheNameAndItsEqualsSign()
     {
         RecordingDataFileReader reader = new() { Files = { ["empty.txt"] = [] } };
 
         CommandLineParseResult result = Parse(
             ["--data-urlencode", "x", "--data-urlencode", "n@empty.txt", "--data-urlencode", "y", Url], reader);
 
-        AssertBodyDiagnostic("x&&y", result);
-        Assert.AreEqual("x&&y", BodyText(result));
+        AssertBodyDiagnostic("x&n=&y", result);
+        Assert.AreEqual("x&n=&y", BodyText(result));
     }
 
+    [TestMethod]
+    public void Parse_DataUrlencodeNameAtDashWithEmptyStandardInput_KeepsTheNameAndItsEqualsSign()
+    {
+        RecordingDataFileReader reader = new() { StandardInput = [] };
+
+        CommandLineParseResult result = Parse(["--data-urlencode", "stdin@-", Url], reader);
+
+        AssertBodyDiagnostic("stdin=", result);
+        Assert.AreEqual("stdin=", BodyText(result));
+    }
+
+    [TestMethod]
+    public void Parse_UrlQueryNameAtEmptyFile_KeepsTheNameAndItsEqualsSign()
+    {
+        RecordingDataFileReader reader = new() { Files = { ["empty.txt"] = [] } };
+
+        CommandLineParseResult result = Parse(["--url-query", "file@empty.txt", "--url-query", "after=2", Url], reader);
+
+        Assert.IsTrue(result.IsAccepted);
+        Assert.AreEqual("file=&after=2", result.Options!.UrlQuery);
+    }
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public void Parse_DataUrlencodeNonAsciiTextOffWindows_EncodesItsUtf8Bytes()

@@ -7,9 +7,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// <c>PROT</c> and <c>PWD</c> - to <c>--connect-timeout</c>, counted from the start of the
 /// request, before its TCP connect, as libcurl 8.21.0 holds every state before <c>DO</c> to
 /// it. Once the limit has passed on the context's <see cref="TimeProvider" /> it cancels
-/// <see cref="Token" />, and the transfer ends with <see cref="Failure" />: curl's
-/// <c>Operation timed out</c> message, not its <c>Connection timed out</c>, because the TCP
-/// connect is over (measured 2026-09-28, BL-512 Notes).
+/// <see cref="Token" />, and the session ends the transfer with exit 28 (<c>FtpSession</c> chooses the text).
 /// </summary>
 /// <remarks>
 /// A timer that fires before the limit has passed on the clock is set again for the time left,
@@ -23,6 +21,13 @@ internal sealed class FtpConnectPhaseLimit : IDisposable
     /// given or is 0.
     /// </summary>
     internal static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(300);
+
+    // Keeps a timer callback that runs during or after Dispose from cancelling the disposed source, which would end the
+    // process (BL-7143). Held while cancelling: a continuation run inline may call Dispose on the same thread, which Lock
+    // allows, and Dispose holds it only to set the flag, so nothing waits on another thread while holding it.
+    private readonly Lock gate = new();
+
+    private bool disposed;
 
     private readonly TimeProvider timeProvider;
 
@@ -60,17 +65,20 @@ internal sealed class FtpConnectPhaseLimit : IDisposable
     private TimeSpan TimeLeft => limit > Elapsed ? limit - Elapsed : TimeSpan.Zero;
 
     /// <summary>
-    /// Gets the failure the transfer ends with once the limit has passed: exit 28 and
-    /// <c>Operation timed out after N milliseconds with 0 bytes received</c>, N counted from
-    /// the start of the request to now.
+    /// Gets curl 8.24.0's message for the limit passing in the control connection's TLS handshake, N counted from the
+    /// start of the request to now.
     /// </summary>
-    /// <returns>The failure.</returns>
-    internal TransferResult Failure() =>
-        TransferResult.Failure(CurlExitCode.OperationTimedOut, FtpTransferMessages.OperationTimedOut((long)Elapsed.TotalMilliseconds));
+    /// <returns>The message.</returns>
+    internal string HandshakeTimedOutMessage() => FtpTransferMessages.ConnectionTimedOut((long)Elapsed.TotalMilliseconds);
 
     /// <summary>Stops the timer and releases the token's source.</summary>
     public void Dispose()
     {
+        lock (gate)
+        {
+            disposed = true;
+        }
+
         timer.Dispose();
         source.Dispose();
     }
@@ -82,12 +90,20 @@ internal sealed class FtpConnectPhaseLimit : IDisposable
     /// </summary>
     private void CancelOncePassed()
     {
-        if (HasPassed)
+        lock (gate)
         {
-            source.Cancel();
-            return;
-        }
+            if (disposed)
+            {
+                return;
+            }
 
-        timer?.Change(TimeLeft, Timeout.InfiniteTimeSpan);
+            if (HasPassed)
+            {
+                source.Cancel();
+                return;
+            }
+
+            timer?.Change(TimeLeft, Timeout.InfiniteTimeSpan);
+        }
     }
 }

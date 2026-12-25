@@ -1,3 +1,5 @@
+using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.ObliviousHttp.Relay;
@@ -23,21 +25,32 @@ internal sealed record HookRequest(string Role, CurlUrl Url, string Method, byte
             ? url
             : throw ObliviousTransferException.Failing(CurlExitCode.UrlMalformat, $"--{optionName} is not a URL: {text}");
 
-    /// <summary>Sends <paramref name="request" /> through <paramref name="next" /> and gives the response body.</summary>
+    /// <summary>
+    /// Sends <paramref name="request" /> through <paramref name="next" />, over the proxy <paramref name="selectProxy" />
+    /// chooses for the request's own URL, and gives the response body.
+    /// </summary>
     /// <exception cref="ObliviousTransferException">
-    /// The transfer failed (its own result), the answer was not 200 (exit 22) or not of the accepted type (exit 8).
+    /// No proxy could be chosen (nothing is sent) or the transfer failed (its own result), the answer was not 200 (exit 22) or not of the accepted type (exit 8).
     /// </exception>
-    public static async Task<byte[]> SendAsync(HookRequest request, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+    public static async Task<byte[]> SendAsync(HookRequest request, ITransferContext context, EndpointProxySelector selectProxy, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
+        if (!selectProxy(EndpointOf(request.Url), out ProxyEndpoint? proxy, out TransferResult? unusableProxy))
+        {
+            throw new ObliviousTransferException(unusableProxy);
+        }
+
         using MemoryStream received = new();
         TransferResult result = await next(context
             .WithRequest(request.Url, request.Method, request.Body)
+            .RoutedThrough(proxy)
             .WithoutOwnHeaders()
             .WithRequestHeaders(request.Headers())
             .WithOutputs(received, null, null));
         request.ThrowIfNotAnswered(result);
         return received.ToArray();
     }
+
+    private static Uri EndpointOf(CurlUrl url) => new(url.Scheme + "://" + InnerRequest.AuthorityOf(url) + "/");
 
     private IEnumerable<string> Headers() =>
         ContentType is null ? ["Accept: " + AcceptedType] : ["Content-Type: " + ContentType, "Accept: " + AcceptedType];
@@ -58,7 +71,7 @@ internal sealed record HookRequest(string Role, CurlUrl Url, string Method, byte
         string? type = result.Report!.ContentType;
         if (!IsAccepted(type))
         {
-            throw ObliviousTransferException.Failing(CurlExitCode.WeirdServerReply, $"The Oblivious HTTP {Role} answered with Content-Type {type ?? "(none)"}, not {AcceptedType}");
+            throw ObliviousTransferException.Failing(CurlExitCode.WeirdServerReply, $"The Oblivious HTTP {Role} answered with Content-Type {ServerTextEscaping.EscapeControlCharacters(type ?? "(none)")}, not {AcceptedType}");
         }
     }
 

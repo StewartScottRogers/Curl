@@ -35,6 +35,9 @@ internal sealed partial class ConnectionEndPointRecorder
         /// limit or <c>-m</c> ended, which curl 8.22.0 counts in a failed transfer's <c>%{num_connects}</c> (STD-231).
         /// </summary>
         internal int FailedAfterOpening;
+
+        /// <summary>Whether any connect of the transfer was told to go through a proxy, the source of <c>%{proxy_used}</c>.</summary>
+        internal volatile bool UsedProxy;
     }
 
     /// <summary>The counts of the transfer running in this flow, one shared by the flows that never cleared the recorder.</summary>

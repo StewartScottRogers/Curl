@@ -54,32 +54,47 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
 
         var method = ExchangeKey.MethodOf(context);
         var url = Redacted(context.Url.OriginalString);
-        var key = ExchangeKey.For(method, url, context.PostData is { } data ? data.Span : default);
+        context = await ReadableAgainAsync(context);
+        var body = context.PostData ?? ReadOnlyMemory<byte>.Empty;
+        var key = await ExchangeKey.ForAsync(method, url, body, ExchangeKey.RangeOf(context), context.Upload, context.CancellationToken);
         if (replay is not null)
         {
             if (await replay.ReadAsync(key, context.CancellationToken) is { } exchange)
             {
-                return await ReplayAsync(exchange, context);
+                return await ReplayAsync(WithUnredactedUrl(exchange, url), context);
             }
 
             if (record is null)
             {
-                return TransferResult.Failure(CurlExitCode.CouldntConnect, $"No recorded exchange for {method} {url} in {replay.Path}");
+                return TransferResult.Failure(CurlExitCode.CouldntConnect, $"No recorded exchange for {method} {CredentialQueryRedactor.Redacted(url)} in {replay.Path}");
             }
         }
 
         return await RecordAsync(record!, new RecordedExchange(method, url, 0, [], []), key, context, next);
     }
 
+    // The file holds the URL with its credential values redacted; a replay reports the URL the transfer was given.
+    private static RecordedExchange WithUnredactedUrl(RecordedExchange exchange, string url) =>
+        exchange.Url == CredentialQueryRedactor.Redacted(url) ? exchange with { Url = url } : exchange;
+
     private static async Task<TransferResult> ReplayAsync(RecordedExchange exchange, ITransferContext context)
     {
         var failMode = exchange.StatusCode >= 400 ? context.Http!.Fail : HttpFailMode.None;
         var outcome = OutcomeOf(exchange, failMode);
+        var written = exchange.Body.Length;
         if (failMode != HttpFailMode.Fail)
         {
             // HeaderOutput already is the -D stream, or a tee of it and -i's: the head goes there once (ADR-1135).
             await WriteIfGivenAsync(context.HeaderOutput, exchange.Head, context.CancellationToken);
-            await context.Output.WriteAsync(exchange.Body, context.CancellationToken);
+            if (ExceedsMaxFileSize(exchange, context))
+            {
+                outcome = TransferResult.Failure(CurlExitCode.FilesizeExceeded, WholeResultTransfer.MaxFileSizeExceeded);
+                written = 0;
+            }
+            else
+            {
+                await context.Output.WriteAsync(exchange.Body, context.CancellationToken);
+            }
         }
         else
         {
@@ -94,7 +109,7 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
             {
                 ResponseCode = exchange.StatusCode,
                 ResponseHeaders = headers,
-                DownloadSize = exchange.Body.Length,
+                DownloadSize = written,
                 HeaderSize = exchange.Head.Length,
                 Method = exchange.Method,
                 EffectiveUrl = exchange.Url,
@@ -102,6 +117,23 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
                 RedirectUrl = RedirectTarget(exchange, headers),
             },
         };
+    }
+
+    private static bool ExceedsMaxFileSize(RecordedExchange exchange, ITransferContext context) =>
+        context.MaxFileSize is > 0 and long limit && exchange.Body.Length > limit;
+
+    // An upload that cannot seek, such as standard input, is read into memory so it can be keyed and still sent.
+    private static async Task<ITransferContext> ReadableAgainAsync(ITransferContext context)
+    {
+        if (context.Upload is not { CanSeek: false } upload)
+        {
+            return context;
+        }
+
+        MemoryStream content = new();
+        await upload.CopyToAsync(content, context.CancellationToken);
+        content.Position = 0;
+        return context.WithUpload(content);
     }
 
     /// <summary>The result <paramref name="failMode" /> makes of the recorded status: a failure for -f and --fail-with-body.</summary>
@@ -140,7 +172,7 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         await context.Output.WriteAsync(body.ToArray(), context.CancellationToken);
         if (result is { IsSuccess: true, Report: { } report })
         {
-            var failure = await TryRecordAsync(directory, key, request with { StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, context.CancellationToken);
+            var failure = await TryRecordAsync(directory, key, request with { Url = CredentialQueryRedactor.Redacted(request.Url), StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, context.CancellationToken);
             if (failure is not null)
             {
                 return failure;

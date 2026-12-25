@@ -252,7 +252,7 @@ public sealed partial class TcpConnectorTests
             new FakeTcpDialer { DialOutcome = _ => proxyConnection },
             tlsProvider ?? new FakeTlsProvider { HandshakeToReport = Handshake(verified: false) },
             new ManualTimeProvider(),
-            HttpProxyTunnelOptions.Default with { MatchesSchannelBuild = true })
+            HttpProxyTunnelOptions.Default)
         {
             TracesSetupFilter = true,
             TracesHttpsConnectFilter = true,

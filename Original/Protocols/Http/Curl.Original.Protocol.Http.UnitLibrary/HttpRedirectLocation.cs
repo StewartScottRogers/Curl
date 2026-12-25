@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -44,7 +45,7 @@ internal static class HttpRedirectLocation
     /// <param name="head">The final response's head.</param>
     /// <returns>
     /// The resolved target, or <see langword="null" /> when no <c>Location</c> header has a
-    /// value. Any status counts: curl 8.22.0 writes <c>%{redirect_url}</c> for a <c>Location</c>
+    /// value, or for a 101, after which curl 8.24.0 leaves <c>%{redirect_url}</c> empty (BL-7318). Any other status counts: curl 8.22.0 writes <c>%{redirect_url}</c> for a <c>Location</c>
     /// on a 200, 201 or 404 too, with or without <c>-L</c>, and follows only a 3xx (BL-2212).
     /// </returns>
     internal static string? Find(CurlUrl requestUrl, HttpResponseHead head) => Find(requestUrl, head, Encoding.Latin1);
@@ -59,29 +60,13 @@ internal static class HttpRedirectLocation
     /// <returns>The resolved target, or <see langword="null" /> when no <c>Location</c> header has a value.</returns>
     internal static string? Find(CurlUrl requestUrl, HttpResponseHead head, Encoding encoding)
     {
-        string? location = head.Headers.FirstOrDefault(IsNonEmptyLocation)?.Value ?? InterimLocation(head);
-        return location is null ? null : Resolve(requestUrl, location, encoding, OperatingSystem.IsWindows());
-    }
-
-    /// <summary>
-    /// Finds the last non-empty <c>Location</c> value among the heads read, which the final head
-    /// leaves in place when it has none: curl 8.22.0 reports a <c>Location</c> from a 1xx head in
-    /// <c>%{redirect_url}</c> (CGR-208).
-    /// </summary>
-    private static string? InterimLocation(HttpResponseHead head)
-    {
-        string? found = null;
-        foreach (string line in Encoding.Latin1.GetString(head.HeadBytes.Span).Split('\n'))
+        if (head.StatusLine.StatusCode == (int)HttpStatusCode.SwitchingProtocols)
         {
-            int colon = line.IndexOf(':', StringComparison.Ordinal);
-            if (colon > 0 && string.Equals(line[..colon], HeaderName, StringComparison.OrdinalIgnoreCase))
-            {
-                string value = line[(colon + 1)..].Trim(' ', '\t', '\r');
-                found = value.Length > 0 ? value : found;
-            }
+            return null;
         }
 
-        return found;
+        string? location = head.Headers.FirstOrDefault(IsNonEmptyLocation)?.Value;
+        return location is null ? null : Resolve(requestUrl, location, encoding, OperatingSystem.IsWindows());
     }
 
     /// <summary>
@@ -151,6 +136,13 @@ internal static class HttpRedirectLocation
             return HeaderByteText.Mark(NormalizeAbsolute(location, driveLetters));
         }
 
+        // curl 8.24.0 does not resolve a scheme-relative value whose authority holds a control byte or DEL: it
+        // reports it as sent, and refuses it for that authority when it follows (measured, BL-7318).
+        if (IsSchemeRelativeWithControlByteInAuthority(location))
+        {
+            return location;
+        }
+
         string reference = Encode(location);
         if (reference.StartsWith("//", StringComparison.Ordinal))
         {
@@ -159,6 +151,18 @@ internal static class HttpRedirectLocation
 
         (string path, string query, string fragment) = Split(reference);
         return HttpUrlText.Origin(requestUrl) + TargetPath(HttpUrlText.Path(requestUrl, encoding), path) + TargetQuery(HttpUrlText.Query(requestUrl), path, query) + fragment;
+    }
+
+    private static bool IsSchemeRelativeWithControlByteInAuthority(string location)
+    {
+        if (!location.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> rest = location.AsSpan(2);
+        ReadOnlySpan<char> authority = rest[..(rest.IndexOfAny(AuthorityEnds) is var end and >= 0 ? end : rest.Length)];
+        return authority.ContainsAnyInRange('\0', '\x1f') || authority.Contains('\x7f');
     }
 
     private static bool IsNonEmptyLocation(HttpResponseHeader header) =>
@@ -183,8 +187,7 @@ internal static class HttpRedirectLocation
     /// </summary>
     private static string NormalizeAbsolute(string url, bool driveLetters)
     {
-        // curl follows with CURLU_ALLOW_SPACE, so a space does not make the target invalid.
-        if (!CurlUrl.TryParse(url.Replace(" ", "%20", StringComparison.Ordinal), pathAsIs: false, out CurlUrl? parsed))
+        if (!TryParseWithoutSpaces(url, out CurlUrl? parsed))
         {
             return url;
         }
@@ -202,6 +205,16 @@ internal static class HttpRedirectLocation
         (string path, string query, string fragment) = Split(rest[pathStart..]);
         string normalizedPath = path.Length == 0 ? "/" : RemoveDotSegments(path);
         return scheme + ":" + (StartsWithDrive(scheme, normalizedPath, driveLetters) ? "//" + normalizedPath[1..] : WithCanonicalIPv4Host(rest[..pathStart], parsed.Host) + normalizedPath) + query + fragment;
+    }
+
+    /// <summary>
+    /// Parses an absolute value as curl 8.24.0 does to write <c>%{redirect_url}</c>: one with a space in it does not
+    /// parse, so it is reported as sent (scheme case, dot segments and all), though <c>-L</c> follows it (STD-490).
+    /// </summary>
+    private static bool TryParseWithoutSpaces(string url, [NotNullWhen(true)] out CurlUrl? parsed)
+    {
+        parsed = null;
+        return !url.Contains(' ', StringComparison.Ordinal) && CurlUrl.TryParse(url, pathAsIs: false, out parsed);
     }
 
     /// <summary>
@@ -326,12 +339,11 @@ internal static class HttpRedirectLocation
     private static string Encode(string reference)
     {
         StringBuilder encoded = new(reference.Length);
-        int hash = reference.IndexOf('#', StringComparison.Ordinal);
+        // Every space after the first ? is a +, the fragment's too: /p?a b#c d is /p?a+b#c+d (curl 8.24.0, STD-490).
         int question = reference.IndexOf('?', StringComparison.Ordinal);
-        int queryEnd = hash < 0 ? reference.Length : hash;
         for (int index = 0; index < reference.Length;)
         {
-            index += AppendEncoded(encoded, reference, index, question >= 0 && index > question && index < queryEnd);
+            index += AppendEncoded(encoded, reference, index, question >= 0 && index > question);
         }
 
         return encoded.ToString();

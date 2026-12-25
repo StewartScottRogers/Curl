@@ -38,6 +38,31 @@ public sealed class EasyInfoDispatchTests
         Assert.IsNull(value);
     }
 
+    private static readonly EasyInfoDispatch EffectiveUrlReader = new(new Dictionary<CurlInfo, EasyInfoReader>
+    {
+        [CurlInfo.EffectiveUrl] = (info, _) => info.EffectiveUrl,
+    });
+
+    [TestMethod]
+    public void GetInfo_AnEffectiveUrlThatDoesNotParse_IsUrlMalformatWithNoUrl()
+    {
+        var code = EffectiveUrlReader.GetInfo(CurlInfo.EffectiveUrl, new TransferInfo { EffectiveUrl = "http://user:secret@[invalid/" }, new EasyOptions(), out var value);
+
+        Assert.AreEqual(CurlCode.UrlMalformat, code);
+        Assert.IsNull(value);
+    }
+
+    [TestMethod]
+    [DataRow("http://example.com/a")]
+    [DataRow("")]
+    public void GetInfo_AnEffectiveUrlThatParsesOrIsEmpty_IsOk(string url)
+    {
+        var code = EffectiveUrlReader.GetInfo(CurlInfo.EffectiveUrl, new TransferInfo { EffectiveUrl = url }, new EasyOptions(), out var value);
+
+        Assert.AreEqual(CurlCode.Ok, code);
+        Assert.AreEqual(url, value);
+    }
+
     [TestMethod]
     public void GetInfo_AnInfoWithAReader_AnswersTheReadersValue()
     {

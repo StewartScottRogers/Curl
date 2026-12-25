@@ -227,6 +227,13 @@ internal sealed class HttpResponseHeadReader
     internal Func<HttpStatusLine, HttpResponseHeader, bool> DefersFrom { get; init; } = DefersNoHeader;
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="ReadAsync" /> holds the final head's whole headers for
+    /// <see cref="WriteHeadReportingEachHeaderFirstAsync" />, which writes the head while it reports them; a caller
+    /// with a header output sets it.
+    /// </summary>
+    internal bool LeavesFinalHeadHeld { get; init; }
+
+    /// <summary>
     /// Gets the refused header of the final head <see cref="ReadAsync" /> read, as
     /// <see cref="FindRefusal" /> found it, or <see langword="null" /> when none was refused.
     /// </summary>
@@ -353,10 +360,13 @@ internal sealed class HttpResponseHeadReader
         }
 
         ThrowDeferredCodeRefusal();
-        if (!IsInterim(statusLine))
+        bool endsCleanly = closed && IsCompleteWhenCut(statusLine);
+        if (endsCleanly || !IsInterim(statusLine))
         {
             EndedAtEmptyLine = !closed;
             HttpResponseHead head = builder.Build(statusLine, closed ? [] : lines.TakeRemaining());
+            head.EndsCleanlyAtClose = endsCleanly;
+            head.IsCutByClose = closed;
             Refusal = FindRefusalOrTooMany(HeadWholeAt(head, closed));
             ReleaseHeadBeforeRefusal();
             return head;
@@ -364,6 +374,16 @@ internal sealed class HttpResponseHeadReader
 
         return closed ? throw EmptyReply() : null;
     }
+
+    /// <summary>
+    /// Whether curl 8.24.0 takes a head the peer's close cut off as complete and succeeds with it (measured,
+    /// BL-7127): any head, except a <c>1xx</c> one, <c>101</c> included, that a lone carriage return ended, or that
+    /// holds a header and was closed between lines; that one is an empty reply. An HTTP/2 or HTTP/3 stream writes
+    /// its head whole, so only an HTTP/1.x head is ever cut.
+    /// </summary>
+    private bool IsCompleteWhenCut(HttpStatusLine statusLine) => !(statusLine.IsInformational && closeEmptiesInformationalHead);
+
+    private bool closeEmptiesInformationalHead;
 
     /// <summary>
     /// Gives the part of the final head <see cref="ReadAsync" /> read that curl 8.21.0 acts on -
@@ -533,10 +553,17 @@ internal sealed class HttpResponseHeadReader
     }
 
     /// <summary>
+    /// Gets the bytes of every head line read so far, 1xx heads included, a header still waiting for a line that may
+    /// fold into it included: what curl 8.24.0 has written to <c>-D</c> when <c>-m</c> ends the read (STD-540).
+    /// </summary>
+    internal byte[] HeadBytesReceived => builder.HeadBytesWithPendingHeader();
+
+    /// <summary>
     /// Reads a status line; after a 1xx head, bytes that cannot begin one are a weird server
     /// reply (exit 8, <c>Invalid status line</c>) rather than an HTTP/0.9 response (exit 1), as
     /// curl 8.21.0 fails them (upstream test1480, BL-1805), carrying the 1xx heads read before,
-    /// which curl 8.22.0 has already written to <c>-i</c>'s output (measured, BL-3280 Notes).
+    /// which curl 8.22.0 has already written to <c>-i</c>'s output (measured, BL-3280 Notes). Every other failure of
+    /// the status line after a 1xx head carries them too (curl 8.24.0, STD-540).
     /// </summary>
     /// <param name="afterInterimHead">Whether a 1xx head came before.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -555,7 +582,7 @@ internal sealed class HttpResponseHeadReader
                 ContentTypeBeforeFailure = builder.ContentType,
             };
         }
-        catch (HttpTransferException failure) when (afterInterimHead && failure.ExitCode == CurlExitCode.Http2Stream && failure.StatusLineBeforeFailure is null)
+        catch (HttpTransferException failure) when (afterInterimHead && failure.StatusLineBeforeFailure is null)
         {
             failure.HeadBytesBeforeFailure = builder.HeadBytesSoFar();
             failure.StatusLineBeforeFailure = headStatusLine;
@@ -718,7 +745,7 @@ internal sealed class HttpResponseHeadReader
     {
         try
         {
-            builder.StartHead(line);
+            builder.StartHead(line, statusLine.StatusCode);
         }
         catch (HttpTransferException refusal)
         {
@@ -766,7 +793,7 @@ internal sealed class HttpResponseHeadReader
         headStatusLine = statusLine;
         while (await lines.ReadLineAsync(false, cancellationToken).ConfigureAwait(false) is { } bytes)
         {
-            HttpLine line = HttpLine.Split(bytes);
+            HttpLine line = HttpLine.SplitHeaderLine(bytes);
             if (line.IsEmpty)
             {
                 builder.EndHead(line);
@@ -828,8 +855,41 @@ internal sealed class HttpResponseHeadReader
     {
         byte[] unfinishedLine = lines.TakeRemaining();
         lastHeaderShownWhole = ShowsPendingHeaderWhole(unfinishedLine);
+        DropHeaderTheCloseLeftFolding(unfinishedLine);
+        closeEmptiesInformationalHead = EmptiesInformationalHead(unfinishedLine);
         builder.EndHeadAtClose(unfinishedLine);
         ReleaseHeldHeader();
+    }
+
+    /// <summary>
+    /// Whether a close after <paramref name="unfinishedLine" /> makes a <c>1xx</c> head an empty reply: the line is a
+    /// lone carriage return, or there is none and the head holds a header.
+    /// </summary>
+    private bool EmptiesInformationalHead(byte[] unfinishedLine) =>
+        unfinishedLine is [(byte)'\r'] || (unfinishedLine.Length == 0 && builder.HeaderCountWithPending > 0);
+
+    /// <summary>
+    /// When <paramref name="unfinishedLine" /> starts with a blank, drops the header it would have folded into, which curl 8.24.0 never takes:
+    /// it is in neither <c>-D</c> nor <c>%{num_headers}</c>, and <c>-v</c> shows it with no line ending (measured,
+    /// BL-7127). The header before it, shown whole by the dropped one, is still acted on.
+    /// </summary>
+    private void DropHeaderTheCloseLeftFolding(byte[] unfinishedLine)
+    {
+        if (unfinishedLine.Length == 0 || !HttpLine.IsBlank((char)unfinishedLine[0]))
+        {
+            return;
+        }
+
+        for (int index = 0; index < heldHeaderLines.Count; index++)
+        {
+            byte[] line = heldHeaderLines[index];
+            Events.ReportResponseHeader(index == heldHeaderLines.Count - 1 ? line.AsSpan().TrimEnd("\r\n"u8) : line);
+        }
+
+        heldHeaderLines.Clear();
+        heldHeaderInfoLine = null;
+        lastHeaderShownWhole = true;
+        builder.DropPendingHeader();
     }
 
     /// <summary>
@@ -935,16 +995,85 @@ internal sealed class HttpResponseHeadReader
             heldHeaders.RemoveRange(refusal.HeaderIndex, heldHeaders.Count - refusal.HeaderIndex);
             heldEmptyLine = null;
         }
-        else if (!EndedAtEmptyLine && !lastHeaderShownWhole && heldHeaders.Count > 0)
+        else
         {
-            HeldHeader last = heldHeaders[^1] with { IsActedOn = false };
-            heldHeaders.RemoveAt(heldHeaders.Count - 1);
-            ReleaseHeldHeaders();
-            heldHeaders.Add(last);
-            return;
+            LeaveLastHeaderCutByCloseUnacted();
         }
 
-        ReleaseHeldHeaders();
+        if (!LeavesFinalHeadHeld)
+        {
+            ReleaseActedOnHeaders();
+        }
+    }
+
+    /// <summary>Marks the last header of a head the peer closed among its headers as one curl never acts on.</summary>
+    private void LeaveLastHeaderCutByCloseUnacted()
+    {
+        if (!EndedAtEmptyLine && !lastHeaderShownWhole && heldHeaders.Count > 0)
+        {
+            heldHeaders[^1] = heldHeaders[^1] with { IsActedOn = false };
+        }
+    }
+
+    /// <summary>
+    /// Releases the held whole headers curl acts on, in the order they arrived, and keeps holding the one it does not,
+    /// which is always the last.
+    /// </summary>
+    private void ReleaseActedOnHeaders()
+    {
+        while (heldHeaders is [{ IsActedOn: true } held, ..])
+        {
+            heldHeaders.RemoveAt(0);
+            ReleaseOrDefer(held);
+        }
+    }
+
+    /// <summary>
+    /// Writes the final head to the header output as curl does, each header reported to <see cref="Events" /> just
+    /// before its lines are written: the bytes before a header go out, then that header is released. A write that
+    /// fails therefore leaves the headers after the failed line unreported and untold to <see cref="HeaderReceived" />,
+    /// and the empty line unreported unless it is the line that failed (curl 8.24.0, measured 2026-12-23, BL-7229).
+    /// Headers <see cref="ReadAsync" /> did not hold (<see cref="LeavesFinalHeadHeld" />) are already reported.
+    /// </summary>
+    /// <param name="headBytes">The head's bytes, its interim heads first.</param>
+    /// <param name="write">Writes the next of those bytes to the header output.</param>
+    /// <returns>A task that completes when the head is written.</returns>
+    /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
+    internal async ValueTask WriteHeadReportingEachHeaderFirstAsync(ReadOnlyMemory<byte> headBytes, Func<ReadOnlyMemory<byte>, ValueTask> write)
+    {
+        int written = 0;
+        try
+        {
+            while (heldHeaders is [{ IsActedOn: true } held, ..])
+            {
+                await write(headBytes[written..held.Header.LineStart]).ConfigureAwait(false);
+                written = held.Header.LineStart;
+                heldHeaders.RemoveAt(0);
+                ReleaseOrDefer(held);
+            }
+
+            int emptyLineStart = headBytes.Length - (heldEmptyLine?.Length ?? 0);
+            await write(headBytes[written..emptyLineStart]).ConfigureAwait(false);
+            written = emptyLineStart;
+        }
+        catch (HttpTransferException)
+        {
+            DropHeldLines();
+            throw;
+        }
+
+        // A failure here is the empty line's own, which is still held and so reported before the failure.
+        await write(headBytes[written..]).ConfigureAwait(false);
+    }
+
+    /// <summary>Drops every held line, so none is reported.</summary>
+    private void DropHeldLines()
+    {
+        heldHeaders.Clear();
+        deferredHeaders.Clear();
+        heldHeaderLines.Clear();
+        heldHeaderInfoLine = null;
+        heldEmptyLine = null;
     }
 
     /// <summary>
@@ -955,17 +1084,25 @@ internal sealed class HttpResponseHeadReader
     {
         foreach (HeldHeader held in heldHeaders)
         {
-            if (deferredHeaders.Count > 0 || (held.IsActedOn && DefersFrom(headStatusLine!, held.Header)))
-            {
-                deferredHeaders.Add(held);
-            }
-            else
-            {
-                ReleaseHeader(held);
-            }
+            ReleaseOrDefer(held);
         }
 
         heldHeaders.Clear();
+    }
+
+    /// <summary>
+    /// Releases a whole header, or defers it when <see cref="DefersFrom" /> says so or one before it is deferred.
+    /// </summary>
+    private void ReleaseOrDefer(HeldHeader held)
+    {
+        if (deferredHeaders.Count > 0 || (held.IsActedOn && DefersFrom(headStatusLine!, held.Header)))
+        {
+            deferredHeaders.Add(held);
+        }
+        else
+        {
+            ReleaseHeader(held);
+        }
     }
 
     /// <summary>

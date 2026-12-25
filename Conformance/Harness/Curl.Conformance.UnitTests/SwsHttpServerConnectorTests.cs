@@ -721,6 +721,26 @@ public sealed partial class SwsHttpServerConnectorTests
     }
 
     [TestMethod]
+    public async Task HasInputPending_WhileAReplyWriteHasBeenSentAndNotRead_IsTrueUntilTheClientReadsIt()
+    {
+        Diagnostics.Arrange("reply", FortyFiveBytes);
+        ManualTimeProvider clock = new();
+        SwsHttpServerConnection connection = (SwsHttpServerConnection)await ConnectAsync(new SwsHttpServerConnector(Case(Reply("data", FortyFiveBytes), Reply("servercmd", "writedelay: 100\n")), clock));
+        bool beforeTheRequest = connection.HasInputPending;
+        await WriteAsync(connection, Get);
+        bool firstWriteSent = connection.HasInputPending;
+        _ = await ReadOnceAsync(connection);
+        bool secondWriteNotYetSent = connection.HasInputPending;
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        bool secondWriteSent = connection.HasInputPending;
+
+        Assert.IsFalse(ObserveValue("before the request", false, beforeTheRequest));
+        Assert.IsTrue(ObserveValue("first write sent", true, firstWriteSent));
+        Assert.IsFalse(ObserveValue("second write not yet sent", false, secondWriteNotYetSent));
+        Assert.IsTrue(ObserveValue("second write sent", true, secondWriteSent));
+    }
+
+    [TestMethod]
     public async Task WriteDelay_WhenTheTimerFiresEarly_WaitsForTheWriteInsteadOfReadingNothing()
     {
         Diagnostics.Arrange("timers fire early by", "1 ms");
@@ -943,19 +963,38 @@ public sealed partial class SwsHttpServerConnectorTests
     }
 
     [TestMethod]
-    public async Task Stream_SendsTheStreamedTextWithoutEndAndReadsNoMore()
+    public async Task Stream_SendsTheReplyThenTheStreamedTextWithoutEndAndReadsNoMore()
     {
         Diagnostics.Arrange("servercmd", "idle, stream");
         SwsHttpServerConnector server = new(Case(Reply("data", "first\n"), Reply("servercmd", "idle\nstream\n")));
         IConnection connection = await ConnectAsync(server);
         await WriteAsync(connection, Get);
 
-        string streamed = await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20);
+        string streamed = await ReadOnceAsync(connection, 6) + await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20);
         await WriteAsync(connection, Get);
 
-        string expectedStream = string.Concat(Enumerable.Repeat("a string to stream 01234567890\n", 2))[..60];
+        string expectedStream = "first\n" + string.Concat(Enumerable.Repeat("a string to stream 01234567890\n", 2))[..60];
         Assert.AreEqual(expectedStream, Observe("streamed", expectedStream, streamed));
         Assert.AreEqual(Get, Observe("recorded", Get, Text(server.ReceivedBytes)), "sws reads nothing more while it streams");
+    }
+
+    [TestMethod]
+    public async Task Stream_EachStreamedWriteTakesTimeAndCarriesOneStringHoweverLargeTheRead()
+    {
+        // sws sends each string with a socket write, so a client gets one string at a time and not at
+        // memory speed: upstream test5032's 1,000,000,000-byte body must outlast its --max-time 2.
+        Diagnostics.Arrange("servercmd", "stream");
+        ManualTimeProvider clock = new();
+        IConnection connection = await ConnectAsync(new SwsHttpServerConnector(Case(Reply("data", "first\n"), Reply("servercmd", "stream\n")), clock));
+        await WriteAsync(connection, Get);
+        Assert.AreEqual("first\n", Observe("reply", "first\n", await ReadOnceAsync(connection)));
+
+        Task<string> streamed = ReadOnceAsync(connection, 4096);
+        Assert.IsFalse(ObserveValue("streamed text read with no time passed", false, streamed.IsCompleted), "a streamed write takes time");
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        const string OneString = "a string to stream 01234567890\n";
+        Assert.AreEqual(OneString, Observe("streamed", OneString, await streamed));
     }
 
     [TestMethod]
@@ -1128,7 +1167,7 @@ public sealed partial class SwsHttpServerConnectorTests
         IConnection connection = await ConnectAsync(server);
         await WriteAsync(connection, UpgradeRequest);
 
-        Assert.AreEqual("a string", Observe("streamed", "a string", await ReadOnceAsync(connection, 8)));
+        Assert.AreEqual("switched\na string", Observe("streamed", "switched\na string", await ReadOnceAsync(connection, 9) + await ReadOnceAsync(connection, 8)));
         await WriteAsync(connection, "traffic");
         Assert.AreEqual(UpgradeRequest, Observe("recorded", UpgradeRequest, Text(server.ReceivedBytes)));
     }

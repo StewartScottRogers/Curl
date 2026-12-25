@@ -20,6 +20,8 @@ public sealed class NoProxyListTests
     [DataRow("::1", "[::1]")]
     [DataRow("2001:db8::/32", "2001:db8::5")]
     [DataRow("10.0.0.0/0", "10.0.0.0")]
+    [DataRow("10.0.0.5/32", "10.0.0.5")]
+    [DataRow("2001:db8::1/128", "2001:db8::1")]
     public void Exempts_HostTheListExempts_IsTrue(string noProxy, string host) =>
         Assert.IsTrue(NoProxyList.Exempts(host, noProxy));
 

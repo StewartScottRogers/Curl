@@ -24,7 +24,7 @@ public sealed class CurlCompositionAwsSigV4Tests
 
     private const string EmptyPayloadHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
-    private const string Tail = "User-Agent: curl/8.23.0\r\nAccept: */*\r\n";
+    private const string Tail = "User-Agent: curl/8.24.0\r\nAccept: */*\r\n";
 
     private static readonly DateTimeOffset MeasuredForBl628 = new(2026, 9, 29, 6, 1, 11, TimeSpan.Zero);
 
@@ -147,7 +147,7 @@ public sealed class CurlCompositionAwsSigV4Tests
 
     /// <summary>
     /// Measured: <c>-sv</c> prints the string to sign, the signature and the scheme after
-    /// <c>using HTTP/1.x</c>, just before the request.
+    /// the connect lines, just before the request.
     /// </summary>
     [TestMethod]
     public async Task RunAsync_AwsSigV4Verbose_PrintsTheSigningLinesJustBeforeTheRequest()
@@ -160,8 +160,7 @@ public sealed class CurlCompositionAwsSigV4Tests
         Assert.AreEqual(0, exitCode, standardError);
         StringAssert.Contains(
             standardError.Replace("\r\n", "\n", StringComparison.Ordinal),
-            "* using HTTP/1.x\n"
-            + "* aws_sigv4: String to sign (enclosed in []) - [AWS4-HMAC-SHA256\n20260929T204200Z\n20260929/us-east-1/s3/aws4_request\ne8d1e6c370aff2389eacec848783f05e19624004eee6d4357afa7d27b3ce09d9]\n"
+            "* aws_sigv4: String to sign (enclosed in []) - [AWS4-HMAC-SHA256\n20260929T204200Z\n20260929/us-east-1/s3/aws4_request\ne8d1e6c370aff2389eacec848783f05e19624004eee6d4357afa7d27b3ce09d9]\n"
             + "* aws_sigv4: Signature - 65b76dcb57fed633eed53e8515f9b2e6a53bbe4d8d5c792def45eebd25da8846\n"
             + "* Server auth using AWS_SIGV4 with user 'AKID'\n"
             + "> GET /x HTTP/1.1",
@@ -171,7 +170,7 @@ public sealed class CurlCompositionAwsSigV4Tests
     /// <summary>
     /// Measured 2026-10-02 (BL-1244): <c>-v --aws-sigv4 aws:amz</c> against
     /// <c>s3.eu-west-1.localhost</c> prints the service and region it picked from the host
-    /// after <c>using HTTP/1.x</c> and before the string to sign.
+    /// after the connect lines and before the string to sign.
     /// </summary>
     [TestMethod]
     public async Task RunAsync_AwsSigV4VerboseRegionAndServiceFromHost_PrintsThePickedLinesBeforeTheStringToSign()
@@ -184,8 +183,7 @@ public sealed class CurlCompositionAwsSigV4Tests
         Assert.AreEqual(0, exitCode, standardError);
         StringAssert.Contains(
             standardError.Replace("\r\n", "\n", StringComparison.Ordinal),
-            "* using HTTP/1.x\n"
-            + "* aws_sigv4: picked service s3 from host\n"
+            "* aws_sigv4: picked service s3 from host\n"
             + "* aws_sigv4: picked region eu-west-1 from host\n"
             + "* aws_sigv4: String to sign (enclosed in []) - [AWS4-HMAC-SHA256\n",
             StringComparison.Ordinal);

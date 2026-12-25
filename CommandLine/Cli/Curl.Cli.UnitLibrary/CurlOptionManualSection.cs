@@ -2,7 +2,7 @@ namespace Curl.Cli;
 
 /// <summary>
 /// The lines <c>--help &lt;option&gt;</c> prints on standard output (<c>--help -v</c>, <c>--help --verbose</c>,
-/// <c>--help --no-verbose</c>): that option's section of <see cref="CurlManual"/>, ported from curl ..22.0's
+/// <c>--help --no-verbose</c>): that option's section of <see cref="CurlManual"/>, ported from curl 8.24.0's
 /// <c>tool_help</c> and <c>helpscan</c>. The subject is looked up in <see cref="CurlOptionAliasTable"/> by exact
 /// name (after dropping a <c>--no-</c> prefix, which only a boolean may carry) or by its single letter; the
 /// manual after <c>ALL OPTIONS</c> is searched for the option's heading and printed up to the next heading,
@@ -44,7 +44,7 @@ public static class CurlOptionManualSection
         }
 
         CurlOptionAlias? alias = FindAlias(subject);
-        lines = alias is null ? [] : SectionLines(Heading(alias, subject), alias.Name == LastOptionName ? FilesHeading : NextOptionHeading);
+        lines = alias is null ? [] : SectionLines(Heading(alias), alias.Name == LastOptionName ? FilesHeading : NextOptionHeading);
         return alias is not null;
     }
 
@@ -70,15 +70,23 @@ public static class CurlOptionManualSection
     private static CurlOptionAlias? FindLetterAlias(char letter) =>
         letter == CurlOptionAliasTable.NoLetter ? null : CurlOptionAliasTable.Aliases.FirstOrDefault(candidate => candidate.Letter == letter);
 
-    /// <summary>The heading curl searches for: by letter, by its <c>--no-</c> name, or the subject as given.</summary>
-    private static string Heading(CurlOptionAlias alias, string subject)
+    /// <summary>
+    /// The heading curl 8.24.0 searches for: by letter; a boolean as <c>--name</c> or <c>--no-name</c> as the manual
+    /// documents it, with a line end so a longer name does not match; any other option as <c>--name</c>.
+    /// </summary>
+    private static string Heading(CurlOptionAlias alias)
     {
         if (alias.Letter != CurlOptionAliasTable.NoLetter)
         {
             return $"\n    -{alias.Letter}, --";
         }
 
-        return alias.NoPrefix == CurlOptionNoPrefix.Documented ? $"\n    --no-{alias.Name}" : $"\n    {subject}";
+        return alias.NoPrefix switch
+        {
+            CurlOptionNoPrefix.NotAccepted => $"\n    --{alias.Name}",
+            CurlOptionNoPrefix.Documented => $"\n    --no-{alias.Name}\n",
+            _ => $"\n    --{alias.Name}\n",
+        };
     }
 
     /// <summary>

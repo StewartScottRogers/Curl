@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Imap;
@@ -122,7 +122,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
         long started = context.TimeProvider.GetTimestamp();
         using var connectPhase = new ImapConnectPhaseLimit(context, started);
         ImapConnectOutcome outcome = HasControlByte(context.Credentials?.UserName) || HasControlByte(context.Credentials?.Password)
-            ? new ImapConnectOutcome(TransferResult.Failure(CurlExitCode.BadFunctionArgument, ImapSessionMessages.CredentialsHaveControlCode), null)
+            ? new ImapConnectOutcome(RefuseControlCodes(context), null)
             : await ConnectAndOpenAsync(context, connectPhase).ConfigureAwait(false);
         if (outcome.Connection is null)
         {
@@ -155,6 +155,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
         }
 
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         return await OpenOnlyAsync(context, connectPhase, connection, target, connected.ConnectionNumber, connectEvents.Opened).ConfigureAwait(false);
     }
 
@@ -193,6 +194,13 @@ public sealed class ImapProtocolHandler : IProtocolHandler
     /// </summary>
     private static bool HasControlByte(string? value) => value is not null && value.Any(character => character < ' ');
 
+    /// <summary>Refuses a user name or password holding a control character: exit 43, with its <c>-v</c> line (STD-589).</summary>
+    private static TransferResult RefuseControlCodes(ITransferContext context)
+    {
+        context.Events.ReportInfo(ImapSessionMessages.CredentialsHaveControlCode);
+        return TransferResult.Failure(CurlExitCode.BadFunctionArgument, ImapSessionMessages.CredentialsHaveControlCode);
+    }
+
     /// <summary>
     /// Connects, runs the session and writes the lines <c>-v</c> ends the transfer with.
     /// </summary>
@@ -201,7 +209,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
         if (HasControlByte(context.Credentials?.UserName) || HasControlByte(context.Credentials?.Password))
         {
             // curl 8.22.0 refuses such credentials before it connects, so no command is sent (BL-2177).
-            return TransferResult.Failure(CurlExitCode.BadFunctionArgument, ImapSessionMessages.CredentialsHaveControlCode);
+            return RefuseControlCodes(context);
         }
 
         return await ConnectAndTransferAsync(context, connectPhase).ConfigureAwait(false);
@@ -222,6 +230,8 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             Events = connectEvents,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = url.Scheme,
+            // The pool keys sessions by PoolScheme, so the one it asks about is this protocol's own.
+            AcceptsKeptSession = session => ((ImapKeptConnection)session).Serves(ImapKeptConnection.LoginKeyOf(context)),
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         string loginKey = ImapKeptConnection.LoginKeyOf(context);
@@ -234,6 +244,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
 
         long connectEnded = context.TimeProvider.GetTimestamp();
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         await using (connection.ConfigureAwait(false))
         {
             ImapKeptConnection? reused = connected.IsReused ? connection.Session as ImapKeptConnection : null;
@@ -248,7 +259,16 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             TransferResult result;
             await using (session.ConfigureAwait(false))
             {
-                result = await session.RunAsync().ConfigureAwait(false);
+                try
+                {
+                    result = await session.RunAsync().ConfigureAwait(false);
+                }
+                catch (OperationCanceledException cancelled)
+                {
+                    // -m or -Y ended the transfer: the engine writes this after its own line, as curl does (STD-578).
+                    cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"closing connection #{connected.ConnectionNumber}");
+                    throw;
+                }
             }
 
             ReportConnectionEnd(context.Events, result, session.Phase, target, connected.ConnectionNumber);
@@ -282,7 +302,12 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
         }
 
-        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
+        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage)
+        {
+            IsConnectionRefused = connected.IsConnectionRefused,
+            // A refused certificate's chain is still %{certs} (STD-529, ADR-1713).
+            Report = connected.PeerCertificates.Count > 0 ? new TransferReport { PeerCertificates = connected.PeerCertificates } : null,
+        };
     }
 
     /// <summary>
@@ -363,6 +388,6 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             timings = timings with { FirstByteReceived = timings.RequestReady };
         }
 
-        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.PeerCertificates } };
+        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.IsReused ? [] : connected.PeerCertificates } };
     }
 }

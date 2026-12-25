@@ -47,10 +47,7 @@ internal static partial class EasyInfoReaders
     // curl 8.23.0 hands out both URLs without a user name or password: lib/getinfo.c effective_url() (CURLINFO_EFFECTIVE_URL) and lib/http.c follow_fake()
     // (the CURLINFO_REDIRECT_URL value) clear them through the URL API, so the stripping lives in libcurl, not only in the tool (BL-6414).
     // A URL without credentials is handed out exactly as it was.
-    private static string? WithoutCredentials(string? url) =>
-        url is not null && CurlUrl.TryParse(url, pathAsIs: false, out CurlUrl? parsed) && (parsed.User is not null || parsed.Password is not null)
-            ? Curl.Engine.OriginUrlCredentials.Strip(url) ?? url
-            : url;
+    private static string? WithoutCredentials(string? url) => Curl.Engine.OriginUrlCredentials.WithoutCredentialsOf(url);
 
     private static object? ReadContentType(TransferInfo info, EasyOptions options) => info.ContentType;
 

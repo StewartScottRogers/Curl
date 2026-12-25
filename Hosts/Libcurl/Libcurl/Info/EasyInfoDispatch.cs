@@ -1,6 +1,7 @@
 using Curl.Api.Codes;
 using Curl.Api.Info;
 using Curl.Api.Options;
+using Curl.Protocol.Abstractions;
 
 namespace Libcurl.Info;
 
@@ -21,7 +22,8 @@ internal sealed class EasyInfoDispatch(IReadOnlyDictionary<CurlInfo, EasyInfoRea
     /// <param name="value">The value read, or <see langword="null"/> when the answer is not <see cref="CurlCode.Ok"/>.</param>
     /// <returns>
     /// <see cref="CurlCode.UnknownOption"/> for an info <c>curl.h</c> lacks, as <c>curl_easy_getinfo</c>
-    /// answers, <see cref="CurlCode.NotBuiltIn"/> for one no group reads yet, else <see cref="CurlCode.Ok"/>.
+    /// answers, <see cref="CurlCode.NotBuiltIn"/> for one no group reads yet, <see cref="CurlCode.UrlMalformat"/> for
+    /// an effective URL that does not parse, else <see cref="CurlCode.Ok"/>.
     /// </returns>
     internal CurlCode GetInfo(CurlInfo info, TransferInfo transferInfo, EasyOptions options, out object? value)
     {
@@ -36,7 +38,19 @@ internal sealed class EasyInfoDispatch(IReadOnlyDictionary<CurlInfo, EasyInfoRea
             return CurlCode.NotBuiltIn;
         }
 
+        if (EffectiveUrlIsRejected(info, transferInfo, options))
+        {
+            return CurlCode.UrlMalformat;
+        }
+
         value = reader(transferInfo, options);
         return CurlCode.Ok;
     }
+
+    // lib/getinfo.c effective_url() (curl 8.24.0) parses the URL to strip its credentials and answers the parser's
+    // error, with no URL, when it cannot: an invalid URL with credentials is never handed out.
+    private static bool EffectiveUrlIsRejected(CurlInfo info, TransferInfo transferInfo, EasyOptions options) =>
+        info == CurlInfo.EffectiveUrl
+        && transferInfo.EffectiveUrl is { Length: > 0 } url
+        && !CurlUrl.TryParse(url, options.Network.PathAsIs, out _);
 }

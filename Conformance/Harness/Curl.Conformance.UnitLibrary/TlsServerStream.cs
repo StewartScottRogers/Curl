@@ -137,7 +137,7 @@ public static class TlsServerStream
 
     private static SslServerAuthenticationOptions CreateAuthenticationOptions(TlsServerOptions options) => new()
     {
-        ServerCertificate = options.Certificate,
+        ServerCertificateContext = SslStreamCertificateContext.Create(options.Certificate, additionalCertificates: null, offline: true),
         ClientCertificateRequired = options.RequestClientCertificate,
         RemoteCertificateValidationCallback = options.ClientCertificateVerifier is { } verifier
             ? (_, certificate, _, _) => verifier.Verify(certificate)

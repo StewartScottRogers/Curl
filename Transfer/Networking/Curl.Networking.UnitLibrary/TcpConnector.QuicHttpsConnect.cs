@@ -74,7 +74,7 @@ public sealed partial class TcpConnector
 
     private FirstHttpsConnectAttempt KeepFirstHttpsConnectAttempt(ConnectTarget target, string version, string nextVersion)
     {
-        var attempt = new FirstHttpsConnectAttempt(version, nextVersion);
+        var attempt = new FirstHttpsConnectAttempt(version, nextVersion, target.QuicConnectProgress, target.TcpConnectProgress);
         _firstHttpsConnectAttempts.AddOrUpdate(target, attempt);
         return attempt;
     }
@@ -94,7 +94,7 @@ public sealed partial class TcpConnector
             : new HttpsConnectFilterTraceEvents(events, tcpFirstAttemptVersion, QuicAttemptVersion, firstAttemptIsPreferred: true);
         if (firstAttempt is not null)
         {
-            httpsConnect.ContinueAfterFirstAttempt(firstAttempt.Version, firstAttempt.NextVersion, firstAttempt.Failure, HappyEyeballsTimeout, tracesSetup);
+            httpsConnect.ContinueAfterFirstAttempt(firstAttempt.Version, firstAttempt.NextVersion, firstAttempt.Failure, HappyEyeballsTimeout, tracesSetup, firstAttempt.IsAwaitingFirstAnswer);
         }
 
         return httpsConnect;
@@ -119,7 +119,7 @@ public sealed partial class TcpConnector
 
     // What the second attempt of a race needs of the first: both versions, and the first's exit code
     // once it failed, written by the first connect and read by the second, which may run beside it.
-    private sealed class FirstHttpsConnectAttempt(string version, string nextVersion)
+    private sealed class FirstHttpsConnectAttempt(string version, string nextVersion, QuicConnectProgress? quicConnectProgress, TcpConnectProgress? tcpConnectProgress)
     {
         private readonly Lock _gate = new();
         private CurlExitCode? _failure;
@@ -127,6 +127,8 @@ public sealed partial class TcpConnector
         public string Version => version;
 
         public string NextVersion => nextVersion;
+
+        public bool IsAwaitingFirstAnswer => quicConnectProgress?.IsAwaitingFirstAnswer == true || tcpConnectProgress?.IsAwaitingFirstData == true;
 
         public CurlExitCode? Failure
         {

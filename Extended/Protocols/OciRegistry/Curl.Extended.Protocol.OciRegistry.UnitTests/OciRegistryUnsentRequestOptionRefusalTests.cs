@@ -47,6 +47,20 @@ public sealed class OciRegistryUnsentRequestOptionRefusalTests
         Assert.IsEmpty(connector.Targets);
     }
 
+    [TestMethod]
+    [DataRow("oci", "oci://registry.example/repo:tag")]
+    public async Task ExecuteAsync_AppendUpload_FailsWithExit4NamingAppendOptionBeforeConnecting(string scheme, string url)
+    {
+        SequenceConnector connector = new();
+        TransferContext context = new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Upload = new MemoryStream([1, 2, 3]), Append = true };
+
+        TransferResult result = await new OciRegistryProtocolHandler(connector).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, scheme + ":// does not support -a/--append;");
+        Assert.IsEmpty(connector.Targets);
+    }
+
     private static TransferContext Context(Curl.Protocol.Abstractions.HttpRequestOptions? http, TimeCondition? timeCondition = null) =>
         new() { Url = CurlUrl.Parse("oci://registry.example/repo:tag"), Output = new MemoryStream(), Http = http, TimeCondition = timeCondition };
 }

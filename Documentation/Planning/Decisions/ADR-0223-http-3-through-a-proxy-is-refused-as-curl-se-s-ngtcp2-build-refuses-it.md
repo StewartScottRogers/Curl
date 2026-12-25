@@ -1,6 +1,6 @@
 # ADR-0223 — HTTP/3 through a proxy is refused as curl.se's ngtcp2 build refuses it
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR-0250 and ADR-1720 (curl 8.24.0 prints no `closing connection #-1`, and a failed `--http3` keeps its own message)
 - **Date:** 2026-09-29
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-837.

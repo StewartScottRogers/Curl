@@ -3,8 +3,8 @@ id: AF-1008
 title: AuthorityHasPort for an empty host with a port is untested
 auditor: quality
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-19_0307.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.
 key: quality:Curl.Engine.UnitLibrary/UrlHandleParts.cs:AuthorityHasPort-gt:surviving-mutant
 reproduction: mutation Curl.Engine.UnitLibrary/UrlHandleParts.cs:154:>
 task: BL-6358
@@ -13,9 +13,9 @@ found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-19
+closed-how: mechanical
+closed-by: 2026-12-19_0307.md
 ---
 # AF-1008 - AuthorityHasPort for an empty host with a port is untested
 
@@ -42,6 +42,9 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Engin
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the -Site command (UrlHandleParts.cs:154:>, -Member AuthorityHasPort): the mutant at line 154 was killed. Runner's targeted mutation rerun on the clean audited commit: killed.
+
 ## Log
 
 - 2026-12-04: filed proposed.
+- 2026-12-19: accepted -> closed. Re-audit 2026-12-19_0307.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.

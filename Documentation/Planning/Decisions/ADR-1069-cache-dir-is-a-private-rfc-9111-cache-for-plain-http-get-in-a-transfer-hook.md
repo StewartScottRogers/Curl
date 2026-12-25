@@ -27,12 +27,12 @@ RFC 9111 core (storability, freshness, validation, the on-disk entry); BL-4204 g
   (`-d`, `-F`), upload (`-T`), `HEAD` (`-I`), range (`-r`), resume (`-C`) or curl's own time condition (`-z`). Every
   other transfer runs exactly as without the option. The cache key is `GET` and the target URI without user
   information or fragment (§2).
-- **Fresh** (§4.2): a stored response that is fresh, and a request without `Cache-Control: no-cache` (§5.2.1.4), is
+- **Fresh** (§4.2): a stored response that is fresh, and a request without `Cache-Control: no-cache` (§5.2.1.4) or a `max-age` the response is older than (§5.2.1.1, ADR-1683), is
   answered from the directory without contacting the origin; its status line and header fields go to `-i` and
   `-D`, its body to the output, and `-w` sees its status code, header fields and content type, and its `size_download` and `size_header` report the bytes written (the body and the stored head), as `--replay` does.
 - **Stale** (§4.3): the request is sent with `If-None-Match` and `If-Modified-Since` from the stored validators
   (§4.3.1). A 304 that selects the stored response (§4.3.3) updates its header fields (§4.3.4), is stored again, and
-  the stored response is written in the 304's place with its status code; a 304 that does not select it, and any
+  the stored response is written in the 304's place with its status code; a 304 with no validator selects it (ADR-1683); a 304 that does not select it, and any
   other response, is written as received.
 - **Storing** (§3): a successful response is stored when `ResponseStorability` allows it and it has no `Vary`.
 - **A cache that cannot be written** (an I/O error) leaves the transfer as it was: the response is still written.

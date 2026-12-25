@@ -37,7 +37,7 @@ public sealed class FtpFailedTransferTimingTests
 
     private const string UpToRetr = UpToType + "213 10\r\n150 Opening data connection\r\n";
 
-    private const string UpToEmptyRetr = UpToType + "213 0\r\n150 Opening data connection\r\n";
+    private const string UpToEmptyRetr = UpToType + "213 0\r\n150 Opening data connection (0 bytes)\r\n";
 
     [TestMethod]
     [DataRow("220 Ready\r\n331 Password required\r\n530 Login incorrect\r\n", CurlExitCode.LoginDenied)]
@@ -168,9 +168,9 @@ public sealed class FtpFailedTransferTimingTests
 
     [TestMethod]
     [DataRow("226 Transfer complete\r\n221 Bye\r\n", CurlExitCode.Ok, "")]
-    [DataRow("226 Transfer complete\r\n221 Bye\r\n", CurlExitCode.Ok, "hello")]
+    [DataRow("226 Transfer complete\r\n221 Bye\r\n", CurlExitCode.PartialFile, "hello")]
     [DataRow("426 Aborted\r\n221 Bye\r\n", CurlExitCode.PartialFile, "")]
-    public async Task ExecuteAsync_AnEmptyFile_TakesNoDataAndReportsStartTransferWhenTheDataAnswered(string lastReplies, CurlExitCode exitCode, string sent)
+    public async Task ExecuteAsync_AFileAnnouncedEmpty_WritesWhatArrivesAndReportsStartTransferWhenTheDataAnswered(string lastReplies, CurlExitCode exitCode, string sent)
     {
         var control = ScriptedConnection.FromReplies(UpToEmptyRetr + lastReplies);
         var data = new ScriptedConnection(Encoding.Latin1.GetBytes(sent));
@@ -180,7 +180,7 @@ public sealed class FtpFailedTransferTimingTests
         TransferResult result = await new FtpProtocolHandler(connector).ExecuteAsync(ContextWith(_ => { }, output));
 
         Assert.AreEqual(exitCode, result.ExitCode);
-        Assert.AreEqual(0, output.Length);
+        Assert.AreEqual(sent.Length, output.Length);
         TransferTimings timings = result.Report!.Timings!;
         Assert.IsTrue(timings.RequestReady < timings.FirstByteReceived, "starttransfer after pretransfer");
         Assert.IsTrue(timings.FirstByteReceived < timings.Completed, "the total after starttransfer");

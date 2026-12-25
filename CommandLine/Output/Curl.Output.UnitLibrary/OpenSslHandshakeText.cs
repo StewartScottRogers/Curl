@@ -72,11 +72,11 @@ internal static class OpenSslHandshakeText
     }
 
     /// <summary>
-    /// Returns the lines curl.se's LibreSSL build (curl 8.18.0, LibreSSL 4.2.1) prints for a
+    /// Returns the lines curl.se's LibreSSL build (curl 8.24.0) prints for a
     /// handshake, as it does for a QUIC connect on Windows: the OpenSSL lines, but with
-    /// <c>[blank] / UNDEF</c> for the group and signature, <c>Public key type ?</c> with no
-    /// type or group name, and no <c>OpenSSL verify result</c> line, since LibreSSL lacks the
-    /// OpenSSL 3 calls curl takes them from (measured, BL-1050).
+    /// <c>[blank] / UNDEF</c> for the group and signature and <c>Public key type ?</c> with no
+    /// type or group name, since LibreSSL lacks the OpenSSL 3 calls curl takes them from
+    /// (measured, BL-1050, ADR-1796).
     /// </summary>
     /// <param name="handshake">The facts the handshake negotiated.</param>
     /// <param name="alpnLines">The two ALPN lines, or none when nothing was offered.</param>
@@ -108,6 +108,11 @@ internal static class OpenSslHandshakeText
         lines.AddRange(handshake.EchRetryConfigLines);
 
         lines.AddRange(alpnLines.Skip(1));
+        if (handshake.OfferedSessionNotResumed)
+        {
+            lines.Add("SSL session not resumed by server, doing full checks");
+        }
+
         AddCertificateLines(handshake, isLibreSsl, lines);
         return lines;
     }
@@ -124,8 +129,8 @@ internal static class OpenSslHandshakeText
             if (HostNameMatches(handshake, certificate, lines))
             {
                 lines.AddRange(CertificateRefused(handshake)
-                    ? RefusedVerifyResult(handshake, isLibreSsl)
-                    : VerifyResult(handshake, isLibreSsl).Concat(TransferEventInfoText.PinnedPublicKeyHashLines(handshake)));
+                    ? [VerifyResultLine(handshake)]
+                    : VerifyResult(handshake).Concat(TransferEventInfoText.PinnedPublicKeyHashLines(handshake)));
             }
         }
     }
@@ -170,18 +175,12 @@ internal static class OpenSslHandshakeText
         return suite is { } negotiated ? CipherNames.GetValueOrDefault(negotiated, negotiated.ToString()) : "(NONE)";
     }
 
-    // The one line curl 8.23.0 prints for a refused certificate; LibreSSL prints none.
-    private static IEnumerable<string> RefusedVerifyResult(TlsHandshakeEvent handshake, bool isLibreSsl) =>
-        isLibreSsl ? [] : ["OpenSSL verify result: " + VerifyResultOf(handshake).ToString("x", CultureInfo.InvariantCulture)];
+    private static string VerifyResultLine(TlsHandshakeEvent handshake) =>
+        "OpenSSL verify result: " + VerifyResultOf(handshake).ToString("x", CultureInfo.InvariantCulture);
 
-    private static IEnumerable<string> VerifyResult(TlsHandshakeEvent handshake, bool isLibreSsl)
-    {
-        var result = VerifyResultOf(handshake);
-        if (!isLibreSsl)
-        {
-            yield return "OpenSSL verify result: " + result.ToString("x", CultureInfo.InvariantCulture);
-        }
-
-        yield return result == 0 ? "SSL certificate verified via OpenSSL." : " SSL certificate verification failed, continuing anyway!";
-    }
+    private static string[] VerifyResult(TlsHandshakeEvent handshake) =>
+    [
+        VerifyResultLine(handshake),
+        VerifyResultOf(handshake) == 0 ? "SSL certificate verified via OpenSSL." : " SSL certificate verification failed, continuing anyway!",
+    ];
 }

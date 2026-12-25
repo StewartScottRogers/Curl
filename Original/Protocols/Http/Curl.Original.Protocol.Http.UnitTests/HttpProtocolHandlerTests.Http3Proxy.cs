@@ -8,8 +8,8 @@ namespace Curl.Original.Protocol.Http;
 /// Pins <c>--http3</c> and <c>--http3-only</c> through a proxy. A SOCKS proxy refuses HTTP/3
 /// with <c>HTTP/3 is not supported over a SOCKS proxy</c> (BL-837, ADR-0223; unchanged in curl
 /// 8.22.0): <c>--http3-only</c> then fails with exit 3 before connecting, and <c>--http3</c> runs
-/// over TCP through the proxy and reports any failure with the refusal's text and the failure's
-/// own exit code. An HTTP or HTTPS proxy is asked for QUIC through a CONNECT-UDP tunnel, as curl
+/// over TCP through the proxy and reports any failure with its own exit code and text (curl 8.24.0,
+/// ADR-1720). An HTTP or HTTPS proxy is asked for QUIC through a CONNECT-UDP tunnel, as curl
 /// 8.21.0 and later do (BL-942, measured on curl.se's 8.22.0 build): the connector gets the QUIC
 /// connect with the proxy on its target, and <c>--http3</c> races it against a TCP
 /// <c>CONNECT</c>.
@@ -26,7 +26,7 @@ public sealed partial class HttpProtocolHandlerTests
     public async Task ExecuteAsync_Http3OnlyThroughASocksProxy_FailsWithExit3AndTheRefusalBeforeConnecting()
     {
         // curl --http3-only -x socks5://127.0.0.1:<p> https://example.test/: exit 3, nothing
-        // reaches the proxy, and -v prints the refusal then "closing connection #-1" (BL-837).
+        // reaches the proxy, and -v prints the refusal alone (curl 8.24.0, ADR-1720).
         foreach (ProxyKind kind in Http3SocksProxyKinds)
         {
             QueueConnector connector = new();
@@ -39,10 +39,10 @@ public sealed partial class HttpProtocolHandlerTests
             WriteResult(result);
             Diagnostics.Assert("exit code", CurlExitCode.UrlMalformat, result.ExitCode);
             Diagnostics.Assert("error message", Http3SocksRefusal, result.ErrorMessage);
-            Diagnostics.Assert("info events", $"{Http3SocksRefusal}|closing connection #-1", string.Join("|", events.Info));
+            Diagnostics.Assert("info events", $"{Http3SocksRefusal}", string.Join("|", events.Info));
             Assert.AreEqual(CurlExitCode.UrlMalformat, result.ExitCode, kind.ToString());
             Assert.AreEqual(Http3SocksRefusal, result.ErrorMessage, kind.ToString());
-            CollectionAssert.AreEqual(new[] { Http3SocksRefusal, "closing connection #-1" }, events.Info, kind.ToString());
+            CollectionAssert.AreEqual(new[] { Http3SocksRefusal }, events.Info, kind.ToString());
             Assert.IsTrue(result.Report!.UsedProxy, kind.ToString());
             Assert.IsEmpty(connector.Targets, kind.ToString());
             Assert.IsEmpty(connector.MultiplexedTargets, kind.ToString());
@@ -79,23 +79,22 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http3ThroughASocksProxyThatFails_KeepsTheFailuresExitAndReportsTheRefusal()
+    public async Task ExecuteAsync_Http3ThroughASocksProxyThatFails_KeepsTheFailuresExitAndMessage()
     {
-        // curl --http3 -x socks5://… against a server that answers the greeting with junk:
-        // curl: (97) HTTP/3 is not supported over a SOCKS proxy (BL-837). The refusal is the
-        // first message curl writes into its error buffer, so the later failure's is not shown.
-        QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.Proxy, "SOCKS5 nothing"));
+        // curl 8.24.0 --http3 -x socks5://... against a server that answers the greeting with junk:
+        // curl: (97) Received invalid version in initial SOCKS5 response. (ADR-1720).
+        QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.Proxy, "Received invalid version in initial SOCKS5 response."));
 
         Diagnostics.Arrange("url, proxy kind, version", "https://example.test/, Socks5, http3");
-        Diagnostics.Arrange("scripted connect", "failed, Proxy, SOCKS5 nothing");
+        Diagnostics.Arrange("scripted connect", "failed, Proxy, Received invalid version in initial SOCKS5 response.");
         TransferResult result = await Handler(connector).ExecuteAsync(Http3Context(
             "https://example.test/", new MemoryStream(), options: ThroughProxy(ProxyKind.Socks5), version: HttpVersionPreference.Http3));
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.Proxy, result.ExitCode);
-        Diagnostics.Assert("error message", Http3SocksRefusal, result.ErrorMessage);
+        Diagnostics.Assert("error message", "Received invalid version in initial SOCKS5 response.", result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.Proxy, result.ExitCode);
-        Assert.AreEqual(Http3SocksRefusal, result.ErrorMessage);
+        Assert.AreEqual("Received invalid version in initial SOCKS5 response.", result.ErrorMessage);
         Assert.IsEmpty(connector.MultiplexedTargets);
     }
 
@@ -152,6 +151,25 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual("CONNECT-UDP tunnel failed, response 403", result.ErrorMessage);
         Assert.HasCount(1, connector.MultiplexedTargets);
         Assert.IsEmpty(connector.Targets);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_Http3OnlyTheConnectorRefusesBeforeOpening_ReportsNoClosingConnection()
+    {
+        // curl 8.24.0 --http3-only --preproxy socks5h://... -x http://... https://example.test/: exit 3 and no
+        // "closing connection" line, since no connection was opened (ADR-1720).
+        QueueConnector connector = new();
+        connector.MultiplexedResults.Enqueue(MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.UrlMalformat, Http3SocksRefusal));
+        RecordingTransferEvents events = new();
+
+        Diagnostics.Arrange("url, proxy kind, version", "https://example.test/, Http behind a pre-proxy, http3-only");
+        TransferResult result = await Handler(connector).ExecuteAsync(
+            Http3Context("https://example.test/", new MemoryStream(), options: ThroughProxy(ProxyKind.Http), events: events));
+
+        WriteResult(result);
+        Assert.AreEqual(CurlExitCode.UrlMalformat, result.ExitCode);
+        Assert.AreEqual(Http3SocksRefusal, result.ErrorMessage);
+        Assert.IsEmpty(events.Info);
     }
 
     [TestMethod]
@@ -219,7 +237,7 @@ public sealed partial class HttpProtocolHandlerTests
         Diagnostics.Assert("error message", "HTTP/3 requested for non-HTTPS URL", result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.UrlMalformat, result.ExitCode);
         Assert.AreEqual("HTTP/3 requested for non-HTTPS URL", result.ErrorMessage);
-        CollectionAssert.AreEqual(new[] { "HTTP/3 requested for non-HTTPS URL", "closing connection #-1" }, events.Info);
+        CollectionAssert.AreEqual(new[] { "HTTP/3 requested for non-HTTPS URL" }, events.Info);
         Assert.IsEmpty(connector.Targets);
     }
 

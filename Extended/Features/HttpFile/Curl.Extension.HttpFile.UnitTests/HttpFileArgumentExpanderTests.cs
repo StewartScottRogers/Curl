@@ -81,6 +81,44 @@ public sealed class HttpFileArgumentExpanderTests
     }
 
     [TestMethod]
+    public void ArgumentsFor_BodyFiles_AreReadFromTheHttpFilesFolderNotTheCurrentOne()
+    {
+        const string Text = """
+            PUT http://h/raw
+
+            < ./b.txt
+
+            ###
+            PUT http://h/template
+
+            <@ t.txt
+            """;
+
+        IReadOnlyList<string> arguments = new HttpFileArgumentExpander().ArgumentsFor(
+            Claimed("../hf/p.http"),
+            ContextOf(Files(("../hf/p.http", Text), ("../hf/t.txt", "beside"), ("t.txt", "WRONG"))));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "-X", "PUT", "http://h/raw", "-H", "Content-Type:", "--data-binary", "@../hf/./b.txt",
+                "--next",
+                "-X", "PUT", "http://h/template", "-H", "Content-Type:", "--data-raw", "beside",
+            },
+            arguments.ToArray());
+    }
+
+    [TestMethod]
+    public void ArgumentsFor_RootedBodyFile_IsLeftAsWritten()
+    {
+        IReadOnlyList<string> arguments = new HttpFileArgumentExpander().ArgumentsFor(
+            Claimed("hf/p.http"),
+            ContextOf(Files(("hf/p.http", "POST http://h/\n\n< /data/b.txt"))));
+
+        CollectionAssert.AreEqual(new[] { "http://h/", "-H", "Content-Type:", "--data-binary", "@/data/b.txt" }, arguments.ToArray());
+    }
+
+    [TestMethod]
     public void ArgumentsFor_FileWithAByteOrderMark_ReadsTheRequestLine()
     {
         IReadOnlyList<string> arguments = new HttpFileArgumentExpander().ArgumentsFor(Claimed("a.http"), ContextOf(new Dictionary<string, byte[]> { ["a.http"] = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("GET http://h/")] }));

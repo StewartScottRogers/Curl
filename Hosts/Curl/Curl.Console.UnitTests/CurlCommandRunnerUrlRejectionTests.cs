@@ -13,10 +13,10 @@ using Curl.Testing;
 namespace Curl.Console;
 
 /// <summary>
-/// Pins, through the runner, URLs curl 8.22.0 (mingw, Schannel) rejects before it connects, with the
-/// <c>%{url_effective}</c> it prints for them: the URL as it was given, before a scheme was guessed
-/// for it. Measured on 2026-10-22 with <c>curl -sS -w '[%{url_effective}][%{url.host}][%{url.port}]'</c>
-/// (BL-3173 Notes).
+/// Pins, through the runner, URLs curl rejects before it connects, with the <c>%{url_effective}</c> it prints for
+/// them: curl 8.22.0 (mingw, Schannel) printed the URL as it was given, before a scheme was guessed for it
+/// (measured 2026-10-22, BL-3173 Notes); curl 8.24.0 prints nothing, as its handle holds no URL (measured
+/// 2026-12-18 with <c>curl -sS -w '[%{url_effective}][%{url.host}][%{url.port}]'</c>, STD-491).
 /// </summary>
 [TestClass]
 public sealed class CurlCommandRunnerUrlRejectionTests
@@ -44,16 +44,16 @@ public sealed class CurlCommandRunnerUrlRejectionTests
     [DataRow("http:127.0.0.1:18080/echo", "Port number was not a decimal number between 0 and 65535", DisplayName = "scheme without slashes")]
     [DataRow(" http://127.0.0.1:9/echo", "Port number was not a decimal number between 0 and 65535", DisplayName = "leading space")]
     [DataRow("http://127.0.0.1:9/echo ", "Bad path", DisplayName = "trailing space")]
-    public async Task RunAsync_RejectedUrl_Exits3AndWritesTheUrlAsGiven(string url, string reason)
+    public async Task RunAsync_RejectedUrl_Exits3AndWritesNoEffectiveUrl(string url, string reason)
     {
         int exitCode = await RunAsync("-sS", "-w", WriteOut, url);
 
         Diagnostics.Assert("exit code", 3, exitCode);
         Diagnostics.Assert("stderr", "curl: (3) URL rejected: " + reason + NewLine, StandardErrorText);
-        Diagnostics.Assert("stdout", "[" + url + "][][]", StandardOutputText);
+        Diagnostics.Assert("stdout", "[][][]", StandardOutputText);
         Assert.AreEqual(3, exitCode);
         Assert.AreEqual("curl: (3) URL rejected: " + reason + NewLine, StandardErrorText);
-        Assert.AreEqual("[" + url + "][][]", StandardOutputText);
+        Assert.AreEqual("[][][]", StandardOutputText);
         Assert.IsEmpty(server.Targets);
     }
 

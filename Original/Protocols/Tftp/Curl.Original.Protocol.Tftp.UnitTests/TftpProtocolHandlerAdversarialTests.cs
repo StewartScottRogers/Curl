@@ -109,7 +109,7 @@ public sealed class TftpProtocolHandlerAdversarialTests
     /// -TftpNoOack and an injected OACK before a 256-byte DATA 1 (BL-1667): curl compares
     /// the whole option name, not its prefix, so it ignores <c>blksizex=256</c> (keeping
     /// 512 and ending after block 1, exit 0, where <c>blksize=256</c> waits for block 2)
-    /// and <c>tsizex=0</c> (exit 0, where <c>tsize=0</c> exits 71).
+    /// and <c>tsizex=0</c> (exit 0, as <c>tsize=0</c> also is since 8.24.0).
     /// </summary>
     [TestMethod]
     [DataRow("blksizex\0256\0", DisplayName = "blksizex")]

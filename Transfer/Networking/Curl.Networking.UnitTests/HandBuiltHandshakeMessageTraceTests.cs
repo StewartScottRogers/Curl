@@ -19,7 +19,7 @@ public sealed class HandBuiltHandshakeMessageTraceTests
     [DataRow(768, 0x0302)]
     [DataRow(192, 0x0301)]
     [DataRow((int)SslProtocols.None, 0x0305)]
-    public void ReportHeld_AfterTheServerAnswered_ReportsTheHelloAsOfferedAndTheRestAsNegotiated(int negotiated, int expectedVersion)
+    public void ReportHeld_AfterTheServerAnswered_ReportsBothHellosAsOfferedAndTheRestAsNegotiated(int negotiated, int expectedVersion)
     {
         var events = new RecordingTransferEvents();
         var trace = new HandBuiltHandshakeMessageTrace(events, 0x0305);
@@ -39,7 +39,7 @@ public sealed class HandBuiltHandshakeMessageTraceTests
         string[] expected =
         [
             "True 0305 Handshake 01000000",
-            $"False {version} Handshake 02000000",
+            "False 0305 Handshake 02000000",
             $"True {version} ChangeCipherSpec 01",
             $"False {version} Handshake 04000000",
         ];
@@ -65,6 +65,32 @@ public sealed class HandBuiltHandshakeMessageTraceTests
         CollectionAssert.AreEqual(new[] { "ALPN: curl offers h2,http/1.1 (messages 0, trust 0)" }, order);
         Assert.IsTrue(trace.ReportedAlpnOffer);
         CollectionAssert.AreEqual(new[] { "message", "trust", "message" }, events.TlsOrder);
+    }
+
+    // curl 8.24.0 writes how much early data it sends after the client's ClientHello and change_cipher_spec (BL-7292).
+    [TestMethod]
+    [DataRow(true, "SSL sending 5 bytes of early data (messages 2, trust 0)")]
+    [DataRow(false, "SSL sending 5 bytes of early data (messages 2, trust 0)", DisplayName = "no change_cipher_spec: after every message")]
+    public void ReportHeld_WithAnEarlyDataLineHeld_ReportsItAfterTheClientsFirstMessagesAndBeforeTheTrust(bool sendsChangeCipherSpec, string expected)
+    {
+        var order = new List<string>();
+        RecordingTransferEvents events = null!;
+        events = new RecordingTransferEvents { OnInfo = text => order.Add($"{text} (messages {events.TlsMessages.Count}, trust {events.TlsEvents.Count})") };
+        var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304, ["http/1.1"]);
+        trace.HoldTrust(new TlsTrustEvent { VerifiesPeer = true });
+        trace.HoldEarlyDataLine("SSL sending 5 bytes of early data");
+
+        trace.Observe(TlsTrafficDirection.Write, Tls.TlsContentType.Handshake, [1, 0, 0, 0]);
+        if (sendsChangeCipherSpec)
+        {
+            trace.Observe(TlsTrafficDirection.Write, Tls.TlsContentType.ChangeCipherSpec, [1]);
+        }
+
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.Handshake, [2, 0, 0, 0]);
+        trace.ReportHeld(SslProtocols.Tls13);
+
+        CollectionAssert.AreEqual(new[] { expected }, order);
+        CollectionAssert.AreEqual(sendsChangeCipherSpec ? ["message", "message", "trust", "message"] : new[] { "message", "message", "trust" }, events.TlsOrder);
     }
 
     [TestMethod]
@@ -117,6 +143,24 @@ public sealed class HandBuiltHandshakeMessageTraceTests
 
         Assert.IsEmpty(events.Info);
         Assert.IsFalse(trace.ReportedAlpnOffer);
+    }
+
+    // BL-7070: a renegotiation's messages come after the held ones, and its server change_cipher_spec is not traced either.
+    [TestMethod]
+    [DataRow((int)SslProtocols.Tls12, 1)]
+    [DataRow((int)SslProtocols.Tls13, 2)]
+    public void Observe_ServerChangeCipherSpecAfterReportHeld_ReportsItOnlyFromTls13(int negotiated, int expectedMessages)
+    {
+        var events = new RecordingTransferEvents();
+        var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304);
+        trace.ReportHeld((SslProtocols)negotiated);
+
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.ChangeCipherSpec, [1]);
+        trace.Observe(TlsTrafficDirection.Write, Tls.TlsContentType.ChangeCipherSpec, [1]);
+
+        Diagnostics.Act("messages", events.TlsMessages.Count);
+        Assert.HasCount(expectedMessages, events.TlsMessages);
+        Assert.IsTrue(events.TlsMessages[^1].Sent);
     }
 
     // STD-401 (d): curl 8.18.0's OpenSSL build traces no change_cipher_spec the server sends below TLS 1.3.

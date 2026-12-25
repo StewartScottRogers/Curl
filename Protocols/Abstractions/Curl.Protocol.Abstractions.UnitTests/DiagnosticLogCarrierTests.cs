@@ -30,6 +30,18 @@ public sealed class DiagnosticLogCarrierTests
     }
 
     [TestMethod]
+    public void ITransferContextReceiveBufferSize_NotOverridden_IsTheToolsBufferSize()
+    {
+        ITransferContext wrapper = new ForwardingTransferContext(new TransferContext { Url = AnyUrl, Output = Stream.Null, ReceiveBufferSize = 4096 });
+
+        Assert.AreEqual(102400L, wrapper.ReceiveBufferSize);
+    }
+
+    [TestMethod]
+    public void TransferContextReceiveBufferSize_WhenNotSet_IsTheToolsBufferSize() =>
+        Assert.AreEqual(102400L, new TransferContext { Url = AnyUrl, Output = Stream.Null }.ReceiveBufferSize);
+
+    [TestMethod]
     public void TransferContextDiagnosticLog_WhenNotSet_IsNoDiagnosticLog()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

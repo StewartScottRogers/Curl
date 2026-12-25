@@ -46,12 +46,31 @@ internal sealed partial class ManagedMultiTransfer
     }
 
     // Adds a transfer this handle now owns; also the engine's own add of an HTTP/2 pushed transfer, which
-    // runs inside a transfer and so skips the recursive-call check.
+    // runs inside a transfer and so skips the recursive-call check. As curl 8.24.0's Curl_multi_add_handle, a
+    // handle a callback killed (abortedByCallback) takes no more transfers while it holds any, one that holds
+    // none starts over; the connect-only connection the handle still has is closed first; and an add the timer
+    // callback aborts is undone, the handle left out of the multi handle with nothing counted for it (only the
+    // total ever added stays).
     private CurlMultiCode AddEntry(IEasyTransfer transfer)
     {
-        entries.Add(new MultiEntry(transfer));
+        if (abortedByCallback && entries.Count > 0)
+        {
+            owners.TryRemove(transfer, out _);
+            return CurlMultiCode.AbortedByCallback;
+        }
+
+        abortedByCallback = false;
+        (transfer as ManagedEasyTransfer)?.CloseConnectOnlyConnectionOnAddToMulti();
+        MultiEntry entry = new(transfer);
+        entries.Add(entry);
         transfersAdded++;
-        return UpdateTimer(tellsAgain: true);
+        CurlMultiCode code = UpdateTimer(tellsAgain: true);
+        if (code != CurlMultiCode.Ok)
+        {
+            RemoveEntry(entry);
+        }
+
+        return code;
     }
 
     /// <summary>

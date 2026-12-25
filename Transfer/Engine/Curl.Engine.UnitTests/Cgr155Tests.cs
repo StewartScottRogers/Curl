@@ -3,6 +3,7 @@ using Curl.Cli;
 using Curl.Console;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -23,7 +24,7 @@ public sealed class Cgr155Tests
         ScriptedConnector dohServer = new([Forbidden, Forbidden]);
         CommandLineOptions options = Parse("--resolve", "dohsrv.test:21800:192.0.2.7", "--doh-url", "http://dohsrv.test:21800/dns-query");
         IDnsResolver resolver = EngineComposition.CreateDnsResolver(
-            EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), TimeProvider.System, new ScriptedTcpDialer(dohServer), allowsPlainHttpDohUrl: true);
+            EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), HttpVersion.None, TimeProvider.System, new ScriptedTcpDialer(dohServer), allowsPlainHttpDohUrl: true);
 
         await resolver.ResolveAsync("foo.test", CancellationToken.None);
 
@@ -36,7 +37,7 @@ public sealed class Cgr155Tests
     {
         ScriptedConnector dohServer = new([Forbidden]);
         TcpConnector connector = EngineComposition.CreateDohConnector(
-            EngineTraceComponents.None, new Api.Options.Tls.EasyTlsOptions(), new ScriptedTcpDialer(dohServer), TimeProvider.System, resolveOverrides: ResolveOverrides.Parse(["dohsrv.test:21800:192.0.2.7"]));
+            EngineTraceComponents.None, new Api.Options.Tls.EasyTlsOptions(), HttpVersion.None, new ScriptedTcpDialer(dohServer), TimeProvider.System, resolveOverrides: ResolveOverrides.Parse(["dohsrv.test:21800:192.0.2.7"]));
         InfoRecordingEvents events = new();
 
         await connector.ConnectAsync(new ConnectTarget("dohsrv.test", 21800, false) { Events = events }, CancellationToken.None);

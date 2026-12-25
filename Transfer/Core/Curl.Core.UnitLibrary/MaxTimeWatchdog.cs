@@ -129,6 +129,36 @@ public sealed class MaxTimeWatchdog : IDisposable
     /// <returns>The watching sink.</returns>
     public ITransferProgress WatchProgress(ITransferProgress progress) => new ReceivedWatchingProgress(progress, this);
 
+    /// <summary>Gets how long an attempt has to end once <c>-m</c> has cancelled it: longer than the second a handler's own cleanup may take (ADR-1421).</summary>
+    public static TimeSpan EndingLimit { get; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Gets the clock <see cref="EndingLimit" /> runs on: the system's, whatever clock the transfer runs on, as it
+    /// bounds how long code is really stuck; a test sets it.
+    /// </summary>
+    public TimeProvider EndingClock { get; init; } = TimeProvider.System;
+
+    /// <summary>
+    /// Waits for an attempt to end, and no longer than <see cref="EndingLimit" /> past <c>-m</c>, so <c>-m</c> ends the
+    /// transfer even when the attempt is stuck in something its cancellation does not reach (BL-7156, ADR-1807). An
+    /// attempt given up on is left running; its result is lost.
+    /// </summary>
+    /// <param name="attempt">The running attempt.</param>
+    /// <returns>The attempt's result.</returns>
+    /// <exception cref="OperationCanceledException">The attempt had not ended by then.</exception>
+    public async Task<TransferResult> WaitForAttemptAsync(Task<TransferResult> attempt)
+    {
+        ArgumentNullException.ThrowIfNull(attempt);
+        TaskCompletionSource cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using (Token.UnsafeRegister(static source => ((TaskCompletionSource)source!).TrySetResult(), cancelled).ConfigureAwait(false))
+        {
+            await Task.WhenAny(attempt, cancelled.Task).ConfigureAwait(false);
+        }
+
+        await ((Task)attempt).WaitAsync(EndingLimit, EndingClock).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return attempt.IsCompleted ? await attempt.ConfigureAwait(false) : throw new OperationCanceledException(Token);
+    }
+
     /// <summary>
     /// Stops the timer. <see cref="Token" />'s source is not disposed, for the reason
     /// <see cref="LowSpeedWatchdog.Dispose" /> gives.
@@ -255,5 +285,9 @@ public sealed class MaxTimeWatchdog : IDisposable
         public void ReportUploaded(long bytesSoFar, long? expectedTotal) => inner.ReportUploaded(bytesSoFar, expectedTotal);
 
         public void ReportTransferDone() => inner.ReportTransferDone();
+
+        public void ReportControlPhaseBegan() => inner.ReportControlPhaseBegan();
+
+        public void ReportDataPhaseBegan() => inner.ReportDataPhaseBegan();
     }
 }

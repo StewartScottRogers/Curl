@@ -1,5 +1,6 @@
 using System.Text;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Coap.Messaging;
 using Curl.Conformance.Extended.UnitTests.WebTransport.Server;
 using Curl.Conformance.Extended.WebTransport.Server;
 using Curl.Console;
@@ -7,14 +8,19 @@ using Curl.Console;
 namespace Curl.Conformance.Extended.UnitTests.WebTransport.Cases;
 
 /// <summary>
-/// Runs <c>curl -sS -k -m 10</c> for <c>webtransport://localhost/chat</c> (UDP 443) in process against a
+/// Runs <c>curl -sS -k</c> for <c>webtransport://localhost/chat</c> (UDP 443) in process against a
 /// <see cref="WebTransportReferenceServer" />, so a case reads what curl wrote and what the server recorded.
+/// curl's clock never moves: the server answers each datagram at once, so no timer is needed, and a busy
+/// computer cannot end a run with exit 28 (BL-7267).
 /// </summary>
 internal static class WebTransportRun
 {
     public const string Url = "webtransport://localhost/chat";
 
     public const int Port = 443;
+
+    // Only a run that would never end meets it: one whose datagram was lost, as nothing sends it again (RFC 9221 section 5).
+    private static readonly TimeSpan HangLimit = TimeSpan.FromMinutes(5);
 
     private static readonly KnownFailures Known = KnownFailures.Load(Path.Combine(AppContext.BaseDirectory, "KnownFailures.txt"));
 
@@ -23,7 +29,8 @@ internal static class WebTransportRun
     public static WebTransportReferenceServer Server(WebTransportServerScript script) => WebTransportTestClient.CreateServer(script);
 
     public static Task<CurlRunResult> RunAsync(WebTransportReferenceServer server, string url, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(Port, server)], ["-sS", "-k", "-m", "10", .. arguments, url]);
+        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(Port, server)], ["-sS", "-k", .. arguments, url], timeProvider: new TimerJumpingClock())
+            .WaitAsync(HangLimit);
 
     public static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes);
 

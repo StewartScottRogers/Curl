@@ -143,6 +143,22 @@ internal sealed partial class CurlCommandRunner
         };
 
     /// <summary>
+    /// Records, under <c>-Z</c> and holding the run's <see cref="writeGate" />, that a group's extension options
+    /// were refused: the run ends with exit 2 whatever its transfers end with, and the transfers already held or
+    /// running are still performed, as the groups before a refused one are without <c>-Z</c> (ADR-1929).
+    /// </summary>
+    /// <param name="refusal">The refusal, its lines already written.</param>
+    /// <returns>A task that completes when it is recorded, at once without <c>-Z</c>.</returns>
+    private Task RecordParallelRefusedOptionsAsync(ExtensionOptionConflictException refusal) =>
+        parallelRun is not { } run
+            ? Task.CompletedTask
+            : writeGate.RunExclusiveAsync(() =>
+            {
+                run.RecordSetupFailure(TransferResult.Failure(CurlExitCode.FailedInit, refusal.Message), endsTheRun: false);
+                return Task.CompletedTask;
+            });
+
+    /// <summary>
     /// Makes the state of a transfer starting now, in the running option group.
     /// </summary>
     /// <param name="abortToken">The token <c>--fail-early</c> aborts the transfer through, under <c>-Z</c>.</param>

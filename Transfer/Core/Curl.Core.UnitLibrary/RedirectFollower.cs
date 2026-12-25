@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using Curl.Core.Hsts;
@@ -17,8 +17,9 @@ namespace Curl.Core;
 /// <para>
 /// A hop is followed when it succeeded with a 3xx status and a redirect URL. Before
 /// following, the limit is checked (exit 47, <c>Maximum (N) redirects followed</c>), then
-/// whether the target parses (exit 3, <c>The redirect target URL could not be parsed:
-/// Malformed input to a URL function</c> for a control byte or DEL, <c>Bad IPv6 address</c>, <c>Bad hostname</c> or the port reason), then the target's scheme: one this curl build cannot parse fails with exit 1,
+/// whether the target parses (exit 3, <c>The redirect target URL could not be parsed:</c> and why:
+/// <c>Bad user</c> or <c>Bad password</c> for a control byte or DEL in the user information, else <c>Bad IPv6 address</c>,
+/// <c>Bad hostname</c> or the port reason), then the target's scheme: one this curl build cannot parse fails with exit 1,
 /// <c>The redirect target URL could not be parsed: Unsupported URL scheme</c>, and one
 /// <see cref="RedirectPolicy.AllowedSchemes" /> (<c>--proto-redir</c>) or
 /// <see cref="RedirectPolicy.AllowedTransferSchemes" /> (<c>--proto</c>) does not allow with exit 1,
@@ -252,7 +253,7 @@ public sealed class RedirectFollower(
         HttpRequestOptions http,
         RedirectPolicy policy)
     {
-        RedirectChain chain = new(context.TimeProvider, context.OperationStarted);
+        RedirectChain chain = new(context.TimeProvider, context.OperationStarted, context.PathAsIs);
         RedirectDiagnosticLog log = new(context.DiagnosticLog);
         long operationStarted = context.OperationStarted ?? context.TimeProvider.GetTimestamp();
         long? uploadStart = SeekableStart(context.Upload);
@@ -516,9 +517,9 @@ public sealed class RedirectFollower(
             return (CurlExitCode.UnsupportedProtocol, "The redirect target URL could not be parsed: Unsupported URL scheme", false, false);
         }
 
-        if (HasControlByte(target))
+        if (AuthorityHasControlByte(target))
         {
-            return (CurlExitCode.UrlMalformat, $"The redirect target URL could not be parsed: {ProxyUrlParser.MalformedReason}", false, false);
+            return (CurlExitCode.UrlMalformat, $"The redirect target URL could not be parsed: {ControlByteReason(target)}", false, false);
         }
 
         if (targetHoldsHeaderBytes && HostHoldsInvalidUtf8(target))
@@ -599,8 +600,10 @@ public sealed class RedirectFollower(
     }
 
     /// <summary>
-    /// The target as curl 8.21.0 follows it (CURLU_URLENCODE with CURLU_ALLOW_SPACE): a space
-    /// becomes <c>+</c> in the query and <c>%20</c> elsewhere, and a raw byte at or above 0x80
+    /// The target as curl follows it (CURLU_URLENCODE with CURLU_ALLOW_SPACE): a tab or other control byte after
+    /// the authority becomes its percent escape (curl 8.24.0, STD-613), a space
+    /// becomes <c>+</c> in the query and <c>%20</c> elsewhere, the digits of a <c>%xx</c> escape
+    /// become upper case (curl 8.24.0, STD-559), and a raw byte at or above 0x80
     /// (one Latin-1 character of the header) becomes its own percent escape (BL-1801). An
     /// authority that is text rather than header bytes - the request URL's own, which a relative
     /// <c>Location</c> keeps, such as the IDN host <c>åäö.se</c> - is kept as it is, so its host
@@ -609,7 +612,7 @@ public sealed class RedirectFollower(
     internal static string EncodedForFollow(string target) => Encoded(target, spacesOnly: false);
 
     /// <summary>
-    /// The target with only its spaces encoded, as <see cref="EncodedForFollow" /> does: curl 8.23.0's
+    /// The target with only its spaces and, after the authority, its control bytes encoded, as <see cref="EncodedForFollow" /> does: curl 8.23.0's
     /// <c>%{url_effective}</c> after an absolute <c>Location</c> shows <c>?q=a+b</c> and <c>#frag%20ment</c>,
     /// while the header bytes stay as the header held them (CGR-062, STD-294).
     /// </summary>
@@ -670,17 +673,64 @@ public sealed class RedirectFollower(
         int queryStart = question < 0 ? target.Length : question + 1;
         int queryEnd = hash < 0 ? target.Length : hash;
         (int textStart, int textEnd) = TextAuthority(target);
+        int authorityEnd = AuthorityEnd(target);
         for (int index = 0; index < target.Length; index++)
         {
             encoded.Append(IsWithin(index, textStart, textEnd)
                 ? target[index].ToString()
-                : EncodedCharacter(target[index], IsWithin(index, queryStart, queryEnd), spacesOnly));
+                : EncodedCharacter(target[index], IsWithin(index, queryStart, queryEnd), spacesOnly, index >= authorityEnd));
         }
 
-        return encoded.ToString();
+        return WithUpperCaseEscapes(encoded);
+    }
+
+    /// <summary>
+    /// <paramref name="text" /> with the two digits of every <c>%xx</c> escape in upper case, as curl 8.24.0 sends
+    /// and prints a redirect target (STD-559); a <c>%</c> not followed by two hexadecimal digits is kept.
+    /// </summary>
+    private static string WithUpperCaseEscapes(System.Text.StringBuilder text)
+    {
+        for (int index = 0; index + 2 < text.Length; index++)
+        {
+            if (text[index] == '%' && char.IsAsciiHexDigit(text[index + 1]) && char.IsAsciiHexDigit(text[index + 2]))
+            {
+                text[index + 1] = char.ToUpperInvariant(text[index + 1]);
+                text[index + 2] = char.ToUpperInvariant(text[index + 2]);
+            }
+        }
+
+        return text.ToString();
     }
 
     private static bool IsWithin(int index, int start, int end) => index >= start && index < end;
+
+    /// <summary>Where the authority of <paramref name="target" /> ends, or 0 when it has none.</summary>
+    private static int AuthorityEnd(string target)
+    {
+        int start = AuthorityStart(target);
+        if (start == 0)
+        {
+            return 0;
+        }
+
+        ReadOnlySpan<char> rest = target.AsSpan(start);
+        return start + IndexOrLength(rest, rest.IndexOfAny('/', '?', '#'));
+    }
+
+    /// <summary>
+    /// Where the authority of <paramref name="target" /> starts, or 0 when it has none. A scheme-relative target
+    /// reaches the follower only when its authority holds a control byte, which the handler keeps as sent (BL-7318).
+    /// </summary>
+    private static int AuthorityStart(string target)
+    {
+        if (target.StartsWith("//", StringComparison.Ordinal))
+        {
+            return 2;
+        }
+
+        int separator = target.IndexOf("://", StringComparison.Ordinal);
+        return separator < 0 ? 0 : separator + 3;
+    }
 
     /// <summary>
     /// The start and end of <paramref name="target" />'s authority when it is text: when it holds
@@ -704,10 +754,15 @@ public sealed class RedirectFollower(
     private static bool IsHeaderBytes(ReadOnlySpan<char> authority) =>
         !authority.ContainsAnyExceptInRange('\0', 'ÿ') && System.Text.Unicode.Utf8.IsValid(System.Text.Encoding.Latin1.GetBytes(authority.ToArray()));
 
+    private static string EncodedCharacter(char character, bool inQuery, bool spacesOnly, bool afterAuthority) =>
+        afterAuthority && char.IsAscii(character) && char.IsControl(character) ? PercentEscape(character) : EncodedCharacter(character, inQuery, spacesOnly);
+
+    private static string PercentEscape(char character) => "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture);
+
     private static string EncodedCharacter(char character, bool inQuery, bool spacesOnly) => character switch
     {
         ' ' => inQuery ? "+" : "%20",
-        > '~' and <= 'ÿ' when !spacesOnly => "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture),
+        > '~' and <= 'ÿ' when !spacesOnly => PercentEscape(character),
         _ => character.ToString(),
     };
 
@@ -770,12 +825,42 @@ public sealed class RedirectFollower(
     }
 
     /// <summary>
-    /// Whether <paramref name="target" /> holds a control byte (0x00-0x1F) or DEL, which curl 8.22.0's
-    /// URL parser refuses as malformed input: the HTTP handler escapes them in a relative
-    /// <c>Location</c>, so only an absolute one still holds them (CGR-061).
+    /// Whether the authority of <paramref name="target" /> holds a control byte (0x00-0x1F) or DEL, which curl
+    /// refuses (exit 3). After the authority curl 8.24.0 follows them percent-encoded (STD-613), where
+    /// curl 8.22.0 refused those too (CGR-061).
     /// </summary>
-    private static bool HasControlByte(string target) =>
-        target.AsSpan().ContainsAnyInRange('\0', '\x1f') || target.Contains('\x7f', StringComparison.Ordinal);
+    private static bool AuthorityHasControlByte(string target) => HasControlByte(target.AsSpan(0, AuthorityEnd(target)));
+
+    private static bool HasControlByte(ReadOnlySpan<char> text) => text.ContainsAnyInRange('\0', '\x1f') || text.Contains('\x7f');
+
+    /// <summary>
+    /// Why curl 8.24.0 refuses a <paramref name="target" /> whose authority holds a control byte or DEL (measured,
+    /// BL-7318): <c>Bad user</c> or <c>Bad password</c> when it is in the user information; the port's reason when it
+    /// follows a bracketed address; else the reason any other refused authority gets (<c>Bad hostname</c>,
+    /// <c>Bad IPv6 address</c>, the port's, <c>Bad file:// URL</c>).
+    /// </summary>
+    private static string ControlByteReason(string target)
+    {
+        ReadOnlySpan<char> upToPath = target.AsSpan(0, AuthorityEnd(target));
+        ReadOnlySpan<char> authority = upToPath[(upToPath.IndexOf("//", StringComparison.Ordinal) + 2)..];
+        int at = authority.LastIndexOf('@');
+        ReadOnlySpan<char> userInfo = authority[..Math.Max(at, 0)];
+        if (HasControlByte(userInfo))
+        {
+            return HasControlByte(userInfo[..IndexOrLength(userInfo, userInfo.IndexOf(':'))]) ? "Bad user" : "Bad password";
+        }
+
+        // A scheme-relative target has no scheme to read, so it is read as the http one it would resolve to.
+        string absolute = target.StartsWith("//", StringComparison.Ordinal) ? "http:" + target : target;
+        return ControlByteFollowsAddress(authority[(at + 1)..]) ? ProxyUrlParser.BadPortReason : UnparsableUrlReason(absolute);
+    }
+
+    /// <summary>Whether <paramref name="host" /> is a bracketed address free of control bytes, so that the one refused is in the port after it.</summary>
+    private static bool ControlByteFollowsAddress(ReadOnlySpan<char> host)
+    {
+        int close = host.IndexOf(']');
+        return host.StartsWith("[") && close > 0 && !HasControlByte(host[..close]);
+    }
 
     private static int IndexOrLength(ReadOnlySpan<char> text, int index) => index < 0 ? text.Length : index;
 
@@ -897,13 +982,19 @@ public sealed class RedirectFollower(
     }
 
     /// <summary>
-    /// The message of a failed rewind through <see cref="IUploadRewinder" /> of a kept upload that
-    /// cannot seek and was read; <see langword="null" /> when it rewound or none was needed.
+    /// The message of a failed rewind of a kept upload that cannot seek and was read: through
+    /// <see cref="IUploadRewinder" />, or because curl could not rewind it (<see cref="IRewindableUpload" />, ADR-1805);
+    /// <see langword="null" /> when it rewound or none was needed.
     /// </summary>
     private static string? RewinderFailure(ITransferContext context, long? uploadStart, bool bodyDropped) =>
-        bodyDropped || uploadStart is not null || context.Upload is not IUploadRewinder { HasBeenRead: true } rewinder
-            ? null
-            : rewinder.RewindToStart();
+        bodyDropped || uploadStart is not null ? null : UnseekableRewindFailure(context.Upload);
+
+    private static string? UnseekableRewindFailure(Stream? upload) => upload switch
+    {
+        IUploadRewinder rewinder => rewinder.HasBeenRead ? rewinder.RewindToStart() : null,
+        IRewindableUpload { CanRewind: false } => IRewindableUpload.SeekFailedMessage,
+        _ => null,
+    };
 
     /// <summary>
     /// The Digest answer the hop to <paramref name="next" /> repeats before any challenge: the one
@@ -1077,7 +1168,7 @@ public sealed class RedirectFollower(
             Proxy = hopProxy.Proxy,
             Http = HopAltSvc(first.Url, url, HopHttp(previousUrl, http, hopProxy.ForwardProxy, bodyDropped, sendCredentials, credentials is not null), selectHopAltSvc) with
             {
-                FollowedToAnotherHost = !string.Equals(first.Url.Host, url.Host, StringComparison.OrdinalIgnoreCase),
+                FollowedToAnotherOrigin = !IsSameOrigin(first.Url, url),
             },
             TimeProvider = first.TimeProvider,
             CancellationToken = first.CancellationToken,
@@ -1138,11 +1229,12 @@ public sealed class RedirectFollower(
     /// <paramref name="maxTimeStarted" /> is the first context's
     /// <see cref="ITransferContext.OperationStarted" />, the instant <c>-m</c> counts from.
     /// </summary>
-    private sealed class RedirectChain(TimeProvider timeProvider, long? maxTimeStarted)
+    private sealed class RedirectChain(TimeProvider timeProvider, long? maxTimeStarted, bool pathAsIs)
     {
         private readonly RedirectHopTimings timings = new(timeProvider);
         private TransferReport? lastReport;
         private TransferReport? followedReport;
+        private IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates = [];
         private string? lastReferer;
         private string? effectiveUrl;
         private long headerSize;
@@ -1169,6 +1261,10 @@ public sealed class RedirectFollower(
             headerSize += report.HeaderSize;
             requestSize += report.RequestSize;
             connectionCount += report.ConnectionCount;
+
+            // curl lists the certificates at a handshake, so a hop with none (a reused or plaintext connection)
+            // leaves the last handshake's %{certs} (measured with curl 8.24.0, STD-529, ADR-1713).
+            peerCertificates = report.PeerCertificates.Count > 0 ? report.PeerCertificates : peerCertificates;
             RedirectCount += report.RedirectCount;
         }
 
@@ -1196,7 +1292,7 @@ public sealed class RedirectFollower(
 
         private string AsEffectiveUrl(string url)
         {
-            string shown = SpacesEncodedForEffectiveUrl(HostPercentDecoded(url, targetHoldsHeaderBytes));
+            string shown = EffectiveUrlText.Normalize(SpacesEncodedForEffectiveUrl(HostPercentDecoded(url, targetHoldsHeaderBytes)), pathAsIs);
             return targetHoldsHeaderBytes ? HeaderByteText.Mark(shown) : shown;
         }
 
@@ -1231,6 +1327,7 @@ public sealed class RedirectFollower(
                     HeaderSize = headerSize,
                     RequestSize = requestSize,
                     ConnectionCount = connectionCount,
+                    PeerCertificates = peerCertificates,
                     EarlierResponseHeaders = [.. earlierResponseHeaders],
                     Timings = CountedFromMaxTimeStart(timings.Merge(report.Timings), outcome.ExitCode),
                 },

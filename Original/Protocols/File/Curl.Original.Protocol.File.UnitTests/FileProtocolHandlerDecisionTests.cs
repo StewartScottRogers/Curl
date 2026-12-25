@@ -20,7 +20,7 @@ public sealed class FileProtocolHandlerDecisionTests
 
     private const string ResumeFailedMessage = "failed to resume file:// transfer";
 
-    private const string CouldNotResumeDownloadMessage = "Could not resume download";
+    private static readonly string CouldNotResumeDownloadMessage = FileTransferMessages.OffsetBeyondFileSize(100, 10);
 
     private const string DestinationWriteFailedMessage = "Failed sending data to the peer";
 
@@ -274,9 +274,9 @@ public sealed class FileProtocolHandlerDecisionTests
     }
 
     // A stream that faults its own read with TaskCanceledException while the caller's token
-    // is untouched has failed, not been cancelled: the download ends there, exit 0.
+    // is untouched has failed, not been cancelled: the download ends there with exit 26.
     [TestMethod]
-    public async Task ExecuteAsync_SourceFaultsCancelledWithAnUncancelledToken_EndsTheBodyAndSucceeds()
+    public async Task ExecuteAsync_SourceFaultsCancelledWithAnUncancelledToken_ReportsReadError()
     {
         var fileSystem = new FakeFileSystem();
         var source = CancellingStream.Reading(Content, 1, StreamCancellationStyle.FaultedValueTask, null);
@@ -292,9 +292,9 @@ public sealed class FileProtocolHandlerDecisionTests
 
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Act("bytes transferred", result.BytesTransferred);
-        Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
+        Diagnostics.Assert("exit code", CurlExitCode.ReadError, result.ExitCode);
         Diagnostics.Assert("body write count", 0, output.WriteLengths.Count);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.ReadError, result.ExitCode);
         Assert.AreEqual(0L, result.BytesTransferred);
         Assert.IsEmpty(output.WriteLengths);
     }
@@ -455,9 +455,8 @@ public sealed class FileProtocolHandlerDecisionTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
     }
 
-    // Measured on curl 8.21.0 (see FileProtocolHandler's remarks): a suffix range fails once
-    // it asks for more than one byte beyond the length, so -r -100 of ten bytes is exit 36
-    // with "Could not resume download", not the whole file.
+    // curl 8.24.0 (BL-6768): a suffix range fails once it asks for more than the length, so
+    // -r -100 of ten bytes is exit 36 with "Offset (-100) was beyond file size (10)".
     [TestMethod]
     public async Task ExecuteAsync_SuffixRangeFarLongerThanTheFile_ReportsCouldNotResumeDownload()
     {

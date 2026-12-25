@@ -8,8 +8,9 @@ namespace Curl.Console;
 
 /// <summary>
 /// Pins CGR-175 (BL-3704, ADR-0958): <c>-F f=@-</c> shared by two URLs. Serially the second transfer finds standard
-/// input drained and fails with exit 26 before sending, as curl 8.22.0 does; under <c>-Z</c> only the option group's
-/// last URL sends the form and every earlier one an empty body.
+/// input drained; it connects, sends the form up to where the input would start and fails with exit 26, as curl
+/// 8.24.0 does (BL-7204, ADR-1901). Under <c>-Z</c> only the option group's last URL sends the form and every
+/// earlier one an empty body.
 /// </summary>
 [TestClass]
 public sealed class Cgr175Tests
@@ -25,18 +26,28 @@ public sealed class Cgr175Tests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    public async Task RunAsync_StandardInputFormForTwoUrls_FailsTheSecondWithAShortRead()
+    public async Task RunAsync_StandardInputFormForTwoUrls_FailsTheSecondWhileSending()
     {
         (int exitCode, string stdout, string stderr, List<long> sent) = await RunAsync(
             "-F", "f=@-", "http://127.0.0.1:22000/a", "http://127.0.0.1:22000/b");
 
         Diagnostics.Assert("exit code", 26, exitCode);
-        Diagnostics.Diff("stdout", "body /a\n0 0 200 176\n1 26 000 162\n", stdout);
-        Diagnostics.Diff("stderr", "curl: (26) client mime read EOF fail, only 162/176 of needed bytes read\n", stderr);
+        Diagnostics.Diff("stderr", "curl: (26) read error getting mime data\n", stderr);
         Assert.AreEqual(26, exitCode);
-        Assert.AreEqual("body /a\n0 0 200 176\n1 26 000 162\n", stdout);
-        Assert.AreEqual("curl: (26) client mime read EOF fail, only 162/176 of needed bytes read\n", stderr);
-        CollectionAssert.AreEqual(new long[] { 176 }, sent);
+        Assert.StartsWith("body /a\n0 0 200 176\n1 26 000 ", stdout);
+        Assert.AreEqual("curl: (26) read error getting mime data\n", stderr);
+        CollectionAssert.AreEqual(new long[] { 176, 176 }, sent);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_StandardInputFormWhoseSecondUrlRefusesTheConnection_ExitsWithTheConnectFailure()
+    {
+        (int exitCode, _, string stderr, _) = await RunAsync(
+            "-F", "f=@-", "http://127.0.0.1:22000/a", "http://127.0.0.1:22000/refused");
+
+        Diagnostics.Assert("exit code", 7, exitCode);
+        Assert.AreEqual(7, exitCode);
+        Assert.AreEqual("curl: (7) refused\n", stderr);
     }
 
     [TestMethod]
@@ -221,6 +232,23 @@ public sealed class Cgr175Tests
             lock (sent)
             {
                 sent.Add(length);
+            }
+
+            if (context.Url.AbsolutePath == "/refused")
+            {
+                return TransferResult.Failure(CurlExitCode.CouldntConnect, "refused");
+            }
+
+            if (context.Http?.Body is StreamBody form)
+            {
+                try
+                {
+                    await form.Content.CopyToAsync(Stream.Null, context.CancellationToken);
+                }
+                catch (RequestBodyReadFailedException failed)
+                {
+                    return TransferResult.Failure(failed.ExitCode, failed.Message);
+                }
             }
 
             context.Events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);

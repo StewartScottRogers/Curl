@@ -1,7 +1,7 @@
-using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 using System.Security.Cryptography;
 using Curl.Extended.Protocol.OciRegistry.Http;
 using Curl.Protocol.Abstractions;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
 namespace Curl.Extended.Protocol.OciRegistry.Client;
 
@@ -9,7 +9,7 @@ namespace Curl.Extended.Protocol.OciRegistry.Client;
 /// Pulls one manifest or blob (OCI Distribution Specification 1.1, "Pulling manifests", "Pulling blobs"): a <c>GET</c>
 /// that a 401 answers with a <c>Bearer</c> challenge is sent again with the token the challenge's realm gives
 /// (Docker/Distribution token authentication specification), and a redirect, which a registry may answer a blob with,
-/// is followed without the token, since it leads to storage that did not issue it.
+/// is followed (<see cref="OciRedirectFollower" />).
 /// </summary>
 /// <param name="session">Sends each request and fetches the token for the challenge's own scope.</param>
 /// <param name="redirectOptions">Its <c>--max-redirs</c> and <c>--proto-redir</c> bound the redirects followed.</param>
@@ -54,12 +54,14 @@ internal sealed class OciPullFlow(OciRegistrySession session, HttpRequestOptions
     private async Task<OciHttpResponse> ReceiveFinalAsync(Uri url, string accept, CancellationToken cancellationToken)
     {
         var response = await SendAsync(url, accept, null, cancellationToken);
+        string? authorization = null;
         if (response.StatusCode == 401)
         {
-            response = await SendAsync(url, accept, await session.RequestAuthorizationAsync(response, null, cancellationToken), cancellationToken);
+            authorization = await session.RequestAuthorizationAsync(response, null, cancellationToken);
+            response = await SendAsync(url, accept, authorization, cancellationToken);
         }
 
-        return await FollowRedirectsAsync(response, url, accept, cancellationToken);
+        return (await new OciRedirectFollower(session, redirectOptions).FollowAsync(response, Request(url, accept, null), authorization, cancellationToken)).Response;
     }
 
     /// <summary>
@@ -87,43 +89,10 @@ internal sealed class OciPullFlow(OciRegistrySession session, HttpRequestOptions
             : throw new OciTransferException(CurlExitCode.WeirdServerReply, $"The pulled content does not match its digest {digest}.");
     }
 
-    private async Task<OciHttpResponse> FollowRedirectsAsync(OciHttpResponse response, Uri url, string accept, CancellationToken cancellationToken)
-    {
-        for (var redirects = 0; IsRedirect(response); redirects++)
-        {
-            ThrowWhenRedirectLimitReached(redirects);
-            url = RedirectTarget(url, response);
-            ThrowWhenRedirectProtocolDisabled(url);
-            response = await SendAsync(url, accept, null, cancellationToken);
-        }
+    private Task<OciHttpResponse> SendAsync(Uri url, string accept, string? authorization, CancellationToken cancellationToken) =>
+        session.ReceiveAsync(Request(url, accept, authorization), cancellationToken);
 
-        return response;
-    }
-
-    private static bool IsRedirect(OciHttpResponse response) => response.StatusCode is 301 or 302 or 303 or 307 or 308;
-
-    private void ThrowWhenRedirectLimitReached(int redirectsFollowed)
-    {
-        if (redirectOptions.MaxRedirects >= 0 && redirectsFollowed >= redirectOptions.MaxRedirects)
-        {
-            throw new OciTransferException(CurlExitCode.TooManyRedirects, $"Maximum ({redirectOptions.MaxRedirects}) redirects followed");
-        }
-    }
-
-    private void ThrowWhenRedirectProtocolDisabled(Uri target)
-    {
-        if (!redirectOptions.AllowsRedirectTo(target.Scheme))
-        {
-            throw new OciTransferException(CurlExitCode.UnsupportedProtocol, HttpRequestOptions.RedirectProtocolDisabledMessage(target.Scheme));
-        }
-    }
-
-    private static Uri RedirectTarget(Uri url, OciHttpResponse response) =>
-        response.FindHeader("Location") is { } location && Uri.TryCreate(url, location, out var target)
-            ? target
-            : throw new OciTransferException(CurlExitCode.WeirdServerReply, $"The registry answered {response.StatusCode} without a usable Location.");
-
-    private Task<OciHttpResponse> SendAsync(Uri url, string accept, string? authorization, CancellationToken cancellationToken)
+    private static OciHttpRequest Request(Uri url, string accept, string? authorization)
     {
         List<KeyValuePair<string, string>> headers = [new("Accept", accept)];
         if (authorization is not null)
@@ -131,6 +100,6 @@ internal sealed class OciPullFlow(OciRegistrySession session, HttpRequestOptions
             headers.Add(new("Authorization", authorization));
         }
 
-        return session.ReceiveAsync(new OciHttpRequest("GET", url, headers, null), cancellationToken);
+        return new OciHttpRequest("GET", url, headers, null);
     }
 }

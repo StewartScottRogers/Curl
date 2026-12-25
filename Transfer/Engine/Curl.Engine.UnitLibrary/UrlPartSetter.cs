@@ -21,8 +21,6 @@ internal static class UrlPartSetter
     /// <summary>The longest host name a set accepts, as curl 8.22.0 refuses a longer one (BL-3197).</summary>
     private const int MaximumHostLength = 255;
 
-    private const string HexDigits = "0123456789ABCDEF";
-
     /// <summary>The bytes upstream's set leaves as they are under <c>CURLU_URLENCODE</c> (<c>ISUNRESERVED</c>).</summary>
     private static readonly SearchValues<byte> Unreserved =
         SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"u8);
@@ -253,7 +251,7 @@ internal static class UrlPartSetter
             return "+";
         }
 
-        return kept ? ((char)character).ToString() : $"%{HexDigits[character >> 4]}{HexDigits[character & 0xf]}";
+        return kept ? ((char)character).ToString() : "%" + Convert.ToHexString([character]);
     }
 
     private static string UpperCasedEscapes(string value)

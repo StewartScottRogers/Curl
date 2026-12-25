@@ -56,4 +56,11 @@ public sealed partial class TcpConnector
             ProxyAuthenticator.EndAuthorization(sentAuthorization);
         }
     }
+
+    /// <summary>
+    /// Tells whether the <c>Proxy-Authorization</c> of the CONNECT that opened a tunnel is a Negotiate value,
+    /// which ties the connection to its identity at the proxy (<see cref="ConnectResult.IsProxyAuthenticatedWithNegotiate" />, ADR-1677).
+    /// </summary>
+    private static bool IsNegotiateValue(string? sentAuthorization) =>
+        sentAuthorization?.StartsWith("Negotiate ", StringComparison.Ordinal) == true;
 }

@@ -137,17 +137,11 @@ public sealed class Http2FramePayloadParserTests
     }
 
     [TestMethod]
-    public void ParsePriority_DependingOnItself_IsAProtocolError()
+    public void ParsePriority_DependingOnItself_IsTaken()
     {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("frame", Describe(Frame(Http2FrameType.Priority, 0, 3, 0, 0, 0, 3, 15)));
+        var priority = Http2FramePayloadParser.ParsePriority(Frame(Http2FrameType.Priority, 0, 3, 0, 0, 0, 3, 15));
 
-        var exception = Assert.ThrowsExactly<Http2ProtocolException>(() => Http2FramePayloadParser.ParsePriority(Frame(Http2FrameType.Priority, 0, 3, 0, 0, 0, 3, 15)));
-        diagnostics.Act("error code", exception.ErrorCode);
-        diagnostics.Act("message", exception.Message);
-
-        diagnostics.Assert("message", "HTTP/2 ProtocolError: stream 3 depends on itself.", exception.Message);
-        Assert.AreEqual("HTTP/2 ProtocolError: stream 3 depends on itself.", exception.Message);
+        Assert.AreEqual(3, priority.StreamDependency);
     }
 
     [TestMethod]

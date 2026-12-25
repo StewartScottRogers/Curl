@@ -21,7 +21,10 @@ public static class RsaPssVerification
     /// <param name="signature">The signature, as long as the modulus.</param>
     /// <param name="hash">The hash of the message.</param>
     /// <param name="maskHash">The hash MGF1 uses.</param>
-    /// <param name="saltLength">The exact length of the salt in bytes; a signature with a salt of another length fails.</param>
+    /// <param name="saltLength">
+    /// The exact length of the salt in bytes; a signature with a salt of another length fails. <see langword="null" />
+    /// takes the length the signature itself has, for a signer whose salt length is not agreed on.
+    /// </param>
     /// <returns><see langword="true" /> when the signature verifies.</returns>
     /// <exception cref="ArgumentException"><paramref name="publicKey" /> has no modulus or no exponent.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="saltLength" /> is negative.</exception>
@@ -31,14 +34,14 @@ public static class RsaPssVerification
         ReadOnlySpan<byte> signature,
         HashAlgorithmName hash,
         HashAlgorithmName maskHash,
-        int saltLength)
+        int? saltLength)
     {
         if (publicKey.Modulus is null || publicKey.Exponent is null)
         {
             throw new ArgumentException("The key needs a modulus and a public exponent.", nameof(publicKey));
         }
 
-        ArgumentOutOfRangeException.ThrowIfNegative(saltLength);
+        ArgumentOutOfRangeException.ThrowIfNegative(saltLength.GetValueOrDefault(), nameof(saltLength));
         var modulus = new BigInteger(publicKey.Modulus, isUnsigned: true, isBigEndian: true);
         var representative = new BigInteger(signature, isUnsigned: true, isBigEndian: true);
         if (signature.Length != modulus.GetByteCount(isUnsigned: true) || representative >= modulus)
@@ -62,11 +65,10 @@ public static class RsaPssVerification
 
     // EMSA-PSS-VERIFY: the encoding is maskedDB || H || 0xBC, and DB is zeros || 0x01 || salt.
     private static bool IsEncodingOf(
-        byte[] encoded, int encodedBits, byte[] messageHash, HashAlgorithmName hash, HashAlgorithmName maskHash, int saltLength)
+        byte[] encoded, int encodedBits, byte[] messageHash, HashAlgorithmName hash, HashAlgorithmName maskHash, int? saltLength)
     {
         var hashLength = messageHash.Length;
-        var paddingLength = encoded.Length - hashLength - 2 - (long)saltLength;
-        if (paddingLength < 0 || encoded[^1] != TrailerByte)
+        if (encoded.Length < hashLength + 2 || encoded[^1] != TrailerByte)
         {
             return false;
         }
@@ -80,30 +82,57 @@ public static class RsaPssVerification
 
         var block = encoded[..^(hashLength + 1)];
         var embeddedHash = encoded.AsSpan(block.Length, hashLength);
-        ApplyMask(block, embeddedHash, maskHash);
+        ApplyMgf1Mask(block, embeddedHash, maskHash);
         block[0] &= (byte)~unusedBits;
-        if (block.AsSpan(0, (int)paddingLength).ContainsAnyExcept((byte)0) || block[(int)paddingLength] != 0x01)
+        if (!TryFindSalt(block, saltLength, out var salt))
         {
             return false;
         }
 
-        byte[] saltedMessage = [.. new byte[8], .. messageHash, .. block.AsSpan(block.Length - saltLength)];
+        byte[] saltedMessage = [.. new byte[8], .. messageHash, .. salt];
         return embeddedHash.SequenceEqual(CryptographicOperations.HashData(hash, saltedMessage));
     }
 
-    // MGF1 (RFC 8017, B.2.1), exclusive-ored over the block.
-    private static void ApplyMask(byte[] block, ReadOnlySpan<byte> seed, HashAlgorithmName maskHash)
+    // DB is zeros, then the byte 0x01, then the salt: its first byte that is not zero has to be that 0x01. No length takes any salt.
+    private static bool TryFindSalt(ReadOnlySpan<byte> block, int? length, out ReadOnlySpan<byte> salt)
+    {
+        var separator = block.IndexOfAnyExcept((byte)0);
+        salt = block[(separator + 1)..];
+        return separator >= 0 && block[separator] == 0x01 && (length is null || length == salt.Length);
+    }
+
+    /// <summary>Exclusive-ors MGF1's mask (RFC 8017, appendix B.2.1) over <paramref name="block" />, which masks or unmasks it.</summary>
+    /// <param name="block">The bytes to change.</param>
+    /// <param name="seed">The seed of the mask: a PSS encoding's hash.</param>
+    /// <param name="maskHash">The hash MGF1 uses: SHA1, SHA256, SHA384 or SHA512, or by its name SHA224, SHA512/224 or SHA512/256.</param>
+    public static void ApplyMgf1Mask(Span<byte> block, ReadOnlySpan<byte> seed, HashAlgorithmName maskHash)
     {
         byte[] input = [.. seed, 0, 0, 0, 0];
         var offset = 0;
         for (var counter = 0; offset < block.Length; counter++)
         {
             BinaryPrimitives.WriteInt32BigEndian(input.AsSpan(seed.Length), counter);
-            var mask = CryptographicOperations.HashData(maskHash, input);
+            var mask = HashForMask(input, maskHash);
             for (var index = 0; index < mask.Length && offset < block.Length; index++)
             {
                 block[offset++] ^= mask[index];
             }
         }
+    }
+
+    // Only a mask is made with SHA-512/224 and SHA-512/256: no TLS signature scheme hashes a message with either.
+    private static byte[] HashForMask(byte[] input, HashAlgorithmName maskHash) => maskHash.Name switch
+    {
+        Sha512T224.Name => HashOnCompression<Sha512T224>(input),
+        Sha512T256.Name => HashOnCompression<Sha512T256>(input),
+        _ => DsaSignature.HashData(input, maskHash),
+    };
+
+    private static byte[] HashOnCompression<TCompression>(byte[] input)
+        where TCompression : struct, IBigEndianCompressionFunction
+    {
+        var hash = new byte[TCompression.HashSize];
+        FixedBlockMerkleDamgard<TCompression>.Hash([], [], input, input.Length, input.Length, hash);
+        return hash;
     }
 }

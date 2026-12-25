@@ -31,7 +31,7 @@ public sealed class FtpProtocolHandlerResponseCodeTests
     private const string Bye = "221 Bye\r\n";
 
     [TestMethod]
-    public async Task ExecuteAsync_Download_ReportsTheTransferCompleteCode226NotQuits221()
+    public async Task ExecuteAsync_Download_ReportsTheTransferCompleteCode226()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("url", Url);
@@ -76,7 +76,7 @@ public sealed class FtpProtocolHandlerResponseCodeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Retr550_Reports550NotQuits221()
+    public async Task ExecuteAsync_Retr550_Reports550()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("url", Url);

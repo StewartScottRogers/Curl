@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace Curl.Extended.Protocol.Mqtt5.Encoding;
 
 /// <summary>Writes the MQTT 5 data types of section 1.5 into a growing byte buffer, every integer big-endian.</summary>
@@ -14,17 +16,20 @@ internal sealed class Mqtt5Writer
     /// <summary>Writes a Two Byte Integer (section 1.5.2).</summary>
     public void WriteTwoByteInteger(ushort value)
     {
-        bytes.Add((byte)(value >> 8));
-        bytes.Add((byte)value);
+        byte[] octets = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(octets, value);
+        bytes.AddRange(octets);
     }
 
     /// <summary>Writes a Four Byte Integer (section 1.5.3).</summary>
     public void WriteFourByteInteger(uint value)
     {
-        WriteTwoByteInteger((ushort)(value >> 16));
-        WriteTwoByteInteger((ushort)value);
+        byte[] octets = new byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(octets, value);
+        bytes.AddRange(octets);
     }
 
+    // The Variable Byte Integer has no BinaryPrimitives counterpart, so Mqtt5VariableByteInteger stays hand-built (ADR-1639).
     /// <summary>Writes a Variable Byte Integer (section 1.5.5).</summary>
     public void WriteVariableByteInteger(int value) => Mqtt5VariableByteInteger.Write(value, bytes);
 

@@ -10,7 +10,7 @@ namespace Curl.Original.Protocol.Http;
 /// Pins CGR-272 on <see cref="HttpProtocolHandler" />: curl with nghttp2 words an HTTP/2
 /// connection error as <c>nghttp2 shuts down connection with error N: NAME</c> (exit 16; curl 8.18.0
 /// worded a flow control or SETTINGS error <c>nghttp2 recv error -902</c>, CGR-272, changed by BL-6514),
-/// and a GOAWAY with an error mid-body as <c>Recv failure: Connection reset by peer</c> (exit 56).
+/// and pins that a GOAWAY with an error covering the stream, then a close, is exit 16 (curl 8.24.0, STD-536).
 /// </summary>
 [TestClass]
 public sealed class Cgr272Tests
@@ -51,13 +51,13 @@ public sealed class Cgr272Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2GoAwayWithAnErrorBeforeAnyHead_FailsWithConnectionReset()
+    public async Task ExecuteAsync_Http2GoAwayWithAnErrorBeforeAnyHeadThenClose_FailsWithTheFramingError()
     {
         TransferResult result = await RunAsync(Http2FrameFactory.CreateGoAway(1, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty));
 
-        Diagnostics.Assert("exit code, message", $"{CurlExitCode.RecvError}, Recv failure: Connection reset by peer", $"{result.ExitCode}, {result.ErrorMessage}");
-        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual("Recv failure: Connection reset by peer", result.ErrorMessage);
+        Diagnostics.Assert("exit code, message", $"{CurlExitCode.Http2}, Error in the HTTP2 framing layer", $"{result.ExitCode}, {result.ErrorMessage}");
+        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+        Assert.AreEqual("Error in the HTTP2 framing layer", result.ErrorMessage);
     }
 
     private static async Task<TransferResult> RunAsync(Http2Frame frame)

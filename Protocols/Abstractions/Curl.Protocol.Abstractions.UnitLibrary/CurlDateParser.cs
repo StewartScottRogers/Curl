@@ -130,7 +130,7 @@ public static class CurlDateParser
     /// <item>eight digits before any day, month or year, read as <c>yyyyMMdd</c>
     /// (<c>20300101</c>);</item>
     /// <item>any other number: a day of the month when it is 1 to 31 and no day has been read, else a
-    /// year when none has been read, a year below 100 being 1971–2070 (<c>94</c> is 1994,
+    /// year when none has been read, a year below 100 being 1970–2069 (<c>94</c> is 1994,
     /// <c>30</c> is 2030).</item>
     /// </list>
     /// <para>
@@ -473,7 +473,7 @@ public static class CurlDateParser
             return true;
         }
 
-        /// <summary>A year below 100 is 1971–2070, as curl reads it.</summary>
+        /// <summary>A year below 100 is 1970–2069, as curl 8.24.0 reads it.</summary>
         private static int FullYear(int number)
         {
             if (number >= 100)
@@ -481,7 +481,7 @@ public static class CurlDateParser
                 return number;
             }
 
-            return number + (number > 70 ? 1900 : 2000);
+            return number + (number >= 70 ? 1900 : 2000);
         }
 
         /// <summary>

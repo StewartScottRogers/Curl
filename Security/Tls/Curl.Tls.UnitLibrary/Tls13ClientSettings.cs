@@ -49,6 +49,12 @@ public sealed record Tls13ClientSettings
     public IReadOnlyList<ushort> SupportedGroups { get; init; } =
         [TlsNamedGroup.X25519, TlsNamedGroup.Secp256r1, TlsNamedGroup.Secp384r1, TlsNamedGroup.Secp521r1];
 
+    /// <summary>
+    /// Gets whether <see cref="SupportedGroups" /> and <see cref="KeyShareGroups" /> may hold what LibreSSL offers
+    /// (<see cref="TlsNamedGroup.CanLibreSslOffer" />, <see cref="TlsNamedGroup.CanLibreSslShare" />) in place of the groups above.
+    /// </summary>
+    public bool OffersGroupsAsLibreSsl { get; init; }
+
     /// <summary>Gets the groups the first ClientHello sends a key share for, each one of <see cref="SupportedGroups" /> that <see cref="TlsNamedGroup.CanShare" /> accepts.</summary>
     public IReadOnlyList<ushort> KeyShareGroups { get; init; } = [TlsNamedGroup.X25519];
 
@@ -124,6 +130,28 @@ public sealed record Tls13ClientSettings
     /// over, as curl's OpenSSL build checks the stapled status only after <c>SSL_connect</c> (STD-401, BL-6710).
     /// </summary>
     public bool DefersCertificateStatusRejection { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether an OCSP response stapled to a certificate though <c>status_request</c> was not offered is
+    /// passed over, as LibreSSL does (measured with curl 8.24.0 over QUIC, ADR-1868), instead of ending the handshake with
+    /// <c>unsupported_extension</c>. Like LibreSSL it still refuses one beside any certificate that is not framed as a
+    /// <c>CertificateStatus</c> (ADR-1895).
+    /// </summary>
+    public bool IgnoresUnrequestedOcspResponse { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a response stapled to the leaf that is not an <c>OCSPResponse</c> ends the handshake, as in
+    /// OpenSSL 4 (measured with curl 8.24.0, ADR-1868 and ADR-1895). What the response says, and the <c>BasicOCSPResponse</c> in it,
+    /// is not judged here.
+    /// </summary>
+    public bool RefusesUndecodableOcspResponse { get; init; }
+
+    /// <summary>
+    /// Gets the extensions the TLS library being matched knows. One it does not know, sent in EncryptedExtensions or beside a
+    /// certificate without having been offered, is passed over, as OpenSSL and LibreSSL do (measured with curl 8.24.0, ADR-1895).
+    /// <see langword="null" /> refuses every extension that was not offered, as RFC 8446 section 4.2 says.
+    /// </summary>
+    public IReadOnlySet<TlsExtensionType>? RecognisedExtensions { get; init; }
 
     /// <summary>
     /// Gets the certificate compression algorithms offered in <c>compress_certificate</c>
@@ -250,11 +278,19 @@ public sealed record Tls13ClientSettings
             nameof(ExtensionOrder));
     }
 
+    /// <summary>Returns whether the client can make a key share for <paramref name="group" />, by the rule <see cref="OffersGroupsAsLibreSsl" /> picks.</summary>
+    /// <param name="group">The named group code point.</param>
+    /// <returns><see langword="true" /> when it can.</returns>
+    internal bool CanShare(ushort group) => OffersGroupsAsLibreSsl ? TlsNamedGroup.CanLibreSslShare(group) : TlsNamedGroup.CanShare(group);
+
+    private bool CanOffer(ushort group) =>
+        OffersGroupsAsLibreSsl ? TlsNamedGroup.CanLibreSslOffer(group) : TlsNamedGroup.CanShare(group) || TlsNamedGroup.IsTls12EcdheGroup(group);
+
     private void ValidateOffers()
     {
         Require(CertificateCompressionAlgorithms.All(CertificateCompressionAlgorithm.CanDecompress), "Offer only certificate compression algorithms the client can decompress.", nameof(CertificateCompressionAlgorithms));
         Require(CipherSuites.Count > 0 && CipherSuites.All(code => Tls13CipherSuite.Find(code) is not null), "Offer at least one cipher suite, and only TLS 1.3 suites.", nameof(CipherSuites));
-        Require(SupportedGroups.All(group => TlsNamedGroup.CanShare(group) || TlsNamedGroup.IsTls12EcdheGroup(group)), "Every supported group must be one the client can make a key share for or agree ECDHE on in TLS 1.2.", nameof(SupportedGroups));
-        Require(KeyShareGroups.All(group => SupportedGroups.Contains(group) && TlsNamedGroup.CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
+        Require(SupportedGroups.All(CanOffer), "Every supported group must be one the client can make a key share for or agree ECDHE on in TLS 1.2.", nameof(SupportedGroups));
+        Require(KeyShareGroups.All(group => SupportedGroups.Contains(group) && CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
     }
 }

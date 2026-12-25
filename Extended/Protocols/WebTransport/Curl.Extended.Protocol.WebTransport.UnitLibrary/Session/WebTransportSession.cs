@@ -15,8 +15,9 @@ namespace Curl.Extended.Protocol.WebTransport.Session;
 /// to the output, and closes the session with <c>WT_CLOSE_SESSION</c> (section 6).
 /// </summary>
 /// <param name="connection">The HTTP/3 connection, past its QUIC handshake.</param>
-/// <param name="context">The transfer, whose output gets the answer.</param>
-internal sealed class WebTransportSession(IMultiplexedConnection connection, ITransferContext context)
+/// <param name="context">The transfer.</param>
+/// <param name="output">Gets the answer.</param>
+internal sealed class WebTransportSession(IMultiplexedConnection connection, ITransferContext context, Stream output)
 {
     private const int BufferLength = 16 * 1024;
 
@@ -252,7 +253,7 @@ internal sealed class WebTransportSession(IMultiplexedConnection connection, ITr
     {
         try
         {
-            await context.Output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+            await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException failure)
         {

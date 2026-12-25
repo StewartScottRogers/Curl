@@ -95,6 +95,17 @@ public sealed class S3ProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorBodyWithControlCharacters_EscapesThemInTheMessage()
+    {
+        const string Body = "<Error><Code>Bad&#10;Code</Code><Message>a&#x9B;2J</Message></Error>";
+        QueuedS3Connector connector = new($"HTTP/1.1 404 Not Found\r\nContent-Length: {Body.Length}\r\n\r\n{Body}");
+
+        TransferResult result = await Handler(connector, Minio).ExecuteAsync(Context("s3://bucket/k", new MemoryStream()));
+
+        Assert.AreEqual("S3 returned error 404: Bad\\x0ACode: a\\x9B2J", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ErrorResponse_FailsWithExit22NamingTheS3Code()
     {
         QueuedS3Connector connector = new("HTTP/1.1 404 Not Found\r\nContent-Length: 78\r\n\r\n<Error><Code>NoSuchKey</Code><Message>The key does not exist</Message></Error>");
@@ -208,6 +219,17 @@ public sealed class S3ProtocolHandlerTests
         Assert.AreEqual("dir/sub/\ndir/a\ndir/b\n", Encoding.UTF8.GetString(output.ToArray()));
         Assert.StartsWith("GET /bucket?list-type=2&delimiter=%2F&prefix=dir%2F HTTP/1.1\r\n", connector.Connections[0].Written);
         Assert.StartsWith("GET /bucket?list-type=2&delimiter=%2F&prefix=dir%2F&continuation-token=t%2F1%3D HTTP/1.1\r\n", connector.Connections[1].Written);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ListedKeyHoldingALineBreak_WritesItOnOneLine()
+    {
+        QueuedS3Connector connector = new(QueuedS3Connector.Ok(Listing("<Contents><Key>a&#13;&#10;b</Key><Size>1</Size><LastModified>2009-10-12T17:50:30.000Z</LastModified><ETag>\"e\"</ETag></Contents>", "false", string.Empty)));
+        MemoryStream output = new();
+
+        await Handler(connector, Minio).ExecuteAsync(Context("s3://bucket/", output));
+
+        Assert.AreEqual("a\\x0D\\x0Ab\n", Encoding.UTF8.GetString(output.ToArray()));
     }
 
     [TestMethod]

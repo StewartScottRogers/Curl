@@ -147,7 +147,7 @@ public sealed class Pop3ProtocolHandlerDiagnosticLogTests
     {
         var log = new RecordingDiagnosticLog(DiagnosticLogLevel.Error);
 
-        await RunAsync(log, PlainGreeting + "+OK\r\nUSER\r\n.\r\n+OK\r\n+OK\r\n" + ListReply + Bye);
+        await RunAsync(log, PlainGreeting + "+OK\r\nUSER\r\n.\r\n+OK\r\n+OK\r\n" + ListReply);
 
         Diagnostics.AssertValues("log.Lines count", 0, log.Lines.Count());
         Assert.IsEmpty(log.Lines);

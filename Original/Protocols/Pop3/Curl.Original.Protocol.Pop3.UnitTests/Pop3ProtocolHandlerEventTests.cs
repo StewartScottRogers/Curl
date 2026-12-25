@@ -87,14 +87,15 @@ public sealed class Pop3ProtocolHandlerEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_BodyCutOff_ReportsWhatWasWrittenAndLeavesTheConnectionIntact()
+    public async Task ExecuteAsync_BodyCutOff_ReportsWhatWasWrittenThenThePartialFileMessageAndClosesTheConnection()
     {
         (TransferResult result, RecordingTransferEvents events, _) = await RunAsync("1", null, Greeting, CapaReply, "+OK\r\nabc\r\n");
 
-        Diagnostics.AssertValues("result", TransferResult.Success(3), result);
-        Assert.AreEqual(TransferResult.Success(3), result);
+        TransferResult expected = TransferResult.Failure(CurlExitCode.PartialFile, Pop3SessionMessages.BodyEndedBeforeEndMarker, 3);
+        Diagnostics.AssertValues("result", expected, result);
+        Assert.AreEqual(expected, result);
         CollectionAssert.AreEqual(
-            (string[])["{ 3", "* Connection #0 to host 127.0.0.1:18110 left intact"], events.Transcript.TakeLast(2).ToArray());
+            (string[])["{ 3", "* " + Pop3SessionMessages.BodyEndedBeforeEndMarker, "* closing connection #0"], events.Transcript.TakeLast(3).ToArray());
     }
 
     [TestMethod]

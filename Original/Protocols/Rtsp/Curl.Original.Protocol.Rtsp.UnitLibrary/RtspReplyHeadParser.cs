@@ -19,7 +19,8 @@ namespace Curl.Original.Protocol.Rtsp;
 /// of equal decimal numbers (<c>2, 2</c>), and a second one must agree with the first; anything
 /// else fails with 8, <c>Invalid Content-Length: value</c>, while a number too large for 64 bits
 /// is accepted and leaves no body (BL-840), its line reported after <c>Overflow Content-Length: value</c>
-/// and the connection closed after the transfer (BL-1403), unless a <c>--max-filesize</c> limit is set, when it fails
+/// and the connection closed after the transfer (BL-1403), as it is after a <c>Connection</c> header naming <c>close</c>
+/// (STD-542), unless a <c>--max-filesize</c> limit is set, when it fails
 /// with 63, <c>Maximum file size exceeded</c> (BL-1292). A carriage return inside a line fails with 8,
 /// <c>Carriage return found in header</c> (on the status line only once it has passed the
 /// status check), a NUL byte anywhere in a line, checked before the carriage return and colon
@@ -199,6 +200,10 @@ internal sealed class RtspReplyHeadParser(RtspSessionState session, long? maxFil
         {
             AcceptContentLength(line["Content-Length:".Length..]);
         }
+        else if (line.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase))
+        {
+            CloseConnectionWhenNamed(line["Connection:".Length..]);
+        }
         else if (line.StartsWith("Location:", StringComparison.OrdinalIgnoreCase))
         {
             KeepLocation(line.AsSpan("Location:".Length).Trim(WhiteSpace).ToString());
@@ -206,6 +211,18 @@ internal sealed class RtspReplyHeadParser(RtspSessionState session, long? maxFil
         else
         {
             AcceptSessionOrAuthenticationHeader(line);
+        }
+    }
+
+    /// <summary>Closes the connection after the transfer when a <c>Connection</c> value names <c>close</c> among its comma-separated options.</summary>
+    private void CloseConnectionWhenNamed(string value)
+    {
+        foreach (string option in value.Split(','))
+        {
+            if (option.AsSpan().Trim(WhiteSpace).Equals("close", StringComparison.OrdinalIgnoreCase))
+            {
+                session.CloseConnection();
+            }
         }
     }
 

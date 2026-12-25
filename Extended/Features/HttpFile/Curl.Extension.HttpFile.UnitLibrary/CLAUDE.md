@@ -12,7 +12,7 @@ The .http request file extension (ADR-0999, ADR-1073), tested against the Visual
   `--http-file <file>` and a `--http-env <name>` in its `--next` group with the curl arguments of every request in
   the file, joined by `--next`, before Curl.Console parses the command line. It never touches a transfer.
 - `HttpFileParser` reads the requests (`###` separators, comments, `@name = value`, request line, query lines,
-  headers, body or `< file`); `HttpFileVariables` substitutes `{{name}}` and `{{$processEnv NAME}}`;
-  `HttpFileEnvironment` reads `$shared` and the named environment; `HttpFileRequest` gives one request's arguments.
+  headers, body, `< file` or `<@ file` with variables substituted, ADR-1776; each such line in a multipart body, ADR-1883); `HttpFileVariables` substitutes `{{name}}` and `{{$processEnv NAME}}`;
+  `HttpFileEnvironment` reads `$shared` and the named environment; `HttpFilePaths` resolves the files a request names against the .http file's folder (ADR-1881); `HttpFileRequest` gives one request's arguments.
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in `Curl.Extension.HttpFile.UnitTests`.

@@ -94,35 +94,6 @@ internal sealed class MqttDiagnosticLog(IDiagnosticLog log)
     public void SubscribeDone() => Info("SUBSCRIBE done: SUBACK granted QoS 0");
 
     /// <summary>
-    /// Logs, at <c>warning</c>, a packet with a body taken as the CONNACK although its type is
-    /// not CONNACK, as curl checks only its length and bytes.
-    /// </summary>
-    /// <param name="header">The packet's header.</param>
-    public void TakenAsConnack(MqttFixedHeader header) =>
-        Unexpected(header, "taken as the CONNACK");
-
-    /// <summary>
-    /// Logs, at <c>warning</c>, an empty packet other than DISCONNECT or PINGRESP, which
-    /// drops what the session awaited, so the next packet's body is left unread.
-    /// </summary>
-    /// <param name="header">The packet's header.</param>
-    public void EmptyPacketIgnored(MqttFixedHeader header) =>
-        Unexpected(header, "ignored; the next packet's body is left unread");
-
-    /// <summary>Logs, at <c>warning</c>, a packet whose body is left unread.</summary>
-    /// <param name="header">The packet's header.</param>
-    public void BodyLeftUnread(MqttFixedHeader header) =>
-        Unexpected(header, "body left unread");
-
-    /// <summary>
-    /// Logs, at <c>warning</c>, a packet that ends the transfer as curl's
-    /// <c>State not handled yet</c> does, with exit 0.
-    /// </summary>
-    /// <param name="header">The packet's header.</param>
-    public void StateNotHandled(MqttFixedHeader header) =>
-        Unexpected(header, "not handled; the transfer ends");
-
-    /// <summary>
     /// Logs how the transfer ended: <c>info</c> with the bytes and milliseconds for a success,
     /// <c>error</c> with the <see cref="CurlExitCode" /> and message for a failure.
     /// </summary>
@@ -166,16 +137,6 @@ internal sealed class MqttDiagnosticLog(IDiagnosticLog log)
             Write(DiagnosticLogLevel.Error, string.Create(
                 CultureInfo.InvariantCulture,
                 $"failed with {result.ExitCode} ({(int)result.ExitCode}): {result.ErrorMessage}"));
-        }
-    }
-
-    private void Unexpected(MqttFixedHeader header, string consequence)
-    {
-        if (log.IsEnabled(DiagnosticLogLevel.Warning))
-        {
-            Write(DiagnosticLogLevel.Warning, string.Create(
-                CultureInfo.InvariantCulture,
-                $"unexpected {NameOf(header.FirstByte)}, remaining length {header.RemainingLength}: {consequence}"));
         }
     }
 

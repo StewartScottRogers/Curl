@@ -8,17 +8,20 @@ namespace Curl.Networking;
 
 /// <summary>
 /// BL-6710 (STD-401, STD-449, STD-451), measured with curl 8.23.0's OpenSSL build against <c>openssl s_server</c>:
-/// the OpenSSL build finishes the handshake before it judges the certificate, the pin or the stapled status, so
+/// the OpenSSL build finishes the handshake before it judges the pin or the stapled status (and, before curl 8.24.0,
+/// the chain, which it now refuses inside the handshake: STD-471, BL-6880), so
 /// <c>-v</c> traces every handshake message and the negotiated group, lists only the certificates the server sent
 /// when the chain did not verify, and writes the refusal's text; a <c>--cacert</c> or <c>--crlfile</c> that does not
 /// load fails only after the ClientHello is out, writing the trust heading and the failure twice.
 /// </summary>
 public sealed partial class HandBuiltTlsProviderTests
 {
-    private const string CertificateRevoked = "SSL certificate OpenSSL verify result: certificate revoked (23)";
+    private const string CertificateRevoked = "SSL certificate problem: certificate revoked";
 
+    // curl 8.24.0 refuses a revoked leaf inside the handshake with a certificate_revoked alert, so nothing the
+    // handshake negotiated is reported and no Finished goes out (STD-471, BL-6880); curl 8.23.0 finished it first.
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_ARevokedLeafInTheOpenSslBuild_FinishesTheHandshakeThenRefusesItListingOnlyTheSentCertificate()
+    public async Task AuthenticateAsClientAsync_ARevokedLeafInTheOpenSslBuild_RefusesItInsideTheHandshakeWithACertificateRevokedAlert()
     {
         using var pki = new OcspTestPki();
         var crl = TestRevocationList.Write(pki.Ca, nextUpdate: DateTimeOffset.UtcNow.AddDays(1), revokedSerialNumbers: [pki.Leaf.SerialNumberBytes.ToArray()]);
@@ -36,12 +39,15 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.IsTrue(result.IsErrorMessageEchoed);
         Assert.IsTrue(plaintextDisposed);
         CollectionAssert.AreEqual(new[] { CertificateRevoked }, events.Info.Where(line => line.StartsWith("SSL certificate", StringComparison.Ordinal)).ToArray());
-        Assert.IsTrue(events.TlsMessages.Any(message => message is { Sent: true, ContentType: TlsContentType.Handshake } && message.Bytes.Span[0] == 20), "the client's Finished is traced");
+        Assert.IsFalse(events.TlsMessages.Any(message => message is { Sent: true, ContentType: TlsContentType.Handshake } && message.Bytes.Span[0] == 20), "no Finished goes out");
+        var alert = events.TlsMessages[^1];
+        Assert.AreEqual(TlsContentType.Alert, alert.ContentType);
+        Assert.IsTrue(alert.Sent);
+        CollectionAssert.AreEqual(new byte[] { 2, 44 }, alert.Bytes.ToArray(), "a fatal certificate_revoked alert");
         var handshake = Assert.ContainsSingle(events.Handshakes);
         Assert.IsTrue(handshake.Failed);
-        Assert.AreEqual(SslProtocols.Tls13, handshake.ProtocolVersion);
-        Assert.IsNotNull(handshake.NegotiatedGroupName);
-        Assert.AreEqual(1, handshake.PeerCertificateChain.Count);
+        Assert.AreEqual(SslProtocols.None, handshake.ProtocolVersion);
+        CollectionAssert.AreEqual(new[] { (23L, false) }, events.VerifyResults);
         var trust = events.TlsEvents.OfType<TlsTrustEvent>().Single();
         Assert.AreEqual(crlFile, trust.CertificateRevocationListFile);
     }

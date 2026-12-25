@@ -141,7 +141,10 @@ internal static class Socks4Handshake
 
     private static byte[] BuildRequest(int port, Socks4Destination destination, byte[] userId)
     {
-        var request = new List<byte> { 4, 1, (byte)(port >> 8), (byte)port };
+        var portBytes = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(portBytes, (ushort)port);
+        var request = new List<byte> { 4, 1 };
+        request.AddRange(portBytes);
         request.AddRange(destination.Address);
         request.AddRange(userId);
         request.Add(0);

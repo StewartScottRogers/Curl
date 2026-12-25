@@ -45,6 +45,16 @@ public sealed class SocketIoProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ConnectErrorWithControlCharacters_EscapesThem()
+    {
+        ScriptedConnection connection = Server(Open, "44{\"message\":\"a\u007fb\"}");
+
+        TransferResult result = await ExecuteAsync(connection, "socketio://example.com", new MemoryStream());
+
+        Assert.AreEqual("Socket.IO server refused namespace /: {\"message\":\"a\\x7Fb\"}", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ConnectError_FailsWithExit22AndTheServersData()
     {
         ScriptedConnection connection = Server(Open, "44{\"message\":\"Not authorized\"}");
@@ -110,6 +120,32 @@ public sealed class SocketIoProtocolHandlerTests
     [TestMethod]
     public void SupportedSchemes_AreSocketIoAndSocketIos() =>
         CollectionAssert.AreEqual(new[] { "socketio", "socketios" }, new SocketIoProtocolHandler(new ScriptedConnector(ConnectResult.Refused("x")), new ZeroRandomSource()).SupportedSchemes.ToArray());
+
+    [TestMethod]
+    [DataRow("0-9", null, DisplayName = "-r")]
+    [DataRow(null, 5L, DisplayName = "-C")]
+    public async Task ExecuteAsync_RangeOrResume_IsExit4BeforeConnecting(string? range, long? resumeFrom)
+    {
+        TransferContext context = new() { Url = CurlUrl.Parse("socketio://example.com/"), Output = new MemoryStream(), RangeText = range, ResumeFrom = resumeFrom };
+
+        TransferResult result = await new SocketIoProtocolHandler(null!, new ZeroRandomSource()).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.StartsWith(result.ErrorMessage, "socketio:// does not support -");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnEventPastMaxFileSize_IsExit63AndIsNotWritten()
+    {
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("socketio://example.com/"), Output = output, MaxFileSize = 3 };
+        ScriptedConnection connection = Server(Open, "40{\"sid\":\"x\"}", "42[\"news\"]", "41");
+
+        TransferResult result = await new SocketIoProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection)), new ZeroRandomSource()).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 
     private static ScriptedConnection Server(params string[] messages) =>
         new([.. ScriptedConnection.SwitchingProtocols(), .. messages.SelectMany(message => ScriptedConnection.ServerFrame(WsOpcode.Text, message))]);

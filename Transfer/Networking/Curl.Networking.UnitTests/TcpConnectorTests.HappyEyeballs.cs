@@ -189,6 +189,37 @@ public sealed partial class TcpConnectorTests
         Assert.IsFalse(winner.IsDisposed);
     }
 
+    // The opener would otherwise keep the loser's socket, take it for the winner's and close the winner's (BL-7216).
+    [TestMethod]
+    public async Task ConnectAsync_WhenAnAbandonedAttemptConnectsAnyway_TellsTheSocketOpenerOnceItIsClosed()
+    {
+        var time = new ManualTimeProvider();
+        var dialer = new GatedTcpDialer(time) { IgnoresCancellation = true };
+        var connector = HappyEyeballsConnector(dialer, time, TimeSpan.Zero, IPAddress.IPv6Loopback, Loopback);
+        var winner = new StallingConnection();
+        var loser = new StallingConnection();
+        var opener = new ProceedingSocketOpener(() => loser.IsDisposed);
+
+        var connecting = connector.ConnectAsync(DualTarget(new RecordingTransferEvents()) with { SocketOpener = opener }, CancellationToken.None).AsTask();
+        await dialer.WaitForDialsAsync(2);
+        dialer.Connect(IPv4Attempt, winner);
+        dialer.Connect(IPv6Attempt, loser);
+        var result = await connecting;
+
+        Assert.AreSame(winner, result.Connection);
+        CollectionAssert.AreEqual(new[] { (IPv6Attempt, true) }, opener.Closed);
+    }
+
+    /// <summary>Lets every attempt open its own socket, and records each one told closed with what <paramref name="isLoserClosed" /> then says.</summary>
+    private sealed class ProceedingSocketOpener(Func<bool> isLoserClosed) : ITcpSocketOpener
+    {
+        public List<(IPEndPoint RemoteEndPoint, bool LoserClosed)> Closed { get; } = [];
+
+        public TcpSocketOpenDecision Open(IPEndPoint remoteEndPoint) => TcpSocketOpenDecision.Proceed;
+
+        public void SocketClosed(IPEndPoint remoteEndPoint) => Closed.Add((remoteEndPoint, isLoserClosed()));
+    }
+
     [TestMethod]
     public async Task ConnectAsync_WhenEveryAddressOfBothFamiliesFails_FailsWithExit7AfterTheLastFailure()
     {

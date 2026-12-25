@@ -69,6 +69,15 @@ internal static class OpenSslVerifyResult
     /// <summary><c>X509_V_ERR_UNSUPPORTED_NAME_SYNTAX</c>.</summary>
     internal const long UnsupportedNameSyntax = 53;
 
+    /// <summary><c>X509_V_ERR_EE_KEY_TOO_SMALL</c>: the server's own key is below the security level.</summary>
+    internal const long ServerKeyTooWeak = 66;
+
+    /// <summary><c>X509_V_ERR_CA_KEY_TOO_SMALL</c>: an issuer's key is below the security level.</summary>
+    internal const long IssuerKeyTooWeak = 67;
+
+    /// <summary><c>X509_V_ERR_CA_MD_TOO_WEAK</c>: a signature below the trust anchor's is below the security level.</summary>
+    internal const long SignatureDigestTooWeak = 68;
+
     /// <summary><c>X509_V_ERR_INVALID_CA</c>.</summary>
     internal const long InvalidCaCertificate = 79;
 

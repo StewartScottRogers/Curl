@@ -90,6 +90,16 @@ public sealed class OciRegistryProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_RegistryErrorWithControlCharacters_EscapesThem()
+    {
+        var connector = new SequenceConnector(SequenceConnector.Respond("401 Unauthorized", """{"errors":[{"code":"UNAUTHORIZED","message":"a\u001b\nb"}]}"""));
+
+        var (result, _) = await PullAsync(connector, "oci://reg.example/alpine");
+
+        Assert.AreEqual("The requested URL returned error: 401 (UNAUTHORIZED: a\\x1B\\x0Ab)", result.ErrorMessage);
+    }
+
+    [TestMethod]
     [DataRow("401 Unauthorized")]
     [DataRow("401 Unauthorized\r\nWWW-Authenticate: Bearer realm=\"not a url\"")]
     public async Task ExecuteAsync_UnauthorizedWithoutUsableChallenge_FailsAsLoginDenied(string head)
@@ -101,6 +111,22 @@ public sealed class OciRegistryProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.LoginDenied, result.ExitCode);
         Assert.AreEqual("The requested URL returned error: 401 (UNAUTHORIZED: authentication required)", result.ErrorMessage);
         Assert.HasCount(1, connector.Targets);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_BasicChallengeLineBeforeBearer_AsksTheBearerRealmForAToken()
+    {
+        var connector = new SequenceConnector(
+            SequenceConnector.Respond("401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nWWW-Authenticate: Bearer realm=\"https://auth.example/token\",service=\"reg\""),
+            SequenceConnector.Respond("200 OK", """{"token":"t0k"}"""),
+            SequenceConnector.Respond("200 OK", "blob"));
+
+        var (result, output) = await PullAsync(connector, "oci://reg.example/alpine@" + Sha256Of("blob"), new NetworkCredential("u", "p"));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("blob", output);
+        Assert.Contains("GET /token?service=reg", connector[1].Written);
+        Assert.Contains("Authorization: Bearer t0k", connector[2].Written);
     }
 
     [TestMethod]

@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Cli;
 using Curl.Console;
 using Curl.Protocol.Abstractions;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -58,6 +59,6 @@ public sealed class Cgr163Tests
         CommandLineParseResult parsed = CommandLineParser.Parse(["--doh-url", dohUrl, "http://foo.test:21802/x"], _ => true);
         Assert.IsTrue(parsed.IsAccepted);
         return EngineComposition.CreateDnsResolver(
-            EasyOptionsFromCommandLine.NetworkOf(parsed.Options), EasyOptionsFromCommandLine.TlsOf(parsed.Options), TimeProvider.System, new ScriptedTcpDialer(dohServer), allowsPlainHttpDohUrl: allowsPlainHttpDohUrl);
+            EasyOptionsFromCommandLine.NetworkOf(parsed.Options), EasyOptionsFromCommandLine.TlsOf(parsed.Options), HttpVersion.None, TimeProvider.System, new ScriptedTcpDialer(dohServer), allowsPlainHttpDohUrl: allowsPlainHttpDohUrl);
     }
 }

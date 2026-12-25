@@ -133,6 +133,9 @@ internal sealed class ImapControlChannel(
     /// </summary>
     public bool HasUnreadBytes => bufferStart < bufferEnd;
 
+    /// <summary>Gets how many bytes are already read and waiting, as curl's receive buffer holds after a response line.</summary>
+    public int UnreadByteCount => bufferEnd - bufferStart;
+
     /// <summary>
     /// Gets what the latest read of the connection threw, as a TCP reset does; <see langword="null" />
     /// when that read returned or ended cleanly, so an empty literal piece is a clean close or this failure (STD-413).
@@ -158,8 +161,8 @@ internal sealed class ImapControlChannel(
     /// <summary>How long a read waits for the server before ending the transfer as <see cref="ServerResponseTimeoutException" />: curl's pingpong timeout (STD-439).</summary>
     public TimeSpan ServerResponseTimeout { get; init; } = Timeout.InfiniteTimeSpan;
 
-    /// <summary>How long the wait for the end-of-session reply lasts: curl's disconnect waits about one second (STD-411).</summary>
-    private static readonly TimeSpan ShutdownReplyTimeout = TimeSpan.FromSeconds(1);
+    /// <summary>How long the wait for the end-of-session reply lasts: curl's disconnect waits two seconds, measured with curl 8.24.0 (BL-7058).</summary>
+    private static readonly TimeSpan ShutdownReplyTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// Runs <paramref name="exchange" /> with a one-second limit on every send and read, restoring the transfer's token after;
@@ -169,7 +172,7 @@ internal sealed class ImapControlChannel(
     {
         CancellationToken transferToken = CancellationToken;
         using var limit = new CancellationTokenSource(ShutdownReplyTimeout, TimeProvider);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken, limit.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken.IsCancellationRequested ? default : transferToken, limit.Token);
         CancellationToken = linked.Token;
         try
         {
@@ -177,6 +180,10 @@ internal sealed class ImapControlChannel(
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (ServerResponseTimeoutException)
+        {
+            // The end-of-session reply outlasting the server response timeout changes nothing either.
         }
         finally
         {
@@ -298,6 +305,56 @@ internal sealed class ImapControlChannel(
                 return acceptsContinuation
                     ? Continued(line)
                     : throw new ImapWeirdResponseException(ImapSessionMessages.UnexpectedContinuation);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether the bytes already read and not yet taken hold another literal's opening brace,
+    /// as the rest of the buffer curl checks after a listing's literal.
+    /// </summary>
+    public bool UnreadBytesHoldLiteral() =>
+        ImapListedResponses.HoldsLiteral(Encoding.Latin1.GetString(buffer, bufferStart, bufferEnd - bufferStart));
+
+    /// <summary>
+    /// Reads up to the line completing the response tagged <see cref="Tag" /> after a <c>FETCH</c>
+    /// literal was copied, as curl's final <c>FETCH</c> state does: untagged lines are skipped, and a
+    /// line that is neither untagged nor the completion and holds a <c>{</c> outside quotes is
+    /// more response data than the transfer took, which ends the read.
+    /// </summary>
+    /// <param name="ignoresContinuation">
+    /// Whether a continuation line is skipped, as for a custom <c>-X</c> request, in place of being exit 8.
+    /// </param>
+    /// <returns>
+    /// The completion, an <see cref="ImapResponseStatus.MultipleLiterals" /> response when another
+    /// literal came first, or <see langword="null" /> when the server closed the connection first.
+    /// </returns>
+    /// <exception cref="InvalidDataException">A line reached 65536 bytes (exit 100).</exception>
+    /// <exception cref="ImapWeirdResponseException">A line held a NUL byte, or was a continuation not skipped (exit 8).</exception>
+    public async ValueTask<ImapResponse?> ReadFetchCompletionAsync(bool ignoresContinuation)
+    {
+        while (await ReadLineAsync(0).ConfigureAwait(false) is { } line)
+        {
+            if (line.StartsWith(Tag + " ", StringComparison.Ordinal))
+            {
+                return Tagged(line, []);
+            }
+
+            if (line.StartsWith("* ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!ignoresContinuation && IsContinuation(line))
+            {
+                throw new ImapWeirdResponseException(ImapSessionMessages.UnexpectedContinuation);
+            }
+
+            if (ImapListedResponses.HoldsLiteral(line))
+            {
+                return new ImapResponse(ImapResponseStatus.MultipleLiterals, []);
             }
         }
 

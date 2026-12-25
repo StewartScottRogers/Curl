@@ -24,6 +24,9 @@ public sealed class HttpEarlyResponseConnectionTests
     [DataRow(Reply, 401, DisplayName = "Status line")]
     [DataRow("not a status line\r\n", null, DisplayName = "Not a status line")]
     [DataRow("HTTP/1.1 200", null, DisplayName = "Connection ends before a line feed")]
+    [DataRow("\r\nHTTP/1.1 401 Unauthorized\r\n", null, DisplayName = "Empty line first")]
+    [DataRow("HTTP/1.1 100 Continue\r\nA: b\r\n\r\nHTTP/1.1 102 Processing\n\n" + Reply, 401, DisplayName = "Interim replies first")]
+    [DataRow("HTTP/1.1 101 Switching Protocols\r\n\r\n" + Reply, 101, DisplayName = "Another protocol")]
     public async Task ReadStatusCodeAsync_Reply_GivesTheFirstLinesStatusCode(string reply, int? expected)
     {
         foreach (int chunkSize in ChunkSizes)

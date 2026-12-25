@@ -1,6 +1,6 @@
-﻿using Curl.Http3;
-using Curl.Original.Protocol.Http.Fakes;
 using System.Text;
+using Curl.Http3;
+using Curl.Original.Protocol.Http.Fakes;
 using Curl.Protocol.Abstractions;
 using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
@@ -13,7 +13,7 @@ namespace Curl.Original.Protocol.Http;
 /// </summary>
 public sealed partial class HttpProtocolHandlerTests
 {
-    private const string Http3FramingBrokenMessage = "ngtcp2_conn_writev_stream returned error: ERR_CLOSING";
+    private const string Http3FramingBrokenMessage = "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE";
 
     [TestMethod]
     [DataRow("200", "10", "01234567890123456789", 0, DisplayName = "20 bytes with content-length 10")]

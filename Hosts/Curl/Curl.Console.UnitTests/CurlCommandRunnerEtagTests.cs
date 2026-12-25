@@ -121,10 +121,10 @@ public sealed class CurlCommandRunnerEtagTests
         Diagnostics.Assert("e.txt", "\"2\"\n", WrittenText("e.txt"));
         Diagnostics.Assert(
             "write modes",
-            string.Join(",", FileWriteMode.Append, FileWriteMode.Truncate, FileWriteMode.Truncate),
+            string.Join(",", FileWriteMode.Append, FileWriteMode.Truncate),
             string.Join(",", files.WriteModes));
         Assert.AreEqual("\"2\"\n", WrittenText("e.txt"));
-        CollectionAssert.AreEqual(new[] { FileWriteMode.Append, FileWriteMode.Truncate, FileWriteMode.Truncate }, files.WriteModes);
+        CollectionAssert.AreEqual(new[] { FileWriteMode.Append, FileWriteMode.Truncate }, files.WriteModes);
     }
 
     [TestMethod]
@@ -139,34 +139,34 @@ public sealed class CurlCommandRunnerEtagTests
     }
 
     [TestMethod]
-    public async Task RunAsync_EtagSaveToStandardOutput_WritesTheEtagBeforeTheBody()
+    public async Task RunAsync_EtagSaveToStandardOutput_WritesTheEtagAfterTheBody()
     {
         int exitCode = await RunAsync(["-s", "--etag-save", "-", Url], Answering(Ok, "ETag: \"new1\""));
 
         Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Assert("stdout", "\"new1\"\nhi", StandardOutputText);
+        Diagnostics.Assert("stdout", "hi\"new1\"\n", StandardOutputText);
         Diagnostics.Assert("files written", 0, files.WriteModes.Count);
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual("\"new1\"\nhi", StandardOutputText);
+        Assert.AreEqual("hi\"new1\"\n", StandardOutputText);
         Assert.IsEmpty(files.WriteModes);
     }
 
     [TestMethod]
-    public async Task RunAsync_EtagSaveToStandardOutputWithDumpHeaderToStandardOutput_WritesTheHeaderLineFirst()
+    public async Task RunAsync_EtagSaveToStandardOutputWithDumpHeaderToStandardOutput_WritesTheEtagAfterTheBody()
     {
         await RunAsync(["-s", "-D", "-", "--etag-save", "-", Url], Answering(Ok, "ETag: \"e1\"", "Content-Length: 2"));
 
-        Diagnostics.Diff("stdout", "HTTP/1.1 200 OK\r\nETag: \"e1\"\r\n\"e1\"\nContent-Length: 2\r\n\r\nhi", StandardOutputText);
-        Assert.AreEqual("HTTP/1.1 200 OK\r\nETag: \"e1\"\r\n\"e1\"\nContent-Length: 2\r\n\r\nhi", StandardOutputText);
+        Diagnostics.Diff("stdout", "HTTP/1.1 200 OK\r\nETag: \"e1\"\r\nContent-Length: 2\r\n\r\nhi\"e1\"\n", StandardOutputText);
+        Assert.AreEqual("HTTP/1.1 200 OK\r\nETag: \"e1\"\r\nContent-Length: 2\r\n\r\nhi\"e1\"\n", StandardOutputText);
     }
 
     [TestMethod]
-    public async Task RunAsync_EtagSaveToStandardOutputWithShowHeaders_WritesTheEtagBeforeItsHeaderLine()
+    public async Task RunAsync_EtagSaveToStandardOutputWithShowHeaders_WritesTheEtagAfterTheBody()
     {
         await RunAsync(["-s", "-i", "--etag-save", "-", Url], Answering(Ok, "ETag: \"e1\"", "Content-Length: 2"));
 
-        Diagnostics.Diff("stdout", "HTTP/1.1 200 OK\r\n\"e1\"\nETag: \"e1\"\r\nContent-Length: 2\r\n\r\nhi", StandardOutputText);
-        Assert.AreEqual("HTTP/1.1 200 OK\r\n\"e1\"\nETag: \"e1\"\r\nContent-Length: 2\r\n\r\nhi", StandardOutputText);
+        Diagnostics.Diff("stdout", "HTTP/1.1 200 OK\r\nETag: \"e1\"\r\nContent-Length: 2\r\n\r\nhi\"e1\"\n", StandardOutputText);
+        Assert.AreEqual("HTTP/1.1 200 OK\r\nETag: \"e1\"\r\nContent-Length: 2\r\n\r\nhi\"e1\"\n", StandardOutputText);
     }
 
     [TestMethod]
@@ -334,15 +334,70 @@ public sealed class CurlCommandRunnerEtagTests
     }
 
     [TestMethod]
-    public async Task RunAsync_EtagSaveFileCannotBeReopenedForAnEtag_FailsTheHeaderWrite()
+    public async Task RunAsync_EtagSaveFileCannotBeReopenedForAnEtag_FailsTheTransferAfterIt()
     {
-        files.UntruncatablePaths.Add("e.txt");
-        Diagnostics.Arrange("untruncatable path", "e.txt");
+        RecordingProtocolHandler answering = Answering(Ok, "ETag: \"e1\"");
+        RecordingProtocolHandler http = new("http", context =>
+        {
+            files.UnwritablePaths.Add("e.txt");
+            return answering.ExecuteAsync(context);
+        });
+        Diagnostics.Arrange("unwritable once the transfer runs", "e.txt");
 
-        int exitCode = await RunAsync(["-s", "--etag-save", "e.txt", Url], Answering(Ok, "ETag: \"e1\""));
+        int exitCode = await RunAsync(["-sS", "--etag-save", "e.txt", Url], http);
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
+        Diagnostics.Assert("stderr", "curl: Failed writing etag\ncurl: (23) Failure writing output to destination\n", StandardErrorText.Replace("\r\n", "\n", StringComparison.Ordinal));
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
+        Assert.AreEqual("curl: Failed writing etag" + NewLine + "curl: (23) Failure writing output to destination" + NewLine, StandardErrorText);
+    }
+
+    [TestMethod]
+    [DataRow(CurlExitCode.PartialFile)]
+    [DataRow(CurlExitCode.HttpReturnedError)]
+    public async Task RunAsync_EtagSaveWithATransferThatFails_KeepsTheFileAsItWas(CurlExitCode failure)
+    {
+        files.ExistingContent["e.txt"] = Encoding.ASCII.GetBytes("OLD");
+        Diagnostics.Arrange("existing e.txt", "OLD");
+        RecordingProtocolHandler http = AnsweringEachAttempt([(failure, "ETag: \"failed\"")]);
+
+        int exitCode = await RunAsync(["-s", "--etag-save", "e.txt", Url], http);
+
+        Diagnostics.Assert("exit code", (int)failure, exitCode);
+        Diagnostics.Assert("e.txt", "OLD", WrittenText("e.txt"));
+        Assert.AreEqual((int)failure, exitCode);
+        Assert.AreEqual("OLD", WrittenText("e.txt"));
+        CollectionAssert.DoesNotContain(files.WriteModes, FileWriteMode.Truncate);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_EtagSaveWithARetriedAttemptThatSentAnEtag_DropsItAndKeepsTheFile()
+    {
+        files.ExistingContent["e.txt"] = Encoding.ASCII.GetBytes("OLD");
+        Diagnostics.Arrange("existing e.txt", "OLD");
+        RecordingProtocolHandler http = AnsweringEachAttempt([(CurlExitCode.PartialFile, "ETag: \"failed\""), (CurlExitCode.Ok, "Content-Length: 2")]);
+
+        int exitCode = await RunAsync(["-s", "--retry", "1", "--retry-delay", "0", "--retry-all-errors", "--etag-save", "e.txt", Url], http);
+
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("attempts", 2, http.Contexts.Count);
+        Diagnostics.Assert("e.txt", "OLD", WrittenText("e.txt"));
+        Assert.AreEqual(0, exitCode);
+        Assert.HasCount(2, http.Contexts);
+        Assert.AreEqual("OLD", WrittenText("e.txt"));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_EtagSaveWithARetriedAttemptThenASuccessWithAnEtag_SavesTheSuccessesEtag()
+    {
+        RecordingProtocolHandler http = AnsweringEachAttempt([(CurlExitCode.PartialFile, "ETag: \"failed\""), (CurlExitCode.Ok, "ETag: \"done\"")]);
+
+        int exitCode = await RunAsync(["-s", "--retry", "1", "--retry-delay", "0", "--retry-all-errors", "--etag-save", "e.txt", Url], http);
+
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("e.txt", "\"done\"\n", WrittenText("e.txt"));
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("\"done\"\n", WrittenText("e.txt"));
     }
 
     [TestMethod]
@@ -503,6 +558,24 @@ public sealed class CurlCommandRunnerEtagTests
             await context.Output.WriteAsync("hi"u8.ToArray(), context.CancellationToken);
             return TransferResult.Success(2) with { Report = new TransferReport { ResponseCode = 200 } };
         });
+
+    /// <summary>
+    /// An <c>http</c> handler whose <c>n</c>th attempt answers 200 OK with its header line, then ends with its exit code,
+    /// the last entry answering every later attempt.
+    /// </summary>
+    private static RecordingProtocolHandler AnsweringEachAttempt((CurlExitCode ExitCode, string HeaderLine)[] attempts)
+    {
+        int made = 0;
+        return new("http", async context =>
+        {
+            (CurlExitCode exitCode, string headerLine) = attempts[Math.Min(made++, attempts.Length - 1)];
+            await context.HeaderOutput!.WriteAsync(Encoding.ASCII.GetBytes(Ok + "\r\n" + headerLine + "\r\n\r\n"), context.CancellationToken);
+            await context.Output.WriteAsync("hi"u8.ToArray(), context.CancellationToken);
+            return exitCode == CurlExitCode.Ok
+                ? TransferResult.Success(2) with { Report = new TransferReport { ResponseCode = 200 } }
+                : TransferResult.Failure(exitCode, "failed");
+        });
+    }
 
     private static string[] HeadersSent(RecordingProtocolHandler http, int transfer) =>
         [.. http.Contexts[transfer].Http!.Headers];

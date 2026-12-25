@@ -1,4 +1,5 @@
 using System.Text;
+using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
 namespace Curl.Console;
@@ -81,6 +82,24 @@ public sealed class DumpHeaderOutputStreamTests
         Diagnostics.Act("thrown", thrown.GetType().Name);
 
         Diagnostics.Assert("thrown", nameof(IOException), thrown.GetType().Name);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_StandardOutputTookNothing_RethrowsAPlainIOExceptionSoTheHandlerNamesACallbackError()
+    {
+        DumpHeaderOutputStream stream = new(new ClosedOutputStream(), "-", null);
+        Diagnostics.Arrange("destination", "throws OutputWriteFailedException");
+
+        IOException thrown = await Assert.ThrowsExactlyAsync<IOException>(async () => await stream.WriteAsync(HeaderLine));
+
+        Diagnostics.Assert("inner", nameof(OutputWriteFailedException), thrown.InnerException!.GetType().Name);
+        Assert.IsInstanceOfType<OutputWriteFailedException>(thrown.InnerException);
+    }
+
+    private sealed class ClosedOutputStream : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new OutputWriteFailedException(0, "closed");
     }
 
     [TestMethod]

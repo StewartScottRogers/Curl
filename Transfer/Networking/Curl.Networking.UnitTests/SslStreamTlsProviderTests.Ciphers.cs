@@ -71,19 +71,12 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     [DataRow("ECDHE-RSA-AES128-GCM-SHA256", null, "failed setting cipher list: ECDHE-RSA-AES128-GCM-SHA256")]
     [DataRow(null, "TLS_AES_128_GCM_SHA256", "failed setting TLS 1.3 cipher suite: TLS_AES_128_GCM_SHA256")]
+    [OSCondition(OperatingSystems.Windows)] // Only Windows lacks CipherSuitesPolicy; elsewhere the OpenSSL build applies the list.
     public async Task AuthenticateAsClientAsync_WithValidCiphersInTheOpenSslBuildOnWindows_FailsWithSslCipherInsteadOfThrowing(
         string? ciphers,
         string? tls13Ciphers,
         string expectedMessage)
     {
-        Diagnostics.Arrange("platform", "Windows only");
-        Diagnostics.Act("running on Windows", OperatingSystem.IsWindows());
-        Diagnostics.Assert("running on Windows", true, OperatingSystem.IsWindows());
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Inconclusive("Only Windows lacks CipherSuitesPolicy; elsewhere the OpenSSL build applies the list.");
-        }
-
         var result = await HandshakeAsync(
             new TlsClientOptions(Insecure: true, Ciphers: ciphers, Tls13Ciphers: tls13Ciphers),
             CertificateHost,

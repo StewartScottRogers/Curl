@@ -14,9 +14,6 @@ internal static class LdapVerboseLines
     /// <summary>The line WinLDAP's build writes first once connected.</summary>
     internal const string WinLdapVendor = "LDAP local: LDAP Vendor = Microsoft Corporation. ; LDAP Version = 510";
 
-    /// <summary>The OpenLDAP build's connection number for a URL refused before a connection was made.</summary>
-    internal const long NoConnection = -1;
-
     /// <summary>curl's texts for its exit codes, which it returns without writing them as a <c>-v</c> line.</summary>
     private static readonly string[] UnwrittenMessages = ["Login denied", "LDAP: cannot bind", "Failure when receiving data from the peer"];
 
@@ -62,22 +59,14 @@ internal static class LdapVerboseLines
     internal static string MoreThan(int entryCount) =>
         string.Create(CultureInfo.InvariantCulture, $"There are more than {entryCount} entries");
 
-    /// <summary>Formats the line for a connection curl keeps once the transfer is done.</summary>
-    /// <param name="connectionNumber">curl's number for the connection.</param>
-    /// <param name="host">The host the connection was opened to.</param>
-    /// <param name="port">The port the connection was opened to.</param>
-    /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:18389 left intact</c>.</returns>
-    internal static string LeftIntact(long connectionNumber, string host, int port) =>
-        string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {host}:{port} left intact");
-
-    /// <summary>Formats the line for the connection WinLDAP's build closes after every transfer.</summary>
+    /// <summary>Formats the line for the connection curl closes after a transfer that succeeded: every transfer on WinLDAP's build, and on OpenLDAP's since curl 8.23.0.</summary>
     /// <param name="connectionNumber">curl's number for the connection.</param>
     /// <returns>The line, such as <c>shutting down connection #0</c>.</returns>
     internal static string ShuttingDown(long connectionNumber) =>
         string.Create(CultureInfo.InvariantCulture, $"shutting down connection #{connectionNumber}");
 
     /// <summary>Formats the line for the connection the OpenLDAP build closes after a failure.</summary>
-    /// <param name="connectionNumber">curl's number for the connection; <see cref="NoConnection" /> when none was made.</param>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
     /// <returns>The line, such as <c>closing connection #0</c>.</returns>
     internal static string Closing(long connectionNumber) =>
         string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}");

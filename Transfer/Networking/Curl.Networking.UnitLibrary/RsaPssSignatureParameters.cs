@@ -28,13 +28,29 @@ internal sealed record RsaPssSignatureParameters(HashAlgorithmName Hash, HashAlg
             ["2.16.840.1.101.3.4.2.3"] = HashAlgorithmName.SHA512,
         }.ToFrozenDictionary();
 
+    // A client key may also name these, which Curl.Cryptography computes for MGF1. No TLS scheme signs an RSA-PSS message with one.
+    private static readonly FrozenDictionary<string, HashAlgorithmName> KeyHashes =
+        new Dictionary<string, HashAlgorithmName>(Hashes)
+        {
+            ["2.16.840.1.101.3.4.2.4"] = new("SHA224"),
+            ["2.16.840.1.101.3.4.2.5"] = new("SHA512/224"),
+            ["2.16.840.1.101.3.4.2.6"] = new("SHA512/256"),
+        }.ToFrozenDictionary();
+
     /// <summary>
     /// Reads parameters that name SHA-1, SHA-256, SHA-384 or SHA-512, MGF1 over any of those, a
     /// salt length from zero to <see cref="int.MaxValue" /> and trailer field 1.
     /// </summary>
     /// <param name="parameters">The DER of the algorithm identifier's parameters.</param>
     /// <returns>The parameters, or <see langword="null" /> for any other or malformed ones.</returns>
-    public static RsaPssSignatureParameters? Read(ReadOnlyMemory<byte> parameters)
+    public static RsaPssSignatureParameters? Read(ReadOnlyMemory<byte> parameters) => Read(parameters, Hashes);
+
+    /// <summary>Reads the parameters of an <c>id-RSASSA-PSS</c> key, as <see cref="Read(ReadOnlyMemory{byte})" /> does but with SHA-224, SHA-512/224 and SHA-512/256 as well.</summary>
+    /// <param name="parameters">The DER of the algorithm identifier's parameters.</param>
+    /// <returns>The parameters, whose salt length is the least the key signs with, or <see langword="null" /> for any other or malformed ones.</returns>
+    public static RsaPssSignatureParameters? ReadOfKey(ReadOnlyMemory<byte> parameters) => Read(parameters, KeyHashes);
+
+    private static RsaPssSignatureParameters? Read(ReadOnlyMemory<byte> parameters, FrozenDictionary<string, HashAlgorithmName> hashes)
     {
         try
         {
@@ -44,7 +60,7 @@ internal sealed record RsaPssSignatureParameters(HashAlgorithmName Hash, HashAlg
             var saltLength = ReadInteger(ReadExplicit(fields, 2), absent: 20);
             var trailerField = ReadInteger(ReadExplicit(fields, 3), absent: 1);
             fields.ThrowIfNotEmpty();
-            return trailerField == BigInteger.One ? Admit(hashOid, maskHashOid, saltLength) : null;
+            return trailerField == BigInteger.One ? Admit(hashes, hashOid, maskHashOid, saltLength) : null;
         }
         catch (AsnContentException)
         {
@@ -52,8 +68,9 @@ internal sealed record RsaPssSignatureParameters(HashAlgorithmName Hash, HashAlg
         }
     }
 
-    private static RsaPssSignatureParameters? Admit(string hashOid, string maskHashOid, BigInteger saltLength) =>
-        Hashes.TryGetValue(hashOid, out var hash) && Hashes.TryGetValue(maskHashOid, out var maskHash)
+    private static RsaPssSignatureParameters? Admit(
+        FrozenDictionary<string, HashAlgorithmName> hashes, string hashOid, string maskHashOid, BigInteger saltLength) =>
+        hashes.TryGetValue(hashOid, out var hash) && hashes.TryGetValue(maskHashOid, out var maskHash)
             && saltLength >= 0 && saltLength <= int.MaxValue
             ? new(hash, maskHash, (int)saltLength)
             : null;

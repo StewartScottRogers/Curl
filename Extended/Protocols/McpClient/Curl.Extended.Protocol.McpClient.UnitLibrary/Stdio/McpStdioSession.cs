@@ -12,6 +12,9 @@ public sealed class McpStdioSession : IAsyncDisposable
     /// <summary>How long <see cref="EndAsync"/> waits for the server to exit after its standard input closes before it kills it.</summary>
     public static readonly TimeSpan ExitGracePeriod = TimeSpan.FromSeconds(5);
 
+    /// <summary>How long ending a session waits, once the server has exited or been killed, for the rest of a piped standard error.</summary>
+    public static readonly TimeSpan StandardErrorDrainLimit = TimeSpan.FromSeconds(1);
+
     private static readonly byte[] Newline = [(byte)'\n'];
 
     private readonly IMcpServerProcess process;
@@ -19,6 +22,7 @@ public sealed class McpStdioSession : IAsyncDisposable
     private readonly McpLineReader lineReader;
     private readonly TimeSpan? maxTime;
     private readonly long operationStarted;
+    private readonly Task standardErrorCopy;
     private bool ended;
 
     /// <summary>Creates a session over the started <paramref name="process"/>.</summary>
@@ -26,7 +30,11 @@ public sealed class McpStdioSession : IAsyncDisposable
     /// <param name="timeProvider">The clock the grace period and <paramref name="maxTime"/> are counted on.</param>
     /// <param name="maxTime">The <c>-m</c> limit on the whole operation, or <see langword="null"/> for none.</param>
     /// <param name="operationStarted">The <paramref name="timeProvider"/> timestamp the operation began at, or <see langword="null"/> for now.</param>
-    public McpStdioSession(IMcpServerProcess process, TimeProvider timeProvider, TimeSpan? maxTime = null, long? operationStarted = null)
+    /// <param name="standardErrorDestination">
+    /// Where a piped <see cref="IMcpServerProcess.StandardError"/> is copied as it arrives, or <see langword="null"/> to
+    /// copy nothing.
+    /// </param>
+    public McpStdioSession(IMcpServerProcess process, TimeProvider timeProvider, TimeSpan? maxTime = null, long? operationStarted = null, Stream? standardErrorDestination = null)
     {
         ArgumentNullException.ThrowIfNull(process);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -35,6 +43,9 @@ public sealed class McpStdioSession : IAsyncDisposable
         this.maxTime = maxTime;
         this.operationStarted = operationStarted ?? timeProvider.GetTimestamp();
         lineReader = new McpLineReader(process.StandardOutput);
+        standardErrorCopy = process.StandardError is { } standardError && standardErrorDestination is not null
+            ? CopyStandardErrorAsync(standardError, standardErrorDestination)
+            : Task.CompletedTask;
     }
 
     /// <summary>Writes <paramref name="message"/>, such as a notification, as one line on the server's standard input.</summary>
@@ -55,8 +66,8 @@ public sealed class McpStdioSession : IAsyncDisposable
 
     /// <summary>
     /// Writes <paramref name="request"/> as one line and returns the response to it, reading
-    /// standard output line by line and skipping empty lines, server notifications, server requests
-    /// and responses to other ids.
+    /// standard output line by line. A server's <c>ping</c> is answered with an empty result; empty lines, server
+    /// notifications, other server requests and responses to other ids are skipped.
     /// </summary>
     /// <exception cref="McpServerExitedException">Standard output ended before the response came.</exception>
     /// <exception cref="McpWireFormatException">A line is not a JSON-RPC 2.0 message, or the response is malformed.</exception>
@@ -68,10 +79,19 @@ public sealed class McpStdioSession : IAsyncDisposable
         {
             var line = await lineReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)
                 ?? throw new McpServerExitedException($"The MCP server exited before it answered request {request.Id}.");
-            var response = line.Length == 0 ? null : McpResponseReader.ReadResponse(line, request.Id);
-            if (response is not null)
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            if (McpResponseReader.ReadResponse(line, request.Id) is { } response)
             {
                 return response;
+            }
+
+            if (McpResponseReader.WritePingAnswer(line) is { } answer)
+            {
+                await SendMessageAsync(answer, cancellationToken).ConfigureAwait(false);
             }
         }
     }
@@ -120,6 +140,38 @@ public sealed class McpStdioSession : IAsyncDisposable
             process.Kill();
         }
 
+        await DrainStandardErrorAsync().ConfigureAwait(false);
         process.Dispose();
+    }
+
+    // A program the server started and left running holds the pipe open: the rest is then given up.
+    private async Task DrainStandardErrorAsync()
+    {
+        try
+        {
+            await standardErrorCopy.WaitAsync(StandardErrorDrainLimit, timeProvider).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+        }
+    }
+
+    // Each piece is written and flushed as it comes, as an inherited standard error would be. A failed read or write
+    // ends the copy and leaves the transfer as it was, as curl ignores a failed write to its standard error.
+    private static async Task CopyStandardErrorAsync(Stream standardError, Stream destination)
+    {
+        var buffer = new byte[4096];
+        try
+        {
+            int read;
+            while ((read = await standardError.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+            {
+                await destination.WriteAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
+                await destination.FlushAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception failure) when (failure is IOException or ObjectDisposedException)
+        {
+        }
     }
 }

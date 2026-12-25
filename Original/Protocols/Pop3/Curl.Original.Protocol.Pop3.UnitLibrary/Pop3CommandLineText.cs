@@ -28,4 +28,5 @@ internal sealed class Pop3CommandLineText(Encoding encoding)
     /// </summary>
     /// <param name="text">The text as given on the command line.</param>
     /// <returns>One character per byte curl sends.</returns>
-    public string ToWire(string text) => Encoding.Latin1.GetString(encoding.GetBytes(text));}
+    public string ToWire(string text) => Encoding.Latin1.GetString(encoding.GetBytes(text));
+}

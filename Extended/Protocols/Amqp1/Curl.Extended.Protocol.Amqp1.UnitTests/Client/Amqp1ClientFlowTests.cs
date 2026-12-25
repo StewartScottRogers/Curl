@@ -116,6 +116,25 @@ public sealed class Amqp1ClientFlowTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RunAsync_NoBodyTransferAborted_DiscardsItWritesNothingAndFailsWithExit8_Part2Section2_7_5(bool isFirstFrame)
+    {
+        var message = DataMessage("HALF");
+        MemoryStream output = new();
+        byte[] started = isFirstFrame ? [] : Transfer(message, more: true);
+        ScriptedAmqp1Connection connection = new([
+            .. Authenticated, .. Opened(false), .. started, .. Transfer([], aborted: true), .. Transfer(DataMessage("WHOLE")), .. Closed]);
+
+        var failure = await RunAsync(connection, output);
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, failure!.ExitCode);
+        Assert.AreEqual("Weird server reply: AMQP 1.0 sender aborted the delivery", failure.Message);
+        Assert.AreEqual(0, output.Length);
+        Assert.DoesNotContain("disposition", Names(connection));
+    }
+
+    [TestMethod]
     public async Task RunAsync_NoBodyTransferOnUnattachedHandle_EndsTheSessionWithUnattachedHandleAndWritesNothing_Part2Section2_7_5()
     {
         MemoryStream output = new();
@@ -194,6 +213,16 @@ public sealed class Amqp1ClientFlowTests
 
         Assert.AreEqual(CurlExitCode.SendError, failure!.ExitCode);
         Assert.AreEqual(message, failure.Message);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_DetachErrorWithControlCharacters_EscapesThem()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Detach(Error(new Amqp1Symbol("amqp:not-found"), "no\u001b\nq"))]);
+
+        var failure = await RunAsync(connection, new MemoryStream());
+
+        Assert.AreEqual("AMQP 1.0 detach error: amqp:not-found: no\\x1B\\x0Aq", failure!.Message);
     }
 
     [TestMethod]
@@ -291,6 +320,60 @@ public sealed class Amqp1ClientFlowTests
     }
 
     [TestMethod]
+    public async Task RunAsync_OutputFailsAtFlush_SettlesTheDeliveryReleasedSoTheMessageIsNotConsumed_Ext217()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("abc"))]);
+
+        var failure = await RunAsync(connection, new UnflushableStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        var disposition = Written(connection).Single(frame => frame.Performative?.Type == Amqp1CompositeType.Disposition).Performative!;
+        Assert.AreEqual(Amqp1CompositeType.Released, Amqp1Composite.Read(disposition["state"]).Type);
+    }
+
+    [TestMethod]
+    [DataRow("map", "a map")]
+    [DataRow("list", "a list")]
+    [DataRow("array", "an array")]
+    [DataRow("described", "a described value")]
+    [DataRow("decimal", "a decimal")]
+    public async Task RunAsync_NoBodyValueWithNoTextForm_WritesNothingReleasesItAndFailsWithExit23_Ext261(string kind, string named)
+    {
+        object value = kind switch
+        {
+            "map" => new Amqp1Map([new("k1", "val1")]),
+            "list" => new List<object?> { 1 },
+            "array" => new Amqp1Array(Amqp1FormatCode.SmallInt, [1]),
+            "described" => new Amqp1Described(new Amqp1Symbol("d"), "v"),
+            _ => new Amqp1Decimal(new byte[4]),
+        };
+        var message = Message(new Amqp1Section(Amqp1SectionType.AmqpValue, value));
+        MemoryStream output = new();
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(message)]);
+
+        var failure = await RunAsync(connection, output);
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        Assert.AreEqual($"AMQP 1.0 message body holds {named}, which cannot be written; the message was not accepted", failure.Message);
+        Assert.AreEqual(0, output.Length);
+        var disposition = Written(connection).Single(frame => frame.Performative?.Type == Amqp1CompositeType.Disposition).Performative!;
+        Assert.AreEqual(Amqp1CompositeType.Released, Amqp1Composite.Read(disposition["state"]).Type);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_NoBodySequenceHoldingAMap_WritesNoneOfIt_Ext261()
+    {
+        var message = Message(new Amqp1Section(Amqp1SectionType.AmqpSequence, new List<object?> { "a", new Amqp1Map([]) }));
+        MemoryStream output = new();
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(message)]);
+
+        var failure = await RunAsync(connection, output);
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        Assert.AreEqual(0, output.Length);
+    }
+
+    [TestMethod]
     public void OutputBytesOf_EachValueKind_WritesItsText()
     {
         Assert.AreEqual("ab", Text(new byte[] { (byte)'a', (byte)'b' }));
@@ -300,10 +383,11 @@ public sealed class Amqp1ClientFlowTests
         Assert.AreEqual("false", Text(false));
         Assert.AreEqual("1.5", Text(1.5));
         Assert.AreEqual("", Text(null));
-        Assert.AreEqual("", Text(new List<object?> { 1 }));
+        Assert.AreEqual("-5", Text(new Amqp1Timestamp(-5)));
+        Assert.IsNull(Amqp1ClientFlow.OutputBytesOf(new List<object?> { 1 }));
     }
 
-    private static string Text(object? value) => Encoding.UTF8.GetString(Amqp1ClientFlow.OutputBytesOf(value));
+    private static string Text(object? value) => Encoding.UTF8.GetString(Amqp1ClientFlow.OutputBytesOf(value)!);
 
     [TestMethod]
     public async Task RunAsync_PeerIdleTimeOut1000ms_SendsAnEmptyFrameEvery500msWhileWaitingForTheOutcome_Part2Section2_4_5()
@@ -447,6 +531,25 @@ public sealed class Amqp1ClientFlowTests
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
+    [TestMethod]
+    public async Task RunAsync_OutputLosesTheBodyWithoutFailingTheWrite_SettlesTheDeliveryReleased_Ext217()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("abc"))]);
+
+        var failure = await RunAsync(connection, new BufferingLosingStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        var disposition = Written(connection).Single(frame => frame.Performative?.Type == Amqp1CompositeType.Disposition).Performative!;
+        Assert.AreEqual(Amqp1CompositeType.Released, Amqp1Composite.Read(disposition["state"]).Type);
+    }
+
+    /// <summary>A buffered output that loses its bytes: writes and ordinary flushes succeed, only a confirming flush fails.</summary>
+    private sealed class BufferingLosingStream : MemoryStream
+    {
+        public override Task FlushAsync(CancellationToken cancellationToken) =>
+            OutputDeliveryConfirmation.IsRequested ? Task.FromException(new IOException("lost")) : Task.CompletedTask;
+    }
+
     private static int Heartbeats(ScriptedAmqp1Connection connection) =>
         connection.Writes.ToArray().Count(write => write.AsSpan().SequenceEqual(Heartbeat));
 
@@ -469,5 +572,37 @@ public sealed class Amqp1ClientFlowTests
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => throw new IOException("full");
 
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("full");
+    }
+
+    private sealed class UnflushableStream : MemoryStream
+    {
+        public override Task FlushAsync(CancellationToken cancellationToken) => throw new IOException("pipe closed");
+    }
+
+    [TestMethod]
+    public async Task RunAsync_AcceptedMessage_IsDeclaredUnrepeatableSoRetryKeepsIt_Ext235()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("abc")), .. Closed]);
+        DeclaredOutputStream output = new();
+
+        Assert.IsNull(await RunAsync(connection, output));
+
+        Assert.AreEqual("abc", output.Declared);
+    }
+
+    /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
+    private sealed class DeclaredOutputStream : MemoryStream
+    {
+        public string Declared { get; private set; } = string.Empty;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            if (UnrepeatableOutput.IsDeclared)
+            {
+                Declared = System.Text.Encoding.UTF8.GetString(ToArray());
+            }
+
+            return Task.CompletedTask;
+        }
     }
 }

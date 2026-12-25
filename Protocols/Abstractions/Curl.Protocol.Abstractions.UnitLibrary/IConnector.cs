@@ -48,7 +48,7 @@ public interface IConnector
     /// <param name="target">The host and port to connect to.</param>
     /// <param name="cancellationToken">Cancels the resolve and handshake.</param>
     /// <returns>
-    /// <see cref="MultiplexedConnectResult.Connected(IMultiplexedConnection, ConnectTimings?)" />
+    /// <see cref="MultiplexedConnectResult.Connected(IMultiplexedConnection, ConnectTimings?, IReadOnlyList{ReadOnlyMemory{byte}}?)" />
     /// with the open connection, or
     /// <see cref="MultiplexedConnectResult.Failed(CurlExitCode, string)" /> carrying curl's
     /// exit code and message. The default, for a connector with no QUIC, fails with

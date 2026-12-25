@@ -174,9 +174,77 @@ public sealed class Mqtt5ProtocolHandlerTests
 
     internal static byte[] Publish(string payload) => new Mqtt5Publish { TopicName = "t", Payload = System.Text.Encoding.UTF8.GetBytes(payload) }.ToBytes();
 
+    [TestMethod]
+    public async Task ExecuteAsync_APayloadPastMaxFileSize_IsExit63AndIsNotWritten()
+    {
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. Publish("one"), .. new Mqtt5Disconnect().ToBytes()]);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("mqtt5://broker/t"), Output = output, MaxFileSize = 2 };
+
+        TransferResult result = await new Mqtt5ProtocolHandler(new ScriptedMqtt5Connector(ConnectResult.Connected(connection)), () => "ABCDEFGH").ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
+
     private static ValueTask<TransferResult> ExecuteAsync(ScriptedMqtt5Connection connection, string url, Stream output, string? body = null) =>
         new Mqtt5ProtocolHandler(new ScriptedMqtt5Connector(ConnectResult.Connected(connection)), () => "ABCDEFGH").ExecuteAsync(Context(url, output, body));
 
     private static TransferContext Context(string url, Stream output, string? body = null) =>
         new() { Url = CurlUrl.Parse(url), Output = output, PostData = body is null ? null : (ReadOnlyMemory<byte>?)System.Text.Encoding.UTF8.GetBytes(body) };
+
+    [TestMethod]
+    public async Task ExecuteAsync_MalformedTopicWithControlCharacters_EscapesThem()
+    {
+        // A QoS 0 PUBLISH whose topic is ESC '#', with no properties and no payload.
+        byte[] publish = [0x30, 0x05, 0x00, 0x02, 0x1B, (byte)'#', 0x00];
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. publish]);
+
+        TransferResult result = await ExecuteAsync(connection, "mqtt5://broker/t", new MemoryStream());
+
+        StringAssert.Contains(result.ErrorMessage, "\"\\x1B#\" is not a topic name");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_PublishedMessages_AreDeclaredUnrepeatableSoRetryKeepsThem_Ext235()
+    {
+        ScriptedMqtt5Connection connection = new(
+            [.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. Publish("mm"), .. new Mqtt5Disconnect().ToBytes()]);
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "mqtt5://broker/t", output);
+
+        Assert.AreEqual("mm", output.Declared);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_RetainedMessage_IsNotDeclaredSinceANewSubscriptionSendsItAgain_Ext235()
+    {
+        byte[] retained = Publish("mm");
+        retained[0] |= 1;
+        ScriptedMqtt5Connection connection = new(
+            [.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. retained, .. new Mqtt5Disconnect().ToBytes()]);
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "mqtt5://broker/t", output);
+
+        Assert.AreEqual(2, output.Length);
+        Assert.AreEqual(string.Empty, output.Declared);
+    }
+
+    /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
+    private sealed class DeclaredOutputStream : MemoryStream
+    {
+        public string Declared { get; private set; } = string.Empty;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            if (UnrepeatableOutput.IsDeclared)
+            {
+                Declared = System.Text.Encoding.UTF8.GetString(ToArray());
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 }

@@ -83,6 +83,17 @@ public sealed class GcsProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorBodyWithControlCharacters_EscapesThemInTheMessage()
+    {
+        const string Body = "<Error><Code>Bad&#10;Code</Code><Message>a&#x9B;2J</Message></Error>";
+        QueuedGcsConnector connector = new($"HTTP/1.1 404 Not Found\r\nContent-Length: {Body.Length}\r\n\r\n{Body}");
+
+        TransferResult result = await Handler(connector, Emulator).ExecuteAsync(Context("gs://bucket/k", new MemoryStream()));
+
+        Assert.AreEqual("Cloud Storage returned error 404: Bad\\x0ACode: a\\x9B2J", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ErrorResponse_FailsWithExit22NamingTheCode()
     {
         const string Body = "<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>";
@@ -184,6 +195,17 @@ public sealed class GcsProtocolHandlerTests
         Assert.AreEqual(19, result.BytesTransferred);
         Assert.StartsWith("GET /bucket?list-type=2&delimiter=%2F&prefix=dir%2F HTTP/1.1\r\n", connector.Connections[0].Written);
         Assert.StartsWith("GET /bucket?list-type=2&delimiter=%2F&prefix=dir%2F&continuation-token=t%2F1 HTTP/1.1\r\n", connector.Connections[1].Written);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ListedNameHoldingALineBreak_WritesItOnOneLine()
+    {
+        QueuedGcsConnector connector = new(QueuedGcsConnector.Ok(Listing(Entry("a&#13;&#10;b"), "false", string.Empty)));
+        MemoryStream output = new();
+
+        await Handler(connector, Emulator).ExecuteAsync(Context("gs://bucket/", output));
+
+        Assert.AreEqual("a\\x0D\\x0Ab\n", Encoding.UTF8.GetString(output.ToArray()));
     }
 
     [TestMethod]

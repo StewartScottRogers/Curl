@@ -28,7 +28,7 @@ public sealed class FtpProtocolHandlerInterfaceNameTests
 
     private const string Retrieved = "200 EPRT command successful\r\n200 Type set\r\n213 5\r\n150 Opening BINARY mode data connection\r\n226 Transfer complete\r\n221 Bye\r\n";
 
-    private const string RetrieveSent = "TYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "TYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\n";
 
     [TestMethod]
     [DataRow("lo", "127.0.0.1", 37667)]
@@ -100,7 +100,7 @@ public sealed class FtpProtocolHandlerInterfaceNameTests
     [DataRow("127.0.0.1", "::1")]
     [DataRow("::1", "127.0.0.1,fe80::1")]
     [DataRow(null, "127.0.0.1")]
-    public async Task ExecuteAsync_PortInterfaceHasNoAddressOfTheControlFamilyAndScope_QuitsWithExit30(string? control, string addresses)
+    public async Task ExecuteAsync_PortInterfaceHasNoAddressOfTheControlFamilyAndScope_EndsWithExit30(string? control, string addresses)
     {
         // Curl_if2ip answers IF2IP_AF_NOT_SUPPORTED, and ftp_state_use_port ends with
         // CURLE_FTP_PORT_FAILED without resolving the name.
@@ -115,8 +115,8 @@ public sealed class FtpProtocolHandlerInterfaceNameTests
 
         InterfaceRun run = await RunAsync(diagnostics, "if0", LoggedIn + "221 Bye\r\n", lookup, resolver, control);
 
-        diagnostics.DiffSent(LogInSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(LogInSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LogInSent, run.Sent);
+        Assert.AreEqual(LogInSent, run.Sent);
         diagnostics.Assert("resolved hosts", string.Empty, string.Join(",", resolver.Hosts));
         Assert.IsEmpty(resolver.Hosts);
         diagnostics.Assert("listen targets", 0, run.Listener.Targets.Count);

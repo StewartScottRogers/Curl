@@ -12,12 +12,13 @@ The WebDAV tools extension (ADR-0999, ADR-1164): `--webdav-list` lists a WebDAV 
   (`WithRequest`, `WithRequestHeaders`) and reads the 207 body: exit 1 for a transfer that is not HTTP,
   22 for an answer that is not 207, 8 for a body the reader refuses, and a failed transfer's own result.
 - `Transfer/WebDavListTransferHook` writes one tab-separated line per `response`: `collection` or `file`,
-  length, last modified (RFC 1123), href; `-` for a property not reported.
+  length, last modified (RFC 1123), href (through `ServerTextEscaping.EscapeListedName`, as are `refused` hrefs, ADR-1887); `-` for a property not reported.
 - `Transfer/WebDavSyncTransferHook` plans each listing with `Sync/WebDavSyncPlanner`, downloads each file
   that is not current with `GET` into a `.webdav-part` file renamed over the local copy on a 2xx, sets its
   last-write time to `getlastmodified`, then syncs each sub-collection into its own folder. It writes
   `refused`, `current` and `downloaded` lines; a non-2xx `GET` fails with exit 22, a folder it cannot
-  write with exit 23, and the first failure ends the sync.
+  write with exit 23, and the first failure ends the sync. Two members whose names differ only by case, where
+  the local file system ignores case (Windows and macOS), end it with exit 23 before that collection's downloads (ADR-1746).
 
 - `Propfind/WebDavPropfindRequest` gives the `PROPFIND` method, the request body (a `DAV:propfind`
   whose `prop` names `resourcetype`, `getcontentlength`, `getlastmodified` and `getetag`), its media
@@ -39,7 +40,8 @@ The WebDAV tools extension (ADR-0999, ADR-1164): `--webdav-list` lists a WebDAV 
   `getlastmodified`, section 15.7). The entry for the listed collection itself is skipped. An href
   outside the collection, a `.` or `..` name or one holding `/` or `\`, and an empty name or one holding
   a character Windows forbids in a file name are refused (`WebDavSyncRefusalKind`) on every platform,
-  so nothing is written outside the folder. It reads the disk through `Sync/IWebDavLocalFileSystem`
+  so nothing is written outside the folder. A name differing only by case from an earlier member's is
+  refused when IWebDavLocalFileSystem.NamesIgnoreCase. It reads the disk through `Sync/IWebDavLocalFileSystem`
   (`Sync/WebDavDiskFileSystem` in production) and never deletes a local file.
 
 Tested against the specification, not against curl. Held to the four quality gates in the root

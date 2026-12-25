@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using Curl.Api.Callbacks;
+using Curl.Networking;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Engine;
@@ -21,7 +22,8 @@ namespace Curl.Engine;
 /// <c>Failed to connect to &lt;host&gt;:&lt;port&gt; after &lt;n&gt; ms: &lt;text&gt;</c>; a failed attempt's
 /// socket goes to the close-socket callback. A connector that never asks the opener gets the same steps once it has
 /// connected, for the connection's peer, a refusal closing the connection. Closing the connection calls the
-/// close-socket callback once. A QUIC connection's UDP socket goes through the after-connect steps, the open-socket
+/// close-socket callback once, and that callback alone closes the socket: the dialer gives the opener each socket it
+/// creates, and nothing here shuts down or closes a socket the callback was given (ADR-1836). A QUIC connection's UDP socket goes through the after-connect steps, the open-socket
 /// callback seeing <c>SOCK_DGRAM</c> and <c>IPPROTO_UDP</c> (BL-2474).
 /// </summary>
 /// <param name="inner">Opens the connections.</param>
@@ -31,9 +33,15 @@ namespace Curl.Engine;
 /// <param name="suppliesSockets">
 /// Whether the open-socket callback's socket is an operating system socket handed to the dialer; <see langword="false" />
 /// when the engine dials through an <see cref="EngineDialing" /> (the conformance harness's in-memory servers), whose
-/// libtests return socket numbers no operating system made, so the dialer opens its own.
+/// libtests return socket numbers no operating system made, so the dialer opens its own unless
+/// <paramref name="suppliedConnections" /> names the number.
 /// </param>
-internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOptions callbacks, CurlSocketHandles handles, TimeProvider timeProvider, bool suppliesSockets = true) : IConnector
+/// <param name="suppliedConnections">
+/// Under an <see cref="EngineDialing" />, the in-memory connections the open-socket callback's numbers may stand for
+/// (<see cref="EngineDialing.SuppliedSockets" />): a number it names is the attempt's connection, as libcurl connects
+/// over the socket the callback returns (ADR-1652); <see langword="null" /> for none.
+/// </param>
+internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOptions callbacks, CurlSocketHandles handles, TimeProvider timeProvider, bool suppliesSockets = true, ISuppliedSocketConnections? suppliedConnections = null) : IConnector
 {
     /// <summary><c>curl_easy_strerror(CURLE_COULDNT_CONNECT)</c>, the end of an open-socket refusal's message.</summary>
     internal const string CouldntConnectText = "Could not connect to server";
@@ -64,7 +72,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     internal static IConnector Over(IConnector connector, EasyCallbackOptions callbacks, ManagedEngineSharedState shared) =>
         callbacks is { OpenSocket: null, SocketOption: null, CloseSocket: null }
             ? connector
-            : new SocketCallbackConnector(connector, callbacks, shared.SocketHandles, shared.TimeProvider, suppliesSockets: shared.Dialing is null);
+            : new SocketCallbackConnector(connector, callbacks, shared.SocketHandles, shared.TimeProvider, suppliesSockets: shared.Dialing is null, shared.Dialing?.SuppliedSockets);
 
     /// <summary>
     /// Connects through the inner connector with an <see cref="AttemptSocketOpener" /> on the target, so the
@@ -80,54 +88,56 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         long started = timeProvider.GetTimestamp();
-        AttemptSocketOpener opener = new(callbacks, handles, suppliesSockets);
-        ConnectResult connect = await inner.ConnectAsync(target with { SocketOpener = opener }, cancellationToken).ConfigureAwait(false);
+        AttemptSocketOpener opener = new(callbacks, handles, suppliesSockets, suppliedConnections);
+        ConnectResult connect;
+        try
+        {
+            connect = await inner.ConnectAsync(target with { SocketOpener = opener }, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // A cancelled connect gives no connection to close, and nobody but the callback closes the socket.
+            opener.TakeOpened()?.Close();
+            throw;
+        }
+
+        CurlSocketCloser? closer = opener.TakeOpened();
         return opener.WasAsked
-            ? Opened(target, started, connect, opener)
-            : await OpenedAfterConnectAsync(target, started, connect).ConfigureAwait(false);
+            ? Opened(target, started, connect, opener.Refusal, closer)
+            : await OpenedAfterConnectAsync(target, started, connect, closer).ConfigureAwait(false);
     }
 
     // The result of a connect whose attempts the opener saw: the connection over the winning attempt's socket, or the
     // failure, curl's open-socket or socket-option refusal when one refused an attempt. A connection whose attempt the
     // opener no longer holds gets a socket number no callback saw, so closing it calls none.
-    private ConnectResult Opened(ConnectTarget target, long started, ConnectResult connect, AttemptSocketOpener opener)
+    private ConnectResult Opened(ConnectTarget target, long started, ConnectResult connect, CurlExitCode refusal, CurlSocketCloser? closer)
     {
-        CurlSocketCloser? closer = opener.TakeOpened();
         if (connect.Connection is { } connection)
         {
-            return Rewrapped(connect, new SocketCallbackConnection(connection, CloserOf(connection, closer)));
+            return Rewrapped(connect, new SocketCallbackConnection(connection, closer ?? new CurlSocketCloser(handles.Next(), close: null)));
         }
 
         closer?.Close();
-        if (opener.Refusal == CurlExitCode.Ok)
+        if (refusal == CurlExitCode.Ok)
         {
             return connect;
         }
 
-        SocketOpening refused = Refused(target, started, opener.Refusal, opener.Refusal == CurlExitCode.AbortedByCallback ? AbortedByCallbackText : CouldntConnectText);
+        SocketOpening refused = Refused(target, started, refusal, refusal == CurlExitCode.AbortedByCallback ? AbortedByCallbackText : CouldntConnectText);
         return ConnectResult.Failed(refused.ExitCode, refused.ErrorMessage);
     }
 
-    // The winning attempt's closer, now under the connection's operating system socket when the dialer opened its
-    // own (CGR-129), or a closer calling nothing when the opener no longer holds the attempt.
-    private CurlSocketCloser CloserOf(IConnection connection, CurlSocketCloser? attempt) =>
-        (attempt, callbacks.OpenSocket, connection.SocketHandle) switch
-        {
-            (null, _, _) => new CurlSocketCloser(handles.Next(), close: null),
-            ({ IsTheConnectionsOwnSocket: true }, _, _) => attempt,
-            (_, null, { } handle) => new CurlSocketCloser(new CurlSocket(handle), callbacks.CloseSocket, isTheConnectionsOwnSocket: true),
-            _ => attempt,
-        };
-
-    // Runs the callbacks for a connection the inner connector made without asking the opener.
-    private async ValueTask<ConnectResult> OpenedAfterConnectAsync(ConnectTarget target, long started, ConnectResult connect)
+    // Runs the callbacks for a connection the inner connector made without asking the opener, given the closer of the
+    // socket the dialer gave it (a Unix domain socket under a close-socket callback), if any.
+    private async ValueTask<ConnectResult> OpenedAfterConnectAsync(ConnectTarget target, long started, ConnectResult connect, CurlSocketCloser? given)
     {
         if (connect.Connection is not { } connection)
         {
+            given?.Close();
             return connect;
         }
 
-        SocketOpening opening = await OpenSocketAsync(target, started, connection, AddressOf(connection.RemoteEndPoint), connection.SocketHandle).ConfigureAwait(false);
+        SocketOpening opening = await OpenSocketAsync(target, started, connection, AddressOf(connection.RemoteEndPoint), connection.SocketHandle, given).ConfigureAwait(false);
         return opening.Closer is { } closer
             ? Rewrapped(connect, new SocketCallbackConnection(connection, closer))
             : ConnectResult.Failed(opening.ExitCode, opening.ErrorMessage);
@@ -153,7 +163,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
 
         SocketOpening opening = await OpenSocketAsync(target, started, connection, DatagramAddressOf(connection.RemoteEndPoint), socketHandle: null).ConfigureAwait(false);
         return opening.Closer is { } closer
-            ? MultiplexedConnectResult.Connected(new SocketCallbackMultiplexedConnection(connection, closer), connect.Timings)
+            ? MultiplexedConnectResult.Connected(new SocketCallbackMultiplexedConnection(connection, closer), connect.Timings, connect.PeerCertificates)
             : MultiplexedConnectResult.Failed(opening.ExitCode, opening.ErrorMessage);
     }
 
@@ -227,17 +237,17 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     };
 
     // Runs the open-socket and socket-option callbacks for a connection inner has just made, closing it on a refusal;
-    // without an open-socket callback the socket is the connection's own operating system socket when it has one.
-    private async ValueTask<SocketOpening> OpenSocketAsync(ConnectTarget target, long started, IAsyncDisposable connection, CurlSocketAddress address, nint? socketHandle)
+    // the closer given is the one the socket the dialer gave the opener has.
+    private async ValueTask<SocketOpening> OpenSocketAsync(ConnectTarget target, long started, IAsyncDisposable connection, CurlSocketAddress address, nint? socketHandle, CurlSocketCloser? given = null)
     {
-        (CurlSocket socket, bool ownSocket) = SocketFor(address, socketHandle);
+        CurlSocket socket = given?.Socket ?? SocketFor(address, socketHandle);
         if (socket == CurlSocket.Bad)
         {
             await connection.DisposeAsync().ConfigureAwait(false);
             return Refused(target, started, CurlExitCode.CouldntConnect, CouldntConnectText);
         }
 
-        CurlSocketCloser closer = new(socket, callbacks.CloseSocket, ownSocket);
+        CurlSocketCloser closer = given ?? new(socket, callbacks.CloseSocket);
         if (callbacks.SocketOption?.Invoke(socket, CurlSocketType.IpConnection) == SocketOptionResult.Error)
         {
             await connection.DisposeAsync().ConfigureAwait(false);
@@ -248,14 +258,14 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
         return new SocketOpening(closer, CurlExitCode.Ok, string.Empty);
     }
 
-    // The open-socket callback's socket, else the connection's own operating system socket (marked as the engine's),
-    // else the engine's next number.
-    private (CurlSocket Socket, bool IsTheConnectionsOwnSocket) SocketFor(CurlSocketAddress address, nint? socketHandle) =>
-        (callbacks.OpenSocket, socketHandle) switch
+    // The open-socket callback's socket, else the connection's own operating system socket, else the engine's next
+    // number. A close-socket callback never sees a socket the connection still owns, as it would close it.
+    private CurlSocket SocketFor(CurlSocketAddress address, nint? socketHandle) =>
+        (callbacks.OpenSocket, callbacks.CloseSocket, socketHandle) switch
         {
-            ({ } open, _) => (open(CurlSocketType.IpConnection, address), false),
-            (null, { } handle) => (new CurlSocket(handle), true),
-            _ => (handles.Next(), false),
+            ({ } open, _, _) => open(CurlSocketType.IpConnection, address),
+            (null, null, { } handle) => new CurlSocket(handle),
+            _ => handles.Next(),
         };
 
     private SocketOpening Refused(ConnectTarget target, long started, CurlExitCode code, string text)
@@ -278,7 +288,9 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
             connect.MappedHost,
             connect.MappedPort,
             connect.ConnectReplyHeadersStored,
-            connect.ProxyConnectHeaderBytes);
+            connect.ProxyConnectHeaderBytes)
+            .WithProxyAuthenticatedWithNegotiate(connect.IsProxyAuthenticatedWithNegotiate)
+            .WithTlsSessionPeer(connect.TlsSessionPeer);
 
     /// <summary>
     /// The <see cref="ITcpSocketOpener" /> one <see cref="ConnectAsync" /> puts on its target: for each TCP attempt it
@@ -288,10 +300,14 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     /// <param name="callbacks">The handle's socket callbacks.</param>
     /// <param name="handles">Numbers the sockets the open-socket callback did not make.</param>
     /// <param name="suppliesSockets">Whether the open-socket callback's socket is handed to the dialer.</param>
-    internal sealed class AttemptSocketOpener(EasyCallbackOptions callbacks, CurlSocketHandles handles, bool suppliesSockets) : ITcpSocketOpener
+    /// <param name="suppliedConnections">
+    /// When the socket is not handed to the dialer, the in-memory connections its number may stand for, or
+    /// <see langword="null" />.
+    /// </param>
+    internal sealed class AttemptSocketOpener(EasyCallbackOptions callbacks, CurlSocketHandles handles, bool suppliesSockets, ISuppliedSocketConnections? suppliedConnections = null) : ITcpSocketOpener
     {
         private readonly Lock gate = new();
-        private readonly List<KeyValuePair<IPEndPoint, CurlSocketCloser>> opened = [];
+        private readonly List<OpenedAttempt> opened = [];
         private volatile bool asked;
         private volatile int refusal;
 
@@ -300,6 +316,31 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
 
         /// <summary>Gets the exit code of the last attempt a callback refused, <see cref="CurlExitCode.Ok" /> for none.</summary>
         internal CurlExitCode Refusal => (CurlExitCode)refusal;
+
+        /// <summary>
+        /// Gets what takes the sockets the dialer creates: this opener under a close-socket callback, which then alone
+        /// closes them, unless an open-socket callback makes the sockets.
+        /// </summary>
+        public Action<EndPoint, nint>? CreatedSocketTaker => callbacks is { OpenSocket: null, CloseSocket: not null } ? TakeCreatedSocket : null;
+
+        // The socket the dialer created takes the place of the engine number its attempt was opened with, or is the
+        // attempt itself when the connector never asked (a Unix domain socket).
+        private void TakeCreatedSocket(EndPoint remoteEndPoint, nint handle)
+        {
+            OpenedAttempt created = new(remoteEndPoint, new CurlSocketCloser(new CurlSocket(handle), callbacks.CloseSocket), HoldsCreatedSocket: true);
+            lock (gate)
+            {
+                int index = opened.FindIndex(attempt => !attempt.HoldsCreatedSocket && attempt.RemoteEndPoint.Equals(remoteEndPoint));
+                if (index >= 0)
+                {
+                    opened[index] = created;
+                }
+                else
+                {
+                    opened.Add(created);
+                }
+            }
+        }
 
         public TcpSocketOpenDecision Open(IPEndPoint remoteEndPoint)
         {
@@ -311,7 +352,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
                 return TcpSocketOpenDecision.Refuse;
             }
 
-            CurlSocketCloser closer = new(socket, callbacks.CloseSocket, isTheConnectionsOwnSocket: engineSocket is not null, engineSocket);
+            CurlSocketCloser closer = new(socket, callbacks.CloseSocket, engineSocket);
             SocketOptionResult? option = callbacks.SocketOption?.Invoke(socket, CurlSocketType.IpConnection);
             if (option == SocketOptionResult.Error)
             {
@@ -322,15 +363,16 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
 
             lock (gate)
             {
-                opened.Add(new(remoteEndPoint, closer));
+                opened.Add(new(remoteEndPoint, closer, HoldsCreatedSocket: false));
             }
 
-            return DecisionFor(socket, option, engineSocket);
+            return DecisionFor(socket, option);
         }
 
         // The open-socket callback's socket for the attempt; else, for a socket-option callback over a dialer that
         // adopts sockets, an operating system socket the engine opens now, before the connect, as curl 8.22.0's
-        // cf_socket_open does (CGR-145); else the engine's next number.
+        // cf_socket_open does (CGR-145), which the engine lets go of when a close-socket callback is there to close it;
+        // else the engine's next number.
         private (CurlSocket Socket, Socket? EngineSocket) SocketFor(IPEndPoint remoteEndPoint)
         {
             if (callbacks.OpenSocket is { } open)
@@ -344,25 +386,49 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
             }
 
             Socket engineSocket = new(remoteEndPoint.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            return (new CurlSocket(engineSocket.Handle), engineSocket);
+            return callbacks.CloseSocket is null
+                ? (new CurlSocket(engineSocket.Handle), engineSocket)
+                : (new CurlSocket(SocketOwnership.LetGo(engineSocket)), null);
         }
 
-        // The dialer's own socket without a socket the callbacks saw (or one it cannot adopt), else that socket,
-        // used as it is under CURL_SOCKOPT_ALREADY_CONNECTED, connected or not.
-        private TcpSocketOpenDecision DecisionFor(CurlSocket socket, SocketOptionResult? option, Socket? engineSocket) =>
-            (callbacks.OpenSocket is null && engineSocket is null) || !suppliesSockets
+        // Under an EngineDialing, the in-memory connection the open-socket callback's number stands for, else the
+        // dialer's own socket; otherwise the dialer's own socket without a socket the callbacks saw, else that socket,
+        // used as it is under CURL_SOCKOPT_ALREADY_CONNECTED, connected or not. Only an open-socket callback's socket
+        // with no close-socket callback has nobody here to close it, so the dialer still shuts it down.
+        private TcpSocketOpenDecision DecisionFor(CurlSocket socket, SocketOptionResult? option)
+        {
+            if (!suppliesSockets)
+            {
+                return SuppliedConnectionOf(socket) is { } connection ? TcpSocketOpenDecision.SuppliedAs(connection) : TcpSocketOpenDecision.Proceed;
+            }
+
+            return callbacks is { OpenSocket: null, SocketOption: null }
                 ? TcpSocketOpenDecision.Proceed
-                : TcpSocketOpenDecision.Supplied(socket.Handle, option == SocketOptionResult.AlreadyConnected);
+                : SuppliedDecisionFor(socket, option);
+        }
+
+        // Supplies the dialer the socket the callbacks saw, saying whether closing it is left to this side.
+        private TcpSocketOpenDecision SuppliedDecisionFor(CurlSocket socket, SocketOptionResult? option) =>
+            TcpSocketOpenDecision.Supplied(
+                socket.Handle,
+                option == SocketOptionResult.AlreadyConnected,
+                openerClosesSocket: callbacks.OpenSocket is null || callbacks.CloseSocket is not null);
+
+        // The in-memory connection the open-socket callback's socket number stands for, when there is one.
+        private IConnection? SuppliedConnectionOf(CurlSocket socket) =>
+            callbacks.OpenSocket is not null && suppliedConnections is { } table && table.TryTakeConnection(socket.Handle, out IConnection? connection)
+                ? connection
+                : null;
 
         public void SocketClosed(IPEndPoint remoteEndPoint)
         {
             CurlSocketCloser? closer = null;
             lock (gate)
             {
-                int index = opened.FindIndex(attempt => attempt.Key.Equals(remoteEndPoint));
+                int index = opened.FindIndex(attempt => attempt.RemoteEndPoint.Equals(remoteEndPoint));
                 if (index >= 0)
                 {
-                    closer = opened[index].Value;
+                    closer = opened[index].Closer;
                     opened.RemoveAt(index);
                 }
             }
@@ -380,7 +446,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
             CurlSocketCloser[] left;
             lock (gate)
             {
-                left = [.. opened.Select(attempt => attempt.Value)];
+                left = [.. opened.Select(attempt => attempt.Closer)];
                 opened.Clear();
             }
 
@@ -391,6 +457,12 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
 
             return left.LastOrDefault();
         }
+
+        /// <summary>An attempt whose socket is open.</summary>
+        /// <param name="RemoteEndPoint">The end point the attempt connects to.</param>
+        /// <param name="Closer">Closes the attempt's socket.</param>
+        /// <param name="HoldsCreatedSocket">Whether <paramref name="Closer" /> closes a socket the dialer created and gave the opener.</param>
+        private sealed record OpenedAttempt(EndPoint RemoteEndPoint, CurlSocketCloser Closer, bool HoldsCreatedSocket);
     }
 
     /// <summary>What the callbacks made of a new connection: its socket's closer, or the failure that refused it.</summary>

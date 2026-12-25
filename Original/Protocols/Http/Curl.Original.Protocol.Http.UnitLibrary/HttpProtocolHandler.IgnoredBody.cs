@@ -17,9 +17,7 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static void ReportIgnoredBody(HttpRequestPlan plan, HttpResponseHead head, bool discardsBody)
     {
-        HttpRequestOptions options = plan.Options;
-        if (!discardsBody
-            || !HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody, options.PassesTransferCoding, options.IgnoreContentLength, options.TransferEncoding, IsThroughHttpProxy(options)))
+        if (!discardsBody || !LeavesConnectionOpen(plan, head))
         {
             return;
         }

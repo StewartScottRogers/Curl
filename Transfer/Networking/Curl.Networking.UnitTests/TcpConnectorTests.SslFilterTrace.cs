@@ -164,7 +164,7 @@ public sealed partial class TcpConnectorTests
             new FakeTcpDialer { DialOutcome = _ => new FakeConnection() },
             new SequencedTlsProvider(ConnectResult.Connected(new FakeConnection(), null)),
             new ManualTimeProvider(),
-            HttpProxyTunnelOptions.Default with { MatchesSchannelBuild = true },
+            HttpProxyTunnelOptions.Default,
             proxyTlsProvider: new SequencedTlsProvider(ConnectResult.Connected(secured, null)))
         {
             TracesSslFilter = true,

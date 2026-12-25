@@ -1,6 +1,6 @@
 # ADR-1313: With no version option, alt-svc ignores h2 and h3 entries on Windows
 
-- Status: Accepted
+- Status: Superseded by ADR-1659
 - Date: 2026-11-19
 - Task: BL-5574
 - Decided by Claude under Stewart's delegation.

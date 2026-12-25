@@ -26,7 +26,7 @@ public static class DnsQueryExtension
     /// <summary>Gets what <c>curl --extended-help</c> and <c>curl --ai-help extensions</c> say of it.</summary>
     public static ExtensionDescription Description { get; } = new(
         "dns",
-        "Queries a DNS server with a dns:// URL (RFC 4501): dns://server[:port]/name?type=A;class=IN sends an RFC 1035 query over UDP, retried over TCP when the answer is truncated, or over TCP with --dns-transport tcp, and writes the answer as dig-like text, or as JSON with --dns-json.",
+        "Queries a DNS server with a dns:// URL (RFC 4501): dns://server[:port]/name?type=A;class=IN sends an RFC 1035 query over UDP, retried over TCP when the answer is truncated, or over TCP with --dns-transport tcp, and writes the answer as dig-like text, or as JSON with --dns-json. With --ssl-reqd the cleartext udp and tcp transports are refused with exit 64.",
         [DnsQueryRequest.Scheme],
         [TransportOption, JsonOption],
         new Uri("https://www.rfc-editor.org/rfc/rfc4501"));

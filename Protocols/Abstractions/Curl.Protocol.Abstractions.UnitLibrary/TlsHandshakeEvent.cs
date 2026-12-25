@@ -116,6 +116,18 @@ public sealed record TlsHandshakeEvent
     public bool AlpnOfferReported { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the handshake waited for the first bytes to send them as early data, so the hello
+    /// offered the session's protocol alone and curl says the server <c>confirmed to use</c> it (BL-7292).
+    /// </summary>
+    public bool WasDeferredForEarlyData { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client offered a session and the server made a full handshake instead,
+    /// which curl's OpenSSL build says before the certificate (BL-7292).
+    /// </summary>
+    public bool OfferedSessionNotResumed { get; init; }
+
+    /// <summary>
     /// Gets the text curl's OpenSSL ECH build writes after <c>ECH: result: </c>, straight after
     /// <c>SSL connection using</c>, for a handshake under <c>--ech</c>, such as
     /// <c>status is sent GREASE, inner is NULL, outer is NULL</c>; or <see langword="null" />
@@ -146,4 +158,11 @@ public sealed record TlsHandshakeEvent
     /// certificate name before its failure text (STD-409, BL-6639).
     /// </summary>
     public bool HostNameMismatched { get; init; }
+
+    /// <summary>
+    /// Gets the DER of every certificate the server sent, its own first, which curl's Schannel build
+    /// echoes as <c>-v</c> info lines when <c>-w</c> turns certificate info on (BL-6912, STD-495). Empty when
+    /// the platform does not report them.
+    /// </summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> SentCertificates { get; init; } = [];
 }

@@ -36,7 +36,7 @@ public sealed class GrpcProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         (List<HeaderField> headers, byte[] data) = await SentRequestAsync(call.Connection.Sent);
         CollectionAssert.AreEqual(
-            new[] { ":method: POST", ":scheme: http", ":path: /helloworld.Greeter/SayHello", ":authority: example.com:50051", "grpc-timeout: 2000000u", "te: trailers", "content-type: application/grpc", "user-agent: curl/8.23.0" },
+            new[] { ":method: POST", ":scheme: http", ":path: /helloworld.Greeter/SayHello", ":authority: example.com:50051", "grpc-timeout: 2000000u", "te: trailers", "content-type: application/grpc", "user-agent: curl/8.24.0" },
             headers.Select(static field => $"{field.Name}: {field.Value}").ToArray(),
             string.Join(" | ", headers.Select(static field => $"{field.Name}: {field.Value}")));
         CollectionAssert.AreEqual((byte[])[0, 0, 0, 0, 7, .. HelloWorld], data);
@@ -211,6 +211,17 @@ public sealed class GrpcProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual("Failed to connect", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_GrpcMessageWithControlCharacters_EscapesThem()
+    {
+        using var proto = new ProtoFixture();
+        var call = new Call(GrpcServerReply.Of(GrpcServerReply.Headers(false, GrpcServerReply.OkHeaders), GrpcServerReply.Trailers(5, "no%1B%0Auser")));
+
+        TransferResult result = await call.RunAsync(GreeterUrl, proto.GreeterPath, "{}");
+
+        Assert.AreEqual("grpc-status 5 (NOT_FOUND): no\\x1B\\x0Auser", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -600,7 +611,7 @@ public sealed class GrpcProtocolHandlerTests
 
             ITransferHook dpop = DpopExtension.HookFor(new ExtensionOptionValues(new Dictionary<string, string> { [DpopExtension.Option.Name] = keyFile }))!;
             var refused = new ScriptedConnection(Reflection.ReflectionFixture.Server(
-                Reflection.ReflectionFixture.Headers(1, true, ":status", "401", "dpop-nonce", "n-1")));
+                Reflection.ReflectionFixture.Headers(1, true, ":status", "401", "www-authenticate", "DPoP error=\"use_dpop_nonce\"", "dpop-nonce", "n-1")));
             var accepted = new ScriptedConnection(Reflection.ReflectionFixture.Server(
                 Reflection.ReflectionFixture.Headers(1, false, GrpcServerReply.OkHeaders),
                 Reflection.ReflectionFixture.Message(1, Reflection.ReflectionFixture.FilesResponse(Reflection.ReflectionFixture.HelloWorldFile)),
@@ -884,6 +895,22 @@ public sealed class GrpcProtocolHandlerTests
     }
 
     /// <summary>One call through the handler over a scripted connection.</summary>
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        using var proto = new ProtoFixture();
+        var connection = new ScriptedConnection(GrpcServerReply.Of(GrpcServerReply.Headers(false, GrpcServerReply.OkHeaders), GrpcServerReply.Message(ReplyHi), GrpcServerReply.Trailers(0)));
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse(GreeterUrl), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new GrpcProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection))).ExecuteAsync(new GrpcProtoContext(context, proto.GreeterPath));
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
+
     private sealed class Call(byte[] reply, string? applicationProtocol = null)
     {
         private readonly MemoryStream output = new();

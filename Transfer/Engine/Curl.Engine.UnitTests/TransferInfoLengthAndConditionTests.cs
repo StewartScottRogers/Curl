@@ -69,6 +69,10 @@ public sealed class TransferInfoLengthAndConditionTests
         Assert.AreEqual(100, Of(new TransferResult(CurlExitCode.PartialFile, 5) { Report = ReportOf(200, ("Content-Length", "100")) }, HttpUrl).ContentLengthDownload);
 
     [TestMethod]
+    public void Of_FileDownloadWithAnExpectedSizeNarrowedByARange_AnswersThatSize() =>
+        Assert.AreEqual(4, Of(new TransferResult(CurlExitCode.Ok, 4) { Report = new TransferReport { ExpectedDownloadSize = 4, PseudoHeaders = [new("Content-Length", "6")] } }, FileUrl).ContentLengthDownload);
+
+    [TestMethod]
     public void Of_FileDirectoryListing_AnswersMinusOne() =>
         Assert.AreEqual(-1, Of(new TransferResult(CurlExitCode.Ok, 1199), "file:///dir/").ContentLengthDownload);
 

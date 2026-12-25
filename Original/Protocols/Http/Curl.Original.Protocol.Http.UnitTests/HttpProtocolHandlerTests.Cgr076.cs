@@ -14,11 +14,11 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_AuthorizationHeaderWithheldVerbose_WritesNoServerAuthUsingLine()
     {
-        HttpRequestOptions options = new() { FollowedToAnotherHost = true, AuthorizationHeaderWithheld = true };
+        HttpRequestOptions options = new() { FollowedToAnotherOrigin = true, AuthorizationHeaderWithheld = true };
 
         List<string> events = await AuthUsingEventsAsync(options, new NetworkCredential("x", "y"), OkHead + "ok");
 
-        string[] expected = ["* using HTTP/1.x", AuthUsingRequestLine];
+        string[] expected = [AuthUsingRequestLine];
         WriteExpectedLines("auth using lines", expected, events);
         CollectionAssert.AreEqual(expected, events);
     }

@@ -342,17 +342,17 @@ internal sealed class SftpSession
 
     /// <summary>
     /// Sends <c>SSH_FXP_OPENDIR</c> for <paramref name="path" />. A status of
-    /// <c>SSH_FX_OK</c> is not an answer: as measured, curl goes on waiting.
+    /// <c>SSH_FX_OK</c> is not an answer: as measured, curl goes on waiting. The failed status is returned, not thrown, so <c>--ftp-create-dirs</c> can decide (BL-6805);
+    /// <see cref="SftpStatusFailures.OpenDirectoryFailed" /> words it when the listing gives up.
     /// </summary>
     /// <param name="path">The directory's path.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>The directory's handle.</returns>
-    /// <exception cref="SshTransferException">The server answered with a failed status: <see cref="SftpStatusFailures.OpenDirectoryFailed" />.</exception>
+    /// <returns>The directory's handle, or <see langword="null" /> and the failed status the server answered with.</returns>
     /// <exception cref="InvalidDataException">The answer is malformed or of another type.</exception>
-    internal async ValueTask<byte[]> OpenDirectoryAsync(byte[] path, CancellationToken cancellationToken)
+    internal async ValueTask<(byte[]? Handle, uint Status)> TryOpenDirectoryAsync(byte[] path, CancellationToken cancellationToken)
     {
         uint id = await SendRequestAsync(SftpPacketType.OpenDirectory, fields => fields.WriteString(path), cancellationToken).ConfigureAwait(false);
-        return await ReadHandleAsync(id, SftpStatusFailures.OpenDirectoryFailed, cancellationToken).ConfigureAwait(false);
+        return await ReadHandleOrStatusAsync(id, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -696,13 +696,6 @@ internal sealed class SftpSession
         return type == SftpPacketType.Attributes
             ? (SftpAttributes.Read(answer), SftpStatusCode.Ok)
             : (default, ReadStatus(type, answer));
-    }
-
-    // The handle answering the open numbered id; an SSH_FX_OK status is waited past.
-    private async ValueTask<byte[]> ReadHandleAsync(uint id, Func<uint, SshTransferException> failure, CancellationToken cancellationToken)
-    {
-        (byte[]? handle, uint status) = await ReadHandleOrStatusAsync(id, cancellationToken).ConfigureAwait(false);
-        return handle ?? throw failure(status);
     }
 
     // The handle answering the open numbered id, or the failed status; SSH_FX_OK is waited past.

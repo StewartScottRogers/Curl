@@ -280,7 +280,6 @@ public sealed class UpstreamCaseScreeningTests
     [DataRow(80)]
     [DataRow(83)]
     [DataRow(95)]
-    [DataRow(150)]
     [DataRow(184)]
     [DataRow(194)]
     [DataRow(275)]

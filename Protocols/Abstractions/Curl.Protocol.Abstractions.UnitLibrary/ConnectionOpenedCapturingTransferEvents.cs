@@ -17,6 +17,12 @@ public sealed class ConnectionOpenedCapturingTransferEvents(ITransferEvents inne
     /// </summary>
     public ConnectionOpenedEvent? Opened { get; private set; }
 
+    /// <summary>
+    /// Gets whether a first connection's event is passed on with <see cref="ConnectionOpenedEvent.IsInfoLineHeld" />,
+    /// for a handler that writes the line itself once its connect phase is done, as FTP's does.
+    /// </summary>
+    public bool HoldsInfoLine { get; init; }
+
     /// <inheritdoc />
     public void ReportInfo(string text) => inner.ReportInfo(text);
 
@@ -28,7 +34,7 @@ public sealed class ConnectionOpenedCapturingTransferEvents(ITransferEvents inne
             Opened = opened;
         }
 
-        inner.ReportConnectionOpened(opened);
+        inner.ReportConnectionOpened(HoldsInfoLine ? opened with { IsInfoLineHeld = true } : opened);
     }
 
     /// <inheritdoc />

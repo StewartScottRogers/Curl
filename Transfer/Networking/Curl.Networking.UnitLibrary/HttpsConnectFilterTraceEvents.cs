@@ -48,6 +48,8 @@ internal sealed class HttpsConnectFilterTraceEvents(ITransferEvents inner, strin
     /// &lt;second&gt;</c> when the first attempt failed with <paramref name="firstFailure" />, which a
     /// failed second attempt then reports as the connect's code; otherwise two more poll rounds of the
     /// first attempt and <c>&lt;first&gt; inconclusive after &lt;ms&gt;, starting &lt;second&gt;</c>,
+    /// or, when the server has sent nothing, <c>&lt;first&gt; has not seen any data after &lt;half the
+    /// ms&gt;ms, starting &lt;second&gt;</c> (measured with curl 8.24.0, BL-7280),
     /// the second attempt's rounds counting both sockets. Once connected, the first attempt's setup
     /// filter's <c>[SETUP] destroy</c> follows the filter's own when <paramref name="tracesSetup" />.
     /// </summary>
@@ -56,7 +58,8 @@ internal sealed class HttpsConnectFilterTraceEvents(ITransferEvents inner, strin
     /// <param name="firstFailure">The first attempt's exit code, or <see langword="null" /> while it is still connecting.</param>
     /// <param name="happyEyeballsTimeout">How long curl let the first attempt run alone.</param>
     /// <param name="tracesSetup">Whether the setup filter is traced.</param>
-    public void ContinueAfterFirstAttempt(string firstVersion, string secondVersion, CurlExitCode? firstFailure, TimeSpan happyEyeballsTimeout, bool tracesSetup)
+    /// <param name="firstIsAwaitingAnswer">Whether the first attempt has sent its ClientHello and seen nothing back.</param>
+    public void ContinueAfterFirstAttempt(string firstVersion, string secondVersion, CurlExitCode? firstFailure, TimeSpan happyEyeballsTimeout, bool tracesSetup, bool firstIsAwaitingAnswer = false)
     {
         _connecting = true;
         _firstAttemptFailure = firstFailure;
@@ -69,7 +72,9 @@ internal sealed class HttpsConnectFilterTraceEvents(ITransferEvents inner, strin
 
         WritePollRound();
         WritePollRound();
-        inner.ReportInfo($"[HTTPS-CONNECT] {firstVersion} inconclusive after {(long)happyEyeballsTimeout.TotalMilliseconds}, starting {secondVersion}");
+        inner.ReportInfo(firstIsAwaitingAnswer
+            ? $"[HTTPS-CONNECT] {firstVersion} has not seen any data after {(long)happyEyeballsTimeout.TotalMilliseconds / 2}ms, starting {secondVersion}"
+            : $"[HTTPS-CONNECT] {firstVersion} inconclusive after {(long)happyEyeballsTimeout.TotalMilliseconds}, starting {secondVersion}");
         _sockets = 2;
     }
 

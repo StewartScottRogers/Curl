@@ -51,6 +51,17 @@ public interface IConnection : IAsyncDisposable
     nint? SocketHandle => null;
 
     /// <summary>
+    /// Gets the server the connection was opened for and its route there, which decides what TLS session a later
+    /// handshake over it may offer; or <see langword="null" />, the default, when that is not known, and a handshake over
+    /// it then offers and keeps no session (ADR-1877).
+    /// </summary>
+    /// <remarks>
+    /// The connector knows it, so a pooled connection gives it, as does a TLS connection for the plaintext one under it:
+    /// that is what a STARTTLS upgrade and an FTP data connection see.
+    /// </remarks>
+    TlsSessionPeer? TlsSessionPeer => null;
+
+    /// <summary>
     /// Reads up to <paramref name="buffer" /> bytes from the peer.
     /// </summary>
     /// <param name="buffer">The destination for the bytes read.</param>
@@ -74,6 +85,25 @@ public interface IConnection : IAsyncDisposable
     /// <param name="cancellationToken">Cancels the flush.</param>
     /// <returns>A task that completes when the buffer has drained.</returns>
     ValueTask FlushAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes as many bytes of <paramref name="buffer" /> as the transport takes now, without waiting for the
+    /// peer to read, as libcurl's <c>Curl_senddata</c> does for a connect-only WebSocket's <c>curl_ws_send</c>
+    /// (BL-6867, ADR-1653).
+    /// </summary>
+    /// <param name="buffer">The bytes to send.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>
+    /// How many bytes, from the front of <paramref name="buffer" />, the transport took: 0 when it can take none
+    /// now. The default writes and flushes the whole buffer, waiting as <see cref="WriteAsync" /> does, and answers
+    /// its length; only a connection that knows how much fits without waiting overrides it.
+    /// </returns>
+    async ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        await WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+        return buffer.Length;
+    }
 
     /// <summary>
     /// Marks the connection as able to carry another request once this one is disposed:
@@ -121,6 +151,30 @@ public interface IConnection : IAsyncDisposable
     /// gives the same instance.
     /// </remarks>
     HttpNegotiateConnectionState? NegotiateState => null;
+
+    /// <summary>
+    /// Notes that a request about to go out carries an NTLM or Negotiate value for the origin, which
+    /// authenticates the connection rather than the request: from now on it carries only requests of
+    /// <paramref name="identity" /> (STD-520, ADR-1677).
+    /// </summary>
+    /// <remarks>
+    /// Only a pooled connection, which outlives a transfer, keeps it; every other implementation ignores
+    /// it, which is what the default does.
+    /// </remarks>
+    /// <param name="identity">Who the request acts as.</param>
+    /// <param name="scheme"><see cref="HttpAuthSchemes.Negotiate" /> or <see cref="HttpAuthSchemes.Ntlm" />.</param>
+    void MarkAuthenticatedAs(HttpRequestIdentity identity, HttpAuthSchemes scheme)
+    {
+    }
+
+    /// <summary>
+    /// Notes that a request about to go out carries a Negotiate value for the forward proxy the connection
+    /// goes to: from now on it carries only requests that may answer the proxy with Negotiate (ADR-1677).
+    /// The default ignores it, as <see cref="MarkAuthenticatedAs" />'s does.
+    /// </summary>
+    void MarkProxyAuthenticatedWithNegotiate()
+    {
+    }
 
     /// <summary>
     /// Shuts TLS down on this connection and hands back the plaintext connection it ran over,
@@ -173,4 +227,14 @@ public interface IConnection : IAsyncDisposable
     /// implementation with no socket to ask is taken to be open.
     /// </summary>
     bool HasPeerClosed => false;
+
+    /// <summary>
+    /// Gets a value indicating whether the peer has sent bytes that nobody has read yet, found
+    /// without blocking and without taking a byte: the socket under it has input waiting. An idle
+    /// HTTP/1.1 connection with input waiting is not reused, as curl 8.24.0's
+    /// <c>Curl_cpool_conn_seems_healthy</c> refuses it (RFC 9112 section 9.2; GF-0141, BL-6840): the
+    /// bytes are a stray response, or a TLS close notification. The default is
+    /// <see langword="false" />: an implementation with no socket to ask has nothing waiting.
+    /// </summary>
+    bool HasInputPending => false;
 }

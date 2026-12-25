@@ -72,7 +72,7 @@ namespace Curl.Output;
 /// <para>
 /// <c>num_certs</c> counts <see cref="TransferReport.PeerCertificates"/> and <c>certs</c>
 /// prints each with <see cref="PeerCertificateText"/> in the layout of <see cref="TlsBackend"/>'s curl build, one after another; a transfer
-/// without TLS has none, so <c>0</c> and nothing, as measured on 2026-09-26 against curl
+/// without a TLS handshake of its own, a reused connection included (ADR-1713), has none, so <c>0</c> and nothing, as measured on 2026-09-26 against curl
 /// 8.21.0 (mingw, Schannel) for file:// and http://. See ADR-0054 and BL-303.
 /// </para>
 /// <para>
@@ -135,7 +135,7 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
         ["method"] = variables => WriteOutValue.FromText(variables.info.EffectiveMethod),
         ["content_type"] = variables => WriteOutValue.FromText(MarkHeaderBytes(variables.info.ContentType)),
         ["redirect_url"] = variables => WriteOutValue.FromText(variables.info.RedirectUrl),
-        ["url_effective"] = variables => WriteOutValue.FromText(variables.info.EffectiveUrl),
+        ["url_effective"] = variables => WriteOutValue.FromText(variables.EffectiveUrlWasNeverSet ? null : variables.info.EffectiveUrl),
         ["num_redirects"] = variables => WriteOutValue.FromNumber(variables.info.RedirectCount),
         ["size_header"] = variables => WriteOutValue.FromNumber(variables.info.HeaderSize),
         ["size_request"] = variables => WriteOutValue.FromNumber(variables.info.RequestSize),
@@ -282,6 +282,20 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
     public bool GivenUrlWasNeverSet { get; init; }
 
     /// <summary>
+    /// Gets whether curl refused the URL before its handle held one (exit 3, <c>URL rejected: ...</c>): <c>%{url_effective}</c>
+    /// then prints nothing and <c>%{json}</c> prints it as <c>null</c> (curl 8.24.0, measured 2026-12-18, STD-491).
+    /// <see langword="false" /> by default.
+    /// </summary>
+    public bool EffectiveUrlWasNeverSet { get; init; }
+
+    /// <summary>
+    /// Gets whether <c>--path-as-is</c> was given, so <c>%{url.path}</c> and <c>%{urle.path}</c> keep the dot
+    /// segments of the path (curl 8.24.0, <c>write-out: honor --path-as-is for url.path and urle.path</c>).
+    /// <see langword="false" /> by default.
+    /// </summary>
+    public bool PathAsIs { get; init; }
+
+    /// <summary>
     /// Gets the OpenSSL <c>X509_V_</c> code the origin's certificate check ended with,
     /// printed by <c>%{ssl_verify_result}</c>; <c>0</c> without TLS and in the
     /// Schannel build. curl 8.18.0's OpenSSL build printed <c>18</c> under <c>-k</c> for a
@@ -331,9 +345,9 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
     /// <returns>The library version text.</returns>
     public static string FormatLibraryVersion(bool isWindows, bool isMacOS)
     {
-        return isWindows ? "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP"
-            : isMacOS ? "libcurl/8.23.0 SecureTransport"
-            : "libcurl/8.23.0 OpenSSL";
+        return isWindows ? "libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP"
+            : isMacOS ? "libcurl/8.24.0 SecureTransport"
+            : "libcurl/8.24.0 OpenSSL";
     }
 
     /// <inheritdoc/>
@@ -421,8 +435,8 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
     {
         foreach ((string name, Func<CurlUrl, string?> read) in UrlParts)
         {
-            formatters["url." + name] = variables => WriteOutValue.FromText(FindUrlPart(variables.url, read));
-            formatters["urle." + name] = variables => WriteOutValue.FromText(FindUrlPart(variables.info.EffectiveUrl, read));
+            formatters["url." + name] = variables => WriteOutValue.FromText(FindUrlPart(variables.url, read, variables.PathAsIs));
+            formatters["urle." + name] = variables => WriteOutValue.FromText(FindUrlPart(variables.info.EffectiveUrl, read, variables.PathAsIs));
         }
 
         return formatters;
@@ -434,9 +448,9 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
     /// does not parse or has no such part. Header bytes an effective URL carries marked
     /// (<see cref="HeaderByteText"/>) are parsed as their Latin-1 characters.
     /// </summary>
-    private static string? FindUrlPart(string text, Func<CurlUrl, string?> read)
+    private static string? FindUrlPart(string text, Func<CurlUrl, string?> read, bool pathAsIs)
     {
-        return CurlUrl.TryParse(HeaderByteText.Unmark(text), pathAsIs: false, out CurlUrl? parsed) ? read(parsed) : null;
+        return CurlUrl.TryParse(HeaderByteText.Unmark(text), pathAsIs, out CurlUrl? parsed) ? read(parsed) : null;
     }
 
     /// <summary>

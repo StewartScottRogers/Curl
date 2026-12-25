@@ -19,6 +19,13 @@ public sealed record TransferReport
     public int ResponseCode { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether an HTTP server answered a transfer whose URL is neither http:// nor https://, as the
+    /// storage and registry extensions' are, so <see cref="ResponseCode" /> is an HTTP status there too, which
+    /// <c>--retry</c> then reads as it does for http:// (EXT-285); <see langword="false" /> for every scheme of curl's own.
+    /// </summary>
+    public bool AnsweredOverHttp { get; init; }
+
+    /// <summary>
     /// Gets the status code of the proxy's reply to the CONNECT that opened a tunnel,
     /// copied from <see cref="ConnectResult.ProxyConnectResponseCode" />, the source of
     /// <c>%{http_connect}</c>; <c>0</c> when there was no CONNECT.
@@ -168,6 +175,14 @@ public sealed record TransferReport
     public long DownloadSize { get; init; }
 
     /// <summary>
+    /// Gets the body length a <c>file://</c> download expects once a range or resume offset
+    /// narrowed it, the source of <c>CURLINFO_CONTENT_LENGTH_DOWNLOAD_T</c> where curl 8.24.0's
+    /// <c>file_do</c> sets it (BL-6768); <see langword="null" /> when the length is the file's
+    /// own, which the <c>Content-Length</c> pseudo-header carries.
+    /// </summary>
+    public long? ExpectedDownloadSize { get; init; }
+
+    /// <summary>
     /// Gets the body bytes delivered to the output after content decoding, the source of
     /// <c>%{size_delivered}</c>; <see langword="null" /> when nothing was decoded, meaning
     /// <see cref="DownloadSize" />. Under <c>--compressed</c> a gzip body of 51 bytes that
@@ -234,6 +249,14 @@ public sealed record TransferReport
     /// <see langword="null" /> when the handler recorded none.
     /// </summary>
     public TransferTimings? Timings { get; init; }
+
+    /// <summary>
+    /// Gets the clock stamp (<see cref="TimeProvider.GetTimestamp" /> of the transfer's context) at which a handler's in-stream
+    /// TLS upgrade, such as NATS's or XMPP's <c>STARTTLS</c>, finished its handshake, or <see langword="null" /> when it made none.
+    /// The engine reports it as <c>%{time_appconnect}</c> of a transfer whose connector did not secure the connection itself
+    /// and whose handler leaves <see cref="Timings" /> unset.
+    /// </summary>
+    public long? TlsUpgradeCompletedAt { get; init; }
 
     /// <summary>
     /// Gets the DER encoding of every certificate the server sent in the TLS handshake,

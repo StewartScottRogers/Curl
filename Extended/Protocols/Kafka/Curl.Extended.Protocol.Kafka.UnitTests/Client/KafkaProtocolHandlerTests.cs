@@ -15,6 +15,16 @@ public sealed class KafkaProtocolHandlerTests
     private static readonly byte[] Leader = KafkaTestBytes.MetadataLeader(1, "broker", 9092);
 
     [TestMethod]
+    public async Task ExecuteAsync_ServerTextWithAControlCharacter_IsEscapedInTheMessage()
+    {
+        ScriptedKafkaConnection connection = new(KafkaSaslTestBytes.HandshakeResponse(1, 33, "GSS\u001bAPI\n"));
+
+        TransferResult result = await new KafkaProtocolHandler(new ScriptedKafkaConnector(ConnectResult.Connected(connection))).ExecuteAsync(Context("kafka://broker/orders", new MemoryStream(), "hi", new NetworkCredential("alice", "s3cret")));
+
+        Assert.AreEqual("Kafka broker does not enable SASL PLAIN, it enables: GSS\\x1BAPI\\x0A", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Body_ProducesOneRecordToTheUrlsPartition()
     {
         ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.ProduceResponse(2, 0, 17));
@@ -52,6 +62,34 @@ public sealed class KafkaProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ThrottledFetch_WaitsTheThrottleTimeAndFetchesTheSameOffsetAgain()
+    {
+        byte[] batch = KafkaTestBytes.Batch(0, 0, 1, KafkaTestBytes.Record(0, "a"u8.ToArray()));
+        ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.ThrottledFetchResponse(2, 750), KafkaTestBytes.FetchResponse(3, 0, 1, batch));
+        MemoryStream output = new();
+        ThrottleTimeProvider time = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("kafka://broker/orders"), Output = output, TimeProvider = time };
+
+        TransferResult result = await new KafkaProtocolHandler(new ScriptedKafkaConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("a\n", Encoding.UTF8.GetString(output.ToArray()));
+        CollectionAssert.AreEqual(new[] { TimeSpan.FromMilliseconds(750) }, time.Waits);
+        CollectionAssert.AreEqual(KafkaRequests.Fetch(3, "orders", 0, 0), connection.Writes[2].ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FetchResponseWithNoTopicAndNoThrottle_EndsWithWeirdServerReply()
+    {
+        ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.ThrottledFetchResponse(2, 0));
+
+        TransferResult result = await ExecuteAsync(connection, "kafka://broker/orders", new MemoryStream());
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual("Kafka response holds 0 entries where the request named one", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_FetchWithNoWholeBatch_StopsRatherThanFetchingTheSameOffsetAgain()
     {
         ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.FetchResponse(2, 0, 100, [0, 0, 0]));
@@ -67,7 +105,7 @@ public sealed class KafkaProtocolHandlerTests
     [DataRow((short)999, "Kafka broker answered error 999 (UNNAMED) for topic orders partition 0")]
     public async Task ExecuteAsync_FetchRefused_EndsWithWeirdServerReplyNamingTheError(short errorCode, string message)
     {
-        TransferResult result = await ExecuteAsync(new ScriptedKafkaConnection(Leader, KafkaTestBytes.FetchResponse(2, errorCode, 0, null)), "kafka://broker/orders", new MemoryStream());
+        TransferResult result = await ExecuteAsync(new ScriptedKafkaConnection(Leader, KafkaTestBytes.FetchResponse(2, errorCode, 0, null)), "kafka://broker/orders?offset=0", new MemoryStream());
 
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual(message, result.ErrorMessage);
@@ -311,9 +349,36 @@ public sealed class KafkaProtocolHandlerTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
+    private sealed class ThrottleTimeProvider : TimeProvider
+    {
+        public List<TimeSpan> Waits { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Waits.Add(dueTime);
+            return TimeProvider.System.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
+    }
+
     private sealed class FailingStream : MemoryStream
     {
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
             throw new IOException("full");
+    }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        byte[] batch = KafkaTestBytes.Batch(0, 0, 1, KafkaTestBytes.Record(0, "abc"u8.ToArray()));
+        ScriptedKafkaConnection connection = new(Leader, KafkaTestBytes.FetchResponse(2, 0, 1, batch));
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("kafka://broker/orders"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize, TimeProvider = new FixedTimeProvider(Now) };
+
+        TransferResult result = await new KafkaProtocolHandler(new ScriptedKafkaConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
     }
 }

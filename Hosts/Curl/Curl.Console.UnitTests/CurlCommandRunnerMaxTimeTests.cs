@@ -76,7 +76,7 @@ public sealed class CurlCommandRunnerMaxTimeTests
 
         int exitCode = await RunUntilMaxTimeAsync(connector, "telnet://127.0.0.1/");
 
-        string expectedStandardError = "curl: (28) Time-out" + NewLine;
+        string expectedStandardError = "curl: (28) Timeout was reached" + NewLine;
         Diagnostics.Assert("exit code", (int)CurlExitCode.OperationTimedOut, exitCode);
         Diagnostics.Diff("stderr", Lf(expectedStandardError), Lf(StandardErrorText));
         Diagnostics.Diff("stdout", Hello, standardOutput.ToArray());
@@ -239,10 +239,46 @@ public sealed class CurlCommandRunnerMaxTimeTests
                 files,
                 standardOutput,
                 standardError,
-                new MemoryStream(),
+                new EmptyUnseekableStandardInput(),
                 runsOnWindows: false,
                 timeProvider: clock)
             .RunAsync(arguments);
+    }
+
+    /// <summary>
+    /// Empty standard input that cannot seek, as a pipe or terminal cannot. A seekable one is a sized upload
+    /// read to its end, which curl 8.24.0's read callback ends with 0 before it looks at <c>-m</c>, so telnet then
+    /// keeps <c>Time-out</c>; whether it did depended on how soon the loop polled the read.
+    /// </summary>
+    private sealed class EmptyUnseekableStandardInput : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.FromResult(0);
+
+        public override int Read(byte[] buffer, int offset, int count) => 0;
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>A connector whose every connect waits until its token is cancelled.</summary>

@@ -60,6 +60,19 @@ public sealed class OAuth2TransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_TokenErrorOrTypeWithControlCharacters_EscapesThem()
+    {
+        var refused = new QueuedConnector(new RecordedConnection(FlowResponses.Error("bad\\u001b\\nclient", 401, "Unauthorized")));
+        var odd = new QueuedConnector(new RecordedConnection(FlowResponses.Json("""{"access_token":"x","token_type":"m\u001bac"}""")));
+
+        var error = await Hook(null).ExecuteAsync(Context(), Services(refused), NeverSent);
+        var type = await Hook(null).ExecuteAsync(Context(), Services(odd), NeverSent);
+
+        Assert.AreEqual("The token endpoint refused the request: bad\\x1B\\x0Aclient.", error.ErrorMessage);
+        Assert.AreEqual("The token endpoint gave a token of type \"m\\x1Bac\", which curl cannot send.", type.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_TokenNotBearer_FailsWithWeirdServerReply()
     {
         var connector = new QueuedConnector(new RecordedConnection(FlowResponses.Json("""{"access_token":"x","token_type":"mac"}""")));

@@ -42,6 +42,10 @@ lane that did this work):
    `DeferredTlsHandshakeFailedException` (an `IOException` in `Curl.Protocol.Abstractions`)
    carrying the exit code and message the connect would have failed with, and
    `HttpConnectionSend` reports those instead of exit 55.
+   One failure is not one (2026-12-23, BL-7169, STD-596): when the server accepted all of the early data and has closed
+   before the client's Finished reaches it, as nginx does for a request with `Connection: close`, that last write fails but the
+   response has already arrived. The handshake has authenticated the server by then, so the connection is returned and the
+   response read, as curl 8.24.0's OpenSSL build does (measured: 20 of 20 runs give 200).
 4. **Otherwise nothing changes:** no session, a session allowing no early data, one without an
    ALPN protocol or with one not offered, or a TLS 1.2 ceiling run the handshake at connect.
 

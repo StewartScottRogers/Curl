@@ -9,13 +9,12 @@ public sealed partial class HttpProtocolHandlerTests
 {
     private const string ReuseUrl = "http://127.0.0.1:18977/b";
 
-    private const string ReuseRequest = "GET /b HTTP/1.1\r\nHost: 127.0.0.1:18977\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+    private const string ReuseRequest = "GET /b HTTP/1.1\r\nHost: 127.0.0.1:18977\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     private const string KeepAliveResponse = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
 
     private const string DiedRetrying = "Connection died, retrying a fresh connect (retry count: 1)";
 
-    private const string UsingHttp1 = "using HTTP/1.x";
 
     private const string RequestSent = "Request completely sent off";
 
@@ -195,9 +194,9 @@ public sealed partial class HttpProtocolHandlerTests
             Assert.AreEqual(1, b.Report!.ConnectionCount, $"Chunk size {chunkSize}");
             string[] expectedInfo =
             [
-                UsingHttp1, RequestSent, AssumeClose, Http10KeepAlive, "Connection #0 to host 127.0.0.1:18977 left intact",
-                "Connection 0 seems to be dead", "shutting down connection #0",
-                UsingHttp1, RequestSent, AssumeClose, Http10KeepAlive, "Connection #1 to host 127.0.0.1:18977 left intact",
+                RequestSent, AssumeClose, Http10KeepAlive, "Connection #0 to host 127.0.0.1:18977 left intact",
+                "Connection 0 seems to be dead, terminating", "shutting down connection #0",
+                RequestSent, AssumeClose, Http10KeepAlive, "Connection #1 to host 127.0.0.1:18977 left intact",
             ];
             WriteExpectedLines("info lines", expectedInfo, events.Info);
             CollectionAssert.AreEqual(
@@ -224,7 +223,7 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode);
         Diagnostics.Assert("connection marked reusable", false, connection.IsMarkedReusable);
         Assert.IsFalse(connection.IsMarkedReusable);
-        string[] expectedInfo = [UsingHttp1, RequestSent, HttpTransferMessages.MaximumFileSizeExceeded, "closing connection #2"];
+        string[] expectedInfo = [RequestSent, HttpTransferMessages.MaximumFileSizeExceeded, "closing connection #2"];
         WriteExpectedLines("info lines", expectedInfo, events.Info);
         CollectionAssert.AreEqual(expectedInfo, events.Info);
     }
@@ -246,7 +245,7 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode);
         Diagnostics.Assert("connection marked reusable", false, connection.IsMarkedReusable);
         Assert.IsFalse(connection.IsMarkedReusable);
-        string[] expectedInfo = [UsingHttp1, RequestSent, "end of response with 3 bytes missing", "closing connection #3"];
+        string[] expectedInfo = [RequestSent, "end of response with 3 bytes missing", "closing connection #3"];
         WriteExpectedLines("info lines", expectedInfo, events.Info);
         CollectionAssert.AreEqual(expectedInfo, events.Info);
     }
@@ -305,7 +304,7 @@ public sealed partial class HttpProtocolHandlerTests
             Assert.IsTrue(dead.IsDisposed, $"Chunk size {chunkSize}");
             Diagnostics.Assert("dead connection marked reusable", false, dead.IsMarkedReusable);
             Assert.IsFalse(dead.IsMarkedReusable, $"Chunk size {chunkSize}");
-            string[] expectedInfo = [RequestSent, DiedRetrying, "shutting down connection #0", IssueAnother, UsingHttp1, RequestSent, "shutting down connection #1"];
+            string[] expectedInfo = [RequestSent, DiedRetrying, "shutting down connection #0", IssueAnother, RequestSent, "shutting down connection #1"];
             WriteExpectedLines("info lines", expectedInfo, events.Info);
             CollectionAssert.AreEqual(
                 expectedInfo,
@@ -332,7 +331,7 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Diagnostics.Assert("connect targets", 2, connector.Targets.Count);
         Assert.AreEqual(2, connector.Targets.Count);
-        string[] expectedInfo = [RequestSent, DiedRetrying, "shutting down connection #0", IssueAnother, UsingHttp1, RequestSent, "Connection #1 to host 127.0.0.1:18977 left intact"];
+        string[] expectedInfo = [RequestSent, DiedRetrying, "shutting down connection #0", IssueAnother, RequestSent, "Connection #1 to host 127.0.0.1:18977 left intact"];
         WriteExpectedLines("info lines", expectedInfo, events.Info);
         CollectionAssert.AreEqual(
             expectedInfo,
@@ -381,6 +380,29 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ReusedConnectionResetForARequestNotToResend_FailsWithoutSendingAgain()
+    {
+        // BL-6986, ADR-1685: a resumable upload's append states an offset, so the engine must not send it again.
+        ScriptedConnection dead = new([], 65536, failureAfterResponse: new IOException("Connection reset."));
+        QueueConnector connector = new(ConnectResult.Connected(dead, null, isReused: true));
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse(ReuseUrl),
+            Output = new MemoryStream(),
+            Events = new RecordingTransferEvents(),
+            Http = new HttpRequestOptions { ResendsOnDeadReusedConnection = false },
+        };
+        Diagnostics.Arrange("url, reused connection failure", $"{ReuseUrl}, Connection reset.");
+
+        TransferResult result = await Handler(connector).ExecuteAsync(context);
+
+        WriteResult(result);
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(1, connector.Targets.Count);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_OpenedConnectionGetsNoReply_FailsWithoutSendingAgain()
     {
         RecordingTransferEvents events = new();
@@ -393,7 +415,7 @@ public sealed partial class HttpProtocolHandlerTests
         WriteEvents("info lines", events.Info);
         Diagnostics.Assert("exit code", CurlExitCode.GotNothing, result.ExitCode);
         Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
-        string[] expectedInfo = [UsingHttp1, RequestSent, "Empty reply from server", "shutting down connection #0"];
+        string[] expectedInfo = [RequestSent, "Empty reply from server", "shutting down connection #0"];
         WriteExpectedLines("info lines", expectedInfo, events.Info);
         CollectionAssert.AreEqual(expectedInfo, events.Info);
     }
@@ -494,7 +516,7 @@ public sealed partial class HttpProtocolHandlerTests
     /// one string separated by <c>|</c>, between the request's and the connection's end.
     /// </summary>
     private static string[] InfoLines(string headInfoLines, string connectionEnd) =>
-        [UsingHttp1, RequestSent, .. headInfoLines.Split('|', StringSplitOptions.RemoveEmptyEntries), connectionEnd];
+        [RequestSent, .. headInfoLines.Split('|', StringSplitOptions.RemoveEmptyEntries), connectionEnd];
 
     private static TransferContext ReuseContext(ITransferEvents events, Stream? output = null, long? maxFileSize = null, HttpRequestOptions? http = null) =>
         new() { Url = CurlUrl.Parse(ReuseUrl), Output = output ?? new MemoryStream(), Events = events, MaxFileSize = maxFileSize, Http = http };

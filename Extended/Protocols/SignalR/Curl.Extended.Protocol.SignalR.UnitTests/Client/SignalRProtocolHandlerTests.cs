@@ -121,6 +121,7 @@ public sealed class SignalRProtocolHandlerTests
     [DataRow("{\"error\":\"Unsupported protocol\"}", "SignalR hub refused the handshake: Unsupported protocol")]
     [DataRow("{\"type\":3,\"invocationId\":\"1\",\"error\":\"boom\"}", "SignalR hub method failed: boom")]
     [DataRow("{\"type\":7,\"error\":\"bye\"}", "SignalR hub closed the connection: bye")]
+    [DataRow("{\"type\":7,\"error\":\"b\\u001b\\nye\"}", "SignalR hub closed the connection: b\\x1B\\x0Aye")]
     public async Task HubErrors_FailWithExit22_HubProtocolOverviewCompletionAndClose(string record, string message)
     {
         string[] records = record.StartsWith("{\"error\"", StringComparison.Ordinal) ? [record] : ["{}", record];
@@ -308,6 +309,48 @@ public sealed class SignalRProtocolHandlerTests
         Assert.AreEqual("Recv failure: Connection was reset", result.ErrorMessage);
     }
 
+    // EXT-224 (BL-6905): a call the hub received and then failed still sent its body.
+    [TestMethod]
+    [DataRow("{\"type\":3,\"invocationId\":\"1\",\"error\":\"Method does not exist.\"}", 15)]
+    [DataRow("{\"type\":7,\"error\":\"bye\"}", 15)]
+    [DataRow("[1]", 15)]
+    public async Task ExecuteAsync_HubFailsAfterTheCallWasSent_ReportsTheBodyBytesAsUploadSize(string record, long expectedUploadSize)
+    {
+        TransferResult result = await Run(Connector(Hub("{}", record)), "signalr://example.com/hub", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreNotEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(expectedUploadSize, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_HubRefusesTheHandshake_ReportsNoUploadBecauseTheCallWasNeverSent()
+    {
+        TransferResult result = await Run(Connector(Hub("{\"error\":\"Unsupported protocol\"}")), "signalr://example.com/hub", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WebSocketClosesBeforeTheHandshakeAnswer_ReportsNoUpload()
+    {
+        ScriptedConnection webSocket = new([.. Encoding.Latin1.GetBytes(Upgraded), .. Frame(0x88, "\u0003è")]);
+
+        TransferResult result = await Run(Connector(webSocket), "signalr://example.com/hub", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TheConnectionIsResetBeforeAnythingIsSent_ReportsNoUpload()
+    {
+        TransferResult result = await Run(new ScriptedConnector(ConnectResult.Connected(new ResettingConnection())), "signalr://example.com/chat", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
     private sealed class ResettingConnection : IConnection
     {
         public bool IsSecure => false;
@@ -322,5 +365,20 @@ public sealed class SignalRProtocolHandlerTests
         public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        var connector = new ScriptedConnector(ConnectResult.Connected(Negotiate()), ConnectResult.Connected(Hub("{}", "{\"type\":3,\"invocationId\":\"1\",\"result\":3}")));
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("signalr://example.com/chat"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize, PostData = "{\"target\":\"Add\",\"arguments\":[]}"u8.ToArray() };
+
+        TransferResult result = await new SignalRProtocolHandler(connector, new RepeatingRandomSource(0)).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
     }
 }

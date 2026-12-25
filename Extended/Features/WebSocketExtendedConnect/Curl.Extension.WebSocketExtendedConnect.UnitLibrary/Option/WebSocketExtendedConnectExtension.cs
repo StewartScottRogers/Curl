@@ -16,7 +16,7 @@ public static class WebSocketExtendedConnectExtension
     public static ExtensionOption Option { get; } = new(
         "ws-extended-connect",
         ExtensionOptionArgument.Value,
-        "Open ws:// or wss:// with extended CONNECT over HTTP/2 (h2) or HTTP/3 (h3, wss only)");
+        "Open ws:// or wss:// with extended CONNECT over HTTP/2 (h2) or HTTP/3 (h3, wss only); -u (Basic), --oauth2-bearer, -H, -A, -e, -b name=value and the proxy apply (h3: an HTTP or HTTPS proxy only), and an option the request cannot carry, such as -T or a cookie file or jar, fails the transfer");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(

@@ -32,6 +32,18 @@ public sealed class StompSubscribeCases
     }
 
     [TestMethod]
+    [SpecRequirement("Stomp:STOMP12-Ack-1")]
+    public async Task Subscribe_MessageWithAckHeader_IsAcknowledgedAfterItsBodyIsWritten()
+    {
+        CurlRunResult result = await StompRun.RunAsync(
+            [.. StompRun.SubscribeAnswered(StompRun.Connected, "MESSAGE\nsubscription:0\nmessage-id:1\ndestination:q\nack:a-1\n\nhi\0"), ScriptStep.ReceiveUntil("ACK\nid:a-1\n\n\0")],
+            "stomp://localhost/q");
+
+        StompRun.AssertExit(result, 0, string.Empty, "hi");
+        Assert.AreEqual(StompRun.PlainConnect + StompRun.SubscribeQ + "ACK\nid:a-1\n\n\0", StompRun.ClientText(result));
+    }
+
+    [TestMethod]
     [SpecRequirement("Stomp:STOMP12-Frames-2")]
     public async Task Subscribe_CrLfFrames_AreRead()
     {
@@ -69,7 +81,7 @@ public sealed class StompSubscribeCases
                 ScriptStep.Send("TED\nver"),
                 ScriptStep.Send("sion:1.2\n\n"),
                 ScriptStep.Send("\0"),
-                ScriptStep.ReceiveUntil("ack:auto\n\n\0"),
+                ScriptStep.ReceiveUntil("ack:client-individual\n\n\0"),
                 ScriptStep.Send("MESSAGE\nsubscription:0\nmessage-id:1\ncontent-len"),
                 ScriptStep.Send("gth:5\n\nhel"),
                 ScriptStep.Send("lo"),

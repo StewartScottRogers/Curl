@@ -126,6 +126,22 @@ public sealed class AzureStorageHttpHeadReporterTests
         Assert.AreEqual(Response, Encoding.Latin1.GetString(headerOutput.ToArray()));
     }
 
+    // What --retry needs: that the status is HTTP's, and the last response's Retry-After (EXT-285, BL-7182).
+    [TestMethod]
+    public async Task Report_AfterAThrottlingAnswer_SaysItIsHttpAndListsOnlyTheLastResponsesFields()
+    {
+        var reporter = new AzureStorageHttpHeadReporter(NoTransferEvents.Instance, null);
+        foreach (string line in new[] { "HTTP/1.1 200 OK", "X-Earlier: 1", "", "HTTP/1.1 503 Slow Down", "Retry-After: 3", "no colon here", ": no name", "" })
+        {
+            await reporter.ReportResponseLineAsync(line, CancellationToken.None);
+        }
+
+        TransferReport report = reporter.Report!;
+        Assert.AreEqual(503, report.ResponseCode);
+        Assert.IsTrue(report.AnsweredOverHttp);
+        CollectionAssert.AreEqual(new KeyValuePair<string, string>[] { new("Retry-After", "3") }, report.ResponseHeaders.ToArray());
+    }
+
     private sealed class HeadEvents : ITransferEvents
     {
         public StringBuilder Request { get; } = new();

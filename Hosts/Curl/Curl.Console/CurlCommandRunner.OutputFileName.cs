@@ -67,6 +67,8 @@ internal sealed partial class CurlCommandRunner
     /// <returns><paramref name="refusal" />, or the failure to create a directory.</returns>
     private async Task<TransferResult> CreateOutputDirectoriesBeforeRefusingAsync(CommandLineOptions options, UrlTransfer transfer, TransferResult refusal)
     {
+        // curl has named the -o file by then, so %{filename_effective} prints it (curl 8.24.0, STD-491).
+        Running.OutputFileName = transfer.OutputFileName is { } named ? InOutputDirectory(options, named) : null;
         if (options.CreateDirectories
             && transfer.OutputFileName is { } fileName
             && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, InOutputDirectory(options, fileName), runsOnWindows) is { } failure)

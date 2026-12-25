@@ -106,7 +106,7 @@ internal sealed partial class CurlCommandRunner
     private bool ReachesEtagFiles(TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer) =>
         !TakesRemoteNameFromIpfsUrl(transfer)
         && !AppendsQueryToIpfsUrl(options, transfer)
-        && TryRewriteIpfsUrl(options, transfer.Url, out string givenUrl, out _)
+        && TryRewriteIpfsUrl(options, transfer.Url, transfer.UploadFile, out string givenUrl, out _)
         && TryResolveTransferUrl(options, givenUrl, transfer.UploadFile, out string transferUrl)
         && RemoteNameExtractionFailureOf(dispatch.Dispatcher, options, transfer, transferUrl) is null;
 
@@ -217,9 +217,40 @@ internal sealed partial class CurlCommandRunner
             return EtagSaveFileSkippedTransfer;
         }
 
+        if (IsPipeOrDevice(saveFile))
+        {
+            Running.HeldEtagSaveStream = created;
+            Running.SaveEtag = (etagLine, cancellationToken) => SaveEtagToHeldStreamAsync(created, etagLine, cancellationToken);
+            return null;
+        }
+
         await created.DisposeAsync().ConfigureAwait(false);
         Running.SaveEtag = (etagLine, cancellationToken) => SaveEtagToFileAsync(saveFile, etagLine, cancellationToken);
         return null;
+    }
+
+    /// <summary>
+    /// Tells whether <paramref name="path" /> is a named pipe or a device, which curl 8.24.0's <c>post_etag_save</c>
+    /// does not truncate (<c>S_ISREG</c> fails): off Windows what <see cref="IOutputPaths.IsSpecialFile" /> finds, on
+    /// Windows a <c>\\.\pipe\</c> or <c>\\?\pipe\</c> name.
+    /// </summary>
+    /// <param name="path">The <c>--etag-save</c> file.</param>
+    /// <returns><see langword="true" /> for a pipe or a device.</returns>
+    private bool IsPipeOrDevice(string path) =>
+        OutputPaths.IsSpecialFile(path)
+        || (runsOnWindows
+            && (path.StartsWith(@"\\.\pipe\", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(@"\\?\pipe\", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Writes an ETag line to the pipe or device <c>--etag-save</c> holds open, leaving it open.</summary>
+    /// <param name="held">The held stream.</param>
+    /// <param name="etagLine">The ETag and its line feed.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>A task that completes when the line is flushed.</returns>
+    private static async ValueTask SaveEtagToHeldStreamAsync(Stream held, byte[] etagLine, CancellationToken cancellationToken)
+    {
+        await held.WriteAsync(etagLine, cancellationToken).ConfigureAwait(false);
+        await held.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -264,26 +295,77 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Replaces what the <c>--etag-save</c> file holds with an ETag line, as curl 8.21.0 truncates the file
-    /// before each one it writes.
+    /// Saves the ETag the transfer kept (<see cref="RunningTransferState.KeptEtag" />) once the transfer has
+    /// succeeded, after its output file is closed, as curl 8.24.0's <c>post_etag_save</c> does; a transfer that
+    /// failed, or ended in a retry, leaves the <c>--etag-save</c> file as it was (BL-6776). A save that fails prints
+    /// <c>curl: Failed writing etag</c> unless <c>-s</c> was given without <c>-S</c> and turns the result into
+    /// exit 23.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="result">The transfer's result, its output file closed.</param>
+    /// <returns><paramref name="result" />, or the write failure when the ETag could not be saved.</returns>
+    private async Task<TransferResult> SaveKeptEtagAsync(CommandLineOptions options, TransferResult result)
+    {
+        byte[]? etagLine = Running.KeptEtag;
+        Running.KeptEtag = null;
+        Stream? held = Running.HeldEtagSaveStream;
+        Running.HeldEtagSaveStream = null;
+        TransferResult saved = await WriteKeptEtagAsync(options, result, etagLine).ConfigureAwait(false);
+        await CloseHeldEtagSaveStreamAsync(held).ConfigureAwait(false);
+        return saved;
+    }
+
+    /// <summary>Closes the pipe or device <c>--etag-save</c> held open, if one was.</summary>
+    /// <param name="held">The held stream, or <see langword="null" />.</param>
+    /// <returns>A task that completes when it is closed.</returns>
+    private static async Task CloseHeldEtagSaveStreamAsync(Stream? held)
+    {
+        if (held is not null)
+        {
+            await held.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Writes the kept ETag line through <see cref="RunningTransferState.SaveEtag" />, as <see cref="SaveKeptEtagAsync" /> says.</summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="result">The transfer's result.</param>
+    /// <param name="etagLine">The kept ETag line, or <see langword="null" /> when none.</param>
+    /// <returns><paramref name="result" />, or the write failure.</returns>
+    private async Task<TransferResult> WriteKeptEtagAsync(CommandLineOptions options, TransferResult result, byte[]? etagLine)
+    {
+        if (etagLine is null || Running.SaveEtag is not { } saveEtag || !result.IsSuccess)
+        {
+            return result;
+        }
+
+        try
+        {
+            await saveEtag(etagLine, CancellationToken.None).ConfigureAwait(false);
+            return result;
+        }
+        catch (IOException)
+        {
+            if (ShowsErrors(options))
+            {
+                await WriteErrorLineAsync("curl: Failed writing etag").ConfigureAwait(false);
+            }
+
+            return TransferResult.Failure(CurlExitCode.WriteError, "Failure writing output to destination") with { Report = result.Report };
+        }
+    }
+
+    /// <summary>
+    /// Replaces what the <c>--etag-save</c> file holds with an ETag line, as curl 8.24.0 truncates the file
+    /// before it writes the transfer's ETag (<see cref="SaveKeptEtagAsync" />).
     /// </summary>
     /// <param name="saveFile">The <c>--etag-save</c> file.</param>
     /// <param name="etagLine">The ETag and its line feed.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when the file is closed.</returns>
-    /// <exception cref="IOException">The file could not be opened again, which fails the transfer's header write.</exception>
+    /// <exception cref="IOException">The file could not be opened again, which fails the transfer (<see cref="SaveKeptEtagAsync" />).</exception>
     private async ValueTask SaveEtagToFileAsync(string saveFile, byte[] etagLine, CancellationToken cancellationToken)
     {
-        if (OutputPaths.IsSpecialFile(saveFile))
-        {
-            // curl truncates the file it holds open before each ETag it writes; that fails on a pipe or a device.
-            throw new IOException($"Could not truncate {saveFile} to write the ETag.");
-        }
-
-        FileOpenResult opened = await fileSystem
-            .OpenForWriteAsync(saveFile, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, cancellationToken)
-            .ConfigureAwait(false);
-        if (opened.Content is not { } saved)
+        if (await OpenEmptiedEtagSaveFileAsync(saveFile, cancellationToken).ConfigureAwait(false) is not { } saved)
         {
             throw new IOException($"Could not write the ETag to {saveFile}.");
         }
@@ -292,5 +374,30 @@ internal sealed partial class CurlCommandRunner
         {
             await saved.WriteAsync(etagLine, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Opens the <c>--etag-save</c> file holding nothing: truncated, or, when it cannot be opened so, as a hidden
+    /// file on Windows cannot, opened for appending and then emptied, as curl 8.24.0 opens it <c>"ab"</c> and calls
+    /// <c>ftruncate</c> (measured 2026-12-23, BL-7175).
+    /// </summary>
+    /// <param name="saveFile">The <c>--etag-save</c> file.</param>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The empty file, or <see langword="null" /> when it cannot be opened.</returns>
+    private async ValueTask<Stream?> OpenEmptiedEtagSaveFileAsync(string saveFile, CancellationToken cancellationToken)
+    {
+        FileOpenResult truncated = await fileSystem
+            .OpenForWriteAsync(saveFile, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, cancellationToken)
+            .ConfigureAwait(false);
+        if (truncated.Content is { } content)
+        {
+            return content;
+        }
+
+        FileOpenResult appended = await fileSystem
+            .OpenForWriteAsync(saveFile, FileWriteMode.Append, DeferredOutputFileStream.CreateMode, cancellationToken)
+            .ConfigureAwait(false);
+        appended.Content?.SetLength(0);
+        return appended.Content;
     }
 }

@@ -228,6 +228,17 @@ public sealed class CurlCommandRunnerExtendedAttributesTests
         Assert.AreEqual(0, standardError.Length);
     }
 
+    [TestMethod]
+    [DataRow("NUL")]
+    [DataRow("nul:")]
+    public async Task RunAsync_XattrToTheWindowsNullDevice_WritesNoAttribute(string output)
+    {
+        int exitCode = await RunAsync(["--xattr", "-o", output, Url], Replying("text/plain"), writer, runsOnWindows: true);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.IsEmpty(writer.Written);
+    }
+
     private static string Describe(IEnumerable<(string Path, string Name, string Value)> attributes) =>
         string.Join("|", attributes.Select(attribute => $"{attribute.Path} {attribute.Name}={attribute.Value}"));
 
@@ -243,7 +254,7 @@ public sealed class CurlCommandRunnerExtendedAttributesTests
     private Task<int> RunAsync(IReadOnlyList<string> arguments, IProtocolHandler handler) =>
         RunAsync(arguments, handler, writer);
 
-    private async Task<int> RunAsync(IReadOnlyList<string> arguments, IProtocolHandler handler, IExtendedAttributeWriter? extendedAttributeWriter)
+    private async Task<int> RunAsync(IReadOnlyList<string> arguments, IProtocolHandler handler, IExtendedAttributeWriter? extendedAttributeWriter, bool runsOnWindows = false)
     {
         Diagnostics.Arrange("command line", string.Join(" ", arguments));
         Diagnostics.Arrange("extended attribute writer", extendedAttributeWriter is null ? "none" : "recording");
@@ -254,7 +265,7 @@ public sealed class CurlCommandRunnerExtendedAttributesTests
             standardOutput,
             standardError,
             new MemoryStream(),
-            runsOnWindows: false,
+            runsOnWindows: runsOnWindows,
             extendedAttributeWriter: extendedAttributeWriter);
 
         int exitCode;

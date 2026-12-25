@@ -19,14 +19,14 @@ public sealed class Cgr076Tests
 
     private const string HostLine = "GET /ok HTTP/1.1\r\nHost: localhost:18605\r\n";
 
-    private const string DefaultHeaders = "User-Agent: curl/8.23.0\r\nAccept: */*\r\n";
+    private const string DefaultHeaders = "User-Agent: curl/8.24.0\r\nAccept: */*\r\n";
 
     [TestMethod]
     [DataRow("Basic eDp5", DisplayName = "Basic from the Location's user information")]
     [DataRow("Bearer xyz", DisplayName = "Bearer")]
     public void Format_AuthorizationHeaderWithheld_SendsNoGeneratedAuthorization(string authorization)
     {
-        HttpRequestOptions options = new() { Headers = ["X-Custom: 1"], FollowedToAnotherHost = true, AuthorizationHeaderWithheld = true };
+        HttpRequestOptions options = new() { Headers = ["X-Custom: 1"], FollowedToAnotherOrigin = true, AuthorizationHeaderWithheld = true };
 
         byte[] head = HttpRequestHeadFormatter.Format(CurlUrl.Parse(Url), options, authorization: authorization);
 

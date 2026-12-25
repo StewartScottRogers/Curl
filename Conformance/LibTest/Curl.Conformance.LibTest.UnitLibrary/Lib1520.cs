@@ -1,5 +1,6 @@
 using System.Text;
 using Curl.Api.Callbacks;
+using Curl.Api.Codes;
 using Libcurl.Easy;
 using Libcurl.Global;
 using Libcurl.Misc.DatesAndLists;
@@ -10,7 +11,9 @@ namespace Curl.Conformance.LibTest;
 /// <summary>
 /// <c>lib1520.c</c>: a verbose SMTP upload from <c>&lt;sender@example.com&gt;</c> to <c>&lt;recipient@example.com&gt;</c>
 /// of <see cref="PayloadLines"/>, one line a read callback call (<see cref="LineReader"/>), whose lone dots the
-/// transfer must escape; the transfer's code is the program's. A failing <c>curl_global_init</c> or
+/// transfer must escape, first with the upload size <c>CURL_OFF_T_MAX</c>, which a doubled dot cannot fit, so the transfer must end with
+/// <see cref="CurlCode.TooLarge"/> (else <c>Expected CURLE_TOO_LARGE, got N</c>, <see cref="LibTestErrorCodes.Failure"/>), then with no size;
+/// the second transfer's code is the program's. A failing <c>curl_global_init</c> or
 /// <c>curl_easy_init</c> writes its failure and ends with <see cref="LibTestErrorCodes.MajorBad"/>.
 /// </summary>
 public sealed class Lib1520 : ILibTest
@@ -68,16 +71,45 @@ public sealed class Lib1520 : ILibTest
                     (CurlOption.MailFrom, "<sender@example.com>"),
                     (CurlOption.MailRcpt, recipients),
                     (CurlOption.Verbose, 1L),
+                    (CurlOption.InfilesizeLarge, long.MaxValue),
                 ],
                 cancellationToken).ConfigureAwait(false);
+            await PerformWithoutSizeWhenTooLargeAsync(context, steps, easy, reader, cancellationToken).ConfigureAwait(false);
             CurlSlist.FreeAll(recipients);
         }
+    }
+
+    /// <summary>
+    /// The upload's size was <c>CURL_OFF_T_MAX</c>, which dot-stuffing cannot grow, so the transfer just made
+    /// must have ended with <see cref="CurlCode.TooLarge"/>; otherwise <c>Expected CURLE_TOO_LARGE, got N</c>
+    /// and <see cref="LibTestErrorCodes.Failure"/>. The payload is then read again from its first line with
+    /// no size set, and the second transfer's code is the program's.
+    /// </summary>
+    private static async ValueTask PerformWithoutSizeWhenTooLargeAsync(
+        LibTestContext context,
+        LibTestSteps steps,
+        CurlEasy easy,
+        LineReader reader,
+        CancellationToken cancellationToken)
+    {
+        if (steps.Result != CurlCode.TooLarge)
+        {
+            context.StandardError.Write($"Expected CURLE_TOO_LARGE, got {(int)steps.Result}\n");
+            steps.Result = LibTestErrorCodes.Failure;
+            return;
+        }
+
+        reader.Rewind();
+        _ = await steps.SetOptionsAndPerformAsync(easy, [(CurlOption.InfilesizeLarge, -1L)], cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary><c>t1520_read_cb</c>: gives the next of <see cref="PayloadLines"/> each call, then 0.</summary>
     public sealed class LineReader
     {
         private int linesRead;
+
+        /// <summary>Starts again at the first line: <c>upload_ctx.lines_read = 0</c>.</summary>
+        public void Rewind() => linesRead = 0;
 
         /// <summary>Copies the next line.</summary>
         /// <param name="buffer">Where to copy it.</param>

@@ -76,13 +76,10 @@ public sealed partial class HttpProtocolHandler
         }
         catch (HttpTransferException failure) when (!picksNegotiate)
         {
-            // curl keeps the response whose challenge it could not answer: its code and header count (BL-5118).
-            failure.StatusLineBeforeFailure = head.StatusLine;
-            failure.HeadersStoredBeforeFailure = head.Headers.Count + 1;
-            failure.AnsweredHeadersBeforeFailure = [.. head.Headers.Select(header => KeyValuePair.Create(header.Name, header.Value))];
-            return plan.WithAuthorizationFailure(failure, retryLines.Lines, RepeatProxyAuthorization(plan));
+            return plan.WithAuthorizationFailure(KeepingAnsweredResponse(failure, head, retryLines.Lines), retryLines.Lines, RepeatProxyAuthorization(plan));
         }
 
+        (authorization, retryLines) = WithoutNegotiateReplacedByHeader(plan, authorization, retryLines);
         if (authorization is null)
         {
             ReportInfoLines(plan.Context.Events, retryLines.Lines);
@@ -92,6 +89,74 @@ public sealed partial class HttpProtocolHandler
         HttpRequestPlan retry = plan.WithAuthorization(authorization, retryLines.Lines, RepeatProxyAuthorization(plan)).HoldingDigestNonceAfter(head);
         retry.RereadsUrl = true;
         return retry;
+    }
+
+    /// <summary>
+    /// Makes the request <see cref="RetryProxyAuthorizationAsync" /> answers a forward proxy's 407
+    /// with, or gives <see langword="null" /> when it answers none. A Digest challenge SSPI refuses
+    /// fails the retry rather than the response: curl 8.24.0 finishes the 407, issues the request
+    /// again and fails while it makes its <c>Proxy-Authorization</c> (measured, BL-7147).
+    /// </summary>
+    /// <exception cref="HttpTransferException">The authenticator fails the transfer for any other reason.</exception>
+    private async ValueTask<HttpRequestPlan?> RetryWithProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken)
+    {
+        HttpInfoLineRecorder lines = new();
+
+        // A Negotiate context keeps the events it was made with, so it reports to the transfer's own (ADR-0231).
+        ITransferEvents events = plan.ProxyAuthRequest is { } proxyRequest && HttpNegotiateInfoLines.PicksNegotiate(proxyRequest, plan.ProxyAuthorization, plan.ProxyAuthorizationAnswersChallenge)
+            ? proxyRequest.Events
+            : lines;
+        try
+        {
+            string? proxyAuthorization = await RetryProxyAuthorizationAsync(plan, head, bodyUnread, events, cancellationToken).ConfigureAwait(false);
+            ReportInfoLines(plan.Context.Events, lines.Lines);
+            return proxyAuthorization is null ? null : plan.WithProxyAuthorization(proxyAuthorization, KeptAuthorizationForProxyRetry(plan));
+        }
+        catch (HttpTransferException failure) when (IsSspiRefusal(lines.Lines))
+        {
+            return plan.WithProxyAuthorizationFailure(KeepingAnsweredResponse(failure, head, lines.Lines), lines.Lines, KeptAuthorizationForProxyRetry(plan));
+        }
+        catch (HttpTransferException)
+        {
+            ReportInfoLines(plan.Context.Events, lines.Lines);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Gives <paramref name="failure" />, the authenticator's refusal to answer
+    /// <paramref name="head" />'s challenge, as the retry fails with it: curl keeps the response
+    /// whose challenge it could not answer, its code and header count (BL-5118), and after SSPI
+    /// refused it, leaves the connection the retry was to go out on intact (BL-7147).
+    /// </summary>
+    private static HttpTransferException KeepingAnsweredResponse(HttpTransferException failure, HttpResponseHead head, IReadOnlyList<string> lines) =>
+        new(failure.ExitCode, failure.Message)
+        {
+            LeavesConnectionIntact = IsSspiRefusal(lines),
+            StatusLineBeforeFailure = head.StatusLine,
+            HeadersStoredBeforeFailure = head.Headers.Count + 1,
+            AnsweredHeadersBeforeFailure = [.. head.Headers.Select(header => KeyValuePair.Create(header.Name, header.Value))],
+        };
+
+    /// <summary>Tells whether the authenticator reported that SSPI refused to make the value.</summary>
+    private static bool IsSspiRefusal(IReadOnlyList<string> lines) =>
+        lines.Any(line => line.StartsWith("schannel: InitializeSecurityContext failed:", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Gives the retry's <c>Authorization</c> value and lines, or, where the value is a Negotiate
+    /// token that an <c>-H</c> value naming <c>Authorization</c> replaces
+    /// (<see cref="NamesAuthorizationHeader" />), no token and no lines, as curl makes none (BL-6999):
+    /// with <c>--negotiate</c> the one scheme allowed no value, so the request is not sent again,
+    /// and otherwise an empty one, so it is.
+    /// </summary>
+    private static (string? Authorization, HttpInfoLineRecorder Lines) WithoutNegotiateReplacedByHeader(HttpRequestPlan plan, string? authorization, HttpInfoLineRecorder lines)
+    {
+        if (SchemeOfAuthorization(authorization) != HttpAuthSchemes.Negotiate || !NamesAuthorizationHeader(plan.Options))
+        {
+            return (authorization, lines);
+        }
+
+        return (plan.AuthRequest.AllowedSchemes == HttpAuthSchemes.Negotiate ? null : string.Empty, new HttpInfoLineRecorder());
     }
 
     /// <summary>
@@ -164,12 +229,13 @@ public sealed partial class HttpProtocolHandler
     /// Decides whether a response is answered with one more request, and with what
     /// <c>Proxy-Authorization</c> value: only a 407 from a forward proxy, on the same terms as
     /// <see cref="RetryAuthorizationAsync" /> sets for a 401, with the response's
-    /// <c>Proxy-Authenticate</c> challenges and the proxy's request (ADR-0239).
+    /// <c>Proxy-Authenticate</c> challenges and the proxy's request (ADR-0239), whose authenticator
+    /// reports to <paramref name="events" />.
     /// </summary>
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />).</exception>
-    private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken) =>
+    private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, ITransferEvents events, CancellationToken cancellationToken) =>
         plan.ProxyAuthRequest is { } proxyRequest && MayRetry(plan, head, 407, bodyUnread)
-            ? AnswerChallengesAsync(proxyRequest, plan.ProxyAuthorization, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
+            ? AnswerChallengesAsync(proxyRequest with { Events = events }, plan.ProxyAuthorization, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
             : ValueTask.FromResult<string?>(null);
 
     /// <summary>

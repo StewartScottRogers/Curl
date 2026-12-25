@@ -19,7 +19,7 @@ public sealed class MlDsaCertificateCheckHookTests
         TestCertificate leaf = new() { SignatureOid = oid, KeyOid = oid, PublicKey = TestCertificate.PublicKeyOf(root) };
         TestCertificate self = new() { Subject = "issuer", SignatureOid = oid, KeyOid = oid, PublicKey = TestCertificate.PublicKeyOf(root) };
 
-        string? refusal = await new MlDsaCertificateCheckHook().RefusalOfAsync([leaf.SignedBy(root), self.SignedBy(root)], "example.com", 443, CancellationToken.None);
+        string? refusal = await new MlDsaCertificateCheckHook(_ => []).RefusalOfAsync([leaf.SignedBy(root), self.SignedBy(root)], "example.com", 443, CancellationToken.None);
 
         Assert.IsNull(refusal);
     }
@@ -27,7 +27,7 @@ public sealed class MlDsaCertificateCheckHookTests
     [TestMethod]
     public void Option_IsTheExtensionsOption()
     {
-        Assert.AreSame(MlDsaCertificatesExtension.Option, new MlDsaCertificateCheckHook().Option);
+        Assert.AreSame(MlDsaCertificatesExtension.Option, new MlDsaCertificateCheckHook(_ => []).Option);
     }
 
     [TestMethod]
@@ -35,7 +35,7 @@ public sealed class MlDsaCertificateCheckHookTests
     {
         TestCertificate self = new() { Subject = "issuer", WithVersion = false, PublicKey = TestCertificate.PublicKeyOf(Root44) };
 
-        Assert.IsNull(MlDsaCertificateCheckHook.RefusalOf([self.SignedBy(Root44)]));
+        Assert.IsNull(RefusalOf([self.SignedBy(Root44)]));
     }
 
     [TestMethod]
@@ -44,13 +44,13 @@ public sealed class MlDsaCertificateCheckHookTests
         TestCertificate leaf = new() { PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
         TestCertificate intermediate = new() { Subject = "issuer", Issuer = "rsa root", SignatureOid = TestCertificate.Sha256WithRsa, SignatureHasParameters = true, PublicKey = TestCertificate.PublicKeyOf(Root44) };
 
-        Assert.IsNull(MlDsaCertificateCheckHook.RefusalOf([leaf.SignedBy(Root44), intermediate.WithSignature(intermediate.ToBeSigned(), new byte[256])]));
+        Assert.IsNull(RefusalOf([leaf.SignedBy(Root44), intermediate.WithSignature(intermediate.ToBeSigned(), new byte[256])]));
     }
 
     [TestMethod]
     public void RefusalOf_NoCertificate_RefusesAsNotMlDsaSigned()
     {
-        Assert.AreEqual("--mldsa-verify: the server's certificate is not signed with ML-DSA (RFC 9881)", MlDsaCertificateCheckHook.RefusalOf([]));
+        Assert.AreEqual("--mldsa-verify: the server's certificate is not signed with ML-DSA (RFC 9881)", RefusalOf([]));
     }
 
     [TestMethod]
@@ -58,7 +58,7 @@ public sealed class MlDsaCertificateCheckHookTests
     {
         TestCertificate leaf = new() { SignatureOid = TestCertificate.Sha256WithRsa, KeyOid = TestCertificate.RsaEncryption, PublicKey = [1, 2, 3] };
 
-        Assert.AreEqual("--mldsa-verify: the server's certificate is not signed with ML-DSA (RFC 9881)", MlDsaCertificateCheckHook.RefusalOf([leaf.WithSignature(leaf.ToBeSigned(), new byte[256])]));
+        Assert.AreEqual("--mldsa-verify: the server's certificate is not signed with ML-DSA (RFC 9881)", RefusalOf([leaf.WithSignature(leaf.ToBeSigned(), new byte[256])]));
     }
 
     [TestMethod]
@@ -66,7 +66,7 @@ public sealed class MlDsaCertificateCheckHookTests
     {
         TestCertificate leaf = new() { PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
 
-        Assert.AreEqual("--mldsa-verify: certificate 1 of the server's chain is not a DER X.509 certificate", MlDsaCertificateCheckHook.RefusalOf([leaf.SignedBy(Root44), new byte[] { 0x30, 0x01 }]));
+        Assert.AreEqual("--mldsa-verify: certificate 1 of the server's chain is not a DER X.509 certificate", RefusalOf([leaf.SignedBy(Root44), new byte[] { 0x30, 0x01 }]));
     }
 
     [TestMethod]
@@ -74,7 +74,7 @@ public sealed class MlDsaCertificateCheckHookTests
     {
         TestCertificate leaf = new() { Subject = "issuer", SignatureHasParameters = true, PublicKey = TestCertificate.PublicKeyOf(Root44) };
 
-        StringAssert.Contains(MlDsaCertificateCheckHook.RefusalOf([leaf.SignedBy(Root44)]), "certificate 0's ML-DSA signature algorithm has parameters");
+        StringAssert.Contains(RefusalOf([leaf.SignedBy(Root44)]), "certificate 0's ML-DSA signature algorithm has parameters");
     }
 
     [TestMethod]
@@ -82,7 +82,7 @@ public sealed class MlDsaCertificateCheckHookTests
     {
         TestCertificate leaf = new() { Subject = "issuer", ToBeSignedSignatureOid = MlDsaAlgorithmIdentifiers.MlDsa65, PublicKey = TestCertificate.PublicKeyOf(Root44) };
 
-        StringAssert.Contains(MlDsaCertificateCheckHook.RefusalOf([leaf.SignedBy(Root44)]), "differs from its tbsCertificate's");
+        StringAssert.Contains(RefusalOf([leaf.SignedBy(Root44)]), "differs from its tbsCertificate's");
     }
 
     [TestMethod]
@@ -91,8 +91,8 @@ public sealed class MlDsaCertificateCheckHookTests
         TestCertificate leaf = new() { PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
 
         Assert.AreEqual(
-            "--mldsa-verify: the issuer of certificate 0 is not in the server's chain, so its ML-DSA signature cannot be verified",
-            MlDsaCertificateCheckHook.RefusalOf([leaf.SignedBy(Root44)]));
+            "--mldsa-verify: the issuer of certificate 0 is neither in the server's chain nor a root the transfer trusts, so its ML-DSA signature cannot be verified",
+            RefusalOf([leaf.SignedBy(Root44)]));
     }
 
     [TestMethod]
@@ -103,7 +103,7 @@ public sealed class MlDsaCertificateCheckHookTests
 
         Assert.AreEqual(
             "--mldsa-verify: certificate 0's issuer name is not the subject of the certificate after it",
-            MlDsaCertificateCheckHook.RefusalOf([leaf.SignedBy(Root44), other.SignedBy(Root44)]));
+            RefusalOf([leaf.SignedBy(Root44), other.SignedBy(Root44)]));
     }
 
     [TestMethod]
@@ -118,7 +118,7 @@ public sealed class MlDsaCertificateCheckHookTests
 
         Assert.AreEqual(
             "--mldsa-verify: the issuer of certificate 0 has no ML-DSA-44 public key (RFC 9881 section 4)",
-            MlDsaCertificateCheckHook.RefusalOf([leaf.SignedBy(Root44), root.WithSignature(root.ToBeSigned(), new byte[256])]));
+            RefusalOf([leaf.SignedBy(Root44), root.WithSignature(root.ToBeSigned(), new byte[256])]));
     }
 
     [TestMethod]
@@ -128,7 +128,7 @@ public sealed class MlDsaCertificateCheckHookTests
 
         Assert.AreEqual(
             "--mldsa-verify: the ML-DSA-44 signature of certificate 0 does not verify (FIPS 204 algorithm 3)",
-            MlDsaCertificateCheckHook.RefusalOf([self.SignedBy(Leaf44)]));
+            RefusalOf([self.SignedBy(Leaf44)]));
     }
 
     [TestMethod]
@@ -139,7 +139,7 @@ public sealed class MlDsaCertificateCheckHookTests
         byte[] signature = new byte[MlDsa.GetSignatureSize(MlDsaParameterSet.MlDsa44)];
         Root44.SignDataDeterministic(toBeSigned, [1], signature);
 
-        StringAssert.Contains(MlDsaCertificateCheckHook.RefusalOf([self.WithSignature(toBeSigned, signature)]), "does not verify");
+        StringAssert.Contains(RefusalOf([self.WithSignature(toBeSigned, signature)]), "does not verify");
     }
 
     [TestMethod]
@@ -147,7 +147,7 @@ public sealed class MlDsaCertificateCheckHookTests
     {
         TestCertificate self = new() { Subject = "issuer", PublicKey = TestCertificate.PublicKeyOf(Root44) };
 
-        StringAssert.Contains(MlDsaCertificateCheckHook.RefusalOf([self.WithSignature(self.ToBeSigned(), new byte[100])]), "does not verify");
+        StringAssert.Contains(RefusalOf([self.WithSignature(self.ToBeSigned(), new byte[100])]), "does not verify");
     }
 
     [TestMethod]
@@ -159,7 +159,58 @@ public sealed class MlDsaCertificateCheckHookTests
         byte[] signature = new byte[MlDsa.GetSignatureSize(MlDsaParameterSet.MlDsa44)];
         Root44.SignDataDeterministic(self.ToBeSigned(), [], signature);
 
-        Assert.IsNull(MlDsaCertificateCheckHook.RefusalOf([signed]));
-        StringAssert.Contains(MlDsaCertificateCheckHook.RefusalOf([renamed.WithSignature(renamed.ToBeSigned(), signature)]), "does not verify");
+        Assert.IsNull(RefusalOf([signed]));
+        StringAssert.Contains(RefusalOf([renamed.WithSignature(renamed.ToBeSigned(), signature)]), "does not verify");
     }
+
+    [TestMethod]
+    public async Task RefusalOfAsync_IntermediateSentWithoutTheTrustedRoot_LetsTheChainStand()
+    {
+        TestCertificate leaf = new() { Issuer = "intermediate", PublicKey = TestCertificate.PublicKeyOf(Root44) };
+        TestCertificate intermediate = new() { Subject = "intermediate", Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
+        List<byte[]> lookedUp = [];
+        MlDsaCertificateCheckHook hook = new(name =>
+        {
+            lookedUp.Add(name.ToArray());
+            return [SelfSignedRoot(Root44)];
+        });
+
+        string? refusal = await hook.RefusalOfAsync([leaf.SignedBy(Leaf44), intermediate.SignedBy(Root44)], "example.com", 443, CancellationToken.None);
+
+        Assert.IsNull(refusal);
+        CollectionAssert.AreEqual(CertificateFields.Read(intermediate.SignedBy(Root44))!.Issuer.ToArray(), lookedUp.Single());
+    }
+
+    [TestMethod]
+    public void RefusalOf_TrustedRootOfThatNameWithAnotherKey_DoesNotVerify()
+    {
+        TestCertificate leaf = new() { Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
+
+        Assert.AreEqual(
+            "--mldsa-verify: the ML-DSA-44 signature of certificate 0 does not verify (FIPS 204 algorithm 3)",
+            RefusalOf([leaf.SignedBy(Root44)], SelfSignedRoot(Leaf44)));
+    }
+
+    [TestMethod]
+    public void RefusalOf_ARenewedTrustedRootBesideItsPredecessor_LetsTheChainStand()
+    {
+        TestCertificate leaf = new() { Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
+
+        Assert.IsNull(RefusalOf([leaf.SignedBy(Root44)], SelfSignedRoot(Leaf44), SelfSignedRoot(Root44)));
+    }
+
+    [TestMethod]
+    public void RefusalOf_TrustedCertificateThatIsNoRoot_RefusesBecauseTheChainEndsBelowARoot()
+    {
+        TestCertificate leaf = new() { Issuer = "intermediate", PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
+        TestCertificate intermediate = new() { Subject = "intermediate", Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(Root44) };
+
+        StringAssert.Contains(RefusalOf([leaf.SignedBy(Root44)], intermediate.SignedBy(Root44), new byte[] { 0x30, 0x01 }), "nor a root the transfer trusts");
+    }
+
+    private static string? RefusalOf(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, params ReadOnlyMemory<byte>[] trusted) =>
+        MlDsaCertificateCheckHook.RefusalOf(peerCertificates, _ => trusted);
+
+    private static byte[] SelfSignedRoot(MlDsa key) =>
+        new TestCertificate { Subject = "root", Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(key) }.SignedBy(key);
 }

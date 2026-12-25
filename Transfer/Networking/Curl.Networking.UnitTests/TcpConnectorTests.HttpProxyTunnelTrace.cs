@@ -18,7 +18,7 @@ public sealed partial class TcpConnectorTests
     private const string TunnelEstablishedReply = "HTTP/1.1 200 Connection established\r\n\r\n";
 
     private const string TunnelConnectHead =
-        "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
+        "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
 
     private static readonly ProxyEndpoint TunnelProxy = new(ProxyKind.Http, "192.0.2.10", 3128, null);
 
@@ -44,7 +44,7 @@ public sealed partial class TcpConnectorTests
                 "* [H1-PROXY] CONNECT send",
                 "> CONNECT example.test:80 HTTP/1.1",
                 "> Host: example.test:80",
-                "> User-Agent: curl/8.23.0",
+                "> User-Agent: curl/8.24.0",
                 "> Proxy-Connection: Keep-Alive",
                 "> ",
                 "* [H1-PROXY] new tunnel state 'receive'",
@@ -68,20 +68,20 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_TracingTheProxyFiltersThroughATunnelAsTheOpenSslBuild_AllocatesTheConnectBufferAfterConnectStart()
+    public async Task ConnectAsync_TracingTheProxyFiltersThroughATunnel_WritesNoAllocateConnectBufferLineAfterConnectStart()
     {
-        // curl's OpenSSL build writes allocate connect buffer before Establishing (ADR-0342).
-        var (events, _) = await TraceThroughTunnelAsync(TunnelEstablishedReply, matchesSchannelBuild: false);
+        // curl 8.24.0 writes no allocate connect buffer line in any build (BL-6907, STD-492, measured in curlimages/curl:8.24.0).
+        var (events, _) = await TraceThroughTunnelAsync(TunnelEstablishedReply);
 
         Diagnostics.Assert("connect start line", "* [H1-PROXY] CONNECT start", events.Transcript[5]);
         AssertTunnelLines(
             new[]
             {
                 "* [H1-PROXY] CONNECT start",
-                "* allocate connect buffer",
                 "* Establishing HTTP proxy tunnel to example.test:80",
             },
-            events.Transcript.Skip(5).Take(3).ToArray());
+            events.Transcript.Skip(5).Take(2).ToArray());
+        Assert.DoesNotContain("* allocate connect buffer", events.Transcript);
     }
 
     [TestMethod]
@@ -266,15 +266,13 @@ public sealed partial class TcpConnectorTests
 
     private static ConnectTarget TunnelTarget => new("example.test", 80, UseTls: false) { Proxy = TunnelProxy, PoolScheme = "http" };
 
-    // Pins curl's Schannel build, the one these lines were measured from (BL-1193 Notes), so the
-    // tests pass on every platform; the OpenSSL build's extra line is pinned by its own test (BL-1256).
-    private static TcpConnector TunnelConnector(ScriptedConnection proxyConnection, bool tracesHttpProxy = true, bool tracesH1Proxy = true, bool tracesSetup = false, bool matchesSchannelBuild = true) =>
+    private static TcpConnector TunnelConnector(ScriptedConnection proxyConnection, bool tracesHttpProxy = true, bool tracesH1Proxy = true, bool tracesSetup = false) =>
         new(
             new FakeDnsResolver(ProxyAddress),
             new FakeTcpDialer { DialOutcome = _ => proxyConnection },
             new FakeTlsProvider(),
             new ManualTimeProvider(),
-            HttpProxyTunnelOptions.Default with { MatchesSchannelBuild = matchesSchannelBuild })
+            HttpProxyTunnelOptions.Default)
         {
             TracesHttpProxyFilter = tracesHttpProxy,
             TracesH1ProxyFilter = tracesH1Proxy,
@@ -290,12 +288,11 @@ public sealed partial class TcpConnectorTests
         bool tracesSetup = false,
         ConnectTarget? target = null,
         RecordingTransferEvents? events = null,
-        string connectHead = TunnelConnectHead,
-        bool matchesSchannelBuild = true)
+        string connectHead = TunnelConnectHead)
     {
         events ??= new RecordingTransferEvents();
         var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(proxyReply));
-        var connector = TunnelConnector(proxyConnection, tracesHttpProxy, tracesH1Proxy, tracesSetup, matchesSchannelBuild);
+        var connector = TunnelConnector(proxyConnection, tracesHttpProxy, tracesH1Proxy, tracesSetup);
         var result = await ConnectLoggedAsync(connector, (target ?? TunnelTarget) with { Events = events });
         Assert.AreEqual(connectHead.Replace("example.test:80", $"example.test:{(target ?? TunnelTarget).Port}", StringComparison.Ordinal), Encoding.Latin1.GetString(proxyConnection.Written.ToArray()));
         return (events, result);

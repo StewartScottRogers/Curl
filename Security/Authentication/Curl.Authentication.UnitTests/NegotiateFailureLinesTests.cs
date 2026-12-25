@@ -32,7 +32,7 @@ public sealed class NegotiateFailureLinesTests
 
     [TestMethod]
     [DataRow(SecurityContextStatus.NoCredentials, "gss_init_sec_context() failed: No credentials were supplied, or the credentials were unavailable or inaccessible. SPNEGO cannot find mechanisms to negotiate. ")]
-    [DataRow(SecurityContextStatus.NoMechanism, "gss_init_sec_context() failed: An unsupported mechanism was requested. ")]
+    [DataRow(SecurityContextStatus.NoMechanism, "gss_init_sec_context() failed: An unsupported mechanism was requested. SPNEGO failed to negotiate a mechanism. ")]
     [DataRow(SecurityContextStatus.Refused, "gss_init_sec_context() failed: Unspecified GSS failure.  Minor code may provide more information. ")]
     [DataRow(SecurityContextStatus.MalformedToken, "gss_init_sec_context() failed: Invalid token was supplied. ")]
     public void For_GssApiWording_GivesTheGssApiMessages(SecurityContextStatus status, string expected)

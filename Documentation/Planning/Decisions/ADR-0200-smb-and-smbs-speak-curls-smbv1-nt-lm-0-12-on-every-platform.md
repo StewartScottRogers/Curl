@@ -114,7 +114,7 @@ recorder listening on the WSL host address, against a hand-assembled server.
   session setup response with an error status is exit 67 `Login denied`; a path with no
   share is exit 3 `missing share in URL path for SMB` before connecting. A server that
   closes the connection mid-exchange leaves curl polling until `-m` (exit 28), so Curl
-  waits on the transfer's cancellation there too. The frame checks (exit 56) and the
+  waits on the transfer's cancellation there too (amended by ADR-1744: Curl now ends with exit 56). The frame checks (exit 56) and the
   1024-byte session setup limit (exit 63) follow `lib/smb.c` at `curl-8_21_0`.
 - **`smbs` without a user** fails 67 only after the TLS handshake, because the connector
   completes TLS before the handler runs; curl checks the user first. A TLS failure there

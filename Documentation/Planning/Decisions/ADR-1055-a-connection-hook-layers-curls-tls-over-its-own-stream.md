@@ -1,6 +1,7 @@
 # ADR-1055: A connection hook layers curl's TLS over its own stream
 
 - Status: Accepted
+- Amended by [ADR-1827](ADR-1827-a-connection-hook-judges-an-https-proxy-by-the-proxy-tls-options.md) (2026-12-23, BL-7239): an HTTPS forward proxy is judged by the `--proxy-*` TLS options, not the origin's.
 - Date: 2026-10-29
 - Decided by Claude under Stewart's delegation (BL-4206)
 

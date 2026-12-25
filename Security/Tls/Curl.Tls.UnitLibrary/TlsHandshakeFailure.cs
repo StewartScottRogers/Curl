@@ -77,4 +77,60 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// accept (application data before it finished, or a record longer than allowed). Schannel never receives such a handshake.
     /// </summary>
     public bool ReceivedUnacceptableRecord { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because a record's header named a major version other than 3
+    /// (<see cref="ReceivedMalformedRecord" />), as an HTTP reply to a ClientHello does. The OpenSSL build words that as
+    /// <c>wrong version number</c>.
+    /// </summary>
+    public bool ReceivedRecordOfAnotherMajorVersion { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the server closed the transport (<see cref="TlsHandshakeFailureOrigin.TransportClosed" />)
+    /// inside a record or a handshake message, with only part of it received. The OpenSSL build answers that with a
+    /// <c>decode_error</c> alert before it fails with its unexpected-EOF text.
+    /// </summary>
+    public bool ClosedInsideRecordOrMessage { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because the server asked for a client certificate whose
+    /// chain the caller refuses to send (<see cref="TlsClientCertificate.IsChainRefused" />).
+    /// </summary>
+    public bool ClientCertificateChainRefused { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake, its Certificate already sent, because the certificate's
+    /// <c>id-RSASSA-PSS</c> key asks for a longer salt than TLS signs with (<see cref="RsaPssKeyRestriction.MinimumSaltLength" />).
+    /// </summary>
+    public bool ClientKeyRequiresLongerSalt { get; init; }
+
+    /// <summary>
+    /// Gets the stapled response that ended the handshake because it cannot be decoded
+    /// (<see cref="Tls13ClientSettings.RefusesUndecodableOcspResponse" />), empty when the extension held none, or
+    /// <see langword="null" /> when that is not what ended it.
+    /// </summary>
+    public byte[]? UndecodableOcspResponse { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended a TLS 1.3 handshake over an extension it knows in EncryptedExtensions or a
+    /// Certificate, neither of which that extension is specified for (RFC 8446 section 4.2).
+    /// </summary>
+    public bool ExtensionMisplaced { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because the server chose a DHE prime shorter than
+    /// <see cref="Tls12ClientSettings.MinimumDhPrimeBits" />.
+    /// </summary>
+    public bool DhePrimeTooSmall { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client refused a handshake message by its header: with <c>unexpected_message</c> a type
+    /// that may not come now, with <c>illegal_parameter</c> a body longer than OpenSSL accepts of its type.
+    /// </summary>
+    public bool MessageRefusedByHeader { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because a certificate the server sent has bytes after the end of its DER.
+    /// </summary>
+    public bool CertificateLengthMismatched { get; init; }
 }

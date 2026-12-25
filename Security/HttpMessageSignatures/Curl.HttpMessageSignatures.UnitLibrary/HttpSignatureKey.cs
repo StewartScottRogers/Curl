@@ -47,9 +47,8 @@ public static class HttpSignatureKey
             throw new HttpSignatureException(string.Create(CultureInfo.InvariantCulture, $"httpsig: invalid hex at position {position} ('{high}{low}')"));
         }
 
-        return (byte)((HexValue(high) << 4) | HexValue(low));
-    }
+        ReadOnlySpan<char> pair = [high, low];
 
-    private static int HexValue(char digit) =>
-        digit <= '9' ? digit - '0' : (digit | 0x20) - 'a' + 10;
+        return byte.Parse(pair, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+    }
 }

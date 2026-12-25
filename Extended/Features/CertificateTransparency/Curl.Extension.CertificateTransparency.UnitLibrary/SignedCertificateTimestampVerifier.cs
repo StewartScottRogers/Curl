@@ -1,6 +1,7 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Curl.Extension.Abstractions.CertificateTransparency;
 
 namespace Curl.Extension.CertificateTransparency;
 
@@ -10,15 +11,6 @@ namespace Curl.Extension.CertificateTransparency;
 /// </summary>
 internal static class SignedCertificateTimestampVerifier
 {
-    /// <summary>The TLS <c>HashAlgorithm</c> value of SHA-256.</summary>
-    internal const byte Sha256 = 4;
-
-    /// <summary>The TLS <c>SignatureAlgorithm</c> value of RSA (PKCS #1 v1.5).</summary>
-    internal const byte Rsa = 1;
-
-    /// <summary>The TLS <c>SignatureAlgorithm</c> value of ECDSA.</summary>
-    internal const byte Ecdsa = 3;
-
     /// <summary>The refusal when the server sent its certificate alone.</summary>
     internal const string NoIssuer = "Certificate Transparency: the server sent no issuer certificate to check its SCTs against";
 
@@ -50,65 +42,18 @@ internal static class SignedCertificateTimestampVerifier
         }
     }
 
-    /// <summary>Checks one SCT's signature with a log's key.</summary>
-    /// <param name="logKey">The log's DER <c>SubjectPublicKeyInfo</c>.</param>
-    /// <param name="timestamp">The SCT.</param>
-    /// <param name="signedData">The data the log signed.</param>
-    /// <returns>Whether the signature is SHA-256 with ECDSA or RSA and the key verifies it.</returns>
-    internal static bool SignatureVerifies(byte[] logKey, SignedCertificateTimestamp timestamp, byte[] signedData)
-    {
-        if (timestamp.HashAlgorithm != Sha256)
-        {
-            return false;
-        }
-
-        try
-        {
-            return timestamp.SignatureAlgorithm switch
-            {
-                Ecdsa => EcdsaVerifies(logKey, signedData, timestamp.Signature.Span),
-                Rsa => RsaVerifies(logKey, signedData, timestamp.Signature.Span),
-                _ => false,
-            };
-        }
-        catch (CryptographicException)
-        {
-            return false;
-        }
-    }
-
     private static bool HasValidTimestamp(ReadOnlyMemory<byte> leaf, ReadOnlyMemory<byte> issuer, IReadOnlyDictionary<string, byte[]> keysByLogId, DateTimeOffset now)
     {
-        if (EmbeddedTimestamps.Of(leaf) is not { } embedded)
-        {
-            return false;
-        }
-
-        var issuerKeyHash = SHA256.HashData(IssuerKeyOf(issuer));
         var latest = (ulong)now.ToUnixTimeMilliseconds();
-        return SignedCertificateTimestamp.ParseList(embedded.List).Any(timestamp =>
-            timestamp.Timestamp <= latest
-            && keysByLogId.TryGetValue(Convert.ToHexString(timestamp.LogId.Span), out var logKey)
-            && SignatureVerifies(logKey, timestamp, timestamp.SignedDataFor(issuerKeyHash, embedded.TbsCertificate.Span)));
+        return EmbeddedTimestampVerification.HasTrustedTimestamp(
+            leaf,
+            IssuerKeyOf(issuer),
+            timestamp => timestamp.Timestamp <= latest ? keysByLogId.GetValueOrDefault(Convert.ToHexString(timestamp.LogId.Span)) : null);
     }
 
     private static byte[] IssuerKeyOf(ReadOnlyMemory<byte> issuer)
     {
         using var certificate = X509CertificateLoader.LoadCertificate(issuer.Span);
         return certificate.PublicKey.ExportSubjectPublicKeyInfo();
-    }
-
-    private static bool EcdsaVerifies(byte[] logKey, byte[] signedData, ReadOnlySpan<byte> signature)
-    {
-        using var key = ECDsa.Create();
-        key.ImportSubjectPublicKeyInfo(logKey, out _);
-        return key.VerifyData(signedData, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
-    }
-
-    private static bool RsaVerifies(byte[] logKey, byte[] signedData, ReadOnlySpan<byte> signature)
-    {
-        using var key = RSA.Create();
-        key.ImportSubjectPublicKeyInfo(logKey, out _);
-        return key.VerifyData(signedData, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
     }
 }

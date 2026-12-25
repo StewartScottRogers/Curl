@@ -4,10 +4,14 @@ namespace Curl.Extension.HttpCache;
 
 /// <summary>
 /// The <c>--cache-dir</c> transfer hook (ADR-1069), a private cache (RFC 9111 §1). A cacheable GET whose
-/// stored response is fresh (§4.2) is answered from the directory without contacting the origin. Otherwise
+/// stored response the request's cache directives allow to be reused (<see cref="RequestedReuse"/>) is answered from the
+/// directory without contacting the origin, with an <c>Age</c> field saying its current age (§4); under <c>only-if-cached</c> one with none is answered with a 504. Otherwise
 /// the request goes out, conditional on the stored response's validators when there is one (§4.3.1); a 304
-/// that selects it (§4.3.3) updates it (§4.3.4) and the stored response is written in the 304's place; any
-/// other response is written as received and stored when §3 allows and it has no <c>Vary</c> (§4.1).
+/// that selects it (§4.3.3) updates it (§4.3.4) and the stored response is written in the 304's place; after a 304
+/// that does not, to a request with no condition of its own, the request goes again without one (ADR-1871); any
+/// other response is written as received and stored when §3 allows, it has no <c>Vary</c> (§4.1) and its status is
+/// not one <c>--retry</c> retries. A stored response written from the directory is held to <c>-f</c>,
+/// <c>--fail-with-body</c> and <c>--max-filesize</c> (ADR-1740).
 /// A cache that cannot be written leaves the transfer as it was.
 /// </summary>
 /// <param name="directory">Where the responses are stored.</param>
@@ -15,6 +19,9 @@ namespace Curl.Extension.HttpCache;
 internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? optionCredentialMaterial) : ITransferHook
 {
     private const int NotModified = 304;
+
+    /// <summary>The statuses <c>--retry</c> retries. None is stored, so a retry reaches the origin (ADR-1740).</summary>
+    private static readonly HashSet<int> RetriedStatuses = [408, 429, 500, 502, 503, 504, 522, 524];
 
     private static readonly ResponseStorability Storability = new(isSharedCache: false);
 
@@ -25,15 +32,37 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
             return await RunInvalidatingAsync(context, next);
         }
 
-        var key = CacheKey.For("GET", target, CacheableRequest.CredentialMaterialOf(context, context.Http!, optionCredentialMaterial));
+        var key = CacheKey.For("GET", target, KeyMaterialOf(context));
         var requestHeaders = CacheableRequest.HeaderFieldsOf(context.Http!);
         var stored = await directory.ReadAsync(key, context.CancellationToken);
-        if (stored is not null && IsFreshFor(stored, requestHeaders, context.TimeProvider))
+        var asked = RequestedReuse.DirectivesOf(requestHeaders);
+        var freshness = new FreshnessCalculator(context.TimeProvider, isSharedCache: false);
+        if (stored is not null && RequestedReuse.Allows(asked, freshness, stored))
         {
-            return Answered(stored, await StoredResponseOutput.WriteAsync(stored, context), context);
+            return await AnswerFromCacheAsync(stored.WithAge(freshness.CurrentAge(stored)), context);
+        }
+
+        if (asked.Has("only-if-cached"))
+        {
+            return await AnswerFromCacheAsync(GatewayTimeout(context.TimeProvider.GetUtcNow()), context);
         }
 
         return await FetchAsync(new CacheLookup(key, requestHeaders, stored), context, next);
+    }
+
+    /// <summary>
+    /// What the key holds besides the target URI: the request's credentials and how its body is decoded
+    /// (<see cref="ContentDecodingIdentity"/>); <see langword="null" /> for neither.
+    /// </summary>
+    private string? KeyMaterialOf(ITransferContext context)
+    {
+        string?[] material =
+        [
+            CacheableRequest.CredentialMaterialOf(context, context.Http!, optionCredentialMaterial),
+            ContentDecodingIdentity.MaterialOf(context.Http!),
+        ];
+        var present = material.OfType<string>().ToArray();
+        return present.Length == 0 ? null : string.Join('\n', present);
     }
 
     /// <summary>
@@ -84,18 +113,21 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
     private static bool IsSameOrigin(Uri target, Uri other) =>
         other.GetLeftPart(UriPartial.Authority) == target.GetLeftPart(UriPartial.Authority);
 
-    private static bool IsFreshFor(StoredResponse stored, IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TimeProvider timeProvider) =>
-        !CacheControlDirectives.Parse(requestHeaders).Has("no-cache")
-        && new FreshnessCalculator(timeProvider, isSharedCache: false).Evaluate(stored) == CacheEntryUsability.Fresh;
+    /// <summary>What <c>only-if-cached</c> gets when nothing stored may be reused (RFC 9111 §5.2.1.7).</summary>
+    private static StoredResponse GatewayTimeout(DateTimeOffset now) =>
+        new("HTTP/1.1 504 Gateway Timeout", 504, [new("Content-Length", "0")], [], now, now);
 
-    private static TransferResult Answered(StoredResponse stored, (long BodyLength, long HeadLength) written, ITransferContext context) =>
-        TransferResult.Success(written.BodyLength) with
+    private static async Task<TransferResult> AnswerFromCacheAsync(StoredResponse stored, ITransferContext context) =>
+        Answered(stored, await StoredResponseOutput.WriteAsync(stored, context), context);
+
+    private static TransferResult Answered(StoredResponse stored, (TransferResult Result, long HeadLength) written, ITransferContext context) =>
+        written.Result with
         {
             Report = new TransferReport
             {
                 ResponseCode = stored.StatusCode,
                 ResponseHeaders = stored.Headers,
-                DownloadSize = written.BodyLength,
+                DownloadSize = written.Result.BytesTransferred,
                 HeaderSize = written.HeadLength,
                 Method = "GET",
                 EffectiveUrl = context.Url.OriginalString,
@@ -103,38 +135,67 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
             },
         };
 
-    private static bool SelectsStored(StoredResponse stored, TransferResult result) =>
+    private static bool SelectsStored(CacheLookup lookup, TransferResult result) =>
         result is { IsSuccess: true, Report: { ResponseCode: NotModified } report }
-        && CacheValidation.SelectsStoredResponse(stored, report.ResponseHeaders);
+        && CacheValidation.SelectsStoredResponse(lookup.Stored!, report.ResponseHeaders, HasOwnCondition(lookup.RequestHeaders));
+
+    /// <summary>Whether the request carries a condition a 304 could be answering, apart from the ones the cache adds.</summary>
+    private static bool HasOwnCondition(IReadOnlyList<KeyValuePair<string, string>> requestHeaders) =>
+        HttpHeaderValues.FindFirst(requestHeaders, "If-None-Match") is not null
+        || HttpHeaderValues.FindFirst(requestHeaders, "If-Modified-Since") is not null;
 
     private static bool IsStorable(IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TransferResult result) =>
         result is { IsSuccess: true, Report: { } report }
+        && !RetriedStatuses.Contains(report.ResponseCode)
         && HttpHeaderValues.FindFirst(report.ResponseHeaders, "Vary") is null
         && Storability.IsStorable("GET", report.ResponseCode, requestHeaders, report.ResponseHeaders);
 
     private async Task<TransferResult> FetchAsync(CacheLookup lookup, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
-        using MemoryStream body = new();
-        using MemoryStream headers = new();
-        using MemoryStream dumpedHeaders = new();
-        var requestTime = context.TimeProvider.GetUtcNow();
-        var result = await next(ConditionalOn(lookup.Stored, context).WithOutputs(body, headers, context.DumpHeaderOutput is null ? null : dumpedHeaders));
-        var received = new ReceivedResponse(result, headers.ToArray(), body.ToArray(), requestTime, context.TimeProvider.GetUtcNow());
-        if (lookup.Stored is not null && SelectsStored(lookup.Stored, result))
+        var received = await ReceiveAsync(ConditionalOn(lookup.Stored, context), context, next);
+        if (lookup.Stored is not null && SelectsStored(lookup, received.Result))
         {
             return await AnswerWithUpdatedAsync(lookup, received, context);
         }
 
+        if (AnswersOnlyTheCachesCondition(lookup, received.Result))
+        {
+            received = await ReceiveAsync(context, context, next);
+        }
+
         await StoredResponseOutput.WriteIfGivenAsync(context.HeaderOutput, received.Headers, context.CancellationToken);
-        await StoredResponseOutput.WriteIfGivenAsync(context.DumpHeaderOutput, dumpedHeaders.ToArray(), context.CancellationToken);
+        await StoredResponseOutput.WriteIfGivenAsync(context.DumpHeaderOutput, received.DumpedHeaders, context.CancellationToken);
         await context.Output.WriteAsync(received.Body, context.CancellationToken);
-        if (IsStorable(lookup.RequestHeaders, result))
+        if (IsStorable(lookup.RequestHeaders, received.Result))
         {
             await TryStoreAsync(lookup.Key, received.ToStoredResponse(), context.CancellationToken);
         }
 
-        return result;
+        return received.Result;
     }
+
+    /// <summary>Sends <paramref name="request"/>, capturing what it would write to <paramref name="context"/>'s outputs.</summary>
+    private static async Task<ReceivedResponse> ReceiveAsync(ITransferContext request, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+    {
+        using MemoryStream body = new();
+        using MemoryStream headers = new();
+        using MemoryStream dumpedHeaders = new();
+        var requestTime = context.TimeProvider.GetUtcNow();
+        var result = await next(request.WithOutputs(body, headers, context.DumpHeaderOutput is null ? null : dumpedHeaders));
+        return new ReceivedResponse(result, headers.ToArray(), dumpedHeaders.ToArray(), body.ToArray(), requestTime, context.TimeProvider.GetUtcNow());
+    }
+
+    /// <summary>
+    /// Whether a 304 that does not select the stored response answers a condition the cache added and the request did
+    /// not have. It may not be used (RFC 9111 §4.3.3), so the request goes again without the condition (ADR-1871).
+    /// </summary>
+    private static bool AnswersOnlyTheCachesCondition(CacheLookup lookup, TransferResult result) =>
+        lookup.Stored is { } stored
+        && IsNotModified(result)
+        && !HasOwnCondition(lookup.RequestHeaders)
+        && CacheValidation.BuildConditionalHeaders(stored).Any();
+
+    private static bool IsNotModified(TransferResult result) => result is { IsSuccess: true, Report.ResponseCode: NotModified };
 
     private static ITransferContext ConditionalOn(StoredResponse? stored, ITransferContext context) =>
         stored is null
@@ -146,8 +207,9 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         var report = received.Result.Report!;
         var updated = CacheValidation.ApplyNotModified(lookup.Stored!, report.ResponseHeaders, received.RequestTime, received.ResponseTime);
         await TryStoreAsync(lookup.Key, updated, context.CancellationToken);
-        var written = await StoredResponseOutput.WriteAsync(updated, context);
-        return received.Result with { BytesTransferred = written.BodyLength, Report = report with { ResponseCode = updated.StatusCode, ResponseHeaders = updated.Headers, DownloadSize = written.BodyLength, HeaderSize = written.HeadLength } };
+        var (written, headLength) = await StoredResponseOutput.WriteAsync(updated, context);
+        var outcome = written.IsSuccess ? received.Result with { BytesTransferred = written.BytesTransferred } : written;
+        return outcome with { Report = report with { ResponseCode = updated.StatusCode, ResponseHeaders = updated.Headers, DownloadSize = written.BytesTransferred, HeaderSize = headLength } };
     }
 
     private async Task TryStoreAsync(string key, StoredResponse response, CancellationToken cancellationToken)
@@ -166,7 +228,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
     private sealed record CacheLookup(string Key, IReadOnlyList<KeyValuePair<string, string>> RequestHeaders, StoredResponse? Stored);
 
     /// <summary>The response curl's handler received, captured to be written on and perhaps stored.</summary>
-    private sealed record ReceivedResponse(TransferResult Result, byte[] Headers, byte[] Body, DateTimeOffset RequestTime, DateTimeOffset ResponseTime)
+    private sealed record ReceivedResponse(TransferResult Result, byte[] Headers, byte[] DumpedHeaders, byte[] Body, DateTimeOffset RequestTime, DateTimeOffset ResponseTime)
     {
         public StoredResponse ToStoredResponse() => new(
             StoredResponseOutput.StatusLineIn(Headers, Result.Report!.ResponseCode),

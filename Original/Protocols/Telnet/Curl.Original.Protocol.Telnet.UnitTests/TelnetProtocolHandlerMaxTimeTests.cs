@@ -98,6 +98,7 @@ public sealed class TelnetProtocolHandlerMaxTimeTests
             Url = TelnetUrl,
             Output = new MemoryStream(),
             Upload = new MemoryStream(),
+            UploadSizeIsDeclared = true,
             MaxTime = maxTime,
             OperationStarted = operationStarted,
             TimeProvider = clock,

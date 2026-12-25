@@ -1,4 +1,5 @@
 using System.Net;
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.OAuth2.Flows;
 using Curl.Extension.OAuth2.Http;
@@ -51,7 +52,7 @@ public sealed class FitnessExt202Tests
     {
         var connection = new RecordedConnection(FlowResponses.Token("AT"));
         var connector = new RecordedConnector(connection);
-        var client = new OAuth2HttpClient(connector) { Proxy = Proxy with { Credential = new NetworkCredential("u", "p") } };
+        var client = new OAuth2HttpClient(connector) { SelectProxy = EndpointProxySelection.Always(Proxy with { Credential = new NetworkCredential("u", "p") }) };
 
         await client.PostFormAsync(new Uri("http://tok.example:8080/token"), new OAuth2FormRequest("a=1", null), CancellationToken.None);
 

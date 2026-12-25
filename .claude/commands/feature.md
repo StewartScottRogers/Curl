@@ -54,4 +54,4 @@ pipeline, moves the task between states.
    re-run step 5. Task state is not its job; `/task-run` moves the task.
 
 Finish with a summary: what now works, the projects touched, test counts, and anything
-deferred, filed as tasks by `task-planner`, with their task IDs. Do not commit unless the user asks.
+deferred, filed as tasks by `task-planner`, with their task IDs. Commit as `CLAUDE.md` ("Git and GitHub") says: by logical unit, without asking, once the build is clean and the fast tests are green. Under `/task-run`, leave committing to it.

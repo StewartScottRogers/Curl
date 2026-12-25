@@ -1,6 +1,6 @@
 # Curl.Console
 
-A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.23.0. Run its `curl` command from nuget.org with `dnx Surly.Curl@<version> --yes -- <curl arguments>`.
+A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.24.0. Run its `curl` command from nuget.org with `dnx Surly.Curl@<version> --yes -- <curl arguments>`.
 
 ## Run it from nuget.org
 
@@ -83,7 +83,7 @@ everything else is reached from there.
   `ClosedStandardOutputStream`, `StandardOutputFailureDeferringStream`, `StandardOutputVirtualTerminal`,
   `TerminalBinaryOutputRefusingStream`, `LineFeedToCrLfStream`, `FlushEachWriteStream`,
   `TextModeUntilBinaryStream`, `HoldableStream`, `DumpHeaderOutputStream`, `EtagSaveStream`,
-  `StandardInputUploadStream`, `RateLimitedUploadStream`.
+  `StandardInputUploadStream`, `RateLimitedUploadStream`, `RewindableRateLimitedUploadStream`.
 - **Output files**: `OutputFileTarget`, `DeferredOutputFileStream`, `RemoteFileName`,
   `RemoteHeaderNameStream`, `ContentDispositionFileName`, `RedirectLocationFileName`,
   `WindowsOutputFileNameSanitizer`, `OutputFileDirectories`, `DirectoryCreationFailure`,
@@ -95,7 +95,7 @@ everything else is reached from there.
   `ParallelHostQueue`, `ParallelTransferMulti`, `ParallelTransferProgress`, `ParallelProgressMeter`,
   `WriteGate`, `WriteGateStream`, `RunningTransferState`, `TransferProgressRecorder`,
   `ProgressBarRecorder`, `ProgressMeterLines`.
-- **Diagnostics and notes**: `RunDiagnosticLog`, `GatedDiagnosticLog`, `StandardErrorLogTarget`,
+- **Diagnostics and notes**: `RunDiagnosticLog`, `GatedDiagnosticLog`, `CurrentStandardErrorWriter`, `RunStandardError`,
   `TransferDiagnosticLines`, `RecordingDataFileReader`, `TransferEventOutput`,
   `ConnectionIdRecordingTransferEvents`, `TlsResultRecordingTransferEvents`,
   `MultiStateTraceEvents`, `TlsSessionFileLines`, `ToolNotes`, `WarningLineWrapper`,

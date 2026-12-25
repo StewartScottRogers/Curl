@@ -4,12 +4,13 @@ namespace Curl.Cli;
 
 /// <summary>
 /// Expands the <c>{{name}}</c> and <c>{{name:function...}}</c> references in the value of an option given
-/// as <c>--expand-&lt;option&gt;</c>, as curl 8.21.0's <c>varexpand</c> does: each reference becomes the
+/// as <c>--expand-&lt;option&gt;</c>, as curl 8.24.0's <c>varexpand</c> does: each reference becomes the
 /// named <c>--variable</c>'s bytes, after its functions (<see cref="VariableFunctions"/>), or nothing when
 /// no variable has that name; <c>\{{</c> becomes <c>{{</c>. A reference whose name is empty, 128 bytes or
 /// longer, or holds anything but letters, digits and underscores is kept as written, with a warning; a
-/// <c>{{</c> with no <c>}}</c> after it ends the expansion there, with a warning. When no reference was
-/// replaced the value is used exactly as given, <c>\{{</c> included.
+/// <c>{{</c> with no <c>}}</c> after it ends the expansion there, with a warning. When nothing was replaced
+/// and no <c>\{{</c> was unescaped the value is used exactly as given; curl 8.24.0 counts an unescaped
+/// <c>\{{</c> as a replacement, so a value holding only that has its backslash removed.
 /// </summary>
 /// <remarks>
 /// Measured with the local curl 8.21.0 on 2026-09-27 through <c>--expand-data</c> against a loopback
@@ -74,6 +75,7 @@ internal static class VariableExpansion
         {
             Append(options, output, template[position..(opening - 1)] + Opening);
             position = opening + Opening.Length;
+            replaced = true;
             finished = false;
             return null;
         }

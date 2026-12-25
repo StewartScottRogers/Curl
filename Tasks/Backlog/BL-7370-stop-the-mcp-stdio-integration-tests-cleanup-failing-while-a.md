@@ -1,0 +1,31 @@
+---
+id: BL-7370
+title: Stop the MCP stdio integration tests' cleanup failing while a server is still going away
+priority: Low
+assignee: Claude
+pipeline: direct
+depends-on: []
+touches: [Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.IntegrationTests]
+requirement: none
+created: 2026-12-24
+completed:
+---
+# BL-7370 — Stop the MCP stdio integration tests' cleanup failing while a server is still going away
+
+## Goal
+
+`McpServerProcessStarterIntegrationTests` cleans up without failing on a busy computer.
+
+## Context
+
+Seen once by session lane 2 on 2026-12-24 on Windows, all 4 test methods passing: `ClassCleanup` failed with `System.UnauthorizedAccessException: Access to the path 'echo-mcp-server.dll' is denied` at `EchoMcpServer.Dispose()`. A likely cause, not proved: `SendRequestAsync_RealServer_ReceivesItsResponse` disposes its session without ending it, which kills the server and does not wait for it to be gone.
+
+## Acceptance criteria
+
+- [ ] Every test that starts the echo server waits for that process to be gone before the class deletes its folder.
+
+## Notes
+
+## Log
+
+- 2026-12-24: Created.

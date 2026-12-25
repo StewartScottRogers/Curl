@@ -72,7 +72,7 @@ public sealed partial class HttpProtocolHandler
         /// Gets the request as the authenticator is asked about it for <see cref="ForwardProxy" />,
         /// or <see langword="null" /> when there is none.
         /// </summary>
-        public HttpAuthRequest? ProxyAuthRequest { get; init; }
+        public HttpAuthRequest? ProxyAuthRequest { get; set; }
 
         /// <summary>
         /// Gets the <c>Proxy-Authorization</c> value to send, or <see langword="null" /> to
@@ -297,6 +297,18 @@ public sealed partial class HttpProtocolHandler
             With(Framing, authorization: null, SentOnFreshConnection, RedirectsFollowed, authorizationAnswersChallenge: true, keptProxyAuthorization, ProxyAuthorizationAnswersChallenge, infoLines, failure);
 
         /// <summary>
+        /// Makes the retry that answers a 407 the authenticator refused to answer: it writes
+        /// <paramref name="infoLines" /> and then fails with <paramref name="failure" /> before it
+        /// is sent (<see cref="AuthorizationFailure" />, BL-7147).
+        /// </summary>
+        /// <param name="failure">The refusal the retry fails with.</param>
+        /// <param name="infoLines">The lines the authenticator reported while it refused, written just before the failure.</param>
+        /// <param name="keptAuthorization">The <c>Authorization</c> value the retry keeps.</param>
+        /// <returns>The retry's plan.</returns>
+        public HttpRequestPlan WithProxyAuthorizationFailure(HttpTransferException failure, IReadOnlyList<string> infoLines, string? keptAuthorization) =>
+            With(Framing, keptAuthorization, SentOnFreshConnection, RedirectsFollowed, AuthorizationAnswersChallenge, proxyAuthorization: null, proxyAuthorizationAnswersChallenge: true, infoLines, failure);
+
+        /// <summary>
         /// Makes the same request sent with <paramref name="proxyAuthorization" /> instead, in
         /// answer to a 407's challenge, keeping its <c>Authorization</c> value.
         /// </summary>
@@ -422,6 +434,24 @@ public sealed partial class HttpProtocolHandler
             {
                 ServerCertificate = Context.Url.Scheme == "https" && connect.PeerCertificates is [var certificate, ..] ? certificate : default,
             };
+
+        /// <summary>
+        /// Sets <see cref="HttpAuthRequest.NegotiateConnection" /> on <see cref="AuthRequest" /> to the
+        /// Negotiate state of the connection the request goes over, so a Negotiate context that fails
+        /// after a token was sent can mark the connection closed (curl 8.24.0, STD-496).
+        /// </summary>
+        /// <param name="state">The connection's Negotiate state, or <see langword="null" /> when it keeps none.</param>
+        public void TakeNegotiateConnectionFrom(HttpNegotiateConnectionState? state) =>
+            AuthRequest = AuthRequest with { NegotiateConnection = state };
+
+        /// <summary>
+        /// Sets <see cref="HttpAuthRequest.NegotiateConnection" /> on <see cref="ProxyAuthRequest" />, when
+        /// there is one, to <paramref name="state" />, the state of the Negotiate token this request sends the
+        /// forward proxy, so a context that fails on the proxy's answer can mark the connection closed (STD-527).
+        /// </summary>
+        /// <param name="state">The request's proxy Negotiate state, or <see langword="null" /> when it sends no token.</param>
+        public void TakeProxyNegotiateConnectionFrom(HttpNegotiateConnectionState? state) =>
+            ProxyAuthRequest = ProxyAuthRequest is { } request ? request with { NegotiateConnection = state } : null;
 
         /// <summary>
         /// Marks this retry to go out as HTTP/1.0 when <paramref name="head" />, the response it

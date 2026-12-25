@@ -62,7 +62,7 @@
     <PackageId>Surly.Curl</PackageId>
     <Version>0.2.0</Version>
     <Authors>Stewart Scott Rogers</Authors>
-    <Description>A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, behaves like curl 8.23.0. The curl command-line tool as a .NET tool: the same options, exit codes and output bytes as curl, run with dnx or installed as the command curl.</Description>
+    <Description>A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, behaves like curl 8.24.0. The curl command-line tool as a .NET tool: the same options, exit codes and output bytes as curl, run with dnx or installed as the command curl.</Description>
     <PackageTags>curl; cli; command-line; tool; http; managed; reimplementation; no-native; aot</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <Title>Surly Curl command-line tool</Title>
@@ -73,10 +73,18 @@
     <PackageProjectUrl>https://github.com/StewartScottRogers/Curl</PackageProjectUrl>
     <RepositoryUrl>https://github.com/StewartScottRogers/Curl</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <!-- A runtime package carries the native binary alone: no symbols or XML documentation to download. -->
-    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <PublishDocumentationFiles>false</PublishDocumentationFiles>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <!--
+    A runtime package carries the native binary alone: no symbols to download (BL-6869, ADR-1655). Packing leaves the
+    native symbols (curl.pdb, curl.dbg, curl.dSYM) in bin/Release/net10.0/<rid>/native, and release.yml's
+    Save-NativeSymbols.ps1 checks them against the binary and attaches them to the release. A plain
+    `dotnet publish` keeps them in its output folder, beside the binary it made them for.
+  -->
+  <PropertyGroup Condition=" '$(_IsPacking)' == 'true' ">
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
   <!--
@@ -95,7 +103,10 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <!-- A machine whose only runtime is newer than .NET 10 still runs it. -->
     <RollForward>Major</RollForward>
-    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
+    <!-- NuGet makes no .snupkg for a tool (BL-6868), so this managed package carries the portable PDBs, with Source Link, beside
+         its assemblies: .pdb is the one related file of a referenced assembly that is let through (no XML documentation). -->
+    <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
+    <CopyOutputSymbolsToPublishDirectory>true</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
   <ItemGroup>

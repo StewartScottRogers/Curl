@@ -90,6 +90,28 @@ public sealed class SaslDigestMd5Tests
         Assert.AreEqual("DIGEST-MD5 handshake failure (empty challenge message)", exchange.CancelReason);
     }
 
+    // BL-6892 (STD-486): curl's own code cancels with * and writes no -v line, so the handler
+    // goes on to the next mechanism rather than failing with exit 67.
+    [TestMethod]
+    [DataRow("realm=\"r\",nonce=\"n1\",qop=\"auth-int\",algorithm=md5-sess", DisplayName = "qop without auth")]
+    [DataRow("realm=\"r\",qop=\"auth-int\",algorithm=md5-sess", DisplayName = "No nonce")]
+    [DataRow("realm=\"r\",nonce=\"n1\",qop=\"auth-int\"", DisplayName = "No algorithm")]
+    public async Task Begin_DigestMd5ChallengeCurlCannotUseCurlBuild_AnswersNullWithAnEmptyCancelReason(string challenge)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("challenge", challenge);
+        Curl.Protocol.Abstractions.ISaslExchange exchange = new SaslAuthenticator(Encoding.UTF8, () => "c", answerDigestMd5AsSspi: false, securityContexts: null)
+            .Begin("DIGEST-MD5", new Curl.Protocol.Abstractions.SaslRequest(new System.Net.NetworkCredential("u", "s3cret"), null, null, null, "smtp", "127.0.0.1"));
+
+        byte[]? answer = await exchange.RespondAsync(Encoding.ASCII.GetBytes(challenge), CancellationToken.None);
+
+        diagnostics.Act("answer", answer is null ? "(null)" : "bytes");
+        diagnostics.Act("cancel reason", exchange.CancelReason ?? "(null)");
+        Assert.IsNull(answer);
+        Assert.AreEqual(string.Empty, exchange.CancelReason);
+    }
+
+
     [TestMethod]
     public async Task Begin_DigestMd5ReadableChallengeCurlBuild_AnswersWithoutACancelReason()
     {
@@ -219,6 +241,54 @@ public sealed class SaslDigestMd5Tests
     }
 
     [TestMethod]
+    [DataRow("us\"er", "48475ffe0d20494c84d18a388e69c216", "97e8c289a1d50f35a591aeda0c6f95c3", "us\\\"er", "", DisplayName = "Quote in the user name")]
+    [DataRow("dom\"ain\\us\"er", "515120df6107105282c3fd8110c3888a", "6f1cfef5c0b5e627901c2158cab11c88", "us\\\"er", "dom\\\"ain", DisplayName = "Quote in the domain and the user name")]
+    public void AnswerAsSspi_QuoteInUserOrDomain_HashedAsGivenAndSentEscaped(string userWithDomain, string response, string clientNonce, string sentUser, string sentRealm)
+    {
+        // curl 8.24.0 (Schannel), measured 2026-12-16 over a scripted SMTP server (BL-6814).
+        var diagnostics = TestDiagnostics.For(TestContext);
+        const string challenge = "realm=\"rlm\",nonce=\"abc\",qop=\"auth\",charset=utf-8,algorithm=md5-sess";
+        diagnostics.Arrange("userWithDomain", userWithDomain);
+
+        string answer = Encoding.Latin1.GetString(SaslDigestMd5.AnswerAsSspi(Encoding.ASCII.GetBytes(challenge), Windows1252, userWithDomain, "pw", "smtp/127.0.0.1", clientNonce)!);
+
+        string expected = $"username=\"{sentUser}\",realm=\"{sentRealm}\",nonce=\"abc\",digest-uri=\"smtp/127.0.0.1\",cnonce=\"{clientNonce}\",nc=00000001,response={response},qop=auth,charset=utf-8";
+        diagnostics.Assert("answer", expected, answer);
+        Assert.AreEqual(expected, answer);
+    }
+
+    [TestMethod]
+    [DataRow("a\\b\\c", "username=\"b\\\\c\",realm=\"a\",", DisplayName = "Backslash left in the user name after the domain")]
+    [DataRow("d/x\\\"y", "username=\"\\\"y\",realm=\"d/x\",", DisplayName = "Quote after a backslash")]
+    public void AnswerAsSspi_BackslashOrQuoteStaysInUserName_SentEscaped(string userWithDomain, string expectedStart)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        const string challenge = "nonce=\"abc\",qop=\"auth\",algorithm=md5-sess";
+        diagnostics.Arrange("userWithDomain", userWithDomain);
+
+        string answer = Encoding.Latin1.GetString(SaslDigestMd5.AnswerAsSspi(Encoding.ASCII.GetBytes(challenge), Windows1252, userWithDomain, "pw", "smtp/h", "c")!);
+
+        diagnostics.Act("answer", answer);
+        StringAssert.StartsWith(answer, expectedStart);
+    }
+
+    [TestMethod]
+    [DataRow("x\u007f", DisplayName = "DEL in the user name")]
+    [DataRow("d\u007f\\x", DisplayName = "DEL in the domain")]
+    public void AnswerAsSspi_DelInUserOrDomain_AnswersNull(string userWithDomain)
+    {
+        // curl 8.24.0 (Schannel) fails these with exit 94 and sends no answer (BL-6814).
+        var diagnostics = TestDiagnostics.For(TestContext);
+        const string challenge = "nonce=\"abc\",qop=\"auth\",algorithm=md5-sess";
+        diagnostics.Arrange("userWithDomain", userWithDomain);
+
+        byte[]? answer = SaslDigestMd5.AnswerAsSspi(Encoding.ASCII.GetBytes(challenge), Windows1252, userWithDomain, "pw", "smtp/h", "c");
+
+        diagnostics.Act("answer", answer);
+        Assert.IsNull(answer);
+    }
+
+    [TestMethod]
     public void AnswerAsCurl_QuoteInUserAndRealm_HashedAsGivenAndSentEscaped()
     {
         // Upstream case 907: user us"er, challenge realm="cu\"rl", CURL_ENTROPY=12345678.
@@ -232,6 +302,20 @@ public sealed class SaslDigestMd5Tests
         diagnostics.Act("answer", answer);
         diagnostics.Assert("answer", expected, answer);
         Assert.AreEqual(expected, answer);
+    }
+
+    [TestMethod]
+    public void AnswerAsCurl_ControlCharacterInUserAndNonce_SentAsPercentAndTwoHexDigits()
+    {
+        // curl 8.24.0's auth_digest_string_quoted writes a byte below space or 0x7f as %XX.
+        var diagnostics = TestDiagnostics.For(TestContext);
+        const string challenge = "nonce=\"n\\\u0001\",qop=\"auth\",algorithm=md5-sess";
+        diagnostics.Arrange("challenge", challenge);
+
+        string answer = Encoding.Latin1.GetString(SaslDigestMd5.AnswerAsCurl(Encoding.ASCII.GetBytes(challenge), Encoding.UTF8, "us\"e\u007fr\u001f", "p", "smtp/h", "c")!);
+
+        diagnostics.Act("answer", answer);
+        StringAssert.StartsWith(answer, "username=\"us\\\"e%7Fr%1F\",realm=\"\",nonce=\"n%01\",");
     }
 
     [TestMethod]

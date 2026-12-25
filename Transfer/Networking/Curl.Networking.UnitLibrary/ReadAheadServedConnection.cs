@@ -27,6 +27,9 @@ internal sealed class ReadAheadServedConnection(IConnection plaintext, Connectio
     public nint? SocketHandle => plaintext.SocketHandle;
 
     /// <inheritdoc />
+    public TlsSessionPeer? TlsSessionPeer => plaintext.TlsSessionPeer;
+
+    /// <inheritdoc />
     public IConnectionSession? Session => plaintext.Session;
 
     /// <inheritdoc />
@@ -36,12 +39,19 @@ internal sealed class ReadAheadServedConnection(IConnection plaintext, Connectio
     public bool HasPeerClosed => plaintext.HasPeerClosed;
 
     /// <inheritdoc />
+    public bool HasInputPending => plaintext.HasInputPending;
+
+    /// <inheritdoc />
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
         transport.ReadPlaintextAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
         plaintext.WriteAsync(buffer, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+        plaintext.WriteWithoutBlockingAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) => plaintext.FlushAsync(cancellationToken);

@@ -31,16 +31,15 @@ internal static class ImapSessionMessages
 
     /// <summary>
     /// The text curl prints when a reply cannot be read: curl formats whatever <c>errno</c> holds, which
-    /// is 0 on Windows (Schannel build) and the <c>EINPROGRESS</c> left by the non-blocking connect on
-    /// the OpenSSL builds: 115 on Linux, measured with curl 8.23.0 for IMAP (BL-6472, as SMTP in BL-6456), and 36 on
-    /// macOS, its value there, not measured.
+    /// is 0 on Windows (Schannel build) and the <c>EAGAIN</c>, 11, of the last empty read on Linux, as curl 8.24.0's
+    /// OpenSSL builds print it (STD-584), and 36 on macOS, not measured.
     /// </summary>
     /// <param name="isWindows">Whether the operating system is Windows.</param>
     /// <param name="isMacOs">Whether the operating system is macOS.</param>
     /// <returns>The message.</returns>
     internal static string ResponseReadingFailedWithErrno(bool isWindows, bool isMacOs)
     {
-        int errno = isWindows ? 0 : isMacOs ? 36 : 115;
+        int errno = isWindows ? 0 : isMacOs ? 36 : 11;
         return string.Create(CultureInfo.InvariantCulture, $"response reading failed (errno: {errno})");
     }
 
@@ -52,6 +51,9 @@ internal static class ImapSessionMessages
 
     /// <summary>A <c>+</c> continuation arrived while no command wanted one (exit 8).</summary>
     internal const string UnexpectedContinuation = "Unexpected continuation response";
+
+    /// <summary>A <c>FETCH</c> response held a second literal, which only the first can be downloaded of (exit 8, curl 8.24.0).</summary>
+    internal const string MultipleLiterals = "Multiple literals in FETCH response, only the first can be downloaded";
 
     /// <summary>A response line held a NUL byte (exit 8).</summary>
     internal const string NulByteInLine = "NUL byte in server response line";
@@ -194,17 +196,11 @@ internal static class ImapSessionMessages
     /// <returns><see langword="true" /> when the message is written.</returns>
     internal static bool IsWrittenByVerbose(string message) => !ExitCodeTextOnly.Contains(message);
 
+    /// <summary>Exit 94's own text, which curl writes no `failf` for (STD-589).</summary>
+    internal const string AuthenticationFunctionError = "An authentication function returned an error";
+
     /// <summary>The failure messages <see cref="IsWrittenByVerbose" /> says <c>-v</c> does not write.</summary>
     private static readonly FrozenSet<string> ExitCodeTextOnly = FrozenSet.ToFrozenSet(
-        [MalformedUrl, LoginDenied, RemoteFileNotFound, QuoteCommandFailed, WeirdServerReply, ResponseLineTooLarge, UploadFailed, ReceiveFailureText],
+        [MalformedUrl, LoginDenied, RemoteFileNotFound, QuoteCommandFailed, WeirdServerReply, ResponseLineTooLarge, UploadFailed, ReceiveFailureText, AuthenticationFunctionError],
         StringComparer.Ordinal);
-
-    /// <summary>
-    /// <c>--connect-timeout</c> passed before the session was open (exit 28), curl 8.22.0's text,
-    /// <paramref name="milliseconds" /> counted from the start of the request (BL-3532).
-    /// </summary>
-    /// <param name="milliseconds">The time since the request started.</param>
-    /// <returns>The message.</returns>
-    internal static string OperationTimedOut(long milliseconds) =>
-        string.Create(CultureInfo.InvariantCulture, $"Operation timed out after {milliseconds} milliseconds with 0 bytes received");
 }

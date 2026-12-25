@@ -28,13 +28,14 @@ option.
   specification says; `cache` is empty (curl keeps no cache); `serverIPAddress` comes from the report's remote end
   point when known. `connection` is left out: curl reports no connection identifier.
 - **Request (§request).** The method is the report's, else `-X`, else the one curl's options imply (`HEAD` for `-I`,
-  `PUT` for `-T`, `POST` for a body, `GET`). The URL is the effective URL, else the URL typed, with any user information (`user:password@`) replaced by `REDACTED:REDACTED` as `--otel-endpoint`'s `url.full` is (ADR-1134, BL-5323), and so is `redirectURL`; the `Location`, `Content-Location` and `Referer` header fields, which hold URLs, get the same replacement (BL-5379). The headers are those
+  `PUT` for `-T`, `POST` for a body, `GET`). The URL is the effective URL, else the URL typed, with any user information (`user:password@`) replaced by `REDACTED:REDACTED` as `--otel-endpoint`'s `url.full` is (ADR-1134, BL-5323), credential query values are redacted (ADR-1689), and so is `redirectURL`; the `Location`, `Content-Location` and `Referer` header fields, which hold URLs, get the same replacement (BL-5379). The headers are those
   the hook can see: `User-Agent` (the default `curl/8.22.0` when `-A` is not given), `Referer` and the `Cookie` header for `-b` strings from curl's options and every `-H` field, a `-H` field of the same
   name winning and `Name:` or `Name;` (which remove or empty a field) left out; the fields curl's handler adds
   itself (`Host`, `Accept`, `Content-Length`) are not visible to a transfer hook and are not listed.
   `queryString` is the URL's query split on `&` and `=`, `+` read as a space and percent-decoded. A `-d` body is
   `postData` with its `Content-Type` and its text read as UTF-8; `headersSize` is -1 (unknown); `bodySize` is
   the `-d` body's length, else 0.
+- **Secrets.** Credential headers, cookies and credential fields of a form `postData` are written as `REDACTED` (ADR-1747).
 - **Response (§response, §content).** `status` is the response code; `statusText` is empty, as curl's report keeps
   no reason phrase; `httpVersion` is `HTTP/1.0`, `HTTP/1.1`, `HTTP/2` or `HTTP/3`, the names curl prints; headers
   are the final response's. `content` holds the body as curl's handler wrote it, before curl's output processing:

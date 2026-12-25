@@ -23,6 +23,7 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
 
     private Action<nint>? socketCreated;
     private Func<CancellationToken, ValueTask>? failedSocketRelease;
+    private Action<EndPoint, nint>? socketTaker;
 
     /// <summary>
     /// Creates a dialer with curl's default socket options: <c>TCP_NODELAY</c> and
@@ -45,7 +46,7 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
     public ITcpDialer PublishingSocketsTo(Action<nint> socketCreated)
     {
         ArgumentNullException.ThrowIfNull(socketCreated);
-        return new TcpDialer(SocketOptions) { socketCreated = socketCreated, failedSocketRelease = failedSocketRelease };
+        return new TcpDialer(SocketOptions) { socketCreated = socketCreated, failedSocketRelease = failedSocketRelease, socketTaker = socketTaker };
     }
 
     /// <inheritdoc />
@@ -56,7 +57,38 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
     public ITcpDialer HoldingFailedSocketsUntil(Func<CancellationToken, ValueTask> released)
     {
         ArgumentNullException.ThrowIfNull(released);
-        return new TcpDialer(SocketOptions) { socketCreated = socketCreated, failedSocketRelease = released };
+        return new TcpDialer(SocketOptions) { socketCreated = socketCreated, failedSocketRelease = released, socketTaker = socketTaker };
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The dialer returned has this one's <see cref="SocketOptions" /> and other hooks, and lets go of each socket as it
+    /// creates it (<see cref="OpenSocket" />), the Unix domain socket included.
+    /// </remarks>
+    public ITcpDialer GivingSocketsTo(Action<EndPoint, nint> take)
+    {
+        ArgumentNullException.ThrowIfNull(take);
+        return new TcpDialer(SocketOptions) { socketCreated = socketCreated, failedSocketRelease = failedSocketRelease, socketTaker = take };
+    }
+
+    /// <summary>
+    /// Opens a stream socket to dial <paramref name="endPoint" /> with: one the caller owns, or, once
+    /// <see cref="GivingSocketsTo" /> gave a taker, a view of one given to it.
+    /// </summary>
+    /// <param name="endPoint">The end point the socket is for.</param>
+    /// <param name="protocol">The protocol to open it with.</param>
+    /// <returns>The socket, not yet bound or connected.</returns>
+    internal Socket OpenSocket(EndPoint endPoint, ProtocolType protocol)
+    {
+        var socket = new Socket(endPoint.AddressFamily, SocketType.Stream, protocol);
+        if (socketTaker is null)
+        {
+            return socket;
+        }
+
+        var handle = SocketOwnership.LetGo(socket);
+        socketTaker(endPoint, handle);
+        return SocketOwnership.ViewOf(handle);
     }
 
     /// <summary>
@@ -167,7 +199,8 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
         ITransferEvents events,
         CancellationToken cancellationToken)
     {
-        var socket = new Socket(endPoint.AddressFamily, SocketType.Stream, SocketOptions.SocketProtocol);
+        var opened = OpenSocket(endPoint, SocketOptions.SocketProtocol);
+        var socket = opened;
         try
         {
             PrepareToConnect(socket, events);
@@ -188,7 +221,7 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
             throw;
         }
 
-        return Connected(socket, endPoint);
+        return Connected(socket, endPoint, leavesSocketOpen: IsGivenAway(opened, socket));
     }
 
     /// <summary>
@@ -235,7 +268,8 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
     [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
     private async ValueTask<DialedTcpConnection> DialBoundAsync(IPEndPoint endPoint, IPEndPoint? bindTo, int localPortCount, ITransferEvents events, CancellationToken cancellationToken)
     {
-        var socket = new Socket(endPoint.AddressFamily, SocketType.Stream, SocketOptions.SocketProtocol);
+        var opened = OpenSocket(endPoint, SocketOptions.SocketProtocol);
+        var socket = opened;
         try
         {
             PrepareToConnect(socket, events);
@@ -252,8 +286,12 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
             throw;
         }
 
-        return Connected(socket, endPoint);
+        return Connected(socket, endPoint, leavesSocketOpen: IsGivenAway(opened, socket));
     }
+
+    // The socket connected is the taker's, unless connectx answered a socket of its own in its place, which the connection owns.
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private bool IsGivenAway(Socket opened, Socket connected) => socketTaker is not null && ReferenceEquals(opened, connected);
 
     /// <summary>
     /// Connects <paramref name="socket" /> to <paramref name="endPoint" /> through <see cref="ConnectAsync" />,
@@ -347,13 +385,14 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
     /// </summary>
     /// <param name="handle">The socket handle.</param>
     /// <param name="alreadyConnected">Whether the socket is already connected.</param>
+    /// <param name="openerClosesSocket">Whether closing the connection leaves the socket to its opener, not shut down (<see cref="TcpSocketOpenDecision.OpenerClosesSocket" />).</param>
     /// <param name="endPoint">The address and port the attempt connects to.</param>
     /// <param name="cancellationToken">Cancels the connect.</param>
     /// <returns>The connection over the adopted socket.</returns>
     /// <exception cref="SocketException">The handle is no socket, or the connect failed.</exception>
-    internal static async ValueTask<DialedTcpConnection> DialSuppliedSocketAsync(nint handle, bool alreadyConnected, IPEndPoint endPoint, CancellationToken cancellationToken)
+    internal static async ValueTask<DialedTcpConnection> DialSuppliedSocketAsync(nint handle, bool alreadyConnected, bool openerClosesSocket, IPEndPoint endPoint, CancellationToken cancellationToken)
     {
-        var socket = new Socket(new SafeSocketHandle(handle, ownsHandle: false));
+        var socket = SocketOwnership.ViewOf(handle);
         try
         {
             if (!alreadyConnected)
@@ -361,10 +400,11 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
                 await socket.ConnectAsync(endPoint, cancellationToken).ConfigureAwait(false);
             }
 
-            return Connected(socket, endPoint);
+            return Connected(socket, endPoint, openerClosesSocket);
         }
-        catch (SocketException)
+        catch
         {
+            // A cancelled connect too: the caller frees the number next, and this view must not touch it after that (BL-7216).
             socket.Dispose();
             throw;
         }
@@ -374,15 +414,23 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
     /// Wraps the dialed <paramref name="socket" />: in a <see cref="NetworkStream" /> when it is connected, or
     /// in a <see cref="DeferredConnectSocketStream" /> when <c>connectx</c> left its connect to the first write
     /// (BL-1158), as <see cref="NetworkStream" /> refuses a socket that is not yet connected. Either stream owns
-    /// the socket, so disposing the connection closes it and the peer sees the close (AF-0222, BL-2275).
+    /// the socket, so disposing the connection closes it and the peer sees the close (AF-0222, BL-2275), unless
+    /// <paramref name="leavesSocketOpen" /> leaves that to whoever took the socket (ADR-1836).
     /// </summary>
-    internal static DialedTcpConnection Connected(Socket socket, IPEndPoint endPoint)
+    internal static DialedTcpConnection Connected(Socket socket, IPEndPoint endPoint, bool leavesSocketOpen = false)
     {
         var localEndPoint = (IPEndPoint)socket.LocalEndPoint!;
-        Stream stream = socket.Connected ? new NetworkStream(socket, ownsSocket: true) : new DeferredConnectSocketStream(socket);
+        Stream stream = socket.Connected ? StreamOver(socket, leavesSocketOpen) : new DeferredConnectSocketStream(socket);
 
         return new DialedTcpConnection(new StreamConnection(stream, endPoint, localEndPoint), localEndPoint);
     }
+
+    /// <summary>Wraps a connected socket in the stream that closes it, or in the one that leaves it open.</summary>
+    /// <param name="socket">The connected socket, a view that does not own it when it is to be left open.</param>
+    /// <param name="leavesSocketOpen">Whether disposing the stream leaves the operating system socket open.</param>
+    /// <returns>The stream.</returns>
+    internal static NetworkStream StreamOver(Socket socket, bool leavesSocketOpen) =>
+        leavesSocketOpen ? new UnownedSocketStream(socket) : new NetworkStream(socket, ownsSocket: true);
 
     /// <inheritdoc />
     /// <remarks>
@@ -430,7 +478,7 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
         ArgumentNullException.ThrowIfNull(address);
 
         var endPoint = address.ToEndPoint();
-        var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        var socket = OpenSocket(endPoint, ProtocolType.Unspecified);
         try
         {
             PublishCreated(socket);
@@ -442,7 +490,7 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
             throw;
         }
 
-        return new StreamConnection(new NetworkStream(socket, ownsSocket: true), endPoint);
+        return new StreamConnection(StreamOver(socket, leavesSocketOpen: socketTaker is not null), endPoint);
     }
 
     /// <summary>

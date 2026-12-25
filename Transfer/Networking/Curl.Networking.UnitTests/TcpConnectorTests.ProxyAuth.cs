@@ -27,16 +27,16 @@ public sealed partial class TcpConnectorTests
         "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Digest realm=\"r\", nonce=\"abc\", qop=\"auth\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 
     private const string UnauthenticatedConnect =
-        "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
+        "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
 
     // curl's own Digest code's format (ADR-0025) with the measured cnonce and response.
     private const string DigestConnect =
         "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\n"
         + "Proxy-Authorization: Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"example.test:80\", cnonce=\"" + MeasuredClientNonce + "\", nc=00000001, qop=auth, response=\"53a4df5585ad72bb9377dd4c05f58fc1\"\r\n"
-        + "User-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
+        + "User-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
 
     private const string BasicConnect =
-        "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
+        "CONNECT example.test:80 HTTP/1.1\r\nHost: example.test:80\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
 
     private static readonly ProxyEndpoint AuthenticatingProxy = new(ProxyKind.Http, "127.0.0.1", 18602, new NetworkCredential("u", "p"));
 
@@ -141,7 +141,7 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhenAKeptOpenChallengesBodyIsCutShort_AnswersOnANewConnection()
+    public async Task ConnectAsync_WhenAKeptOpenChallengesBodyIsCutShort_FailsWithProxyConnectAborted()
     {
         var first = new ScriptedConnection(Encoding.Latin1.GetBytes(
             "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Digest realm=\"r\", nonce=\"abc\", qop=\"auth\"\r\nContent-Length: 5\r\n\r\nden"));
@@ -150,9 +150,10 @@ public sealed partial class TcpConnectorTests
 
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
 
-        Diagnostics.Assert("connection is the second one", true, ReferenceEquals(second, result.Connection));
-        Assert.AreSame(second, result.Connection);
-        Assert.AreEqual(DigestConnect, Encoding.Latin1.GetString([.. second.Written]));
+        // curl 8.24.0 gives up here and does not connect again (STD-554).
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("Proxy CONNECT aborted", result.ErrorMessage);
+        Assert.IsEmpty(second.Written);
         Assert.IsTrue(first.IsDisposed);
     }
 
@@ -177,10 +178,11 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     [DataRow(SocketError.ConnectionReset)]
     [DataRow(SocketError.ConnectionAborted)]
-    public async Task ConnectAsync_WithProxyAnyAuth_WhenTheSecondConnectsReplyReadFails_FailsWithTheRecvFailure(SocketError socketError)
+    public async Task ConnectAsync_WithProxyAnyAuth_WhenTheSecondConnectsReplyReadFailsBeforeAnyByte_FailsWithProxyConnectAborted(SocketError socketError)
     {
-        // BL-1449: a 407 with no Content-Length leaves the connection reusable, so curl 8.21.0 sends the
-        // answer on it; the proxy had closed it, and curl: (56) Recv failure: Connection was reset.
+        // BL-1449: a 407 with no Content-Length leaves the connection reusable, so curl sends the answer on it; the
+        // proxy had closed it. curl 8.21.0 said Recv failure: Connection was reset; curl 8.24.0 says
+        // curl: (56) Proxy CONNECT aborted on every platform (measured in curlimages/curl:8.24.0, BL-6907, STD-494).
         var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)socketError));
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(
             "HTTP/1.1 407 Need\r\nProxy-Authenticate: Basic realm=\"r\"\r\n\r\n"))
@@ -193,7 +195,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual(CurlSocketErrorText.ReceiveFailure(failure), result.ErrorMessage);
+        Assert.AreEqual("Proxy CONNECT aborted", result.ErrorMessage);
         Assert.AreEqual(UnauthenticatedConnect + BasicConnect, Encoding.Latin1.GetString([.. connection.Written]));
         Assert.IsTrue(connection.IsDisposed);
         Assert.HasCount(1, dialer.DialedEndPoints);
@@ -264,12 +266,10 @@ public sealed partial class TcpConnectorTests
     }
 
     // The proxy authenticator the composition builds, with the measured cnonce.
-    // The Schannel build's -v lines unless matchesSchannelBuild says otherwise, so a transcript pins one build on every platform.
-    private static HttpProxyTunnelOptions AuthenticatingOptions(HttpAuthSchemes schemes, bool matchesSchannelBuild = true) =>
+    private static HttpProxyTunnelOptions AuthenticatingOptions(HttpAuthSchemes schemes) =>
         HttpProxyTunnelOptions.Default with
         {
             ProxyAuthSchemes = schemes,
-            MatchesSchannelBuild = matchesSchannelBuild,
             ProxyAuthenticator = new RankedHttpAuthenticator(
                 new BasicAndBearerAuthenticator(Encoding.UTF8),
                 new DigestAuthenticator(Encoding.UTF8, () => MeasuredClientNonce),

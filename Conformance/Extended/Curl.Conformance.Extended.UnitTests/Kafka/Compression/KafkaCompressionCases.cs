@@ -3,6 +3,7 @@ using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Kafka;
 using Curl.Conformance.Extended.Kafka.Compression;
 using Curl.Conformance.Extended.Kafka.Records;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Kafka.KafkaCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Kafka.Compression;
@@ -15,7 +16,7 @@ internal static class KafkaCompressionCases
     {
         KafkaReferenceLog log = new();
         log.Append(KafkaCompressedRecordBatch.Write([.. values.Select((value, index) => new KafkaReferenceRecord(index, 0, null, value, []))], codec, compress));
-        return await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, new KafkaReferenceBroker(Metadata(1), new KafkaFetchApi(log)))], ["-sS", "-m", "10", $"kafka://localhost/{Topic}/0"]);
+        return await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, new KafkaReferenceBroker(Metadata(1), new KafkaFetchApi(log)))], ["-sS", $"kafka://localhost/{Topic}/0"]);
     }
 
     /// <summary>Asserts curl wrote each value on its own line, nothing to stderr, and exited 0.</summary>

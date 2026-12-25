@@ -47,7 +47,8 @@ internal sealed class HandBuiltCertificateVerifier(
     /// <summary>
     /// Gets the verifier's setting that holds a rejection back until the handshake is over, as curl's Schannel build with <c>--cacert</c> does:
     /// the server certificate is accepted by the handshake and the rejection is left in <see cref="DeferredRejection" />, so a server that ends the
-    /// handshake with an alert is exit 35 whatever its certificate (STD-250, BL-6385).
+    /// handshake with an alert is exit 35 whatever its certificate (STD-250, BL-6385). The OpenSSL build sets it for its host name
+    /// and pin refusals; a chain refusal worded <c>SSL certificate problem:</c> is refused at once all the same (STD-471, BL-6880).
     /// </summary>
     internal bool DefersRejectionUntilHandshakeEnds { get; init; }
 
@@ -63,6 +64,18 @@ internal sealed class HandBuiltCertificateVerifier(
     /// <c>InitializeSecurityContext</c> before it loads the <c>--cacert</c> file (STD-410, BL-6640).
     /// </summary>
     internal bool BrokenDigestSignatureRefused { get; private set; }
+
+    /// <summary>
+    /// Gets whether <see cref="Verify" /> refused the chain inside the handshake as curl 8.24.0's OpenSSL build does,
+    /// so nothing the handshake negotiated is reported (STD-471, BL-6880).
+    /// </summary>
+    internal bool RefusedInHandshake => AlertRefusingChainInHandshake is not null;
+
+    /// <summary>
+    /// Gets the alert <see cref="Verify" /> refused the chain with inside the handshake, or <see langword="null" /> when it
+    /// did not (STD-471, BL-6880).
+    /// </summary>
+    internal TlsAlertDescription? AlertRefusingChainInHandshake { get; private set; }
 
     /// <summary>Gets the rejection held back by <see cref="DefersRejectionUntilHandshakeEnds" />, or <see langword="null" />.</summary>
     internal (CurlExitCode ExitCode, string Message)? DeferredRejection { get; private set; }
@@ -169,8 +182,18 @@ internal sealed class HandBuiltCertificateVerifier(
         return ServerCertificateVerdict.Rejected(refused, TlsAlertDescription.BadCertificateStatusResponse);
     }
 
+    // A chain curl 8.24.0's OpenSSL build refuses inside the handshake is refused at once, with the alert OpenSSL
+    // sends for its verify result, so no client certificate follows (STD-471, BL-6880); a held-back refusal waits.
     private ServerCertificateVerdict RejectOrDefer((CurlExitCode ExitCode, string Message) rejected)
     {
+        if (ServerCertificateVerification.IsRefusedInHandshake(rejected.Message))
+        {
+            AlertRefusingChainInHandshake = OpenSslSignatureFailure.Is(rejected.Message)
+                ? TlsAlertDescription.DecryptError
+                : OpenSslVerifyAlert.Of(Observed.VerifyResult);
+            return ServerCertificateVerdict.Rejected(rejected, AlertRefusingChainInHandshake.Value);
+        }
+
         if (!DefersRejectionUntilHandshakeEnds)
         {
             return ServerCertificateVerdict.Rejected(rejected);
@@ -212,21 +235,23 @@ internal sealed class HandBuiltCertificateVerifier(
     }
 
     // .NET lets "*.test" stand for "a.test"; curl needs two dots in a wildcard pattern, so a
-    // certificate whose DNS names match only that way is refused (BL-5008).
+    // certificate whose DNS names match only that way is refused (BL-5008). Since curl 8.24.0
+    // the OpenSSL build never reads the common name, so a certificate with no subjectAltName of
+    // the target's kind matches nothing (BL-6745).
     private static bool MatchesAsCurlDoes(X509Certificate2 certificate, string host)
     {
+        if (OpenSslCommonNameRefusal.RefusesHostName(certificate, host))
+        {
+            return false;
+        }
+
         if (System.Net.IPAddress.TryParse(host, out _))
         {
             return certificate.MatchesHostname(host);
         }
 
         var dnsNames = certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>()
-            .SelectMany(names => names.EnumerateDnsNames()).ToList();
-
-        // With no DNS name OpenSSL curl matches the common name as it matches a DNS name,
-        // so CN=*.a.test serves x.a.test (BL-5105).
-        return dnsNames.Count == 0
-            ? SchannelCommonNameCheck.CommonNameMatches(certificate, host)
-            : certificate.MatchesHostname(host) && dnsNames.Any(name => SchannelCommonNameCheck.PatternMatchesHost(name, host));
+            .SelectMany(names => names.EnumerateDnsNames());
+        return certificate.MatchesHostname(host) && dnsNames.Any(name => SchannelCommonNameCheck.PatternMatchesHost(name, host));
     }
 }

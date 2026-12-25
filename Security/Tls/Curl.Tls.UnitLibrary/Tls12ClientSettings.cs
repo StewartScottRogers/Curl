@@ -2,7 +2,7 @@ namespace Curl.Tls;
 
 /// <summary>
 /// What one TLS 1.2, 1.1 or 1.0 client handshake offers and presents. The ClientHello
-/// carries <c>renegotiation_info</c> (empty: Curl never renegotiates), <c>server_name</c>,
+/// carries <c>renegotiation_info</c> (empty in a connection's first handshake), <c>server_name</c>,
 /// <c>ec_point_formats</c>, <c>supported_groups</c>, <c>session_ticket</c>,
 /// <c>status_request</c>, ALPN, <c>encrypt_then_mac</c>, <c>extended_master_secret</c> and,
 /// when TLS 1.2 is offered, <c>signature_algorithms</c>, in <see cref="ExtensionOrder" />
@@ -130,6 +130,12 @@ public sealed record Tls12ClientSettings
     public bool PadHello { get; init; }
 
     /// <summary>
+    /// Gets the length in bits of the smallest DHE prime the server may choose; a smaller one fails the handshake with
+    /// <c>handshake_failure</c> (<see cref="TlsHandshakeFailure.DhePrimeTooSmall" />). OpenSSL's security level sets it.
+    /// </summary>
+    public int MinimumDhPrimeBits { get; init; } = 1024;
+
+    /// <summary>
     /// Gets the session to resume, or <see langword="null" /> for a full handshake: its
     /// ticket goes in <c>session_ticket</c> with a fresh random session ID, otherwise its
     /// session ID is offered.
@@ -161,6 +167,32 @@ public sealed record Tls12ClientSettings
     /// to log nothing. curl's OpenSSL build logs to <c>SSLKEYLOGFILE</c> (BL-2327).
     /// </summary>
     public ITlsKeyLog? KeyLog { get; init; }
+
+    /// <summary>
+    /// Gets what the handshake these settings renegotiate fixed, or <see langword="null" /> for a
+    /// connection's first handshake (<see cref="ForRenegotiationOf" />).
+    /// </summary>
+    internal Tls12RenegotiatedHandshake? Renegotiated { get; init; }
+
+    /// <summary>Gets the highest version a ServerHello may choose: the offered one, or the connection's own when it is renegotiated.</summary>
+    internal TlsProtocolVersion HighestAcceptedVersion => Renegotiated?.Version ?? MaximumVersion;
+
+    /// <summary>
+    /// Returns the settings that renegotiate <paramref name="completed" /> on its connection, as OpenSSL does: its version
+    /// alone is accepted and its session offered, no ALPN and no renegotiation SCSV are sent, and a stapled status is not
+    /// refused, since curl checks it only once, after the first handshake (measured with curl 8.24.0, ADR-1760).
+    /// </summary>
+    /// <param name="completed">The handshake that completed last on the connection.</param>
+    /// <returns>The settings.</returns>
+    internal Tls12ClientSettings ForRenegotiationOf(Tls12ClientHandshake completed) => this with
+    {
+        Renegotiated = new Tls12RenegotiatedHandshake(completed.Version!.Value, completed.ClientVerifyData, completed.ServerVerifyData, completed.ExtendedMasterSecret),
+        MinimumVersion = completed.Version.Value,
+        SessionToResume = completed.Session,
+        ApplicationProtocols = [],
+        CipherSuites = [.. CipherSuites.Where(code => code != Tls12CipherSuite.EmptyRenegotiationInfoScsv)],
+        DefersCertificateStatusRejection = true,
+    };
 
     /// <summary>
     /// Gets the suites the ClientHello carries: <see cref="CipherSuites" /> without those that

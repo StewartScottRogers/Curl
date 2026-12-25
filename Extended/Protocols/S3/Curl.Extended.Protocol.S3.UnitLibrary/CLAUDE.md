@@ -8,7 +8,7 @@ base class library, `Curl.Protocol.Abstractions` and `Curl.Extension.Abstraction
 - `Client/S3ProtocolHandler` serves `s3://bucket/key`: `-T` uploads, `-X DELETE` deletes the object (DeleteObject), an empty key or one ending in `/` lists, otherwise
   it downloads. `Client/S3Configuration` reads `--user` and the `AWS_*` variables; `Client/S3Endpoint` picks the
   virtual-hosted or path-style server and splits the URL's query (ADR-1315); `Client/S3Client` signs and sends one request per connection and turns a status
-  of 300 or more into exit 22, writing the error body to the output first under `--fail-with-body`; `Client/S3Operations` holds GetObject, PutObject, DeleteObject, the multipart upload and ListObjectsV2.
+  of 300 or more into exit 22, writing the error body to the output first under `--fail-with-body`; `Client/S3Operations` holds GetObject, PutObject, DeleteObject, the multipart upload and ListObjectsV2, whose names it writes through `ServerTextEscaping.EscapeListedName` (ADR-1887). A file too long for 10,000 parts of 8 MiB is sent in larger ones; an upload of unknown length stops before part 10,001 (ADR-1775). An upload with a URL query is one PUT with `Content-MD5`, refused at part size or more (ADR-1687). An upload or delete with a query the S3 API does not define for it is refused with exit 4 before connecting (`Client/S3WriteQueryRefusal`, ADR-1819). `-R` gives the file the response's `Last-Modified`, `--compressed` exits 4, and a send the server stops reading ends with its refusal or exit 55 (ADR-1900).
 
 - `Xml/S3ListBucketResultParser`, `Xml/S3InitiateMultipartUploadResultParser` and
   `Xml/S3ErrorResponseParser` read the ListObjectsV2, CreateMultipartUpload and error response

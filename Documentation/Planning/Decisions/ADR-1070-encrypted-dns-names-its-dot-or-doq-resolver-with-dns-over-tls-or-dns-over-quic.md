@@ -25,7 +25,7 @@ beside curl's `--doh-url`. upstream curl has no option for either protocol, so n
   hook dials with a `TcpConnector` over a default `TcpDialer` and runs the handshake with `SslStreamTlsProvider`
   under default `TlsClientOptions`; the DoQ hook opens a `UdpDatagramConnector` channel. Both resolve the server's own
   name with curl's resolver, the one the hook is handed. The DoQ handshake's certificate goes through
-  `TlsProviderCertificateVerifier`, which hands the chain to `ITlsProvider.VerifyServerCertificateChain` (ADR-1052),
+  `TlsProviderCertificateVerifier`, which hands the chain to `ITlsProvider.VerifyServerCertificateChain` (ADR-1052) and then to the group's certificate checks (ADR-1695),
   so it is judged against the system trust store as curl's TLS judges one.
 - **One extension, `encrypted-dns`**, listed by `curl --extensions` and `curl --ai-help extensions` with both
   options; its description's specification link is RFC 7858, the summary naming RFC 9250 too.

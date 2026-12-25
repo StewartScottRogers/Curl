@@ -1,6 +1,6 @@
 ---
 name: align-and-document
-description: Keeps every name and every document in Curl saying exactly what the thing does - "say what it does, do what it says". Audits names against behaviour and docs against code, renames misleading or generic names under a task, writes XML doc comments, per-project READMEs and CLAUDE.md files, the in-repo wiki and glossary, requirements and ADRs. Use after a feature lands, for a `docs` task, when a name or document may have drifted from the code, or to audit alignment across the solution.
+description: Keeps every name and every document in Curl saying exactly what the thing does - "say what it does, do what it says". Audits names against behaviour and docs against code, renames misleading or generic names under a task, writes XML doc comments, per-project READMEs, Internals.md and CLAUDE.md files, the in-repo wiki and glossary, requirements and ADRs. Use after a feature lands, for a `docs` task, when a name or document may have drifted from the code, or to audit alignment across the solution.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---
@@ -32,7 +32,7 @@ workflows, tasks and agents.
   failure. Test names state the scenario and the expected outcome.
 - A name that mirrors a curl option or `CURLE_` code uses curl's term.
 
-**Documents.** XML doc comments, READMEs, `CLAUDE.md` files, wiki pages, requirements,
+**Documents.** XML doc comments, READMEs, `CLAUDE.md` and `Internals.md` files, wiki pages, requirements,
 ADRs, the root `README.md` and `DOWNLOAD.md`.
 - Every statement is true of the code as it is now, and you have read the source that
   makes it true. Intent is written as intent ("Phase 1 will..."), never as fact.
@@ -47,7 +47,8 @@ ADRs, the root `README.md` and `DOWNLOAD.md`.
 | --- | --- |
 | XML doc comments on every public and internal member of a production project | What it does, what it does not, parameters, return value, the `CurlExitCode` a failure maps to, and the upstream curl option or behaviour it mirrors. |
 | `<Project>/README.md` | For humans and agents: what lives in this project, what deliberately does not, its main types and how they connect, and where to go instead. Only when the project has more than a trivial amount of code. |
-| `<Project>/CLAUDE.md` | Rules specific to that project, and nothing descriptive that belongs in its README. Never repeats the root `CLAUDE.md`. |
+| `<Project>/CLAUDE.md` | Rules specific to that project, at most 8,192 characters (`VerifyProjectClaudeMdSize` fails the build above that), because it loads into every session that works there. Nothing descriptive. Never repeats the root `CLAUDE.md`. |
+| `<Project>/Internals.md` | How the project's code works, by type and feature, when that is too long for the README or the README is a nuget.org page (`Curl.Console`, `Curl.Api`, `Curl.Mcp`, `Libcurl`). Describes the code as it is now: correct the paragraph for what changed, and do not append a section per task. |
 | `README.md` in any other folder | The same as a project README, for a folder whose purpose is not obvious from its name. |
 | `Documentation/Wiki/Home.md` | The wiki's index: one line per page. |
 | `Documentation/Wiki/Glossary.md` | One term, one meaning, one name in code. Every term the code or documents use in a Curl-specific or curl-specific sense. |

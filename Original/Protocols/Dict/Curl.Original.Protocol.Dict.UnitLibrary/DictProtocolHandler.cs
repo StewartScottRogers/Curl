@@ -111,7 +111,18 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
             DiagnosticLog = context.DiagnosticLog,
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
-        ConnectResult connect = await connector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
+        ConnectResult connect;
+        try
+        {
+            connect = await connector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled) when (context.Proxy is not null)
+        {
+            // -m ended the wait for the proxy: curl has counted the connection to it (curl 8.24.0, BL-7221).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { ConnectionCount = 1 };
+            throw;
+        }
+
         if (connect.Connection is not { } connection)
         {
             return FailedConnectResult(context, connect);
@@ -123,7 +134,16 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
         TransferResult result;
         await using (connection.ConfigureAwait(false))
         {
-            result = await ExchangeAsync(connection, context, log, firstByte).ConfigureAwait(false);
+            try
+            {
+                result = await ExchangeAsync(connection, context, log, firstByte).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException cancelled)
+            {
+                // -m or -Y ended the transfer: the engine writes this after its own line, as curl does (STD-578).
+                cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(CultureInfo.InvariantCulture, $"closing connection #{connect.ConnectionNumber}");
+                throw;
+            }
         }
 
         ReportConnectionEnd(context.Events, result, connect.ConnectionNumber);
@@ -220,9 +240,20 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
 
         context.Events.ReportDataSent(request);
         log.CommandSent(request);
-        TransferResult result = context.NoBody
-            ? TransferResult.Success(0)
-            : await CopyReplyAsync(connection, context, firstByte).ConfigureAwait(false);
+        TransferResult result;
+        try
+        {
+            result = context.NoBody
+                ? TransferResult.Success(0)
+                : await CopyReplyAsync(connection, context, firstByte).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            // The engine's report of a cancelled transfer keeps the bytes sent, curl's %{size_request} (STD-578).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { RequestSize = request.Length };
+            throw;
+        }
+
         return result with { Report = new TransferReport { DownloadSize = result.BytesTransferred, RequestSize = request.Length } };
     }
 

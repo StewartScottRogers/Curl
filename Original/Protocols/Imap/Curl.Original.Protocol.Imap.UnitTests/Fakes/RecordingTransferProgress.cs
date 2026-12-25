@@ -12,4 +12,11 @@ public sealed class RecordingTransferProgress : ITransferProgress
     public void ReportDownloaded(long bytesSoFar, long? expectedTotal) => Reports.Add($"down {bytesSoFar}/{expectedTotal}");
 
     public void ReportUploaded(long bytesSoFar, long? expectedTotal) => Reports.Add($"up {bytesSoFar}/{expectedTotal}");
+
+    /// <summary>Gets the phase reports, in order: <c>control</c> or <c>data</c>.</summary>
+    public List<string> Phases { get; } = [];
+
+    public void ReportControlPhaseBegan() => Phases.Add("control");
+
+    public void ReportDataPhaseBegan() => Phases.Add("data");
 }

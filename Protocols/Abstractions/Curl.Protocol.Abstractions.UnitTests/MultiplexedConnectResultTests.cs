@@ -37,6 +37,7 @@ public sealed class MultiplexedConnectResultTests
         diagnostics.Arrange("timings", timings);
 
         var result = MultiplexedConnectResult.Connected(connection, timings);
+        Assert.IsEmpty(result.PeerCertificates);
 
         diagnostics.Act("exit code", result.ExitCode);
         diagnostics.Act("error message", result.ErrorMessage);
@@ -103,10 +104,11 @@ public sealed class MultiplexedConnectResultTests
         var timings = new ConnectTimings(1, null, 2, 2);
         var session = new SessionConnection();
         IMultiplexedConnection? opened = null;
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
         diagnostics.Arrange("local end point", quic.LocalEndPoint);
         diagnostics.Arrange("timings", timings);
 
-        var result = MultiplexedConnectResult.Connected(quic, timings).ToConnectResult(connection =>
+        var result = MultiplexedConnectResult.Connected(quic, timings, chain).ToConnectResult(connection =>
         {
             opened = connection;
             return session;
@@ -119,6 +121,7 @@ public sealed class MultiplexedConnectResultTests
         Assert.AreSame(quic, opened);
         Assert.AreSame(session, result.Connection);
         Assert.AreSame(timings, result.Timings);
+        Assert.AreSame(chain, result.PeerCertificates);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, 4433), result.LocalEndPoint);
         Assert.AreEqual("h3", result.ApplicationProtocol);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
@@ -138,6 +141,56 @@ public sealed class MultiplexedConnectResultTests
         Assert.IsNull(result.Connection);
         Assert.AreEqual(CurlExitCode.QuicConnectError, result.ExitCode);
         Assert.AreEqual("no", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WithPeerCertificates_OfAFailure_GivesTheConnectResultTheCertificatesAndKeepsTheRest(bool refusedBeforeOpening)
+    {
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
+        var failed = refusedBeforeOpening
+            ? MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.PeerFailedVerification, "no")
+            : MultiplexedConnectResult.Failed(CurlExitCode.PeerFailedVerification, "no");
+
+        var listed = failed.WithPeerCertificates(chain);
+        var connect = listed.ToConnectResult(_ => throw new AssertFailedException("opened"));
+
+        Assert.IsEmpty(failed.PeerCertificates);
+        Assert.AreEqual(refusedBeforeOpening, listed.IsRefusedBeforeOpening);
+        Assert.AreSame(chain, connect.PeerCertificates);
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, connect.ExitCode);
+        Assert.AreEqual("no", connect.ErrorMessage);
+    }
+
+    [TestMethod]
+    [DataRow(true, -1)]
+    [DataRow(false, 0)]
+    public void ToConnectResult_OfAFailure_NumbersNoConnectionOnlyWhenRefusedBeforeOpening(bool refused, int expectedNumber)
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("refused before opening", refused);
+        var result = refused
+            ? MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.UrlMalformat, "no")
+            : MultiplexedConnectResult.Failed(CurlExitCode.UrlMalformat, "no");
+
+        var connect = result.ToConnectResult(_ => throw new AssertFailedException("opened"));
+
+        diagnostics.Assert("connection number", expectedNumber, connect.ConnectionNumber);
+        Assert.AreEqual(refused, result.IsRefusedBeforeOpening);
+        Assert.AreEqual(expectedNumber, connect.ConnectionNumber);
+        Assert.AreEqual(CurlExitCode.UrlMalformat, connect.ExitCode);
+        Assert.AreEqual("no", connect.ErrorMessage);
+    }
+
+    [TestMethod]
+    public void RefusedBeforeOpening_WithOk_ThrowsArgumentOutOfRangeException()
+    {
+        var exception = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.Ok, "unused"));
+
+        TestDiagnostics.For(TestContext).Assert("param name", "exitCode", exception.ParamName);
+        Assert.AreEqual("exitCode", exception.ParamName);
     }
 
     [TestMethod]

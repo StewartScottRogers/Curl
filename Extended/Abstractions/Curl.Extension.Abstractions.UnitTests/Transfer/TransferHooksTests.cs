@@ -75,7 +75,7 @@ public sealed class TransferHooksTests
     public async Task ExecuteAsync_WithAHook_GivesTheHandlerEveryOtherSettingOfTheTransfer()
     {
         FakeHandler handler = new("", null);
-        TransferContext context = new() { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream() };
+        TransferContext context = new() { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream(), ReceiveBufferSize = 4096 };
 
         await new TransferHooks([new SilentHook()]).Around(handler).ExecuteAsync(context);
 
@@ -132,6 +132,7 @@ public sealed class TransferHooksTests
         Assert.AreEqual(own.Progress, given.Progress);
         Assert.AreEqual(own.CancellationToken, given.CancellationToken);
         Assert.AreSame(own.DiagnosticLog, given.DiagnosticLog);
+        Assert.AreEqual(4096L, given.ReceiveBufferSize);
     }
 
     private sealed class FakeHandler(string body, TransferReport? report) : IProtocolHandler

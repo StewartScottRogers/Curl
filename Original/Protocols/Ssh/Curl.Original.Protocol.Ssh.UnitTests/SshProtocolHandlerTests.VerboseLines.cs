@@ -15,7 +15,9 @@ namespace Curl.Original.Protocol.Ssh;
 /// </summary>
 public sealed partial class SshProtocolHandlerTests
 {
-    private const string Start = "* SSH: libssh2 cryptography backend: OpenSSL | * SSH: user 'tester'";
+    private const string Start = "* SSH: private key file '' | * SSH: libssh2 cryptography backend: openssl compatible";
+
+    private const string KeyedStart = "* SSH: private key file 'id_test' | * SSH: libssh2 cryptography backend: openssl compatible";
 
     // No key in HOME hands libssh2 the empty path, which OpenSSL's backend cannot open (BL-990).
     private const string NoKeyDenied =
@@ -55,7 +57,7 @@ public sealed partial class SshProtocolHandlerTests
 
         AssertCheckedOutcomeDiagnostic();
         Assert.AreEqual(
-            $"{Start} | * SSH: no knownhosts file configured | * SSH: host offers authentication via: publickey,password | "
+            $"{KeyedStart} | * SSH: no knownhosts file configured | * SSH: host offers authentication via: publickey,password | "
             + "* SSH: trying private key file 'id_test' | * SSH: authenticated via publickey | * SSH: authentication complete | "
             + "* SSH: connection established | <= hello world | * Connection #0 to host files.example:2222 left intact",
             lines);
@@ -211,7 +213,7 @@ public sealed partial class SshProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PresetWithoutABackendAndNoCredentials_ReportsNoBackendAndAnEmptyUser()
+    public async Task ExecuteAsync_PresetWithoutABackend_ReportsNoBackendLine()
     {
         InMemorySshServer server = ServerWithAFile();
         TranscriptTransferEvents events = new();
@@ -222,8 +224,9 @@ public sealed partial class SshProtocolHandlerTests
         await server.WhenSessionsEndAsync();
 
         ActTransfer(result, context, server);
-        AssertTextDiagnostic("first transcript line", "* SSH: user ''", events.Transcript[0]);
-        Assert.AreEqual("* SSH: user ''", events.Transcript[0]);
+        AssertTextDiagnostic("second transcript line", "* SSH: no knownhosts file configured", events.Transcript[1]);
+        Assert.AreEqual("* SSH: private key file ''", events.Transcript[0]);
+        Assert.AreEqual("* SSH: no knownhosts file configured", events.Transcript[1]);
     }
 
     [TestMethod]

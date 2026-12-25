@@ -20,6 +20,18 @@ public sealed class CoapProtocolHandlerTests
     private static readonly byte[] Hello = Encoding.ASCII.GetBytes("hello");
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorPayloadWithAControlCharacter_DoesNotReachTheMessage()
+    {
+        var channel = new ScriptedDatagramChannel((_, sent) => [Piggybacked(sent, CoapCode.NotFound, "a\u001b[2J\nb"u8.ToArray())]);
+        var context = new TransferContext { Url = CurlUrl.Parse("coap://h/"), Output = new MemoryStream(), TimeProvider = new ImmediateTimeProvider(), Http = new HttpRequestOptions { Fail = HttpFailMode.Fail } };
+
+        TransferResult result = await Handler(channel).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("The requested URL returned error: 4.04", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AGet_SendsAConfirmableGetWithTheUriOptionsAndWritesThePiggybackedPayload()
     {
         var channel = new ScriptedDatagramChannel((_, sent) => [Piggybacked(sent, CoapCode.Content, Hello)]);
@@ -496,4 +508,18 @@ public sealed class CoapProtocolHandlerTests
 
     private static string[] OptionTexts(CoapMessage message) =>
         [.. message.Options.Select(option => $"{option.Number}={Encoding.UTF8.GetString(option.Value)}")];
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        var channel = new ScriptedDatagramChannel((_, sent) => [Piggybacked(sent, CoapCode.Content, Hello)]);
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("coap://host/a"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize, TimeProvider = new ImmediateTimeProvider() };
+
+        TransferResult result = await Handler(new ScriptedDatagramConnector(DatagramOpenResult.Opened(channel))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+    }
 }

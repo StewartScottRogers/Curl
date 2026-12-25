@@ -82,12 +82,75 @@ public sealed class MultipartFormBodyBuilderMissingFileTests
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
     public async Task DirectoryThatMaySendEmptyWhenMissing_StillFailsWithReadError()
     {
         MultipartFormBuildResult result = await BuildAsync(
             new FormFileSystem().WithFailure("nope.txt", FileAccessStatus.IsDirectory),
             FilePart(sendsEmptyWhenMissing: true));
+
+        Assert.IsFalse(result.IsBuilt);
+        Assert.AreEqual(CurlExitCode.ReadError, result.Failure!.ExitCode);
+        Assert.AreEqual(MultipartFormBodyBuilder.ReadFailedMessage, result.Failure.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task UnreadableFileOffWindows_FailsWithTheMimeReadErrorLikeADirectory()
+    {
+        // curl 8.24.0 on Linux: -F f=@<mode 000 file> exits 26, "read error getting mime data" (STD-474, BL-6882).
+        MultipartFormBodyBuilder builder = new(
+            new FormFileSystem().WithFailure("nope.txt", FileAccessStatus.AccessDenied), Encoding.UTF8, () => Boundary)
+        {
+            UnreadableFileFailsTheRead = true,
+        };
+
+        MultipartFormBuildResult result = await builder.BuildAsync([FilePart(sendsEmptyWhenMissing: false)], TestContext.CancellationToken);
+
+        Assert.IsFalse(result.IsBuilt);
+        Assert.AreEqual(CurlExitCode.ReadError, result.Failure!.ExitCode);
+        Assert.AreEqual(MultipartFormBodyBuilder.ReadFailedMessage, result.Failure.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task UnreadableFileOffWindows_WhenTheReadFailsAtSend_SendsTheHeadThenFailsTheRead()
+    {
+        MultipartFormBodyBuilder builder = new(
+            new FormFileSystem().WithFailure("nope.txt", FileAccessStatus.AccessDenied), Encoding.UTF8, () => Boundary)
+        {
+            UnreadableFileFailsTheRead = true,
+            ReadFailureWaitsForSend = true,
+        };
+
+        MultipartFormBuildResult result = await builder.BuildAsync([FilePart(sendsEmptyWhenMissing: false)], TestContext.CancellationToken);
+
+        Assert.IsTrue(result.IsBuilt);
+        RequestBodyReadFailedException failure = await Assert.ThrowsAsync<RequestBodyReadFailedException>(() => ReadAsync(result));
+        Assert.AreEqual(CurlExitCode.ReadError, failure.ExitCode);
+        Assert.AreEqual(MultipartFormBodyBuilder.ReadFailedMessage, failure.Message);
+    }
+
+    [TestMethod]
+    public async Task UnreadableFileOnWindows_StillFailsWithTheOpenError()
+    {
+        MultipartFormBodyBuilder builder = new(
+            new FormFileSystem().WithFailure("nope.txt", FileAccessStatus.AccessDenied), Encoding.UTF8, () => Boundary)
+        {
+            UnreadableFileFailsTheRead = false,
+        };
+
+        MultipartFormBuildResult result = await builder.BuildAsync([FilePart(sendsEmptyWhenMissing: false)], TestContext.CancellationToken);
+
+        Assert.IsFalse(result.IsBuilt);
+        Assert.AreEqual(MultipartFormBodyBuilder.OpenFailedMessage, result.Failure!.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task DirectoryOnAnyPlatform_FailsWithTheMimeReadErrorByDefault()
+    {
+        // curl 8.24.0 on Linux no longer sends -F f=@<directory> as an empty part (STD-474, BL-6882).
+        MultipartFormBodyBuilder builder = new(
+            new FormFileSystem().WithFailure("nope.txt", FileAccessStatus.IsDirectory), Encoding.UTF8, () => Boundary);
+
+        MultipartFormBuildResult result = await builder.BuildAsync([FilePart(sendsEmptyWhenMissing: false)], TestContext.CancellationToken);
 
         Assert.IsFalse(result.IsBuilt);
         Assert.AreEqual(CurlExitCode.ReadError, result.Failure!.ExitCode);
@@ -104,7 +167,7 @@ public sealed class MultipartFormBodyBuilderMissingFileTests
 
     private async Task<MultipartFormBuildResult> BuildAsync(FormFileSystem files, params MultipartFormPart[] parts)
     {
-        MultipartFormBodyBuilder builder = new(files, Encoding.UTF8, () => Boundary, standardInput: null, UnseekableFileLength.Unknown);
+        MultipartFormBodyBuilder builder = new(files, Encoding.UTF8, () => Boundary, standardInput: null);
         return await builder.BuildAsync(parts, TestContext.CancellationToken);
     }
 

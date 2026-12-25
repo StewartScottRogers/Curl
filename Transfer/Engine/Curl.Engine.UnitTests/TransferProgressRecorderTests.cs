@@ -516,6 +516,42 @@ public sealed class TransferProgressRecorderTests
     }
 
     [TestMethod]
+    public void ReportTransferStarted_TickLandsWhileTheLiveWriterWrites_TheTickWritesOnlyAfterTheStartsWrite()
+    {
+        // GF-0159, upstream test344: the live writer claims the meter's header lines, then writes. A tick that
+        // fires on another thread between the two must not write its status line ahead of them. The test
+        // fires the tick from inside the start's write and holds that write until the tick has either written
+        // (the race) or is blocked waiting for the start to finish; which one happens decides the order, not
+        // how fast either thread runs.
+        ManualTimerTimeProvider timerClock = new();
+        List<string> written = [];
+        Thread? tickThread = null;
+        TransferProgressRecorder recorder = new(timerClock, writeLive: statusText =>
+        {
+            if (tickThread is null)
+            {
+                tickThread = new Thread(() => timerClock.Advance(1000));
+                tickThread.Start();
+                bool tickWroteOrWaits = SpinWait.SpinUntil(
+                    () => !tickThread.IsAlive || tickThread.ThreadState.HasFlag(ThreadState.WaitSleepJoin),
+                    TimeSpan.FromMinutes(1));
+                Assert.IsTrue(tickWroteOrWaits, "The tick thread neither wrote nor waited.");
+            }
+
+            written.Add(statusText);
+        });
+        Diagnostics.Arrange("meter / reports", "live writer / started, with a 1000 ms tick fired during the start's write");
+
+        recorder.ReportTransferStarted();
+        tickThread!.Join();
+        Diagnostics.Act("writes", string.Join(" | ", written.Select(Visible)));
+
+        Diagnostics.Assert("writes / first write", $"2 / {Visible(Zero)}", $"{written.Count} / {Visible(written[0])}");
+        Assert.HasCount(2, written);
+        Assert.AreEqual(Zero, written[0]);
+    }
+
+    [TestMethod]
     public void Constructor_WithOnlyAProgressBar_RedrawsTheStatusLineEachSecondWithNoData()
     {
         ManualTimerTimeProvider timerClock = new();

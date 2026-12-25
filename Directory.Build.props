@@ -72,6 +72,67 @@
   </PropertyGroup>
 
   <!--
+    Managed debugging for NuGet consumers (BL-6868): every production project's PDB is portable,
+    carries Source Link to the exact GitHub commit (the .NET SDK includes Source Link for GitHub, so
+    no package is added) and ships in a .snupkg beside the .nupkg. A GitHub Actions pack or publish
+    is deterministic with paths mapped, so two of one commit give the same assemblies.
+    PublishRepositoryUrl writes the repository url, type and commit into each nuspec.
+    Release optimizations are untouched.
+  -->
+  <PropertyGroup Condition="!$(MSBuildProjectName.EndsWith('UnitTests')) And !$(MSBuildProjectName.EndsWith('IntegrationTests'))">
+    <DebugType>portable</DebugType>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!--
+    NuGet makes no .snupkg for a .NET tool package (Curl.Mcp, Curl.Console): a tool has no build
+    output (IncludeBuildOutput=false), so the symbol package would be empty and packing fails with
+    NU5017. A managed tool package carries its portable PDBs beside its assemblies instead
+    (Curl.Console.csproj); the native-AOT runtime packages' native symbols are BL-6869's.
+  -->
+  <Target Name="SkipSymbolPackageForTools"
+          BeforeTargets="_GetOutputItemsFromPack;GenerateNuspec;Pack"
+          Condition="'$(PackAsTool)' == 'true'">
+    <PropertyGroup>
+      <IncludeSymbols>false</IncludeSymbols>
+    </PropertyGroup>
+  </Target>
+
+  <!--
+    A ContinuousIntegrationBuild maps every source path to /_/ (DeterministicSourcePaths), which
+    is right for what ships and wrong for tests that find their files by [CallerFilePath] (BL-6874).
+    So GitHub Actions makes one only for `dotnet pack` and `dotnet publish` (the SDK sets _IsPacking
+    and _IsPublishing), never for a plain build or test run, and a test project never maps its paths,
+    even when ContinuousIntegrationBuild=true is passed on the command line.
+  -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' And ('$(_IsPacking)' == 'true' Or '$(_IsPublishing)' == 'true')">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('UnitTests')) Or $(MSBuildProjectName.EndsWith('IntegrationTests'))">
+    <DeterministicSourcePaths>false</DeterministicSourcePaths>
+  </PropertyGroup>
+
+  <!--
+    Curl.Api and Libcurl bundle the assemblies of the projects they reference into their package
+    (BundleReferencedProjectAssemblies in each csproj); the same assemblies' PDBs go into the .snupkg.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Curl.Api' Or '$(MSBuildProjectName)' == 'Libcurl'">
+    <TargetsForTfmSpecificDebugSymbolsInPackage>$(TargetsForTfmSpecificDebugSymbolsInPackage);BundleReferencedProjectSymbols</TargetsForTfmSpecificDebugSymbolsInPackage>
+  </PropertyGroup>
+
+  <Target Name="BundleReferencedProjectSymbols" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <_BundledProjectAssembly Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
+      <_BundledProjectSymbol Include="@(_BundledProjectAssembly->'%(RootDir)%(Directory)%(Filename).pdb')" />      <TfmSpecificDebugSymbolsFile Include="@(_BundledProjectSymbol)" Condition="Exists('%(FullPath)')" TargetPath="%(Filename).pdb" TargetFramework="$(TargetFramework)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
     Cyclomatic complexity is enforced by the SDK's own CA1502 analyzer, which only
     reads its threshold from an AdditionalFile named CodeMetricsConfig.txt - hence
     the link rather than a property. Only production projects get it: a test method
@@ -104,6 +165,22 @@
           Condition="!$(MSBuildProjectName.EndsWith('UnitTests')) And !$(MSBuildProjectName.EndsWith('IntegrationTests'))">
     <Error Condition="'$(IsAotCompatible)' != 'true'"
            Text="$(MSBuildProjectName) is a production project and must be ahead-of-time compatible. It sets IsAotCompatible=$(IsAotCompatible); remove that override and let Directory.Build.props set it to true." />
+  </Target>
+
+  <!--
+    A project's CLAUDE.md loads into every Claude session and dark factory lane that works in the
+    project, and is paid for again on every turn. It holds rules only, at most 8,192 characters
+    (carriage returns not counted, so Windows and Linux checkouts agree); what the code does goes
+    in Internals.md beside it.
+  -->
+  <Target Name="VerifyProjectClaudeMdSize" BeforeTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)/CLAUDE.md')">
+    <PropertyGroup>
+      <_ProjectClaudeMdText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/CLAUDE.md').Replace("%0D", ""))</_ProjectClaudeMdText>
+      <_ProjectClaudeMdLength>$(_ProjectClaudeMdText.Length)</_ProjectClaudeMdLength>
+    </PropertyGroup>
+    <Error Condition="$(_ProjectClaudeMdLength) &gt; 8192"
+           File="$(MSBuildProjectDirectory)/CLAUDE.md"
+           Text="$(MSBuildProjectName)/CLAUDE.md is $(_ProjectClaudeMdLength) characters; the limit is 8192. Keep rules there and move description to Internals.md beside it." />
   </Target>
 
   <!--

@@ -14,4 +14,14 @@ namespace Curl.Engine;
 /// printed, so the target's and an HTTPS proxy's handshakes ask for the OpenSSL build's handshake message trace
 /// (<see cref="Curl.Networking.TlsClientOptions.TracesHandshakeMessages" />, ADR-0985, BL-4047).
 /// </param>
-public sealed record EngineToolOptions(bool Parallel, bool ParallelImmediate, string? SslSessionsFile, TimeSpan? MaxTime, bool TracesTransfer = false);
+public sealed record EngineToolOptions(bool Parallel, bool ParallelImmediate, string? SslSessionsFile, TimeSpan? MaxTime, bool TracesTransfer = false)
+{
+    /// <summary>
+    /// Gets the CA file the environment names for HTTP/3 connections alone, on the Windows build (<c>CURL_CA_BUNDLE</c>, or else
+    /// <c>SSL_CERT_FILE</c>, ADR-1896), or <see langword="null" /> for none.
+    /// </summary>
+    public string? Http3CaCertificateFile { get; init; }
+
+    /// <summary>Gets the CA directory the environment names for HTTP/3 connections alone (<c>SSL_CERT_DIR</c>), as <see cref="Http3CaCertificateFile" /> is the file.</summary>
+    public string? Http3CaCertificateDirectory { get; init; }
+}

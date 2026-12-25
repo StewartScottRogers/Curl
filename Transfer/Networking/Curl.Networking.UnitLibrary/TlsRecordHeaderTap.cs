@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace Curl.Networking;
 
 /// <summary>
@@ -42,7 +44,7 @@ internal sealed class TlsRecordHeaderTap(Action<byte[]> headerFound)
         if (_headerBytes == HeaderLength)
         {
             _headerBytes = 0;
-            _bodyBytesLeft = (_header[3] << 8) | _header[4];
+            _bodyBytesLeft = BinaryPrimitives.ReadUInt16BigEndian(_header.AsSpan(3));
             headerFound(_header.ToArray());
         }
 

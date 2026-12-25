@@ -60,6 +60,8 @@ public sealed class Pop3ProtocolHandlerKeptConnectionTests
         TransferResult result = StampedTimings.Without(await handler.ExecuteAsync(Context("2", "v")));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsFalse(first.IsClosed);
+        Assert.IsTrue(connector.Targets[0].AcceptsKeptSession!(first.Session!));
+        Assert.IsFalse(connector.Targets[1].AcceptsKeptSession!(first.Session!), "the pool must not reuse it for another user (STD-589)");
         Assert.AreEqual("CAPA\r\nAUTH PLAIN\r\nAHUAcA==\r\nRETR 1\r\n", first.SentText);
         Assert.AreEqual("CAPA\r\nAUTH PLAIN\r\nAHUAcA==\r\nRETR 2\r\n", second.SentText);
     }

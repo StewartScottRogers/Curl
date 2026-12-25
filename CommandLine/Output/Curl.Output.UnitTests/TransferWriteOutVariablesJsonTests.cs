@@ -16,7 +16,7 @@ public sealed class TransferWriteOutVariablesJsonTests
 
     /// <summary>The reference build's <c>curl_version</c>, so a test can pin curl's bytes whole.</summary>
     private const string ReferenceLibraryVersion =
-        "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP";
+        "libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP";
 
     /// <summary>A clock whose timestamps are microseconds, so a test writes curl's microsecond values directly.</summary>
     private static readonly TimeProvider Clock = new MicrosecondTimeProvider();
@@ -263,10 +263,10 @@ public sealed class TransferWriteOutVariablesJsonTests
     }
 
     [TestMethod]
-    [DataRow(true, false, "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP")]
-    [DataRow(true, true, "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP")]
-    [DataRow(false, true, "libcurl/8.23.0 SecureTransport")]
-    [DataRow(false, false, "libcurl/8.23.0 OpenSSL")]
+    [DataRow(true, false, "libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP")]
+    [DataRow(true, true, "libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP")]
+    [DataRow(false, true, "libcurl/8.24.0 SecureTransport")]
+    [DataRow(false, false, "libcurl/8.24.0 OpenSSL")]
     public void FormatLibraryVersion_NamesThePlatformsTlsBackend(bool isWindows, bool isMacOS, string expected)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
@@ -311,6 +311,22 @@ public sealed class TransferWriteOutVariablesJsonTests
         diagnostics.Act("json", json);
         Assert.Contains(expected, json, StringComparison.Ordinal);
         Assert.AreEqual(string.Empty, Get(variables, "url"));
+    }
+
+    [TestMethod]
+    [DataRow(false, "\"url_effective\":\"\",", DisplayName = "an empty effective URL")]
+    [DataRow(true, "\"url_effective\":null,", DisplayName = "URL rejected before the handle held one")]
+    public void TryGetVariableText_JsonOfAnEmptyEffectiveUrl_PrintsNullOnlyWhenNeverSet(bool wasNeverSet, string expected)
+    {
+        TransferWriteOutVariables variables = new(TransferResult.Success(0), "http://a b/", 0, string.Empty, null, Clock)
+        {
+            EffectiveUrlWasNeverSet = wasNeverSet,
+        };
+
+        string json = Get(variables, "json");
+
+        Assert.Contains(expected, json, StringComparison.Ordinal);
+        Assert.AreEqual(string.Empty, Get(variables, "url_effective"));
     }
 
     private static TransferWriteOutVariables WithReport(TransferReport report)

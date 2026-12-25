@@ -78,6 +78,6 @@ public sealed class FileDirectoryRangeTests
         var (result, _) = await ListAsync(ByteRange.Suffix(3), null);
 
         Assert.AreEqual(CurlExitCode.BadDownloadResume, result.ExitCode);
-        Assert.AreEqual(FileTransferMessages.CouldNotResumeDownload, result.ErrorMessage);
+        Assert.AreEqual(FileTransferMessages.OffsetBeyondFileSize(3, 0), result.ErrorMessage);
     }
 }

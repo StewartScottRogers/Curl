@@ -78,7 +78,7 @@ public sealed class StompProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(6L, result.BytesTransferred);
         Assert.AreEqual("onetwo", Encoding.UTF8.GetString(output.ToArray()));
-        Assert.AreEqual("SUBSCRIBE\nid:0\ndestination:/topic/a b\nack:auto\n\n\0", connection.WrittenText.ElementAt(1));
+        Assert.AreEqual("SUBSCRIBE\nid:0\ndestination:/topic/a b\nack:client-individual\n\n\0", connection.WrittenText.ElementAt(1));
     }
 
     [TestMethod]
@@ -189,6 +189,14 @@ public sealed class StompProtocolHandlerTests
         Assert.AreEqual("/", StompProtocolHandler.VirtualHostOf(null));
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorWithControlCharacters_EscapesThem()
+    {
+        TransferResult result = await ExecuteAsync(ScriptedStompConnection.Replaying("ERROR\nmessage:Bad\u001b\n\nbo\u001bdy\n\0"), "stomp://broker/q", new MemoryStream(), "hi");
+
+        Assert.AreEqual("STOMP server sent ERROR: Bad\\x1B: bo\\x1Bdy", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ErrorWithBody_ReportsMessageAndBody()
     {
         TransferResult result = await ExecuteAsync(ScriptedStompConnection.Replaying("ERROR\nmessage:Bad CONNECT\n\nAccess refused for user u\n\0"), "stomp://broker/q", new MemoryStream(), "hi");
@@ -290,6 +298,46 @@ public sealed class StompProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_OutputFails_NeverAcknowledgesTheMessageSoTheBrokerKeepsIt()
+    {
+        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(Connected, "MESSAGE\nsubscription:0\nmessage-id:1\nack:a-1\n\nabc\0");
+
+        TransferResult result = await ExecuteAsync(connection, "stomp://broker/q", new FailingStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.IsFalse(connection.WrittenText.Any(frame => frame.StartsWith("ACK", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_NoBody_AcknowledgesEachMessageAfterWritingItByItsAckHeader()
+    {
+        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(
+            Connected,
+            "MESSAGE\nsubscription:0\nmessage-id:1\nack:a-1\n\none\0",
+            "MESSAGE\nsubscription:0\nmessage-id:2\n\ntwo\0",
+            "MESSAGE\nsubscription:0\nmessage-id:3\nack:a-3\n\nthree\0");
+        MemoryStream output = new();
+
+        TransferResult result = await ExecuteAsync(connection, "stomp://broker/q", output);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("onetwothree", Encoding.UTF8.GetString(output.ToArray()));
+        CollectionAssert.AreEqual(new[] { "ACK\nid:a-1\n\n\0", "ACK\nid:a-3\n\n\0" }, connection.WrittenText.Skip(2).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AcknowledgementCannotBeSent_StillEndsOkBecauseTheBodyIsWritten()
+    {
+        ScriptedStompConnection connection = new(Encoding.UTF8.GetBytes(Connected), Encoding.UTF8.GetBytes("MESSAGE\nsubscription:0\nmessage-id:1\nack:a-1\n\nabc\0")) { FailsWritesAfter = 2 };
+        MemoryStream output = new();
+
+        TransferResult result = await ExecuteAsync(connection, "stomp://broker/q", output);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("abc", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_NullContext_Throws() =>
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await new StompProtocolHandler(new ScriptedStompConnector(ConnectResult.Refused("x"))).ExecuteAsync(null!));
 
@@ -307,5 +355,20 @@ public sealed class StompProtocolHandlerTests
     {
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
             throw new IOException("full");
+    }
+
+    [TestMethod]
+    [DataRow(null, 1L, CurlExitCode.FilesizeExceeded)]
+    [DataRow(5L, null, CurlExitCode.NotBuiltIn)]
+    public async Task ExecuteAsync_ResumeOrMaxFileSize_IsNotIgnored_Ext246(long? resumeFrom, long? maxFileSize, CurlExitCode expected)
+    {
+        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(Connected, "MESSAGE\nsubscription:0\nmessage-id:1\ndestination:/topic/a\n\none\0");
+        MemoryStream output = new();
+        TransferContext context = new() { Url = CurlUrl.Parse("stomp://broker/topic/a"), Output = output, ResumeFrom = resumeFrom, MaxFileSize = maxFileSize };
+
+        TransferResult result = await new StompProtocolHandler(new ScriptedStompConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
     }
 }

@@ -389,22 +389,18 @@ public sealed class CurlCommandRunnerRemoteNameTests
     }
 
     [TestMethod]
-    public async Task RunAsync_RemoteHeaderNameEmpty_WarnsAndExits23()
+    public async Task RunAsync_RemoteHeaderNameEmpty_WritesTheUrlName()
     {
         int exitCode = await RunAsync([Disposition("attachment; filename=\"\"")], "-OJ", Host + "/u.txt");
 
-        Diagnostics.Assert("exit code", 23, exitCode);
-        Diagnostics.Diff(
-            "stderr",
-            "Warning: Failed to open the file : No such file or directory\ncurl: (23) client returned ERROR on write of 46 bytes\n",
-            Lf(StandardErrorText));
-        Diagnostics.Assert("files written", 0, outputFiles.Written.Count);
-        Assert.AreEqual(23, exitCode);
-        Assert.AreEqual(
-            "Warning: Failed to open the file : No such file or directory" + NewLine
-            + "curl: (23) client returned ERROR on write of 46 bytes" + NewLine,
-            StandardErrorText);
-        Assert.AreEqual(0, outputFiles.Written.Count);
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("files written", "u.txt", WrittenNames);
+        Diagnostics.Diff("stderr", string.Empty, Lf(StandardErrorText));
+        Diagnostics.Diff("u.txt content", "hello", WrittenText("u.txt"));
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("u.txt", WrittenNames);
+        Assert.AreEqual(string.Empty, StandardErrorText);
+        Assert.AreEqual("hello", WrittenText("u.txt"));
     }
 
     [TestMethod]

@@ -117,7 +117,7 @@ public sealed class FitnessStd339Tests
             Output = new MemoryStream(),
             HeaderOutput = new MemoryStream(),
             Events = new RecordingTransferEvents(),
-            Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.23.0" },
+            Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.24.0" },
         };
 
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new SilentAuthenticator()).ExecuteAsync(context);

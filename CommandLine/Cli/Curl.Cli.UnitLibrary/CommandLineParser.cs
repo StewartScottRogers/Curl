@@ -200,13 +200,14 @@ public static class CommandLineParser
     /// <param name="actsAsQuicBuild">Whether to read the arguments as a curl built with a QUIC library does.</param>
     /// <param name="actsAsEchBuild">Whether to read the arguments as a curl built with ECH does, accepting <c>--ech</c> rather than refusing it as every reference build does (ADR-0918).</param>
     /// <param name="actsAsCAresBuild">Whether to read the arguments as a curl built with c-ares does, accepting <c>--dns-servers</c>, <c>--dns-interface</c>, <c>--dns-ipv4-addr</c> and <c>--dns-ipv6-addr</c> rather than refusing them as every reference build does (ADR-0841).</param>
+    /// <param name="actsAsNtlmBuild">Whether to read the arguments as a curl built with NTLM does, accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and <c>--no-proxy-ntlm</c> rather than refusing them as curl 8.24.0, which dropped NTLM, does (ADR-1641).</param>
     /// <returns>As the overload without <paramref name="actsAsQuicBuild"/> returns.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, DefaultConfigFileSearch defaultConfigFileSearch, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild = false, bool actsAsCAresBuild = false)
+    public static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, DefaultConfigFileSearch defaultConfigFileSearch, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild = false, bool actsAsCAresBuild = false, bool actsAsNtlmBuild = false)
     {
         ArgumentNullException.ThrowIfNull(defaultConfigFileSearch);
 
-        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, [], knowsPortOnlyOptions: true, extensionSchemes: []);
+        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, actsAsNtlmBuild, [], knowsPortOnlyOptions: true, extensionSchemes: []);
     }
 
     /// <summary>
@@ -228,20 +229,21 @@ public static class CommandLineParser
     /// <param name="extensionOptions">The extensions' long options; no two share a name.</param>
     /// <param name="knowsPortOnlyOptions"><see langword="false"/> when the host's extensions are off: the options only Curl has, such as <c>--ai-help</c>, are then no options (BL-4937).</param>
     /// <param name="extensionSchemes">The URL schemes the extensions serve, which <c>--proto</c> and <c>--proto-redir</c> may then name beside curl's own (BL-6411); <see langword="null"/> or empty when extensions are off, so those options refuse them as curl does.</param>
+    /// <param name="actsAsNtlmBuild">Whether to read the arguments as a curl built with NTLM does.</param>
     /// <returns>As the overload without <paramref name="extensionOptions"/> returns.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, DefaultConfigFileSearch defaultConfigFileSearch, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions = true, IReadOnlyList<string>? extensionSchemes = null)
+    public static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, DefaultConfigFileSearch defaultConfigFileSearch, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions = true, IReadOnlyList<string>? extensionSchemes = null, bool actsAsNtlmBuild = false)
     {
         ArgumentNullException.ThrowIfNull(defaultConfigFileSearch);
         ArgumentNullException.ThrowIfNull(extensionOptions);
 
-        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, extensionOptions, knowsPortOnlyOptions, extensionSchemes ?? []);
+        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, actsAsNtlmBuild, extensionOptions, knowsPortOnlyOptions, extensionSchemes ?? []);
     }
 
     private static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, IReadOnlyList<string> defaultConfigFileCandidates, bool isWindows) =>
-        Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileCandidates, isWindows, ProcessEnvironmentVariable, actsAsQuicBuild: false, actsAsEchBuild: false, actsAsCAresBuild: false, extensionOptions: [], knowsPortOnlyOptions: true, extensionSchemes: []);
+        Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileCandidates, isWindows, ProcessEnvironmentVariable, actsAsQuicBuild: false, actsAsEchBuild: false, actsAsCAresBuild: false, actsAsNtlmBuild: false, extensionOptions: [], knowsPortOnlyOptions: true, extensionSchemes: []);
 
-    private static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, IReadOnlyList<string> defaultConfigFileCandidates, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions, IReadOnlyList<string> extensionSchemes)
+    private static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, IReadOnlyList<string> defaultConfigFileCandidates, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, bool actsAsNtlmBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions, IReadOnlyList<string> extensionSchemes)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         ArgumentNullException.ThrowIfNull(pathExists);
@@ -249,7 +251,7 @@ public static class CommandLineParser
         ArgumentNullException.ThrowIfNull(dataFileReader);
         ArgumentNullException.ThrowIfNull(readEnvironmentVariable);
 
-        CommandLineOptions options = CreateOptions(isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, extensionOptions);
+        CommandLineOptions options = CreateOptions(isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, actsAsNtlmBuild, extensionOptions);
         options.KnowsPortOnlyOptions = knowsPortOnlyOptions;
         options.ExtensionSchemes = extensionSchemes;
         if (!SkipsDefaultConfigFile(arguments))
@@ -263,8 +265,8 @@ public static class CommandLineParser
     }
 
     /// <summary>Creates the options a parse starts from: the build it acts as, the run's environment and the extensions' options by name.</summary>
-    private static CommandLineOptions CreateOptions(bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions) =>
-        new() { ActsAsWindowsSchannelBuild = isWindows, ActsAsQuicBuild = actsAsQuicBuild, ActsAsEchBuild = actsAsEchBuild, ActsAsCAresBuild = actsAsCAresBuild, ReadEnvironmentVariable = readEnvironmentVariable, ExtensionOptions = extensionOptions.ToDictionary(option => option.LongName, StringComparer.Ordinal) };
+    private static CommandLineOptions CreateOptions(bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, bool actsAsNtlmBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions) =>
+        new() { ActsAsWindowsSchannelBuild = isWindows, ActsAsQuicBuild = actsAsQuicBuild, ActsAsEchBuild = actsAsEchBuild, ActsAsCAresBuild = actsAsCAresBuild, ActsAsNtlmBuild = actsAsNtlmBuild, ReadEnvironmentVariable = readEnvironmentVariable, ExtensionOptions = extensionOptions.ToDictionary(option => option.LongName, StringComparer.Ordinal) };
 
     /// <summary>
     /// Reads <paramref name="arguments"/> into <paramref name="options"/>, which may already hold the
@@ -799,7 +801,18 @@ public static class CommandLineParser
     /// </summary>
     /// <param name="path">The path to look for.</param>
     /// <param name="readLinkTarget">Gives the target a link names as written, or <see langword="null"/> for a path that is not one.</param>
-    public static bool PathExistsFollowingLinks(string path, Func<string, string?> readLinkTarget)
+    public static bool PathExistsFollowingLinks(string path, Func<string, string?> readLinkTarget) =>
+        PathExistsFollowingLinks(path, readLinkTarget, OperatingSystem.IsWindows());
+
+    /// <summary><see cref="PathExistsFollowingLinks(string, Func{string, string})"/> with the chosen platform's rules.</summary>
+    /// <param name="path">The path to look for.</param>
+    /// <param name="readLinkTarget">Gives the target a link names as written, or <see langword="null"/> for a path that is not one.</param>
+    /// <param name="runsOnWindows">Whether a spelling of <c>NUL</c> names the null device, which exists (<see cref="WindowsNullDevice"/>).</param>
+    /// <returns><see langword="true" /> when something is there.</returns>
+    public static bool PathExistsFollowingLinks(string path, Func<string, string?> readLinkTarget, bool runsOnWindows) =>
+        (runsOnWindows && WindowsNullDevice.IsNamedBy(path, Directory.Exists)) || LinkedPathExists(path, readLinkTarget);
+
+    private static bool LinkedPathExists(string path, Func<string, string?> readLinkTarget)
     {
         string current = path;
         for (int linksFollowed = 0; linksFollowed < MaximumLinksFollowed; linksFollowed++)

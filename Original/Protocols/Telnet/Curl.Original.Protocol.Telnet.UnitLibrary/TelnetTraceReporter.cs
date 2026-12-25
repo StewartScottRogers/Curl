@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using Curl.Protocol.Abstractions;
@@ -24,6 +25,12 @@ internal sealed class TelnetTraceReporter(TelnetOutbox events)
     /// returns <c>CURLE_WEIRD_SERVER_REPLY</c> without <c>failf</c>, so no <c>-v</c> line.
     /// </summary>
     internal const string WeirdServerReplyMessage = "Weird server reply";
+
+    /// <summary>
+    /// The exit 28 text of a session the tool's read callback ended on <c>-m</c>: the tool clears curl's
+    /// error buffer, so the error line has the generic text, and the <c>-v</c> lines were written already.
+    /// </summary>
+    internal const string TimeoutWasReachedMessage = "Timeout was reached";
 
     /// <summary>The first option number <c>lib/telnet.c</c> has no name for.</summary>
     private const int FirstUnnamedOption = 40;
@@ -131,7 +138,8 @@ internal sealed class TelnetTraceReporter(TelnetOutbox events)
     private static bool IsStrerrorText(string message) =>
         message is TelnetOptionParser.BadFunctionArgumentMessage
             or TelnetOptionParser.UnknownOptionMessage
-            or WeirdServerReplyMessage;
+            or WeirdServerReplyMessage
+            or TimeoutWasReachedMessage;
 
     private static string NegotiationLine(string direction, byte command, byte option)
     {
@@ -203,8 +211,8 @@ internal sealed class TelnetTraceReporter(TelnetOutbox events)
     {
         if (subnegotiation.Length > 4)
         {
-            int width = (subnegotiation[1] << 8) | subnegotiation[2];
-            int height = (subnegotiation[3] << 8) | subnegotiation[4];
+            int width = BinaryPrimitives.ReadUInt16BigEndian(subnegotiation[1..]);
+            int height = BinaryPrimitives.ReadUInt16BigEndian(subnegotiation[3..]);
             events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Width: {width} ; Height: {height}"));
         }
     }

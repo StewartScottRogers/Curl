@@ -51,11 +51,12 @@ namespace Curl.Core.FileSystem;
 /// </para>
 /// <para>
 /// Off Windows a <see cref="FileWriteMode.Replace" /> open of a regular file, or of a path
-/// naming nothing yet, opens and closes the path as a truncating open does, then writes a
-/// temporary file beside it, created with the old file's mode and its owner's read and write
-/// bits, narrowed by the umask, which a <see cref="ReplacementFileStream" /> renames over the
-/// path when it closes: libcurl's <c>Curl_fopen</c> (ADR-1368). A device or pipe is written in
-/// place.
+/// naming nothing yet, opens the path for writing without truncating it, creating a missing
+/// file, closes it, then writes a temporary file beside it, created <c>0600</c> and given the
+/// old file's exact mode when its owner and group are the old file's, which a
+/// <see cref="ReplacementFileStream" /> renames over the path when it closes, as curl 8.24.0
+/// does (ADR-1368, ADR-1678, ADR-1880). So a file that cannot be replaced, and a link's target,
+/// keep their content. A device or pipe is written in place.
 /// </para>
 /// <para>
 /// On Windows a <see cref="FileWriteMode.Replace" /> open of an existing file never opens
@@ -113,7 +114,11 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
 
     private readonly Func<byte[], RawBytePathOpen>? openRawBytePathForRead;
 
-    private readonly Func<SafeFileHandle, UnixFileMode?>? readReplaceableMode;
+    private const UnixFileMode TemporaryFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+    private readonly Func<SafeFileHandle, RegularFileStatus?>? readReplaceableStatus;
+
+    private readonly Action<SafeFileHandle, UnixFileMode>? setMode;
 
     private readonly Func<string, bool>? isReplacedUnopened;
 
@@ -141,8 +146,9 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
             reportsUnreadableTimestampAsEpoch: OperatingSystem.IsWindows(),
             reportsFileInPathAsNotADirectory: !OperatingSystem.IsWindows(),
             openRawBytePathForRead: RawBytePathReadOpenerFor(OperatingSystem.IsWindows()),
-            readReplaceableMode: ReplaceableModeReaderFor(OperatingSystem.IsWindows()),
-            isReplacedUnopened: UnopenedReplacementCheckFor(OperatingSystem.IsWindows()))
+            readReplaceableStatus: ReplaceableStatusReaderFor(OperatingSystem.IsWindows()),
+            isReplacedUnopened: UnopenedReplacementCheckFor(OperatingSystem.IsWindows()),
+            setMode: ModeSetterFor(OperatingSystem.IsWindows()))
     {
     }
 
@@ -172,31 +178,37 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     /// does, for a read path holding a raw byte; <see langword="null" /> opens every path through
     /// <see cref="FileStream" />, as Windows does.
     /// </param>
-    /// <param name="readReplaceableMode">
-    /// Gives the mode of an opened regular file, which a <see cref="FileWriteMode.Replace" />
+    /// <param name="readReplaceableStatus">
+    /// Gives the status of an opened regular file, which a <see cref="FileWriteMode.Replace" />
     /// open then replaces, and <see langword="null" /> for a device or pipe, which it writes in
     /// place; <see langword="null" /> decides nothing by the opened file.
     /// </param>
     /// <param name="isReplacedUnopened">
     /// Tells whether a path is one a <see cref="FileWriteMode.Replace" /> open replaces without
     /// opening it, as Windows does for an existing file; <see langword="null" /> asks nothing of
-    /// the path. With both this and <paramref name="readReplaceableMode" /> <see langword="null" />
+    /// the path. With both this and <paramref name="readReplaceableStatus" /> <see langword="null" />
     /// every file is written in place.
     /// </param>
     /// <param name="renameClock">
     /// Times the retries of a refused rename over an unopened file; <see langword="null" /> is
     /// <see cref="TimeProvider.System" />.
     /// </param>
+    /// <param name="setMode">
+    /// Sets the mode of an open temporary file that has the replaced file's owner and group;
+    /// <see langword="null" /> leaves it as created.
+    /// </param>
     internal PhysicalFileSystem(
         bool setsUnixCreateMode,
         bool reportsUnreadableTimestampAsEpoch = false,
         bool reportsFileInPathAsNotADirectory = false,
         Func<byte[], RawBytePathOpen>? openRawBytePathForRead = null,
-        Func<SafeFileHandle, UnixFileMode?>? readReplaceableMode = null,
+        Func<SafeFileHandle, RegularFileStatus?>? readReplaceableStatus = null,
         Func<string, bool>? isReplacedUnopened = null,
-        TimeProvider? renameClock = null)
+        TimeProvider? renameClock = null,
+        Action<SafeFileHandle, UnixFileMode>? setMode = null)
     {
-        this.readReplaceableMode = readReplaceableMode;
+        this.readReplaceableStatus = readReplaceableStatus;
+        this.setMode = setMode;
         this.isReplacedUnopened = isReplacedUnopened;
         this.renameClock = renameClock ?? TimeProvider.System;
         this.setsUnixCreateMode = setsUnixCreateMode;
@@ -342,8 +354,9 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
 
     /// <summary>
     /// A <see cref="FileWriteMode.Replace" /> open: a temporary file beside a path replaced
-    /// unopened, otherwise a truncating open of the path, then replaced as
-    /// <see cref="OpenReplacementOf" /> decides where this instance reads a file's mode.
+    /// unopened; otherwise, where this instance reads a file's status, an open of the path that
+    /// keeps its content, then replaced as <see cref="OpenReplacementOf" /> decides, and where
+    /// it does not, a truncating open.
     /// </summary>
     /// <param name="path">The file to replace.</param>
     /// <param name="createMode">The mode a newly created file receives, before the umask.</param>
@@ -355,9 +368,11 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
             return OpenTemporaryBeside(path, createMode, WindowsRenameRetryWindow);
         }
 
-        FileOpenResult opened = Open(path, WriteOptionsFor(FileMode.Create, createMode));
-
-        return readReplaceableMode is null ? opened : OpenReplacementOf(path, opened, readReplaceableMode);
+        // Never truncate before the temporary file exists: when it cannot be created, or the path
+        // is a link, the old content must survive.
+        return readReplaceableStatus is null
+            ? Open(path, WriteOptionsFor(FileMode.Create, createMode))
+            : OpenReplacementOf(path, Open(path, WriteOptionsFor(FileMode.OpenOrCreate, createMode)), readReplaceableStatus);
     }
 
     /// <summary>
@@ -366,19 +381,35 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     /// it is closed and a new temporary file beside the path is opened in its stead.
     /// </summary>
     /// <param name="path">The file to replace.</param>
-    /// <param name="target">The truncating open of <paramref name="path" />.</param>
-    /// <param name="readMode">Gives a regular file's mode, or <see langword="null" />.</param>
+    /// <param name="target">The non-truncating open of <paramref name="path" />.</param>
+    /// <param name="readStatus">Gives a regular file's status, or <see langword="null" />.</param>
     /// <returns>The handle to write to, or the reason there is none.</returns>
-    private FileOpenResult OpenReplacementOf(string path, FileOpenResult target, Func<SafeFileHandle, UnixFileMode?> readMode)
+    private FileOpenResult OpenReplacementOf(string path, FileOpenResult target, Func<SafeFileHandle, RegularFileStatus?> readStatus)
     {
-        if (target.Content is not FileStream opened || readMode(opened.SafeFileHandle) is not { } targetMode)
+        if (target.Content is not FileStream opened || readStatus(opened.SafeFileHandle) is not { } replaced)
         {
             return target;
         }
 
         opened.Dispose();
 
-        return OpenTemporaryBeside(path, targetMode | UnixFileMode.UserRead | UnixFileMode.UserWrite, TimeSpan.Zero);
+        return OpenTemporaryBeside(path, TemporaryFileMode, TimeSpan.Zero, temporary => CopyModeWhenOwnedAlike(temporary, replaced, readStatus));
+    }
+
+    /// <summary>
+    /// Gives the temporary file the replaced file's exact mode, whatever the umask, when both
+    /// have the same owner and group, as curl 8.24.0 does with <c>fstat</c> and <c>fchmod</c>;
+    /// otherwise it keeps <c>0600</c>, so another group cannot read it.
+    /// </summary>
+    /// <param name="temporary">The open temporary file.</param>
+    /// <param name="replaced">The status of the file it replaces.</param>
+    /// <param name="readStatus">Gives a regular file's status, or <see langword="null" />.</param>
+    private void CopyModeWhenOwnedAlike(SafeFileHandle temporary, RegularFileStatus replaced, Func<SafeFileHandle, RegularFileStatus?> readStatus)
+    {
+        if (readStatus(temporary) is { } made && made.UserId == replaced.UserId && made.GroupId == replaced.GroupId)
+        {
+            setMode?.Invoke(temporary, replaced.Mode);
+        }
     }
 
     /// <summary>
@@ -388,19 +419,34 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     /// <param name="path">The file to replace.</param>
     /// <param name="createMode">The mode the temporary file is created with, before the umask.</param>
     /// <param name="renameRetryWindow">How long an asynchronous close retries a refused rename.</param>
+    /// <param name="prepare">Acts on the new file before it is written; a failure deletes it.</param>
     /// <returns>The handle to write to, or the reason there is none.</returns>
-    private FileOpenResult OpenTemporaryBeside(string path, UnixFileMode createMode, TimeSpan renameRetryWindow)
+    private FileOpenResult OpenTemporaryBeside(string path, UnixFileMode createMode, TimeSpan renameRetryWindow, Action<SafeFileHandle>? prepare = null)
     {
         // The path's own directory text, so the temporary file is on the same file system.
         string temporaryPath = $"{path[..^Path.GetFileName(path).Length]}{Path.GetRandomFileName()}.tmp";
         FileOpenResult temporary = Open(temporaryPath, WriteOptionsFor(FileMode.CreateNew, createMode));
 
-        return temporary.Content is { } content
-            ? FileOpenResult.Opened(
-                new ReplacementFileStream(content, temporaryPath, path, renameRetryWindow, renameClock),
-                0,
-                temporary.LastWriteTimeUtc)
-            : temporary;
+        if (temporary.Content is not FileStream content)
+        {
+            return temporary;
+        }
+
+        try
+        {
+            prepare?.Invoke(content.SafeFileHandle);
+        }
+        catch (Exception exception) when (FileOpenFailure.IsOpenFailure(exception))
+        {
+            content.Dispose();
+            File.Delete(temporaryPath);
+            return FileOpenResult.Failed(FileOpenFailure.StatusFor(exception, pathIsDirectory: false), exception);
+        }
+
+        return FileOpenResult.Opened(
+            new ReplacementFileStream(content, temporaryPath, path, renameRetryWindow, renameClock),
+            0,
+            temporary.LastWriteTimeUtc);
     }
 
     /// <summary>

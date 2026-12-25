@@ -427,11 +427,6 @@ public sealed class CommandLineTlsOptionTests
     [DataRow("--tlsv1.3", "1.2")]
     [DataRow("--tlsv1.2", "1.1")]
     [DataRow("--tlsv1.1", "1.0")]
-    [DataRow("--tlsv1.3", "default")]
-    [DataRow("--tlsv1.2", "default")]
-    [DataRow("--tlsv1.0", "default")]
-    [DataRow("-1", "default")]
-    [DataRow("--tlsv1", "default")]
     public void Parse_TlsMaxBelowTheMinimumReadBefore_RefusesTheTlsMax(string minimumOption, string maximum)
     {
         // Measured with curl 8.21.0 (Schannel) and 8.18.0 (OpenSSL) on 2026-09-28 (BL-502 Notes).
@@ -475,10 +470,15 @@ public sealed class CommandLineTlsOptionTests
     [DataRow("-1", "--tls-max", "1.0")]
     [DataRow("--tls-max", "1.0", "--tlsv1")]
     [DataRow("--tls-max", "default", "--tlsv1.3")]
+    [DataRow("--tlsv1.3", "--tls-max", "default")]
+    [DataRow("--tlsv1.2", "--tls-max", "default")]
+    [DataRow("--tlsv1.0", "--tls-max", "default")]
+    [DataRow("-1", "--tls-max", "default")]
+    [DataRow("--tlsv1", "--tls-max", "default")]
     [DataRow("--proxy-tlsv1", "--tls-max", "default")]
     public void Parse_TlsVersionRangeThatIsNotEmpty_IsAccepted(string first, string second, string third)
     {
-        // Measured with curl 8.21.0 (Schannel) on 2026-09-28 (BL-502 Notes): each reaches the connect.
+        // Measured with curl 8.21.0 (Schannel) on 2026-09-28 (BL-502 Notes): each reaches the connect; --tls-max default after a minimum too as curl 8.24.0 (test3240, BL-6844).
         CommandLineParseResult result = Parse([first, second, third, Url], NoPathExists);
 
         Diagnostics.Assert("accepted", true, result.IsAccepted);

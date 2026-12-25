@@ -374,7 +374,7 @@ public sealed class QuicClientStreamsTests
         Diagnostics.Arrange("streams", "0 kept (4 bytes), 4 reset with code 9 (5 bytes)");
         ManualTimerTimeProvider clock = new();
         using QuicTestServer server = new() { ConfigureTransportParameters = GenerousServerLimits };
-        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = SmallClientLimits }, clock: clock);
+        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits }, clock: clock);
         using (Diagnostics.Phase("handshake"))
         {
             QuicClientConnectionStateTests.Run(client, server);

@@ -349,7 +349,7 @@ W, search (exit 0, stdout `DN: dc=example\n\tou: x\n\n`):
   `* schannel: using IP address, SNI is not supported by OS.`, Established, vendor, URL,
   `* LDAP local: trying to establish encrypted connection`; WinLDAP's own TLS then refuses the
   recorder's self-signed certificate (`-k` does not reach it), exit 38 `bind via ldap_win_bind
-  Server Down`.
+  Server Down`. (No longer Curl's rule: `-k` reaches this handshake, ADR-0992 and ADR-1675.)
 - W, URL line: `LDAP://a:b@127.0.0.1:18389?x??bogus#frag` is written
   `ldap://a:b@127.0.0.1:18389/?x??bogus#frag`; `ldap://LocalHost:389/%41?x??bogus` as typed.
 
@@ -369,7 +369,8 @@ L, search (exit 0, stdout `DN: dc=example\n\tou: x\n\n\n`):
 - L, search `noSuchObject` (exit 39): Trying, Established, URL,
   `* LDAP remote: search failed No such object `, `* closing connection #0`.
 - L, `ldap://127.0.0.1:1/dc=x?a?bogus` (exit 3), refused before connecting:
-  `* LDAP local: bad or missing scope`, `* closing connection #-1`, nothing else.
+  `* LDAP local: bad or missing scope`, `* closing connection #-1`, nothing else. curl 8.24.0 writes
+  no closing line (measured with OpenLDAP 2.7.2, BL-7309), and Curl follows it.
 
 Decided by Claude under Stewart's delegation, in BL-589, where it could not measure:
 

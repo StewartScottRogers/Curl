@@ -120,12 +120,12 @@ public sealed class CurlCommandRunnerNoClobberTests
         int createNewAttempts = outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew);
         Diagnostics.Act("create-new attempts", createNewAttempts);
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
-        Diagnostics.Diff("stdout", "out-9998.txt", StandardOutputText);
+        Diagnostics.Diff("stdout", "out.txt", StandardOutputText);
         Diagnostics.Diff("stderr", "curl: (23) client returned ERROR on write of 5 bytes\n", Lf(StandardErrorText));
         Diagnostics.Assert("files written count", 0, outputFiles.Written.Count);
         Diagnostics.Assert("create-new attempts", 9999, createNewAttempts);
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
-        Assert.AreEqual("out-9998.txt", StandardOutputText);
+        Assert.AreEqual("out.txt", StandardOutputText);
         Assert.AreEqual("curl: (23) client returned ERROR on write of 5 bytes" + NewLine, StandardErrorText);
         Assert.AreEqual(0, outputFiles.Written.Count);
         Assert.AreEqual(9999, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
@@ -141,8 +141,24 @@ public sealed class CurlCommandRunnerNoClobberTests
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
-        Assert.AreEqual("out-3.txt", StandardOutputText);
+        Assert.AreEqual("out.txt", StandardOutputText);
         Assert.AreEqual(4, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_NoClobberNoNameFreeWithRetryAllErrors_RetriesOnceAndNamesTheTarget()
+    {
+        maxNoClobberNumber = 3;
+        TakeTargetAndNumbers(3);
+
+        int exitCode = await RunAsync(
+            Ok, "-sS", "-o", "out.txt", "--no-clobber", "--retry", "1", "--retry-all-errors", "-w", "%{num_retries} %{filename_effective}", Url);
+
+        // The scripted server answers once, so the retry itself ends 52 (empty reply); what matters is the name.
+        Diagnostics.Assert("exit code", (int)CurlExitCode.GotNothing, exitCode);
+        Diagnostics.Diff("stdout", "1 out.txt", StandardOutputText);
+        Assert.AreEqual((int)CurlExitCode.GotNothing, exitCode);
+        Assert.AreEqual("1 out.txt", StandardOutputText);
     }
 
     [TestMethod]

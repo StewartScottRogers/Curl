@@ -7,9 +7,9 @@ using Curl.Testing;
 namespace Curl.Original.Protocol.Smtp;
 
 /// <summary>
-/// STD-468, STD-469 and STD-470 (BL-6714): <c>-m</c> passing while the end-of-data reply is awaited is curl's
-/// <c>server response timeout</c> with the 354 kept as the response code; <c>-m</c> passing at any other wait, and
-/// a NUL byte in the EHLO reply, keep the last reply's code; a failed NTLM exchange (exit 94) keeps the 334 and writes
+/// STD-468, STD-469 and STD-470 (BL-6714): <c>-m</c> passing while the end-of-data reply is awaited is curl 8.24.0's
+/// <c>Timeout was reached</c> (STD-515) with the 354 kept as the response code; <c>-m</c> passing at any other wait
+/// reports response code 0 (STD-514); a NUL byte in the EHLO reply keeps the last reply's code; a failed SASL exchange (exit 94) keeps the 334 and writes
 /// no <c>-v</c> line of its message.
 /// </summary>
 [TestClass]
@@ -41,28 +41,42 @@ public sealed class FitnessStd468To470Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_TimeLimitPassesWhileTheEndOfDataReplyIsAwaited_ExitsServerResponseTimeoutKeepingThe354()
+    public async Task ExecuteAsync_TimeLimitPassesWhileTheEndOfDataReplyIsAwaited_ExitsTimeoutWasReachedKeepingThe354()
     {
         SmtpRun run = await RunStalledAsync(Opening + "250 OK\r\n354 go ahead\r\n", out CancellationTokenSource limit);
         using (limit)
         {
             Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
-            Assert.AreEqual("server response timeout", run.Result.ErrorMessage);
+            Assert.AreEqual("Timeout was reached", run.Result.ErrorMessage);
             Assert.AreEqual(354, run.Result.Report?.ResponseCode);
-            Assert.DoesNotContain("QUIT", run.Sent);
+            Assert.Contains("QUIT", run.Sent);
         }
     }
 
     [TestMethod]
-    [DataRow("220 mock\r\n", 220, DisplayName = "EHLO")]
-    [DataRow(Opening, 250, DisplayName = "MAIL")]
-    [DataRow(Opening + "250 OK\r\n", 250, DisplayName = "RCPT")]
-    public async Task ExecuteAsync_TimeLimitPassesWhileAReplyIsAwaited_CarriesTheLastReplyCodeOnTheCancellation(string replies, int expectedCode)
+    [DataRow("220 mock\r\n", DisplayName = "EHLO")]
+    [DataRow("220 mock\r\n250-mock\r\n250 AUTH PLAIN LOGIN\r\n", DisplayName = "MAIL")]
+    [DataRow(Opening, DisplayName = "RCPT")]
+    [DataRow(Opening + "250 OK\r\n", DisplayName = "DATA")]
+    public async Task ExecuteAsync_TimeLimitPassesWhileAReplyIsAwaited_CarriesResponseCodeZeroOnTheCancellation(string replies)
     {
         OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await RunStalledAsync(replies, out _));
 
         var report = (TransferReport)cancelled.Data[ReportDataKey]!;
-        Assert.AreEqual(expectedCode, report.ResponseCode);
+        Assert.AreEqual(0, report.ResponseCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TimeLimitPassesWhileAnAuthReplyIsAwaited_CarriesResponseCodeZeroOnTheCancellation()
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 mock\r\n250-mock\r\n250 AUTH PLAIN\r\n")) { HangsWhenExhausted = true };
+        TransferContext context = MailContext(limit.Token, credentials: new NetworkCredential("u", "p"));
+
+        OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(
+            async () => await SmtpRun.ExecuteAsync(TestDiagnostics.For(TestContext), context, connection));
+
+        Assert.AreEqual(0, ((TransferReport)cancelled.Data[ReportDataKey]!).ResponseCode);
     }
 
     [TestMethod]
@@ -81,9 +95,9 @@ public sealed class FitnessStd468To470Tests
     {
         var events = new RecordingTransferEvents();
         TransferContext context = MailContext(CancellationToken.None, events, new NetworkCredential("user", "pencil"));
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 mock\r\n250-mock\r\n250 AUTH NTLM\r\n334 \r\n"));
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 mock\r\n250-mock\r\n250 AUTH PLAIN\r\n334 \r\n"));
 
-        SmtpRun run = await SmtpRun.ExecuteAsync(TestDiagnostics.For(TestContext), context, connection, new RejectingSaslAuthenticator("NTLM"));
+        SmtpRun run = await SmtpRun.ExecuteAsync(TestDiagnostics.For(TestContext), context, connection, new RejectingSaslAuthenticator("PLAIN"));
 
         Assert.AreEqual(CurlExitCode.AuthError, run.Result.ExitCode);
         Assert.AreEqual(334, run.Result.Report?.ResponseCode);

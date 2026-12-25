@@ -21,7 +21,7 @@ public sealed class WsProtocolHandlerTests
     private const string Request =
         "GET /chat HTTP/1.1\r\n" +
         "Host: 127.0.0.1:47901\r\n" +
-        "User-Agent: curl/8.23.0\r\n" +
+        "User-Agent: curl/8.24.0\r\n" +
         "Accept: */*\r\n" +
         "Upgrade: websocket\r\n" +
         "Sec-WebSocket-Version: 13\r\n" +
@@ -663,7 +663,7 @@ public sealed class WsProtocolHandlerTests
             "GET / HTTP/1.1\r\n" +
             "Host: 127.0.0.1:47901\r\n" +
             "Authorization: Negotiate YIIB\r\n" +
-            "User-Agent: curl/8.23.0\r\n" +
+            "User-Agent: curl/8.24.0\r\n" +
             "Accept: */*\r\n" +
             "Upgrade: websocket\r\n" +
             "Sec-WebSocket-Version: 13\r\n" +
@@ -1106,7 +1106,7 @@ public sealed class WsProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2StatusLine_FailsWithExit1()
+    public async Task ExecuteAsync_Http2StatusLine_FailsWithExit8AsAVersionMismatch()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("url", "ws://h/");
@@ -1115,10 +1115,10 @@ public sealed class WsProtocolHandlerTests
         TransferResult result = await Handler(new ScriptedConnection(Bytes("HTTP/2 101 Sw\r\n\r\n"))).ExecuteAsync(Context("ws://h/"));
 
         diagnostics.Act("result", Describe(result));
-        diagnostics.Assert("exit code", CurlExitCode.UnsupportedProtocol, result.ExitCode);
-        diagnostics.Assert("error message", "Unsupported HTTP version (2.0) in response", result.ErrorMessage);
-        Assert.AreEqual(CurlExitCode.UnsupportedProtocol, result.ExitCode);
-        Assert.AreEqual("Unsupported HTTP version (2.0) in response", result.ErrorMessage);
+        diagnostics.Assert("exit code", CurlExitCode.WeirdServerReply, result.ExitCode);
+        diagnostics.Assert("error message", "Version mismatch (from HTTP/1 to HTTP/2)", result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual("Version mismatch (from HTTP/1 to HTTP/2)", result.ErrorMessage);
     }
 
     [TestMethod]

@@ -22,7 +22,8 @@ namespace Curl.Original.Protocol.Http;
 /// exit 26 and the exception's message, and a chunked body gets no closing chunk. Under
 /// <see cref="EarlyResponseWatch" /> every piece, a <see cref="BytesBody" /> cut into the same
 /// buffer-sized pieces, is raced against a status of 300 or above, and sending stops at the first piece that
-/// status beats (<see cref="CutShort" />, measured, BL-319 and BL-395 Notes).
+/// status beats (<see cref="CutShort" />, measured, BL-319 and BL-395 Notes). Under <see cref="EarlyResponseRead" />
+/// a piece is raced the same way only while its write is held up (BL-7361, ADR-1928).
 /// </remarks>
 /// <param name="connection">The connection the request head was written to.</param>
 internal sealed class HttpRequestBodyWriter(IConnection connection)
@@ -67,6 +68,11 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// (measured, BL-407 Notes).
     /// </summary>
     internal long BytesSent { get; private set; }
+
+    /// <summary>Gets the bytes of a write an HTTP/2 or HTTP/3 stream still holds, not yet counted in <see cref="BytesSent" />.</summary>
+    internal long BytesHeldByStream => Math.Max(0, handedToStream - BytesSent);
+
+    private long handedToStream;
 
     /// <summary>
     /// Gets where the head and body bytes are reported as they are sent (ADR-0046): the head as
@@ -145,6 +151,18 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     private List<byte>? heldBack;
 
+    /// <summary>The piece in <see cref="heldBack" />, unframed; empty when none is held.</summary>
+    private ReadOnlyMemory<byte> heldBackPiece;
+
+    /// <summary>
+    /// Whether the connection has taken a write: until then nothing reads the response, since a TLS handshake
+    /// deferred to the first write (<c>--tls-earlydata</c>) has to be over first.
+    /// </summary>
+    private bool hasWritten;
+
+    /// <summary>The connection a failed send is looked into on, which gives back what <see cref="EarlyResponseRead" /> has read.</summary>
+    private IConnection ReadConnection => EarlyResponseRead ?? connection;
+
     /// <summary>
     /// Gets a value indicating whether a chunked stream body of unknown length (<c>-T -</c>) sent
     /// after the wait for <c>100 Continue</c> holds each piece back until the next read, so the last
@@ -174,8 +192,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
     /// <summary>
     /// Gets the connection that reads the response's status line while a read of a stream body
-    /// stays pending, as a paused libcurl read callback keeps it, or <see langword="null" /> when
-    /// every read is simply awaited (upstream case 1533, BL-2729).
+    /// stays pending, as a paused libcurl read callback keeps it, or while a write of the body is held up,
+    /// or <see langword="null" /> when every read and write is simply awaited (upstream case 1533, BL-2729, BL-7361).
     /// </summary>
     internal HttpEarlyResponseConnection? EarlyResponseRead { get; init; }
 
@@ -225,6 +243,12 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// status of 300 or above arrived first.
     /// </summary>
     internal bool CutShort { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether an HTTP/2 stream failed with the body unfinished and the failure still to be
+    /// read: curl then says nothing about the upload it did not finish (BL-7235).
+    /// </summary>
+    internal bool IsStoppedByStreamFailure => ServerStoppableStream is Http2StreamConnection { IsFailureWaiting: true };
 
     /// <summary>Gets a value indicating whether <see cref="StopBeforeSending" /> cut the body short.</summary>
     internal bool StoppedBeforeSending { get; private set; }
@@ -338,7 +362,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
         heldBack = null;
-        await HttpConnectionSend.FlushAsync(connection, cancellationToken).ConfigureAwait(false);
+        await HttpConnectionSend.FlushAsync(ReadConnection, cancellationToken).ConfigureAwait(false);
         await HttpConnectionSend.EndStreamRequestAsync(connection, cancellationToken).ConfigureAwait(false);
     }
 
@@ -373,6 +397,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         ReadOnlyMemory<byte> head = heldHead;
         heldHead = ReadOnlyMemory<byte>.Empty;
         await HttpConnectionSend.WriteAsync(connection, head, cancellationToken).ConfigureAwait(false);
+        hasWritten = true;
         Events.ReportRequestHeader(head.Span);
         await HttpConnectionSend.FlushAsync(connection, cancellationToken).ConfigureAwait(false);
     }
@@ -410,7 +435,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     }
 
     /// <summary>
-    /// Writes a body of bytes: whole, or under <see cref="EarlyResponseWatch" /> in the pieces
+    /// Writes a body of bytes: whole on an HTTP/2 or HTTP/3 stream, and over HTTP/1.x in the pieces
     /// curl's upload buffer holds, until they are all sent or one is cut short.
     /// </summary>
     private async ValueTask WriteBytesAsync(ReadOnlyMemory<byte> content, bool isChunked, CancellationToken cancellationToken)
@@ -421,7 +446,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return;
         }
 
-        if (EarlyResponseWatch is null && !tracing && !isChunked)
+        if (LeavesPiecesToTheStream && !isChunked)
         {
             await WritePieceAsync(content, isChunked, cancellationToken).ConfigureAwait(false);
             return;
@@ -429,6 +454,9 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         await WriteBytesInPiecesAsync(content, isChunked, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Whether a body of bytes is handed over whole: on an HTTP/2 or HTTP/3 stream, with no reads to report.</summary>
+    private bool LeavesPiecesToTheStream => EarlyResponseWatch is null && EarlyResponseRead is null && !tracing;
 
     /// <summary>
     /// Writes a body of bytes in the pieces curl's upload buffer holds, reporting each read,
@@ -608,7 +636,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     {
         try
         {
-            await connection.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false);
+            await ReadConnection.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false);
             return sendFailure;
         }
         catch (IOException failure)
@@ -875,6 +903,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return;
         }
 
+        NoteHandedToStream(piece.Length);
         if (holdsWatchedPieces)
         {
             await HoldWatchedPieceAsync(piece, cancellationToken).ConfigureAwait(false);
@@ -882,16 +911,42 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         }
 
         ReadOnlyMemory<byte> framed = Framed(piece, isChunked);
-        if (EarlyResponseWatch is not { } watch)
+        if (await SendPieceAsync(piece, framed, isChunked, cancellationToken).ConfigureAwait(false))
         {
-            await WriteAfterHeldHeadAsync(piece, framed, isChunked, cancellationToken).ConfigureAwait(false);
+            ReportPieceSent(piece, framed);
         }
-        else if (!await SendUnlessStoppedAsync(watch, piece, framed, cancellationToken).ConfigureAwait(false))
+    }
+
+    /// <summary>Sends or holds back a piece, unless the response stops it first, which leaves it unsent.</summary>
+    /// <returns><see langword="false" /> when the body was cut short.</returns>
+    private async ValueTask<bool> SendPieceAsync(ReadOnlyMemory<byte> piece, ReadOnlyMemory<byte> framed, bool isChunked, CancellationToken cancellationToken)
+    {
+        if (EarlyResponseWatch is { } watch)
         {
-            return;
+            return await SendUnlessStoppedAsync(watch, piece, framed, cancellationToken).ConfigureAwait(false);
         }
 
-        ReportPieceSent(piece, framed);
+        await WriteAfterHeldHeadAsync(piece, framed, isChunked, cancellationToken).ConfigureAwait(false);
+        if (CutShort)
+        {
+            unsent = (byte[])[.. unsent.Span, .. piece.Span];
+            return false;
+        }
+
+        heldBackPiece = heldBack is null ? ReadOnlyMemory<byte>.Empty : piece.ToArray();
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps what an HTTP/2 or HTTP/3 stream has been given, whose flow control may hold the write until
+    /// <c>-m</c> passes: curl counts what it has taken from the source (STD-571).
+    /// </summary>
+    private void NoteHandedToStream(int length)
+    {
+        if (ServerStoppableStream is not null)
+        {
+            handedToStream = BytesSent + length;
+        }
     }
 
     /// <summary>
@@ -1086,18 +1141,40 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     private async ValueTask SendAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
     {
-        if (heldBack is not null)
+        if (heldBack is not null && !CutShort)
         {
             heldBack.AddRange(bytes.Span);
             return;
         }
 
+        await WriteToConnectionAsync(bytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="bytes" /> to the connection. Over HTTP/1.x, from the second write on, one the
+    /// server holds up is given up as <see cref="HttpEarlyResponseConnection.SendUnlessStoppedAsync" /> says, which
+    /// cuts the body short; nothing is written after that.
+    /// </summary>
+    private async ValueTask WriteToConnectionAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
+    {
+        if (CutShort)
+        {
+            return;
+        }
+
+        if (hasWritten && EarlyResponseRead is { } watch)
+        {
+            CutShort = !await watch.SendUnlessStoppedAsync(bytes, KeepsSendingOnError, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         await HttpConnectionSend.WriteAsync(connection, bytes, cancellationToken).ConfigureAwait(false);
+        hasWritten = true;
     }
 
     /// <summary>
     /// Writes the bytes <see cref="heldBack" /> holds, if any, in one write, and goes on holding
-    /// back from empty.
+    /// back from empty. Bytes the response stopped, counted as sent when they were held, are counted out again.
     /// </summary>
     private async ValueTask ReleaseHeldBackAsync(CancellationToken cancellationToken)
     {
@@ -1108,7 +1185,13 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         byte[] bytes = [.. held];
         held.Clear();
-        await HttpConnectionSend.WriteAsync(connection, bytes, cancellationToken).ConfigureAwait(false);
+        await WriteToConnectionAsync(bytes, cancellationToken).ConfigureAwait(false);
+        if (CutShort)
+        {
+            BytesSent -= bytes.Length;
+            BytesWritten -= heldBackPiece.Length;
+            unsent = heldBackPiece;
+        }
     }
 
     /// <summary>

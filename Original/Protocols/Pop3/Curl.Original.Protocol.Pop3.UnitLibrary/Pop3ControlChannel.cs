@@ -90,8 +90,8 @@ internal sealed class Pop3ControlChannel(
     /// <summary>How long a read waits for the server before ending the transfer as <see cref="ServerResponseTimeoutException" />: curl's pingpong timeout (STD-439).</summary>
     public TimeSpan ServerResponseTimeout { get; init; } = Timeout.InfiniteTimeSpan;
 
-    /// <summary>How long the wait for the end-of-session reply lasts: curl's disconnect waits about one second (STD-411).</summary>
-    private static readonly TimeSpan ShutdownReplyTimeout = TimeSpan.FromSeconds(1);
+    /// <summary>How long the wait for the end-of-session reply lasts: curl's disconnect waits two seconds, measured with curl 8.24.0 (BL-7058).</summary>
+    private static readonly TimeSpan ShutdownReplyTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// Runs <paramref name="exchange" /> with a one-second limit on every send and read, restoring the transfer's token after;
@@ -109,6 +109,10 @@ internal sealed class Pop3ControlChannel(
         }
         catch (OperationCanceledException)
         {
+        }
+        catch (ServerResponseTimeoutException)
+        {
+            // The end-of-session reply outlasting the server response timeout changes nothing either.
         }
         finally
         {

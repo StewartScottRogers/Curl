@@ -1,11 +1,12 @@
+using Curl.Cryptography;
 using Curl.Tls;
 
 namespace Curl.Quic;
 
 /// <summary>
 /// Randomness that is the same on every run: each byte asked for is the next value of a
-/// counter from <see cref="FirstByte" />, and the X25519 key share has a fixed private key,
-/// so the client's first Initial datagram can be pinned.
+/// counter from <see cref="FirstByte" />, and the X25519 and X25519MLKEM768 key shares have fixed private keys,
+/// so the client's first Initial datagrams can be pinned.
 /// </summary>
 internal sealed class QuicTestRandomSource : ITlsRandomSource
 {
@@ -29,7 +30,14 @@ internal sealed class QuicTestRandomSource : ITlsRandomSource
 
     public Tls13KeyShare CreateKeyShare(ushort group)
     {
+        if (group == TlsNamedGroup.X25519MlKem768)
+        {
+            return new X25519MlKem768KeyShare(MlKem.GenerateKey(MlKemParameterSet.MlKem768, FixedKey(0x60), FixedKey(0x80)), FixedKey(0xa0));
+        }
+
         Assert.AreEqual(TlsNamedGroup.X25519, group);
-        return new X25519KeyShare([.. Enumerable.Range(0x40, 32).Select(value => (byte)value)]);
+        return new X25519KeyShare(FixedKey(0x40));
     }
+
+    private static byte[] FixedKey(int firstValue) => [.. Enumerable.Range(firstValue, 32).Select(value => (byte)value)];
 }

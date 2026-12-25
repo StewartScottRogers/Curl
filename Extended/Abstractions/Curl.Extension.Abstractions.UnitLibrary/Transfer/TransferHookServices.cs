@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions.Connection;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.Abstractions.Transfer;
@@ -44,6 +45,28 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     /// never to <see cref="Console" />.
     /// </summary>
     public TextWriter StandardError { get; init; } = TextWriter.Null;
+
+    /// <summary>
+    /// Gets what chooses the proxy for a hook's own request by that request's URL, as curl chooses one for a URL it fetches
+    /// (ADR-1662): <c>Curl.Console</c> and <c>Curl.Api</c> fill it from the transfer's proxy options and the proxy environment
+    /// variables; <see langword="null" /> where the host has none, and then <see cref="EndpointProxySelectorFor" /> gives the
+    /// transfer's own proxy for every endpoint.
+    /// </summary>
+    public EndpointProxySelector? EndpointProxySelector { get; init; }
+
+    /// <summary>
+    /// Gives what chooses the proxy for a hook's own requests made for <paramref name="context" />: the host's
+    /// <see cref="EndpointProxySelector" />, or, where the host gives none, one that chooses the transfer's proxy
+    /// (<see cref="ITransferContext.Proxy" />) for every endpoint (ADR-1621).
+    /// </summary>
+    /// <param name="context">The transfer the hook runs for.</param>
+    /// <returns>The selector.</returns>
+    public EndpointProxySelector EndpointProxySelectorFor(ITransferContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return EndpointProxySelector ?? EndpointProxySelection.Always(context.Proxy);
+    }
+
     /// <summary>Gives these services for a transfer through <paramref name="handler" />, with the DPoP key source among <paramref name="hooks" />, the first when there are several.</summary>
     /// <param name="hooks">The transfer's hooks.</param>
     /// <param name="handler">The handler the hooks wrap.</param>
@@ -52,6 +75,6 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     {
         IDpopKeySource? source = hooks.OfType<IDpopKeySource>().FirstOrDefault();
         bool refuses = handler is IAuthorizationRefusingProtocolHandler;
-        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput, StandardError = StandardError };
+        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput, StandardError = StandardError, EndpointProxySelector = EndpointProxySelector };
     }
 }

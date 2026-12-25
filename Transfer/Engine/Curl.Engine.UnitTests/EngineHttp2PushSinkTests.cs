@@ -92,7 +92,7 @@ public sealed class EngineHttp2PushSinkTests
     }
 
     [TestMethod]
-    public async Task TryAcceptPush_CallbackAnswersErrorOut_RefusesThePushAndEndsTheParentWithHttp2()
+    public async Task TryAcceptPush_CallbackAnswersErrorOut_RefusesThePushAndEndsTheParentWithRecvError()
     {
         await using ManagedCurlEngine engine = new();
         await using ManagedMultiTransfer multi = (ManagedMultiTransfer)engine.CreateMulti();
@@ -107,7 +107,7 @@ public sealed class EngineHttp2PushSinkTests
         Assert.IsFalse(taken);
         CollectionAssert.AreEqual(new IEasyTransfer[] { parent }, multi.GetHandles().ToArray());
         Assert.IsTrue(multi.TryReadInfo(out CurlMultiMessage? message, out _));
-        Assert.AreEqual(new CurlMultiMessage(CurlMultiMessageType.Done, parent, CurlCode.Http2), message);
+        Assert.AreEqual(new CurlMultiMessage(CurlMultiMessageType.Done, parent, CurlCode.RecvError), message);
     }
 
     [TestMethod]

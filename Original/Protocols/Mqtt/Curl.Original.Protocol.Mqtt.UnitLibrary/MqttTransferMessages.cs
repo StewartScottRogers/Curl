@@ -89,9 +89,6 @@ internal static class MqttTransferMessages
     /// <summary>The <c>-v</c> line for a peer that closed inside a PUBLISH body.</summary>
     internal const string ServerDisconnected = "server disconnected";
 
-    /// <summary>The <c>-v</c> line for a packet curl's state machine has no state for.</summary>
-    internal const string StateNotHandled = "State not handled yet";
-
     /// <summary>
     /// Whether <paramref name="message" /> is one of the texts curl prints for an exit code
     /// <c>lib/mqtt.c</c> returns without calling <c>failf</c>, and so without a <c>-v</c> line.
@@ -114,7 +111,7 @@ internal static class MqttTransferMessages
     /// <summary>
     /// The <c>-v</c> line curl's <c>mqtt_doing</c> writes each time it runs, naming the state
     /// it is in by <c>enum mqttstate</c>'s number: 0 awaiting a packet, 2 the CONNACK, 3 the
-    /// SUBACK, 5 a PUBLISH, 6 the rest of one, 7 a state it has none for.
+    /// SUBACK, 5 a PUBLISH, 6 the rest of one.
     /// </summary>
     /// <param name="state">The state's number.</param>
     /// <returns>The line, such as <c>mqtt_doing: state [0]</c>.</returns>
@@ -193,6 +190,26 @@ internal static class MqttTransferMessages
         string.Create(
             CultureInfo.InvariantCulture,
             $"CONNACK expected Remaining Length 2, got {remainingLength}");
+
+    /// <summary>
+    /// The exit 8 message for a first packet whose first byte is not the CONNACK's <c>0x20</c>.
+    /// </summary>
+    /// <param name="firstByte">The first byte the packet carried.</param>
+    /// <returns>The message to report.</returns>
+    internal static string ConnackTypeUnexpected(byte firstByte) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"Expected CONNACK (0x20) but got 0x{firstByte:x2}");
+
+    /// <summary>
+    /// The exit 8 message for a packet with no body that is neither DISCONNECT nor PINGRESP.
+    /// </summary>
+    /// <param name="firstByte">The first byte the packet carried.</param>
+    /// <returns>The message to report.</returns>
+    internal static string ZeroLengthPacketUnexpected(byte firstByte) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"Broker sent unexpected zero-length packet (header byte=0x{firstByte:x2})");
 
     /// <summary>
     /// The exit 8 message for a CONNACK that refused the connection.

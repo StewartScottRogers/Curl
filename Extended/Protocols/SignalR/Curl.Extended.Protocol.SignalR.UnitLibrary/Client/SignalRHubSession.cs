@@ -15,6 +15,7 @@ namespace Curl.Extended.Protocol.SignalR.Client;
 /// carries an <c>invocationId</c> (a client result) with a Completion whose error is <see cref="NoClientResultError"/>
 /// (ADR-1204). It ends at the call's Completion, a Close message or the WebSocket's close, and at the first two
 /// starts the WebSocket closing handshake with a Close frame (RFC 6455 section 1.4).
+/// A call that ends before its Completion fails with exit 8 (ADR-1749).
 /// </summary>
 /// <param name="session">The upgraded WebSocket.</param>
 /// <param name="callRecord">The Invocation or StreamInvocation record <see cref="SignalRCall"/> gave, or <see langword="null"/>.</param>
@@ -33,8 +34,13 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
 
     private long lastSentAt;
 
+    private bool isCallCompleted;
+
+    /// <summary>Gets a value indicating whether the call record has been written to the hub (a handshake the hub refused leaves it <see langword="false"/>).</summary>
+    public bool CallWasSent { get; private set; }
+
     /// <summary>Runs the session and gives the number of bytes written to the output.</summary>
-    /// <exception cref="SignalRHubException">The hub refused the handshake, failed the call or closed with an error (exit 22).</exception>
+    /// <exception cref="SignalRHubException">The hub refused the handshake, failed the call or closed with an error (exit 22), or closed before the call completed (exit 8).</exception>
     /// <exception cref="SignalRTransportException">The WebSocket closed before the handshake response.</exception>
     /// <exception cref="SignalRWireFormatException">The hub sent a record that is not a hub protocol message.</exception>
     public async Task<long> RunAsync(CancellationToken cancellationToken)
@@ -50,6 +56,7 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
         if (callRecord is not null)
         {
             await SendAsync(callRecord, cancellationToken);
+            CallWasSent = true;
         }
 
         using var stopPinging = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -63,7 +70,9 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
         await reading;
         await AwaitPingingAsync(pinging);
         await session.CloseAsync(cancellationToken);
-        return bytesWritten;
+        return callRecord is null || isCallCompleted
+            ? bytesWritten
+            : throw new SignalRHubException(CurlExitCode.WeirdServerReply, "SignalR hub closed the connection before the call completed");
     }
 
     // A Ping write that failed is ignored only when the read loop ended through the server's Close: the hub finished the
@@ -198,7 +207,8 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
     {
         if (LineFor(message) is { } line)
         {
-            await WriteLineAsync(line, cancellationToken);
+            // A Completion result is asked for again by the repeat; a hub call or stream item has passed (ADR-1750).
+            await WriteLineAsync(line, message is not CompletionMessage, cancellationToken);
         }
 
         if (message is InvocationMessage { InvocationId: { } invocationId })
@@ -206,14 +216,17 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
             await SendAsync(RefusalOf(invocationId), cancellationToken);
         }
 
+        isCallCompleted |= message is CompletionMessage completion && completion.InvocationId == SignalRCall.InvocationId;
         return Ends(message);
     }
 
-    private async Task WriteLineAsync(string json, CancellationToken cancellationToken)
+    private async Task WriteLineAsync(string json, bool isUnrepeatable, CancellationToken cancellationToken)
     {
         byte[] line = Encoding.UTF8.GetBytes(json + "\n");
         await output.WriteAsync(line, cancellationToken);
-        await output.FlushAsync(cancellationToken);
+        await (isUnrepeatable
+            ? UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken)
+            : output.FlushAsync(cancellationToken));
         bytesWritten += line.Length;
         progress.ReportDownloaded(bytesWritten, null);
     }

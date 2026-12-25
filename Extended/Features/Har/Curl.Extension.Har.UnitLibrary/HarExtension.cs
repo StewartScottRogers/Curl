@@ -14,12 +14,15 @@ public static class HarExtension
     public static ExtensionOption Option { get; } = new(
         "har",
         ExtensionOptionArgument.Value,
-        "Write the HTTP transfers to <file> as an HTTP Archive (HAR 1.2)");
+        "Write the HTTP transfers to <file> as an HTTP Archive (HAR 1.2), with credential headers, URL parameters and form fields written as REDACTED and other bodies as they are");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "har",
-        "Records each HTTP request and response, with headers, bodies and timings, to a HAR 1.2 HTTP Archive file.",
+        "Records each HTTP request and response, with headers, bodies and timings, to a HAR 1.2 HTTP Archive file. "
+        + "Credential headers (Authorization, Proxy-Authorization, Cookie, Set-Cookie and names such as X-Api-Key), credential URL parameters "
+        + "and credential form fields such as password are written as REDACTED; every other body, a JSON request or any response included, "
+        + "is written as it is and may hold secrets.",
         [],
         [Option],
         new Uri("https://w3c.github.io/web-performance/specs/HAR/Overview.html"));

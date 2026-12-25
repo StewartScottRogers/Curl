@@ -6,6 +6,7 @@ using Curl.Api.EngineContracts.Share;
 using Curl.Api.EngineContracts.Url;
 using Curl.Api.Options;
 using Curl.Api.Options.Protocols;
+using Curl.Api.Options.Tls;
 using Curl.Core;
 using Curl.Core.FileSystem;
 using Curl.Core.Multipart;
@@ -249,7 +250,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
 
     /// <summary>
     /// Closes every connection the engine's transfers kept open (<c>curl_global_cleanup</c>): those of each library easy
-    /// handle's and multi handle's own pool, an FTP control connection with <c>QUIT</c>, then the engine-wide pool's
+    /// handle's and multi handle's own pool, then the engine-wide pool's
     /// (ADR-0789), with each pool's kept <c>--doh-url</c> connections (ADR-1458).
     /// </summary>
     /// <returns>A task that completes once they are closed.</returns>
@@ -282,17 +283,18 @@ public sealed class ManagedCurlEngine : ICurlEngine
     /// <param name="extensionHooksFor">
     /// Gives the hooks the transfer's <see cref="EasyOptions.ExtensionOptions" /> activate (ADR-1625), or <see langword="null" /> for none.
     /// It is asked before the transports are built, since its resolver and datagram hooks shape them (BL-6726), and lends the hooks a
-    /// <see cref="LateBoundConnector" /> bound to the pooling connector once that exists.
+    /// <see cref="LateBoundConnector" /> bound to the pooling connector, under the transfer's certificate checks (ADR-1682), once that exists.
     /// </param>
     /// <returns>The dispatcher.</returns>
     internal static ProtocolDispatcher CreateDispatcher(EasyOptions options, ManagedEngineSharedState shared, ICookieStore? cookieStore, IHttp2PushSink? pushSink = null, HandleRtspSession? rtspSession = null, WsPerformConnection? webSocketPerformConnection = null, Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>>? extensionHandlers = null, Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor = null)
     {
         LateBoundConnector hooksConnector = new();
         IConnectionListener listener = ListenerOf(options, shared);
-        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener), extensionHooksFor);
+        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector }, extensionHooksFor);
         CurlTransports transports = CreateTransports(options, shared, hooks);
         IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
-        hooksConnector.Bind(connector);
+        hooks.LendTunnelToCertificateChecks?.Invoke(connector, transports.ConnectionHookTlsProvider, transports.UdpDatagramConnector);
+        hooksConnector.Bind(EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, OverTls(hooks.ExtensionRequestConnectorOver, transports.ConnectionHookTlsProvider)), hooks.CertificateCheckingConnectorOver));
         return new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
             connector,
             transports.UdpDatagramConnector,
@@ -317,12 +319,13 @@ public sealed class ManagedCurlEngine : ICurlEngine
             socketWait: shared.SocketWait,
             extensionHandlers: extensionHandlers,
             extensionTransferHooks: hooks.HandlerHooks,
-            extensionConnector: ExtensionConnectorOf(hooks, transports.TlsProvider),
-            extensionDatagramConnector: hooks.DatagramConnectorOver,
+            extensionConnector: OverTls(hooks.ConnectorOver, transports.ConnectionHookTlsProvider),
+            extensionDatagramConnector: connector => EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, hooks.DatagramConnectorOver), hooks.ResolverRefusalNamingDatagramConnectorOver),
             extensionResolver: hooks.ResolverOver,
             extensionCertificateConnector: hooks.CertificateCheckingConnectorOver,
             extensionTlsProvider: hooks.CertificateCheckingTlsProviderOver,
-            tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(transports.TlsClientOptions)));
+            tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(transports.TlsClientOptions),
+            extensionFtpListener: hooks.FtpListenerOver));
     }
 
     /// <summary>The listener FTP's active mode and the extensions' hooks listen through: the dialing's, else a TCP one, under the handle's socket callbacks (BL-2588).</summary>
@@ -339,12 +342,12 @@ public sealed class ManagedCurlEngine : ICurlEngine
     private static EngineExtensionHooks ExtensionHooksOf(EngineExtensionTransfer transfer, Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor) =>
         extensionHooksFor is null ? EngineExtensionHooks.None : extensionHooksFor(transfer);
 
-    /// <summary>The engine's <c>extensionConnector</c> for a transfer's hooks: their connection hook's connector over curl's, handed curl's TLS provider (ADR-1055).</summary>
-    /// <param name="hooks">The transfer's hooks.</param>
+    /// <summary>Hands curl's TLS provider (ADR-1055) to what gives a connection hook's connector over curl's, for the transfer or for the extensions' own requests (ADR-1815).</summary>
+    /// <param name="connectorOver">What gives the hook's connector, or <see langword="null" /> without a connection hook.</param>
     /// <param name="tlsProvider">The transfer's TLS provider.</param>
     /// <returns>What gives the hook's connector, or <see langword="null" /> without a connection hook, so curl's connector stays.</returns>
-    private static Func<IConnector, IConnector>? ExtensionConnectorOf(EngineExtensionHooks hooks, ITlsProvider tlsProvider) =>
-        hooks.ConnectorOver is { } connectorOver ? curlConnector => connectorOver(curlConnector, tlsProvider) : null;
+    private static Func<IConnector, IConnector>? OverTls(Func<IConnector, ITlsProvider, IConnector>? connectorOver, ITlsProvider tlsProvider) =>
+        connectorOver is null ? null : curlConnector => connectorOver(curlConnector, tlsProvider);
 
     /// <summary>
     /// Gives whether <c>CURLOPT_WS_OPTIONS</c> holds <c>CURLWS_RAW_MODE</c>, under which a WebSocket transfer that
@@ -448,7 +451,8 @@ public sealed class ManagedCurlEngine : ICurlEngine
     /// With <paramref name="hooks" />, a transfer's extension hooks go where <c>Curl.Console</c>'s network composition
     /// puts an option group's (BL-6726): the TCP and UDP connectors look names up through the resolver hook's resolver
     /// (ADR-1012), beneath the handle's <c>CURLOPT_RESOLVER_START_FUNCTION</c>, and QUIC opens its channels through the
-    /// connection hook's datagram connector when it replaces curl's (BL-4318).
+    /// connection hook's datagram connector when it replaces curl's (BL-4318). Under a certificate check the
+    /// <c>--doh-url</c> connections are judged too (ADR-1703), and no session is resumed but an FTP control connection's (ADR-1690).
     /// </para>
     /// </summary>
     /// <param name="options">The handle's options.</param>
@@ -459,7 +463,8 @@ public sealed class ManagedCurlEngine : ICurlEngine
     {
         EngineToolOptions tool = new(Parallel: options.Http.PipeWait, ParallelImmediate: false, SslSessionsFile: null, MaxTime: options.Transfer.Timeout > TimeSpan.Zero ? options.Transfer.Timeout : null, TracesTransfer: options.Behaviour.Verbose);
         EngineExtensionHooks extensionHooks = hooks ?? EngineExtensionHooks.None;
-        return EngineComposition.CreateTransports(tool, options.Network, options.Tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: shared.DiagnosticLog, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(HookedResolverOf(extensionHooks, resolver), options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, extensionDatagramConnector: extensionHooks.DatagramConnectorOver, keptDohResolver: shared.DohResolver);
+        EasyTlsOptions tls = extensionHooks.CertificateCheckOptions.Count == 0 ? options.Tls : options.Tls with { ResumesOnlyFtpControlSession = true };
+        return EngineComposition.CreateTransports(tool, options.Network, tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: shared.DiagnosticLog, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(HookedResolverOf(extensionHooks, resolver), options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, extensionDatagramConnector: extensionHooks.DatagramConnectorOver, keptDohResolver: shared.DohResolver, extensionCertificateConnector: extensionHooks.ResolverCertificateCheckingConnectorOver, certificateCheckOptions: extensionHooks.CertificateCheckOptions, extensionConnection: extensionHooks.ConnectionIdentity);
     }
 
     /// <summary>The resolver a transfer's connectors look names up through: the resolver hook's over curl's, or curl's without one (ADR-1012).</summary>

@@ -1,17 +1,18 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.CompressionDictionary;
 
 /// <summary>
-/// The <c>--compression-dictionary</c> transfer hook (ADR-1154), a client of RFC 9842. On an HTTP or HTTPS
+/// The <c>--compression-dictionary</c> transfer hook (ADR-1154), a client of RFC 9842. On an HTTPS
 /// transfer it looks up the dictionary whose <c>match</c> fits the request URL best (§2.2.2) and sends
 /// <c>Available-Dictionary</c> (§2.2), <c>Dictionary-ID</c> (§2.3) and <c>Accept-Encoding: dcb, dcz</c> (§6.1), after
 /// curl's own <c>--compressed</c> codings when that is given, running curl's handler with content decoding off so the
 /// hook decodes them itself (BL-4351). A <c>dcb</c> or <c>dcz</c> response compressed against it is decoded
 /// (§4, §5) before curl writes the body; one that does not decode fails the transfer with exit 61, as curl fails
 /// a body it cannot decode. A successful response that carries <c>Use-As-Dictionary</c> (§2.1) is stored, decoded,
-/// as a dictionary. A directory that cannot be written leaves the transfer as it was.
+/// as a dictionary. Over plain <c>http</c> nothing is offered or stored (ADR-1935). A directory that cannot be written leaves the transfer as it was.
 /// </summary>
 /// <param name="directory">Where the dictionaries are stored.</param>
 internal sealed class CompressionDictionaryTransferHook(string directory) : ITransferHook
@@ -43,7 +44,7 @@ internal sealed class CompressionDictionaryTransferHook(string directory) : ITra
         }
         catch (InvalidDataException exception)
         {
-            return TransferResult.Failure(CurlExitCode.BadContentEncoding, exception.Message, result.BytesTransferred) with { Report = result.Report };
+            return TransferResult.Failure(CurlExitCode.BadContentEncoding, ServerTextEscaping.EscapeControlCharacters(exception.Message), result.BytesTransferred) with { Report = result.Report };
         }
 
         await context.Output.WriteAsync(body, context.CancellationToken);
@@ -122,7 +123,7 @@ internal sealed class CompressionDictionaryTransferHook(string directory) : ITra
 
     private static async Task TryStoreAsync(DictionaryStore store, Uri target, TransferResult result, byte[] body, CancellationToken cancellationToken)
     {
-        if (DirectivesToStore(result) is not { } directives)
+        if (!DictionaryTransferRequest.MayStore(target) || DirectivesToStore(result) is not { } directives)
         {
             return;
         }

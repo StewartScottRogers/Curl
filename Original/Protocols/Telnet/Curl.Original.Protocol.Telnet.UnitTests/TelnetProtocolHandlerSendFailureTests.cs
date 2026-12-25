@@ -159,7 +159,7 @@ public sealed class TelnetProtocolHandlerSendFailureTests
         Session session = await RunAsync(connection, [], "a\n"u8.ToArray());
 
         Diagnostics.AssertResult(new TransferResult(CurlExitCode.SendError, 0, "Send failure: Connection was aborted"), session.Result);
-        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 0, "Send failure: Connection was aborted"), session.Result);
+        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 0, "Send failure: Connection was aborted"), session.Result with { Report = null });
     }
 
     [TestMethod]
@@ -171,7 +171,7 @@ public sealed class TelnetProtocolHandlerSendFailureTests
         Session session = await RunAsync(connection, [], "a\n"u8.ToArray());
 
         Diagnostics.AssertResult(new TransferResult(CurlExitCode.SendError, 0, "Send failure: " + connection.Failure.Message), session.Result);
-        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 0, "Send failure: " + connection.Failure.Message), session.Result);
+        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 0, "Send failure: " + connection.Failure.Message), session.Result with { Report = null });
     }
 
     [TestMethod]
@@ -219,7 +219,7 @@ public sealed class TelnetProtocolHandlerSendFailureTests
 
         Diagnostics.AssertResult(new TransferResult(CurlExitCode.SendError, 5, "Failed sending data to the peer"), session.Result);
         Diagnostics.Diff("transcript line 1", "* SENT WONT TERM TYPE", session.Transcript[1]);
-        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 5, "Failed sending data to the peer"), session.Result);
+        Assert.AreEqual(new TransferResult(CurlExitCode.SendError, 5, "Failed sending data to the peer"), session.Result with { Report = null });
         Assert.AreEqual("* SENT WONT TERM TYPE", session.Transcript[1]);
     }
 

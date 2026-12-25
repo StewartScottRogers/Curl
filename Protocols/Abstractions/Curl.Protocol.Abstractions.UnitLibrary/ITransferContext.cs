@@ -47,6 +47,14 @@ public interface ITransferContext
     bool ResumeUploadFromUnknownOffset { get; }
 
     /// <summary>
+    /// Gets whether <see cref="Upload" /> has a size declared up front, as a <c>-T</c> file has and standard
+    /// input never does: curl's tool reads the size of a <c>-T</c> file (<c>uploadfilesize</c>) and leaves it
+    /// -1 for standard input, whatever standard input is. A context that does not say gives
+    /// <see langword="false" />.
+    /// </summary>
+    bool UploadSizeIsDeclared => false;
+
+    /// <summary>
     /// Gets the byte range requested with <c>-r</c>/<c>--range</c>, or
     /// <see langword="null" /> when the whole resource was asked for.
     /// </summary>
@@ -193,6 +201,14 @@ public interface ITransferContext
     /// that does not authenticate ignores it.
     /// </remarks>
     System.Net.NetworkCredential? Credentials { get; }
+
+    /// <summary>
+    /// Gets whether <c>-u</c> gives an empty user name and no netrc entry supplies the credentials
+    /// instead. <see cref="Credentials" /> alone cannot say so: a netrc entry with only a password
+    /// gives an empty user name too.
+    /// </summary>
+    /// <remarks><c>ldap://</c> in the OpenLDAP build refuses such a URL with exit 3 (STD-604).</remarks>
+    bool UserNameGivenEmpty => false;
 
     /// <summary>
     /// Gets each <c>-t</c>/<c>--telnet-option</c> value verbatim, in command-line order,
@@ -563,6 +579,17 @@ public interface ITransferContext
     /// connects passes it on as <see cref="ConnectTarget.DiagnosticLog" /> (ADR-0222).
     /// </remarks>
     IDiagnosticLog DiagnosticLog => NoDiagnosticLog.Instance;
+
+    /// <summary>
+    /// Gets the size in bytes of the receive buffer, <c>CURLOPT_BUFFERSIZE</c>: the most one
+    /// chunk of a body the handler reads and hands on in one call. The <c>file</c> handler
+    /// reads one byte fewer than this per chunk, as curl 8.24.0's <c>file_read</c> does (BL-6768).
+    /// </summary>
+    /// <remarks>
+    /// 102400 by default, the size the curl tool sets; <c>CURLOPT_BUFFERSIZE</c> through
+    /// <c>Libcurl</c> may set it between 1024 and 10 MB.
+    /// </remarks>
+    long ReceiveBufferSize => 102400;
 
     /// <summary>
     /// Gets where the handler reports how far the transfer has got, for the progress meter.
