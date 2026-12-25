@@ -295,10 +295,13 @@ public sealed class ServerCertificateVerificationTrustedCertificateTests
         var certificate = rejectsRoot ? chain.Root : chain.Intermediate;
         var directory = Directory(certificate, Trusted(certificate, null, ServerAuthentication));
         var verification = new ServerCertificateVerification(
-            new TlsClientOptions(CaCertificateDirectory: directory), matchesSchannelBuild: false, TimeProvider.System);
+            new TlsClientOptions(CaCertificateDirectory: directory), matchesSchannelBuild: false, TimeProvider.System)
+        {
+            TrustsOwnRootsBesideTheWindowsStores = true,
+        };
         var (_, anchors, _) = verification.ReadTrustAnchors();
 
-        // Stands for the system store's chain: built without fault up to its root.
+        // Stands for the Windows stores' chain: built without fault up to its root.
         using var sound = new X509Chain();
         sound.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         sound.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
@@ -307,6 +310,38 @@ public sealed class ServerCertificateVerificationTrustedCertificateTests
         Assert.IsTrue(sound.Build(chain.Leaf));
 
         var (_, failure) = verification.Judge(SslPolicyErrors.None, sound, Host, anchors, null, chain.Sent);
+
+        Assert.AreEqual(accepted ? null : Rejected, failure?.Message);
+    }
+
+    // The Windows stores do not lead to the root, so the directory's copy of it decides, as in a chain built against the directory alone.
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void Judge_RejectedCaDirectoryCertificateBesideAStoreWithoutTheRoot_CountsWhenItDecides(bool rejectsRoot, bool accepted)
+    {
+        using var chain = IssuedChain.Create();
+        var directory = Directory(chain.Root, rejectsRoot ? Trusted(chain.Root, null, ServerAuthentication) : Plain(chain.Root));
+        if (!rejectsRoot)
+        {
+            Write(directory, chain.Leaf, Trusted(chain.Leaf, null, ServerAuthentication));
+        }
+
+        var verification = new ServerCertificateVerification(
+            new TlsClientOptions(CaCertificateDirectory: directory), matchesSchannelBuild: false, TimeProvider.System)
+        {
+            TrustsOwnRootsBesideTheWindowsStores = true,
+        };
+        var (_, anchors, _) = verification.ReadTrustAnchors();
+
+        // Stands for the Windows stores' chain, which holds the root and does not trust it.
+        using var untrusted = new X509Chain();
+        untrusted.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        untrusted.ChainPolicy.ExtraStore.Add(chain.Intermediate);
+        untrusted.ChainPolicy.ExtraStore.Add(chain.Root);
+        Assert.IsFalse(untrusted.Build(chain.Leaf));
+
+        var (_, failure) = verification.Judge(SslPolicyErrors.RemoteCertificateChainErrors, untrusted, Host, anchors, null, chain.Sent);
 
         Assert.AreEqual(accepted ? null : Rejected, failure?.Message);
     }

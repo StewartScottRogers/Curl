@@ -45,7 +45,7 @@ internal static class HttpRedirectLocation
     /// <param name="head">The final response's head.</param>
     /// <returns>
     /// The resolved target, or <see langword="null" /> when no <c>Location</c> header has a
-    /// value. Any status counts: curl 8.22.0 writes <c>%{redirect_url}</c> for a <c>Location</c>
+    /// value, or for a 101, after which curl 8.24.0 leaves <c>%{redirect_url}</c> empty (BL-7318). Any other status counts: curl 8.22.0 writes <c>%{redirect_url}</c> for a <c>Location</c>
     /// on a 200, 201 or 404 too, with or without <c>-L</c>, and follows only a 3xx (BL-2212).
     /// </returns>
     internal static string? Find(CurlUrl requestUrl, HttpResponseHead head) => Find(requestUrl, head, Encoding.Latin1);
@@ -60,6 +60,11 @@ internal static class HttpRedirectLocation
     /// <returns>The resolved target, or <see langword="null" /> when no <c>Location</c> header has a value.</returns>
     internal static string? Find(CurlUrl requestUrl, HttpResponseHead head, Encoding encoding)
     {
+        if (head.StatusLine.StatusCode == (int)HttpStatusCode.SwitchingProtocols)
+        {
+            return null;
+        }
+
         string? location = head.Headers.FirstOrDefault(IsNonEmptyLocation)?.Value;
         return location is null ? null : Resolve(requestUrl, location, encoding, OperatingSystem.IsWindows());
     }
@@ -131,6 +136,13 @@ internal static class HttpRedirectLocation
             return HeaderByteText.Mark(NormalizeAbsolute(location, driveLetters));
         }
 
+        // curl 8.24.0 does not resolve a scheme-relative value whose authority holds a control byte or DEL: it
+        // reports it as sent, and refuses it for that authority when it follows (measured, BL-7318).
+        if (IsSchemeRelativeWithControlByteInAuthority(location))
+        {
+            return location;
+        }
+
         string reference = Encode(location);
         if (reference.StartsWith("//", StringComparison.Ordinal))
         {
@@ -139,6 +151,18 @@ internal static class HttpRedirectLocation
 
         (string path, string query, string fragment) = Split(reference);
         return HttpUrlText.Origin(requestUrl) + TargetPath(HttpUrlText.Path(requestUrl, encoding), path) + TargetQuery(HttpUrlText.Query(requestUrl), path, query) + fragment;
+    }
+
+    private static bool IsSchemeRelativeWithControlByteInAuthority(string location)
+    {
+        if (!location.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> rest = location.AsSpan(2);
+        ReadOnlySpan<char> authority = rest[..(rest.IndexOfAny(AuthorityEnds) is var end and >= 0 ? end : rest.Length)];
+        return authority.ContainsAnyInRange('\0', '\x1f') || authority.Contains('\x7f');
     }
 
     private static bool IsNonEmptyLocation(HttpResponseHeader header) =>

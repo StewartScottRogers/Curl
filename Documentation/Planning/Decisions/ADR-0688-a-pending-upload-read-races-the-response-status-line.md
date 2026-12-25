@@ -40,3 +40,8 @@ HTTP/2 and HTTP/3 streams and bodies of bytes are unchanged.
 - A request with a stream body allocates a small replay buffer for the status line.
 - The `--trace-config read` lines of a read resumed after the response count the whole upload buffer as its
   room; no measured case pauses a traced upload.
+
+## Amendment, 2026-12-24 (BL-7361)
+
+Bodies of bytes go through `HttpEarlyResponseConnection` too, and a write the server holds up is raced as a pending
+read is: ADR-1928.

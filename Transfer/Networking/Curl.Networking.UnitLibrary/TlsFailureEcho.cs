@@ -14,7 +14,7 @@ namespace Curl.Networking;
 /// incomplete chain, <c>error 0x...</c>; curl 8.23.0, STD-285, BL-6396), and every exit 35
 /// handshake failure, such as <c>schannel: failed to receive handshake, SSL/TLS connection failed</c>
 /// for a refused TLS version range, except an IP host that matches none of the certificate's IP names, whose only text is exit 60's
-/// generic one (STD-443); a TLS setup step's failure is echoed through <see cref="ReportSetupFailure" /> (STD-441). The OpenSSL build echoes every exit 35 handshake failure,
+/// generic one (STD-443), and every exit 91 stapled-status refusal, which only <c>--http3</c> can give it (curl 8.24.0 on LibreSSL, ADR-1822); a TLS setup step's failure is echoed through <see cref="ReportSetupFailure" /> (STD-441). The OpenSSL build echoes every exit 35 handshake failure,
 /// <c>TLS connect error: ...</c> and a socket error's <c>Recv failure</c> line included
 /// (curl 8.23.0, STD-372, BL-6559), every exit 60 refusal, such as
 /// <c>SSL certificate problem: unable to get local issuer certificate</c> (curl 8.24.0, STD-471) or the host name
@@ -54,13 +54,13 @@ internal static class TlsFailureEcho
     // An IP host that matches none of the certificate's IP names has no failf text in curl's Schannel
     // build, only exit 60's generic one, so it is not echoed (STD-443, measured with curl 8.23.0).
     private static bool IsEchoed(bool matchesSchannelBuild, ConnectResult failure) =>
-        failure.ExitCode == CurlExitCode.SslConnectError
+        failure.ExitCode is CurlExitCode.SslConnectError or CurlExitCode.SslInvalidCertStatus
         || (matchesSchannelBuild ? IsEchoedBySchannelBuild(failure) : OpenSslEchoedRefusals.Contains(failure.ExitCode));
 
     private static bool IsEchoedBySchannelBuild(ConnectResult failure) =>
         failure.ExitCode == CurlExitCode.PeerFailedVerification && failure.ErrorMessage != TlsFailureMessages.SchannelIpAddressNotAmongAlternativeNames;
 
-    // What the OpenSSL build echoes beside exit 35.
+    // What the OpenSSL build echoes beside exits 35 and 91.
     private static readonly CurlExitCode[] OpenSslEchoedRefusals =
-        [CurlExitCode.PeerFailedVerification, CurlExitCode.SslInvalidCertStatus, CurlExitCode.SslClientCert];
+        [CurlExitCode.PeerFailedVerification, CurlExitCode.SslClientCert];
 }

@@ -281,6 +281,21 @@ public sealed class CurlCommandRunnerWriteOutTests
         Assert.AreEqual("dict://ftp.localhost:1/", StandardOutputText);
     }
 
+    /// <summary>curl 8.24.0 -v --proto-default writes this line before it connects, for a URL with no scheme only (STD-578).</summary>
+    [TestMethod]
+    [DataRow("h/x", true)]
+    [DataRow("dict://h/x", false)]
+    public async Task RunAsync_VerboseProtoDefault_NamesTheAppliedProtocolOnlyForASchemelessUrl(string url, bool applies)
+    {
+        await RunAsync(
+            new ProtocolDispatcher([RecordingProtocolHandler.WritingPath("dict")]),
+            runsOnWindows: false,
+            null,
+            "-s", "-v", "-o", "a", "--proto-default", "dict", url);
+
+        Assert.AreEqual(applies, StandardErrorText.Contains("* Applied default protocol 'dict'", StringComparison.Ordinal));
+    }
+
     [TestMethod]
     public async Task RunAsync_UnknownVariableOnWindows_WarnsWithCrLf()
     {
@@ -308,7 +323,7 @@ public sealed class CurlCommandRunnerWriteOutTests
         Diagnostics.Arrange("%output opener", "every file opens onto one memory stream");
 
         await RunAsync(
-            new ProtocolDispatcher([RecordingProtocolHandler.WritingPath("ok")]),
+            new ProtocolDispatcher([RecordingProtocolHandler.WritingPath("dict")]),
             runsOnWindows: false,
             opener,
             "-s", "-o", "a", "-w", "A%output{o.txt}B", "ok://h/x");

@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Conformance.Extended.DnsQuery.Encrypted;
 using Curl.Conformance.Extended.DnsQuery.Reference;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Conformance.Http3Server;
 using Curl.Console;
 using Curl.Tls;
@@ -140,7 +141,7 @@ public sealed class DnsOverQuicCases
         [new DnsReferenceReply { Answers = [DnsReferenceRecord.A(Name, 300, "192.0.2.1")] }];
 
     private static Task<CurlRunResult> RunAsync(DoqReferenceServer server, int port, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(port, server)], ["-sS", "-m", "10", "--dns-transport", "quic", .. arguments]);
+        UnmovingClockRun.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Udp(port, server)], ["-sS", "--dns-transport", "quic", .. arguments]);
 
     // curl writes the ID of the query it built, not the Message ID 0 the wire carried, so only the rest is pinned.
     private static void AssertAnswer(CurlRunResult result)

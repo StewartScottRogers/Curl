@@ -41,7 +41,8 @@ up, not only the pool.
 
 - Point the URLs at a closed loopback port: Windows retries a refused connection, and the wait would still be there.
 - Turn downloads off in the stand-ins' `SslStream` options: the client end is Curl's own code and must keep following
-  the links, as curl's Schannel build does.
+  the links, as curl's Schannel build does. (ADR-1804 amends this: curl does not follow them under `-k`, and the
+  stand-ins now turn them off too.)
 - Raise the time limits or drop the cases: that hides a wait on the network instead of removing it.
 - Write a process dump: it says more, but CI has nowhere to keep one, and the samples fit in the failure text.
 

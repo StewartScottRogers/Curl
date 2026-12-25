@@ -487,6 +487,53 @@ public sealed class HttpContinueWaitConnectionTests
         Assert.AreEqual(response, await ReadAllAsync(connection));
     }
 
+    // Measured with curl 8.24.0 over TLS: an alert, a bad record and close_notify each end an upload the server has stopped
+    // reading, and the read of the response says why (BL-7325).
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SendUnlessStoppedAsync_ConnectionEndsUnansweredDuringTheWrite_CancelsItAndSendsNoMore(bool tlsFails)
+    {
+        MissingCloseNotifyException? alert = tlsFails ? new("the server's alert") : null;
+        HeldWriteConnection inner = new([]) { ReadFailure = alert };
+        HttpContinueWaitConnection connection = await PastTheWaitAsync(inner);
+
+        Task<bool> send = connection.SendUnlessStoppedAsync("a"u8.ToArray(), CancellationToken.None).AsTask();
+        Assert.IsFalse(send.IsCompleted);
+        inner.DeliverResponse();
+        bool sent = await send.WaitAsync(TimeSpan.FromSeconds(10));
+        bool sentMore = await connection.SendUnlessStoppedAsync("b"u8.ToArray(), CancellationToken.None);
+
+        Diagnostics.Act("sends", $"{sent}, {sentMore}");
+        Assert.IsFalse(sent);
+        Assert.IsFalse(sentMore);
+        Assert.IsTrue(inner.WriteCancelled);
+        Assert.IsEmpty(inner.Written);
+        if (tlsFails)
+        {
+            Assert.AreSame(alert, await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[1], CancellationToken.None)));
+        }
+        else
+        {
+            Assert.AreEqual(0, await connection.ReadAsync(new byte[1], CancellationToken.None));
+        }
+    }
+
+    // A reset fails the write itself, which reports it.
+    [TestMethod]
+    public async Task SendUnlessStoppedAsync_ReadFailsWithoutTlsDuringTheWrite_LetsTheWriteFinish()
+    {
+        HeldWriteConnection inner = new([]) { ReadFailure = new IOException("reset") };
+        HttpContinueWaitConnection connection = await PastTheWaitAsync(inner);
+
+        Task<bool> send = connection.SendUnlessStoppedAsync("a"u8.ToArray(), CancellationToken.None).AsTask();
+        inner.DeliverResponse();
+        inner.FinishWrites();
+
+        Assert.IsTrue(await send.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.IsFalse(inner.WriteCancelled);
+    }
+
     [TestMethod]
     public async Task SendUnlessStoppedAsync_Cancelled_Throws()
     {

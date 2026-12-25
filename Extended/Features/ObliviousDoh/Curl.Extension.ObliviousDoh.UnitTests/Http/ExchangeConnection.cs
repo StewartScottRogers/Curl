@@ -13,6 +13,9 @@ internal sealed class ExchangeConnection(Func<byte[], byte[]> respond) : IConnec
 
     public bool ThrowOnWrite { get; init; }
 
+    /// <summary>Makes the read past the response throw, as a TLS connection closed without close_notify does.</summary>
+    public bool EndsWithoutCloseNotify { get; init; }
+
     public bool IsDisposed { get; private set; }
 
     public bool IsSecure => false;
@@ -25,6 +28,11 @@ internal sealed class ExchangeConnection(Func<byte[], byte[]> respond) : IConnec
         int count = Math.Min(buffer.Length, response.Length - readOffset);
         response.AsSpan(readOffset, count).CopyTo(buffer.Span);
         readOffset += count;
+        if (count == 0 && EndsWithoutCloseNotify)
+        {
+            throw new MissingCloseNotifyException("no close_notify");
+        }
+
         return ValueTask.FromResult(count);
     }
 

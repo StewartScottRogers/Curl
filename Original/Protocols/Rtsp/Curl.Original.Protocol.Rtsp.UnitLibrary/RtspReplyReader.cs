@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Rtsp;
@@ -430,7 +431,17 @@ internal static class RtspReplyReader
         await WriteAsync(headerOutput, lines, CancellationToken.None).ConfigureAwait(false);
         int statusCode = parser.HasStatus ? parser.StatusCode : interim?.StatusCode ?? 0;
         cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = lines;
-        cancelled.Data[StalledHeadDataKey] = new RtspReplyHead(statusCode, parser.SequenceNumber, parser.ContentLength, processed + lines.Length + (interim?.Length ?? 0), null, []) { HeaderLines = parser.HeaderLines };
+        cancelled.Data[StalledHeadDataKey] = new RtspReplyHead(statusCode, parser.SequenceNumber, parser.ContentLength, processed + lines.Length + (interim?.Length ?? 0), null, []) { HeaderLines = WithHeldLine(parser, lines) };
+    }
+
+    // The header lines of a cut-off head: those read, and the held one when it is whole, which only a next byte
+    // would have made readable; curl 8.24.0 counts it in %{num_headers} (BL-7140).
+    private static IReadOnlyList<KeyValuePair<string, string>> WithHeldLine(RtspReplyHeadParser parser, byte[] held)
+    {
+        int colon = Array.IndexOf(held, (byte)':');
+        return parser.HasStatus && held is [.., (byte)'\n'] && colon >= 0
+            ? [.. parser.HeaderLines, new(Encoding.Latin1.GetString(held, 0, colon), Encoding.Latin1.GetString(held, colon + 1, held.Length - colon - 1).Trim())]
+            : parser.HeaderLines;
     }
 
     /// <summary>Determines whether unread bytes are part of the reply: any after its status line, else only what can begin <c>RTSP/</c>.</summary>

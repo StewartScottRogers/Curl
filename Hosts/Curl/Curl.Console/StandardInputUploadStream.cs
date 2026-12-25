@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
-using Curl.Original.Protocol.Http;
+using Curl.Protocol.Abstractions;
 using Microsoft.Win32.SafeHandles;
 
 namespace Curl.Console;
@@ -35,12 +35,27 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// </summary>
     /// <param name="standardInput">Standard input.</param>
     /// <param name="openSeekableStandardInput">Opens standard input as a seekable stream, or gives <see langword="null" /> when it is not a file.</param>
+    /// <param name="readsThroughSocket">Whether curl reads standard input through a socket (<see cref="ReadsThroughSocket" />), so the upload is a plain one that cannot be rewound once read.</param>
     /// <returns>The upload stream.</returns>
-    internal static StandardInputUploadStream Over(Stream standardInput, Func<Stream?> openSeekableStandardInput)
+    internal static StandardInputUploadStream Over(Stream standardInput, Func<Stream?> openSeekableStandardInput, bool readsThroughSocket = false)
     {
+        if (readsThroughSocket)
+        {
+            return new StandardInputUploadStream(standardInput) { NeverSeeks = true };
+        }
+
         Stream? seekable = standardInput.CanSeek ? standardInput : openSeekableStandardInput();
         return seekable is null ? new StandardInputUploadStream(standardInput) : new RewindableStandardInputUploadStream(standardInput, seekable);
     }
+
+    /// <summary>
+    /// Tells whether curl reads standard input through a socket, as it does for <c>-T .</c> on Windows, where a pipe or a
+    /// file cannot be read without blocking; its seek callback then always fails (measured, curl 8.24.0, ADR-1805).
+    /// </summary>
+    /// <param name="uploadFile">The <c>-T</c> file: <c>-</c> or <c>.</c>.</param>
+    /// <param name="runsOnWindows">Whether Curl runs on Windows.</param>
+    /// <returns><see langword="true" /> for <c>.</c> on Windows.</returns>
+    internal static bool ReadsThroughSocket(string uploadFile, bool runsOnWindows) => runsOnWindows && uploadFile == ".";
 
     /// <summary>
     /// Opens this process's standard input as a stream that seeks, which it does when a file is
@@ -74,14 +89,18 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// </summary>
     internal bool SeekOfStandardInputSucceeds { get; init; } = SeekOfThisProcessStandardInputSucceeds();
 
+    /// <summary>Gets a value indicating whether curl's seek callback fails whatever standard input is (<see cref="ReadsThroughSocket" />).</summary>
+    private bool NeverSeeks { get; init; }
+
     /// <summary>
     /// Gets a value indicating whether curl could rewind standard input for a resend: when nothing
-    /// has been read from it yet, since curl rewinds only a reader it has read from; when the
-    /// wrapped stream can seek; or when <see cref="SeekOfStandardInputSucceeds" />. Off Windows,
+    /// has been read from it yet, since curl rewinds only a reader it has read from; or, unless curl reads
+    /// it through a socket (<see cref="ReadsThroughSocket" />), when the
+    /// wrapped stream can seek or <see cref="SeekOfStandardInputSucceeds" />. Off Windows,
     /// stdin read through a pipe cannot be rewound once read, so curl fails a chunked resend of it
     /// to an HTTP/1.0 server with exit 65 rather than 25 (ADR-0524, ADR-1373, BL-2337, BL-5910).
     /// </summary>
-    public bool CanRewind => !HasBeenRead || Source.CanSeek || SeekOfStandardInputSucceeds;
+    public bool CanRewind => !HasBeenRead || (!NeverSeeks && (Source.CanSeek || SeekOfStandardInputSucceeds));
 
     /// <inheritdoc />
     public override bool CanRead => true;

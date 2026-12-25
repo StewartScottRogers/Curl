@@ -109,7 +109,7 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 
 | Fix | Disposition |
 | --- | --- |
-| `http: check remote size on resume after 416 [325]` | cases test1156, test1273, test1475 (pass) |
+| `http: check remote size on resume after 416 [325]` | cases test1156, test1273, test1475 (pass); a size other than the offset ends with exit 33 since BL-7154 |
 | `http: ignore location handling in 1xx responses [290]`, `ignore Set-Cookie in 1xx responses [371]`, `ignore several headers in 1xx responses [392]` | cases test1816, test1817 (fail now) |
 | `http: reject malformed header terminators [240]` | case test2111 (passes) |
 | `http: init 'leading_unfold' for each request [246]` | Curl: probe a response cut off after `X: 1` CRLF and blanks followed by a second URL on the same handle gives exit 0 and the second body in both builds |

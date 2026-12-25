@@ -59,7 +59,7 @@ public sealed class FtpProtocolHandlerTlsTests
         var expectedSent = LogInSent + "PBSZ 0\r\nPROT P\r\n" + RetrieveSent;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 990, true) { PoolScheme = "ftps" }, run.Connector.Targets[0]);
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 990, true) { PoolScheme = "ftps" }, run.Connector.Targets[0] with { AcceptsKeptSession = null });
         Assert.AreEqual(new ConnectTarget("127.0.0.1", 64396, false), run.Connector.Targets[1]);
         Assert.AreSame(run.Data, run.Tls.Handshakes.Single().Plaintext);
         Assert.AreSame(events, run.Tls.HandshakeEvents.Single());
@@ -81,7 +81,7 @@ public sealed class FtpProtocolHandlerTlsTests
             _ => { },
             ConnectResult.Connected(Scripted("hello")));
 
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18437, true) { PoolScheme = "ftps" }, run.Connector.Targets[0]);
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18437, true) { PoolScheme = "ftps" }, run.Connector.Targets[0] with { AcceptsKeptSession = null });
         var expectedResult = TransferResult.Success(5);
         diagnostics.Assert("result", expectedResult, run.Result);
         Assert.AreEqual(expectedResult, run.Result);
@@ -193,7 +193,7 @@ public sealed class FtpProtocolHandlerTlsTests
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(LogInSent + "PBSZ 0\r\nPROT P\r\n" + RetrieveSent, Encoding.Latin1.GetString(securedControl.Sent));
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18437, false) { PoolScheme = "ftp" }, run.Connector.Targets[0]);
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18437, false) { PoolScheme = "ftp" }, run.Connector.Targets[0] with { AcceptsKeptSession = null });
         Assert.AreSame(run.Control, run.Tls.Handshakes[0].Plaintext);
         Assert.AreSame(run.Data, run.Tls.Handshakes[1].Plaintext);
         Assert.IsTrue(securedControl.IsDisposed);

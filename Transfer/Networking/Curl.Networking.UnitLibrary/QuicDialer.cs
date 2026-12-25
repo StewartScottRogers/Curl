@@ -33,6 +33,7 @@ public sealed class QuicDialer
         [CurlExitCode.SslConnectError] = "SSL connect error",
         [CurlExitCode.SendError] = "Failed sending data to the peer",
         [CurlExitCode.RecvError] = "Failure when receiving data from the peer",
+        [CurlExitCode.OperationTimedOut] = "Timeout was reached",
         [CurlExitCode.PeerFailedVerification] = "SSL peer certificate or SSH remote key was not OK",
         [CurlExitCode.InterfaceFailed] = "Failed binding local connection end",
         [CurlExitCode.BadFunctionArgument] = "A libcurl function was given a bad argument",
@@ -44,6 +45,8 @@ public sealed class QuicDialer
         [CurlExitCode.SslPinnedPubKeyNotMatch] = "SSL public key does not match pinned public key",
         [CurlExitCode.SslInvalidCertStatus] = "SSL server certificate status verification FAILED",
     };
+
+    private const string HandshakeExpiredReason = "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT";
 
     // The words for an exit a QUIC connect failed with; an exit the table lacks reads as
     // curl's own fallback rather than throwing (BL-4914).
@@ -57,8 +60,8 @@ public sealed class QuicDialer
     private readonly ITlsRandomSource _random;
     private readonly ServerCertificateVerification _verification;
 
-    // Whether the Windows stores judge the certificate, as over TCP. No Schannel is in curl's QUIC path: with --cacert or
-    // -k, curl.se's Windows build answers as the OpenSSL build does, checking no revocation but --crlfile's (measured,
+    // Whether the Windows stores judge the certificate, as over TCP. No Schannel is in curl's QUIC path: with --cacert, with
+    // --capath without --ca-native (ADR-1796) or -k, curl.se's Windows build answers as the OpenSSL build does, checking no revocation but --crlfile's (measured,
     // ADR-1781). What it does with a revoked certificate the Windows stores trust was not measured, so that is still refused.
     private readonly bool _judgesAsSchannelBuild;
 
@@ -71,7 +74,7 @@ public sealed class QuicDialer
     /// <param name="localAddress">The local address <c>--interface</c> gives, or <see langword="null" /> for any.</param>
     /// <param name="localPort">The local port <c>--local-port</c> gives, or <c>0</c> for an ephemeral one.</param>
     public QuicDialer(TlsClientOptions options, TimeProvider timeProvider, IPAddress? localAddress = null, int localPort = 0)
-        : this(new UdpChannelOpener(localAddress, localPort), options, OperatingSystem.IsWindows(), timeProvider, SystemTlsRandomSource.Instance)
+        : this(new UdpChannelOpener(localAddress, localPort), options, timeProvider)
     {
     }
 
@@ -84,7 +87,7 @@ public sealed class QuicDialer
     /// <param name="options">The TLS settings: the ones that judge the server's certificate, <c>--cert</c> and the cipher options.</param>
     /// <param name="timeProvider">The clock the handshake, its timeouts and the timings run on.</param>
     public QuicDialer(IUdpChannelOpener channelOpener, TlsClientOptions options, TimeProvider timeProvider)
-        : this(channelOpener, options, OperatingSystem.IsWindows(), timeProvider, SystemTlsRandomSource.Instance)
+        : this(channelOpener, OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, SystemTlsRandomSource.Instance)
     {
     }
 
@@ -109,18 +112,46 @@ public sealed class QuicDialer
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _random = random ?? throw new ArgumentNullException(nameof(random));
         _matchesSchannelBuild = matchesSchannelBuild;
-        _judgesAsSchannelBuild = JudgesByTheWindowsStores(matchesSchannelBuild, options);
+        _judgesAsSchannelBuild = JudgesByTheWindowsStores;
 
         // curl gives a QUIC handshake no --ciphers list, so its @SECLEVEL= command does not reach one (measured
         // with curl 8.24.0 on ngtcp2, BL-6975, ADR-1684).
         _verification = new ServerCertificateVerification(options, _judgesAsSchannelBuild, timeProvider)
         {
-            SecurityLevel = matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default,
+            TrustsCaCertificateDirectoryAlone = TrustsCaCertificateDirectoryAlone,
+            TrustsOwnRootsBesideTheWindowsStores = TrustsOwnRootsBesideTheWindowsStores,
+            IsOverQuic = true,
+            DefaultCaCertificateDirectory = DefaultCaCertificateDirectoryOf(matchesSchannelBuild),
+            SecurityLevel = SecurityLevel,
         };
     }
 
-    private static bool JudgesByTheWindowsStores(bool matchesSchannelBuild, TlsClientOptions options) =>
-        matchesSchannelBuild && !options.HasCaCertificates && !options.Insecure;
+    // The system's openssl.cnf sets one for every context, a QUIC one too (ADR-1879).
+    private int SecurityLevel => _matchesSchannelBuild ? 0 : OpenSslSecurityLevel.OfSystem(_options);
+
+    /// <summary>Gets the hashed directory trusted beside <c>--cacert</c>, or <see langword="null" /> on the Windows build, which has none (ADR-1866).</summary>
+    internal string? DefaultCaCertificateDirectory => _verification.DefaultCaCertificateDirectory;
+
+    private static string? DefaultCaCertificateDirectoryOf(bool matchesSchannelBuild) =>
+        matchesSchannelBuild ? null : SslStreamTlsProvider.OpenSslDefaultCaCertificateDirectory;
+
+    private bool JudgesByTheWindowsStores =>
+        _matchesSchannelBuild && !NamesItsOwnRoots && !_options.Insecure;
+
+    private bool NamesItsOwnRoots => _options.HasCaCertificates || TrustsCaCertificateDirectoryAlone || TrustsOwnRootsBesideTheWindowsStores;
+
+    // --capath without --cacert or --ca-native is all curl.se's Windows build trusts over QUIC (measured with curl 8.24.0, ADR-1796).
+    private bool TrustsCaCertificateDirectoryAlone =>
+        _matchesSchannelBuild && _options is { CaCertificateDirectory: not null, HasCaCertificates: false, UsesNativeCaStore: false };
+
+    // --ca-native beside --cacert or --capath adds the roots given to the Windows stores (measured with curl 8.24.0, ADR-1867), and
+    // --crlfile holds a chain those stores trust to its lists though no root is given (ADR-1897).
+    private bool TrustsOwnRootsBesideTheWindowsStores =>
+        _matchesSchannelBuild
+        && _options is { Insecure: false, CaCertificateBlob: null }
+        && (GivesACaFileOrDirectory ? _options.UsesNativeCaStore : _options.CertificateRevocationListFile is not null);
+
+    private bool GivesACaFileOrDirectory => _options.CaCertificateFile is not null || _options.CaCertificateDirectory is not null;
 
     /// <summary>
     /// Gets a value indicating whether a completed handshake writes the <c>[HTTP/3]</c> lines
@@ -132,9 +163,10 @@ public sealed class QuicDialer
     public bool WritesHttp3ConnectionLines { get; init; }
 
     /// <summary>
-    /// Tries each address in turn until a QUIC handshake completes. A failure moves on to the
-    /// next address unless it is a timeout (exit 28 or 55) or an unusable <c>--cacert</c>
-    /// (exit 77); when every address fails, the last failure is the result.
+    /// Races the addresses until a QUIC handshake completes, as curl does (<see cref="QuicAddressRace" />): the
+    /// next is dialled beside a silent one after <see cref="QuicDialRequest.HappyEyeballsTimeout" />, or at once when the
+    /// last one running fails. A connect limit that passes ends the race; when every address fails, the last
+    /// failure is the result, and only it writes curl's closing <c>Failed to connect to</c> line.
     /// </summary>
     /// <param name="request">What to dial.</param>
     /// <param name="cancellationToken">Cancels the handshake.</param>
@@ -143,19 +175,18 @@ public sealed class QuicDialer
     internal async ValueTask<MultiplexedConnectResult> DialAsync(QuicDialRequest request, CancellationToken cancellationToken)
     {
         request = WithoutDefaultConnectTimeout(request);
-        var lastFailure = default(MultiplexedConnectResult);
-        foreach (var address in request.Addresses)
+        if (RemainingOfTheConnectLimit(request) <= TimeSpan.Zero)
         {
-            var (result, tryNextAddress) = await AttemptWithinTheConnectLimitAsync(request, new IPEndPoint(address, request.Port), tunnel: null, cancellationToken).ConfigureAwait(false);
-            if (!tryNextAddress)
-            {
-                return result;
-            }
-
-            lastFailure = result;
+            return TimedOutBeforeTheFirstDial(request);
         }
 
-        return lastFailure!;
+        var report = new QuicRaceReport(request.Addresses.Count);
+        var race = new QuicAddressRace(
+            request.Addresses.Count,
+            request.HappyEyeballsTimeout,
+            _timeProvider,
+            (index, token) => AttemptWithinTheConnectLimitAsync(request with { Race = report }, new IPEndPoint(request.Addresses[index], request.Port), tunnel: null, token));
+        return await race.RunAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -200,7 +231,7 @@ public sealed class QuicDialer
         CancellationToken cancellationToken)
     {
         request = WithoutDefaultConnectTimeout(request);
-        var (result, _) = await AttemptWithinTheConnectLimitAsync(request, proxyEndPoint, tunnel, cancellationToken).ConfigureAwait(false);
+        var result = await AttemptWithinTheConnectLimitAsync(request, proxyEndPoint, tunnel, cancellationToken).ConfigureAwait(false);
         if (result.Connection is null)
         {
             await tunnel.DisposeAsync().ConfigureAwait(false);
@@ -210,16 +241,27 @@ public sealed class QuicDialer
     }
 
     // One attempt in what is left of the connect's limit, or the timeout when nothing is left.
-    private async ValueTask<(MultiplexedConnectResult Result, bool TryNextAddress)> AttemptWithinTheConnectLimitAsync(
+    private async ValueTask<MultiplexedConnectResult> AttemptWithinTheConnectLimitAsync(
         QuicDialRequest request,
         IPEndPoint endPoint,
         IDatagramChannel? tunnel,
         CancellationToken cancellationToken)
     {
-        var remaining = request.ConnectTimeout - _timeProvider.GetElapsedTime(request.Started);
+        var remaining = RemainingOfTheConnectLimit(request);
         return remaining <= TimeSpan.Zero
-            ? (TimedOut(request), false)
+            ? TimedOut(request, handshakeExpiry: null)
             : await AttemptAsync(request, endPoint, remaining, tunnel, cancellationToken).ConfigureAwait(false);
+    }
+
+    private TimeSpan? RemainingOfTheConnectLimit(QuicDialRequest request) =>
+        request.ConnectTimeout - _timeProvider.GetElapsedTime(request.Started);
+
+    // A limit the resolve used up: curl still names the first address, then times out; -m gives --connect-timeout's
+    // lines here (measured with curl 8.24.0, BL-7279).
+    private MultiplexedConnectResult TimedOutBeforeTheFirstDial(QuicDialRequest request)
+    {
+        request.Target.Events.ReportInfo($"  Trying {new IPEndPoint(request.Addresses[0], request.Port)}...");
+        return TimedOut(request with { IsConnectLimitMaxTime = false }, handshakeExpiry: null);
     }
 
     // curl's default 300 s connect timeout does not govern a QUIC handshake: ngtcp2's own 10 s
@@ -231,7 +273,7 @@ public sealed class QuicDialer
     // One address: curl's Trying line (none through a tunnel), the ClientHello's suites and
     // --cert certificate, then the connect; the certificate is disposed once the handshake no
     // longer needs it.
-    private async ValueTask<(MultiplexedConnectResult Result, bool TryNextAddress)> AttemptAsync(
+    private async ValueTask<MultiplexedConnectResult> AttemptAsync(
         QuicDialRequest request,
         IPEndPoint endPoint,
         TimeSpan? handshakeTimeout,
@@ -246,19 +288,19 @@ public sealed class QuicDialer
         if (CeilingExcludesTls13)
         {
             var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, "QUIC needs TLS 1.3, which the TLS version ceiling excludes.") { EndsWithFailedToConnect = true, ClosingWords = WordsOf(CurlExitCode.CouldntConnect) };
-            return FailedAttempt(request, endPoint, noVersion);
+            return Failed(request, endPoint, noVersion);
         }
 
         var (tls, loadedCertificate, preparationFailure) = PrepareTls(request, endPoint);
         using var clientCertificate = loadedCertificate;
         return tls is null
-            ? (preparationFailure!, false)
+            ? preparationFailure!
             : await ConnectAsync(request, endPoint, tls, handshakeTimeout, tunnel, cancellationToken).ConfigureAwait(false);
     }
 
     // The trust anchors, the channel (the tunnel when there is one) and the handshake, once
     // the ClientHello is ready.
-    private async ValueTask<(MultiplexedConnectResult Result, bool TryNextAddress)> ConnectAsync(
+    private async ValueTask<MultiplexedConnectResult> ConnectAsync(
         QuicDialRequest request,
         IPEndPoint endPoint,
         Tls13ClientSettings tls,
@@ -270,14 +312,15 @@ public sealed class QuicDialer
         var (channel, openFailure) = await OpenChannelAsync(request, endPoint, tunnel, cancellationToken).ConfigureAwait(false);
         if (channel is null)
         {
-            return (openFailure!, true);
+            return openFailure!;
         }
 
-        request.Target.Events.ReportTlsTrust(DescribeTrust(request.Target.Host));
         var (verifier, clientCertificate, unusable) = CreateVerifier(request.Target.Host, tls.ClientCertificate);
+        request.Target.Events.ReportTlsTrust(DescribeTrust(request.Target.Host, unusable));
         if (verifier is null)
         {
-            return (await TrustAnchorsUnusableAsync(channel, tunnel, unusable!).ConfigureAwait(false), false);
+            var trustFailure = await TrustAnchorsUnusableAsync(request, channel, tunnel, unusable!).ConfigureAwait(false);
+            return Failed(request, endPoint, trustFailure);
         }
 
         var handshakeStarted = _timeProvider.GetTimestamp();
@@ -285,14 +328,15 @@ public sealed class QuicDialer
         var (status, failure, cancellation) = await RunHandshakeAndJudgeStatusAsync(request, endPoint, handshake, channel, verifier, handshakeTimeout, cancellationToken).ConfigureAwait(false);
         if (failure is null && cancellation is null)
         {
-            return (Connected(request, endPoint, handshake, channel, verifier, status, handshakeStarted), false);
+            return Connected(request, endPoint, handshake, channel, verifier, status, handshakeStarted);
         }
 
         failure = ReportAnyRefusedCertificate(request, handshake, verifier, failure);
         handshake.Dispose();
         await channel.DisposeAsync().ConfigureAwait(false);
         cancellation?.Throw();
-        return FailedAttempt(request, endPoint, failure!);
+        var result = Failed(request, endPoint, failure!);
+        return result.WithPeerCertificates(CertificatesListedFor(failure!, verifier));
     }
 
     // The handshake, then --cert-status over what it accepted; a status refused is the failure (ADR-1795).
@@ -316,6 +360,13 @@ public sealed class QuicDialer
             ? (status, await RefuseStapledStatusAsync(request, handshake, channel, verifier, status).ConfigureAwait(false), null)
             : (status, null, null);
     }
+
+    // What %{certs} lists of a failed connect: all the server sent when the name, the pin or the stapled status was refused, which
+    // curl judges once the handshake is over; none for a chain refused inside it (measured with curl 8.24.0, BL-7102, ADR-1713).
+    private static IReadOnlyList<ReadOnlyMemory<byte>> CertificatesListedFor(QuicHandshakeFailure failure, HandBuiltCertificateVerifier verifier) =>
+        failure.ExitCode == CurlExitCode.SslInvalidCertStatus || verifier.Observed.HostNameMismatched || verifier.Observed.PinnedPublicKeyRefused
+            ? verifier.PeerCertificates
+            : [];
 
     // What --cert-status finds in the staple of a certificate otherwise accepted, or null without the option (ADR-1795).
     private OcspStapleOutcome? StatusOf(HandBuiltCertificateVerifier verifier) =>
@@ -357,7 +408,20 @@ public sealed class QuicDialer
     }
 
     private QuicHandshakeFailure? ReportAnyRefusedCertificate(QuicDialRequest request, QuicClientConnectionState handshake, HandBuiltCertificateVerifier verifier, QuicHandshakeFailure? failure) =>
-        failure?.TlsFailure?.CertificateRejection is null ? failure : ReportRefusedCertificate(request, handshake, verifier, failure);
+        failure switch
+        {
+            { TlsFailure.IsCertificateRejection: true } => ReportRefusedCertificate(request, handshake, verifier, failure),
+            { TlsFailure: not null } or { ExitCode: CurlExitCode.RecvError } => ReportUnfinishedHandshake(request, failure),
+            _ => failure,
+        };
+
+    // The TLS handshake failed for another reason, or the transport parameters in it were refused, the one exit 56 a handshake ends
+    // with: %{ssl_verify_result} is 1 even where the certificate was found good (measured, ADR-1895).
+    private static QuicHandshakeFailure ReportUnfinishedHandshake(QuicDialRequest request, QuicHandshakeFailure failure)
+    {
+        request.Target.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
+        return failure;
+    }
 
     // A certificate the verifier refused, as curl 8.24.0 reports it over QUIC (ADR-1781): the error is always the closing "Failed to
     // connect to" line. A refused chain has no reason and no handshake lines. The name and the pinned key are judged once the
@@ -374,7 +438,15 @@ public sealed class QuicDialer
     {
         var events = request.Target.Events;
         var observed = verifier.Observed;
-        (observed.PinnedPublicKeyRefused ? observed : observed with { VerifyResult = OpenSslVerifyResult.Unspecified }).ReportVerifyResult(events, isProxy: false, _judgesAsSchannelBuild);
+        if (observed.PinnedPublicKeyRefused)
+        {
+            observed.ReportVerifyResult(events, isProxy: false, _judgesAsSchannelBuild);
+        }
+        else
+        {
+            events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
+        }
+
         var reason = observed.HostNameMismatched ? NameMismatchReason(request.Target.Host)
             : observed.PinnedPublicKeyRefused ? failure.Message
             : string.Empty;
@@ -389,16 +461,9 @@ public sealed class QuicDialer
     private static string NameMismatchReason(string targetHost) =>
         TlsFailureMessages.OpenSslPeerFailedVerification(SslPolicyErrors.RemoteCertificateNameMismatch, chain: null, SslStreamTlsProvider.VerifiedHostName(targetHost, insecure: false)!);
 
-    // A failed attempt's result, and whether the next address is tried: not once the connect has timed out.
-    private (MultiplexedConnectResult Result, bool TryNextAddress) FailedAttempt(QuicDialRequest request, IPEndPoint endPoint, QuicHandshakeFailure failure)
-    {
-        var result = Failed(request, endPoint, failure);
-        return (result, result.ExitCode != CurlExitCode.OperationTimedOut && LeavesTimeForTheNextAddress(failure));
-    }
-
     // The failure for trust anchors or revocation lists that cannot be read; the socket opened is closed,
-    // and a tunnel left to DialThroughTunnelAsync, which closes it.
-    private async ValueTask<MultiplexedConnectResult> TrustAnchorsUnusableAsync(IDatagramChannel channel, IDatagramChannel? tunnel, Exception unusable)
+    // and a tunnel left to DialThroughTunnelAsync, which closes it. curl goes on to the next address (measured with 8.24.0, ADR-1796).
+    private async ValueTask<QuicHandshakeFailure> TrustAnchorsUnusableAsync(QuicDialRequest request, IDatagramChannel channel, IDatagramChannel? tunnel, Exception unusable)
     {
         if (tunnel is null)
         {
@@ -406,13 +471,37 @@ public sealed class QuicDialer
         }
 
         var (exitCode, message) = _verification.TrustAnchorsUnusable(unusable);
-        return MultiplexedConnectResult.Failed(exitCode, message);
+        request.Target.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy: false);
+        return new QuicHandshakeFailure(exitCode, exitCode == CurlExitCode.SslCacertBadfile ? CaCertificatesUnusableReason(message) : message) { EndsWithFailedToConnect = true };
     }
+
+    // The Windows build names the --cacert file and the --capath directory; the OpenSSL build's message stands otherwise.
+    private string CaCertificatesUnusableReason(string openSslMessage) =>
+        _matchesSchannelBuild && _options is { CaCertificateBlob: null, CaCertificateFile: { } file }
+            ? TlsFailureMessages.LibreSslCaCertificateFileUnusable(file, _options.CaCertificateDirectory)
+            : openSslMessage;
 
     // What the ClientHello offers, in the order HandBuiltTlsProvider prepares it: the suites,
     // then the --cert certificate. Both QUIC builds run on the OpenSSL API (ADR-0290): curl.se's
     // LibreSSL build on Windows sends its measured hello, the OpenSSL build elsewhere its own.
     private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTls(QuicDialRequest request, IPEndPoint endPoint)
+    {
+        var prepared = PrepareTlsSettings(request, endPoint);
+        if (prepared.Tls is null || CanWriteHelloWith(prepared.Tls))
+        {
+            return prepared;
+        }
+
+        prepared.ClientCertificate?.Dispose();
+        var unwritable = new QuicHandshakeFailure(CurlExitCode.SendError, "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE") { EndsWithFailedToConnect = true };
+        return (null, null, Failed(request, endPoint, unwritable));
+    }
+
+    // LibreSSL fails to write a hello that needs a key share on a curve it cannot make one for (BL-7330).
+    private bool CanWriteHelloWith(Tls13ClientSettings tls) =>
+        !_matchesSchannelBuild || tls.KeyShareGroups.All(TlsNamedGroup.CanLibreSslShare);
+
+    private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTlsSettings(QuicDialRequest request, IPEndPoint endPoint)
     {
         var targetHost = request.Target.Host;
         var (suites, cipherFailure) = SelectCipherSuites();
@@ -429,28 +518,34 @@ public sealed class QuicDialer
             return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
-        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options, _matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default);
+        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(
+            _options,
+            SecurityLevel,
+            _matchesSchannelBuild ? ClientCertificateLibrary.LibreSsl : ClientCertificateLibrary.OpenSsl);
         if (certificateFailure is not null)
         {
             return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));
         }
 
-        var tls = profile with
+
+        var tls = groups! with
         {
             CipherSuites = suites ?? profile.CipherSuites,
-            SupportedGroups = groups!.SupportedGroups,
-            KeyShareGroups = groups.KeyShareGroups,
             ClientCertificate = HandBuiltTlsProvider.ToTlsClientCertificate(certificate),
         };
         return (AskingForTheStatus(tls), certificate, null);
     }
 
     // --cert-status asks for the stapled OCSP response, right after supported_groups as OpenSSL sends it; LibreSSL shuffles its
-    // extensions (ADR-1795). StatusOf judges the response, so the handshake lets any through.
+    // extensions (ADR-1795). StatusOf judges the response, so the handshake lets any through but, in the OpenSSL build, one that
+    // cannot be decoded. Without the option LibreSSL passes over a staple and OpenSSL refuses it (ADR-1868).
     private Tls13ClientSettings AskingForTheStatus(Tls13ClientSettings tls) => tls with
     {
         RequestOcspStatus = _options.RequireCertificateStatus,
         DefersCertificateStatusRejection = _options.RequireCertificateStatus,
+        IgnoresUnrequestedOcspResponse = _matchesSchannelBuild,
+        RefusesUndecodableOcspResponse = !_matchesSchannelBuild,
+        RecognisedExtensions = _matchesSchannelBuild ? RecognisedTlsExtensions.LibreSsl : RecognisedTlsExtensions.OpenSsl,
         TimeProvider = _timeProvider,
         ExtensionOrder = ClientHelloProfileMapping.WithStatusRequest(tls.ExtensionOrder, _options.RequireCertificateStatus),
     };
@@ -460,12 +555,22 @@ public sealed class QuicDialer
     private static QuicHandshakeFailure RefusedCipherSetting(string message) =>
         new(CurlExitCode.SslCipher, message) { EndsWithFailedToConnect = true };
 
-    // --curves as the OpenSSL API both QUIC builds run on reads it (BL-6572, STD-385): the same
-    // reading the TCP path gives it, over the groups and key shares the QUIC hello offers; without
-    // --curves the hello's own stay. QUIC always offers TLS 1.3, so the TLS 1.3 failures apply.
-    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurves(Tls13ClientSettings profile)
+    // --curves over the groups and key shares the QUIC hello offers, read as the build's TLS library reads it:
+    // LibreSSL in the Windows build (ADR-1923), OpenSSL elsewhere.
+    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurves(Tls13ClientSettings profile) =>
+        _matchesSchannelBuild && _options.Curves is { } curves ? ApplyCurvesAsLibreSsl(profile, curves) : ApplyCurvesAsOpenSsl(profile);
+
+    private static (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurvesAsLibreSsl(Tls13ClientSettings profile, string curves) =>
+        LibreSslGroupList.Parse(curves) is { } offered
+            ? (profile with { SupportedGroups = offered.Groups, KeyShareGroups = offered.KeyShares }, null)
+            : (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.CurvesListRefused(curves)));
+
+    // The same reading the TCP path gives it (BL-6572, STD-385); without --curves the hello's own stay. QUIC always offers
+    // TLS 1.3, so the TLS 1.3 failures apply. The lists of the system's openssl.cnf stand where no option does; --sigalgs
+    // reaches no QUIC handshake (ADR-1879).
+    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurvesAsOpenSsl(Tls13ClientSettings profile)
     {
-        if (_options.Curves is null)
+        if (_options.Curves is null && _options.SystemPolicy.KeepsDefaultGroupsAndSignatureAlgorithms)
         {
             return (profile, null);
         }
@@ -479,7 +584,12 @@ public sealed class QuicDialer
         var (applied, failure) = CurvesAndSignatureAlgorithms.Apply(offered, _options with { SignatureAlgorithms = null, MaximumVersion = TlsVersion.Tls13 }, matchesSchannelBuild: false, securityLevel: 0);
         return applied is null
             ? (null, failure)
-            : (profile with { SupportedGroups = applied.SupportedGroups, KeyShareGroups = applied.KeyShareGroups }, null);
+            : (profile with
+            {
+                SupportedGroups = applied.SupportedGroups,
+                KeyShareGroups = applied.KeyShareGroups,
+                SignatureAlgorithms = _options.SystemPolicy.SignatureAlgorithms is null ? profile.SignatureAlgorithms : applied.SignatureAlgorithms,
+            }, null);
     }
 
     // QUIC carries TLS 1.3 only, so a --tls-max (or --tlsv1.0/1.1/1.2 ceiling) below it leaves no
@@ -491,7 +601,7 @@ public sealed class QuicDialer
     // HandBuiltTlsProvider's message.
     private (IReadOnlyList<ushort>? Suites, string? FailureMessage) SelectCipherSuites()
     {
-        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers);
+        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers, _options.SystemPolicy);
         if (suites is null)
         {
             return (null, failureMessage);
@@ -512,7 +622,7 @@ public sealed class QuicDialer
             var (chainPolicy, anchorsBesideSystemStore, revocationLists) = _verification.ReadTrustAnchors();
             return (
                 new HandBuiltCertificateVerifier(_verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost),
-                _matchesSchannelBuild ? clientCertificate : _verification.WithIssuer(clientCertificate, chainPolicy, anchorsBesideSystemStore, OpenSslSecurityLevel.Default),
+                _matchesSchannelBuild ? clientCertificate : _verification.WithIssuer(clientCertificate, chainPolicy, anchorsBesideSystemStore, SecurityLevel),
                 null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
@@ -616,7 +726,7 @@ public sealed class QuicDialer
         };
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
         var message = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {WordsOf(exitCode)}";
-        request.Target.Events.ReportInfo(message);
+        ReportFailedToConnectAfterTheLastAddress(request, message);
         return MultiplexedConnectResult.Failed(exitCode, message);
     }
 
@@ -633,7 +743,7 @@ public sealed class QuicDialer
     {
         try
         {
-            return (await new QuicClientConnector(_timeProvider).RunHandshakeAsync(handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false), null);
+            return (await new QuicClientConnector(_timeProvider) { Progress = request.Target.QuicConnectProgress }.RunHandshakeAsync(handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false), null);
         }
         catch (SocketException exception)
         {
@@ -663,10 +773,6 @@ public sealed class QuicDialer
     private bool IsAtConnectLimit(QuicDialRequest request) =>
         request.ConnectTimeout is { } limit && TcpConnector.IsAtConnectLimit(_timeProvider.GetElapsedTime(request.Started), limit);
 
-    // A timeout used the connect's time up; any other failure leaves the next address worth trying.
-    private static bool LeavesTimeForTheNextAddress(QuicHandshakeFailure failure) =>
-        failure.ExitCode is not (CurlExitCode.OperationTimedOut or CurlExitCode.SendError);
-
     // curl.se's Windows build words WSAECONNRESET "Connection was reset" here (measured, ADR-0144).
     private string SocketFailureReason(SocketException exception) =>
         _matchesSchannelBuild && exception.SocketErrorCode == SocketError.ConnectionReset
@@ -675,12 +781,25 @@ public sealed class QuicDialer
 
     // On Windows, without --cacert, Curl verifies against the Windows stores, which curl.se's
     // LibreSSL build names as --ca-native makes it (measured, BL-1050); its embedded bundle's
-    // "CA Blob from configuration" is not printed, as Curl embeds none (ADR-0144).
-    private TlsTrustEvent DescribeTrust(string targetHost)
+    // "CA Blob from configuration" is not printed, as Curl embeds none (ADR-0144). That build has no default CApath, and
+    // --capath without --ca-native names the directory alone (ADR-1796); with it both are named (ADR-1867).
+    // An unusable --cacert names no anchor; an unusable --crlfile follows the anchors, which are named.
+    private TlsTrustEvent DescribeTrust(string targetHost, Exception? unusable)
     {
-        var trust = SslStreamTlsProvider.DescribeTrust(_options, targetHost) with { IsQuic = true };
-        return _matchesSchannelBuild && !_options.HasCaCertificates
-            ? trust with { CaCertificateFile = null, UsesWindowsSystemStores = true }
+        var trust = SslStreamTlsProvider.DescribeTrust(_options, targetHost) with
+        {
+            IsQuic = true,
+            CertificateRevocationListFile = unusable is null ? _options.CertificateRevocationListFile : null,
+            TrustAnchorsFailedToLoad = unusable is not (null or CertificateRevocationListFileException),
+        };
+        return _matchesSchannelBuild
+            ? trust with
+            {
+                CaCertificateDirectory = _options.CaCertificateDirectory,
+                CaCertificateFile = _options.CaCertificateFile,
+                UsesWindowsSystemStores = TrustsOwnRootsBesideTheWindowsStores || !NamesItsOwnRoots,
+                UnusableCaCertificatesIgnored = _verification.IgnoredUnusableCaCertificates,
+            }
             : trust;
     }
 
@@ -763,33 +882,46 @@ public sealed class QuicDialer
     {
         if (failure.ExitCode == CurlExitCode.OperationTimedOut)
         {
-            return TimedOut(request);
+            return TimedOut(request, HandshakeExpiredReason);
         }
 
         var words = failure.ClosingWords ?? WordsOf(failure.ExitCode);
         var events = request.Target.Events;
-        ReportFailedAttempt(events, endPoint, failure.ExitCode, failure.Message, words);
+        ReportFailedAttempt(events, endPoint, failure, words);
 
         if (_timeProvider.GetElapsedTime(request.Started) >= request.ConnectTimeout)
         {
-            return FailedAfterTheConnectLimit(request, failure);
+            return request.Race.TimeOutOnce(() => FailedAfterTheConnectLimit(request, failure));
         }
 
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
         var failedToConnect = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {words}";
-        events.ReportInfo(failedToConnect);
-        return MultiplexedConnectResult.Failed(failure.ExitCode, failure.EndsWithFailedToConnect ? failedToConnect : failure.Message);
+        ReportFailedToConnectAfterTheLastAddress(request, failedToConnect);
+        return MultiplexedConnectResult.Failed(failure.ExitCode, IsWordedByFailedToConnect(failure) ? failedToConnect : failure.Message);
+    }
+
+    // ngtcp2's own handshake timeout, exit 55, is worded by the closing line too (measured with curl 8.24.0, BL-7278).
+    private static bool IsWordedByFailedToConnect(QuicHandshakeFailure failure) =>
+        failure.EndsWithFailedToConnect || failure.ExitCode == CurlExitCode.SendError;
+
+    // curl closes a connect with this line once, when no address is left to try (measured with 8.24.0, BL-7283).
+    private static void ReportFailedToConnectAfterTheLastAddress(QuicDialRequest request, string failedToConnect)
+    {
+        if (request.Race.CountFailure())
+        {
+            request.Target.Events.ReportInfo(failedToConnect);
+        }
     }
 
     // The attempt's own lines: its reason, where curl gives one, then "QUIC connect to" unless it was the handshake timeout.
-    private static void ReportFailedAttempt(ITransferEvents events, IPEndPoint endPoint, CurlExitCode exitCode, string reason, string words)
+    private static void ReportFailedAttempt(ITransferEvents events, IPEndPoint endPoint, QuicHandshakeFailure failure, string words)
     {
-        if (reason.Length != 0)
+        if (failure.Message.Length != 0)
         {
-            events.ReportInfo(reason);
+            events.ReportInfo(failure.Message);
         }
 
-        if (exitCode != CurlExitCode.SendError)
+        if (failure.ExitCode != CurlExitCode.SendError || failure.EndsWithFailedToConnect)
         {
             events.ReportInfo($"QUIC connect to {endPoint.Address} port {endPoint.Port} failed: {words}");
         }
@@ -802,17 +934,38 @@ public sealed class QuicDialer
         var milliseconds = (long)_timeProvider.GetElapsedTime(request.Started).TotalMilliseconds;
         var timedOut = TcpConnector.ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime: false);
         request.Target.Events.ReportInfo(timedOut);
-        request.Target.Events.ReportInfo($"Failed to connect to {request.Target.Host}:{request.Target.Port} after {milliseconds} ms: Timeout was reached");
+        ReportFailedToConnectAfterTheTimeout(request, milliseconds);
         return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, failure.IsReceiveFailure ? failure.Message : timedOut);
     }
 
+    private static void ReportFailedToConnectAfterTheTimeout(QuicDialRequest request, long milliseconds) =>
+        request.Target.Events.ReportInfo($"Failed to connect to {request.Target.Host}:{request.Target.Port} after {milliseconds} ms: {WordsOf(CurlExitCode.OperationTimedOut)}");
+
     // --connect-timeout counts from the connect's start, across every address (ADR-0117), and the
-    // message never names less than it (ADR-1457). Only a connect with a limit times out.
-    private MultiplexedConnectResult TimedOut(QuicDialRequest request)
+    // message never names less than it (ADR-1457). Only a connect with a limit times out. -m ending it gives the timeout
+    // line alone; --connect-timeout follows it with "Failed to connect to", and, when it ends a handshake, puts ngtcp2's
+    // handshake expiry before it and makes that the error (curl 8.24.0, BL-7130).
+    private MultiplexedConnectResult TimedOut(QuicDialRequest request, string? handshakeExpiry) =>
+        // Beside an attempt that already failed, curl's error is the timeout's, not the handshake expiry's (measured, BL-7298).
+        request.Race.TimeOutOnce(() => ReportTimedOut(request, request.Race.HasFailure ? null : handshakeExpiry));
+
+    private MultiplexedConnectResult ReportTimedOut(QuicDialRequest request, string? handshakeExpiry)
     {
         var milliseconds = TcpConnector.TimedOutMilliseconds(_timeProvider.GetElapsedTime(request.Started), request.ConnectTimeout.GetValueOrDefault());
         var message = TcpConnector.ConnectionTimeoutMessage(milliseconds, request.IsConnectLimitMaxTime);
+        if (request.IsConnectLimitMaxTime)
+        {
+            request.Target.Events.ReportInfo(message);
+            return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+        }
+
+        if (handshakeExpiry is not null)
+        {
+            request.Target.Events.ReportInfo(handshakeExpiry);
+        }
+
         request.Target.Events.ReportInfo(message);
-        return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+        ReportFailedToConnectAfterTheTimeout(request, milliseconds);
+        return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, handshakeExpiry ?? message);
     }
 }

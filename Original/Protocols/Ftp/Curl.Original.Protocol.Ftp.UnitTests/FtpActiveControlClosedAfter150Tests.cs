@@ -60,7 +60,8 @@ public sealed class FtpActiveControlClosedAfter150Tests
                     mutable.Events = events;
                 }
 
-                // Far past any scheduling stall: the test ends because the control connection did.
+                // The clock stands still, so the accept limit never passes however slow the computer is.
+                mutable.TimeProvider = new SteppingTimeProvider();
                 mutable.FtpAcceptTimeout = TimeSpan.FromMinutes(5);
             });
         var handler = new FtpProtocolHandler(

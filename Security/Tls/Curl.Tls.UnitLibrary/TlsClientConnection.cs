@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace Curl.Tls;
 
@@ -92,7 +93,7 @@ public static class TlsClientConnection
         while (await ReadHandshakeFragmentAsync(transport, cancellationToken).ConfigureAwait(false) is { } fragment)
         {
             handshakeBytes.AddRange(fragment);
-            HandshakeMessageReadResult read = HandshakeMessageReader.Read(handshakeBytes.ToArray());
+            HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(handshakeBytes), RefusalOfFirstMessage);
             if (read.Message is { } message)
             {
                 return IsTls12ServerHello(message);
@@ -124,8 +125,11 @@ public static class TlsClientConnection
         return read < length ? null : fragment;
     }
 
+    // The server answers the ClientHello with a ServerHello; the TLS 1.3 client refuses anything else, and one too long, by the same rule.
+    private static TlsAlertDescription? RefusalOfFirstMessage(HandshakeType type, int length) =>
+        type == HandshakeType.ServerHello ? HandshakeMessageLimits.RefusalOf(type, length) : TlsAlertDescription.UnexpectedMessage;
+
     private static bool IsTls12ServerHello(HandshakeMessage message) =>
-        message.Type == HandshakeType.ServerHello
-        && ServerHello.Decode(message.Body) is { Succeeded: true } hello
+        ServerHello.Decode(message.Body) is { Succeeded: true } hello
         && hello.Value.Extensions.All(extension => extension.Type != TlsExtensionType.SupportedVersions);
 }

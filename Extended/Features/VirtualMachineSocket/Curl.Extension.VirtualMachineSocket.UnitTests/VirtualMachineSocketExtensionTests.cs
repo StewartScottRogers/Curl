@@ -28,6 +28,7 @@ public sealed class VirtualMachineSocketExtensionTests
         await result.Connection!.DisposeAsync();
 
         Assert.AreSame(VirtualMachineSocketExtension.Option, hook.Option);
+        Assert.IsTrue(hook.ReachesOneEndpointOnly);
         Assert.AreEqual(new VsockAddress(VsockAddress.HostCid, 8080), ((VirtualMachineSocketConnectionHook)hook).Address);
         CollectionAssert.AreEqual(new[] { new VsockAddress(2, 8080) }, opener.Opened);
         Assert.AreNotSame(CurlConnector, hook.ConnectorOver(CurlConnector));

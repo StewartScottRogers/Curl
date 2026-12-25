@@ -292,6 +292,17 @@ public sealed class QuicClientConnectionState : IDisposable
         return Flush(ignoreCongestionWindow: true);
     }
 
+    /// <summary>
+    /// Returns a 1-RTT PING, whatever the congestion window says, so the server hears from whatever address the client
+    /// now sends from (RFC 9000 section 9.2). For a connection whose handshake is complete and has not failed.
+    /// </summary>
+    /// <returns>The datagrams to send.</returns>
+    public IReadOnlyList<byte[]> PingPath()
+    {
+        application.QueueFrame(new QuicPingFrame());
+        return Flush(ignoreCongestionWindow: true);
+    }
+
     /// <summary>Returns the datagrams carrying what waits to be sent, such as the stream data, STOP_SENDING or raised limits the application's use of <see cref="Streams" /> queued, as far as the congestion window allows; nothing once the connection has failed.</summary>
     /// <returns>The datagrams to send.</returns>
     public IReadOnlyList<byte[]> TakeDatagramsToSend() => Failure is null ? FlushWithOutgoingDatagrams() : [];
@@ -882,13 +893,15 @@ public sealed class QuicClientConnectionState : IDisposable
     {
         if (tls.ApplicationProtocol is null)
         {
-            Fail(new QuicHandshakeFailure(CurlExitCode.SslConnectError, "The server chose no ALPN protocol; QUIC requires one."), QuicHandshakeFailures.CryptoError(TlsAlertDescription.NoApplicationProtocol));
+            // QUIC requires one (RFC 9001 section 8.1). curl connects without; Curl does not (Known-Upstream-Curl-Defects.md).
+            var failure = new TlsHandshakeFailure(TlsAlertDescription.NoApplicationProtocol, null);
+            Fail(QuicHandshakeFailures.FromTls(failure), QuicHandshakeFailures.CryptoError(failure.Alert));
             return;
         }
 
         if (ServerTransportParameters is null)
         {
-            Fail(new QuicHandshakeFailure(CurlExitCode.SslConnectError, "The server sent no QUIC transport parameters."), QuicHandshakeFailures.CryptoError(TlsAlertDescription.MissingExtension));
+            Fail(QuicHandshakeFailures.TransportParametersRefused, QuicHandshakeFailures.CryptoError(TlsAlertDescription.MissingExtension));
             return;
         }
 

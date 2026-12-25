@@ -23,6 +23,7 @@ public sealed class WsStatusLineTests
     [DataRow("HTTP/2 101x", 200)]
     [DataRow("HTTP/2 1x1 Sw", 200)]
     [DataRow("HTTP/2-101 Sw", 200)]
+    [DataRow("HTTP/1.1 099 Sw", 99)]
     public void ParseStatusCode_AcceptedLine_ReturnsTheCode(string line, int statusCode)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
@@ -43,7 +44,6 @@ public sealed class WsStatusLineTests
     [DataRow("HTTP/1.1 1x1 Sw", "Unsupported HTTP/1 subversion in response")]
     [DataRow("HTTP/1.1-101 Sw", "Unsupported HTTP/1 subversion in response")]
     [DataRow("HTTP/1.1 10", "Unsupported HTTP/1 subversion in response")]
-    [DataRow("HTTP/1.1 099 Sw", "Unsupported response code in HTTP response")]
     public void ParseStatusCode_RefusedLine_FailsWithExit1(string line, string message)
     {
         var diagnostics = TestDiagnostics.For(TestContext);

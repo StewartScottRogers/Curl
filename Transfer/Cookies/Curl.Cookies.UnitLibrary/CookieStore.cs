@@ -301,13 +301,9 @@ public sealed class CookieStore : ICookieStore
         IReadOnlyList<Cookie> read = NetscapeCookieFile.Read(reader, now, events, out bool isLineTooLong);
         foreach (Cookie cookie in read.Where(cookie => (!discardSessionCookies || !cookie.IsSessionCookie) && !(isLive && string.IsNullOrEmpty(cookie.Domain))))
         {
-            if (IsSetOnPublicSuffix(cookie))
+            if (AsReadFromACookieFile(cookie, events) is { } kept)
             {
-                events.ReportInfo($"cookie '{cookie.Name}' dropped, domain '[file]' must not set cookies for '{cookie.Domain}'");
-            }
-            else
-            {
-                accepted.Add(cookie);
+                accepted.Add(kept);
             }
         }
 
@@ -615,14 +611,32 @@ public sealed class CookieStore : ICookieStore
     }
 
     /// <summary>
-    /// Whether curl 8.22.0 drops <paramref name="cookie"/>, read from a <c>-b</c> file, for its domain: one with a
-    /// domain that is not an IP address (<c>Curl_host_is_ipnum</c>, so a bracketed <c>[::1]</c> is not one) and that
-    /// <see cref="PublicSuffixList.IsCookieFileDomainAcceptable"/> refuses (upstream test409, BL-2165).
+    /// <paramref name="cookie"/>, read from a <c>-b</c> file, as curl 8.24.0 stores it for its domain (ADR-1872).
+    /// A domain that is not an IP address (<c>Curl_host_is_ipnum</c>, so a bracketed <c>[::1]</c> is not one) and is a
+    /// public suffix, such as <c>co.uk</c> or <c>intranet</c>, makes the cookie host-only; one too long is dropped with
+    /// curl's <c>-v</c> line, and an empty one is dropped with none.
     /// </summary>
-    private static bool IsSetOnPublicSuffix(Cookie cookie) =>
-        cookie.Domain is { } domain
-        && !IsIpAddressLiteral(domain)
-        && !PublicSuffixList.Embedded.IsCookieFileDomainAcceptable(domain, cookie.IncludesSubdomains);
+    /// <returns>The cookie to store, or <see langword="null"/> when it is dropped.</returns>
+    private static Cookie? AsReadFromACookieFile(Cookie cookie, ITransferEvents events)
+    {
+        if (cookie.Domain is not { } domain || IsIpAddressLiteral(domain))
+        {
+            return cookie;
+        }
+
+        if (domain.Length == 0)
+        {
+            return null;
+        }
+
+        if (PublicSuffixList.IsTooLongForACookie(domain))
+        {
+            events.ReportInfo($"cookie '{cookie.Name}' dropped, domain '[file]' must not set cookies for '{domain}'");
+            return null;
+        }
+
+        return PublicSuffixList.Embedded.IsPublicSuffixDomain(domain) ? cookie with { IncludesSubdomains = false } : cookie;
+    }
 
     /// <summary>
     /// <c>Curl_host_is_ipnum</c>: a dotted-quad IPv4 address or an unbracketed IPv6 address, as <c>inet_pton</c>

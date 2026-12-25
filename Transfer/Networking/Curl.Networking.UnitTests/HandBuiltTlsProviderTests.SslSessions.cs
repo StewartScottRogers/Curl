@@ -24,7 +24,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_WithSessionCache_TracksTheConnectionsTickets()
+    public async Task AuthenticateAsClientAsync_WithSessionCache_KeepsTheConnectionsTickets()
     {
         using var pki = new OcspTestPki();
         var sessions = new TlsSessionCache(TimeProvider.System);
@@ -48,7 +48,7 @@ public sealed partial class HandBuiltTlsProviderTests
         ConnectResult result;
         using (Diagnostics.Phase("TLS handshake"))
         {
-            result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, CancellationToken.None);
+            result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer }, CertificateHost, CancellationToken.None);
         }
 
         ActConnectResult(result);
@@ -81,17 +81,5 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual(8443, HandBuiltTlsProvider.PortOf(new IPEndPoint(IPAddress.Loopback, 8443)));
         Diagnostics.Assert("port of null", 443, portOfNull);
         Assert.AreEqual(443, HandBuiltTlsProvider.PortOf(null));
-    }
-
-    [TestMethod]
-    public void ReceivedSessionsOf_AStreamThatIsNotTls13_IsEmpty()
-    {
-        Diagnostics.Arrange("stream", "an empty MemoryStream, not a TLS 1.3 stream");
-
-        var sessions = HandBuiltTlsProvider.ReceivedSessionsOf(new MemoryStream());
-
-        Diagnostics.Act("received sessions", sessions.Count);
-        Diagnostics.Assert("received sessions", 0, sessions.Count);
-        Assert.IsEmpty(sessions);
     }
 }

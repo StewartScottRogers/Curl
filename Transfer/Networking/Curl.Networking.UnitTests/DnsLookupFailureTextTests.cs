@@ -32,6 +32,7 @@ public sealed class DnsLookupFailureTextTests
     [DataRow(DnsLookupFailure.ObliviousDohProxyCertificateNotTrusted, "Oblivious DoH proxy certificate not trusted")]
     [DataRow(DnsLookupFailure.ObliviousDohTargetUnreachable, "Oblivious DoH target unreachable")]
     [DataRow(DnsLookupFailure.ObliviousDohTargetCertificateNotTrusted, "Oblivious DoH target certificate not trusted")]
+    [DataRow(DnsLookupFailure.DnsOverQuicCertificateNotTrusted, "DNS-over-QUIC server certificate not trusted")]
     [DataRow((DnsLookupFailure)99, "")]
     [DataRow((DnsLookupFailure)(-1), "")]
     public void Describe_EachFailure_IsCaresText(DnsLookupFailure failure, string expected)

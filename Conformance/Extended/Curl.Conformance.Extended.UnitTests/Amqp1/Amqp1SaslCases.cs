@@ -1,5 +1,6 @@
 using Curl.Conformance.Extended.Amqp1;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Amqp1.Amqp1ProtocolHeaderCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Amqp1;
@@ -9,7 +10,7 @@ namespace Curl.Conformance.Extended.UnitTests.Amqp1;
 public sealed class Amqp1SaslCases
 {
     private static Task<CurlRunResult> RunAsync(Amqp1ReferenceContainer container, params string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", "-m", "10", .. arguments, "amqp1://localhost/queue"]);
+        UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(5672, container)], ["-sS", .. arguments, "amqp1://localhost/queue"]);
 
     private static Amqp1ReferenceDescribed SaslInit(Amqp1ReferenceContainer container) => container.Frames[0].Body!;
 

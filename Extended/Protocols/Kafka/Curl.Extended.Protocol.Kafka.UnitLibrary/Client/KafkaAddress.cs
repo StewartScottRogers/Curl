@@ -6,9 +6,10 @@ namespace Curl.Extended.Protocol.Kafka.Client;
 
 /// <summary>
 /// What a <c>kafka://host[:port]/topic[/partition][?offset=N]</c> URL names (ADR-1076): the URL-decoded topic, the
-/// partition (0 when the path names none) and the offset a consume starts at (0 when the query names none).
+/// partition (0 when the path names none) and the offset a consume starts at. <c>Offset</c> is <see langword="null"/> when the
+/// query names none: the consume then starts at the oldest record the broker still holds (ADR-1885).
 /// </summary>
-internal sealed record KafkaAddress(string Topic, int Partition, long Offset)
+internal sealed record KafkaAddress(string Topic, int Partition, long? Offset)
 {
     private const string OffsetKey = "offset=";
 
@@ -32,8 +33,8 @@ internal sealed record KafkaAddress(string Topic, int Partition, long Offset)
         : int.TryParse(segments[1], NumberStyles.None, CultureInfo.InvariantCulture, out int partition) ? partition
         : throw Malformed(KafkaClientMessages.BadPartition);
 
-    private static long OffsetOf(string? query) =>
-        string.IsNullOrEmpty(query) ? 0
+    private static long? OffsetOf(string? query) =>
+        string.IsNullOrEmpty(query) ? null
         : query.StartsWith(OffsetKey, StringComparison.Ordinal)
             && long.TryParse(query.AsSpan(OffsetKey.Length), NumberStyles.None, CultureInfo.InvariantCulture, out long offset) ? offset
         : throw Malformed(KafkaClientMessages.BadQuery);

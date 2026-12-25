@@ -261,4 +261,26 @@ public sealed class TransferContextRequestsTests
         Assert.AreSame(own.DiagnosticLog, given.DiagnosticLog);
         Assert.AreEqual(4096L, given.ReceiveBufferSize);
     }
+
+    [TestMethod]
+    public void WithUpload_ATransferThatUploads_GivesThatUploadAndKeepsEverythingElse()
+    {
+        TransferContext own = new() { Url = CurlUrl.Parse("http://example.com/u"), Output = new MemoryStream(), Upload = new MemoryStream(), Http = new HttpRequestOptions { CustomMethod = "PUT" } };
+        MemoryStream upload = new();
+
+        ITransferContext given = own.WithUpload(upload);
+
+        Assert.AreSame(upload, given.Upload);
+        Assert.AreSame(own.Url, given.Url);
+        Assert.AreSame(own.Http, given.Http);
+    }
+
+    [TestMethod]
+    public void WithUpload_WithoutAContextOrUpload_Throws()
+    {
+        TransferContext own = new() { Url = CurlUrl.Parse("http://example.com/u"), Output = new MemoryStream() };
+
+        Assert.ThrowsExactly<ArgumentNullException>(() => ((ITransferContext)null!).WithUpload(Stream.Null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => own.WithUpload(null!));
+    }
 }

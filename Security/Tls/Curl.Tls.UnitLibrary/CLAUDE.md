@@ -1,8 +1,8 @@
 # Curl.Tls.UnitLibrary
 
-A hand-built TLS client for what `SslStream` cannot do, and for QUIC. ADR-0140 decides when Curl
-uses it: always inside QUIC, and over TCP only for what `SslStream` cannot offer. Everything else
-stays on `SslStreamTlsProvider` in `Curl.Networking.UnitLibrary`. Namespace `Curl.Tls`.
+A hand-built TLS client: always inside QUIC, for every TLS connection off Windows (ADR-1878), and on
+Windows over TCP only for what `SslStream` cannot offer (ADR-0140); the rest of Windows stays on
+`SslStreamTlsProvider` in `Curl.Networking.UnitLibrary`. Namespace `Curl.Tls`.
 
 ## Rules
 

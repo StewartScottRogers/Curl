@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Curl.Extension.Abstractions.Connection;
 
 namespace Curl.Extension.Abstractions.Certificates;
 
@@ -50,6 +51,54 @@ public sealed class CertificateCheckHooks
     /// <returns><paramref name="curlDatagramConnector" /> itself without a hook, otherwise a connector that adds the refusal to its failure.</returns>
     public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) =>
         Hooks.Count == 0 ? curlDatagramConnector : new ResolverRefusalNamingDatagramConnector(curlDatagramConnector);
+
+    /// <summary>
+    /// Hands the checks the tunnel <paramref name="connectionHooks" /> carries the option group's transfers through, for the
+    /// lookups they make themselves (ADR-1828). A host calls it once the group's connectors exist and before any transfer.
+    /// A tunnel that
+    /// carries no datagrams, and so leaves curl's connector for them, opens no channel for a check. Without a tunnel (<see cref="ConnectionHooks.OpensTunnel" />) the checks look up directly.
+    /// </summary>
+    /// <param name="connectionHooks">The connection hook the option group activated.</param>
+    /// <param name="curlConnector">The connector curl would use.</param>
+    /// <param name="curlTlsProvider">The TLS provider curl built from the option group's TLS options.</param>
+    /// <param name="curlDatagramConnector">The datagram connector curl would use.</param>
+    public void LookUpThroughTunnelOf(ConnectionHooks connectionHooks, IConnector curlConnector, ITlsProvider curlTlsProvider, IDatagramConnector curlDatagramConnector)
+    {
+        ArgumentNullException.ThrowIfNull(connectionHooks);
+        if (connectionHooks.OpensTunnel)
+        {
+            IDatagramConnector datagrams = connectionHooks.DatagramConnectorOver(curlDatagramConnector);
+            LookUpThrough(new CertificateCheckTunnel(
+                connectionHooks.ConnectorOver(curlConnector, curlTlsProvider),
+                ReferenceEquals(datagrams, curlDatagramConnector) ? CertificateCheckTunnel.CarryingNothing.DatagramConnector : datagrams));
+        }
+    }
+
+    /// <summary>
+    /// Makes the checks of the DNS resolver's own server refuse every lookup when <paramref name="connectionHooks" /> opens a
+    /// tunnel. A <c>--doh-url</c> or <c>--dns-over-tls</c> server is then asked only for the tunnel server's own name, before the
+    /// tunnel is open, so a lookup about its certificate could leave only outside it (ADR-1828). Without a tunnel it changes nothing.
+    /// </summary>
+    /// <param name="connectionHooks">The connection hook the option group activated.</param>
+    /// <returns>These hooks.</returns>
+    public CertificateCheckHooks RefusingLookupsBesideTunnelOf(ConnectionHooks connectionHooks)
+    {
+        ArgumentNullException.ThrowIfNull(connectionHooks);
+        if (connectionHooks.OpensTunnel)
+        {
+            LookUpThrough(CertificateCheckTunnel.CarryingNothing);
+        }
+
+        return this;
+    }
+
+    private void LookUpThrough(CertificateCheckTunnel tunnel)
+    {
+        foreach (ICertificateCheckHook hook in Hooks)
+        {
+            hook.LookUpThrough(tunnel);
+        }
+    }
 
     /// <summary>
     /// Keeps the port of each connection the checking connector opened, so an in-place upgrade of it is

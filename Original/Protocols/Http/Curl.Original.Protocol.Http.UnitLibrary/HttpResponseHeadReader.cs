@@ -227,6 +227,13 @@ internal sealed class HttpResponseHeadReader
     internal Func<HttpStatusLine, HttpResponseHeader, bool> DefersFrom { get; init; } = DefersNoHeader;
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="ReadAsync" /> holds the final head's whole headers for
+    /// <see cref="WriteHeadReportingEachHeaderFirstAsync" />, which writes the head while it reports them; a caller
+    /// with a header output sets it.
+    /// </summary>
+    internal bool LeavesFinalHeadHeld { get; init; }
+
+    /// <summary>
     /// Gets the refused header of the final head <see cref="ReadAsync" /> read, as
     /// <see cref="FindRefusal" /> found it, or <see langword="null" /> when none was refused.
     /// </summary>
@@ -988,16 +995,85 @@ internal sealed class HttpResponseHeadReader
             heldHeaders.RemoveRange(refusal.HeaderIndex, heldHeaders.Count - refusal.HeaderIndex);
             heldEmptyLine = null;
         }
-        else if (!EndedAtEmptyLine && !lastHeaderShownWhole && heldHeaders.Count > 0)
+        else
         {
-            HeldHeader last = heldHeaders[^1] with { IsActedOn = false };
-            heldHeaders.RemoveAt(heldHeaders.Count - 1);
-            ReleaseHeldHeaders();
-            heldHeaders.Add(last);
-            return;
+            LeaveLastHeaderCutByCloseUnacted();
         }
 
-        ReleaseHeldHeaders();
+        if (!LeavesFinalHeadHeld)
+        {
+            ReleaseActedOnHeaders();
+        }
+    }
+
+    /// <summary>Marks the last header of a head the peer closed among its headers as one curl never acts on.</summary>
+    private void LeaveLastHeaderCutByCloseUnacted()
+    {
+        if (!EndedAtEmptyLine && !lastHeaderShownWhole && heldHeaders.Count > 0)
+        {
+            heldHeaders[^1] = heldHeaders[^1] with { IsActedOn = false };
+        }
+    }
+
+    /// <summary>
+    /// Releases the held whole headers curl acts on, in the order they arrived, and keeps holding the one it does not,
+    /// which is always the last.
+    /// </summary>
+    private void ReleaseActedOnHeaders()
+    {
+        while (heldHeaders is [{ IsActedOn: true } held, ..])
+        {
+            heldHeaders.RemoveAt(0);
+            ReleaseOrDefer(held);
+        }
+    }
+
+    /// <summary>
+    /// Writes the final head to the header output as curl does, each header reported to <see cref="Events" /> just
+    /// before its lines are written: the bytes before a header go out, then that header is released. A write that
+    /// fails therefore leaves the headers after the failed line unreported and untold to <see cref="HeaderReceived" />,
+    /// and the empty line unreported unless it is the line that failed (curl 8.24.0, measured 2026-12-23, BL-7229).
+    /// Headers <see cref="ReadAsync" /> did not hold (<see cref="LeavesFinalHeadHeld" />) are already reported.
+    /// </summary>
+    /// <param name="headBytes">The head's bytes, its interim heads first.</param>
+    /// <param name="write">Writes the next of those bytes to the header output.</param>
+    /// <returns>A task that completes when the head is written.</returns>
+    /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
+    internal async ValueTask WriteHeadReportingEachHeaderFirstAsync(ReadOnlyMemory<byte> headBytes, Func<ReadOnlyMemory<byte>, ValueTask> write)
+    {
+        int written = 0;
+        try
+        {
+            while (heldHeaders is [{ IsActedOn: true } held, ..])
+            {
+                await write(headBytes[written..held.Header.LineStart]).ConfigureAwait(false);
+                written = held.Header.LineStart;
+                heldHeaders.RemoveAt(0);
+                ReleaseOrDefer(held);
+            }
+
+            int emptyLineStart = headBytes.Length - (heldEmptyLine?.Length ?? 0);
+            await write(headBytes[written..emptyLineStart]).ConfigureAwait(false);
+            written = emptyLineStart;
+        }
+        catch (HttpTransferException)
+        {
+            DropHeldLines();
+            throw;
+        }
+
+        // A failure here is the empty line's own, which is still held and so reported before the failure.
+        await write(headBytes[written..]).ConfigureAwait(false);
+    }
+
+    /// <summary>Drops every held line, so none is reported.</summary>
+    private void DropHeldLines()
+    {
+        heldHeaders.Clear();
+        deferredHeaders.Clear();
+        heldHeaderLines.Clear();
+        heldHeaderInfoLine = null;
+        heldEmptyLine = null;
     }
 
     /// <summary>
@@ -1008,17 +1084,25 @@ internal sealed class HttpResponseHeadReader
     {
         foreach (HeldHeader held in heldHeaders)
         {
-            if (deferredHeaders.Count > 0 || (held.IsActedOn && DefersFrom(headStatusLine!, held.Header)))
-            {
-                deferredHeaders.Add(held);
-            }
-            else
-            {
-                ReleaseHeader(held);
-            }
+            ReleaseOrDefer(held);
         }
 
         heldHeaders.Clear();
+    }
+
+    /// <summary>
+    /// Releases a whole header, or defers it when <see cref="DefersFrom" /> says so or one before it is deferred.
+    /// </summary>
+    private void ReleaseOrDefer(HeldHeader held)
+    {
+        if (deferredHeaders.Count > 0 || (held.IsActedOn && DefersFrom(headStatusLine!, held.Header)))
+        {
+            deferredHeaders.Add(held);
+        }
+        else
+        {
+            ReleaseHeader(held);
+        }
     }
 
     /// <summary>

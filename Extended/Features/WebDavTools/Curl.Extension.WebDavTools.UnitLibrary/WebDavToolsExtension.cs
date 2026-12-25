@@ -34,7 +34,7 @@ public static class WebDavToolsExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "webdav-tools",
-        "Lists a WebDAV collection from a PROPFIND and syncs a collection tree into a local folder (RFC 4918).",
+        "Lists a WebDAV collection from a PROPFIND and syncs a collection tree into a local folder (RFC 4918). Control characters in a listed or refused href are written \\xHH, and a backslash that would read as such as \\x5C.",
         [],
         [ListOption, SyncOption],
         new Uri("https://www.rfc-editor.org/rfc/rfc4918"));

@@ -12,7 +12,7 @@ The WebDAV tools extension (ADR-0999, ADR-1164): `--webdav-list` lists a WebDAV 
   (`WithRequest`, `WithRequestHeaders`) and reads the 207 body: exit 1 for a transfer that is not HTTP,
   22 for an answer that is not 207, 8 for a body the reader refuses, and a failed transfer's own result.
 - `Transfer/WebDavListTransferHook` writes one tab-separated line per `response`: `collection` or `file`,
-  length, last modified (RFC 1123), href; `-` for a property not reported.
+  length, last modified (RFC 1123), href (through `ServerTextEscaping.EscapeListedName`, as are `refused` hrefs, ADR-1887); `-` for a property not reported.
 - `Transfer/WebDavSyncTransferHook` plans each listing with `Sync/WebDavSyncPlanner`, downloads each file
   that is not current with `GET` into a `.webdav-part` file renamed over the local copy on a 2xx, sets its
   last-write time to `getlastmodified`, then syncs each sub-collection into its own folder. It writes

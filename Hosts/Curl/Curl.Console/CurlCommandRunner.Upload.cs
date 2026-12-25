@@ -51,7 +51,8 @@ internal sealed partial class CurlCommandRunner
         Running.UploadsFromStandardInputWithoutBlocking = uploadFile == ".";
         if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
         {
-            Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput);
+            Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(
+                standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput, StandardInputUploadStream.ReadsThroughSocket(uploadFile, runsOnWindows));
             return await TransferUploadingAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
                 .ConfigureAwait(false);
         }
@@ -181,14 +182,14 @@ internal sealed partial class CurlCommandRunner
         EasyProxyOptions proxyOptions = EasyOptionsFromCommandLine.ProxyOf(options);
         EasyAuthenticationOptions authentication = EasyOptionsFromCommandLine.AuthenticationOf(options);
 
-        if (!TryCheckResolveEntriesAndParseUrl(url, options, transfer, out CurlUrl? transferUrl, out TransferResult? urlFailure))
+        if (!TryCheckResolveEntriesAndParseUrl(url, dispatch.Dispatcher, options, transfer, out CurlUrl? transferUrl, out TransferResult? urlFailure))
         {
             // curl writes nothing for a URL it cannot parse, but does after a malformed --resolve entry (BL-6109).
-            Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat;
+            Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat || IsQueryRejection(urlFailure);
             Running.UrlWasRejected = Running.EndedBeforeLibcurlWasSetUp;
-            if (ReferenceEquals(urlFailure, QueryRejectedFailure))
+            if (IsQueryRejection(urlFailure))
             {
-                await WriteQueryRejectedLineAsync(options, transfer, Running).ConfigureAwait(false);
+                await WriteQueryRejectedLineAsync(options, transfer, Running, urlFailure).ConfigureAwait(false);
             }
 
             return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, urlFailure).ConfigureAwait(false);

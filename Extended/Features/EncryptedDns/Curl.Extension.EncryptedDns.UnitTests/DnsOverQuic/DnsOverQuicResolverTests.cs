@@ -275,7 +275,7 @@ public sealed class DnsOverQuicResolverTests
     private static DnsOverQuicResolver CheckedResolver(DoqTestChannel channel, CheckHook hook) =>
         new(new FakeDatagramConnector(channel), CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, [_ => hook]).TlsProviderOver(new AcceptingTlsProvider()), Server, TimeProvider.System);
 
-    private static QuicTestServer DoqServer() => new()
+    internal static QuicTestServer DoqServer() => new()
     {
         ApplicationProtocol = DnsOverQuicResolver.ApplicationProtocol,
         ConfigureTransportParameters = parameters => parameters with
@@ -287,7 +287,7 @@ public sealed class DnsOverQuicResolverTests
     };
 
     // Answers each query with one record of the type it asked for, length-prefixed, then FIN.
-    private static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
+    internal static QuicFrame[] Answering(ulong streamId, byte[] query) => AnswerFrames(streamId, Prefixed(Response(query)));
 
     private static QuicFrame[] AnswerFrames(ulong streamId, byte[] bytes) => [new QuicStreamFrame(streamId, 0, bytes, IsFin: true)];
 

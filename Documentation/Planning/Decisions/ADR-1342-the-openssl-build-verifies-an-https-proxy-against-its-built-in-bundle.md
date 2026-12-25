@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-23
+- Amended by: ADR-1869 (`--capath` without a CA file)
 - Decided by Claude under Stewart's delegation (BL-5828, fitness finding STD-178)
 
 ## Context

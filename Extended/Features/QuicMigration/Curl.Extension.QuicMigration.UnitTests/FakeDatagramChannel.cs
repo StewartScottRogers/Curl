@@ -22,7 +22,7 @@ internal sealed class FakeDatagramChannel(int localPort) : IDatagramChannel
 
     public EndPoint ServerEndPoint => Server;
 
-    public EndPoint? LocalEndPoint { get; } = new IPEndPoint(IPAddress.Loopback, localPort);
+    public EndPoint? LocalEndPoint { get; set; } = new IPEndPoint(IPAddress.Loopback, localPort);
 
     public void Enqueue(params byte[] datagram) => incoming.Enqueue(datagram);
 

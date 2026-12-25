@@ -1,9 +1,12 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Cli;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Connection;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
@@ -72,6 +75,60 @@ public sealed class ExtensionConnectionHookTests
         Assert.IsEmpty(curlServer.Written);
         Assert.IsEmpty(hookServer.Written);
     }
+
+    [TestMethod]
+    [DataRow("-sS")]
+    [DataRow("-sSZ")]
+    public async Task RunAsync_RefusedExtensionOptionValue_ExitsTwoWithTheSameLines(string switches)
+    {
+        int exitCode = await RunRefusingPipeValueAsync(switches, "--test-pipe", "bad", "http://127.0.0.1:20602/", "http://127.0.0.1:20602/");
+
+        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual(
+            "curl: --test-pipe needs a pipe name, not 'bad'\n"
+                + "curl: try 'curl --help' or 'curl --manual' for more information\n",
+            StandardErrorText.ReplaceLineEndings("\n"));
+        Assert.AreEqual(0, standardOutput.Length);
+        Assert.IsEmpty(curlServer.Written);
+        Assert.IsEmpty(hookServer.Written);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ParallelWithTwoConnectionHookOptions_ExitsTwo()
+    {
+        int exitCode = await RunAsync("-sSZ", "--test-pipe", "p1", "--test-tunnel", "http://127.0.0.1:20602/", "http://127.0.0.1:20602/");
+
+        Assert.AreEqual(2, exitCode);
+        Assert.Contains("--test-pipe and --test-tunnel", StandardErrorText);
+        Assert.IsEmpty(curlServer.Written);
+        Assert.IsEmpty(hookServer.Written);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ParallelWithALaterGroupRefused_PerformsTheGroupBeforeItAndExitsTwo()
+    {
+        int exitCode = await RunRefusingPipeValueAsync("-sSZ", "http://127.0.0.1:20602/", "--next", "-sS", "--test-pipe", "bad", "http://127.0.0.1:20602/");
+
+        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual("curl", Encoding.UTF8.GetString(standardOutput.ToArray()));
+        Assert.Contains("--test-pipe needs a pipe name", StandardErrorText);
+    }
+
+    private Task<int> RunRefusingPipeValueAsync(params string[] arguments) =>
+        CurlComposition.CreateRunner(
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                curlServer,
+                curlDatagrams,
+                extensionOptions: [PipeOption],
+                extensionConnectionHookActivators:
+                [
+                    values => values.ValueOf(PipeOption) is { } pipe
+                        ? throw new ArgumentException($"--test-pipe needs a pipe name, not '{pipe}'", nameof(values))
+                        : null,
+                ])
+            .RunAsync(arguments);
 
     [TestMethod]
     public void ExtensionConnectionHooksOf_CurlSocketOptionWithoutHook_ActivatesNoHook()
@@ -159,6 +216,56 @@ public sealed class ExtensionConnectionHookTests
         Assert.AreSame(CurlTls, hook.GivenTlsProvider);
     }
 
+    // BL-7239 (ADR-1827): -k is for the origin; only --proxy-insecure turns off an HTTPS forward proxy's check.
+    [TestMethod]
+    [DataRow("-k", false, true)]
+    [DataRow("--proxy-insecure", true, false)]
+    public async Task CreateTransferDispatch_ConnectionHook_IsHandedAProviderThatJudgesTheProxyByTheProxyOptions(string option, bool isProxyAccepted, bool isOriginAccepted)
+    {
+        CommandLineOptions options = CommandLineParser.Parse([option, "http://127.0.0.1/"]).Options!;
+        TlsProviderRecordingHook hook = new(TunnelOption, hookServer);
+        ConnectionHooks hooks = CurlComposition.ExtensionConnectionHooksOf(options, [_ => hook]);
+        CurlTransports transports = EngineComposition.CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options));
+        ConnectTarget origin = new("proxy.example", 443, true);
+        ReadOnlyMemory<byte>[] chain = [SelfSignedCertificate()];
+
+        await using TransferDispatch dispatch = CurlComposition.CreateTransferDispatch(transports, extensionConnectionHooks: hooks);
+
+        Assert.AreEqual(isProxyAccepted, hook.GivenTlsProvider!.TrustedFor(origin with { IsForwardProxy = true }).VerifyServerCertificateChain(chain, origin.Host).IsAccepted);
+        Assert.AreEqual(isOriginAccepted, hook.GivenTlsProvider.TrustedFor(origin).VerifyServerCertificateChain(chain, origin.Host).IsAccepted);
+    }
+
+    // ADR-1815 (EXT-268): what an extension requests of its own goes through the tunnel its transfer goes through.
+    [TestMethod]
+    [DataRow(true, DisplayName = "a tunnel")]
+    [DataRow(false, DisplayName = "no connection hook")]
+    public async Task RunAsync_WithATransferHook_LendsItTheConnectorOfTheActivatedConnectionHook(bool isTunnelled)
+    {
+        ServicesRecordingHook transferHook = new();
+
+        int exitCode = await CurlComposition.CreateRunner(
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                curlServer,
+                curlDatagrams,
+                extensionOptions: [PipeOption, TunnelOption],
+                extensionTransferHookActivators: [_ => transferHook],
+                extensionConnectionHookActivators: [ActivatedByTunnel])
+            .RunAsync(isTunnelled ? ["-sS", "--test-tunnel", "http://127.0.0.1:20602/"] : ["-sS", "http://127.0.0.1:20602/"]);
+
+        Assert.AreEqual(0, exitCode, StandardErrorText);
+        Assert.AreSame(isTunnelled ? hookServer : curlServer, transferHook.Services!.Connector);
+    }
+
+    private static byte[] SelfSignedCertificate()
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        CertificateRequest request = new("CN=proxy.example", key, HashAlgorithmName.SHA256);
+        using X509Certificate2 certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        return certificate.RawData;
+    }
+
     private IConnectionHook? ActivatedByPipe(ExtensionOptionValues values) =>
         values.ValueOf(PipeOption) is not null ? new ConnectorReplacingHook(PipeOption, hookServer) : null;
 
@@ -175,6 +282,17 @@ public sealed class ExtensionConnectionHookTests
                 extensionOptions: [PipeOption, TunnelOption],
                 extensionConnectionHookActivators: [ActivatedByPipe, ActivatedByTunnel])
             .RunAsync(arguments);
+
+    private sealed class ServicesRecordingHook : ITransferHook
+    {
+        public TransferHookServices? Services { get; private set; }
+
+        public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, TransferHookServices services, Func<ITransferContext, ValueTask<TransferResult>> next)
+        {
+            Services = services;
+            return next(context);
+        }
+    }
 
     private sealed class ConnectorReplacingHook(ExtensionOption option, IConnector connector) : IConnectionHook
     {

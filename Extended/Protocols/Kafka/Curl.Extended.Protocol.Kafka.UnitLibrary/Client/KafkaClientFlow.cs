@@ -8,7 +8,8 @@ namespace Curl.Extended.Protocol.Kafka.Client;
 /// <summary>
 /// The Kafka exchange over any byte transport (ADR-1076, ADR-1080, ADR-1082): SASL (PLAIN, SCRAM-SHA-256, SCRAM-SHA-512 or OAUTHBEARER) when the transfer has
 /// credentials, Metadata v4 to find the partition's leader, then
-/// Produce v3 of one record and its acknowledgement, or Fetch v4 from an offset, writing each record's value and a line
+/// Produce v3 of one record and its acknowledgement, or Fetch v4 from an offset (ListOffsets v1 for the earliest one when
+/// none is named and offset 0 is gone), writing each record's value and a line
 /// feed to the output and fetching again until the partition's high watermark. A topic or partition error, a malformed
 /// response or a wrong correlation id ends with exit 8. <c>leaderRetries</c> counts the leader retries the transfer has
 /// used, shared by every connection it opens (ADR-1377).
@@ -18,6 +19,7 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
     private static readonly byte[] RecordDelimiter = [(byte)'\n'];
 
     private const int LeaderRetries = 9;
+    private const short OffsetOutOfRange = 1;
     private const short UnknownTopicOrPartition = 3;
     private const short LeaderNotAvailable = 5;
     private const short NotLeaderOrFollower = 6;
@@ -184,13 +186,14 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
     }
 
     /// <summary>
-    /// Consumes the address's partition from its offset to the high watermark. A broker that throttles the client answers a
+    /// Consumes the address's partition from its offset to the high watermark, or, when the address names no offset, from
+    /// offset 0, or from the earliest offset the broker still holds when the records before it were deleted. A broker that throttles the client answers a
     /// Fetch with no partition (KIP-219): its throttle time is waited on the transfer's time provider and the same offset
     /// fetched again, for as long as the transfer is not cancelled.
     /// </summary>
     internal async ValueTask ConsumeAsync(KafkaAddress address)
     {
-        for (long offset = address.Offset; ;)
+        for (long offset = address.Offset ?? 0; ;)
         {
             long fetchOffset = offset;
             ReadOnlyMemory<byte> body = await ExchangeAsync("Fetch", id => KafkaRequests.Fetch(id, address.Topic, address.Partition, fetchOffset)).ConfigureAwait(false);
@@ -198,6 +201,12 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
             if (response.ThrottleMilliseconds > 0)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(response.ThrottleMilliseconds), timeProvider, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            if (await EarliestOffsetPastDeletedRecordsAsync(address, response.ErrorCode, fetchOffset).ConfigureAwait(false) is long earliest)
+            {
+                offset = earliest;
                 continue;
             }
 
@@ -215,6 +224,22 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
 
             offset = records.NextOffset;
         }
+    }
+
+    // Gives the offset to fetch instead of 0 when the URL named none and offset 0 has been deleted (retention or
+    // delete-records move the log start), else null. Only the first fetch moves: records deleted while consuming are
+    // never skipped silently (ADR-1885).
+    private async ValueTask<long?> EarliestOffsetPastDeletedRecordsAsync(KafkaAddress address, short fetchErrorCode, long fetchOffset)
+    {
+        if (fetchErrorCode != OffsetOutOfRange || address.Offset is not null || fetchOffset != 0)
+        {
+            return null;
+        }
+
+        ReadOnlyMemory<byte> body = await ExchangeAsync("ListOffsets", id => KafkaRequests.EarliestOffset(id, address.Topic, address.Partition)).ConfigureAwait(false);
+        KafkaPartitionResponse response = Decoded(() => KafkaResponses.ReadListOffsets(body));
+        ThrowOnError(response.ErrorCode, address);
+        return response.Offset > 0 ? response.Offset : null;
     }
 
     private static T Decoded<T>(Func<T> read)

@@ -1,0 +1,40 @@
+---
+id: BL-7230
+title: Offer no TLS 1.2 suite whose authentication --sigalgs leaves without a scheme in the OpenSSL build
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CurvesAndSignatureAlgorithms.cs]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7230 — Offer no TLS 1.2 suite whose authentication --sigalgs leaves without a scheme in the OpenSSL build
+
+## Goal
+
+`--sigalgs` naming DSA schemes alone under `--tls-max 1.2` ends as curl 8.24.0 on OpenSSL ends it.
+
+## Context
+
+Found in BL-7142 (ADR-1797), measured on 2026-12-23 on Linux with curl 8.24.0 on OpenSSL 4.1.1 against `openssl s_server`:
+
+- `--sigalgs DSA+SHA256 --tls-max 1.2`, and `--sigalgs DSA+SHA1 --tls-max 1.2 --ciphers DEFAULT@SECLEVEL=0`: curl sends no hello and says
+  `error:0A0000B5:SSL routines::no ciphers available`. Curl sends the hello, and the server's alert ends it. Both exit 35.
+
+Read, not measured: OpenSSL leaves out every suite whose authentication (RSA, ECDSA, DSS) no offered scheme can sign for, so an RSA-only list
+would also drop the ECDHE-ECDSA suites from the hello. Measure the suites offered under `--sigalgs RSA+SHA256` and `ECDSA+SHA256` first.
+A unit test of these cases must not wait for a server: while Curl still sends the hello, the test hangs.
+
+## Acceptance criteria
+
+- [ ] The two cases above fail before the hello with curl's message, pinned by unit tests.
+- [ ] The TLS 1.2 suites offered under an RSA-only and an ECDSA-only `--sigalgs` list match what curl 8.24.0 was measured to offer.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.

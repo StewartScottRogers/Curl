@@ -27,7 +27,7 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
         var creation = await CreateAsync(target, body.Length);
         if (!creation.IsSuccess)
         {
-            return creation with { LeavesUploadIncomplete = true };
+            return creation with { LeavesUploadIncomplete = true, SentNoUploadBytes = true };
         }
 
         var maxAppendSize = protocol.StatedMaxAppendSize(creation) ?? protocol.StatedMaxAppendSize(options);

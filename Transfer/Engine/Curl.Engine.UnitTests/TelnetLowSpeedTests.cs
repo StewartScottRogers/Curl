@@ -10,20 +10,24 @@ namespace Curl.Engine;
 
 /// <summary>
 /// Pins STD-576: <c>-y</c>/<c>-Y</c> never end a <c>telnet</c> transfer, whose session curl 8.24.0 runs
-/// without checking the speed (measured: under <c>-y 1 -Y 10 -m 3</c> it ran until <c>-m</c>).
+/// without checking the speed (measured: under <c>-y 1 -Y 10 -m 3</c> it ran until <c>-m</c>), and STD-578: nor an
+/// <c>mqtt</c> one (a stalled subscribe under <c>-Y 100 -y 2</c> ran until the server closed, exit 18).
 /// </summary>
 [TestClass]
 public sealed class TelnetLowSpeedTests
 {
     [TestMethod]
-    public async Task PerformAsync_ASilentTelnetSessionPastTheSpeedTime_GoesOn()
+    [DataRow("telnet")]
+    [DataRow("mqtt")]
+    [DataRow("mqtts")]
+    public async Task PerformAsync_ASilentSessionOfASchemeCurlNeverSpeedChecks_GoesOn(string scheme)
     {
         SteppingTimeProvider clock = new();
-        SilentTelnetProtocolHandler handler = new();
+        SilentProtocolHandler handler = new(scheme);
         await using ManagedEasyTransfer easy = (ManagedEasyTransfer)new ManagedCurlEngine(clock, (_, _, _) => new ProtocolDispatcher([handler])).CreateEasy();
         easy.Options = new EasyOptions
         {
-            Network = new EasyNetworkOptions { Url = "TELNET://h/" },
+            Network = new EasyNetworkOptions { Url = scheme.ToUpperInvariant() + "://h/t" },
             Transfer = new EasyTransferOptions { LowSpeedLimit = 10, LowSpeedTime = TimeSpan.FromSeconds(1) },
         };
         easy.ToolProgress = new EngineToolTransferProgress(NoTransferProgress.Instance, CancellationToken.None);
@@ -38,7 +42,7 @@ public sealed class TelnetLowSpeedTests
     }
 
     // Waits until the server closes, or the transfer is cancelled.
-    private sealed class SilentTelnetProtocolHandler : IProtocolHandler
+    private sealed class SilentProtocolHandler(string scheme) : IProtocolHandler
     {
         private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -46,7 +50,7 @@ public sealed class TelnetLowSpeedTests
 
         public Task Started => started.Task;
 
-        public IReadOnlyCollection<string> SupportedSchemes { get; } = ["telnet"];
+        public IReadOnlyCollection<string> SupportedSchemes { get; } = [scheme];
 
         public void ServerCloses() => closed.TrySetResult();
 

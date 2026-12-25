@@ -104,9 +104,6 @@ internal sealed class Http3Session : IHttpStreamSession, IConnection, IConnectio
     /// <inheritdoc />
     public string VersionName => "HTTP/3";
 
-    /// <inheritdoc />
-    public string UsingLine => HttpConnectionInfoLines.UsingHttp3;
-
     /// <summary>
     /// Gets a value indicating whether the connection can carry another request: until the
     /// server sends <c>GOAWAY</c> or refuses a request stream (<see cref="StopNewStreams" />),

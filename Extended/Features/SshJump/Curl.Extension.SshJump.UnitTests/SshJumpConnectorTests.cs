@@ -92,6 +92,23 @@ public sealed class SshJumpConnectorTests
     }
 
     [TestMethod]
+    [DataRow(ProxyKind.Socks4)]
+    [DataRow(ProxyKind.Socks5Hostname)]
+    [DataRow(ProxyKind.Http, DisplayName = "a CONNECT tunnel")]
+    public async Task ConnectAsync_TargetWithAProxy_IsRefusedWithExit7AndTheJumpHostIsNotReached(ProxyKind kind)
+    {
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        InMemoryJumpHost jump = new(ConfirmThenCloseAsync);
+
+        ConnectResult result = await Connector(jump, home).ConnectAsync(PlainTarget with { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) }, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("--ssh-jump cannot go through the proxy proxy.example:1080, so target.example port 80 is not connected to", result.ErrorMessage);
+        Assert.IsTrue(result.IsRefusedBeforeOpening);
+        Assert.IsEmpty(jump.Targets);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_JumpHostKeyNotInKnownHosts_FailsWithExit60BeforeAuthenticating()
     {
         using KnownHosts home = KnownHosts.Trusting("another.example");
@@ -174,12 +191,14 @@ public sealed class SshJumpConnectorTests
         InMemoryJumpHost jump = new(ConfirmThenCloseAsync);
         RecordingTlsProvider tls = new();
 
-        ConnectResult result = await new SshJumpConnector(JumpHost, jump, home.Services, tls)
-            .ConnectAsync(new ConnectTarget("mail.example", 993, UseTls: true) { PoolScheme = "imaps" }, CancellationToken.None);
+        ConnectTarget target = new("mail.example", 993, UseTls: true) { PoolScheme = "imaps", IgnoresInsecure = true };
+
+        ConnectResult result = await new SshJumpConnector(JumpHost, jump, home.Services, tls).ConnectAsync(target, CancellationToken.None);
         await result.Connection!.DisposeAsync();
         await jump.Session!;
 
         Assert.AreEqual("mail.example", tls.TargetHost);
+        Assert.AreSame(target, tls.TrustedTarget);
         Assert.IsEmpty(tls.ApplicationProtocols!);
     }
 
@@ -213,6 +232,32 @@ public sealed class SshJumpConnectorTests
         await transport.ReadPacketAsync(CancellationToken.None);
         await transport.WritePacketAsync(Join([97], UInt32(0)), CancellationToken.None);
         await transport.ReadPacketAsync(CancellationToken.None);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_JumpHostFailureQuotingItsControlCharacters_EscapesThem()
+    {
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        FailingConnection connection = new(new InvalidDataException("The SSH server sent a \u001b[31m\nblob"));
+
+        ConnectResult result = await Connector(new ClosedConnector(ConnectResult.Connected(connection)), home).ConnectAsync(PlainTarget, CancellationToken.None);
+
+        StringAssert.EndsWith(result.ErrorMessage, ": The SSH server sent a \\x1B[31m\\x0Ablob");
+    }
+
+    private sealed class FailingConnection(Exception failure) : IConnection
+    {
+        public bool IsSecure => false;
+
+        public System.Net.EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => throw failure;
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private static SshJumpConnector Connector(IConnector curlConnector, KnownHosts home) => new(JumpHost, curlConnector, home.Services);
@@ -262,6 +307,14 @@ public sealed class SshJumpConnectorTests
 
     private sealed class RecordingTlsProvider : ITlsProvider
     {
+        public ConnectTarget? TrustedTarget { get; private set; }
+
+        public ITlsProvider TrustedFor(ConnectTarget target)
+        {
+            TrustedTarget = target;
+            return this;
+        }
+
         public string? TargetHost { get; private set; }
 
         public IConnection? Plaintext { get; private set; }

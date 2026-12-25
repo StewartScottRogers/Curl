@@ -80,6 +80,19 @@ public sealed class VirtualMachineSocketConnectorTests
         Assert.IsEmpty(tls.ApplicationProtocols!);
     }
 
+    // BL-7239: the host's provider judges an HTTPS forward proxy by --proxy-insecure and not -k once it is asked for the target.
+    [TestMethod]
+    public async Task ConnectAsync_HttpsForwardProxy_AsksTheProviderForTheProxysTrust()
+    {
+        RecordedHandshakeTlsProvider tls = new([0x16], 0);
+        ConnectTarget proxy = new("proxy.example", 443, UseTls: true) { IsForwardProxy = true };
+
+        ConnectResult result = await new VirtualMachineSocketConnector(Vsock, new FakeVirtualMachineSocketOpener(), tls).ConnectAsync(proxy, CancellationToken.None);
+        await result.Connection!.DisposeAsync();
+
+        Assert.AreSame(proxy, tls.TrustedTarget);
+    }
+
     [TestMethod]
     public async Task ConnectAsync_TlsTargetWithoutServerName_VerifiesTheUrlsHost()
     {

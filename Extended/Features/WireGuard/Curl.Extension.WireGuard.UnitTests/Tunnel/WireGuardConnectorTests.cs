@@ -18,7 +18,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_AddressInsideAllowedIps_HandshakesAndCarriesTcpThroughTheTunnel()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("10.0.0.1", 80, false), CancellationToken.None).AsTask();
         await peer.AcceptHandshakeAsync();
@@ -43,14 +43,14 @@ public sealed class WireGuardConnectorTests
         Assert.AreEqual(new IPEndPoint(IPAddress.Parse("10.0.0.1"), 80), connection.RemoteEndPoint);
         Assert.AreEqual("GET", Encoding.ASCII.GetString(request.Payload));
         Assert.AreEqual("OK", Encoding.ASCII.GetString(response, 0, read));
-        Assert.IsTrue(peer.IsDisposed);
+        Assert.IsFalse(peer.IsDisposed, "the tunnel stays open for the run's next connection");
     }
 
     [TestMethod]
     public async Task ConnectAsync_Ipv6TargetWithMtu_OffersTheMtuLessTheIpv6AndTcpHeaders()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "MTU = 1280"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "MTU = 1280"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         _ = connector.ConnectAsync(new ConnectTarget("[fd00::1]", 443, false), CancellationToken.None).AsTask();
         await peer.AcceptHandshakeAsync();
@@ -61,9 +61,30 @@ public sealed class WireGuardConnectorTests
     }
 
     [TestMethod]
+    [DataRow(ProxyKind.Socks5Hostname)]
+    [DataRow(ProxyKind.Http, DisplayName = "a CONNECT tunnel, or CONNECT-UDP for QUIC")]
+    public async Task Connect_TargetWithAProxy_IsRefusedWithExit7AndNothingIsOpened(ProxyKind kind)
+    {
+        const string Refusal = "--wireguard cannot go through the proxy proxy.example:1080, so 10.0.0.1 port 443 is not connected to";
+        TunnelTestPeer peer = new();
+        WireGuardConnector unused = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()), quicConnector: unused);
+        ConnectTarget target = new("10.0.0.1", 443, false) { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) };
+
+        ConnectResult tcp = await connector.ConnectAsync(target, CancellationToken.None);
+        MultiplexedConnectResult quic = await connector.ConnectMultiplexedAsync(target, CancellationToken.None);
+        ConnectResult session = await connector.ConnectMultiplexedSessionAsync(target, _ => throw new AssertFailedException("nothing opens"), CancellationToken.None);
+
+        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (tcp.ExitCode, tcp.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (quic.ExitCode, quic.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (session.ExitCode, session.ErrorMessage));
+        Assert.IsNull(peer.OpenedEndpoint);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_TlsTargetWithoutTlsProvider_IsNotBuiltIn()
     {
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget("10.0.0.1", 443, true), CancellationToken.None);
 
@@ -77,7 +98,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_HostNameWithNoDnsServerToAsk_CannotBeResolvedAndOpensNothing(string dnsLine, string host)
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: dnsLine), peer, TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: dnsLine), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
 
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget(host, 80, false), CancellationToken.None);
 
@@ -90,12 +111,11 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_HostName_ResolvesItByDnsOverTcpThroughTheTunnelThenConnectsToTheAnswer()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = corp.example, 10.0.0.53, 10.0.0.54"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = corp.example, 10.0.0.53, 10.0.0.54"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("example.com", 80, false), CancellationToken.None).AsTask();
         var (dnsPacket, dnsSyn, query) = await AcceptDnsQueryAsync(peer);
         await AnswerAndCloseAsync(peer, dnsPacket, dnsSyn, query, WireGuardDnsMessageTests.Record([0xC0, 0x0C], WireGuardDnsMessage.AddressType, 1, [10, 0, 0, 1]));
-        await peer.AcceptHandshakeAsync();
         var (packet, syn) = await peer.AcceptTcpAsync();
         ConnectResult result = await connecting;
 
@@ -111,12 +131,11 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_HostNameWithAnIpv6InterfaceOnly_AsksForTheIpv6Address()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(addresses: "fd00::2/128", extraInterfaceLine: "DNS = fd00::53"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(addresses: "fd00::2/128", extraInterfaceLine: "DNS = fd00::53"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("example.com", 80, false), CancellationToken.None).AsTask();
         var (dnsPacket, dnsSyn, query) = await AcceptDnsQueryAsync(peer);
         await AnswerAndCloseAsync(peer, dnsPacket, dnsSyn, query, WireGuardDnsMessageTests.Record([0xC0, 0x0C], WireGuardDnsMessage.Ipv6AddressType, 1, IPAddress.Parse("fd00::1").GetAddressBytes()));
-        await peer.AcceptHandshakeAsync();
         var (packet, _) = await peer.AcceptTcpAsync();
         ConnectResult result = await connecting;
 
@@ -130,7 +149,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_AnswerWithNoAddress_CannotBeResolved()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("example.com", 80, false), CancellationToken.None).AsTask();
         var (dnsPacket, dnsSyn, query) = await AcceptDnsQueryAsync(peer);
@@ -139,7 +158,6 @@ public sealed class WireGuardConnectorTests
 
         Assert.AreEqual(CurlExitCode.CouldntResolveHost, result.ExitCode);
         Assert.AreEqual("Could not resolve host: example.com", result.ErrorMessage);
-        Assert.IsTrue(peer.IsDisposed);
     }
 
     [TestMethod]
@@ -148,7 +166,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_DnsServerClosesBeforeTheWholeAnswer_CannotBeResolved(int bytesBeforeClose)
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("example.com", 80, false), CancellationToken.None).AsTask();
         var (dnsPacket, dnsSyn, query) = await AcceptDnsQueryAsync(peer);
@@ -165,7 +183,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_DnsServerResetsTheConnection_CouldNotConnectThroughTheTunnel()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("example.com", 80, false), CancellationToken.None).AsTask();
         var (dnsPacket, dnsSyn, query) = await AcceptDnsQueryAsync(peer);
@@ -178,7 +196,7 @@ public sealed class WireGuardConnectorTests
 
     internal static ushort IdOf(byte[] query) => (ushort)((query[2] << 8) | query[3]);
 
-    /// <summary>Accepts the DNS tunnel's handshake and TCP connection and reads the framed query.</summary>
+    /// <summary>Accepts the tunnel's handshake and the DNS connection in it and reads the framed query.</summary>
     internal static async Task<(IpPacket Packet, TcpSegment Syn, byte[] Query)> AcceptDnsQueryAsync(TunnelTestPeer peer)
     {
         await peer.AcceptHandshakeAsync();
@@ -203,7 +221,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_NoPeerOrNoSourceAddressForTheTarget_CouldNotConnect(string addresses, string host)
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(addresses), peer, TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(addresses), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
 
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget(host, 80, false), CancellationToken.None);
 
@@ -216,7 +234,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_EndpointCannotBeOpened_CouldNotConnect()
     {
         TunnelTestPeer peer = new() { OpenFailure = new SocketException((int)SocketError.HostNotFound) };
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
 
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget("10.0.0.1", 80, false), CancellationToken.None);
 
@@ -228,7 +246,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_DnsServerNoPeerRoutes_CouldNotConnectAndOpensNothing()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 192.168.1.1"), peer, TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 192.168.1.1"), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
 
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget("example.com", 80, false), CancellationToken.None);
 
@@ -240,7 +258,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_HostNameWithAnUnreachablePeer_CouldNotConnectNotUnresolved()
     {
         TunnelTestPeer peer = new() { OpenFailure = new SocketException((int)SocketError.NetworkUnreachable) };
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), peer, TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
 
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget("example.com", 80, false), CancellationToken.None);
 
@@ -252,7 +270,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_SocketFailsDuringTheHandshake_CouldNotConnectAndClosesTheSocket()
     {
         SocketBreakingUdp udp = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), udp, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(udp, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget("10.0.0.1", 80, false), CancellationToken.None);
 
@@ -286,7 +304,7 @@ public sealed class WireGuardConnectorTests
     {
         TunnelTestPeer peer = new();
         ManualTimeProvider clock = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, clock, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, clock, RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("10.0.0.1", 80, false), CancellationToken.None).AsTask();
         for (int attempt = 0; attempt < WireGuardTunnelHandshake.MaximumAttempts; attempt++)
@@ -306,7 +324,7 @@ public sealed class WireGuardConnectorTests
     public async Task ConnectAsync_ServerResetsTheSyn_CouldNotConnect()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("10.0.0.1", 80, false), CancellationToken.None).AsTask();
         await peer.AcceptHandshakeAsync();
@@ -315,14 +333,14 @@ public sealed class WireGuardConnectorTests
         ConnectResult result = await connecting;
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.IsTrue(peer.IsDisposed);
+        Assert.IsFalse(peer.IsDisposed, "one refused connection leaves the tunnel to the others");
     }
 
     [TestMethod]
     public async Task ConnectAsync_CancelledDuringTheHandshake_ThrowsAndClosesTheSocket()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
         using CancellationTokenSource cancellation = new();
 
         var connecting = connector.ConnectAsync(new ConnectTarget("10.0.0.1", 80, false), cancellation.Token).AsTask();
@@ -340,22 +358,25 @@ public sealed class WireGuardConnectorTests
     {
         TunnelTestPeer peer = new();
         RecordingTlsProvider tls = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), peer, new ManualTimeProvider(), RandomNumberGenerator.Create(), tls, ["h2", "http/1.1"]);
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()), tls, ["h2", "http/1.1"]);
 
-        var connecting = connector.ConnectAsync(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "https", TlsServerName = tlsServerName }, CancellationToken.None).AsTask();
+        ConnectTarget target = new("10.0.0.1", 443, true) { PoolScheme = "https", TlsServerName = tlsServerName, IgnoresInsecure = true };
+
+        var connecting = connector.ConnectAsync(target, CancellationToken.None).AsTask();
         await peer.AcceptHandshakeAsync();
         await peer.AcceptTcpAsync();
         ConnectResult result = await connecting;
 
         Assert.IsInstanceOfType<WireGuardConnection>(result.Connection);
         Assert.AreEqual(expectedTargetHost, tls.TargetHost);
+        Assert.AreSame(target, tls.TrustedTarget);
         CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, tls.ApplicationProtocols!.ToArray());
     }
 
     [TestMethod]
     public void ApplicationProtocolsFor_EachScheme_OffersCurlsListForHttpsAloneUnlessTheTargetNamesOne()
     {
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
         CollectionAssert.AreEqual(new[] { "http/1.1" }, connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "https" }).ToArray());
         CollectionAssert.AreEqual(new[] { "h2" }, connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "HTTPS", ApplicationProtocols = ["h2"] }).ToArray());
@@ -365,13 +386,21 @@ public sealed class WireGuardConnectorTests
     [TestMethod]
     public async Task ConnectAsync_NullTarget_Throws()
     {
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(() => connector.ConnectAsync(null!, CancellationToken.None).AsTask());
     }
 
     private sealed class RecordingTlsProvider : ITlsProvider
     {
+        public ConnectTarget? TrustedTarget { get; private set; }
+
+        public ITlsProvider TrustedFor(ConnectTarget target)
+        {
+            TrustedTarget = target;
+            return this;
+        }
+
         public string? TargetHost { get; private set; }
 
         public IReadOnlyList<string>? ApplicationProtocols { get; private set; }

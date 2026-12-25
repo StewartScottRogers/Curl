@@ -28,6 +28,6 @@ nghttp2 1.71.0) through `Record-CurlExchange.ps1`:
 ## Consequences
 
 - A status line is refused as soon as it is whole, not when its head ends.
-- Not matched: a final head cut off by the peer closing is exit 52 for `ws` (and for an unasked `101` over HTTP), where curl 8.24.0
+- Not matched when this was decided (since fixed by BL-7127, ADR-1778, and BL-7128): a final head cut off by the peer closing is exit 52 for `ws` (and for an unasked `101` over HTTP), where curl 8.24.0
   takes it as complete; and curl writes a head with a status code below 100 before refusing it, which `ws` does not. Both are filed
   as tasks.

@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Redis;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Redis;
@@ -23,15 +24,15 @@ internal static class RedisCaseRun
     /// <summary>A server that answers <c>HELLO</c> as RESP3 does and every other command with <paramref name="reply" />, one write per chunk.</summary>
     internal static Func<string, string[]> HelloThen(params string[] reply) => name => name == "HELLO" ? [Hello3Reply] : reply;
 
-    /// <summary>Runs <c>curl -sS -m 10</c> with <paramref name="arguments" /> against a TCP server on <paramref name="port" />.</summary>
+    /// <summary>Runs <c>curl -sS</c> with <paramref name="arguments" /> against a TCP server on <paramref name="port" />.</summary>
     internal static Task<CurlRunResult> RunOnPortAsync(Func<string, string[]> reply, int port, params string[] arguments) =>
         RunAsync(ReferenceRoute.Tcp(port, Server(reply)), arguments);
 
-    /// <summary>Runs <c>curl -sS -m 10</c> with <paramref name="arguments" /> against a TCP server on port 6379.</summary>
+    /// <summary>Runs <c>curl -sS</c> with <paramref name="arguments" /> against a TCP server on port 6379.</summary>
     internal static Task<CurlRunResult> RunAsync(Func<string, string[]> reply, params string[] arguments) =>
         RunOnPortAsync(reply, DefaultPort, arguments);
 
-    /// <summary>Runs <c>curl -sS -m 10 -k</c> with <paramref name="arguments" /> against a TLS server on port 6379.</summary>
+    /// <summary>Runs <c>curl -sS -k</c> with <paramref name="arguments" /> against a TLS server on port 6379.</summary>
     internal static async Task<CurlRunResult> RunTlsAsync(Func<string, string[]> reply, params string[] arguments)
     {
         using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
@@ -55,5 +56,5 @@ internal static class RedisCaseRun
         new(command => [.. reply(Encoding.UTF8.GetString(command[0])).Select(Encoding.Latin1.GetBytes)]);
 
     private static Task<CurlRunResult> RunAsync(ReferenceRoute route, string[] arguments) =>
-        ExtendedConformanceHarness.RunAsync(CurlRunner, [route], ["-sS", "-m", "10", .. arguments]);
+        UnmovingClockRun.RunAsync(CurlRunner, [route], ["-sS", .. arguments]);
 }

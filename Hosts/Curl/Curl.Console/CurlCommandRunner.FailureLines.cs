@@ -8,13 +8,13 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Tells whether <paramref name="result" /> has <c>curl: (N)</c> lines for <see cref="ReportAsync" /> to write:
     /// a failure with a message, other than an IPFS gateway failure, <see cref="IpfsQueryFailure" /> or
-    /// <see cref="QueryRejectedFailure" />, which print their own lines.
+    /// a query that could not be set (<see cref="IsQueryRejection" />), which print their own lines.
     /// </summary>
     /// <param name="result">The transfer's result.</param>
     /// <returns><see langword="true" /> when the result's failure lines are still to be written.</returns>
     private static bool HasFailureLinesToWrite(TransferResult result) =>
         result.ErrorMessage is not null && !IsIpfsGatewayFailure(result)
-        && !ReferenceEquals(result, IpfsQueryFailure) && !ReferenceEquals(result, QueryRejectedFailure);
+        && !ReferenceEquals(result, IpfsQueryFailure) && !IsQueryRejection(result);
 
     /// <summary>
     /// Tells whether <paramref name="result" /> ended an IPFS URL before curl numbered its

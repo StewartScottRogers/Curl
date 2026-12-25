@@ -26,7 +26,7 @@ public sealed class ScriptedConnection(params byte[]?[] reads) : IConnection
 
     /// <summary>
     /// Gets or sets the zero-based number of the write that throws
-    /// <see cref="WriteFailure" />, such as 1 for the CRLF after the selector;
+    /// <see cref="WriteFailure" />, such as 0 for the request;
     /// <see langword="null" /> for none.
     /// </summary>
     public int? FailingWriteNumber { get; set; }
@@ -53,6 +53,11 @@ public sealed class ScriptedConnection(params byte[]?[] reads) : IConnection
     /// Gets every byte written to the connection, in order.
     /// </summary>
     public byte[] Written => written.ToArray();
+
+    /// <summary>
+    /// Gets the number of writes the connection accepted.
+    /// </summary>
+    public int WriteCount => writeCount;
 
     /// <inheritdoc />
     public bool IsSecure => false;

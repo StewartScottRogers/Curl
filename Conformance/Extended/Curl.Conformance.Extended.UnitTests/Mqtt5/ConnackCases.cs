@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
 using Curl.Conformance.Extended.Mqtt5.Connack;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5;
@@ -188,7 +189,7 @@ public sealed class ConnackCases
     private static async Task<(CurlRunResult Result, Mqtt5ReferenceBroker Broker)> PublishAsync(byte[] connAck, string payload = "hi")
     {
         Mqtt5ReferenceBroker broker = new(connAck);
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+        CurlRunResult result = await UnmovingClockRun.RunAsync(
             Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "-d", payload, "mqtt5://localhost/t"]);
         return (result, broker);
     }

@@ -1,4 +1,5 @@
 using Curl.Extension.Abstractions.Certificates;
+using Curl.Networking;
 using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
@@ -14,13 +15,22 @@ internal sealed class TlsProviderCertificateVerifier(ITlsProvider tlsProvider, s
 {
     private IReadOnlyList<ReadOnlyMemory<byte>> presentedChain = [];
 
+    /// <summary>Gets the lookup failure that names the server's certificate once <see cref="Verify" /> refused it, else <see cref="DnsLookupFailure.None" />.</summary>
+    public DnsLookupFailure LookupFailure { get; private set; }
+
     /// <inheritdoc />
     public ServerCertificateVerdict Verify(ServerCertificateChain presented)
     {
         ArgumentNullException.ThrowIfNull(presented);
         presentedChain = [.. presented.Certificates.Select(certificate => (ReadOnlyMemory<byte>)certificate)];
         ServerCertificateChainVerdict verdict = tlsProvider.VerifyChainBeforeChecks(presentedChain, targetHost);
-        return verdict.IsAccepted ? ServerCertificateVerdict.Accepted : ServerCertificateVerdict.Rejected((verdict.ExitCode, verdict.ErrorMessage!));
+        if (verdict.IsAccepted)
+        {
+            return ServerCertificateVerdict.Accepted;
+        }
+
+        LookupFailure = DnsLookupFailure.DnsOverQuicCertificateNotTrusted;
+        return ServerCertificateVerdict.Rejected((verdict.ExitCode, verdict.ErrorMessage!));
     }
 
     /// <summary>

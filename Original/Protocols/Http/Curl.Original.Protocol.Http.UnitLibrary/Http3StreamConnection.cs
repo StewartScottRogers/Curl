@@ -545,7 +545,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             throw BrokenMessageFraming();
         }
 
-        IReadOnlyList<HeaderField> fields = Decode(frame);
+        IReadOnlyList<HeaderField> fields = Http2ResponseHead.Http3FieldsKept(Decode(frame), isFinalHeadReceived);
         int invalidIndex = Http2ResponseHead.IndexOfRejectedField(fields, isFinalHeadReceived);
         if (invalidIndex >= 0 || (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fields) is null))
         {

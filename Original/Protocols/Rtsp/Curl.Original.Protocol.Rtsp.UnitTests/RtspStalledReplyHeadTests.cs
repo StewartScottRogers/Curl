@@ -44,6 +44,20 @@ public sealed class RtspStalledReplyHeadTests
     }
 
     [TestMethod]
+    [DataRow(Status, 0, DisplayName = "the status line alone")]
+    [DataRow(Status + "CSeq: 1\r\n", 1, DisplayName = "a header line no byte has followed")]
+    [DataRow(Status + "CSeq: 1\r\nPub", 1, DisplayName = "part of the next header line")]
+    [DataRow(Status + "CSeq: 1\r\nPublic: a\r\n", 2, DisplayName = "a second line no byte has followed")]
+    public async Task ExecuteAsync_HeadStallsUntilCancelled_CountsEveryWholeHeaderLine(string sent, int headerLines)
+    {
+        // curl 8.24.0: RTSP/1.0 200 OK, CSeq: 1, then silence with -m 3 reports %{num_headers} 1 (BL-7140).
+        OperationCanceledException cancelled = await StallAsync(sent, new MemoryStream(), new RecordingTransferEvents());
+
+        TransferReport report = (TransferReport)cancelled.Data["Curl.Engine.TransferReport"]!;
+        Assert.HasCount(headerLines, report.PseudoHeaders);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_NothingThatCanBeginAReplyBeforeTheStall_ReportsNoStatusAndNoHeader()
     {
         MemoryStream headers = new();

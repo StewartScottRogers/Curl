@@ -55,6 +55,14 @@ public sealed class Http2Connection
     /// <summary>The debug data of nghttp2's GOAWAY for a PUSH_PROMISE with push disabled, with no NUL (BL-3912 Notes).</summary>
     private static readonly byte[] PushDisabledDebugData = "PUSH_PROMISE: push disabled"u8.ToArray();
 
+    /// <summary>SETTINGS_ENABLE_CONNECT_PROTOCOL's identifier (RFC 8441).</summary>
+    private const Http2SettingIdentifier EnableConnectProtocol = (Http2SettingIdentifier)8;
+
+    private bool isConnectProtocolEnabled;
+
+    /// <summary>The SETTINGS sent and not yet acknowledged; the preface's from the start.</summary>
+    private int settingsAwaitingAcknowledgement = 1;
+
     private readonly Stream stream;
     private readonly Dictionary<int, Http2Stream> streams = [];
     private readonly Dictionary<int, Http2ErrorCode> streamsResetByPeer = [];
@@ -167,10 +175,23 @@ public sealed class Http2Connection
     public int PushedStreamCount => streams.Keys.Count(static streamId => streamId % 2 == 0);
 
     /// <summary>
+    /// Gets or sets whether a DATA frame the peer's close cuts off is returned with the bytes that
+    /// arrived, the next read then finding the connection closed, as curl writes them (STD-569).
+    /// Off, it is an <see cref="Http2TruncatedFrameException" />, as any other cut frame is.
+    /// </summary>
+    public bool ReturnsDataOfACutFrame { get; set; }
+
+    /// <summary>
     /// Gets or sets who is told of each frame written or read (BL-1167), or <see langword="null" />
     /// for no one. A HEADERS block's CONTINUATION frames are reported too, one by one.
     /// </summary>
     public IHttp2FrameObserver? FrameObserver { get; set; }
+
+    /// <summary>
+    /// Counts a SETTINGS the caller wrote to the stream itself, after the preface's, so the peer's
+    /// acknowledgement of it is taken.
+    /// </summary>
+    public void ExpectSettingsAcknowledgement() => settingsAwaitingAcknowledgement++;
 
     /// <summary>
     /// Sends the client preface, <see cref="Settings" /> and the connection
@@ -188,10 +209,12 @@ public sealed class Http2Connection
             .. Http2FrameCodec.Serialize(settings),
             .. Http2FrameCodec.Serialize(windowUpdate),
         ];
-        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        ReportSent([settings, windowUpdate]);
+
+        // Counted before the write: a caller that gives up on the write may leave it to finish (ADR-1824).
         _ = ConnectionReceiveWindow.TryAdjust(ClientConnectionWindowIncrement);
         connectionReceiveWindowTarget = ConnectionReceiveWindow.Size;
+        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+        ReportSent([settings, windowUpdate]);
     }
 
     /// <summary>
@@ -319,9 +342,11 @@ public sealed class Http2Connection
             return 0;
         }
 
-        await WriteFramesAsync(CreateDataFrames(streamId, data[..count], isLastFrameEndStream), cancellationToken).ConfigureAwait(false);
+        // Taken from the windows before the write: a caller that gives up on the write may leave it to finish, and
+        // what other streams send next must not overrun the connection's window (ADR-1824).
         _ = ConnectionSendWindow.TryConsume(count);
         _ = sendingStream.SendWindow.TryConsume(count);
+        await WriteFramesAsync(CreateDataFrames(streamId, data[..count], isLastFrameEndStream), cancellationToken).ConfigureAwait(false);
         EndLocally(streamId, sendingStream, isLastFrameEndStream);
         return count;
     }
@@ -545,7 +570,17 @@ public sealed class Http2Connection
 
     private async Task<Http2StreamFrame?> ReadOneFrameAsync(CancellationToken cancellationToken)
     {
-        var frame = await Http2FrameCodec.ReadAsync(stream, Http2FrameCodec.DefaultMaximumFrameSize, cancellationToken).ConfigureAwait(false);
+        Http2Frame? frame;
+        try
+        {
+            frame = await Http2FrameCodec.ReadAsync(stream, Http2FrameCodec.DefaultMaximumFrameSize, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Http2TruncatedFrameException cut) when (IsDataOfOpenStream(cut))
+        {
+            // The bytes that arrived are handed on; the next read finds the connection closed (STD-569).
+            return new Http2StreamFrame(Http2FrameType.Data, cut.Frame.StreamId, cut.DataReceived, IsEndStream: false);
+        }
+
         if (frame is null)
         {
             IsClosedByPeer = true;
@@ -556,6 +591,9 @@ public sealed class Http2Connection
         CountAcknowledgementsOwed(frame);
         return await ReceiveFrameAsync(frame, cancellationToken).ConfigureAwait(false);
     }
+
+    private bool IsDataOfOpenStream(Http2TruncatedFrameException cut) =>
+        ReturnsDataOfACutFrame && cut.Frame.Type == Http2FrameType.Data && pendingHeaderBlock is null && streams.ContainsKey(cut.Frame.StreamId) && !cut.DataReceived.IsEmpty;
 
     private void CountAcknowledgementsOwed(Http2Frame frame)
     {
@@ -826,6 +864,13 @@ public sealed class Http2Connection
         var settings = Http2FramePayloadParser.ParseSettings(frame);
         if (frame.HasFlag(Http2FrameFlags.Acknowledgement))
         {
+            // An acknowledgement with no SETTINGS left to acknowledge is refused (STD-569).
+            if (settingsAwaitingAcknowledgement == 0)
+            {
+                throw ProtocolError("SETTINGS acknowledgement with no SETTINGS outstanding");
+            }
+
+            settingsAwaitingAcknowledgement--;
             IsClientSettingsAcknowledged = true;
             return;
         }
@@ -851,6 +896,11 @@ public sealed class Http2Connection
             throw ProtocolError("a server sent SETTINGS_ENABLE_PUSH of 1");
         }
 
+        if (setting.Identifier == EnableConnectProtocol)
+        {
+            ApplyEnableConnectProtocol(setting.Value);
+        }
+
         var previousInitialWindowSize = PeerSettings.InitialWindowSize;
         PeerSettings.Apply(setting);
         var delta = (long)PeerSettings.InitialWindowSize - previousInitialWindowSize;
@@ -861,6 +911,17 @@ public sealed class Http2Connection
                 throw FlowControlError($"SETTINGS_INITIAL_WINDOW_SIZE grew stream {streamId}'s window past 2^31 - 1");
             }
         }
+    }
+
+    /// <summary>Takes SETTINGS_ENABLE_CONNECT_PROTOCOL (RFC 8441 section 3): 0 or 1, and never 0 once it was 1.</summary>
+    private void ApplyEnableConnectProtocol(uint value)
+    {
+        if (value > 1 || (value == 0 && isConnectProtocolEnabled))
+        {
+            throw ProtocolError($"SETTINGS_ENABLE_CONNECT_PROTOCOL of {value}");
+        }
+
+        isConnectProtocolEnabled = value == 1;
     }
 
     private async Task ReceivePingAsync(Http2Frame frame, CancellationToken cancellationToken)
@@ -875,6 +936,11 @@ public sealed class Http2Connection
     private void ReceiveGoAway(Http2Frame frame)
     {
         var goAway = Http2FramePayloadParser.ParseGoAway(frame);
+        if (goAway.LastStreamId > PeerGoAway?.LastStreamId)
+        {
+            throw ProtocolError($"GOAWAY raised the last stream to {goAway.LastStreamId} from {PeerGoAway.LastStreamId}");
+        }
+
         PeerGoAway = goAway;
         var isAnyLeftUnprocessed = ForgetUnprocessedStreams(goAway.LastStreamId);
         var endsConnection = EndsConnection(goAway);

@@ -129,18 +129,31 @@ internal sealed class ExtensionHookActivation(
         ConnectionHooks connectionHooks = ConnectionHooks.ActivatedBy(values, connectionActivators);
         CurlSocketConnectionConflict.RefuseBesideCurlSocket(connectionHooks, CurlSocketOptionOf(network));
         CertificateCheckHooks certificateChecks = CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators);
-        ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null).CheckedBy(certificateChecks).Through(selectProxy);
+        CertificateCheckHooks resolverChecks = CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators).RefusingLookupsBesideTunnelOf(connectionHooks);
+        ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null).CheckedBy(resolverChecks).Through(selectProxy);
         return new EngineExtensionHooks
         {
             HandlerHooks = transferHooks.Around,
             ConnectorOver = connectionHooks.ConnectorOver,
+            ExtensionRequestConnectorOver = connectionHooks.ExtensionRequestConnectorOver,
+            ConnectionIdentity = connectionHooks.Identity,
             DatagramConnectorOver = connectionHooks.DatagramConnectorOver,
+            FtpListenerOver = connectionHooks.FtpListenerOver,
             ResolverOver = resolverHooks.ResolverOver,
-            CertificateCheckOptions = [.. certificateChecks.Hooks.SelectMany(hook => (string[])[$"--{hook.Option.Name}", values.ValueOf(hook.Option)!])],
+            CertificateCheckOptions = CertificateCheckOptionsOf(values, certificateChecks, connectionHooks),
             ResolverRefusalNamingDatagramConnectorOver = certificateChecks.DatagramConnectorOver,
             CertificateCheckingConnectorOver = certificateChecks.ConnectorOver,
+            ResolverCertificateCheckingConnectorOver = resolverChecks.ConnectorOver,
+            LendTunnelToCertificateChecks = (connector, tlsProvider, datagramConnector) => certificateChecks.LookUpThroughTunnelOf(connectionHooks, connector, tlsProvider, datagramConnector),
             CertificateCheckingTlsProviderOver = certificateChecks.TlsProviderOver,
         };
+    }
+
+    // The activated checks' options, each followed by its value, and then the tunnel, if any, their lookups go through (ADR-1828).
+    private static string[] CertificateCheckOptionsOf(ExtensionOptionValues values, CertificateCheckHooks checks, ConnectionHooks connectionHooks)
+    {
+        string[] tunnel = checks.Hooks.Count > 0 && connectionHooks.OpensTunnel ? [connectionHooks.Identity!] : [];
+        return [.. checks.Hooks.SelectMany(hook => (string[])[$"--{hook.Option.Name}", values.ValueOf(hook.Option)!]), .. tunnel];
     }
 
     // The curl socket option the transfer sets, by its command-line name (ADR-1270), or null for none.

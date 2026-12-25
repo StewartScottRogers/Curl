@@ -45,6 +45,9 @@ internal static class SmbMessages
     /// <summary>Exit 9, a tree connect or open refused with the DOS error <c>ERRnoaccess</c>.</summary>
     public const string RemoteAccessDenied = "Access denied to remote resource";
 
+    /// <summary>Exit 9, an open refused because another client holds the file (ADR-1790).</summary>
+    public const string RemoteFileInUse = "Remote file is in use by another client";
+
     /// <summary>Exit 78, a tree connect or open refused with any other status, or a short open response.</summary>
     public const string RemoteFileNotFound = "Remote file not found";
 
@@ -53,6 +56,19 @@ internal static class SmbMessages
 
     /// <summary>Exit 33, a <c>-r</c> range whose first byte is past the end of the file (BL-6381).</summary>
     public const string RangeNotDelivered = "Requested range was not delivered by the server";
+
+    /// <summary>Exit 18, a download whose reads ended before the size the open response gave, as when the remote file shrinks.</summary>
+    /// <param name="remaining">The bytes expected that never came.</param>
+    /// <returns>curl's message for a body that ends early.</returns>
+    public static string DownloadEndedEarly(long remaining) =>
+        string.Create(CultureInfo.InvariantCulture, $"transfer closed with {remaining} bytes remaining to read");
+
+    /// <summary>Exit 26, an upload source that ended before the size it had, as when the local file shrinks.</summary>
+    /// <param name="read">The bytes the source gave.</param>
+    /// <param name="needed">The bytes it was to give.</param>
+    /// <returns>curl's message for a source that ends early.</returns>
+    public static string UploadSourceEndedEarly(long read, long needed) =>
+        string.Create(CultureInfo.InvariantCulture, $"client read function EOF fail, only {read}/{needed} of needed bytes read");
 
     /// <summary>Exit 23, the output refusing the bytes of a read response.</summary>
     /// <param name="passed">The bytes handed to the output.</param>

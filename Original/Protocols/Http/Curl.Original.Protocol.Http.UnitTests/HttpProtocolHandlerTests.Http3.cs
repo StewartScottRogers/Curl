@@ -49,7 +49,7 @@ public sealed partial class HttpProtocolHandlerTests
                 new[] { ":method: GET", ":scheme: https", ":authority: example.com", ":path: /", "user-agent: curl/8.18.0", "accept: */*" },
                 await RequestFieldsAsync(stream));
             Assert.AreEqual(1, stream.EndCount, "a request without a body ends with its HEADERS");
-            CollectionAssert.Contains(events.Info, "using HTTP/3");
+            CollectionAssert.DoesNotContain(events.Info, "using HTTP/3");
             CollectionAssert.AreEqual(CurlControlStream, quic.UnidirectionalStreams[0].Written.ToArray());
             CollectionAssert.AreEqual(new byte[] { 0x02 }, quic.UnidirectionalStreams[1].Written.ToArray());
             CollectionAssert.AreEqual(new byte[] { 0x03 }, quic.UnidirectionalStreams[2].Written.ToArray());
@@ -335,7 +335,6 @@ public sealed partial class HttpProtocolHandlerTests
             string.Join(
                 "\n",
                 [
-                    "using HTTP/3",
                     .. openedLines,
                     "upload completely sent off: 3 bytes",
                     "HTTP/3 stream 0 refused by server, try again on a new connection",
@@ -343,7 +342,6 @@ public sealed partial class HttpProtocolHandlerTests
                     "Connection died, retrying a fresh connect (retry count: 1)",
                     "shutting down connection #0",
                     "Issue another request to this URL: 'https://example.com/'",
-                    "using HTTP/3",
                     .. openedLines,
                     "upload completely sent off: 3 bytes",
                     "Connection #0 to host example.com:443 left intact",

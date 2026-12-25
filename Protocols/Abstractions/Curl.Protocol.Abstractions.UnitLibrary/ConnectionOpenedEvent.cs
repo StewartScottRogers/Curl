@@ -44,6 +44,13 @@ public sealed record ConnectionOpenedEvent
     public bool IsSecondConnection { get; init; }
 
     /// <summary>
+    /// Gets whether the protocol handler writes the <c>Established connection</c> line itself, later: FTP's once it
+    /// has logged in, and a TLS data connection's once its handshake is done (curl 8.24.0, BL-7052). The writers of
+    /// <c>-v</c> and the traces then write nothing for this event; everything else reads it as any other.
+    /// </summary>
+    public bool IsInfoLineHeld { get; init; }
+
+    /// <summary>
     /// Gets curl's number for the connection, the <c>N</c> of <c>#N</c>.
     /// </summary>
     public required long ConnectionNumber { get; init; }

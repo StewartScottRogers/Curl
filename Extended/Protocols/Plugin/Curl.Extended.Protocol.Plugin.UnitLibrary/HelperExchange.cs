@@ -34,7 +34,7 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
     internal async ValueTask<TransferResult> RunAsync()
     {
         context.Progress.ReportTransferStarted();
-        await WriteLineAsync("capabilities").ConfigureAwait(false);
+        await AskForCapabilitiesAsync().ConfigureAwait(false);
         IReadOnlySet<string> capabilities = await ReadCapabilitiesAsync().ConfigureAwait(false);
         bool isUpload = context.Upload is not null || context.PostData is not null;
         string command = isUpload ? Put : Get;
@@ -50,6 +50,19 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
         return exitStatus == 0
             ? TransferResult.Success(bytes)
             : TransferResult.Failure(CurlExitCode.RecvError, $"{helperName} exited with status {exitStatus}", bytes);
+    }
+
+    // A helper may answer and end without reading even this line, which breaks the pipe (off Windows, at once). What it
+    // wrote is still there to read, and the command write meets the same broken pipe and reports its error (EXT-263).
+    private async ValueTask AskForCapabilitiesAsync()
+    {
+        try
+        {
+            await WriteLineAsync("capabilities").ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+        }
     }
 
     private async ValueTask<IReadOnlySet<string>> ReadCapabilitiesAsync()

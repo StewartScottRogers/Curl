@@ -142,6 +142,8 @@ public sealed class TransferContextTests
         Assert.IsFalse(context.ResumeUploadFromUnknownOffset);
         Assert.IsFalse(context.UploadSizeIsDeclared);
         Assert.IsFalse(((ITransferContext)new ForwardingTransferContext(context)).UploadSizeIsDeclared);
+        Assert.IsFalse(context.UserNameGivenEmpty);
+        Assert.IsFalse(((ITransferContext)new ForwardingTransferContext(context)).UserNameGivenEmpty);
         Assert.IsNull(context.Range);
         Assert.IsNull(context.RangeText);
         Assert.IsNull(context.MaxFileSize);
@@ -217,6 +219,7 @@ public sealed class TransferContextTests
             ResumeFrom = 42,
             ResumeUploadFromUnknownOffset = true,
             UploadSizeIsDeclared = true,
+            UserNameGivenEmpty = true,
             Range = range,
             RangeText = "1-9,20-29",
             MaxFileSize = 1024,
@@ -267,6 +270,7 @@ public sealed class TransferContextTests
         Assert.AreEqual(42L, context.ResumeFrom);
         Assert.IsTrue(context.ResumeUploadFromUnknownOffset);
         Assert.IsTrue(context.UploadSizeIsDeclared);
+        Assert.IsTrue(context.UserNameGivenEmpty);
         Assert.AreEqual(range, context.Range);
         Assert.AreEqual("1-9,20-29", context.RangeText);
         Assert.AreEqual(1024L, context.MaxFileSize);

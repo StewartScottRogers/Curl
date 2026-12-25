@@ -15,4 +15,11 @@ internal sealed record HttpHeadRefusal(int HeaderIndex, HttpTransferException Fa
     /// BL-1431 Notes). Otherwise neither it nor any line after it is reported.
     /// </summary>
     internal bool ReportsRefusedHeaderLines { get; init; }
+
+    /// <summary>Gives the refusal of the header that arrived first, since curl stops reading the head there.</summary>
+    /// <param name="first">A refusal, or <see langword="null" />.</param>
+    /// <param name="second">Another refusal, or <see langword="null" />.</param>
+    /// <returns>The earlier of the two, or <see langword="null" /> when there is none.</returns>
+    internal static HttpHeadRefusal? Earlier(HttpHeadRefusal? first, HttpHeadRefusal? second) =>
+        first is null || second?.HeaderIndex < first.HeaderIndex ? second : first;
 }

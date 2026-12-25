@@ -179,9 +179,25 @@ public sealed class Cgr111Tests
         Assert.AreNotEqual(OpenSslSubjectNameHash.Of(utf8), OpenSslSubjectNameHash.Of(tagged));
     }
 
+    [TestMethod]
+    public void ComparedFormOf_NamesOpenSslTakesForOne_AreEqual()
+    {
+        var printable = NameWithCommonName(writer => writer.WriteCharacterString(UniversalTagNumber.PrintableString, "Example Root"));
+        var bmp = NameWithCommonName(writer => writer.WriteCharacterString(UniversalTagNumber.BMPString, " EXAMPLE  root "));
+        var another = NameWithCommonName(writer => writer.WriteCharacterString(UniversalTagNumber.PrintableString, "Example Root 2"));
+
+        Assert.AreEqual(OpenSslSubjectNameHash.ComparedFormOf(printable), OpenSslSubjectNameHash.ComparedFormOf(bmp));
+        Assert.AreNotEqual(OpenSslSubjectNameHash.ComparedFormOf(printable), OpenSslSubjectNameHash.ComparedFormOf(another));
+    }
+
+    [TestMethod]
+    public void ComparedFormOf_ANameThatDoesNotDecode_IsItsOwnBytes() =>
+        Assert.AreEqual("300431020500", OpenSslSubjectNameHash.ComparedFormOf(new X500DistinguishedName([0x30, 0x04, 0x31, 0x02, 0x05, 0x00])));
+
+    // Without a built-in bundle file the directory is all that is trusted (ADR-1869).
     private static X509Certificate2Collection AnchorsFor(string directory) =>
-        new ServerCertificateVerification(new TlsClientOptions(CaCertificateDirectory: directory), OpenSslBuild, TimeProvider.System)
-            .ReadTrustAnchors().AnchorsBesideSystemStore;
+        new ServerCertificateVerification(new TlsClientOptions(CaCertificateDirectory: directory), OpenSslBuild, TimeProvider.System) { DefaultCaBundleCandidates = [] }
+            .ReadTrustAnchors().ChainPolicy!.CustomTrustStore;
 
     private static string HashName(X509Certificate2 certificate, int number) =>
         $"{OpenSslSubjectNameHash.Of(certificate.SubjectName)}.{number}";

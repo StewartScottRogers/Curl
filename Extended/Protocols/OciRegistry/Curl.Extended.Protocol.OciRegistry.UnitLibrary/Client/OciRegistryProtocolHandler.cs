@@ -1,8 +1,8 @@
-using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 using Curl.Extended.Protocol.OciRegistry.Http;
 using Curl.Extended.Protocol.OciRegistry.Push;
 using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
 namespace Curl.Extended.Protocol.OciRegistry.Client;
 
@@ -66,7 +66,7 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
                 : await PullAsync(context, session, reference);
             await output.WriteAsync(body, context.CancellationToken);
             context.Progress.ReportDownloaded(body.Length, body.Length);
-            return TransferResult.Success(body.Length) with { Report = headReporter.ReportWith(body.Length) };
+            return TransferResult.Success(body.Length) with { Report = headReporter.ReportWith(body.Length), SourceLastWriteUnixSeconds = headReporter.LastModifiedUnixSeconds };
         }
         catch (OciTransferException failure)
         {
@@ -76,7 +76,7 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
                 await context.Output.WriteAsync(failure.ErrorBody, context.CancellationToken);
             }
 
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message)) with { Report = headReporter.Report };
         }
     }
 
@@ -98,7 +98,8 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
         using var buffer = new MemoryStream();
         await upload.CopyToAsync(buffer, context.CancellationToken);
         var content = buffer.ToArray();
-        var flow = new OciPushFlow(session, RegistryUrl(context, "/"), reference.Repository);
+        var flow = new OciPushFlow(
+            session, RegistryUrl(context, "/"), reference.Repository, new OciRedirectFollower(session, context.Http ?? new HttpRequestOptions()));
         byte[] response = reference.IsBlob
             ? await flow.PushBlobAsync(OciPushContent.VerifyDigest(reference.Reference, content), content, context.CancellationToken)
             : await flow.PushManifestAsync(reference.Reference, content, context.CancellationToken);

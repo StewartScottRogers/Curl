@@ -181,7 +181,7 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
             }
             catch (StompClientException failure)
             {
-                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message) { Report = new TransferReport { UploadSize = flow.BodyBytesSent, UploadSizeIsFinal = true } };
+                return new TransferResult(failure.ExitCode, flow.BytesWritten, ServerTextEscaping.EscapeControlCharacters(failure.Message)) { Report = new TransferReport { UploadSize = flow.BodyBytesSent, UploadSizeIsFinal = true } };
             }
         }
     }

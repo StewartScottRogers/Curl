@@ -25,6 +25,8 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// <summary>The key a handler puts on a cancellation the reply head bytes it held unreported under.</summary>
     internal const string HeadBytesHeldAtTimeoutDataKey = "Curl.Engine.HeadBytesHeldAtTimeout";
 
+    private static readonly string[] NeverSpeedCheckedPrefixes = ["telnet:", "mqtt:", "mqtts:"];
+
     /// <summary>The <c>%{conn_id}</c> the next transfer that connects takes, counted per run from zero.</summary>
     private long nextConnectionId;
 
@@ -172,19 +174,23 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// the performer's clock, and keeps it on <paramref name="state" /> for
     /// <see cref="FollowWatchingSpeedAsync" />, watching for <see cref="EasyTransferOptions.LowSpeedTime" />
     /// below <see cref="EasyTransferOptions.LowSpeedLimit" /> (<c>-Y</c> alone gives 30 seconds and <c>-y</c>
-    /// alone 1 byte per second, as curl 8.21.0 does, measured 2026-09-27, BL-400 Notes). A <c>telnet</c> URL
-    /// is never watched: curl runs the whole session without checking its speed (curl 8.24.0, STD-576).
+    /// alone 1 byte per second, as curl 8.21.0 does, measured 2026-09-27, BL-400 Notes). A <c>telnet</c> or
+    /// <c>mqtt</c>/<c>mqtts</c> URL is never watched: curl runs the whole session without checking its speed
+    /// (curl 8.24.0, STD-576, STD-578).
     /// </summary>
     /// <param name="state">The running transfer.</param>
     /// <param name="transfer">The transfer's options, whose low-speed limit and time are <c>-Y</c> and <c>-y</c>.</param>
     /// <param name="url">The transfer's URL as given.</param>
     /// <param name="diagnosticLog">Where the watchdog writes.</param>
-    /// <returns>The started watchdog, or <see langword="null" /> when the limit or the time is zero or the URL is a <c>telnet</c> one, so the speed is not watched.</returns>
+    /// <returns>The started watchdog, or <see langword="null" /> when the limit or the time is zero or the URL is a <c>telnet</c> one, so the speed is not watched; so for a <c>telnet</c> or <c>mqtt</c> one.</returns>
     internal LowSpeedWatchdog? StartLowSpeedWatchdog(EngineTransferState state, EasyTransferOptions transfer, string? url, IDiagnosticLog diagnosticLog) =>
-        state.AttemptLowSpeedWatchdog = url?.StartsWith("telnet:", StringComparison.OrdinalIgnoreCase) == true
+        state.AttemptLowSpeedWatchdog = IsNeverSpeedChecked(url)
             ? null
             : LowSpeedWatchdog.StartFromCommandLine(
                 transfer.LowSpeedLimit, (long)transfer.LowSpeedTime.TotalSeconds, timeProvider, diagnosticLog);
+
+    private static bool IsNeverSpeedChecked(string? url) =>
+        NeverSpeedCheckedPrefixes.Any(prefix => url.AsSpan().StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Starts the <c>-m</c> watchdog for the attempt whose context is being created, on the
@@ -203,7 +209,8 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// Performs one attempt through <paramref name="follower" /> under the <c>-Y</c>/<c>-y</c> and
     /// <c>-m</c> watchdogs its context was created with, stopping both when the attempt ends. An
     /// attempt either watchdog cancelled ends with that watchdog's exit 28 failure, which
-    /// <c>--retry</c> counts as transient.
+    /// <c>--retry</c> counts as transient; one still running <see cref="MaxTimeWatchdog.EndingLimit" /> after
+    /// <c>-m</c> cancelled it is given up on with the same failure (BL-7156, ADR-1807).
     /// </summary>
     /// <param name="state">The running transfer, holding the attempt's watchdogs.</param>
     /// <param name="follower">Performs the attempt, following redirects under <c>-L</c>.</param>
@@ -226,7 +233,8 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
         Exception? hopFailure = null;
         try
         {
-            result = await follower.FollowWithoutNotifyingAsync(context, redirectPolicy).ConfigureAwait(false);
+            Task<TransferResult> attempt = follower.FollowWithoutNotifyingAsync(context, redirectPolicy).AsTask();
+            result = await (maxTimeWatchdog?.WaitForAttemptAsync(attempt) ?? attempt).ConfigureAwait(false);
         }
         catch (OperationCanceledException cancelled) when (HasStoppedTheTransfer(watchdog))
         {

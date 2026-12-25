@@ -30,7 +30,7 @@ internal static class Http3ServerBytes
     {
         connection.AddPeerStream(EnablingControlStream());
         connection.RequestStream.Receive(Headers(new(":status", "200"), new("sec-websocket-protocol", "chat")));
-        Http3ExtendedConnectWebSocket webSocket = await Http3ExtendedConnectClient.OpenAsync(connection, "https", "/chat", "example.com", ["chat"], FixedRandomSource, CancellationToken.None);
+        Http3ExtendedConnectWebSocket webSocket = await Http3ExtendedConnectClient.OpenAsync(connection, "https", "/chat", "example.com", ["chat"], [], FixedRandomSource, CancellationToken.None);
         connection.RequestStream.Written.SetLength(0);
         return webSocket;
     }

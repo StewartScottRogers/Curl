@@ -378,7 +378,7 @@ internal static class HttpTransferMessages
     /// its start, such as stdin: curl 8.21.0's <c>cr_in_rewind</c> (<c>lib/sendf.c</c>) fails with
     /// it when the tool's seek callback answers <c>CURL_SEEKFUNC_CANTSEEK</c>, which is 2 (ADR-0279).
     /// </summary>
-    internal const string UploadSeekFailed = "seek callback returned error 2";
+    internal const string UploadSeekFailed = IRewindableUpload.SeekFailedMessage;
 
     /// <summary>
     /// The <c>-v</c> line curl 8.21.0's <c>Curl_client_start</c> (<c>lib/sendf.c</c>) writes after
@@ -662,6 +662,12 @@ internal static class HttpTransferMessages
     internal const string ResumeNotSupported = "HTTP server does not seem to support byte ranges. Cannot resume.";
 
     /// <summary>
+    /// The exit 33 message for a <c>-C</c> resume a 416 refuses while its <c>Content-Range</c> gives another size than
+    /// the offset (curl 8.24.0, STD-607).
+    /// </summary>
+    internal const string RemoteSizeDiffersFromOffset = "Cannot resume: remote file size differs from offset";
+
+    /// <summary>
     /// The exit 63 message for a Content-Length over the <c>--max-filesize</c> limit.
     /// </summary>
     internal const string MaximumFileSizeExceeded = "Maximum file size exceeded";
@@ -892,6 +898,14 @@ internal static class HttpTransferMessages
         string.Create(
             CultureInfo.InvariantCulture,
             $"Failure writing output to destination, passed {passed} returned {returned}");
+
+    /// <summary>
+    /// Formats the exit 23 message for a header write the header output failed.
+    /// </summary>
+    /// <param name="passed">The size of the header line offered to the output.</param>
+    /// <returns>The message, such as <c>client returned ERROR on write of 20 bytes</c>.</returns>
+    internal static string ClientReturnedWriteError(int passed) =>
+        string.Create(CultureInfo.InvariantCulture, $"client returned ERROR on write of {passed} bytes");
 
     /// <summary>
     /// Formats the exit 26 message for a request body stream that failed a read, or ended,

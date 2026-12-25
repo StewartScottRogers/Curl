@@ -1,10 +1,10 @@
 namespace Curl.Extended.Protocol.Kafka.Wire;
 
 /// <summary>
-/// Writes the three requests the extension sends, each with its <c>INT32</c> size prefix ("Common Request and Response
+/// Writes the four requests the extension sends, each with its <c>INT32</c> size prefix ("Common Request and Response
 /// Structure") and request header v1 (<c>request_api_key</c>, <c>request_api_version</c>, <c>correlation_id</c>,
-/// <c>client_id</c>): Metadata v4, Produce v3 and Fetch v4, the oldest versions Kafka 4.0 still accepts and the last
-/// before flexible versions.
+/// <c>client_id</c>): Metadata v4, Produce v3, Fetch v4 and ListOffsets v1, all accepted by Kafka 4.0 and all before
+/// flexible versions.
 /// </summary>
 internal static class KafkaRequests
 {
@@ -14,6 +14,9 @@ internal static class KafkaRequests
     /// <summary>The Fetch API key.</summary>
     internal const short FetchApiKey = 1;
 
+    /// <summary>The ListOffsets API key.</summary>
+    internal const short ListOffsetsApiKey = 2;
+
     /// <summary>The Metadata API key.</summary>
     internal const short MetadataApiKey = 3;
 
@@ -22,6 +25,12 @@ internal static class KafkaRequests
 
     /// <summary>The Fetch version sent.</summary>
     internal const short FetchVersion = 4;
+
+    /// <summary>The ListOffsets version sent.</summary>
+    internal const short ListOffsetsVersion = 1;
+
+    /// <summary>The ListOffsets <c>timestamp</c> that asks for the earliest offset still held.</summary>
+    internal const long EarliestTimestamp = -2;
 
     /// <summary>The Metadata version sent.</summary>
     internal const short MetadataVersion = 4;
@@ -70,6 +79,16 @@ internal static class KafkaRequests
             .Int32(partition)
             .Int64(offset)
             .Int32(FetchMaxBytes));
+
+    /// <summary>Gives ListOffsets v1 asking for the earliest offset one partition still holds.</summary>
+    internal static byte[] EarliestOffset(int correlationId, string topic, int partition) =>
+        Framed(Header(ListOffsetsApiKey, ListOffsetsVersion, correlationId)
+            .Int32(-1)
+            .Int32(1)
+            .String(topic)
+            .Int32(1)
+            .Int32(partition)
+            .Int64(EarliestTimestamp));
 
     /// <summary>Gives Metadata v4 for one topic, with <c>allow_auto_topic_creation</c> true so a broker that allows it creates an undeclared topic.</summary>
     internal static byte[] Metadata(int correlationId, string topic) =>

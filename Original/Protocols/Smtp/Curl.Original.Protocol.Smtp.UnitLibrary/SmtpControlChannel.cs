@@ -40,8 +40,8 @@ internal sealed class SmtpControlChannel(
 {
     private const int ReadBufferSize = 4096;
 
-    /// <summary>How long the wait for <c>QUIT</c>'s reply lasts: curl's disconnect waits about one second (STD-411).</summary>
-    private static readonly TimeSpan QuitReplyTimeout = TimeSpan.FromSeconds(1);
+    /// <summary>How long the wait for <c>QUIT</c>'s reply lasts: curl's disconnect waits two seconds, measured with curl 8.24.0 (BL-7058).</summary>
+    private static readonly TimeSpan QuitReplyTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// The most bytes a reply line may hold before its LF, so that the line with its LF is

@@ -14,7 +14,9 @@ namespace Curl.Extended.Protocol.Coap.Client;
 /// <summary>
 /// Serves <c>coap://host[:port]/path[?query]</c> (ADR-1047): sends one confirmable request over UDP,
 /// GET, or POST, PUT or DELETE as <c>-X</c>, <c>-d</c> and <c>-T</c> choose, with the <c>-d</c> data or the <c>-T</c>
-/// file as its payload, block-wise when either needs more than one block (RFC 7959), and writes the whole response payload. A 4.xx or 5.xx response ends with exit 0 as an HTTP error status
+/// file as its payload, block-wise when either needs more than one block (RFC 7959), and writes the whole response payload.
+/// A block-wise upload the server ends before its last block is exit 55, never a success (ADR-1816), and a block-wise
+/// download whose later answer carries no Block2 is exit 56 (ADR-1870). A 4.xx or 5.xx response ends with exit 0 as an HTTP error status
 /// does, or with exit 22 under <c>-f</c> or <c>--fail-with-body</c>. <c>-i</c> writes the response code
 /// as a header line before the payload, and <c>-v</c> reports it. Under <c>--coap-observe</c> the request
 /// registers an observation and the handler writes each notification (RFC 7641, ADR-1064).
@@ -203,9 +205,29 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
             return await ObserveAsync(context, channel, registration, exchange.RunAsync(registration, initialTimeout, context.CancellationToken), output).ConfigureAwait(false);
         }
 
-        CoapMessage response = await new CoapBlockwiseTransfer((message, stop) => exchange.RunAsync(message, initialTimeout, stop))
-            .RunAsync(request, context.CancellationToken).ConfigureAwait(false);
-        return await WriteResponseAsync(context, response, output).ConfigureAwait(false);
+        var blockwise = new CoapBlockwiseTransfer((message, stop) => exchange.RunAsync(message, initialTimeout, stop));
+        CoapMessage response = await blockwise.RunAsync(request, context.CancellationToken).ConfigureAwait(false);
+        TransferResult result = await WriteResponseAsync(context, response, output).ConfigureAwait(false);
+        return FailIfStoppedEarly(result, blockwise);
+    }
+
+    // An upload or download the server cut short is never a success: exit 55 (ADR-1816) or 56 (ADR-1870), unless -f or
+    // --fail-with-body already failed it.
+    private static TransferResult FailIfStoppedEarly(TransferResult result, CoapBlockwiseTransfer blockwise)
+    {
+        if (result.ExitCode != CurlExitCode.Ok)
+        {
+            return result;
+        }
+
+        if (blockwise.UploadStoppedEarly is { } upload)
+        {
+            return result with { ExitCode = CurlExitCode.SendError, ErrorMessage = upload };
+        }
+
+        return blockwise.DownloadStoppedEarly is { } download
+            ? result with { ExitCode = CurlExitCode.RecvError, ErrorMessage = download }
+            : result;
     }
 
     /// <summary>

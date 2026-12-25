@@ -26,9 +26,10 @@ public sealed class DnsOverQuicResolverHookTests
     public async Task ServerJudgeUnder_ACertificateCheck_RunsIt()
     {
         CertificateCheckHooks checks = CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, [_ => new RefusingCheck()]);
+        var hook = new DnsOverQuicResolverHook(new DnsOverQuicServer("doq.example"));
 
-        Assert.AreEqual("refused", await DnsOverQuicResolverHook.ServerJudgeUnder(checks).RefusalOfChecksAsync([], "doq.example", 853, ServerTransport.Udp, CancellationToken.None));
-        Assert.IsNull(await DnsOverQuicResolverHook.ServerJudgeUnder(CertificateCheckHooks.None).RefusalOfChecksAsync([], "doq.example", 853, ServerTransport.Udp, CancellationToken.None));
+        Assert.AreEqual("refused", await hook.ServerJudgeUnder(checks).RefusalOfChecksAsync([], "doq.example", 853, ServerTransport.Udp, CancellationToken.None));
+        Assert.IsNull(await hook.ServerJudgeUnder(CertificateCheckHooks.None).RefusalOfChecksAsync([], "doq.example", 853, ServerTransport.Udp, CancellationToken.None));
     }
 
     [TestMethod]

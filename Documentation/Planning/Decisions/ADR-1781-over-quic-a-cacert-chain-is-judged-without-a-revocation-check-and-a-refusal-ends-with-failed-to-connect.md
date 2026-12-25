@@ -4,6 +4,7 @@
 - Date: 2026-12-23
 - Decision: Decided by Claude under Stewart's delegation (BL-7129)
 - Relates to: [ADR-0321](ADR-0321-the-schannel-build-checks-revocation-for-a-cacert-chain.md) (TCP only from now on), [ADR-0144](ADR-0144-http-3-is-hand-built-over-a-hand-built-quic-and-http3-races-tcp-as-curls-ngtcp2-build-does.md) (whose "the verifier's message" for exit 60 this replaces)
+- Amended by [ADR-1852](ADR-1852-http3-starts-tcp-half-the-head-start-after-the-clienthello-when-the-server-is-silent.md) (2026-12-23, BL-7280): under `--http3` the message is the QUIC attempt's when it failed first while both ran.
 
 ## Context
 

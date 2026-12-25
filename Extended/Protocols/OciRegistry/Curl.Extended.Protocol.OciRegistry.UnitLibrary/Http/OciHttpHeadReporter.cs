@@ -36,7 +36,18 @@ public sealed class OciHttpHeadReporter(ITransferEvents events, Stream? headerOu
     /// <returns>The report, or <see langword="null"/>.</returns>
     public TransferReport? ReportWith(long downloadSize) => httpVersion is null
         ? null
-        : new TransferReport { ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, ResponseHeaders = headers.ToArray(), DownloadSize = downloadSize };
+        : new TransferReport { AnsweredOverHttp = true, ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, ResponseHeaders = headers.ToArray(), DownloadSize = downloadSize };
+
+    /// <summary>Gets the time <c>-R</c> gives the downloaded file: the last response's <c>Last-Modified</c>, read as curl reads a date; <see langword="null"/> when it has none or it is the instant before the epoch, which curl takes as no time.</summary>
+    public long? LastModifiedUnixSeconds
+    {
+        get
+        {
+            string? value = headers.LastOrDefault(header => header.Key.Equals("Last-Modified", StringComparison.OrdinalIgnoreCase)).Value;
+            long? seconds = value is null ? null : CurlDateParser.ParseOrEpoch(value);
+            return seconds == -1 ? null : seconds;
+        }
+    }
 
     /// <summary>Reports a request head exactly as written, its CRLFs and final empty line included.</summary>
     /// <param name="head">The head's bytes.</param>

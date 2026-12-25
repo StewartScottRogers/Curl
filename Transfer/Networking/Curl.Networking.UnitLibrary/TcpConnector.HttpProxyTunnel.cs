@@ -61,7 +61,7 @@ public sealed partial class TcpConnector
         // HTTP version options say, and none under --no-alpn (measured on both builds, ADR-0190);
         // under --proxy-http2 it offers h2,http/1.1 (measured, BL-1413 Notes, ADR-0408).
         var proxyApplicationProtocols = _proxyTunnelOptions.ProxyHttp2 ? HttpApplicationProtocols.H2ThenHttp11 : HttpApplicationProtocols.Http11Only;
-        var securedProxy = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, tunnel.Proxy.Host, tunnel.Target, isProxy: true, applicationProtocols: proxyApplicationProtocols, cancellationToken).ConfigureAwait(false);
+        var securedProxy = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, tunnel.Proxy.Host, tunnel.Target, TlsSessionPeerOfProxy(tunnel.Proxy, dialed), isProxy: true, applicationProtocols: proxyApplicationProtocols, cancellationToken).ConfigureAwait(false);
         sslTrace.ReportFinished(events, securedProxy);
         if (securedProxy.Connection is not { } proxyConnection)
         {
@@ -127,6 +127,8 @@ public sealed partial class TcpConnector
                 return (WithConnectReply(failure, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)), null);
             }
 
+            MarkCanceledAwaitingConnectReply(exception, dialed, tunnel);
+
             if (!onThisConnection)
             {
                 return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value, negotiate).ConfigureAwait(false);
@@ -134,8 +136,21 @@ public sealed partial class TcpConnector
 
             proxyAuthorization = answer;
             answersChallenge = true;
-            resendsOnSameConnection = true;
+            // Only a refusal that gave its body no length leaves the next read's reset worded as an aborted CONNECT (STD-494, STD-555).
+            resendsOnSameConnection = !reply.HasBodyLength;
             triedSchemes |= ProxyAuthSchemeRetry.SchemeSent(answer);
+        }
+    }
+
+    // Says on a cancellation that it came while the proxy's reply to a CONNECT was awaited, over an open TCP connection.
+    private static void MarkCanceledAwaitingConnectReply(ExceptionDispatchInfo? exception, DialedSocket dialed, TunnelRequest tunnel)
+    {
+        if (exception?.SourceException is OperationCanceledException canceled)
+        {
+            var (statusCode, headerCount) = tunnel.LastStatusReply.Value;
+            var carried = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message);
+            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = WithConnectReply(carried, dialed, new ConnectReply(statusCode, headerCount, tunnel.ReplyHeadBytes.Value));
+            canceled.Data[AwaitingConnectReplyKey] = true;
         }
     }
 
@@ -295,6 +310,7 @@ public sealed partial class TcpConnector
                 reply.HeaderCount,
                 reply.HeadBytes,
                 lastSocketError: secured.LastSocketError)
+                .WithTlsSessionPeer(secured.TlsSessionPeer)
             : ConnectResult.Failed(
                     secured.ExitCode,
                     secured.ErrorMessage!,

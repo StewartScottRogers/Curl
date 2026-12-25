@@ -336,10 +336,15 @@ public sealed class CurlCommandRunnerEtagTests
     [TestMethod]
     public async Task RunAsync_EtagSaveFileCannotBeReopenedForAnEtag_FailsTheTransferAfterIt()
     {
-        files.UntruncatablePaths.Add("e.txt");
-        Diagnostics.Arrange("untruncatable path", "e.txt");
+        RecordingProtocolHandler answering = Answering(Ok, "ETag: \"e1\"");
+        RecordingProtocolHandler http = new("http", context =>
+        {
+            files.UnwritablePaths.Add("e.txt");
+            return answering.ExecuteAsync(context);
+        });
+        Diagnostics.Arrange("unwritable once the transfer runs", "e.txt");
 
-        int exitCode = await RunAsync(["-sS", "--etag-save", "e.txt", Url], Answering(Ok, "ETag: \"e1\""));
+        int exitCode = await RunAsync(["-sS", "--etag-save", "e.txt", Url], http);
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
         Diagnostics.Assert("stderr", "curl: Failed writing etag\ncurl: (23) Failure writing output to destination\n", StandardErrorText.Replace("\r\n", "\n", StringComparison.Ordinal));

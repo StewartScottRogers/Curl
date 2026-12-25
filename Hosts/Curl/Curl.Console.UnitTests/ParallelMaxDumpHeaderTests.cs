@@ -88,13 +88,13 @@ public sealed class ParallelMaxDumpHeaderTests
     }
 
     [TestMethod]
-    public async Task RunAsync_LaterGroupsDumpHeadersToAFileThatCannotBeTruncated_TheTransferReportsItsOwnOpen()
+    public async Task RunAsync_LaterGroupsDumpHeadersToAFileThatCannotBeTruncated_TheTransferAppendsToIt()
     {
         outputFiles.UntruncatablePaths.Add("h.txt");
 
         int exitCode = await RunAsync(ArgumentsOf(parallelMax: 1, groups: 3));
 
-        Assert.AreEqual(23, exitCode);
+        Assert.AreEqual(0, exitCode);
     }
 
     private static string[] ArgumentsOf(int parallelMax, int groups)

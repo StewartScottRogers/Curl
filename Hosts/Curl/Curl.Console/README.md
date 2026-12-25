@@ -83,7 +83,7 @@ everything else is reached from there.
   `ClosedStandardOutputStream`, `StandardOutputFailureDeferringStream`, `StandardOutputVirtualTerminal`,
   `TerminalBinaryOutputRefusingStream`, `LineFeedToCrLfStream`, `FlushEachWriteStream`,
   `TextModeUntilBinaryStream`, `HoldableStream`, `DumpHeaderOutputStream`, `EtagSaveStream`,
-  `StandardInputUploadStream`, `RateLimitedUploadStream`.
+  `StandardInputUploadStream`, `RateLimitedUploadStream`, `RewindableRateLimitedUploadStream`.
 - **Output files**: `OutputFileTarget`, `DeferredOutputFileStream`, `RemoteFileName`,
   `RemoteHeaderNameStream`, `ContentDispositionFileName`, `RedirectLocationFileName`,
   `WindowsOutputFileNameSanitizer`, `OutputFileDirectories`, `DirectoryCreationFailure`,
@@ -95,7 +95,7 @@ everything else is reached from there.
   `ParallelHostQueue`, `ParallelTransferMulti`, `ParallelTransferProgress`, `ParallelProgressMeter`,
   `WriteGate`, `WriteGateStream`, `RunningTransferState`, `TransferProgressRecorder`,
   `ProgressBarRecorder`, `ProgressMeterLines`.
-- **Diagnostics and notes**: `RunDiagnosticLog`, `GatedDiagnosticLog`, `StandardErrorLogTarget`,
+- **Diagnostics and notes**: `RunDiagnosticLog`, `GatedDiagnosticLog`, `CurrentStandardErrorWriter`, `RunStandardError`,
   `TransferDiagnosticLines`, `RecordingDataFileReader`, `TransferEventOutput`,
   `ConnectionIdRecordingTransferEvents`, `TlsResultRecordingTransferEvents`,
   `MultiStateTraceEvents`, `TlsSessionFileLines`, `ToolNotes`, `WarningLineWrapper`,

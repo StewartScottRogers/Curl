@@ -28,8 +28,8 @@ anchor that cannot be loaded included, is an `IOException`, so the sender tries 
 Per ADR-0140 and ADR-0162 (BL-708) there are two TLS providers, and `TlsClientRouting.Choose`
 picks one from a `TlsClientOptions` as one pure function: `HandBuiltTlsProvider` when a row of
 ADR-0140's table holds (today a `MaximumVersion` of TLS 1.0 or 1.1, `RequireCertificateStatus`
-for `--cert-status` by ADR-0191, and `Curves` or `SignatureAlgorithms` by ADR-0151, and `SslSessionsFile` for `--ssl-sessions` by ADR-0319, whose `TlsSessionCache` the hand-built provider offers and keeps TLS 1.3 sessions in, and `Ech` (any mode `EchModes.Of` does not read as `Off`) for `--ech` by ADR-0327, where `EchOffer` decides the TLS 1.3 hello's GREASE or ECH configuration (the `ecl:` list, else the host's HTTPS record through `IEchConfigListLookup`, which `DohDnsResolver` implements), `hard` without a usable one is exit 35 and a rejected offer exit 101 (per ADR-0359, BL-1107, measured with curl 8.21.0 on OpenSSL 4.0.0: `pn:` or `ecl:` without a mode is `hard`, a usable list below TLS 1.3 is exit 35 with OpenSSL's `no protocols available`, and per ADR-0461 (BL-1950) a usable list makes the hello TLS 1.3 alone, so a TLS 1.2 ServerHello is exit 35 with OpenSSL's `unsupported protocol`, `EchOffer.InfoLines` are curl's `ECH:` setup lines written before the hello, and exit 101 writes `EchRetryConfigsText.Rejected`'s lines, the server's `retry_configs` in base64 and `for <inner> from <outer>, 424 -106` or `ECH: no retry_configs (rv = 1)`, and OpenSSL's `ech required` text; GREASE a server answers with `retry_configs` puts `got retry-configs` in the result and `EchRetryConfigsText.Grease`'s lines in `TlsHandshakeEvent.EchRetryConfigLines`, BL-1171), and `NoSessionId` for `--no-sessionid` and `AllowBeast` with a TLS 1.0 minimum for `--ssl-allow-beast` by ADR-0330 (BL-713): the hand-built provider offers and keeps the run's `TlsSessionCache` sessions by default, `--ssl-sessions` or not, none under `NoSessionId`, only an FTP control connection's to its own data connections under `ResumesOnlyFtpControlSession` (a certificate check of an extension is active, ADR-1690), and `AllowBeast` turns off the TLS 1.0 CBC empty fragment (`InsertsEmptyFragment`), and `AllowEarlyData` for `--tls-earlydata` by ADR-0337 (BL-1105): on a resumed TLS 1.3 session allowing early data with an offered ALPN protocol the provider returns an `EarlyDataTlsConnection`, whose first write runs the handshake carrying it as 0-RTT early data, a failure thrown as `DeferredTlsHandshakeFailedException`; each option task
-adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSSL build's `SSLKEYLOGFILE`, is ADR-0518's row (BL-2327): the provider hands `Curl.Tls`'s TLS 1.2 and TLS 1.3 settings one `NssKeyLogFile`, which appends each `CLIENT_RANDOM` line and each TLS 1.3 traffic secret line (BL-2339) and skips a file it cannot write; an OpenSSL-build connection with a client certificate (`ClientCertificate` or `ClientCertificateBlob`) is ADR-1661's row (BL-6880), which ADR-1676 widened to `-k` (BL-6974), because `SslStream` on Linux sends the certificate before it judges the server's chain, and without the intermediates its file held), `SslStreamTlsProvider` otherwise. Per
+for `--cert-status` by ADR-0191, and `Curves` or `SignatureAlgorithms` by ADR-0151, and `SslSessionsFile` for `--ssl-sessions` by ADR-0319, whose `TlsSessionCache` the hand-built provider keeps each TLS 1.3 session in as it arrives and offers the run's next connection the oldest from, or one TLS 1.2 session held for the run alone and offered again and again (`HeldTls12Session`, BL-7291), for at most 25 servers, a new one taking the place of the one least recently resumed (`MaximumPeers`, ADR-1927), each under a `PeerKey` naming the server and route (the connection's `TlsSessionPeer`, which `TcpConnector` gives and the pool keeps; no session when it is unknown, ADR-1877) and every setting the server was checked with (`TlsSessionVerificationKey`, shared with `SslStreamSessionPartitions`, ADR-1801), so another port, proxy, pin, CRL, CA or cipher list makes a full handshake; in the OpenSSL build a resumed handshake reports what the full handshake behind its session found (`OfferedSession`, ADR-1918): the verify result, which a session file holds in `verify_result [5]`, the server's certificate without its chain, the pin's hash and, below TLS 1.3, the key exchange group, and without `-k` a session with another verify result than 0 is not offered; and `Ech` (any mode `EchModes.Of` does not read as `Off`) for `--ech` by ADR-0327, where `EchOffer` decides the TLS 1.3 hello's GREASE or ECH configuration (the `ecl:` list, else the host's HTTPS record through `IEchConfigListLookup`, which `DohDnsResolver` implements), `hard` without a usable one is exit 35 and a rejected offer exit 101 (per ADR-0359, BL-1107, measured with curl 8.21.0 on OpenSSL 4.0.0: `pn:` or `ecl:` without a mode is `hard`, a usable list below TLS 1.3 is exit 35 with OpenSSL's `no protocols available`, and per ADR-0461 (BL-1950) a usable list makes the hello TLS 1.3 alone, so a TLS 1.2 ServerHello is exit 35 with OpenSSL's `unsupported protocol`, `EchOffer.InfoLines` are curl's `ECH:` setup lines written before the hello, and exit 101 writes `EchRetryConfigsText.Rejected`'s lines, the server's `retry_configs` in base64 and `for <inner> from <outer>, 424 -106` or `ECH: no retry_configs (rv = 1)`, and OpenSSL's `ech required` text; GREASE a server answers with `retry_configs` puts `got retry-configs` in the result and `EchRetryConfigsText.Grease`'s lines in `TlsHandshakeEvent.EchRetryConfigLines`, BL-1171), and `NoSessionId` for `--no-sessionid` and `AllowBeast` with a TLS 1.0 minimum for `--ssl-allow-beast` by ADR-0330 (BL-713): the hand-built provider offers and keeps the run's `TlsSessionCache` sessions by default, `--ssl-sessions` or not, none under `NoSessionId`, only an FTP control connection's to its own data connections under `ResumesOnlyFtpControlSession` (a certificate check of an extension is active, ADR-1690); `TlsSessionSources` keeps the finished handshakes an FTP data connection resumes from, and past 25 drops the oldest whose connection has closed (ADR-1927), and `AllowBeast` turns off the TLS 1.0 CBC empty fragment (`InsertsEmptyFragment`), and `AllowEarlyData` for `--tls-earlydata` by ADR-0337 (BL-1105): on a resumed TLS 1.3 session allowing early data with an offered ALPN protocol the provider returns an `EarlyDataTlsConnection`, whose first write runs the handshake carrying it as 0-RTT early data, a failure thrown as `DeferredTlsHandshakeFailedException`; each option task
+adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSSL build's `SSLKEYLOGFILE`, is ADR-0518's row (BL-2327): the provider hands `Curl.Tls`'s TLS 1.2 and TLS 1.3 settings one `NssKeyLogFile`, which appends each `CLIENT_RANDOM` line and each TLS 1.3 traffic secret line (BL-2339) and skips a file it cannot write; an OpenSSL-build connection with a client certificate (`ClientCertificate` or `ClientCertificateBlob`) is ADR-1661's row (BL-6880), which ADR-1676 widened to `-k` (BL-6974), because `SslStream` on Linux sends the certificate before it judges the server's chain, and without the intermediates its file held; and every other OpenSSL-build connection by ADR-1878 (BL-7274), because `SslStream` on Linux ends a renegotiation in which the server sends data before it reads the new ClientHello), `SslStreamTlsProvider` otherwise, so only in the Schannel build. Per
 ADR-0284 (BL-709) `CurvesAndSignatureAlgorithms.Apply` reads `--curves` through `OpenSslGroupList`
 and `--sigalgs` through `OpenSslSignatureAlgorithmList` (OpenSSL 3.5's syntax on every platform)
 and swaps the result into the profile's `supported_groups`, `key_share` and `signature_algorithms` in the OpenSSL build; the Schannel build ignores both, as curl 8.22.0 Schannel does (ADR-0874, BL-3305);
@@ -37,8 +37,9 @@ a refused value is exit 59 and an empty list exit 35, with OpenSSL's text. With 
 client asks for the stapled OCSP response and a rejected one is exit 91 with
 `CertificateStatusFailureMessages`' text on every platform; a good, revoked or unknown status is
 also reported as `-v`'s `SSL certificate status: ...` info line by `CertificateStatusText`
-(ADR-0335), after the handshake event or before the exit 91 failure. `StapledCertificateStatus` looks for the issuer in the
-chain that verified, so a server need not send it (ADR-1795). Per ADR-0191 `--ssl-auto-client-cert`
+(ADR-0335), after the handshake event or before the exit 91 failure, whose text is an info line on every build too.
+`StapledCertificateStatus` looks for the issuer in the chain that verified, so a server need not send it (ADR-1795). On Windows
+`RequireCertificateStatus` is set over TCP only when the group asks for HTTP/3 (ADR-1822). Per ADR-0191 `--ssl-auto-client-cert`
 (`TlsClientOptions.AutoClientCertificate`) without `--cert` makes `ClientCertificateLoader.Load`
 present the certificate `AutomaticClientCertificate.Choose` takes from `CurrentUser\MY` in the
 OpenSSL build; the Schannel build keeps every qualifying certificate (`ChooseAll`) and chooses at the
@@ -67,9 +68,14 @@ inside the handshake, as curl 8.24.0's `SSL_VERIFY_PEER` does: `Judge` words its
 `OpenSslVerifyAlert.Of(verify result)`, OpenSSL's `ssl_x509err2alert` alert, and keeps it as
 `AlertRefusingChainInHandshake`, so the `-v` trace holds the sent alert in place of its record header
 (`HoldAlertRefusingChainInHandshake`, `HoldSentAlertInPlaceOfItsRecordHeader`) and the
-failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends.
+failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends. Per ADR-1817
+(BL-7223) a chain refused for `certificate signature failure` over TCP is instead exit 35 with verify result 1 and
+`TLS connect error:` naming OpenSSL's error (`OpenSslSignatureFailure`, by the issuer's key: the provider's for EC and
+EdDSA, the first check the decrypted block fails for RSA), alerted as `decrypt_error`; QUIC (`IsOverQuic`) keeps the verify result's 60.
+Per ADR-1804 (BL-7213) `ReadTrustAnchors` gives both builds a chain policy without downloads or revocation checks under `-k`:
+Windows would otherwise fetch the issuer a certificate names on the handshake's own thread, up to about 15 seconds past `-m`.
 Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's
-level 2 or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; HTTP/3 always runs at 2):
+level 2, what the system's `openssl.cnf` sets instead, or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; no option changes it over HTTP/3):
 `CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the
 server's key, ahead of every other fault, and reported under `-k` too), 67 (an issuer's key) or 68 (a signature below
 the trust anchor's), ahead of dates, names, name constraints and `--crlfile` lists but after an untrusted chain, a wrong purpose and a
@@ -111,7 +117,9 @@ per certificate, the `<issuer hash>.r<n>` files of the `--capath` directories, a
 one issuer the valid one with the newest `thisUpdate` is used. The hand-built path's other exit 35 texts are
 `TlsFailureMessages.SchannelHandBuiltHandshakeFailure` and `OpenSslHandBuiltHandshakeFailure`. Per ADR-1672 (BL-6911)
 the OpenSSL one words a failure the client found itself by OpenSSL's own error (`wrong version number` for a record of
-another major version, `unexpected message`, `length mismatch`), and its trace holds the alert the client sent of its own in
+another major version, `unexpected message`, `length mismatch`; `unsolicited extension` for a staple or extension not asked for, and the
+ASN.1 error `DerFramingError` names for a staple that is no `OCSPResponse`, ADR-1895; `excessive message size` and
+`cert length mismatch`, ADR-1898), and its trace holds the alert the client sent of its own in
 place of its record header (`HoldAlertOfItsOwn`), reports the cipher selection ahead of the ALPN offer
 (`ReportAlpnOffer`) and traces the `decode_error` alert for a transport that closed inside a record or message.
 Its tests run it against a server-side `SslStream` over `Fakes/InMemoryDuplexStream`, TLS 1.3
@@ -146,17 +154,21 @@ certificate that is only out of date is exit 35 with `SEC_E_CERT_EXPIRED`. Per A
 build the platform usually runs, the Schannel build on Windows and the OpenSSL build
 elsewhere; its internal constructor names the build so tests pin both on any platform.
 The builds differ in message text, in which `--cacert` files are exit 77, and in `--capath`
-(`TlsClientOptions.CaCertificateDirectory`): the OpenSSL build trusts the certificates of its `<subject hash>.<n>` files, as OpenSSL's hashed directory lookup reads them (`OpenSslSubjectNameHash`, ADR-0836, CGR-111), the
+(`TlsClientOptions.CaCertificateDirectory`): the OpenSSL build trusts the certificates of its `<subject hash>.<n>` files, as OpenSSL's hashed directory lookup reads them (`OpenSslSubjectNameHash`, ADR-0836, CGR-111), beside `--cacert` or else beside its built-in bundle
+file and never the system store (`DefaultCaBundleFile`, ADR-1869), and of a directory only the names that file or an earlier directory does not hold (`OpenSslCaFile.FollowedBy`, ADR-1917), the
 Schannel build ignores it and reports its one warning, unwrapped, in `SslStreamTlsProvider.Warnings`
 for the console to print wrapped at the terminal width (two lines at curl's default 79 columns).
 The OpenSSL build also reads `X509 CERTIFICATE` and `TRUSTED CERTIFICATE` blocks of a `--cacert` file and of `--capath` hashed files (`OpenSslCaFile`, ADR-1351, ADR-1363, ADR-1380), trust settings from a `--cacert` file's `TRUSTED CERTIFICATE` blocks only and from any of a `--capath` file's certificate blocks:
 when the settings of the lowest listed certificate above the server's own (else the server's own) refuse
 server authentication, the first copy of a certificate winning, the `--cacert` file before the directories, the chain is exit 60 `certificate rejected (28)`, unless the leaf does not carry the target's host name or address, which is reported first, with verify result 1 (ADR-1372) unless the build verifies the chain inside the handshake, where the chain's refusal outranks the name (ADR-1666);
-without `--cacert`, a rejected `--capath` certificate that is the root of a system store chain built without fault is not refused. With `--cert` (`TlsClientOptions.ClientCertificate`, split into
+over QUIC beside the Windows stores, a rejected `--capath` certificate that is the root of a system store chain built without fault is not refused. With `--cert` (`TlsClientOptions.ClientCertificate`, split into
 file and passphrase by `ClientCertificateArgument` as curl splits it) it presents a client
 certificate that `ClientCertificateLoader` loads: PKCS#12 in the Schannel build, PEM with
 `--key` (`TlsClientOptions.PrivateKey`) in the OpenSSL build, where the other certificates of a PEM or
-PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). Per ADR-1735 (BL-7064)
+PKCS#12 file are kept beside it (`ClientCertificateWithChain`) and sent after it (ADR-1676). `HandBuiltPrivateKeyReader` reads the key of an Ed25519, Ed448, ML-DSA (ADR-0301) or `id-RSASSA-PSS` (ADR-1865) certificate, which
+a `HandBuiltKeyCertificate` carries to the hand-built client. In a PKCS#12 file `Pkcs12FirstPrivateKey` finds that key, the BCL having
+checked the MAC and given the certificates; `EncryptedPrivateKeyInfoDecryption` decrypts it, PBES2 or PKCS#12's own triple DES (ADR-1891). A PKCS#12 file with no certificate of its private key is exit 58, and so, where
+`ClientCertificateLibrary` says to match OpenSSL, is one `Pkcs12EncryptionSchemes` finds under a scheme OpenSSL's default provider does not have, such as RC2, RC4 or single DES (ADR-1893). A file under one the BCL does not have - Camellia, ARIA, SM4, or AES in a mode other than CBC, the ciphers of `Pbes2Cipher` - `Pkcs12Decryption` decrypts for the BCL to read (ADR-1915). Over HTTP/3 the Windows build judges the file as LibreSSL does: it needs a MAC, refuses ARIA, CTR mode and key wrap, and reads the legacy schemes too, through `LegacyPasswordEncryption` and `Pbes2Cipher` (ADR-1932). There `Pkcs12Pbmac1` checks a MAC that is PBMAC1, which the BCL refuses, and the BCL then reads the file without it (ADR-1912). Per ADR-1735 (BL-7064)
 `PemClientCertificateChain` reads that PEM block by block, so one malformed block is exit 58 with OpenSSL's error for it, and
 `ClientCertificateIssuer` adds to a certificate that stands alone the issuer that `--cacert`, `--capath` or the default trust store lists
 (`ServerCertificateVerification.WithIssuer`, for TCP and QUIC alike; BL-7118). Per ADR-0066 the Schannel build
@@ -164,11 +176,15 @@ first reads the value as a store path (`CurrentUser\MY\<thumbprint>`, parsed by
 `ClientCertificateStorePath`) and finds the certificate in the store `IClientCertificateStore`
 opens (`SystemClientCertificateStore`, through `X509Store`, in production; a fake in tests). A certificate that does not
 load is exit 58; in the OpenSSL build a key that does not load is exit 43, as curl reports
-it. `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers`) follow
+it, and one of another type than the certificate's exit 58 (`ClientPrivateKeyAlgorithm`, ADR-1892). Over HTTP/3 the Windows build refuses a certificate whose key LibreSSL has no type for (`LibreSslClientCertificateKeyType`, ADR-1914). `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers`) follow
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
 the hand-written OpenSSL-name table in OpenSSL's `ALL` order, `--ciphers` expanded as an OpenSSL
-cipher string by `OpenSslCipherString` (ADR-0817; the suites, groups and signature schemes below its `@SECLEVEL=` are not offered, `OfferedSecurityLevel`, ADR-1783), and a list left with no suite is exit 59. On
+cipher string by `OpenSslCipherString` (ADR-0817; the suites, groups and signature schemes below its `@SECLEVEL=` are not offered, `OfferedSecurityLevel`, ADR-1783; level 0 adds the SHA-1 schemes, ADR-1797), and a list left with no suite is exit 59.
+Per ADR-1879 (BL-7301) `OpenSslSystemPolicy` reads the `system_default` section of `OPENSSL_CONF` or the system's `openssl.cnf` through
+`OpenSslConfigurationFile`, once per process and in the OpenSSL build alone: its security level, suites, groups and signature algorithms
+(`TlsClientOptions.SystemPolicy`) hold wherever no option replaces them, and are part of the TLS session key. With neither option, Linux still sets a policy, of OpenSSL's
+default suites (`OffersOpenSslDefaultSuites`, ADR-1802), because .NET's own list there is shorter; macOS and Windows keep the platform's list. On
 Windows `CipherSuitesPolicy` cannot be constructed, so there the OpenSSL build (reached
 only from tests) reports exit 59 instead of throwing. The provider builds the policy through
 `ICipherSuitesPolicyFactory` (`CipherSuitesPolicyFactory.ForThisPlatform` in production, whose
@@ -201,7 +217,10 @@ Per ADR-0903 (BL-3833) a target with a `SocketOpener` (`ITcpSocketOpener`) is ra
 socket), use a supplied handle (adopted unowned by `TcpDialer.DialSuppliedSocketAsync`) or use a supplied
 connection (`TcpSocketOpenDecision.SuppliedConnection`, an in-memory socket the application's number stands for,
 returned as the attempt's connection with no dial and local end point `0.0.0.0:0`, ADR-1652), and tells it
-`SocketClosed` when an opened attempt fails.
+`SocketClosed` when an opened attempt fails, or connects after another has won and is closed (BL-7216).
+When the opener has a `CreatedSocketTaker`, `TcpConnector` dials through `ITcpDialer.GivingSocketsTo`: `TcpDialer` then
+hands each connected socket's handle over and reads and writes it through an `UnownedSocketStream`, which neither shuts
+it down nor closes it (ADR-1836).
 
 `TcpConnector` fills `ConnectResult.Timings` and `LocalEndPoint` per ADR-0030: it takes
 `Started`, `NameResolved` and `Connected` from its `TimeProvider`, the local end point from
@@ -223,7 +242,8 @@ or sent an alert in place of its ClientHello (STD-434, BL-6691);
 the Schannel build reports none. A trust error beats a date error in `OfChainStatus`.
 Per BL-452 the provider reports a `TlsTrustEvent` before each handshake, once the cipher suites
 and client certificate are ready (`-k`, the `--cacert` file or else the reference build's
-default bundle name `/cacert.pem`, which is named but never read, and `--capath`), sets the
+default bundle name `/cacert.pem`, which is named but never read, and `--capath` or else `/etc/ssl/certs`, which the OpenSSL
+build names beside `--cacert` too (ADR-1796)) and trusts there (`DefaultDirectoryBesideTheCaFile`, ADR-1866), sets the
 event's `VerifiedHostName` (the host without IPv6 brackets, `null` with `-k`) and `IsProxy`;
 `TcpConnector` reports the HTTPS proxy's handshake, and a forward proxy's, with `IsProxy` set
 through `IHandshakeReportingTlsProvider`'s `isProxy` argument. Per ADR-0305 (BL-1088) a `--cert`
@@ -305,7 +325,7 @@ comes from `HttpProxyTunnelOptions.ProxyAuthenticator` (`PreemptiveBasicProxyAut
 when none is given) for `ProxyAuthSchemes`: asked first with no challenge, and after a `407` to a
 CONNECT that sent none with its `Proxy-Authenticate` values, the answer sent on the same
 connection after the `Content-Length` body unless the reply closes it or is chunked, else on a
-newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). A `407` nothing answers is given up on at once, its body unread, when it draws curl's `authproblem`
+newly dialled one; a `Content-Length` body cut short on the same connection is exit 56 `Proxy CONNECT aborted`, and an empty answer sends the CONNECT once more with no `Proxy-Authorization` (ADR-1793). A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). A `407` nothing answers is given up on at once, its body unread, when it draws curl's `authproblem`
 (`DrawsAuthenticationProblem`: Basic or Digest sent and offered again, or NTLM sent and a bare `NTLM` offered); the body of any other is read first,
 so one that keeps arriving ends with the timeout's exit 28 and a cut or malformed one is exit 56 (`GiveUpOnUnanswered407Async`, ADR-1718, BL-7003). Per BL-863 each
 CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `ConnectTunnelVerboseLines`:
@@ -315,13 +335,15 @@ CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `Conne
 problem, ignoring.` after a `407`'s `Proxy-Authenticate` line refusing a sent Basic or Digest value,
 and `Connect me again please` before a redial. Per ADR-0342 (BL-964) a `2xx` reply is followed by
 `CONNECT phase completed for HTTP proxy` and `CONNECT tunnel established, response <code>` (curl 8.24.0 writes no `allocate connect buffer` line in
-either build, BL-6907). Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
+either build, BL-6907). `--connect-timeout` passing while a CONNECT reply is awaited is `Proxy CONNECT aborted due to timeout`, and during a SOCKS handshake `Connection timed out after N milliseconds` (ADR-1793). Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
 `Socks5Hostname`) `SocksProxyTunnel` runs curl 8.21.0's handshake, measured byte for byte
 (BL-213): `Socks4Handshake` resolves the target locally and sends its first IPv4 address,
 SOCKS4a sends the host as written; `Socks5Handshake` offers no authentication and GSSAPI (and
 user name and password with a credential), resolves locally for SOCKS5 and sends the name for
-SOCKS5h. Every read takes exactly the reply's bytes, so the tunnel's bytes stay on the
-connection. A refused or cut-short handshake is exit 97 with curl's message. ADR-0084 records
+SOCKS5h. SOCKS5's local resolve runs once the greeting is sent and before the proxy's answer is
+read, so a name that does not resolve is exit 6 even through a proxy that never answers, as curl
+8.24.0 (BL-7272). Every read takes exactly the reply's bytes, so the tunnel's bytes stay on the
+connection, except that SOCKS5's CONNECT reply is read ten bytes first, as curl reads it, and one cut short or unreadable is followed by `cannot complete SOCKS5 connection to <host>. (0)` (ADR-1793). A refused or cut-short handshake is exit 97 with curl's message. ADR-0084 records
 these choices (first address, literals, UTF-8, disposal). Per ADR-0276 (BL-615) `TcpConnector`
 takes optional `Socks5AuthenticationOptions` (`--socks5-basic`, `--socks5-gssapi`, and the
 GSS-API service, NEC mode, delegation and `ISecurityContextFactory`): the greeting offers only
@@ -418,7 +440,7 @@ A `--doh-url` connection takes its number through `NumberSubTransferConnection`,
 Per ADR-0604 (BL-2427) `ConnectionCache.CloseIdleAsync` closes the idle connections and leaves the
 cache open, and `DnsCache.Clear` drops every entry, `--resolve` ones included: libcurl's
 `CURLMNWC_CLEAR_CONNS` and `CURLMNWC_CLEAR_DNS`, which the engine's multi handle runs.
-Per ADR-1677 (BL-6976) a connection Negotiate or NTLM authenticated goes only to a target of the same `RequestIdentity` (`PoolEntry.ServesIdentityOf`), and one Negotiate authenticated to its proxy only when `PoolingConnector.ProxyAuthSchemes` includes Negotiate; an authenticated match is taken before a plain one.
+Per ADR-1677 (BL-6976) a connection Negotiate or NTLM authenticated goes only to a target of the same `RequestIdentity` (`PoolEntry.ServesIdentityOf`), and one Negotiate authenticated to its proxy only when `PoolingConnector.ProxyAuthSchemes` includes Negotiate; an authenticated match is taken before a plain one. A pooled connection whose kept protocol session the target refuses (`ConnectTarget.AcceptsKeptSession`, which the SMTP, IMAP and POP3 handlers set to refuse a session logged in as another user) is not reused either, so a new connection is opened and no `Reusing existing` line is written (STD-589).
 Per BL-2468 (ADR-0605) `ConnectionCache.CloseIdleBeyondAsync(keep)` closes the oldest idle connections
 until no more than `keep`, idle and in use, remain, never one in use: the multi handle's `CURLMOPT_MAXCONNECTS`.
 Per BL-2730 `PoolingConnector.MaximumConnectionLifetime` (`CURLOPT_MAXLIFETIME_CONN`, 24 hours by default, zero for no limit; `Over` keeps it, and `EngineComposition.CreatePoolingConnector` sets it from `EasyNetworkOptions.MaxConnectionLifetime`) retires an idle connection opened longer ago (`PoolEntry.OpenedAt`): it is closed with `shutting down connection #N` and the next idle one tried, as curl's connection cache does (upstream test1542).
@@ -434,7 +456,8 @@ closes) when the last lease ends, pooled only if every lease marked it reusable 
 `ClearTlsAsync`. With `WaitsForMultiplexing` (`-Z` without `--parallel-immediate`, curl's
 `CURLOPT_PIPEWAIT`) a transfer that finds a connection with its key still being opened waits
 (`MultiplexingNegotiation`) until it holds a session or turns out not to multiplex, as curl 8.18.0
-does (measured, BL-717 Notes); once a connection with the key has held a session carrying one
+does (measured, BL-717 Notes). A connect that fails takes its connection number before it wakes the
+waiting transfer, so the connection that one opens is numbered after it. Once a connection with the key has held a session carrying one
 transfer at a time (HTTP/1.x), the key is in `ConnectionCache.KeysKnownNotToMultiplex` and no
 transfer to it waits any more, as curl 8.22.0 opens a host's waiting transfers side by side
 (ADR-0933, CGR-171). A plain TCP connection straight to the origin is waited for only while
@@ -578,6 +601,11 @@ Per ADR-0357's BL-1192 amendment `TcpConnector.TracesHttpsConnectFilter` puts
 `HttpsConnectFirstAttemptVersion` line, poll-round pairs fixed to the loopback counts, `done=1`, the
 removal, and `all attempts failed` with the exit code); for such an origin the setup filter writes no
 `[SETUP] added` but `SslFilterAddedLine` before the handshake.
+The TCP attempt an `--http3` race starts beside a pending QUIC one writes `h3 has not seen any data after 100ms, starting h2` when
+`ConnectTarget.QuicConnectProgress`, which `QuicClientConnector` reports to, says the server is silent, else `h3 inconclusive after 200, starting h2` (ADR-1852). The TCP attempt beside QUIC gets `ConnectTarget.RaceStarted`: a direct connect counts its `Failed to connect to` from it and writes no DNS cache lines (BL-7300).
+An `--alt-svc` race that starts with TCP writes `h2 has not seen any data after 100ms, starting h3` the same way (BL-7297): the dialled
+connection is wrapped in `FirstByteReportingConnection`, which tells `ConnectTarget.TcpConnectProgress` of the first byte read, and
+the HTTP handler starts QUIC at half the timeout while that says nothing has come.
 Per ADR-0357's BL-1193 amendment a CONNECT tunnel through an `Http` or `Http10` proxy writes curl's
 `[HTTP-PROXY]` and `[H1-PROXY]` lines under `TcpConnector.TracesHttpProxyFilter` and
 `TracesH1ProxyFilter` through `HttpProxyTunnelTrace` (carried on the `DialedSocket` as `TunnelTrace`),
@@ -614,21 +642,40 @@ round on its `TimeProvider`; a truncated reply is asked again over TCP. Replies 
 Per ADR-0180 (BL-728) `TcpConnector` takes an optional `QuicDialer`, and its
 `ConnectMultiplexedAsync` resolves the host exactly as `ConnectAsync` does (the same DNS cache,
 `--resolve`, `--connect-to`, `-4`/`-6` and `-v` lines) and hands the addresses, as a
-`QuicDialRequest`, to the dialer. `QuicDialer` opens a UDP channel for each address in turn
+`QuicDialRequest`, to the dialer. `QuicDialer` races the addresses (`QuicAddressRace`), opening a UDP channel to each
 through `IUdpChannelOpener` (`UdpChannelOpener` in production, binding `UdpDatagramChannel` to a
 local address and port, or to the first free port of a range through `OpenFrom`), runs `Curl.Quic`'s `QuicClientConnector` with curl's ClientHello and a
 `HandBuiltCertificateVerifier`, and returns a `QuicConnection`. Per BL-847 the ClientHello is
 curl.se's LibreSSL build's (`QuicClientSettings.CreateLibreSslTlsSettings`) for the Windows build and
-the OpenSSL profile's TLS 1.3 parts (`CreateOpenSslTlsSettings`) for the OpenSSL build; both builds
+the OpenSSL profile's TLS 1.3 parts (`CreateOpenSslTlsSettings`) for the OpenSSL build; `--curves` replaces its groups and key shares,
+read by `LibreSslGroupList` in the Windows build (ADR-1923) and by `OpenSslGroupList` in the OpenSSL build; both builds
 read `--ciphers`/`--tls13-ciphers` through `OpenSslCipherSuites`, cut to the suites QUIC can protect
 (none left is exit 59 with `HandBuiltTlsProvider`'s text), and load `--cert` through
 `ClientCertificateLoader.LoadAsOpenSslBuild`, the Windows build keeping a drive letter's colon; failures print curl's `QUIC connect
 to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 56 `QUIC:
 recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). An attempt that fails
-once the connect's limit has passed ends the connect with exit 28 (ADR-1761). With `--cacert` or `-k` the certificate is judged as the OpenSSL
+once the connect's limit has passed ends the connect with exit 28 (ADR-1761). A handshake that
+`--connect-timeout` ends writes ngtcp2's handshake expiry, the timeout line and `Failed to connect to`, and the expiry is the error; `-m` writes its
+timeout line alone (ADR-1851). A limit spent before the first address is dialled gives its `Trying` line, the timeout line and
+`Failed to connect to` (BL-7279). The first address is dialled at once, the next beside it `--happy-eyeballs-timeout-ms` (200 ms)
+after the last start, or at once when no attempt is left running; the first handshake to complete wins and the rest are
+cancelled. Each attempt has its own 10 s handshake timeout, a connect limit writes its lines once (`QuicRaceReport`), and
+`--masque` and CONNECT-UDP tunnels dial one channel (measured with curl 8.24.0, BL-7298). `Failed to connect to` is written
+once, when the last has failed (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
 under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
-`StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795). This project therefore references `Curl.Quic.UnitLibrary`, which lets
+`StapledCertificateStatus` judges it once the handshake is over, before the pin; anything but good is exit 91 (ADR-1795).
+The OpenSSL build refuses, inside the handshake and with exit 60, a response that cannot be decoded and one that was not asked for; the
+Windows build passes over the latter (ADR-1868). Any other TLS failure the client finds is exit 60 with no reason, and refused or
+missing transport parameters are exit 56, each with verify result 1; an extension the matched TLS library does not know
+(`RecognisedTlsExtensions`) is passed over (ADR-1895).
+On the Windows build `--capath` without `--cacert` or `--ca-native` is all a QUIC connect trusts
+(`ServerCertificateVerification.TrustsCaCertificateDirectoryAlone`), and on every build an unusable `--cacert` (exit 77) or
+`--crlfile` (exit 82) fails that address like a refused handshake and the next is tried (ADR-1796). The Windows build has no default hashed
+directory over QUIC, where the OpenSSL build trusts `/etc/ssl/certs` beside `--cacert` (ADR-1866). There `--ca-native` with `--cacert` or
+`--capath` trusts the roots given beside the Windows stores, which keep their revocation check, and passes over an unusable file
+(`ServerCertificateVerification.TrustsOwnRootsBesideTheWindowsStores`, ADR-1867). `--crlfile` without a root given is judged the same way,
+so its lists apply to a chain the Windows stores trust (ADR-1897). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
 A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).
@@ -692,7 +739,8 @@ milliseconds after a peer's RST WSAECONNABORTED where curl's prompt `recv` sees 
 ADR-0708 (BL-2821) not when the last write found unread bytes on the socket (`HasUnreadBytesOrEndBeforeWrite`),
 as test1802's proxy leaves after its CONNECT reply before closing, where curl prints the abort,
 nor per ADR-0878 (BL-3304) when it found the peer's unread FIN, as on a kept connection the server
-closed and curl reused. Off Windows a write checks nothing first (ADR-1386, BL-5939): on Linux
+closed and curl reused. The peek for that FIN never waits, as the read a connection keeps pending can
+empty the socket first (ADR-1807, BL-7156). Off Windows a write checks nothing first (ADR-1386, BL-5939): on Linux
 the peek would take a reset socket's pending error. `UdpDatagramConnector` opens channels
 through an internal seam, so its tests need no socket. `UdpDatagramChannelTests` opens,
 cancels and disposes local UDP sockets without sending anything.

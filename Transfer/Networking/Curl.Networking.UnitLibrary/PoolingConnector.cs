@@ -265,7 +265,9 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// connector opens a new one, numbered next. The session is known as soon as it is open,
     /// so transfers waiting for multiplexing (<see cref="WaitsForMultiplexing" />) wait only
     /// for the QUIC handshake. A failed QUIC connect is not numbered: <c>--http3</c> races it
-    /// against a TCP connect, which curl numbers as the same connection (ADR-0338).
+    /// against a TCP connect, which curl numbers as the same connection (ADR-0338). A token that is
+    /// already cancelled reaches the inner connector, which writes curl's lines for a time limit
+    /// that passed before the dial (BL-7279).
     /// </remarks>
     public async ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(
         ConnectTarget target,
@@ -274,7 +276,6 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(openSession);
-        cancellationToken.ThrowIfCancellationRequested();
 
         return await ConnectThroughPoolAsync(
             target,
@@ -435,7 +436,11 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     private bool CanCarry(PoolEntry entry, ConnectionPoolKey key, ConnectTarget target) =>
         key.Equals(entry.Key)
             && entry.ServesIdentityOf(target, ProxyAuthSchemes)
+            && MayReuseSessionOf(entry, target)
             && MayReuseVersionOf(entry, key);
+
+    private static bool MayReuseSessionOf(PoolEntry entry, ConnectTarget target) =>
+        entry.Session is not { } session || target.AcceptsKeptSession?.Invoke(session) != false;
 
     private bool MayReuseVersionOf(PoolEntry entry, ConnectionPoolKey key) =>
         key.IsQuic || key.Scheme is not ("http" or "https") || ReusableHttpVersions.HasFlag(entry.HttpVersionSpoken);
@@ -690,8 +695,11 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
 
         if (connect.Connection is null)
         {
+            // The number is taken before a waiting transfer is woken, or that one could take it first and the
+            // connection it opens would come before the failed one in curl's numbering (BL-7329).
+            var failure = isQuic ? connect : NumberedConnectFailure.Of(connect, _cache.NumberOpened(numbering));
             Decide(negotiation);
-            return isQuic ? connect : NumberedConnectFailure.Of(connect, _cache.NumberOpened(numbering));
+            return failure;
         }
 
         var entry = Lease(new PoolEntry(
@@ -704,6 +712,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             connect.MappedHost,
             connect.MappedPort)
         {
+            TlsSessionPeer = connect.TlsSessionPeer,
             IsProxyAuthenticatedWithNegotiate = IsProxyAuthenticatedWithNegotiate(target, connect, isQuic),
             Session = isQuic ? connect.Connection as IConnectionSession : null,
             Owner = _cache.OpeningOwner,

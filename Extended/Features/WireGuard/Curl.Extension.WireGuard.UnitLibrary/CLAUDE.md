@@ -10,18 +10,20 @@ library or another extension.
   failure is an `ArgumentException` the host reports as exit 2. `WireGuardConnectionHook` (an `IConnectionHook`)
   gives a `WireGuardConnector` over curl's TLS provider, ALPN list and connector, and a `WireGuardDatagramConnector`
   that opens each UDP socket inside the tunnel (ADR-1163).
-- `Tunnel/` joins the pieces below: `WireGuardConnector` opens each connection in its own tunnel - `WireGuardRoute`'s
-  cryptokey routing picks the peer and source address, `IWireGuardUdpOpener` (`SystemWireGuardUdpOpener` in
-  production) opens the UDP socket, `WireGuardTunnelHandshake` retries initiations every Rekey-Timeout for
-  Rekey-Attempt-Time, `WireGuardPacketTunnel` is the `IIpPacketChannel` sealing and opening transport data, and
-  `WireGuardConnection` is the `IConnection` that owns the TCP stream, socket and tunnel. A host name is resolved
-  first by DNS over TCP through its own tunnel to the first `DNS` address (ADR-1161), `WireGuardDnsMessage` building
-  the query and reading the answer; without one it is exit 6. UDP and QUIC are carried too (ADR-1163):
-  `WireGuardDatagramConnector` opens each `IDatagramChannel` in its own tunnel, a `UserSpaceUdpChannel` whose
-  `WireGuardTunnelLifetime` closes the socket and the tunnel, resolving a host name through
-  `WireGuardConnector.ResolveThroughTunnelAsync`; `WireGuardConnector.ConnectMultiplexedAsync` hands QUIC to curl's
-  connector, whose QUIC dialer opens its UDP through that datagram connector. `WireGuardPacketTunnel` also rekeys the session after Rekey-After-Time and sends section 6.5's passive and
-  `PersistentKeepalive` keepalives (BL-4356). Its tests drive
+- `Tunnel/` joins the pieces below. Every connection to one peer shares one tunnel (ADR-1862), because a peer keeps
+  one session for a public key: never open a socket or run a handshake for one connection.
+  `WireGuardSharedTunnels`, one for the process, finds or opens the `WireGuardSharedTunnel` for a pair of keys and an
+  endpoint, counts its holders and closes it after 180 idle seconds. A `WireGuardSharedTunnel` owns the UDP socket
+  (`IWireGuardUdpOpener`, `SystemWireGuardUdpOpener` in production), the handshake (`WireGuardTunnelHandshake`) and
+  the `WireGuardPacketTunnel`, and hands each packet to the `WireGuardTunnelPort` it is addressed to; a port is the
+  `IIpPacketChannel` one connection, UDP channel or lookup holds, and its owner closes it once.
+  `WireGuardPacketTunnel` seals and opens transport data under one lock, rekeys and sends keepalives (sections 6.2 to
+  6.5). `WireGuardRoute`'s cryptokey routing picks the peer and source address, `WireGuardConnector` opens TCP
+  connections (`WireGuardConnection`), and `WireGuardDatagramConnector` UDP channels (`UserSpaceUdpChannel`,
+  ADR-1163). A host name is resolved by DNS over TCP to the first `DNS` address (ADR-1161), `WireGuardDnsMessage`
+  building the query and reading the answer; without one it is exit 6. `WireGuardConnector.ConnectMultiplexedAsync`
+  hands QUIC to curl's connector, whose QUIC dialer opens its UDP through that datagram connector. A target with a
+  proxy (SOCKS or a `CONNECT` tunnel) is refused with exit 7, and `--preproxy` with exit 2 (ADR-1814). The tests drive
   it against `TunnelTestPeer`, a responder and TCP server written from the whitepaper.
 
 - `Configuration/` reads a wg-quick configuration file (ADR-1117): `WireGuardConfigurationParser.Parse` gives a
@@ -35,7 +37,7 @@ library or another extension.
   `InternetChecksum`s; `TcpConnection.ConnectAsync` opens one connection (handshake with MSS, in-order receive,
   window-limited send, `RetransmissionTimeoutEstimator`'s RFC 6298 timer on an injected `TimeProvider`, FIN and RST);
   `TcpConnectionStream` exposes it as an asynchronous-only `Stream`; `UserSpaceTcpClient.ConnectAsync` picks a random
-  ephemeral port and initial sequence number. `Udp/` carries UDP (RFC 768): `UdpDatagramCodec` builds and parses a
+  initial sequence number. `Udp/` carries UDP (RFC 768): `UdpDatagramCodec` builds and parses a
   `UdpDatagram` with its checksum over the pseudo-header (zero sent as all ones; zero accepted over IPv4, refused
   over IPv6), and `UserSpaceUdpChannel` is an `IDatagramChannel` over an `IIpPacketChannel`.
 - `Messages/` lays out the four messages of whitepaper 5.4.2 to 5.4.7: `HandshakeInitiationMessage` (type 1, 148

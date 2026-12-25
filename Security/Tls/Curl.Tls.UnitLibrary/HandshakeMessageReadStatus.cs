@@ -1,6 +1,6 @@
 namespace Curl.Tls;
 
-/// <summary>What <see cref="HandshakeMessageReader.Read" /> found at the start of its buffer.</summary>
+/// <summary>What <see cref="HandshakeMessageReader.Read(ReadOnlySpan{byte})" /> found at the start of its buffer.</summary>
 public enum HandshakeMessageReadStatus
 {
     /// <summary>A whole message was read.</summary>

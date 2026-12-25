@@ -35,4 +35,11 @@ internal sealed record QuicDialRequest(
     TimeSpan? ConnectTimeout,
     long ConnectionNumber,
     LocalBindingAddressChooser? LocalBinding = null,
-    bool IsConnectLimitMaxTime = false);
+    bool IsConnectLimitMaxTime = false)
+{
+    /// <summary>Gets what this attempt shares with the others racing it; a dial of one channel has its own.</summary>
+    public QuicRaceReport Race { get; init; } = new(1);
+
+    /// <summary>Gets how long after one address is dialled the next is dialled beside it (<c>--happy-eyeballs-timeout-ms</c>).</summary>
+    public TimeSpan HappyEyeballsTimeout { get; init; } = TcpConnector.DefaultHappyEyeballsTimeout;
+}

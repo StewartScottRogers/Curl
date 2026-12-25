@@ -7,7 +7,7 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
   `Curl.Extension.Composition` registers (ADR-1069).
 - `RequestedReuse` applies the request's `no-cache`, `max-age`, `max-stale`, `min-fresh` and `Pragma: no-cache`; `only-if-cached` with nothing reusable is a 504 (ADR-1763).
 - `HttpCacheTransferHook` answers a reusable stored response without the origin (§4.2) with its current age in an `Age` field (§4), revalidates one it may not reuse
-  and writes it in place of a 304 that selects it (§4.3; a 304 with no validator does, ADR-1683), and stores what §3 allows; `CacheableRequest`
+  and writes it in place of a 304 that selects it (§4.3; a 304 with no validator does, ADR-1683; after one that does not, to a request with no condition of its own, the request goes again without one, ADR-1871), and stores what §3 allows; `CacheableRequest`
   decides which transfers it handles (plain GET of the whole resource) and `StoredResponseOutput` writes a
   stored response to the transfer's outputs, applying `-f`, `--fail-with-body` and `--max-filesize`; a status `--retry` retries is not stored (ADR-1740). An unsafe method (any but GET, HEAD, OPTIONS, TRACE)
   that gets a 2xx or 3xx status removes the entries for its target URI and its same-origin `Location` and
@@ -18,7 +18,7 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
   and `CacheEntryUsability` against an injected `TimeProvider`.
 - `CacheValidation` builds the conditional request header fields (§4.3.1), decides whether a 304
   selects the stored response and applies its header fields (§3.2, §4.3.4).
-- `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541), which include every request header field `CacheableRequest` does not know to carry no credential, such as `X-Api-Key` (EXT-179, ADR-1571), and the `-b name=value` cookie strings the request sends (EXT-210, ADR-1614); a transfer that reads a `-b` cookie file is not cached at all, because the cookie engine picks its cookies out of the hook's sight (ADR-1614);
+- `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541), which include every request header field `CacheableRequest` does not know to carry no credential, such as `X-Api-Key` (EXT-179, ADR-1571), and the `-b name=value` cookie strings the request sends (EXT-210, ADR-1614); a transfer whose cookie engine is on, by a `-b` cookie file or a `-c` jar (`HttpRequestOptions.MaySendStoredCookies`), is not cached at all, because the engine picks its cookies out of the hook's sight (ADR-1614, ADR-1811);
   `CacheDirectory` writes and reads one `StoredResponse` per `<key>.entry` file, encoded by
   `StoredResponseEncoding`; a corrupt or truncated file reads as no entry. Off Windows it creates the directory
   `0700` and each entry `0600` (EXT-193, ADR-1594).

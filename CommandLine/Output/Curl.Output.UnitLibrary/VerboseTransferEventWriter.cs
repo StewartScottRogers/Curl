@@ -124,7 +124,10 @@ public sealed class VerboseTransferEventWriter(
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
-        WriteTextLine(TransferEventInfoText.ConnectionOpened(opened));
+        if (!opened.IsInfoLineHeld)
+        {
+            WriteTextLine(TransferEventInfoText.ConnectionOpened(opened));
+        }
     }
 
     /// <inheritdoc />

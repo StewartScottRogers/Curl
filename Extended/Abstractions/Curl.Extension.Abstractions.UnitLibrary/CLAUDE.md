@@ -22,8 +22,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   one (a stored response for a 304), or with `context.WithRequest(url, method, body)`
   (`TransferContextRequests`) to send a request of its own (a WebDAV `PROPFIND`) through curl's HTTP stack; a
   null method or body keeps the transfer's own; `RoutedThrough(proxy)` replaces its proxy (ADR-1702). By default it calls `next` unchanged. A hook adds `-w`
-  variables by returning a `TransferResult` whose `Report` carries `ExtensionWriteOutValues` (name to
-  text, `result with { Report = result.Report with { ExtensionWriteOutValues = ... } }`): `%{name}` prints
+  variables by returning a `TransferResult` whose `Report` carries `ExtensionWriteOutValues` (name to text): `%{name}` prints
   the value only for a name curl has no variable of, so a curl variable is never shadowed, and a name
   given no value stays unknown (ADR-1130).
 - `Transfer/IDpopKeySource` is a transfer hook that holds a DPoP key (RFC 9449) and `Transfer/IDpopKey` that key as
@@ -38,11 +37,11 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   reflection request (ADR-1454). A hook puts one on the transfer with `context.WithRequestSigner(signer)` and the handler
   asks `context.SignedHeadersFor(method, url, headers)` (`TransferContextRequestSigning`), which finds it through every
   context that implements `IWrappingTransferContext`; a hook listed after `--dpop`'s that wraps a context implements it.
-- `Connection/IConnectionHook` supplies the connector (and optionally the datagram connector) a
-  transfer runs over in place of curl's, given curl's so it can reach a first hop through it.
-  `ConnectionHooks.ActivatedBy` keeps the one hook whose option was given and throws an
-  `ArgumentException` naming every option when two or more were; a host passes `ConnectorOver` and
-  `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's connectors when no hook is active.
+- `Connection/IConnectionHook` supplies the connector (and maybe the datagram connector) a
+  transfer runs over in place of curl's, given curl's for a first hop. `ConnectionHooks.ActivatedBy` throws an
+  `ArgumentException` naming every option for two; a host passes `ConnectorOver` and `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's
+  without one, and `ExtensionRequestConnectorOver` to other hooks (ADR-1815). `OpensTunnel` is true unless a hook says not;
+  FTP's `-P` is refused under one (ADR-1829).
 - `Resolution/IResolverHook` supplies the `IDnsResolver` a transfer looks host names up with in place
   of curl's (DNS-over-TLS, DNS-over-QUIC, Oblivious DoH), given curl's. `ResolverHooks.ActivatedBy`
   keeps the one hook whose option was given and throws an `ArgumentException` naming every option when
@@ -61,6 +60,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   `RefusalOfChecksAsync` before sending anything; `VerifyServerCertificateChain` refuses under a check (ADR-1695). A check is given the host and port connected to,
   for an in-place upgrade the port the checking connector opened, or `null` when it did not (ADR-1141).
   A refused DNS resolver is named in the unresolved host's message (ADR-1703).
+  A check's own lookups use the tunnel a host lends with `LookUpThroughTunnelOf`, or are refused (ADR-1828).
 - `Arguments/IArgumentExpander` turns one extension option's value into curl command-line arguments (URLs, `-X`,
   `-H`, `--data-binary`, `--next`), so an extension can supply whole requests. `ArgumentExpansion.Expand` replaces
   each expander's `--name value` or `--name=value` in the top-level arguments with them (not after a bare `--`, not in

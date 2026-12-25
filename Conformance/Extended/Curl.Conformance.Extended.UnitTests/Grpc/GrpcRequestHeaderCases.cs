@@ -1,5 +1,6 @@
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Grpc;
@@ -39,7 +40,7 @@ public sealed class GrpcRequestHeaderCases
             ["Grpc:Http2-Request-8"],
             async () =>
             {
-                GrpcReferenceCall call = await RunUnaryAsync(["-H", "x-trace: abc"]);
+                GrpcReferenceCall call = await RunUnaryAsync(["-m", "10", "-H", "x-trace: abc"]);
 
                 Assert.AreEqual("abc", call.Header("x-trace"), "Grpc:Http2-Request-8");
             });
@@ -111,7 +112,7 @@ public sealed class GrpcRequestHeaderCases
             string proto = Path.Combine(directory, "greeter.proto");
             await File.WriteAllTextAsync(proto, GrpcUnaryCases.Proto);
             GrpcReferenceServer server = new(new GrpcScriptedService(GrpcUnaryCases.MethodPath, GrpcReferenceReply.Ok([0x0A, 0x04, .. "hi x"u8])));
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+            CurlRunResult result = await UnmovingClockRun.RunAsync(
                 CurlRunner,
                 [ReferenceRoute.Tcp(GrpcUnaryCases.Port, server)],
                 ["-sS", .. extraArguments, "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpc://localhost:{GrpcUnaryCases.Port}{GrpcUnaryCases.MethodPath}"]);

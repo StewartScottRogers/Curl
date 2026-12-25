@@ -20,7 +20,8 @@ The hook chooses by the `OPTIONS` response, which it sends before reading the up
 `1.0.0` with `creation`; the IETF draft only when the 2xx response states a valid `Upload-Limit` (the draft's way
 for a server to announce support); otherwise it hands the transfer, unchanged, to the rest of curl's transfer
 (`next`), which uploads `-T`'s body as it would without `--resumable-upload`. No request that could empty the
-resource is sent to a server that shows no support. An `OPTIONS` that fails or is not 2xx counts as no support.
+resource is sent to a server that shows no support. An `OPTIONS` that is not 2xx, or whose connection breaks (exit 52, 55, 56, 18, 16, 92 or 95), counts as no
+support; any other failure, such as a refused connection, would meet the upload too and ends the transfer (BL-7038).
 
 ## Consequences
 

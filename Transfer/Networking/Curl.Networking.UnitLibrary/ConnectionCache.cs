@@ -192,6 +192,9 @@ public sealed class ConnectionCache(TimeProvider timeProvider) : IAsyncDisposabl
         await CloseAllAsync(closing);
     }
 
+    /// <summary>Gets the number the next connection will take, without taking it.</summary>
+    internal long NextConnectionNumber => Interlocked.Read(ref _nextConnectionNumber);
+
     /// <summary>
     /// Takes the next connection number, from <c>0</c> across the whole run, whether a TCP
     /// connection, a TFTP channel or a <c>file://</c> transfer takes it (ADR-0109, BL-977).

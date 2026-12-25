@@ -18,16 +18,16 @@ public static class OwnerOnlyFile
     /// <param name="stream">The open output; anything but a <see cref="FileStream"/> is left alone.</param>
     public static void RestrictToOwner(Stream stream) =>
 #pragma warning disable CA1416 // Never called on Windows: there is no mode reader there.
-        RestrictToOwner(stream, PhysicalFileSystem.ReplaceableModeReaderFor(OperatingSystem.IsWindows()), File.SetUnixFileMode);
+        RestrictToOwner(stream, PhysicalFileSystem.ReplaceableStatusReaderFor(OperatingSystem.IsWindows()), File.SetUnixFileMode);
 #pragma warning restore CA1416
 
     /// <summary>As <see cref="RestrictToOwner(Stream)"/>, with the platform calls given, so a test on Windows reaches every branch.</summary>
     /// <param name="stream">The open output.</param>
-    /// <param name="readRegularFileMode">Gives a regular file's mode and <see langword="null"/> otherwise; <see langword="null"/> where there are no Unix modes.</param>
+    /// <param name="readRegularFileStatus">Gives a regular file's status and <see langword="null"/> otherwise; <see langword="null"/> where there are no Unix modes.</param>
     /// <param name="setMode">Sets the mode of an open file.</param>
-    internal static void RestrictToOwner(Stream stream, Func<SafeFileHandle, UnixFileMode?>? readRegularFileMode, Action<SafeFileHandle, UnixFileMode> setMode)
+    internal static void RestrictToOwner(Stream stream, Func<SafeFileHandle, PhysicalFileSystem.RegularFileStatus?>? readRegularFileStatus, Action<SafeFileHandle, UnixFileMode> setMode)
     {
-        if (stream is not FileStream file || readRegularFileMode?.Invoke(file.SafeFileHandle) is not { } mode || (mode & ~OwnerBits) == 0)
+        if (stream is not FileStream file || readRegularFileStatus?.Invoke(file.SafeFileHandle) is not { } status || (status.Mode & ~OwnerBits) == 0)
         {
             return;
         }

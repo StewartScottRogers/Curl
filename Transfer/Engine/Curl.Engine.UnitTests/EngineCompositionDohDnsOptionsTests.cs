@@ -2,6 +2,7 @@ using Curl.Cli;
 using Curl.Console;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -19,7 +20,7 @@ public sealed class EngineCompositionDohDnsOptionsTests
         RecordingDatagramConnector datagrams = new(CurlExitCode.CouldntResolveHost, "no network");
         CommandLineOptions options = Parse("--dns-servers", "127.0.0.1:5353");
 
-        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), TimeProvider.System, new TcpDialer(), allowsPlainHttpDohUrl: true, dnsDatagramConnector: datagrams);
+        IDnsResolver resolver = EngineComposition.CreateDnsResolver(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), HttpVersion.None, TimeProvider.System, new TcpDialer(), allowsPlainHttpDohUrl: true, dnsDatagramConnector: datagrams);
         _ = await resolver.ResolveAsync("bl6823.example", CancellationToken.None);
 
         CollectionAssert.Contains(datagrams.Opens, ("127.0.0.1", 5353));

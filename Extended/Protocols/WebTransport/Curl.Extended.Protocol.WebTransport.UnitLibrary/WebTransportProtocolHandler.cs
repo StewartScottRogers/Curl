@@ -1,5 +1,6 @@
 using System.Net.Sockets;
 using Curl.Extended.Protocol.WebTransport.Session;
+using Curl.Extension.Abstractions;
 using Curl.Http3;
 using Curl.HttpDatagram;
 using Curl.Protocol.Abstractions;
@@ -70,11 +71,11 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         ArgumentNullException.ThrowIfNull(context);
         try
         {
-            return await TransferAsync(context).ConfigureAwait(false);
+            return await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, output)).ConfigureAwait(false);
         }
         catch (WebTransportException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
         }
         catch (SocketException failure) when (failure.SocketErrorCode == SocketError.ConnectionReset && !DatagramAddressWalk.IsPortUnreachable(failure))
         {
@@ -83,7 +84,7 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         }
         catch (Exception failure) when (failure is IOException or Http3Exception or QpackException or HttpDatagramException)
         {
-            return TransferResult.Failure(CurlExitCode.RecvError, $"WebTransport session failed: {failure.Message}");
+            return TransferResult.Failure(CurlExitCode.RecvError, ServerTextEscaping.EscapeControlCharacters($"WebTransport session failed: {failure.Message}"));
         }
     }
 
@@ -98,7 +99,7 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
     private Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>> DialReachingProxyOf(ITransferContext context) =>
         dialFor(context) ?? throw new WebTransportException(CurlExitCode.Proxy, $"webtransport:// cannot go through the proxy {context.Proxy!.Host}:{context.Proxy.Port}: WebTransport runs over QUIC on UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP, a SOCKS5 proxy's UDP ASSOCIATE or --masque; give an HTTP or SOCKS5 proxy, --masque, or --noproxy to connect directly");
 
-    private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
+    private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream output)
     {
         var dial = DialReachingProxyOf(context);
         ReadOnlyMemory<byte>? body = context.PostData;
@@ -112,7 +113,7 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         WebTransportRequest request = WebTransportRequest.Of(context.Url, body);
         await using IMultiplexedConnection connection = await dial(request, context.Events, context.CancellationToken).ConfigureAwait(false);
         context.Progress.ReportTransferStarted();
-        long written = await new WebTransportSession(connection, context).RunAsync(request).ConfigureAwait(false);
+        long written = await new WebTransportSession(connection, context, output).RunAsync(request).ConfigureAwait(false);
         return TransferResult.Success(written);
     }
 }

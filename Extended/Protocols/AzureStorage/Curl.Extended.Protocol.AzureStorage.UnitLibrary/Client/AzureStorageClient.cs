@@ -136,7 +136,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <returns>The number of bytes written.</returns>
     internal async Task<long> WriteLinesAsync(IEnumerable<string> names, Stream output)
     {
-        byte[] lines = Encoding.UTF8.GetBytes(string.Concat(names.Select(name => name + "\n")));
+        byte[] lines = Encoding.UTF8.GetBytes(string.Concat(names.Select(name => ServerTextEscaping.EscapeListedName(name) + "\n")));
         await output.WriteAsync(lines, context.CancellationToken);
         return lines.Length;
     }
@@ -203,6 +203,6 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <returns>The failure.</returns>
     internal static AzureStorageTransferException ErrorOf(int statusCode, string body) =>
         (AzureStorageErrorParser.Parse(body).Value ?? AzureStorageJsonErrorParser.Parse(body).Value) is { } error
-            ? new AzureStorageTransferException(CurlExitCode.HttpReturnedError, $"Azure Storage returned error {statusCode}: {error.Code}: {error.Message}")
+            ? new AzureStorageTransferException(CurlExitCode.HttpReturnedError, ServerTextEscaping.EscapeControlCharacters($"Azure Storage returned error {statusCode}: {error.Code}: {error.Message}"))
             : new AzureStorageTransferException(CurlExitCode.HttpReturnedError, $"Azure Storage returned error {statusCode}");
 }

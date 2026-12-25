@@ -249,15 +249,6 @@ public sealed class FtpProtocolHandler : IProtocolHandler
     /// </summary>
     public bool StopsBeforeEntryPath { get; init; }
 
-    /// <summary>
-    /// Gets a value indicating whether an active-mode data connection the server opens before it answers the transfer
-    /// command is accepted at once, its <c>Ready to accept data connection from server</c> and <c>Connection accepted
-    /// from server</c> lines written right after the command, with no <c>Data conn was not available immediately</c>
-    /// line, as curl 8.24.0's OpenSSL build on Linux does (measured against <c>vsftpd</c>, STD-507). <see langword="false" />,
-    /// the default, writes them after the reply, as the Windows build does; the engine sets it off Windows.
-    /// </summary>
-    public bool AcceptsDataConnectionBeforeTransferReply { get; init; }
-
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException">
     /// <paramref name="context" /> is <see langword="null" />.
@@ -309,9 +300,23 @@ public sealed class FtpProtocolHandler : IProtocolHandler
         bool implicitTls = context.Url.Scheme == ImplicitTlsScheme;
         var trace = new FtpStateTrace(context.Events, TracesStateMachine);
         trace.SetupConnection();
-        var connectEvents = new ConnectionOpenedCapturingTransferEvents(context.Events);
-        ConnectTarget target = ControlTargetOf(context, implicitTls, connectEvents);
-        ConnectResult connected = await ConnectControlAsync(target, FtpKeptConnection.LoginKeyOf(context), context.CancellationToken).ConfigureAwait(false);
+        var connectEvents = new ConnectionOpenedCapturingTransferEvents(context.Events) { HoldsInfoLine = true };
+        string loginKey = FtpKeptConnection.LoginKeyOf(context);
+
+        // The pool asks before it reports a reuse, so a session of another login is passed over and kept, unannounced.
+        ConnectTarget target = ControlTargetOf(context, implicitTls, connectEvents) with { AcceptsKeptSession = session => ((FtpKeptConnection)session).Serves(loginKey) };
+        ConnectResult connected;
+        try
+        {
+            connected = await ConnectControlAsync(target, loginKey, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled) when (context.Proxy is not null)
+        {
+            // -m ended the wait for the proxy: curl has counted the connection to it (curl 8.24.0, BL-7221).
+            cancelled.Data["Curl.Engine.TransferReport"] = new TransferReport { ConnectionCount = 1 };
+            throw;
+        }
+
         if (connected.Connection is not { } connection)
         {
             // curl 8.22.0 closes every control connection it could not open (measured, BL-6083).
@@ -321,8 +326,6 @@ public sealed class FtpProtocolHandler : IProtocolHandler
             return new FtpConnectOnlyOutcome(failed, null);
         }
 
-        // Past the TCP connect, so -m's runner ends a stall with curl's Operation message (BL-512).
-        context.Progress.ReportTransferStarted();
         var name = new FtpControlConnectionName(connected.ConnectionNumber, target.Host, target.Port);
         FtpKeptConnection? reused = connected.IsReused ? connection.Session as FtpKeptConnection : null;
         return await CloseUnlessHandedBackAsync(connection, () => TransferAsync(connection, name, connectEvents.Opened, context, implicitTls, started, connected.Timings, connected.IsReused ? [] : connected.PeerCertificates, trace, reused, run)).ConfigureAwait(false);
@@ -393,9 +396,10 @@ public sealed class FtpProtocolHandler : IProtocolHandler
 
     /// <summary>
     /// Connects the control connection, which the run's connection cache may serve from a
-    /// connection a previous URL left intact (BL-1981); one kept for another login is closed,
-    /// and the connect tried again, as curl 8.21.0 reuses an FTP
-    /// connection only for the same login.
+    /// connection a previous URL left intact (BL-1981), as curl 8.21.0 reuses an FTP
+    /// connection only for the same login. The cache passes over one kept for another login
+    /// (<see cref="ConnectTarget.AcceptsKeptSession" />, BL-7217); one a connector hands out
+    /// all the same is closed, and the connect tried again, so it is never used.
     /// </summary>
     private async ValueTask<ConnectResult> ConnectControlAsync(ConnectTarget target, string loginKey, CancellationToken cancellationToken)
     {
@@ -413,7 +417,7 @@ public sealed class FtpProtocolHandler : IProtocolHandler
     {
         var connections = new FtpSessionConnections(dataConnector, listener, tlsProvider, dnsResolver, interfaceLookup, controlOpened);
         using var connectPhase = new FtpConnectPhaseLimit(context, started);
-        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, AcceptsDataConnectionBeforeTransferReply = AcceptsDataConnectionBeforeTransferReply, TransferStarted = started, ControlConnectTimings = controlConnectTimings, ControlPeerCertificates = controlPeerCertificates };
+        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, TransferStarted = started, ControlConnectTimings = controlConnectTimings, ControlPeerCertificates = controlPeerCertificates };
         await using (session.ConfigureAwait(false))
         {
             return await run(session).ConfigureAwait(false);

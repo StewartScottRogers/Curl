@@ -11,7 +11,7 @@ namespace Curl.Extended.Protocol.SocketIo;
 /// event once the server confirms, answers each <c>ping</c> with a <c>pong</c> (Engine.IO
 /// "Heartbeat") and ends with exit 56 when no ping arrives within the open packet's
 /// <c>pingInterval</c> + <c>pingTimeout</c> on the transfer's clock (ADR-1210), sends no packet over the open packet's <c>maxPayload</c> and ends with exit 55 instead (ADR-1212), writes each event received as its JSON array and a newline, acknowledges each event
-/// that asks for it with an empty array, and ends when the server disconnects or closes (a connection cut with no WebSocket Close frame is exit 8, ADR-1749), or, when it emitted an event, once the server has sent no further event for a second after the echo of the emitted event (BL-5763, BL-5835, BL-5868), so an emit returns at once when the server stays open.
+/// that asks for it with an empty array, and ends when the server disconnects or closes (a connection cut with no WebSocket Close frame is exit 8, ADR-1749, and so is a Close frame with a status other than 1000 or 1001, ADR-1884), or, when it emitted an event, once the server has sent no further event for a second after the echo of the emitted event (BL-5763, BL-5835, BL-5868), so an emit returns at once when the server stays open.
 /// </summary>
 /// <param name="channel">The WebSocket messages.</param>
 /// <param name="namespaceName">The namespace to connect to, <c>/</c> for the main one.</param>
@@ -126,7 +126,8 @@ internal sealed class SocketIoSession(WebSocketMessageChannel channel, string na
     /// <returns>How many bytes were written to the output.</returns>
     /// <exception cref="SocketIoException">
     /// The server refused the namespace, closed before connecting to it, sent no ping within the heartbeat timeout,
-    /// a packet to send is over the open packet's <c>maxPayload</c>, or the connection was cut with no WebSocket Close frame.
+    /// a packet to send is over the open packet's <c>maxPayload</c>, the connection was cut with no WebSocket Close frame,
+    /// or the Close frame's status is not 1000 or 1001.
     /// </exception>
     public async ValueTask<long> RunAsync(CancellationToken cancellationToken)
     {
@@ -141,6 +142,7 @@ internal sealed class SocketIoSession(WebSocketMessageChannel channel, string na
                     await AcceptAsync(text, cancellationToken).ConfigureAwait(false);
                 }
 
+                ThrowIfClosedWithAnError();
                 ThrowIfConnectionWasCut();
             }
             catch (OperationCanceledException) when (quiet.IsCancellationRequested && !cancellationToken.IsCancellationRequested && !heartbeat.IsCancellationRequested)
@@ -156,6 +158,15 @@ internal sealed class SocketIoSession(WebSocketMessageChannel channel, string na
         return isConnected
             ? written
             : throw new SocketIoException(CurlExitCode.GotNothing, $"Socket.IO server closed before connecting to namespace {namespaceName}");
+    }
+
+    // 1000 (normal closure), 1001 (going away) and a Close with no status end the stream; any other says why it failed (ADR-1884).
+    private void ThrowIfClosedWithAnError()
+    {
+        if (!isEnded && channel.CloseStatus is { } status and not (1000 or 1001))
+        {
+            throw new SocketIoException(CurlExitCode.WeirdServerReply, $"Socket.IO server closed the WebSocket with status {status}");
+        }
     }
 
     // Nothing ended the stream: no disconnect, no Engine.IO close and no WebSocket Close frame (ADR-1749).

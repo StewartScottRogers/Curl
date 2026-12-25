@@ -6,7 +6,8 @@ namespace Curl.Extension.HttpCache.UnitTests;
 
 /// <summary>
 /// Fitness finding EXT-232 (BL-6985, ADR-1683): a 304 that repeats no validator answers a revalidation with the stored
-/// response, not with an empty 304; a 304 that may be answering the request's own condition is still passed on.
+/// response, not with an empty 304; a 304 that may be answering the request's own condition is still passed on. A 304
+/// that contradicts the stored validator is in <see cref="FitnessExt290Tests"/>.
 /// </summary>
 [TestClass]
 public sealed class FitnessExt232Tests
@@ -45,19 +46,6 @@ public sealed class FitnessExt232Tests
             Assert.AreEqual(10, result.Report.DownloadSize);
             Assert.AreEqual("0123456789", Text(context.Output));
         }
-    }
-
-    [TestMethod]
-    [DataRow("ETag: \"v1\"", "ETag: \"v2\"")]
-    [DataRow(LastModified, "Last-Modified: Thu, 29 Oct 2026 12:00:00 GMT")]
-    public async Task ExecuteAsync_A304WhoseValidatorContradictsTheStoredOne_IsWrittenAsReceived_Rfc9111Section4_3_4(string stored, string answered)
-    {
-        await RunAsync(Noon, [], 200, "0123456789", stored);
-
-        var (context, result, _) = await RunAsync(Noon.AddSeconds(1), ["Cache-Control: no-cache"], 304, string.Empty, answered);
-
-        Assert.AreEqual(304, result.Report!.ResponseCode);
-        Assert.AreEqual(string.Empty, Text(context.Output));
     }
 
     [TestMethod]

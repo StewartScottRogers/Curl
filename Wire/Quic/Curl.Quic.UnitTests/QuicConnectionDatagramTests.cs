@@ -64,7 +64,7 @@ public sealed class QuicConnectionDatagramTests
         ManualTimerTimeProvider clock = new();
         QuicTestServer server = new() { ConfigureTransportParameters = parameters => GenerousServerLimits(parameters) with { MaxDatagramFrameSize = Advertised } };
         QuicTestLiveChannel channel = new(server);
-        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = SmallClientLimits with { MaxDatagramFrameSize = Advertised } }, clock: clock);
+        QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = SmallClientLimits with { MaxDatagramFrameSize = Advertised } }, clock: clock);
         object? handshakeFailure;
         using (Diagnostics.Phase("handshake"))
         {

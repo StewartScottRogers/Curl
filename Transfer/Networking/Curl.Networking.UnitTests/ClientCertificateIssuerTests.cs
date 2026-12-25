@@ -177,6 +177,7 @@ public sealed class ClientCertificateIssuerTests
     [DataRow("bundle", "", 2, DisplayName = "built-in bundle")]
     [DataRow("bundle", "--capath", 2, DisplayName = "built-in bundle, with --capath")]
     [DataRow("bundle", "--cacert", 1, DisplayName = "built-in bundle, which --cacert replaces")]
+    [DataRow("bundle", "--ca-native", 1, DisplayName = "built-in bundle, which the Windows stores stand in for")]
     [DataRow("directory", "", 2, DisplayName = "default directory")]
     [DataRow("directory", "--cacert", 2, DisplayName = "default directory, with --cacert")]
     [DataRow("directory", "--capath", 1, DisplayName = "default directory, which --capath replaces")]
@@ -207,6 +208,7 @@ public sealed class ClientCertificateIssuerTests
                 ReadEnvironmentVariable = _ => null,
                 DefaultCaBundleCandidates = [bundle],
                 DefaultCaCertificateDirectory = hashed,
+                TrustsOwnRootsBesideTheWindowsStores = option == "--ca-native",
             };
             var (chainPolicy, anchorsBesideSystemStore, _) = verification.ReadTrustAnchors();
 

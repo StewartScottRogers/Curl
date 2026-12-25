@@ -65,6 +65,19 @@ public sealed class WebSocketMessageChannelTests
     }
 
     [TestMethod]
+    public async Task ReceiveTextAsync_ACloseFrameSplitAcrossReads_GivesItsWholeStatusCode()
+    {
+        byte[] close = ScriptedConnection.ServerFrame(WsOpcode.Close, "\u0003hbye");
+        ScriptedConnection connection = new(close[..3], close[3..]);
+        WebSocketMessageChannel channel = new(connection, new ZeroRandomSource(), ReadOnlyMemory<byte>.Empty);
+
+        Assert.IsNull(await channel.ReceiveTextAsync(CancellationToken.None));
+
+        Assert.AreEqual(0x0368, channel.CloseStatus);
+        CollectionAssert.AreEqual(new[] { "8:\u0003h" }, connection.SentFrames());
+    }
+
+    [TestMethod]
     public async Task ReceiveTextAsync_AFrameWithReservedBits_FailsWithExit56()
     {
         ScriptedConnection connection = new([0xF1, 0x00]);

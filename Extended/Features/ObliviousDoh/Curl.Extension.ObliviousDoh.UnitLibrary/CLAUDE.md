@@ -18,4 +18,4 @@ and POSTs it through a proxy, as RFC 9230 lays out. Tested against RFC 9230, not
 - `Encryption/`: `ObliviousDohQuery` seals a query (section 6.2, HPKE from `Curl.Cryptography`) and opens its
   response (section 6.4) with `ResponseAead`.
 - `Http/`: `ObliviousDohHttpClient` sends one HTTP/1.1 request per connection with `Connection: close`;
-  `ObliviousDohHttpResponseParser` reads chunked, `Content-Length` or close-delimited bodies.
+  `ObliviousDohHttpResponseParser` reads chunked, `Content-Length` or close-delimited bodies; after a close without `close_notify` only the first two, when whole.

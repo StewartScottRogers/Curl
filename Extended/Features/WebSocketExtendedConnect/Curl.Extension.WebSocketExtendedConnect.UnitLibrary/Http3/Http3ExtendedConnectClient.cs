@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.WebSocketExtendedConnect.Wire;
 using Curl.Http2;
 using Curl.Http3;
@@ -24,17 +25,18 @@ internal static class Http3ExtendedConnectClient
     /// <param name="path">The <c>:path</c>, the request path with any query.</param>
     /// <param name="authority">The <c>:authority</c>, the host with any non-default port.</param>
     /// <param name="subprotocols">The WebSocket subprotocols offered, in order of preference.</param>
+    /// <param name="optionFields">The header fields curl's options add to the request.</param>
     /// <param name="randomSource">The source of the masking keys of the frames the client sends.</param>
     /// <param name="cancellationToken">Cancels the opening.</param>
     /// <returns>The open WebSocket.</returns>
     /// <exception cref="Http3ExtendedConnectException">
     /// The server did not enable extended CONNECT, ended the stream before responding, or answered other than 2xx.
     /// </exception>
-    internal static async ValueTask<Http3ExtendedConnectWebSocket> OpenAsync(IMultiplexedConnection connection, string scheme, string path, string authority, IReadOnlyList<string> subprotocols, IWebSocketRandomSource randomSource, CancellationToken cancellationToken)
+    internal static async ValueTask<Http3ExtendedConnectWebSocket> OpenAsync(IMultiplexedConnection connection, string scheme, string path, string authority, IReadOnlyList<string> subprotocols, IReadOnlyList<HeaderField> optionFields, IWebSocketRandomSource randomSource, CancellationToken cancellationToken)
     {
         TaskCompletionSource<Http3SettingsFrame> settingsArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Http3ClientSession session = new(connection, [], frame => ReportSettings(frame, settingsArrived));
-        Task<Http3ExtendedConnectWebSocket> opening = OpenOnSessionAsync(session, settingsArrived.Task, ExtendedConnectRequestFields.Build(scheme, path, authority, subprotocols), randomSource, cancellationToken);
+        Task<Http3ExtendedConnectWebSocket> opening = OpenOnSessionAsync(session, settingsArrived.Task, ExtendedConnectRequestFields.Build(scheme, path, authority, subprotocols, optionFields), randomSource, cancellationToken);
         await ((Task)opening).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (!opening.IsCompletedSuccessfully)
         {
@@ -52,7 +54,7 @@ internal static class Http3ExtendedConnectClient
         IReadOnlyList<HeaderField> response = await ReadFinalResponseAsync(stream, cancellationToken).ConfigureAwait(false);
         if (!ExtendedConnectResponse.IsAccepted(response))
         {
-            throw new Http3ExtendedConnectException($"The server refused the WebSocket: the extended CONNECT got :status {ExtendedConnectResponse.StatusOf(response) ?? "(none)"}, not 2xx (RFC 9220 section 3).");
+            throw new Http3ExtendedConnectException($"The server refused the WebSocket: the extended CONNECT got :status {ServerTextEscaping.EscapeControlCharacters(ExtendedConnectResponse.StatusOf(response) ?? "(none)")}, not 2xx (RFC 9220 section 3).");
         }
 
         string? subprotocol = response.FirstOrDefault(field => field.Name == "sec-websocket-protocol").Value;

@@ -6,7 +6,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Pins ADR-1296 (BL-5396): the OpenSSL-flavoured build follows no AIA link, so every chain
-/// policy it builds disables certificate downloads; the Schannel-flavoured build still may.
+/// policy it builds disables certificate downloads; the Schannel-flavoured build still may, but not under <c>-k</c> (BL-7213).
 /// </summary>
 [TestClass]
 public sealed class AiaDownloadDisabledTests
@@ -54,12 +54,23 @@ public sealed class AiaDownloadDisabledTests
     }
 
     [TestMethod]
-    public void ReadTrustAnchors_InsecureInTheSchannelBuild_HasNoChainPolicy()
+    public void ReadTrustAnchors_InsecureInTheSchannelBuild_DisablesCertificateDownloadsAndRevocationChecks()
     {
         var policy = new ServerCertificateVerification(new TlsClientOptions(Insecure: true), true, TimeProvider.System).ReadTrustAnchors().ChainPolicy;
 
-        Assert.IsNull(policy);
+        Assert.IsTrue(policy?.DisableCertificateDownloads);
+        Assert.AreEqual(X509RevocationMode.NoCheck, policy?.RevocationMode);
     }
+
+    [TestMethod]
+    [DataRow(true, true, false)]
+    [DataRow(true, false, true)]
+    [DataRow(false, true, true)]
+    [DataRow(false, false, true)]
+    public void JudgesCertificateOnClientCertificateRequest_IsFalseOnlyForTheInsecureSchannelBuild(bool matchesSchannelBuild, bool insecure, bool expected) =>
+        Assert.AreEqual(
+            expected,
+            new ServerCertificateVerification(new TlsClientOptions(Insecure: insecure), matchesSchannelBuild, TimeProvider.System).JudgesCertificateOnClientCertificateRequest);
 
     [TestMethod]
     public void ReadTrustAnchors_SystemStoreInTheSchannelBuild_KeepsCertificateDownloads()

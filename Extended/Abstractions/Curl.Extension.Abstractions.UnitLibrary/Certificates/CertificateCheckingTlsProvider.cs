@@ -10,6 +10,9 @@ namespace Curl.Extension.Abstractions.Certificates;
 internal sealed class CertificateCheckingTlsProvider(ITlsProvider inner, CertificateCheckHooks hooks) : ITlsProvider
 {
     /// <inheritdoc />
+    public ITlsProvider TrustedFor(ConnectTarget target) => new CertificateCheckingTlsProvider(inner.TrustedFor(target), hooks);
+
+    /// <inheritdoc />
     public async ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, CancellationToken cancellationToken) =>
         await hooks.CheckedAsync(await inner.AuthenticateAsClientAsync(plaintext, targetHost, cancellationToken).ConfigureAwait(false), targetHost, hooks.PortOf(plaintext), handshook: true, cancellationToken).ConfigureAwait(false);
 

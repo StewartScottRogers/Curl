@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
@@ -6,9 +7,9 @@ namespace Curl.Cryptography;
 /// <summary>
 /// An RSA private key held in its Chinese Remainder Theorem form, applying the raw private
 /// operation m^d mod n: PKCS #1's RSASP1 (RFC 8017 section 5.2.1), which is RSADP too.
-/// It exists for the signature the BCL cannot make - TLS 1.0 and 1.1's PKCS #1 block over
-/// MD5 and SHA-1 with no DigestInfo - since <see cref="RSA.SignHash(byte[], HashAlgorithmName, RSASignaturePadding)" />
-/// always adds one. The caller pads the message representative; this type only exponentiates.
+/// It exists for the signatures the BCL cannot make: TLS 1.0 and 1.1's PKCS #1 block over
+/// MD5 and SHA-1 with no DigestInfo, since <see cref="RSA.SignHash(byte[], HashAlgorithmName, RSASignaturePadding)" />
+/// always adds one, and <see cref="RsaPssSigning" />'s. The caller pads the message representative; this type only exponentiates.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -64,6 +65,7 @@ public sealed class RsaCrtPrivateKey : IDisposable
         exponentQ = Require(parameters.DQ, nameof(parameters.DQ)).ToArray();
         byte[] inverse = Require(parameters.InverseQ, nameof(parameters.InverseQ));
         ModulusLength = modulus.Length;
+        ModulusBitLength = (8 * (modulus.Length - 1)) + BitOperations.Log2(modulus[0]) + 1;
         modulusN = new MontgomeryModulus(modulus);
         primeP = new MontgomeryModulus(p);
         primeQ = new MontgomeryModulus(qBytes);
@@ -78,6 +80,9 @@ public sealed class RsaCrtPrivateKey : IDisposable
 
     /// <summary>The length in bytes of n, and so of every message representative and result.</summary>
     public int ModulusLength { get; }
+
+    /// <summary>The length in bits of n, whose first byte is not zero in what <see cref="RSA.ExportParameters(bool)" /> gives.</summary>
+    public int ModulusBitLength { get; }
 
     /// <summary>The length in bytes of the blinding randomness the overload that takes it needs.</summary>
     public int BlindingRandomLength => ModulusLength + BlindingMargin;

@@ -297,6 +297,18 @@ public sealed partial class HttpProtocolHandler
             With(Framing, authorization: null, SentOnFreshConnection, RedirectsFollowed, authorizationAnswersChallenge: true, keptProxyAuthorization, ProxyAuthorizationAnswersChallenge, infoLines, failure);
 
         /// <summary>
+        /// Makes the retry that answers a 407 the authenticator refused to answer: it writes
+        /// <paramref name="infoLines" /> and then fails with <paramref name="failure" /> before it
+        /// is sent (<see cref="AuthorizationFailure" />, BL-7147).
+        /// </summary>
+        /// <param name="failure">The refusal the retry fails with.</param>
+        /// <param name="infoLines">The lines the authenticator reported while it refused, written just before the failure.</param>
+        /// <param name="keptAuthorization">The <c>Authorization</c> value the retry keeps.</param>
+        /// <returns>The retry's plan.</returns>
+        public HttpRequestPlan WithProxyAuthorizationFailure(HttpTransferException failure, IReadOnlyList<string> infoLines, string? keptAuthorization) =>
+            With(Framing, keptAuthorization, SentOnFreshConnection, RedirectsFollowed, AuthorizationAnswersChallenge, proxyAuthorization: null, proxyAuthorizationAnswersChallenge: true, infoLines, failure);
+
+        /// <summary>
         /// Makes the same request sent with <paramref name="proxyAuthorization" /> instead, in
         /// answer to a 407's challenge, keeping its <c>Authorization</c> value.
         /// </summary>

@@ -149,7 +149,7 @@ public sealed class DpopWithOAuth2OrderTests
         {
             Requests.Add(context.Http!.Headers);
             var report = Requests.Count == 1
-                ? new TransferReport { ResponseCode = 401, ResponseHeaders = [new("DPoP-Nonce", "resource-nonce")] }
+                ? new TransferReport { ResponseCode = 401, ResponseHeaders = [new("DPoP-Nonce", "resource-nonce"), new("WWW-Authenticate", "DPoP error=\"use_dpop_nonce\"")] }
                 : new TransferReport { ResponseCode = 200 };
             return ValueTask.FromResult(TransferResult.Success(0) with { Report = report });
         }

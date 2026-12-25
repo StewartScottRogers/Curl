@@ -34,7 +34,8 @@ internal sealed partial class CurlCommandRunner
     /// The last transfer's exit code, and whether the run ended: a transfer <see cref="EndsTheRun" />
     /// names is the last, and the URLs after it are not transferred. A URL that is not a well-formed
     /// glob also ends the run, with exit 3, and a group whose extension options claim its connection twice
-    /// (<see cref="ExtensionOptionConflictException" />) ends it with exit 2 before anything is transferred.
+    /// (<see cref="ExtensionOptionConflictException" />) ends it with exit 2 before anything is transferred,
+    /// under <c>-Z</c> too, where the transfers of the groups before it are still performed (ADR-1929).
     /// </returns>
     private async Task<(CurlExitCode ExitCode, bool RunEnded)> TransferAllAsync(CommandLineOptions group, CurlExitCode exitCode)
     {
@@ -49,6 +50,7 @@ internal sealed partial class CurlCommandRunner
         {
             // Two extension options claim the group's connection: a command-line error, even under -s (ADR-1010).
             await WriteErrorLinesAsync(["curl: " + conflict.Message, CommandLineRefusal.TryHelpLine]).ConfigureAwait(false);
+            await RecordParallelRefusedOptionsAsync(conflict).ConfigureAwait(false);
             return (CurlExitCode.FailedInit, true);
         }
 
@@ -225,7 +227,8 @@ internal sealed partial class CurlCommandRunner
     {
         foreach (UrlGlobMatch? uploadMatch in uploadFiles)
         {
-            foreach (UrlGlobMatch match in glob.Expand())
+            // Ahead of a refused later group only so many transfers start (BL-7328).
+            foreach (UrlGlobMatch match in glob.Expand().TakeWhile(_ => transfersLeftBeforeRefusal-- > 0))
             {
                 if (!UrlTransfer.TryCreate(options, index, firstUrlNumberTransferred + index, transferPerformer.TakeTransferId(), match, uploadMatch, runsOnWindows, out UrlTransfer? transfer, out TransferResult? nameFailure))
                 {

@@ -197,6 +197,8 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             Events = connectEvents,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = url.Scheme,
+            // The pool keys sessions by PoolScheme, so the one it asks about is this protocol's own.
+            AcceptsKeptSession = session => ((SmtpKeptConnection)session).Serves(SmtpKeptConnection.LoginKeyOf(context)),
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         string loginKey = SmtpKeptConnection.LoginKeyOf(context);
@@ -224,7 +226,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             // ones still cost a connect (CGR-104).
             (TransferResult result, long? connectPhaseEnded, long? upgradeHandshakeEnded) = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.DecodedOptions)
                 && SmtpEhloDomain.Read(url, localHostName) is { } domain
-                ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context)).ConfigureAwait(false)
+                ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context), connected.ConnectionNumber).ConfigureAwait(false)
                 : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl) with { IsErrorMessageEchoed = true }, null, null);
             ReportConnectionEnd(context.Events, result, channel, target, connected.ConnectionNumber);
             return StampTimings(WithColonReplyLines(result, channel), context, started, connected, connectEnded, connectPhaseEnded, upgradeHandshakeEnded);
@@ -359,7 +361,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             : new SmtpKeptConnection(connected.Connection!, loginKey, context.TimeProvider);
 
     private async ValueTask<(TransferResult Result, long? ConnectPhaseEnded, long? UpgradeHandshakeEnded)> RunSessionAsync(
-        SmtpControlChannel channel, ITransferContext context, SmtpConnectPhaseLimit connectPhase, string domain, bool implicitTls, ConnectionOpenedEvent? opened, SmtpKeptConnection kept)
+        SmtpControlChannel channel, ITransferContext context, SmtpConnectPhaseLimit connectPhase, string domain, bool implicitTls, ConnectionOpenedEvent? opened, SmtpKeptConnection kept, long connectionNumber)
     {
         var session = new SmtpSession(channel, tlsProvider, saslAuthenticator, context, domain, implicitTls, commandLineText, opened, kept, connectPhase);
         await using (session.ConfigureAwait(false))
@@ -379,6 +381,8 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
                     UploadSize = channel.MessageBytesSent,
                     RequestSize = channel.MessageBytesSent,
                 };
+                // The engine writes this after its own line, as curl does (STD-578).
+                cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}");
                 throw;
             }
 

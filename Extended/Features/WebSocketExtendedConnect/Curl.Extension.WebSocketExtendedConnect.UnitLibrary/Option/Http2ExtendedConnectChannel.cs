@@ -16,5 +16,8 @@ internal sealed class Http2ExtendedConnectChannel(Http2WebSocket webSocket) : IE
         webSocket.IsClosedByServer ? null : await webSocket.ReceiveAsync(cancellationToken).ConfigureAwait(false);
 
     /// <inheritdoc />
+    public bool EndsInsideFrame => webSocket.EndsInsideFrame;
+
+    /// <inheritdoc />
     public Task CloseAsync(CancellationToken cancellationToken) => webSocket.CloseAsync(cancellationToken);
 }

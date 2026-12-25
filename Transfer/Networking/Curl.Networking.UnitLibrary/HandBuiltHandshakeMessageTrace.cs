@@ -10,8 +10,8 @@ namespace Curl.Networking;
 /// Turns what a hand-built handshake's <see cref="TlsHandshakeMessageObserver" /> is told into
 /// the OpenSSL build's <see cref="TlsMessageEvent" />s, which <c>-v</c> words as OpenSSL's
 /// message callback trace (ADR-0983, BL-4009). OpenSSL's callback carries the connection's
-/// version, not the record's: the highest version offered until the server answers, the
-/// negotiated one from the server's first message on. That version is known only once the
+/// version, not the record's: the highest version offered up to and with the server's first
+/// message, its ServerHello, and the negotiated one after it (BL-7319). That version is known only once the
 /// handshake ends, so the messages are held until <see cref="ReportHeld" />, and every message
 /// after it, such as a TLS 1.3 <c>NewSessionTicket</c>, is reported as it comes.
 /// </summary>
@@ -35,13 +35,15 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         [TlsVersionRange.Tls10] = 0x0301,
     }.ToFrozenDictionary();
 
-    private readonly List<(TlsMessageEvent Message, bool BeforeServerAnswered)> _held = [];
+    private readonly List<(TlsMessageEvent Message, bool CarriesOfferedVersion)> _held = [];
 
     private bool _serverAnswered;
 
     private int? _negotiatedVersion;
 
     private TlsTrustEvent? _heldTrust;
+
+    private string? _heldEarlyDataLine;
 
     /// <summary>Gets a value indicating whether <see cref="ReportAlpnOffer" /> reported the ALPN offer ahead of the ClientHello.</summary>
     internal bool ReportedAlpnOffer { get; private set; }
@@ -55,9 +57,22 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     /// <param name="trust">The trust the connection is set up with.</param>
     internal void HoldTrust(TlsTrustEvent trust) => _heldTrust = trust;
 
-    /// <summary>Reports the held trust event now, for a handshake that ends before it traces its ClientHello.</summary>
+    /// <summary>
+    /// Holds curl's line for the early data it sends, which its OpenSSL build writes between the client's first messages, the
+    /// ClientHello and the change_cipher_spec, and the trust lines (measured with curl 8.24.0, BL-7292).
+    /// </summary>
+    /// <param name="line">The line.</param>
+    internal void HoldEarlyDataLine(string line) => _heldEarlyDataLine = line;
+
+    /// <summary>Reports the held early data line and trust event now, for a handshake that ends before it traces its ClientHello.</summary>
     internal void ReportHeldTrust()
     {
+        if (_heldEarlyDataLine is { } line)
+        {
+            _heldEarlyDataLine = null;
+            events.ReportInfo(line);
+        }
+
         if (_heldTrust is not { } trust)
         {
             return;
@@ -74,7 +89,7 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     internal void Observe(TlsTrafficDirection direction, Tls.TlsContentType contentType, ReadOnlySpan<byte> message)
     {
         var sent = direction == TlsTrafficDirection.Write;
-        var beforeServerAnswered = sent && !_serverAnswered;
+        var carriesOfferedVersion = !_serverAnswered;
         _serverAnswered |= !sent;
         var reported = new TlsMessageEvent
         {
@@ -86,7 +101,7 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         if (_negotiatedVersion is null)
         {
             _firstUnwrittenSentMessage ??= sent ? _held.Count : null;
-            _held.Add((reported, beforeServerAnswered));
+            _held.Add((reported, carriesOfferedVersion));
             return;
         }
 
@@ -120,6 +135,7 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         ReceivedRecordHeaders = new TlsRecordHeaderTap(header => ObserveRecordHeader(sent: false, header)),
         SentRecordHeaders = new TlsRecordHeaderTap(header => ObserveRecordHeader(sent: true, header)),
         RefusesReads = refusesReads,
+        HoldsWritesUntilFlushed = true,
     };
 
     /// <summary>
@@ -252,8 +268,8 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
 
     // The cipher lists curl's OpenSSL build applies when it sets the connection up, before its ALPN offer; the
     // trust anchors follow the ClientHello (measured with curl 8.24.0, STD-499, BL-6911). They are reported once,
-    // and the held trust no longer carries them.
-    private void ReportCipherSelection()
+    // and the held trust no longer carries them. The lines of a session offered again come between them and the ALPN offer (BL-7319).
+    internal void ReportCipherSelection()
     {
         if (_heldTrust is not { } trust)
         {
@@ -289,6 +305,17 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         ReportedAlpnOffer = true;
     }
 
+    /// <summary>
+    /// Reports, in place of the ALPN offer, that the handshake waits for the first write, whose bytes go as early data, and
+    /// that its hello offers the session's protocol alone.
+    /// </summary>
+    /// <param name="applicationProtocol">The protocol the session was made with.</param>
+    internal void ReportDeferredHandshake(string applicationProtocol)
+    {
+        events.ReportInfo($"ALPN: deferred handshake for early data using '{applicationProtocol}'.");
+        ReportedAlpnOffer = true;
+    }
+
     /// <summary>Reports the held messages with the version each carries, and every later one as it comes.</summary>
     /// <param name="negotiated">The version negotiated, or <see cref="SslProtocols.None" /> when none was.</param>
     internal void ReportHeld(SslProtocols negotiated)
@@ -297,9 +324,9 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         var negotiatedVersion = wasNegotiated ? wireVersion : offeredVersion;
         _negotiatedVersion = negotiatedVersion;
         _dropsServerChangeCipherSpec = wasNegotiated && negotiatedVersion != Tls13WireVersion;
-        foreach (var (message, beforeServerAnswered) in _held)
+        foreach (var (message, carriesOfferedVersion) in _held)
         {
-            ReportHeldMessage(message, beforeServerAnswered ? offeredVersion : negotiatedVersion);
+            ReportHeldMessage(message, carriesOfferedVersion ? offeredVersion : negotiatedVersion);
             ReportHeldTrustAfterAMessage(message);
         }
 
@@ -307,10 +334,13 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         ReportHeldTrust();
     }
 
-    // The trust lines follow the ClientHello, not the header of the record that carries it.
+    // The trust lines follow the ClientHello, not the header of the record that carries it, and with early data the
+    // change_cipher_spec sent after the hello.
     private void ReportHeldTrustAfterAMessage(TlsMessageEvent message)
     {
-        if (message.ContentType != Protocol.Abstractions.TlsContentType.RecordHeader)
+        if (_heldEarlyDataLine is null
+            ? message.ContentType != Protocol.Abstractions.TlsContentType.RecordHeader
+            : message.ContentType == Protocol.Abstractions.TlsContentType.ChangeCipherSpec)
         {
             ReportHeldTrust();
         }

@@ -11,9 +11,10 @@ internal sealed partial class ServerCertificateVerification
 {
     /// <summary>
     /// The hashed directory curl's OpenSSL build looks in unless <c>--capath</c> names another; <c>--cacert</c> does not
-    /// replace it (measured with curl 8.24.0, BL-7118). A test seam.
+    /// replace it (measured with curl 8.24.0, BL-7118, ADR-1866). <see langword="null" /> for a build that has none, as curl's
+    /// Windows build over QUIC. A test seam.
     /// </summary>
-    internal string DefaultCaCertificateDirectory { get; init; } = "/etc/ssl/certs";
+    internal string? DefaultCaCertificateDirectory { get; init; } = SslStreamTlsProvider.OpenSslDefaultCaCertificateDirectory;
 
     /// <summary>
     /// Adds the issuer of a client certificate that stands alone, from the anchors <see cref="ReadTrustAnchors" /> read, then
@@ -35,12 +36,12 @@ internal sealed partial class ServerCertificateVerification
 
     // --cacert, CURL_CA_BUNDLE and SSL_CERT_FILE replace the built-in bundle, and --capath does not.
     private IEnumerable<X509Certificate2> BuiltInBundleCertificates() =>
-        HasCaCertificates || FirstExistingBuiltInBundle() is not { } bundle
+        HasCaCertificates || ReadsNoCaBundle || FirstExistingBuiltInBundle() is not { } bundle
             ? []
             : OpenSslCaFile.ReadUpToAnUndecodableBlock(ReadTextOrNothing(bundle)).Select(block => block.Certificate);
 
     private IEnumerable<X509Certificate2> DefaultDirectoryCertificatesNamed(X500DistinguishedName subject) =>
-        options.CaCertificateDirectory is null
-            ? ReadHashedCertificates(DefaultCaCertificateDirectory, OpenSslSubjectNameHash.Of(subject)).Select(block => block.Certificate)
+        options.CaCertificateDirectory is null && DefaultCaCertificateDirectory is { } directory
+            ? ReadHashedCertificates(directory, OpenSslSubjectNameHash.Of(subject)).Select(block => block.Certificate)
             : [];
 }

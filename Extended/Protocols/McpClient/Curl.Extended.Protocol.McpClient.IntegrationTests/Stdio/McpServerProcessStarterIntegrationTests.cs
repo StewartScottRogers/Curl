@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Curl.Extended.Protocol.McpClient.Wire;
 
 namespace Curl.Extended.Protocol.McpClient.Stdio;
@@ -71,8 +72,22 @@ public sealed class McpServerProcessStarterIntegrationTests
         await AssertProcessGoneAsync(processId);
     }
 
+    [TestMethod]
+    [TestCategory("Integration")]
+    public async Task EndAsync_PipedStandardError_CopiesWhatTheServerWroteThere()
+    {
+        var process = new McpServerProcessStarter().Start(EchoMcpServer.DotnetHost, [echoServer!.AssemblyPath, EchoMcpServer.ExitOnEndOfInputArgument], pipesStandardError: true);
+        using MemoryStream copied = new();
+        var session = new McpStdioSession(process, TimeProvider.System, standardErrorDestination: copied);
+        _ = await ReadServerProcessIdAsync(session);
+
+        await session.EndAsync();
+
+        Assert.AreEqual(EchoMcpServer.StandardErrorLine, Encoding.UTF8.GetString(copied.ToArray()));
+    }
+
     private static IMcpServerProcess StartEchoServer(params string[] serverArguments) =>
-        new McpServerProcessStarter().Start(EchoMcpServer.DotnetHost, [echoServer!.AssemblyPath, .. serverArguments]);
+        new McpServerProcessStarter().Start(EchoMcpServer.DotnetHost, [echoServer!.AssemblyPath, .. serverArguments], pipesStandardError: false);
 
     private static async Task<int> ReadServerProcessIdAsync(McpStdioSession session)
     {

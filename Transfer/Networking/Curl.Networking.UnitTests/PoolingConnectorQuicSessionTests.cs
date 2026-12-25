@@ -272,21 +272,17 @@ public sealed class PoolingConnectorQuicSessionTests
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedSessionAsync_WhenCancelled_Throws()
+    public async Task ConnectMultiplexedSessionAsync_WhenAlreadyCancelled_GivesWhatTheInnerConnectorMakesOfIt()
     {
-        var diagnostics = Diagnostics;
-        diagnostics.Arrange("cancellation", "already cancelled");
+        // The inner connector writes curl's lines for a time limit that passed before the dial (BL-7279).
+        const string timedOut = "Connection timeout after 1 ms";
+        _inner.Failure = MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, timedOut);
         await using var pool = CreatePool();
 
-        OperationCanceledException thrown;
-        using (diagnostics.Phase("cancelled connect"))
-        {
-            thrown = await Assert.ThrowsAsync<OperationCanceledException>(
-                async () => await pool.ConnectMultiplexedSessionAsync(Target(), _inner.OpenSession, new CancellationToken(canceled: true)));
-        }
+        var result = await pool.ConnectMultiplexedSessionAsync(Target(), _inner.OpenSession, new CancellationToken(canceled: true));
 
-        diagnostics.Act("exception type", thrown.GetType().Name);
-        diagnostics.Assert("exception type", nameof(OperationCanceledException), thrown.GetType().Name);
+        Assert.AreEqual((CurlExitCode.OperationTimedOut, timedOut), (result.ExitCode, result.ErrorMessage));
+        Assert.AreEqual(1, _inner.QuicConnectCount);
     }
 
     [TestMethod]

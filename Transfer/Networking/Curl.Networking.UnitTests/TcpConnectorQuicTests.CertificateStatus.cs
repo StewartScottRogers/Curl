@@ -26,7 +26,13 @@ public sealed partial class TcpConnectorQuicTests
         None,
         Good,
         GoodFromADelegatedResponder,
+
+        /// <summary>A good response with two more bytes after it.</summary>
+        GoodWithBytesAfterIt,
         Revoked,
+
+        /// <summary>A response that says revoked, with a good one after it.</summary>
+        RevokedThenGood,
         Unknown,
         Expired,
         RevokedAndExpired,
@@ -37,6 +43,9 @@ public sealed partial class TcpConnectorQuicTests
         ForAnotherCertificate,
         Unsuccessful,
         Garbage,
+
+        /// <summary>An <c>OCSPResponse</c> whose <c>response</c> is no <c>BasicOCSPResponse</c>.</summary>
+        WithoutABasicResponse,
     }
 
     public static IEnumerable<object[]> RefusedStaples()
@@ -45,6 +54,7 @@ public sealed partial class TcpConnectorQuicTests
         [
             (Staple.None, ["No OCSP response received"], "No OCSP response received"),
             (Staple.Revoked, ["SSL certificate status: revoked (1)", "SSL certificate revocation reason: keyCompromise (1)"], NotVerified),
+            (Staple.RevokedThenGood, ["SSL certificate status: revoked (1)", "SSL certificate revocation reason: keyCompromise (1)"], NotVerified),
             (Staple.Unknown, ["SSL certificate status: unknown (2)"], NotVerified),
             (Staple.Expired, ["OCSP response has expired"], NotVerified),
             (Staple.RevokedAndExpired, ["OCSP response has expired"], NotVerified),
@@ -55,10 +65,12 @@ public sealed partial class TcpConnectorQuicTests
             (Staple.ForAnotherCertificate, ["Could not find certificate ID in OCSP response"], NotVerified),
             (Staple.Unsuccessful, ["Invalid OCSP response status: trylater (3)"], "Invalid OCSP response status: trylater (3)"),
             (Staple.Garbage, ["Invalid OCSP response"], "Invalid OCSP response"),
+            (Staple.WithoutABasicResponse, ["Invalid OCSP response"], "Invalid OCSP response"),
         ];
         foreach (var (staple, reason, reasonUnderInsecure) in cases)
         {
-            foreach (var matchesSchannelBuild in new[] { true, false })
+            // The OpenSSL build refuses an unreadable one inside the handshake: see the test for that.
+            foreach (var matchesSchannelBuild in staple == Staple.Garbage ? new[] { true } : [true, false])
             {
                 yield return [staple, matchesSchannelBuild, false, reason];
                 yield return [staple, matchesSchannelBuild, true, new[] { reasonUnderInsecure }];
@@ -90,6 +102,8 @@ public sealed partial class TcpConnectorQuicTests
     [DataRow(Staple.Good, false, true, DisplayName = "OpenSSL build")]
     [DataRow(Staple.GoodFromADelegatedResponder, true, true, DisplayName = "Windows build, delegated responder")]
     [DataRow(Staple.GoodFromADelegatedResponder, false, true, DisplayName = "OpenSSL build, delegated responder")]
+    [DataRow(Staple.GoodWithBytesAfterIt, true, true, DisplayName = "Windows build, bytes after the response")]
+    [DataRow(Staple.GoodWithBytesAfterIt, false, true, DisplayName = "OpenSSL build, bytes after the response")]
     [DataRow(Staple.Good, true, false, DisplayName = "Windows build, issuer not sent")]
     [DataRow(Staple.Good, false, false, DisplayName = "OpenSSL build, issuer not sent")]
     public async Task ConnectMultiplexedAsync_WithCertStatusAndAGoodStaple_ConnectsAndGivesTheStatus(Staple staple, bool matchesSchannelBuild, bool sendsIssuer)
@@ -136,6 +150,41 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual(CurlExitCode.SslInvalidCertStatus, result.ExitCode);
     }
 
+    // Measured with curl 8.24.0 on Linux (OpenSSL 4.1.1), BL-7144, ADR-1868. -k does not help.
+    [TestMethod]
+    [DataRow(Staple.Garbage, true, false, DisplayName = "unreadable, --cert-status")]
+    [DataRow(Staple.Garbage, true, true, DisplayName = "unreadable, --cert-status -k")]
+    [DataRow(Staple.Garbage, false, false, DisplayName = "unreadable, not asked for")]
+    [DataRow(Staple.Good, false, false, DisplayName = "good, not asked for")]
+    [DataRow(Staple.Good, false, true, DisplayName = "good, not asked for, -k")]
+    public async Task ConnectMultiplexedAsync_OnTheOpenSslBuildWithAStapleItRefusesToRead_FailsWithExit60AndNoReason(Staple staple, bool requiresStatus, bool insecure)
+    {
+        var (result, events, _) = await ConnectWithCertStatusAsync(staple, matchesSchannelBuild: false, insecure, requiresStatus: requiresStatus);
+
+        const string Refused = "SSL peer certificate or SSH remote key was not OK";
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual($"Failed to connect to localhost:443 after 0 ms: {Refused}", result.ErrorMessage);
+        string[] expected = ["  Trying 127.0.0.1:443...", $"QUIC connect to 127.0.0.1 port 443 failed: {Refused}", result.ErrorMessage!];
+        CollectionAssert.AreEqual(expected, events.Info.TakeLast(expected.Length).ToArray(), string.Join('\n', events.Info));
+        Assert.IsEmpty(events.Handshakes);
+        Assert.IsEmpty(result.PeerCertificates);
+        Assert.AreEqual(OpenSslVerifyResult.Unspecified, events.VerifyResults.Single().VerifyResult);
+    }
+
+    // Measured with curl 8.24.0 on Windows (LibreSSL).
+    [TestMethod]
+    [DataRow(Staple.Garbage, false)]
+    [DataRow(Staple.Garbage, true)]
+    [DataRow(Staple.Revoked, false)]
+    public async Task ConnectMultiplexedAsync_OnTheWindowsBuildWithAStapleNotAskedFor_ConnectsAndSaysNothingOfIt(Staple staple, bool insecure)
+    {
+        var (result, events, _) = await ConnectWithCertStatusAsync(staple, matchesSchannelBuild: true, insecure, requiresStatus: false);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        await result.Connection!.DisposeAsync();
+        Assert.IsFalse(events.Info.Any(line => line.Contains("OCSP", StringComparison.Ordinal) || line.Contains("certificate status", StringComparison.Ordinal)), string.Join('\n', events.Info));
+    }
+
     [TestMethod]
     [DataRow(true, true, DisplayName = "Windows build, --cert-status")]
     [DataRow(false, true, DisplayName = "OpenSSL build, --cert-status")]
@@ -164,7 +213,8 @@ public sealed partial class TcpConnectorQuicTests
         bool insecure,
         bool sendsIssuer = true,
         string? pinnedPublicKey = null,
-        bool sendFailsAfterTheHandshake = false)
+        bool sendFailsAfterTheHandshake = false,
+        bool requiresStatus = true)
     {
         Diagnostics.Arrange("staple", staple);
         Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
@@ -181,7 +231,7 @@ public sealed partial class TcpConnectorQuicTests
         var options = new TlsClientOptions(
             Insecure: insecure,
             CaCertificateFile: WriteFile("ocsp-ca.pem", pki.Ca.ExportCertificatePem()),
-            RequireCertificateStatus: true,
+            RequireCertificateStatus: requiresStatus,
             PinnedPublicKey: pinnedPublicKey);
 
         var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild), LocalhostTarget(events));
@@ -198,6 +248,8 @@ public sealed partial class TcpConnectorQuicTests
             Staple.None => null,
             Staple.Good => good.Build(),
             Staple.GoodFromADelegatedResponder => SignedByAResponder(good, pki, OcspTestPki.OcspSigningOid),
+            Staple.GoodWithBytesAfterIt => [.. good.Build(), 0, 0],
+            Staple.RevokedThenGood => [.. (good with { CertStatus = OcspStapleStatus.Revoked, RevocationReason = 1 }).Build(), .. good.Build()],
             Staple.Revoked => (good with { CertStatus = OcspStapleStatus.Revoked, RevocationReason = 1 }).Build(),
             Staple.Unknown => (good with { CertStatus = OcspStapleStatus.Unknown }).Build(),
             Staple.Expired => (good with { NextUpdateOffset = TimeSpan.FromMinutes(-10) }).Build(),
@@ -208,6 +260,7 @@ public sealed partial class TcpConnectorQuicTests
             Staple.SignedByAnUnauthorisedResponder => SignedByAResponder(good, pki),
             Staple.ForAnotherCertificate => (good with { SerialNumber = [9, 9] }).Build(),
             Staple.Unsuccessful => (good with { ResponseStatus = 3, OmitResponseBytes = true }).Build(),
+            Staple.WithoutABasicResponse => Convert.FromHexString("30160A0100A011300F06092B060105050730010104020102"),
             _ => [1, 2, 3, 4],
         };
     }

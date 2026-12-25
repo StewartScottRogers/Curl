@@ -132,7 +132,8 @@ namespace Curl.Original.Protocol.Http;
 /// the <c>Cookie</c> value (sent over TLS for <c>https</c>, at the time from
 /// <see cref="ITransferContext.TimeProvider" />), and every final response head read, a 3xx
 /// or a 401 included, hands its <c>Set-Cookie</c> values to it in received order, before the
-/// head is written. Measured on curl 8.21.0 (BL-182 Notes).
+/// head is written. Measured on curl 8.21.0 (BL-182 Notes). A 1xx head hands the cookie, Alt-Svc and HSTS stores
+/// nothing (measured on curl 8.24.0, STD-620).
 /// </para>
 /// <para>
 /// With <see cref="HttpRequestOptions.AltSvcRoute" /> the connect target carries the alternative

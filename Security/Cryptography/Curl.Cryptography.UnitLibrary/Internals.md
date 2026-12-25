@@ -70,6 +70,11 @@ Namespace `Curl.Cryptography`. It holds:
 - `Camellia` (public, `IDisposable`): RFC 3713, keys of 16, 24 or 32 bytes - `EncryptBlock`,
   `DecryptBlock`, and the CBC mode of TLS's Camellia suites (RFC 5932), `EncryptCbc` and
   `DecryptCbc`, plus the internal F, FL and FLINV functions. Not constant-time (ADR-0145).
+- `Idea` (public, `IDisposable`): the 64-bit block cipher of X. Lai, keys of 16 bytes - `EncryptBlock` and `DecryptBlock` (ADR-1932).
+- `Sm4` (public, `IDisposable`): GB/T 32907-2016, keys of 16 bytes - `EncryptBlock` and `DecryptBlock`.
+  Constant-time, on ARIA's table scan (ADR-1915).
+- `BlockCipherModes` (public, static): NIST SP 800-38A decryption - ECB, CBC, CFB with whole blocks of feedback,
+  OFB and CTR - over any cipher given as a `BlockTransform`, for PKCS#12 files (ADR-1915). It leaves padding on.
 - `IBlockCipher` (internal): the forward direction of a 16-byte block cipher,
   `EncryptBlock`, the one operation GCM needs; `Aria` implements it.
 - `Aria` (public, `IDisposable`): RFC 5794, keys of 16, 24 or 32 bytes - `EncryptBlock`
@@ -106,11 +111,23 @@ Namespace `Curl.Cryptography`. It holds:
 - `RsaCrtPrivateKey` (public, `IDisposable`): PKCS #1's RSASP1, m^d mod n on the key's CRT
   values - `ApplyPrivateExponent`, with and without the blinding bytes, blinded by r^e
   and r^-1 (by Fermat), and checked against e before the result is written. TLS 1.0 and
-  1.1's MD5 + SHA-1 RSA signature uses it (ADR-0195). Constant-time.
+  1.1's MD5 + SHA-1 RSA signature uses it (ADR-0195), and `RsaPssSigning`. Constant-time.
+- `RsaPssSigning` (public, static): RFC 8017 sections 8.1.1 and 9.1.1's RSASSA-PSS signature with any
+  salt, random or given, and an MGF1 hash that may differ from the message's, which `RSASignaturePadding.Pss`
+  cannot make; a TLS client key whose parameters name such a hash signs with it (ADR-1890). It encodes the
+  message, and `RsaCrtPrivateKey` alone touches the key.
 - `RsaPssVerification` (public, static): RFC 8017 sections 8.1.2 and 9.1.2's RSASSA-PSS
   verification with any exact salt length and an MGF1 hash that may differ from the
   message's, which `RSASignaturePadding.Pss` cannot check; revocation list signatures use
-  it (ADR-1376). Public key only, so not constant-time.
+  it (ADR-1376). `ApplyMgf1Mask` is its mask alone. Public key only, so not constant-time.
+- `Pkcs12KeyDerivation` (public, static): RFC 7292 appendix B.2's key derivation with SHA-1, for
+  the key and the initialization vector of PKCS#12's own encryption schemes; a client key in a
+  PKCS#12 file uses it (ADR-1891). Constant-time in the password's characters, not in its length.
+- `HmacByHashName` (public, static): HMAC with the hash a `HashAlgorithmName` names - MD5, SHA-1, SHA-2
+  or SHA-3. SHA-224, SHA-512/224 and SHA-512/256 run on `FixedBlockHmac` and SHA-3 on `KeccakSponge`, the rest on the BCL. The
+  PBMAC1 of a PKCS#12 file uses it (ADR-1912). Constant-time.
+- `Pbkdf2` (public, static): RFC 8018's PBKDF2 on `HmacByHashName`, for the same PBMAC1; SHA-1, SHA-256,
+  SHA-384 and SHA-512 go to the BCL's `Rfc2898DeriveBytes`. Constant-time in the password, not in its length.
 - `FiniteFieldDiffieHellmanGroup` (public): p and g - `Group1`, `Group2` (RFC 2409),
   `Group14`, `Group16`, `Group18` (RFC 3526), `Ffdhe2048` to `Ffdhe8192` (RFC 7919), and
   `TryCreate` for an SSH group-exchange group, `false` for an even p, p below 2^8, or g
@@ -171,6 +188,9 @@ Namespace `Curl.Cryptography`. It holds:
   which gives the implicit-rejection secret for a tampered ciphertext. Constant-time.
 - `Sha224` (internal struct): SHA-256's compression from SHA-224's initial value, the
   digest cut to 28 bytes, for the HMAC-SHA-224 the BCL lacks.
+- `Sha512T224` and `Sha512T256` (internal structs): SHA-512/224 and SHA-512/256 (FIPS 180-4 section
+  5.3.6), SHA-512's compression from their initial values, the digest cut to 28 and 32 bytes. The BCL
+  has neither. `HmacByHashName` and MGF1 (`RsaPssVerification.ApplyMgf1Mask`) use them; DSA refuses them.
 - `DeterministicDsaNonce` (internal, `IDisposable`): RFC 6979 section 3.2's HMAC_DRBG -
   `NextCandidate` gives the candidate nonces in order, and `DigestLength` the hash's size.
 - `DsaDomainParameters` (internal): p, q and g - `TryCreate` (OpenSSL's verification

@@ -29,4 +29,7 @@ public enum S3HttpFailure
 
     /// <summary>The request body stream ended before the length the request declared.</summary>
     RequestBodyTooShort,
+
+    /// <summary>The connection failed while the request was being sent: curl's exit 55 <c>Send failure</c>.</summary>
+    SendFailed,
 }

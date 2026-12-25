@@ -39,8 +39,9 @@ public static class CurlSocketErrorText
     /// <returns>
     /// <c>Recv failure: &lt;words&gt;</c> when the failure, or an exception inside it, is a
     /// <see cref="SocketException"/>; <see cref="HttpProxyTunnelEndedException.CurlMessage"/> when it is
-    /// the end of an HTTP/2 proxy tunnel; otherwise <see langword="null"/>, so the caller keeps its
-    /// own text.
+    /// the end of an HTTP/2 proxy tunnel; the TLS library's own text when it is a
+    /// <see cref="MissingCloseNotifyException"/>, a TLS connection dropped without <c>close_notify</c>
+    /// (measured with curl 8.24.0, BL-7344); otherwise <see langword="null"/>, so the caller keeps its own text.
     /// </returns>
     public static string? ReceiveFailure(IOException failure) => ReceiveFailure(failure, OperatingSystem.IsWindows());
 
@@ -50,10 +51,16 @@ public static class CurlSocketErrorText
     /// <returns>
     /// <c>Recv failure: &lt;words&gt;</c> when the failure, or an exception inside it, is a
     /// <see cref="SocketException"/>; <see cref="HttpProxyTunnelEndedException.CurlMessage"/> when it is
-    /// the end of an HTTP/2 proxy tunnel; otherwise <see langword="null"/>.
+    /// the end of an HTTP/2 proxy tunnel; the text of a <see cref="MissingCloseNotifyException"/>;
+    /// otherwise <see langword="null"/>.
     /// </returns>
     public static string? ReceiveFailure(IOException failure, bool isWindows) =>
-        failure is HttpProxyTunnelEndedException tunnelEnd ? tunnelEnd.CurlMessage : Failure("Recv failure: ", failure, isWindows);
+        failure switch
+        {
+            MissingCloseNotifyException => failure.Message,
+            HttpProxyTunnelEndedException tunnelEnd => tunnelEnd.CurlMessage,
+            _ => Failure("Recv failure: ", failure, isWindows),
+        };
 
     /// <summary>Words a failed write as curl's build for the platform this process runs on does.</summary>
     /// <param name="failure">The write's failure.</param>

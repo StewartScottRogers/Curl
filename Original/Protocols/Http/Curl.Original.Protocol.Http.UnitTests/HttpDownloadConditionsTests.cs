@@ -106,7 +106,7 @@ public sealed class HttpDownloadConditionsTests
     }
 
     [TestMethod]
-    [DataRow(416, "Content-Range: bytes */50", DisplayName = "416, whatever its Content-Range")]
+    [DataRow(416, "Content-Range: bytes */100", DisplayName = "416")]
     [DataRow(200, "Content-Length: 100", DisplayName = "Content-Length is the resume offset")]
     public void Decide_ResumeWithNothingLeft_DeliversNothing(int statusCode, string header)
     {

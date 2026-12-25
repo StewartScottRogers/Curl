@@ -6,8 +6,8 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.Masque.Tunnel;
 
 /// <summary>
-/// The <c>--masque</c> connection hook: curl's stream connector is kept, and is the one that reaches the proxy;
-/// curl's datagram connector, which QUIC and TFTP open their sockets through (ADR-1010), is replaced by a
+/// The <c>--masque</c> connection hook: curl's stream connector reaches the proxy, and a <see cref="TcpRefusingConnector" />
+/// takes its place for the transfer, so no TCP connection goes past the proxy (ADR-1813); curl's datagram connector, which QUIC and TFTP open their sockets through (ADR-1010), is replaced by a
 /// <see cref="MasqueDatagramConnector" /> opening each datagram channel through the proxy.
 /// </summary>
 /// <remarks>
@@ -30,14 +30,14 @@ internal sealed class MasqueConnectionHook(string uriTemplate, MasqueTunnelKind 
     /// <summary>Gets which tunnel the hook opens.</summary>
     public MasqueTunnelKind Kind => kind;
 
-    /// <summary>Keeps <paramref name="curlConnector" /> for the transfer's streams and binds it as the way to the proxy.</summary>
+    /// <summary>Binds <paramref name="curlConnector" /> as the way to the proxy and gives the transfer a connector that opens only QUIC.</summary>
     /// <param name="curlConnector">The connector curl would use.</param>
-    /// <returns><paramref name="curlConnector" />.</returns>
+    /// <returns>The connector that refuses every TCP connection.</returns>
     public IConnector ConnectorOver(IConnector curlConnector)
     {
         ArgumentNullException.ThrowIfNull(curlConnector);
         _proxyConnector.Bind(curlConnector);
-        return curlConnector;
+        return new TcpRefusingConnector(curlConnector);
     }
 
     /// <summary>Gives the datagram connector that opens every channel through the MASQUE proxy.</summary>

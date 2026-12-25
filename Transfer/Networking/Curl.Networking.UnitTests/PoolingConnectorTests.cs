@@ -988,6 +988,21 @@ public sealed class PoolingConnectorTests
     }
 
     [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public async Task ConnectAsync_KeptSessionTheTargetRefuses_OpensANewConnectionWithoutAReuseEvent(bool accepts, bool reused)
+    {
+        await using var pool = CreatePool();
+        await ReturnWithSessionAsync(pool, Target());
+        var events = new RecordingTransferEvents();
+
+        var second = await pool.ConnectAsync(Target() with { AcceptsKeptSession = _ => accepts, Events = events }, CancellationToken.None);
+
+        Assert.AreEqual(reused, second.IsReused);
+        Assert.AreEqual(reused ? 1 : 0, events.Reused.Count);
+    }
+
+    [TestMethod]
     public async Task DisposeAsync_OfAConnectionNotMarkedReusable_ShutsItsSessionDownBeforeClosingIt()
     {
         await using var pool = CreatePool();

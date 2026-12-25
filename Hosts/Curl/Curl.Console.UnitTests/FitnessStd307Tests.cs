@@ -13,8 +13,8 @@ namespace Curl.Console;
 /// <c>Location</c> header, as curl 8.23.0 does. Measured 2026-12-05 with System32 curl 8.23.0
 /// against a loopback server answering <c>HTTP/1.1 302 F</c>, <c>Location: /x/loc.txt</c> and
 /// the body <c>hi</c>: stdout <c>loc.txt</c>, the file <c>loc.txt</c> holding <c>hi</c>, exit 0;
-/// for <c>Location: /</c> an empty name, no file, exit 23 and
-/// <c>curl: (23) client returned ERROR on write of 2 bytes</c>.
+/// a <c>Location</c> that names no file, such as <c>/</c>, leaves the name the URL gave
+/// (curl 8.24.0 on Windows and Linux, measured 2026-12-23, BL-7153).
 /// </summary>
 [TestClass]
 public sealed class FitnessStd307Tests
@@ -71,15 +71,17 @@ public sealed class FitnessStd307Tests
     [DataRow("/x/")]
     [DataRow("?q=1")]
     [DataRow("")]
-    public async Task RunAsync_RemoteHeaderNameWithALocationThatNamesNothing_FailsWithExit23AndWritesNoFile(string location)
+    [DataRow("/x\\")]
+    [DataRow("/x/.")]
+    [DataRow("/x/..")]
+    [DataRow("..?q")]
+    public async Task RunAsync_RemoteHeaderNameWithALocationThatNamesNothing_KeepsTheUrlName(string location)
     {
         int exitCode = await RunAsync(Redirect(location), "-sS", "-O", "-J", "-w", "%{filename_effective}|%{exitcode}", Host + "/raw/q.bin");
 
-        Diagnostics.Assert("exit code / stdout / files", "23 / |23 / (none)", $"{exitCode} / {Output} / {WrittenNames}");
-        Assert.AreEqual(23, exitCode);
-        Assert.AreEqual("|23", Output);
-        Assert.AreEqual(string.Empty, WrittenNames);
-        Assert.AreEqual("curl: (23) client returned ERROR on write of 2 bytes", standardError.Length == 0 ? string.Empty : Encoding.UTF8.GetString(standardError.ToArray()).Trim());
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("q.bin|0", Output);
+        Assert.AreEqual("q.bin", WrittenNames);
     }
 
     [TestMethod]
@@ -90,49 +92,6 @@ public sealed class FitnessStd307Tests
         Diagnostics.Assert("exit code / files", "0 / h.example", $"{exitCode} / {WrittenNames}");
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual("h.example", WrittenNames);
-    }
-
-    [TestMethod]
-    public async Task RenameBeforeOpenToNothing_OpenFile_KeepsItsName()
-    {
-        InMemoryFileSystem files = new();
-        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
-        await output.WriteAsync(Encoding.ASCII.GetBytes("body"));
-
-        output.RenameBeforeOpenToNothing();
-        await output.WriteAsync(Encoding.ASCII.GetBytes("more"));
-
-        Diagnostics.Assert("output path", "u.txt", output.Path);
-        Assert.AreEqual("u.txt", output.Path);
-        Assert.IsNull(output.FailedWriteLength);
-    }
-
-    [TestMethod]
-    public async Task RenameBeforeOpen_AfterNoName_OpensUnderTheLaterName()
-    {
-        InMemoryFileSystem files = new();
-        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
-        output.RenameBeforeOpenToNothing();
-        output.RenameBeforeOpen("later.txt");
-
-        await output.WriteAsync(Encoding.ASCII.GetBytes("body"));
-
-        Diagnostics.Assert("files", "later.txt", string.Join(", ", files.Written.Keys));
-        Assert.AreEqual("later.txt", string.Join(", ", files.Written.Keys));
-    }
-
-    [TestMethod]
-    public async Task TryOpenUnderNameAsync_AfterNoName_OpensUnderTheContentDispositionName()
-    {
-        InMemoryFileSystem files = new();
-        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
-        output.RenameBeforeOpenToNothing();
-        Assert.IsTrue(await output.TryOpenUnderNameAsync("cd.txt", 10, CancellationToken.None));
-
-        await output.WriteAsync(Encoding.ASCII.GetBytes("body"));
-
-        Diagnostics.Assert("files", "cd.txt", string.Join(", ", files.Written.Keys));
-        Assert.AreEqual("cd.txt", string.Join(", ", files.Written.Keys));
     }
 
     private string Output => Encoding.Latin1.GetString(standardOutput.ToArray());

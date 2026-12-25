@@ -473,10 +473,10 @@ public sealed partial class HttpProtocolHandlerTests
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.WriteError, result.ExitCode);
-        Diagnostics.Assert("error text", "Failure writing output to destination, passed 17 returned 0", result.ErrorMessage);
+        Diagnostics.Assert("error text", "client returned ERROR on write of 17 bytes", result.ErrorMessage);
         Diagnostics.Assert("output length", 0L, output.Length);
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
-        Assert.AreEqual("Failure writing output to destination, passed 17 returned 0", result.ErrorMessage);
+        Assert.AreEqual("client returned ERROR on write of 17 bytes", result.ErrorMessage);
         Assert.AreEqual(0L, output.Length);
     }
 

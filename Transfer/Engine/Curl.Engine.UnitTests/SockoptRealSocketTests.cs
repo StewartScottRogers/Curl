@@ -38,6 +38,7 @@ public sealed class SockoptRealSocketTests
                 CloseSocket = socket =>
                 {
                     closedHandles.Add(socket.Handle);
+                    new SafeSocketHandle(socket.Handle, ownsHandle: true).Dispose();
                     return 0;
                 },
             },

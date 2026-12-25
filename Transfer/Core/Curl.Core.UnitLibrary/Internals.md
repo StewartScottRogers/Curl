@@ -15,7 +15,8 @@ the log through their constructor; `Curl.Console`'s runner passes the run's log.
 takes it per `TrySelect` call (`proxy`: the proxy chosen as `info`, by scheme, host and port only;
 a no-proxy match naming its entry, or no proxy text, as `verbose`), and `AltSvc\AltSvcCache`
 (`altsvc`) and `Hsts\HstsCache` (`hsts`: entries stored and expired) through their constructors
-(ADR-0302, BL-1072).
+(ADR-0302, BL-1072). `MaxTimeWatchdog.WaitForAttemptAsync` waits for an attempt no longer than 2 s past `-m`, so one
+stuck where its cancellation does not reach still ends (ADR-1807, BL-7156).
 
 Never construct a `Socket`, `SslStream` or `HttpClient` here. Take `IConnection`
 so the tests in the matching `.UnitTests` project can drive this code from a
@@ -77,7 +78,7 @@ on a 301 or 302 without `--post301`/`--post302`, every 303 but a POST under `--p
 `TransferRetrier` runs a transfer again under `--retry` (`RetryPolicy`: `--retry`,
 `--retry-delay`) after curl 8.21.0's transient failures: exit 28, 6, 5 or 12
 (`: timeout`), under `--retry-connrefused` an exit 7 whose `TransferResult.IsConnectionRefused`
-is set (`: connection refused`; any other exit 7 only under `--retry-all-errors`), or an http(s) status 408, 429, 500, 502, 503, 504, 522 or 524 on a
+is set (`: connection refused`; any other exit 7 only under `--retry-all-errors`), or an http(s) status (or that of an extension served over HTTP, `TransferReport.AnsweredOverHttp`, as s3, gs, az, abfs and oci are) 408, 429, 500, 502, 503, 504, 522 or 524 on a
 success or a `-f` exit 22 (`: HTTP error`), or an FTP or FTPS 4xx reply (`: FTP error`). It waits a `Retry-After`
 (`RetryAfterHeader`, capped at six hours) when one asks for a wait, else the fixed
 delay, else curl's backoff (1 s doubling to 10 min, advanced only when used), with

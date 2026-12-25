@@ -11,8 +11,9 @@ internal static class ObliviousDohHttpResponseParser
 {
     /// <summary>Parses <paramref name="response" />.</summary>
     /// <param name="response">Every byte the server sent.</param>
+    /// <param name="closeMarksTheEnd">Whether the connection ended so that the close can end a body: not when TLS ended without <c>close_notify</c>.</param>
     /// <returns>The response, or <see langword="null" /> when it is malformed or its body is cut short.</returns>
-    internal static ObliviousDohHttpResponse? Parse(byte[] response)
+    internal static ObliviousDohHttpResponse? Parse(byte[] response, bool closeMarksTheEnd = true)
     {
         int headEnd = response.AsSpan().IndexOf("\r\n\r\n"u8);
         if (headEnd < 0)
@@ -22,7 +23,7 @@ internal static class ObliviousDohHttpResponseParser
 
         string[] lines = Encoding.Latin1.GetString(response, 0, headEnd).Split("\r\n");
         Dictionary<string, string> fields = FieldsOf(lines[1..]);
-        byte[]? body = BodyOf(response.AsSpan(headEnd + 4), fields);
+        byte[]? body = BodyOf(response.AsSpan(headEnd + 4), fields, closeMarksTheEnd);
         return StatusCodeOf(lines[0]) is { } statusCode && body is not null ? new ObliviousDohHttpResponse(statusCode, body) : null;
     }
 
@@ -47,7 +48,7 @@ internal static class ObliviousDohHttpResponseParser
         return fields;
     }
 
-    private static byte[]? BodyOf(ReadOnlySpan<byte> rest, Dictionary<string, string> fields)
+    private static byte[]? BodyOf(ReadOnlySpan<byte> rest, Dictionary<string, string> fields, bool closeMarksTheEnd)
     {
         if (fields.GetValueOrDefault("Transfer-Encoding", string.Empty).Contains("chunked", StringComparison.OrdinalIgnoreCase))
         {
@@ -56,7 +57,7 @@ internal static class ObliviousDohHttpResponseParser
 
         if (!fields.TryGetValue("Content-Length", out string? contentLength))
         {
-            return rest.ToArray();
+            return closeMarksTheEnd ? rest.ToArray() : null;
         }
 
         return int.TryParse(contentLength, NumberStyles.None, CultureInfo.InvariantCulture, out int length) && length <= rest.Length

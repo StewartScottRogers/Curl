@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Curl.Conformance.Extended.Grpc;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Grpc;
@@ -38,10 +39,10 @@ public sealed class GrpcTlsCases
                     GrpcReferenceServer grpc = new(new GrpcScriptedService(GrpcUnaryCases.MethodPath, GrpcReferenceReply.Ok([0x0A, 0x04, .. "hi x"u8])));
                     using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
 
-                    CurlRunResult result = await ExtendedConformanceHarness.RunAsync(
+                    CurlRunResult result = await UnmovingClockRun.RunAsync(
                         CurlRunner,
                         [ReferenceRoute.Tcp(TlsPort, new AlpnH2TlsServer(grpc, certificate))],
-                        ["-sS", "-k", "-m", "10", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpcs://localhost:{TlsPort}{GrpcUnaryCases.MethodPath}"]);
+                        ["-sS", "-k", "--grpc-proto", proto, "-d", """{"name":"x"}""", $"grpcs://localhost:{TlsPort}{GrpcUnaryCases.MethodPath}"]);
 
                     Assert.AreEqual(string.Empty, Encoding.UTF8.GetString(result.StandardError), "Grpc:Http2-Tls-1");
                     Assert.AreEqual(0, result.ExitCode, "Grpc:Http2-Tls-1");

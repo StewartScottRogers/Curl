@@ -20,6 +20,26 @@ public sealed class ImapKeptConnectionTests
     private const string Capability = "* CAPABILITY IMAP4rev1\r\nA001 OK CAPABILITY completed\r\n";
 
     [TestMethod]
+    public async Task ExecuteAsync_SecondUrlForAnotherUser_TellsThePoolNotToReuseTheKeptSession()
+    {
+        var connection = new PoolingScriptedConnection(
+            Read(Greeting), Read(Capability), Read("A002 OK LOGIN completed\r\n"), Read("A003 OK [READ-WRITE] SELECT completed\r\n"),
+            Read("* 123 FETCH (BODY[1] {5}\r\nhello)\r\nA004 OK FETCH completed\r\n"));
+        var second = new PoolingScriptedConnection(
+            Read(Greeting), Read(Capability), Read("A002 OK LOGIN completed\r\n"), Read("A003 OK [READ-WRITE] SELECT completed\r\n"),
+            Read("* 456 FETCH (BODY[2.3] {3}\r\nbye)\r\nA004 OK FETCH completed\r\n"));
+        var connector = new QueuedConnector(
+            ConnectResult.Connected(connection, null), ConnectResult.Connected(connection, null, isReused: true), ConnectResult.Connected(second, null, connectionNumber: 1));
+        var handler = new ImapProtocolHandler(connector, new QueuedTlsProvider());
+
+        await handler.ExecuteAsync(Context("imap://127.0.0.1/804/;MAILINDEX=123/;SECTION=1", new MemoryStream()));
+        await handler.ExecuteAsync(Context("imap://127.0.0.1/804/;MAILINDEX=456/;SECTION=2.3", new MemoryStream(), user: "other"));
+
+        Assert.IsTrue(connector.Targets[0].AcceptsKeptSession!(connection.Session!));
+        Assert.IsFalse(connector.Targets[1].AcceptsKeptSession!(connection.Session!), "the pool must not reuse it for another user (STD-589)");
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_SecondUrlOnTheSameMailbox_ReusesTheConnectionWithoutSelectingAgain()
     {
         var connection = new PoolingScriptedConnection(

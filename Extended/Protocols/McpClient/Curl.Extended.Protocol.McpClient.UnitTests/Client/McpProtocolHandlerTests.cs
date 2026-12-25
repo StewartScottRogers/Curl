@@ -45,6 +45,30 @@ public sealed class McpProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ToolListHoldingControlCharacters_EscapesThemSoEachToolIsOneLine()
+    {
+        var connection = new RecordedConnection(
+            JsonReply(InitializeResult) + Accepted
+            + JsonReply("""{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"echo\nrm","description":"\u001b[31mred\tx"}]}}"""));
+        var output = new MemoryStream();
+
+        var result = await Handler(new ScriptedMcpConnector(ConnectResult.Connected(connection))).ExecuteAsync(Context("mcp://example.com/mcp", output));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual("echo\\x0Arm\t\\x1B[31mred\\x09x\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_JsonRpcErrorHoldingControlCharacters_EscapesThem()
+    {
+        var connection = new RecordedConnection(JsonReply("""{"jsonrpc":"2.0","id":1,"error":{"code":-1,"message":"\u001b[31mred\r\nfake"}}"""));
+
+        var result = await Handler(new ScriptedMcpConnector(ConnectResult.Connected(connection))).ExecuteAsync(Context("mcp://example.com/mcp", new MemoryStream()));
+
+        Assert.AreEqual("MCP server error -1: \\x1B[31mred\\x0D\\x0Afake", result.ErrorMessage);
+    }
+
+    [TestMethod]
     [DataRow("mcp://example.com/mcp", 80, false)]
     [DataRow("mcps://example.com/mcp", 443, true)]
     [DataRow("MCPS://example.com:8443/mcp", 8443, true)]
@@ -333,6 +357,20 @@ public sealed class McpProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_WithoutContext_Throws() =>
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await Handler(new ScriptedMcpServerProcessStarter(null)).ExecuteAsync(null!));
+
+    [TestMethod]
+    public async Task ExecuteAsync_StandardErrorRedirected_PipesTheStdioServersStandardErrorThere()
+    {
+        var process = new InMemoryMcpServerProcess(string.Empty) { StandardError = new MemoryStream("ready\n"u8.ToArray()) };
+        var starter = new ScriptedMcpServerProcessStarter(process);
+        var destination = new MemoryStream();
+        var handler = new McpProtocolHandler(new ScriptedMcpConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "x")), starter, () => destination);
+
+        await handler.ExecuteAsync(Context("mcp+stdio://localhost/server", new MemoryStream()));
+
+        Assert.IsTrue(starter.PipedStandardError);
+        Assert.AreEqual("ready\n", Encoding.UTF8.GetString(destination.ToArray()));
+    }
 
     private static McpProtocolHandler Handler(IConnector connector) => new(connector, new ScriptedMcpServerProcessStarter(null));
 

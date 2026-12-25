@@ -109,11 +109,11 @@ internal sealed record TestServerCredential(byte[] Certificate, TlsSigningKey Si
         return writer.Encode();
     }
 
-    public static TestServerCredential RsaPss(ushort scheme)
+    public static TestServerCredential RsaPss(ushort scheme, RsaPssKeyRestriction? restriction = null)
     {
         RSA key = RSA.Create(2048);
         PublicKey publicKey = new(new Oid(TlsSignatureScheme.RsaSsaPssOid), null, new AsnEncodedData(key.ExportRSAPublicKey()));
-        return new(WithForeignKey("CN=rsa-pss", publicKey), new RsaTlsSigningKey(key, certifiedAsPss: true), scheme);
+        return new(WithForeignKey("CN=rsa-pss", publicKey), new RsaTlsSigningKey(key, certifiedAsPss: true, restriction), scheme);
     }
 
     public static TestServerCredential Ecdsa(ECCurve curve, ushort scheme)

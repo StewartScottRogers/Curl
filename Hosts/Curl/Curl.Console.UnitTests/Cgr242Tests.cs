@@ -28,14 +28,17 @@ public sealed class Cgr242Tests
         string[] arguments = ["-o", "/dev/null", "-p", "-x", "127.0.0.1:18238", "http://example.com/a"];
         Diagnostics.ArrangeCommandLine(arguments);
 
+        // The meter draws a further row for every second its clock passes, so the run's clock stands still.
         int exitCode = await CurlComposition
             .CreateRunner(
                 standardOutput,
                 standardError,
                 standardInput,
-                new TcpConnector(new LoopbackDnsResolver(), new ScriptedTcpDialer(server), new PassThroughTlsProvider(), TimeProvider.System, EngineProxyTunnelOptions()),
+                new ScriptedTcpDialer(server),
+                new LoopbackDnsResolver(),
                 new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"),
-                writesProgressMeter: true)
+                writesProgressMeter: true,
+                timeProvider: new ManualTimerTimeProvider())
             .RunAsync(arguments);
 
         string standardErrorText = Encoding.Latin1.GetString(standardError.ToArray()).Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -83,5 +86,4 @@ public sealed class Cgr242Tests
         StringAssert.StartsWith(standardErrorText, "  % Total    % Received % Xferd");
         StringAssert.EndsWith(standardErrorText, "curl: (55) RCPT failed: 550" + Environment.NewLine);
     }
-    private static HttpProxyTunnelOptions? EngineProxyTunnelOptions() => null;
 }

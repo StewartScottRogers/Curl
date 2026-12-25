@@ -126,6 +126,7 @@ internal static class HttpRequestOptionsMapping
             Referer = http.Referer,
             CookieStrings = http.Cookie,
             HasCookieFiles = http.CookieFiles.Count > 0,
+            MaySendStoredCookies = CookieEngine.TurnsTheEngineOn(http),
             AutoReferer = http.AutoReferer,
             Body = RequestBodyOf(http, transfer, formBody),
             Fail = behaviour.FailOnError ? HttpFailMode.Fail : settings.FailMode,

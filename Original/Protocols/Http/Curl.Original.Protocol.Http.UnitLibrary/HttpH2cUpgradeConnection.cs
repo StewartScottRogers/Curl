@@ -24,7 +24,8 @@ namespace Curl.Original.Protocol.Http;
 /// The clock the upgraded session's closing limit runs on (<see cref="Http2Session.ShutDownAsync" />), or
 /// <see langword="null" /> for the system's.
 /// </param>
-internal sealed class HttpH2cUpgradeConnection(IConnection transport, ITransferEvents events, string scheme, ITransferEvents? traceEvents = null, TimeProvider? timeProvider = null) : IConnection
+/// <param name="ignoresBody">Whether the request wants no body (<c>-I</c>), so stream 1 ends at the first DATA frame after its head (STD-565).</param>
+internal sealed class HttpH2cUpgradeConnection(IConnection transport, ITransferEvents events, string scheme, ITransferEvents? traceEvents = null, TimeProvider? timeProvider = null, bool ignoresBody = false) : IConnection
 {
     private const int ReadSize = 16384;
 
@@ -240,7 +241,7 @@ internal sealed class HttpH2cUpgradeConnection(IConnection transport, ITransferE
 
         frameTrace?.SessionCreatedByUpgrade();
         UpgradedSession = new Http2Session(new HttpPrefixedConnection(afterHead, transport), timeProvider: timeProvider);
-        Http2StreamConnection stream = new(UpgradedSession, scheme, 0, frameTrace: frameTrace);
+        Http2StreamConnection stream = new(UpgradedSession, scheme, 0, frameTrace: frameTrace) { EndsAtFinalHead = ignoresBody };
         await stream.StartUpgradedAsync(isHeadRequest, cancellationToken).ConfigureAwait(false);
         return stream;
     }

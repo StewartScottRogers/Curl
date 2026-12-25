@@ -2,6 +2,7 @@ using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Composition;
 using Curl.Extension.Dane.Lookup;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.Dane;
 
@@ -26,8 +27,21 @@ public sealed class DaneExtensionTests
     [TestMethod]
     public void LookupThrough_AResolver_BuildsALookupWithoutTouchingTheNetwork()
     {
-        Assert.IsInstanceOfType<TlsaLookup>(DaneExtension.LookupThrough(new DaneResolverAddress("192.0.2.53", 53)));
+        Assert.IsInstanceOfType<TlsaLookup>(DaneExtension.LookupThrough(new DaneResolverAddress("192.0.2.53", 53), null));
         Assert.AreEqual(TimeSpan.FromSeconds(5), DaneExtension.QueryTimeout);
+    }
+
+    [TestMethod]
+    public async Task LookupThrough_ATunnel_AsksTheResolverThroughItsConnectors()
+    {
+        FakeDnsServer inTunnel = new(new ManualTimeProvider()) { OpenFails = true };
+        TlsaLookup lookup = DaneExtension.LookupThrough(new DaneResolverAddress("192.0.2.53", 53), new CertificateCheckTunnel(inTunnel, inTunnel));
+
+        TlsaLookupResult result = await lookup.LookupAsync("example.test", 443, ServerTransport.Tcp, CancellationToken.None);
+
+        Assert.AreNotEqual(TlsaLookupStatus.Secure, result.Status);
+        Assert.IsNotEmpty(inTunnel.TcpQuestions);
+        Assert.IsEmpty(inTunnel.UdpQuestions);
     }
 
     [TestMethod]

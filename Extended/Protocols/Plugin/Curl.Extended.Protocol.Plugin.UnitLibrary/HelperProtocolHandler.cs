@@ -19,7 +19,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if ((SslRequiredRefusal.RefusalOf(context, null) ?? OptionRefusal(context)) is { } refusal)
+        if ((SslRequiredRefusal.RefusalOf(context, null) ?? OptionRefusal(context) ?? PartialTransferRefusal(context)) is { } refusal)
         {
             return refusal;
         }
@@ -67,6 +67,25 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
         }
 
         return BearerRefusal(context);
+    }
+
+    /// <summary>
+    /// Gives the exit 4 failure for <c>-r</c> or <c>-C</c>, which the helper protocol cannot ask for: a helper always
+    /// gives or takes the whole resource, so a resumed download would append all of it to the partial file (EXT-293). A
+    /// resume from offset 0 asks for all of it. Otherwise <see langword="null" />.
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>Exit 4 naming the option, or <see langword="null" />.</returns>
+    private static TransferResult? PartialTransferRefusal(ITransferContext context)
+    {
+        bool ranged = context.RangeText is not null || context.Range is not null;
+        if (!ranged && !context.ResumeUploadFromUnknownOffset && context.ResumeFrom.GetValueOrDefault() == 0)
+        {
+            return null;
+        }
+
+        string option = ranged ? "-r/--range" : "-C/--continue-at";
+        return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support {option}; a curl-proto helper transfers only the whole resource");
     }
 
     // The helper reads the URL, so it sees only the credentials written there; -u or netrc may have given others
@@ -157,7 +176,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
         }
         catch (HelperProtocolException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message, failure.BytesTransferred);
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message), failure.BytesTransferred);
         }
         catch (IOException failure)
         {

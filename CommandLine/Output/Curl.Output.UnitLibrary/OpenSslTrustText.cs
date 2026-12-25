@@ -54,17 +54,28 @@ internal static class OpenSslTrustText
         }
     }
 
-    // A blob overrides the file, as ossl_load_trust_anchors reads CURLOPT_CAINFO_BLOB first.
-    // The Windows stores come before both (curl.se's build with --ca-native, measured, BL-1050).
+    // The Windows stores come before the file or blob (curl.se's build with --ca-native, measured, BL-1050), and an unusable CA file
+    // beside them is still named, after the line that says it is passed over (measured with curl 8.24.0, ADR-1867).
     private static List<string> TrustAnchorSources(TlsTrustEvent trust)
     {
         string?[] sources =
         [
             trust.UsesWindowsSystemStores ? "  Native: Windows System Stores ROOT+CA" : null,
-            trust.HasCaCertificateBlob ? "  CA Blob from configuration" : null,
-            !trust.HasCaCertificateBlob && trust.CaCertificateFile is { } file ? "  CAfile: " + file : null,
+            trust.UnusableCaCertificatesIgnored ? "error setting certificate verify locations, continuing anyway" : null,
+            CaCertificateFileOrBlobLine(trust),
             trust.CaCertificateDirectory is { } directory ? "  CApath: " + directory : null,
         ];
         return sources.OfType<string>().ToList();
+    }
+
+    // A blob overrides the file, as ossl_load_trust_anchors reads CURLOPT_CAINFO_BLOB first.
+    private static string? CaCertificateFileOrBlobLine(TlsTrustEvent trust)
+    {
+        if (trust.HasCaCertificateBlob)
+        {
+            return "  CA Blob from configuration";
+        }
+
+        return trust.CaCertificateFile is { } file ? "  CAfile: " + file : null;
     }
 }

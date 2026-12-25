@@ -13,10 +13,10 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Pins <see cref="HandBuiltPrivateKeyReader" /> and the <c>--cert</c> loading it serves
-/// (ADR-0301): an Ed25519, Ed448 or ML-DSA certificate with its PKCS #8 key, PEM or DER, loads
+/// (ADR-0301): an Ed25519, Ed448, ML-DSA or id-RSASSA-PSS certificate with its PKCS #8 key, PEM or DER, loads
 /// as a <see cref="HandBuiltKeyCertificate" /> whose signing key the hand-built client signs
 /// with; an ML-DSA key loads in each of RFC 9881's three forms; and a malformed key, one of
-/// another algorithm or one that is not the certificate's is the exit 43 an unusable
+/// an algorithm TLS does not sign with or one that is not the certificate's is the exit 43 an unusable
 /// <c>--key</c> already gives.
 /// </summary>
 [TestClass]
@@ -49,9 +49,10 @@ public sealed class HandBuiltPrivateKeyReaderTests
     [DataRow(HandBuiltPrivateKeyReader.MlDsa44Oid, true)]
     [DataRow(HandBuiltPrivateKeyReader.MlDsa65Oid, true)]
     [DataRow(HandBuiltPrivateKeyReader.MlDsa87Oid, true)]
+    [DataRow(HandBuiltPrivateKeyReader.RsaSsaPssOid, true)]
     [DataRow("1.2.840.113549.1.1.1", false)]
     [DataRow(null, false)]
-    public void Reads_TakesEd25519Ed448AndMlDsaOnly(string? keyAlgorithmOid, bool expected)
+    public void Reads_TakesEd25519Ed448MlDsaAndRsaSsaPssOnly(string? keyAlgorithmOid, bool expected)
     {
         Diagnostics.Arrange("key algorithm OID", keyAlgorithmOid ?? "null");
 
@@ -70,6 +71,8 @@ public sealed class HandBuiltPrivateKeyReaderTests
     [DataRow(HandBuiltPrivateKeyReader.MlDsa87Oid, TlsSignatureScheme.MlDsa87, false)]
     [DataRow(HandBuiltPrivateKeyReader.Ed25519Oid, TlsSignatureScheme.Ed25519, true)]
     [DataRow(HandBuiltPrivateKeyReader.MlDsa65Oid, TlsSignatureScheme.MlDsa65, true)]
+    [DataRow(HandBuiltPrivateKeyReader.RsaSsaPssOid, TlsSignatureScheme.RsaPssPssSha256, false)]
+    [DataRow(HandBuiltPrivateKeyReader.RsaSsaPssOid, TlsSignatureScheme.RsaPssPssSha512, true)]
     public void LoadAsOpenSslBuild_WithAHandBuiltKey_GivesAClientCertificateThatSignsWithItsScheme(string keyAlgorithmOid, int scheme, bool asDer)
     {
         var (publicKey, privateKeyInfo) = KeyPair(keyAlgorithmOid);
@@ -160,7 +163,7 @@ public sealed class HandBuiltPrivateKeyReaderTests
     [DataRow("not DER")]
     [DataRow("a trailing field after the PrivateKeyInfo")]
     [DataRow("algorithm parameters")]
-    [DataRow("another algorithm")]
+    [DataRow("an algorithm TLS does not sign with")]
     [DataRow("a CurvePrivateKey of the wrong length")]
     [DataRow("a CurvePrivateKey with a trailing field")]
     [DataRow("another key pair")]
@@ -184,7 +187,7 @@ public sealed class HandBuiltPrivateKeyReaderTests
 
                 writer.WriteOctetString(OctetString(Seed32));
             }),
-            "another algorithm" => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed448Oid, OctetString(Seed57)),
+            "an algorithm TLS does not sign with" => PrivateKeyInfo("1.3.101.110", OctetString(Seed32)),
             "a CurvePrivateKey of the wrong length" => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed25519Oid, OctetString(Seed57)),
             "a CurvePrivateKey with a trailing field" => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed25519Oid, [.. OctetString(Seed32), .. Integer()]),
             _ => PrivateKeyInfo(HandBuiltPrivateKeyReader.Ed25519Oid, OctetString(otherSeed)),
@@ -192,6 +195,58 @@ public sealed class HandBuiltPrivateKeyReaderTests
         Diagnostics.Arrange("Ed25519 key malformation", malformation);
 
         AssertUnusable(certificate, malformed);
+    }
+
+    // The key genpkey -algorithm RSA-PSS writes without a rsa_pss_keygen_* option: nothing restricts it, so it signs with each hash (STD-597).
+    [TestMethod]
+    [DataRow(TlsSignatureScheme.RsaPssPssSha256)]
+    [DataRow(TlsSignatureScheme.RsaPssPssSha384)]
+    [DataRow(TlsSignatureScheme.RsaPssPssSha512)]
+    public void Read_AnRsaPssKeyWithoutParameters_SignsWithEveryHash(int scheme)
+    {
+        using var key = RSA.Create(2048);
+
+        var signingKey = HandBuiltPrivateKeyReader.Read(RsaPssPrivateKeyInfo(key, null), HandBuiltPrivateKeyReader.RsaSsaPssOid, key.ExportRSAPublicKey());
+
+        Assert.IsTrue(signingKey.CanSign((ushort)scheme));
+    }
+
+    // The parameters genpkey -algorithm RSA-PSS -pkeyopt rsa_pss_keygen_md:... writes: the key signs with that hash alone (STD-597).
+    [TestMethod]
+    [DataRow("2.16.840.1.101.3.4.2.1", TlsSignatureScheme.RsaPssPssSha256, TlsSignatureScheme.RsaPssPssSha512)]
+    [DataRow("2.16.840.1.101.3.4.2.3", TlsSignatureScheme.RsaPssPssSha512, TlsSignatureScheme.RsaPssPssSha256)]
+    public void LoadAsOpenSslBuild_WithAnRsaPssKeyRestrictedToAHash_SignsWithThatHashAlone(string hashOid, int scheme, int otherScheme)
+    {
+        using var key = RSA.Create(2048);
+        using var certificate = CertificateFor(HandBuiltPrivateKeyReader.RsaSsaPssOid, key.ExportRSAPublicKey());
+
+        var (loaded, failure) = Load(certificate, RsaPssPrivateKeyInfo(key, writer => WriteHash(writer, hashOid)), asDer: false);
+
+        Assert.IsNull(failure);
+        using (loaded)
+        {
+            var signingKey = HandBuiltTlsProvider.ToTlsClientCertificate(loaded)!.SigningKey;
+            Assert.IsTrue(signingKey.CanSign((ushort)scheme));
+            Assert.IsFalse(signingKey.CanSign((ushort)otherScheme));
+        }
+    }
+
+    [TestMethod]
+    [DataRow("another key pair")]
+    [DataRow("parameters that are not RSASSA-PSS-params")]
+    [DataRow("not an RSAPrivateKey")]
+    public void LoadAsOpenSslBuild_WithAnUnusableRsaPssKey_FailsAsAnUnusableKey(string malformation)
+    {
+        using var key = RSA.Create(2048);
+        using var otherKey = RSA.Create(2048);
+        using var certificate = CertificateFor(HandBuiltPrivateKeyReader.RsaSsaPssOid, key.ExportRSAPublicKey());
+
+        AssertUnusable(certificate, malformation switch
+        {
+            "another key pair" => RsaPssPrivateKeyInfo(otherKey, null),
+            "not an RSAPrivateKey" => PrivateKeyInfo(HandBuiltPrivateKeyReader.RsaSsaPssOid, OctetString(Seed32)),
+            _ => RsaPssPrivateKeyInfo(key, writer => writer.WriteInteger(1)),
+        });
     }
 
     [TestMethod]
@@ -390,6 +445,12 @@ public sealed class HandBuiltPrivateKeyReaderTests
                 var ed448 = new byte[Ed448.PublicKeySize];
                 Ed448.ComputePublicKey(Seed57, ed448);
                 return (ed448, PrivateKeyInfo(keyAlgorithmOid, OctetString(Seed57)));
+            case HandBuiltPrivateKeyReader.RsaSsaPssOid:
+                using (var rsa = RSA.Create(2048))
+                {
+                    return (rsa.ExportRSAPublicKey(), PrivateKeyInfo(keyAlgorithmOid, rsa.ExportRSAPrivateKey()));
+                }
+
             default:
                 var parameterSet = keyAlgorithmOid switch
                 {
@@ -458,6 +519,32 @@ public sealed class HandBuiltPrivateKeyReaderTests
 
         writer.WriteOctetString(privateKey);
     });
+
+    // The PKCS #8 of an id-RSASSA-PSS key whose RSASSA-PSS-params hold what writeParameters writes, or that has none.
+    private static byte[] RsaPssPrivateKeyInfo(RSA key, Action<AsnWriter>? writeParameters) => Sequence(writer =>
+    {
+        writer.WriteInteger(0);
+        using (writer.PushSequence())
+        {
+            writer.WriteObjectIdentifier(HandBuiltPrivateKeyReader.RsaSsaPssOid);
+            if (writeParameters is not null)
+            {
+                writer.WriteEncodedValue(Sequence(writeParameters));
+            }
+        }
+
+        writer.WriteOctetString(key.ExportRSAPrivateKey());
+    });
+
+    // RSASSA-PSS-params' [0] hashAlgorithm.
+    private static void WriteHash(AsnWriter writer, string hashOid)
+    {
+        using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true)))
+        using (writer.PushSequence())
+        {
+            writer.WriteObjectIdentifier(hashOid);
+        }
+    }
 
     private static byte[] MlDsaSeedForm(byte[] seed)
     {

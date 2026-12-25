@@ -103,7 +103,9 @@ scheme gets the one `UrlSchemeGuesser` guesses (`http`, or `ftp` for `ftp.` and 
 `%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). Measured on curl 8.21.0
 (BL-240 Notes). A URL the `-G` / `--url-query` query cannot be set on (`curl: (3) Could not parse the URL,
 failed to set query`, not under `-s` alone) and one the `-T` file name cannot be appended to end the run
-with exit 3; in a `-Z` run's first batch either one starts none of its transfers (STD-532, BL-7004).
+with exit 3; in a `-Z` run's first batch either one starts none of its transfers (STD-532, BL-7004). A query, even an
+empty one, on a URL written with a scheme neither the URL API nor the dispatcher knows fails the same way with the
+`(1)` line and exit 1, whatever else the URL holds; on Windows a one-letter scheme is a drive, so not one (BL-7268).
 `%{url_effective}` prints the URL `Curl.Engine`'s `UrlEffective` rebuilds: the scheme in
 lower case, the user info and host name as typed, an IP address and the port as curl 8.22.0
 holds them (`0x7f.1:09` prints `127.0.0.1:9`, an empty port is dropped), and the path as curl
@@ -119,7 +121,7 @@ the lines pile up, one per transfer of the group, as curl's do (under `-Z` each 
 first batch sets both ETag files up as it is held, so an abandoned one has its line in the
 `--libcurl` source, BL-6143). `--etag-save` then creates its
 file for appending (kept as it is) or chooses standard output for `-`; `EtagSaveStream` watches the
-header lines and keeps the value of the last `ETag` of a 200-399 response; the runner writes it (`SaveKeptEtagAsync`) only once the transfer succeeded, after its output file closed, replacing the file (or to standard output, after the body), and drops it at each attempt (curl 8.24.0, BL-6776). A save file
+header lines and keeps the value of the last `ETag` of a 200-399 response; the runner writes it (`SaveKeptEtagAsync`) only once the transfer succeeded, after its output file closed, replacing the file (one that cannot be opened truncated is opened for appending and emptied, BL-7175) (or to standard output, after the body), and drops it at each attempt (curl 8.24.0, BL-6776). A save file
 that cannot be created skips the transfer - no report, no `-w` - and a run whose every transfer was
 skipped ends with `curl: no transfer performed` and exit 26 (BL-619 Notes), or, under `-Z`, with no
 line of its own and exit 0 (BL-6156). The skipped URL is left
@@ -173,10 +175,13 @@ curl's `create_dir_hierarchy` does (BL-1433). Under `-J` a remote-named file's h
 `RemoteHeaderNameStream`, which opens the file under the first `Content-Disposition`
 `filename=` (`ContentDispositionFileName`) of a 2xx or 3xx response before the lines go on; a
 name already taken is refused with `File exists` and exit 23. Measured on curl 8.21.0
-(BL-239 Notes). Under `-L`, until a `Content-Disposition` names it, each 3xx response's
+(BL-239 Notes). With or without `-L`, until a `Content-Disposition` names it, each 3xx response's
 `Location` renames the not yet opened file after the last path segment of the URL it points
-at (`RedirectLocationFileName`), so `-J -L -O` with no `Content-Disposition` names the file
-after the last URL followed, as upstream tests 1642 and 1643 expect (BL-1809).
+at (`RedirectLocationFileName`, its bytes read as UTF-8 as a `Content-Disposition` name's are, ADR-1850), so `-J -L -O` with no `Content-Disposition` names the file
+after the last URL followed, as upstream tests 1642 and 1643 expect (BL-1809). As curl 8.24.0 does (STD-605, BL-7153), such a
+name already taken is refused like a `Content-Disposition`'s, a `Location` that names nothing keeps the name, and one
+that arrives once the file is open fails with exit 23. The `-i` head lines wait in `DeferredOutputFileStream` until the
+body, or the end of an attempt without one (`EndAttemptAsync`), opens the file; a transfer that fails before its body leaves none.
 
 `Curl.Engine`'s `TransferContextFactory` builds each transfer's context from the parsed options; the
 context carries the `-r` text as given (`RangeText`, which the HTTP handler sends verbatim)
@@ -235,6 +240,7 @@ under `-s` - the stream the runner was given, or a `--stderr` file, but never st
 for `--stderr -`, as curl 8.21.0's `freopen`ed C `stderr` does (BL-1815); any other `-D` name is opened
 (unsanitized, truncated for the first transfer and appended for the rest) before the transfer,
 its leading directories first made under `--create-dirs` as for `-o` (upstream test 3031, BL-1852),
+one that cannot be opened truncated (a hidden file on Windows) opens for appending instead (BL-7175),
 and one that cannot be opened prints `curl: Failed to open <file>` and stops the run with
 exit 23. `-i` and `-I` send the header lines to the body output too (standard output or the
 `-o` file); with `-D` as well, `Curl.Engine`'s `HeaderLineTeeStream` writes each line to the `-D` output and
@@ -266,7 +272,8 @@ disposes when the group ends. Every group's `PoolingConnector` shares the run's 
 `Curl.Engine`'s `OptionGroupConnectionSettings`, so a later group reuses an earlier group's connection when their
 TLS, proxy TLS and other connection settings are equal - the TLS options only for a target that uses TLS, or an
 `ftp://` one of a group asking for TLS, whose kept control connection `AUTH` has secured, so a verifying group never
-runs on one a `-k` group opened (BL-7098) - and the runner closes the cache when the
+runs on one a `-k` group opened (BL-7098), and the connection extension's option and value always, so a connection
+opened past a tunnel never serves a group that asked for one (ADR-1813) - and the runner closes the cache when the
 run ends (ADR-0285, BL-754).
 `%{urlnum}` (`UrlTransfer.UrlNumber`), `%{xfer_id}` and `%{conn_id}` count on across groups, the
 `-v`/trace output stays open for the whole run, `--fail-early` stops every group, and the exit
@@ -397,7 +404,7 @@ other transfer, `ftps` through an HTTP proxy included (curl 8.21.0 tunnels it wi
 `CONNECT host:990`, BL-458), goes to `FtpProtocolHandler` over the pooling connector
 (ADR-0323, BL-434), its passive data connections over `EngineComposition.FtpDataConnectorOf`'s
 `PoolingConnector.Over(TcpConnector.ForFtpDataConnections())`, which holds a dial to no limit of its
-own (the FTP handler applies `--connect-timeout`, ADR-1738) and `--connect-to` maps to its host only, keeping the reply's port (BL-1976, BL-2042). `EngineComposition.CreateFtpProtocolHandler` builds it with a
+own - unless a connection extension replaces curl's connector, which then opens them too (ADR-1815) - (the FTP handler applies `--connect-timeout`, ADR-1738) and `--connect-to` maps to its host only, keeping the reply's port (BL-1976, BL-2042). `EngineComposition.CreateFtpProtocolHandler` builds it with a
 `TcpConnectionListener` for `-P`, the run's TLS provider and DNS resolver, and a
 `SystemNetworkInterfaceLookup` (ADR-0102, ADR-0108, ADR-0110), and `Curl.Engine`'s `TransferContextFactory`
 copies `-P`, `--disable-eprt`, `--ssl`/`--ssl-reqd` and `--ftp-ssl-control` into the context.
@@ -419,7 +426,7 @@ Each attempt `--retry` runs again is a transfer of its own, as in curl 8.21.0: i
 200 prints `2 2` on closed connections and `2 0` on one kept alive, and the next URL counts on from
 there (BL-799). The `--trace-ids` markers keep the first attempt's `xfer_id`. A retried attempt
 whose `-o` file could not be opened is reported for itself (`DeferredOutputFileStream.SettleRetriedAttempt`):
-its `Warning: Failed to open the file` line and `client returned ERROR on write of N bytes`, before
+its `Warning: Failed to open the file` line (wrapped at the terminal width, under `-v` too, BL-7269) and `client returned ERROR on write of N bytes`, before
 the retry warning. A `-J` name lasts for the whole transfer (`NamedByContentDisposition`, curl's
 `honor_cd_filename`), so a later attempt opens that file at its first body write. Each attempt's
 progress meter starts once the retry wait is over (upstream test 3036, BL-1849). The attempt's
@@ -666,7 +673,8 @@ curl 8.23.0 does (ADR-1529). `--clobber` overwrites even a `-J` name. A resumed 
 either way (BL-492 Notes).
 
 Under `--skip-existing` a transfer whose `-o` or `-O` file (after `--output-dir` and
-`--create-dirs`) is already there, as a file or a directory (`IOutputPaths.Exists`), is not
+`--create-dirs`) is already there, as a file or a directory (`IOutputPaths.Exists`; off Windows a symbolic link is
+followed, so a dangling or looping one is not there, BL-7176), is not
 performed: no connection, no file opened, no progress meter, exit 0, and `-w` still runs with
 `%{http_code}` `000` and `%{filename_effective}` naming the file. Under `-v` or a `--trace`
 option, unless `-s`, standard error gets `Note: skips transfer, "<file>" exists locally`,
@@ -695,7 +703,7 @@ Curl's own diagnostic log (ADR-0222, ADR-0236, BL-919) is opened by the runner, 
 composition, because its level and file come from the command line: after an accepted parse, the
 `--stderr` redirects and the config-file note, `RunDiagnosticLog` builds `NoDiagnosticLog.Instance`
 at `--log-level none` (no file created, no byte changed), otherwise a `Curl.Output`
-`DiagnosticLogWriter` over `StandardErrorLogTarget` (the runner's standard error at each write, so
+`DiagnosticLogWriter` over `CurrentStandardErrorWriter` (the runner's standard error at each write, so
 it follows `--stderr`) or over the `--log-file`, truncated, UTF-8 without a byte order mark, and
 closed when the run ends. Off Windows the `--log-file`, new or existing, is left `0600`
 (`OwnerOnlyFile.RestrictToOwner`, ADR-1705). Every line goes through `GatedDiagnosticLog`, which takes the run's

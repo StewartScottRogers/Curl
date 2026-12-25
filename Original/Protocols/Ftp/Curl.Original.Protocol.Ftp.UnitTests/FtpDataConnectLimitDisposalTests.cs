@@ -34,6 +34,25 @@ public sealed class FtpDataConnectLimitDisposalTests
         Assert.IsTrue(limit.Token.IsCancellationRequested);
     }
 
+    [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public void TimerCallback_WhoseCancellationDisposesTheLimitOnTheSameThread_Returns()
+    {
+        var clock = new HandFiredTimeProvider();
+        FtpDataConnectLimit limit = Limit(clock);
+        bool disposed = false;
+        limit.Token.Register(() =>
+        {
+            limit.Dispose();
+            disposed = true;
+        });
+        clock.Advance(TimeSpan.FromSeconds(2));
+
+        clock.Fire();
+
+        Assert.IsTrue(disposed);
+    }
+
     private static FtpDataConnectLimit Limit(HandFiredTimeProvider clock) => new(
         new TransferContext
         {

@@ -9,12 +9,12 @@ namespace Curl.Extension.WireGuard.UnitTests;
 [TestClass]
 public sealed class WireGuardConnectionHookTests
 {
-    private static readonly IConnector CurlConnector = new WireGuardConnector(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create(), httpOverTlsApplicationProtocols: ["h2", "http/1.1"]);
+    private static readonly IConnector CurlConnector = new WireGuardConnector(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()), httpOverTlsApplicationProtocols: ["h2", "http/1.1"]);
 
     [TestMethod]
     public async Task ConnectorOver_WithoutTlsProvider_GivesTheTunnelConnectorThatRefusesTls()
     {
-        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
         IConnector connector = hook.ConnectorOver(CurlConnector);
         ConnectResult result = await connector.ConnectAsync(new ConnectTarget("10.0.0.1", 443, true), CancellationToken.None);
@@ -27,7 +27,7 @@ public sealed class WireGuardConnectionHookTests
     [TestMethod]
     public void ConnectorOver_WithTlsProvider_OffersCurlsAlpnList()
     {
-        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
         IConnector connector = hook.ConnectorOver(CurlConnector, new RefusingTlsProvider());
 
@@ -37,7 +37,7 @@ public sealed class WireGuardConnectionHookTests
     [TestMethod]
     public void ConnectorOver_NullCurlConnectorWithTlsProvider_Throws()
     {
-        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
 
         Assert.ThrowsExactly<ArgumentNullException>(() => hook.ConnectorOver(null!, new RefusingTlsProvider()));
     }
@@ -46,7 +46,7 @@ public sealed class WireGuardConnectionHookTests
     public async Task DatagramConnectorOver_AddressOutsideTheTunnel_GivesTheTunnelDatagramConnectorThatOpensNothing()
     {
         TunnelTestPeer peer = new();
-        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), peer, TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
 
         IDatagramConnector connector = hook.DatagramConnectorOver(null!);
         DatagramOpenResult result = await connector.OpenAsync("192.168.1.1", 443, CancellationToken.None);
@@ -60,7 +60,7 @@ public sealed class WireGuardConnectionHookTests
     [TestMethod]
     public async Task ConnectorOver_QuicConnect_GoesThroughCurlsConnectorWhoseDatagramsTheTunnelCarries()
     {
-        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        WireGuardConnectionHook hook = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
         QuicRecordingConnector curl = new();
         ConnectTarget target = new("10.0.0.1", 443, true);
 
@@ -76,7 +76,7 @@ public sealed class WireGuardConnectionHookTests
     [TestMethod]
     public async Task ConnectMultiplexed_WithoutCurlsConnector_IsRefused()
     {
-        IConnector connector = new WireGuardConnector(TunnelTestPeer.Configuration(), new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create());
+        IConnector connector = new WireGuardConnector(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(new TunnelTestPeer(), TimeProvider.System, RandomNumberGenerator.Create()));
         ConnectTarget target = new("10.0.0.1", 443, true);
 
         MultiplexedConnectResult connection = await connector.ConnectMultiplexedAsync(target, CancellationToken.None);

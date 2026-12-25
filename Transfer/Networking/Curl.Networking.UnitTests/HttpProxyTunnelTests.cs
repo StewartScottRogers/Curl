@@ -285,7 +285,6 @@ public sealed class HttpProxyTunnelTests
     [DataRow("HTTP/1.1 200\r\n\r\n", 200)]
     [DataRow("HTTP/1.1 299 Odd\r\nX-A: b\r\n\r\n", 299)]
     [DataRow("HTTP/1.1 200 OK\n\n", 200)]
-    [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\n\r\n", 200)]
     public async Task ReadReplyAsync_ReturnsTheStatusCodeOrZeroWhenTheReplyIsNotHttp(string reply, int expected)
     {
         // A first line that is no status line is exit 8 instead (FitnessStd376Tests).
@@ -446,10 +445,10 @@ public sealed class HttpProxyTunnelTests
     [DataRow("HTTP/1.1 2\00 OK\r\n\r\n", "", DisplayName = "the status line")]
     [DataRow("\0HTTP/1.1 200 OK\r\n\r\n", "", DisplayName = "the reply's first byte, AF-0618")]
     [DataRow("HTTP/1.1 407 No\r\nA: b\r\n\0\r\n", "HTTP/1.1 407 No\r\nA: b\r\n", DisplayName = "a line of a NUL alone")]
-    public async Task ReadReplyAsync_WhenALineHoldsANulByte_FailsWithExit8BeforeThatLine(string reply, string head)
+    public async Task ReadReplyAsync_WhenALineHoldsANulByte_FailsWithExit8KeepingTheLinesBeforeIt(string reply, string head)
     {
         // Upstream test2107: curl 8.21.0 refuses a reply header line holding a NUL byte, exit 8,
-        // with lib/http.c's "NUL byte in header", before the line reaches -v.
+        // with lib/http.c's "NUL byte in header", its head the lines before that one.
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
         ArrangeReply(reply);
 
@@ -463,6 +462,26 @@ public sealed class HttpProxyTunnelTests
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Assert.AreEqual("NUL byte in header", result.FailureMessage);
         Assert.AreEqual(head, Encoding.Latin1.GetString(result.Head.Span));
+        Assert.IsFalse(result.OpensTunnel);
+    }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\0b\r\n\r\n", "NUL byte in header", "X: a\0b\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\r\n\r\n", "Carriage return found in header", "X: a\rb\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\r\n\r\n", "Carriage return found in header", "X: a\r\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\n\r\n", "Carriage return found in header", "X: a\rb\n")]
+    public async Task ReadReplyAsync_WhenAHeaderLineIsRefusedForAByte_KeepsTheStatusAndTheLineForVerbose(string reply, string message, string line)
+    {
+        // STD-564, measured with curl 8.24.0: %{http_connect} is 200 and -v shows the refused line.
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+        ArrangeReply(reply);
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(200, result.StatusCode);
+        Assert.AreEqual(message, result.FailureMessage);
+        Assert.AreEqual(line, Encoding.Latin1.GetString(result.RefusedLine.Span));
         Assert.IsFalse(result.OpensTunnel);
     }
 

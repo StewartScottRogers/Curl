@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Text;
 using Curl.Extended.Protocol.Smb.Fakes;
@@ -377,6 +378,27 @@ public sealed class SmbProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsTrue(connection.Sent.AsSpan().EndsWith(
             Concat(SmbRecordedExchange.WriteRequest, SmbRecordedExchange.CloseRequest, SmbRecordedExchange.TreeDisconnectRequest)));
+    }
+
+    [TestMethod]
+    [DataRow(0x00200001u, DisplayName = "DOS ERRbadshare")]
+    [DataRow(0xC0000043u, DisplayName = "STATUS_SHARING_VIOLATION")]
+    public async Task ExecuteAsync_UploadToAFileInUse_Exits9SayingItIsInUse(uint status)
+    {
+        byte[] refused = SmbRecordedExchange.OpenAccessDenied;
+        BinaryPrimitives.WriteUInt32LittleEndian(refused.AsSpan(9), status);
+        var connection = new ScriptedConnection(
+            SmbRecordedExchange.NegotiateResponse,
+            SmbRecordedExchange.SessionSetupAccepted,
+            SmbRecordedExchange.TreeConnectAccepted,
+            refused,
+            SmbRecordedExchange.TreeDisconnectAccepted);
+
+        TransferResult result = await RunAsync(connection, UploadContext(new MemoryStream(Upload)));
+
+        Assert.AreEqual(CurlExitCode.RemoteAccessDenied, result.ExitCode);
+        Assert.AreEqual("Remote file is in use by another client", result.ErrorMessage);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
     }
 
     [TestMethod]

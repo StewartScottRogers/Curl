@@ -21,7 +21,7 @@ public static class ObliviousDohExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "oblivious-doh",
-        "Looks every transfer's host names up over Oblivious DoH (RFC 9230): encrypted to a target, relayed by a proxy; connections to both go through the proxy -x or the proxy variables select for their URL and honour --noproxy, --preproxy, --resolve, --connect-to, --cacert, --capath, -k and --ssl-no-revoke, and a failure to reach or verify one names it.",
+        "Looks every transfer's host names up over Oblivious DoH (RFC 9230): encrypted to a target, relayed by a proxy; connections to both go through the proxy -x or the proxy variables select for their URL and honour --noproxy, --preproxy, --resolve, --connect-to, --cacert, --capath, -k and --ssl-no-revoke, and a failure to reach or verify one names it. Under --ssh-jump they look up the jump host alone, which itself looks up every server's name, and --wireguard refuses them.",
         [],
         [ProxyOption, TargetOption],
         new Uri("https://www.rfc-editor.org/rfc/rfc9230"));

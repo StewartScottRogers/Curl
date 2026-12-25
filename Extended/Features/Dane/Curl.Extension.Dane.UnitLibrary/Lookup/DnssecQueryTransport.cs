@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using Curl.Extension.Dane.Wire;
 using Curl.Protocol.Abstractions;
@@ -8,12 +7,13 @@ namespace Curl.Extension.Dane.Lookup;
 
 /// <summary>
 /// Sends one DNSSEC query to a recursive resolver and reads its answer: over UDP first, then again over TCP with
-/// RFC 1035 section 4.2.2's two-octet length prefix when the UDP answer is truncated (RFC 7766 section 5). Every
+/// RFC 1035 section 4.2.2's two-octet length prefix when the UDP answer is truncated or no UDP channel can be opened, as
+/// through an SSH jump host, which carries TCP only (RFC 7766 section 5, ADR-1828). Every
 /// query sets DO and CD (RFC 4035 section 3.2.2) so the caller validates the answer itself; the answer must carry
 /// the query's ID and, over UDP, come from the server's address.
 /// </summary>
 /// <param name="datagramConnector">Opens the UDP channel to the server.</param>
-/// <param name="streamConnector">Opens the TCP connection to the server when a UDP answer is truncated.</param>
+/// <param name="streamConnector">Opens the TCP connection to the server when a UDP answer is truncated or no UDP channel opens.</param>
 /// <param name="serverHost">The resolver's host name or address.</param>
 /// <param name="serverPort">The resolver's port, 53 normally.</param>
 /// <param name="timeProvider">The clock the timeout runs on.</param>
@@ -34,7 +34,7 @@ public sealed class DnssecQueryTransport(
     /// <param name="name">The query name.</param>
     /// <param name="type">The query type.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
-    /// <returns>The decoded answer, or null when the server cannot be reached (refused, or a socket error such as an ICMP port unreachable), times out or answers unreadably.</returns>
+    /// <returns>The decoded answer, or null when the server cannot be reached (refused, a socket error such as an ICMP port unreachable, or a tunnel that broke), times out or answers unreadably.</returns>
     public async ValueTask<DnssecResponse?> QueryAsync(string name, DnssecRecordType type, CancellationToken cancellationToken)
     {
         ushort id = (ushort)RandomNumberGenerator.GetInt32(MaximumMessageSize + 1);
@@ -43,29 +43,23 @@ public sealed class DnssecQueryTransport(
         using CancellationTokenSource linkedSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
         try
         {
-            DnssecResponse? response = await QueryOverUdpAsync(query, id, linkedSource.Token).ConfigureAwait(false);
-            return response is { IsTruncated: true }
+            DatagramOpenResult opened = await datagramConnector.OpenAsync(serverHost, serverPort, linkedSource.Token).ConfigureAwait(false);
+            DnssecResponse? response = opened.Channel is { } channel
+                ? await QueryOverUdpAsync(channel, query, id, linkedSource.Token).ConfigureAwait(false)
+                : null;
+            return opened.Channel is null || response is { IsTruncated: true }
                 ? await QueryOverTcpAsync(query, id, linkedSource.Token).ConfigureAwait(false)
                 : response;
         }
-        catch (SocketException)
-        {
-            return null;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        // Whatever ended the exchange, a tunnel's own exceptions included, there is no answer, which the caller refuses.
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return null;
         }
     }
 
-    private async ValueTask<DnssecResponse?> QueryOverUdpAsync(byte[] query, ushort id, CancellationToken cancellationToken)
+    private async ValueTask<DnssecResponse?> QueryOverUdpAsync(IDatagramChannel channel, byte[] query, ushort id, CancellationToken cancellationToken)
     {
-        DatagramOpenResult opened = await datagramConnector.OpenAsync(serverHost, serverPort, cancellationToken).ConfigureAwait(false);
-        if (opened.Channel is not { } channel)
-        {
-            return null;
-        }
-
         await using (channel.ConfigureAwait(false))
         {
             await channel.SendAsync(query, channel.ServerEndPoint, cancellationToken).ConfigureAwait(false);

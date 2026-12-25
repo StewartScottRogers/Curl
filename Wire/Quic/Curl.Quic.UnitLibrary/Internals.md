@@ -44,16 +44,19 @@ The handshake (BL-724, RFC 9000 sections 5 to 8, 17 and 18, RFC 9001 section 4, 
 - `QuicClientConnectionState`: the whole I/O-free client connection - its handshake, its
   streams and flow control, its loss recovery and congestion control, and its idle timer
   (renamed from `QuicClientHandshake` by BL-841, because since BL-726 it carries all of
-  them). `Start()` returns the first Initial (curl's ClientHello
-  in one CRYPTO frame, padded to 1200 bytes), `Receive(datagram)` returns what to send,
-  `Abandon` returns the CONNECTION_CLOSE datagrams. It drives `Tls13ClientHandshake` at the
+  them). `Start()` returns the Initials that carry the ClientHello, each padded to 1200 bytes: two for curl's own, whose
+  X25519MLKEM768 key share does not fit in one (BL-7322). `Receive(datagram)` returns what to send,
+  `Abandon` returns the CONNECTION_CLOSE datagrams, and `PingPath` a PING that shows the server the address the client
+  now sends from: `QuicConnection` sends one, after asking an `IPathCheckingDatagramChannel` to check its path, each
+  time nothing has arrived for the channel's quiet time (ADR-1886). It drives `Tls13ClientHandshake` at the
   Initial, Handshake and 1-RTT levels, follows one Retry, fails on Version Negotiation
   without version 1, checks the server's transport parameters, discards Initial keys at the
   first Handshake packet and Handshake keys at HANDSHAKE_DONE, and keeps NEW_TOKEN tokens.
   When a 1-RTT packet of the server's next key phase opens, its sending keys follow to that
   phase too (RFC 9001 section 6.2; quic-go updates after its first 100 packets, BL-6233).
   `QuicClientSettings` (with `CreateLibreSslTlsSettings` and `CreateOpenSslTlsSettings`), `QuicHandshakeFailure` and the
-  internal `QuicHandshakeFailures` hold the settings and the exit mapping.
+  internal `QuicHandshakeFailures` hold the settings and the exit mapping: a TLS failure is exit 60 and refused transport parameters
+  exit 56, with a reason only where the certificate verifier gives one (ADR-1895).
 - `QuicClientConnector`: runs a handshake over `IDatagramChannel` with the injected
   `TimeProvider`; 10 s without `--connect-timeout` is exit 55, the timeout exit 28.
 - `QuicTransportParameters` and `QuicVersionInformation`: RFC 9000 section 18 and

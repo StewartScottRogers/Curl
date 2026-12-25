@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Original.Protocol.Http.Fakes;
 
 /// <summary>

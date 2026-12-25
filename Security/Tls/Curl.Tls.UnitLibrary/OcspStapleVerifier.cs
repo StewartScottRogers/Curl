@@ -11,12 +11,13 @@ namespace Curl.Tls;
 /// verifies, and the responder is the issuer or a currently valid certificate the issuer
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
-/// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>, no maximum
-/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in seven rules, as curl's
+/// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>), <c>thisUpdate</c>
+/// being at most four days old whatever <c>nextUpdate</c> says (curl 8.24.0, ADR-1823).
+/// <see cref="VerifyForSchannelRevocationCheck" /> differs in eight rules, as curl's
 /// Schannel build does: it accepts a delegated responder that is not yet valid, it
 /// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>, and
 /// it takes neither an RSASSA-PSS signature whose MGF1 hash differs from its hash nor an
-/// Ed25519 signature as verified, it does not refuse a <c>thisUpdate</c> in the future,
+/// Ed25519 signature as verified, it does not refuse a <c>thisUpdate</c> in the future or of any age,
 /// it takes a response signed with <c>md5WithRSAEncryption</c> (ADR-1548), and it accepts an
 /// <c>id-kp-OCSPSigning</c> responder the issuer did not sign when the caller's chain builder
 /// takes it to a trust anchor (ADR-1559).
@@ -24,6 +25,9 @@ namespace Curl.Tls;
 public static class OcspStapleVerifier
 {
     private static readonly TimeSpan Leeway = TimeSpan.FromMinutes(5);
+
+    // How old a stapled response may be for --cert-status, with no leeway (measured with curl 8.24.0, ADR-1823).
+    private static readonly TimeSpan MaximumAge = TimeSpan.FromDays(4);
 
     /// <summary>
     /// Checks <paramref name="ocspResponse" /> for the leaf of <paramref name="serverCertificates" /> at
@@ -99,7 +103,7 @@ public static class OcspStapleVerifier
         bool forSchannel,
         Func<byte[], IReadOnlyList<byte[]>, bool>? chainsResponderToTrustAnchor)
     {
-        OcspBasicResponse? basic = OcspBasicResponse.Read(ocspResponse, out int responseStatus);
+        OcspBasicResponse? basic = OcspBasicResponse.Read(ocspResponse, forSchannel, out int responseStatus);
         if (basic is null)
         {
             return new OcspStapleOutcome(OcspStapleStatus.Unsuccessful, responseStatus);
@@ -284,8 +288,8 @@ public static class OcspStapleVerifier
         && response.IssuerNameHash.AsSpan().SequenceEqual(SHA1.HashData(issuer.Subject))
         && response.IssuerKeyHash.AsSpan().SequenceEqual(SHA1.HashData(issuer.PublicKey.KeyBits));
 
-    /// <summary>Whether the response is current; Schannel (CryptoAPI) does not refuse a <c>thisUpdate</c> in the future, only a <c>nextUpdate</c> in the past.</summary>
+    /// <summary>Whether the response is current; Schannel (CryptoAPI) does not refuse a <c>thisUpdate</c> in the future or a long time ago, only a <c>nextUpdate</c> in the past.</summary>
     private static bool IsCurrent(OcspSingleResponse response, DateTimeOffset now, bool forSchannel) =>
-        (forSchannel || response.ThisUpdate <= now + Leeway)
+        (forSchannel || (response.ThisUpdate <= now + Leeway && response.ThisUpdate >= now - MaximumAge))
         && (response.NextUpdate is not { } nextUpdate || (nextUpdate >= now - Leeway && nextUpdate >= response.ThisUpdate));
 }

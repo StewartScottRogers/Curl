@@ -133,7 +133,7 @@ public sealed class ExtensionResolverHookTests
     public void ExtensionResolverHooksOf_ActivatorThrowsPlainArgumentException_IsReportedAsAnOptionError()
     {
         ExtensionOptionConflictException failure = Assert.ThrowsExactly<ExtensionOptionConflictException>(() => CurlComposition.ExtensionResolverHooksOf(
-            new CommandLineOptions(), [_ => throw new ArgumentException("--odoh-config needs a value", "values")], NoProxyVariables));
+            new CommandLineOptions(), [_ => throw new ArgumentException("--odoh-config needs a value", "values")], NoProxyVariables, []));
 
         Assert.AreEqual("--odoh-config needs a value", failure.Message);
     }
@@ -141,7 +141,7 @@ public sealed class ExtensionResolverHookTests
     [TestMethod]
     public void ExtensionResolverHooksOf_NoExtensionOptionGiven_PassesNoResolverToTheEngine()
     {
-        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [ActivatedByDot, ActivatedByDoq], NoProxyVariables);
+        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [ActivatedByDot, ActivatedByDoq], NoProxyVariables, []);
 
         Assert.IsNull(hooks.Hook);
         Assert.AreSame(curlResolver, hooks.ResolverOver(curlResolver));
@@ -153,7 +153,7 @@ public sealed class ExtensionResolverHookTests
     [TestMethod]
     public void ExtensionResolverOf_HookActivated_GivesTheHooksResolver()
     {
-        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [_ => new ResolverReplacingHook(DotOption, hookResolver)], NoProxyVariables);
+        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [_ => new ResolverReplacingHook(DotOption, hookResolver)], NoProxyVariables, []);
 
         Assert.AreSame(hookResolver, CurlComposition.ExtensionResolverOf(hooks)!(curlResolver));
     }

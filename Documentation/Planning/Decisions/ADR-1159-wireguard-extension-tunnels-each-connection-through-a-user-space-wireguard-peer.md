@@ -4,6 +4,8 @@
 - Date: 2026-10-30
 - Task: BL-4147
 - Decided by Claude under Stewart's delegation
+- Amended by [ADR-1814](ADR-1814-ssh-jump-and-wireguard-refuse-a-socks-proxy-or-connect-tunnel.md) (2026-12-23, BL-7159): a SOCKS proxy or a `CONNECT` tunnel is refused, not passed over.
+- Amended by [ADR-1862](ADR-1862-wireguard-connections-to-one-peer-share-one-tunnel.md) (2026-12-24, BL-7254): the connections to one peer share one tunnel, and a rekey is sent again by a timer and given up after Rekey-Attempt-Time.
 
 ## Context
 

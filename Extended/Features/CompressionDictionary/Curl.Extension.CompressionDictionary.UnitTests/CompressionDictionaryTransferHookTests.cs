@@ -36,6 +36,51 @@ public sealed class CompressionDictionaryTransferHookTests
     }
 
     [TestMethod]
+    [DataRow("http://example.com/app/main.js")]
+    [DataRow("http://127.0.0.1/app/main.js")]
+    [DataRow("http://localhost/app/main.js")]
+    public async Task ExecuteAsync_AResponseWithUseAsDictionaryOverHttp_IsNotStored_Rfc9842Section8(string url)
+    {
+        var context = Context(url);
+
+        await Hook().ExecuteAsync(context, Origin(200, "dictionary", UseAsDictionaryField).Invoke);
+
+        Assert.AreEqual("dictionary", Text(context.Output));
+        Assert.IsFalse(Directory.Exists(_directory));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnHttpRequestMatchingAStoredDictionary_OffersNoneAndWritesTheBodyAsSent_Rfc9842Section8()
+    {
+        var report = new TransferReport { ResponseCode = 200, EffectiveUrl = "http://example.com/app/dictionary.txt" };
+        await StoreDictionaryAsync(Encoding.ASCII.GetBytes("dictionary bytes"));
+        // A store written before ADR-1935 may hold an http dictionary.
+        await new DictionaryStore(_directory, TimeProvider.System).StoreAsync(new Uri(report.EffectiveUrl), new UseAsDictionary("/app/*", [], "v1"), "old"u8.ToArray(), CancellationToken.None);
+        var origin = Origin(200, "next");
+        var context = Context("http://example.com/app/main.js");
+
+        await Hook().ExecuteAsync(context, origin.Invoke);
+
+        Assert.IsEmpty(origin.Sent!.Http!.Headers);
+        Assert.AreEqual("next", Text(context.Output));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnHttpsRequestRedirectedToAnHttpDictionary_StoresNothing_Rfc9842Section8()
+    {
+        var report = new TransferReport
+        {
+            ResponseCode = 200,
+            EffectiveUrl = "http://example.com/app/dictionary.txt",
+            ResponseHeaders = [new("Use-As-Dictionary", "match=\"/app/*\"")],
+        };
+
+        await Hook().ExecuteAsync(Context(DictionaryUrl), _ => ValueTask.FromResult(TransferResult.Success(0) with { Report = report }));
+
+        Assert.IsFalse(Directory.Exists(_directory));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_NoDictionaryStored_SendsTheRequestUnchangedAndWritesTheBody()
     {
         var origin = Origin(200, "plain body");
@@ -531,5 +576,17 @@ public sealed class CompressionDictionaryTransferHookTests
                 },
             };
         }
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnUnknownCodingHoldingAControlCharacter_IsNamedEscaped()
+    {
+        await StoreDictionaryAsync([1, 2, 3]);
+        var context = Context(ResourceUrl, new HttpRequestOptions { Compressed = true });
+
+        var result = await Hook().ExecuteAsync(context, Origin(200, "plain", "Content-Encoding: x\u001b[2J").Invoke);
+
+        Assert.AreEqual(CurlExitCode.BadContentEncoding, result.ExitCode);
+        Assert.AreEqual("Failed to decode the x\\x1B[2J body: unrecognized content encoding type x\\x1B[2J", result.ErrorMessage);
     }
 }

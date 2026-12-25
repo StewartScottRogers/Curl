@@ -1,4 +1,5 @@
 using System.Text;
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebDavTools.Sync;
 
@@ -32,7 +33,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return TransferResult.Failure(CurlExitCode.WriteError, "--webdav-sync could not write to the local folder: " + exception.Message);
+            return TransferResult.Failure(CurlExitCode.WriteError, "--webdav-sync could not write to the local folder: " + ServerTextEscaping.EscapeControlCharacters(exception.Message));
         }
     }
 
@@ -61,7 +62,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         Directory.CreateDirectory(folder);
         foreach (var refusal in plan.Refusals)
         {
-            await WriteLineAsync(context, "refused", refusal.Href);
+            await WriteLineAsync(context, "refused", ServerTextEscaping.EscapeListedName(refusal.Href));
         }
 
         if (CaseCollisionOf(plan) is { } collision)
@@ -84,7 +85,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
             ? null
             : TransferResult.Failure(
                 CurlExitCode.WriteError,
-                $"--webdav-sync: {refusal.CollidingHref} and {refusal.Href} differ only by case and would be one local file");
+                ServerTextEscaping.EscapeControlCharacters($"--webdav-sync: {refusal.CollidingHref} and {refusal.Href} differ only by case and would be one local file"));
     }
 
     private static async Task<TransferResult?> DownloadAllAsync(ITransferContext context, CurlUrl url, WebDavSyncPlan plan, Func<ITransferContext, ValueTask<TransferResult>> next)
@@ -159,7 +160,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         var code = result.Report?.ResponseCode ?? 0;
         return code is >= 200 and < 300
             ? null
-            : TransferResult.Failure(CurlExitCode.HttpReturnedError, $"The server answered GET {item.Href} with {code}");
+            : TransferResult.Failure(CurlExitCode.HttpReturnedError, $"The server answered GET {ServerTextEscaping.EscapeControlCharacters(item.Href)} with {code}");
     }
 
     private static async Task WriteLineAsync(ITransferContext context, string kind, string text) =>

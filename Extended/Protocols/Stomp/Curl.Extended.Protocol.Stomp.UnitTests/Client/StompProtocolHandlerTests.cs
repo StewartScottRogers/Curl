@@ -189,6 +189,14 @@ public sealed class StompProtocolHandlerTests
         Assert.AreEqual("/", StompProtocolHandler.VirtualHostOf(null));
 
     [TestMethod]
+    public async Task ExecuteAsync_ErrorWithControlCharacters_EscapesThem()
+    {
+        TransferResult result = await ExecuteAsync(ScriptedStompConnection.Replaying("ERROR\nmessage:Bad\u001b\n\nbo\u001bdy\n\0"), "stomp://broker/q", new MemoryStream(), "hi");
+
+        Assert.AreEqual("STOMP server sent ERROR: Bad\\x1B: bo\\x1Bdy", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ErrorWithBody_ReportsMessageAndBody()
     {
         TransferResult result = await ExecuteAsync(ScriptedStompConnection.Replaying("ERROR\nmessage:Bad CONNECT\n\nAccess refused for user u\n\0"), "stomp://broker/q", new MemoryStream(), "hi");

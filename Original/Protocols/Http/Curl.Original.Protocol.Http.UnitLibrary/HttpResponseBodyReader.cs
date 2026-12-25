@@ -76,6 +76,17 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// </summary>
     internal IReadOnlyList<KeyValuePair<string, string>> StreamTrailers { get; set; } = [];
 
+    /// <summary>Gets or sets how many bytes <see cref="StreamTrailers" /> took as lines, which <c>%{size_header}</c> counts (STD-570).</summary>
+    internal int StreamTrailerByteCount { get; set; }
+
+    /// <summary>
+    /// Gets <see cref="BytesWritten" /> with the bytes of a write still under way, which a <c>-m</c>
+    /// timeout counts as curl counts what arrived, however long <c>--limit-rate</c> holds the write (STD-571).
+    /// </summary>
+    internal long BytesArrived => Math.Max(BytesWritten, bytesArrived);
+
+    private long bytesArrived;
+
     /// <summary>
     /// Gets or sets how many response headers the transfer has stored before a chunked body's
     /// trailers, which leave the trailers what is left of
@@ -370,7 +381,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         try
         {
             await CopyFramedAsync(head.BodyPrefix, framing, output, cancellationToken).ConfigureAwait(false);
-            contentDecoder?.Finish();
+            FinishDecoding();
         }
         finally
         {
@@ -378,6 +389,19 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         }
 
         ThrowIfSwitchingProtocolsBodyEmpty(head);
+    }
+
+    // A coding's stream that ends early is found once the whole framed body is in; curl writes its message as a -v line.
+    private void FinishDecoding()
+    {
+        try
+        {
+            contentDecoder?.Finish();
+        }
+        catch (HttpTransferException cut)
+        {
+            throw new HttpTransferException(cut.ExitCode, cut.Message) { InfoLines = [cut.Message], BodyReceivedWhole = true };
+        }
     }
 
     private bool headCutByClose;
@@ -503,6 +527,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     {
         long before = BytesWritten;
         ReportReceived(bytes[..Math.Min(bytes.Length, WriteSize)]);
+        NoteArrived(Math.Min(bytes.Length, WriteSize));
         try
         {
             return await WriteAsync(output, bytes, WriteSize, cancellationToken).ConfigureAwait(false);
@@ -819,6 +844,11 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             return 0;
         }
 
+        if (pieceSize == WholeWrite)
+        {
+            NoteArrived(bytes.Length);
+        }
+
         try
         {
             deliveredBefore = contentDecoder?.TransferDecodedBytes ?? 0;
@@ -846,5 +876,14 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         }
 
         return bytes.Length;
+    }
+
+    /// <summary>Counts <paramref name="length" /> bytes about to be written as arrived; decoded bytes are known only once written.</summary>
+    private void NoteArrived(int length)
+    {
+        if (!CountsDecodedBytes)
+        {
+            bytesArrived = BytesWritten + length;
+        }
     }
 }

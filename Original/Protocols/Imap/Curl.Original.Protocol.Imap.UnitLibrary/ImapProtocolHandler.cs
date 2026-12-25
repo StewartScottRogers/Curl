@@ -230,6 +230,8 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             Events = connectEvents,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = url.Scheme,
+            // The pool keys sessions by PoolScheme, so the one it asks about is this protocol's own.
+            AcceptsKeptSession = session => ((ImapKeptConnection)session).Serves(ImapKeptConnection.LoginKeyOf(context)),
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         string loginKey = ImapKeptConnection.LoginKeyOf(context);
@@ -257,7 +259,16 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             TransferResult result;
             await using (session.ConfigureAwait(false))
             {
-                result = await session.RunAsync().ConfigureAwait(false);
+                try
+                {
+                    result = await session.RunAsync().ConfigureAwait(false);
+                }
+                catch (OperationCanceledException cancelled)
+                {
+                    // -m or -Y ended the transfer: the engine writes this after its own line, as curl does (STD-578).
+                    cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"closing connection #{connected.ConnectionNumber}");
+                    throw;
+                }
             }
 
             ReportConnectionEnd(context.Events, result, session.Phase, target, connected.ConnectionNumber);

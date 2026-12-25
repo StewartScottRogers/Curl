@@ -221,9 +221,9 @@ internal static class ConnectTunnelVerboseLines
     /// <param name="reply">The reply read.</param>
     internal static void ReportReplyFailure(ITransferEvents events, HttpProxyTunnelReply reply)
     {
-        if (!reply.RefusedFirstLine.IsEmpty)
+        if (!reply.RefusedLine.IsEmpty)
         {
-            events.ReportResponseHeader(reply.RefusedFirstLine.Span);
+            events.ReportResponseHeader(reply.RefusedLine.Span);
         }
 
         if (reply.FailureMessage is { } failureMessage)
@@ -327,9 +327,13 @@ internal static class ConnectTunnelVerboseLines
     /// when it is Basic, Digest, NTLM or Negotiate; else none.
     /// </summary>
     private static string? PickedScheme(HttpAuthRequest request, string? authorization, bool answersChallenge) =>
-        authorization is null
-            ? NamedBeforeAnyValue(request, answersChallenge)
-            : NamedScheme(SchemeOf(authorization));
+        authorization switch
+        {
+            null => NamedBeforeAnyValue(request, answersChallenge),
+            // The empty answer of a Negotiate context that made no token is still Negotiate's (STD-563).
+            "" => "Negotiate",
+            _ => NamedScheme(SchemeOf(authorization)),
+        };
 
     // curl names Digest or Negotiate before a first CONNECT with no value, when it is the one scheme allowed and -U is given.
     private static string? NamedBeforeAnyValue(HttpAuthRequest request, bool answersChallenge) =>

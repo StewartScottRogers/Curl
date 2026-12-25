@@ -10,8 +10,9 @@ namespace Curl.Extended.Protocol.AzureStorage.Client;
 /// <summary>
 /// What an <c>az://account/container/blob</c> URL does (ADR-1105), each as the Blob service REST API names it: Get Blob,
 /// Put Blob or, once the upload fills a block, Put Block for each block and Put Block List, and List Blobs with the
-/// <c>/</c> delimiter, following <c>NextMarker</c> to the last page. An upload sent in blocks whose URL query selects a
-/// sub-resource or another copy of the blob is refused with exit 4, since its blocks would write the blob (ADR-1700).
+/// <c>/</c> delimiter, following <c>NextMarker</c> to the last page. An upload whose URL query selects a sub-resource or
+/// another copy of the blob is refused with exit 4, whatever its size, since it would write the blob; so is a delete whose
+/// query selects a sub-resource, since it could delete the blob (ADR-1799).
 /// </summary>
 /// <param name="client">Sends each request.</param>
 /// <param name="blockSize">The size of each block, and the size from which an upload is sent in blocks.</param>
@@ -23,6 +24,9 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
 
     // The query parameters that make a request act on something other than the blob's own content.
     private static readonly string[] NotTheBlobSelectors = ["comp", "restype", "snapshot", "versionid"];
+
+    // snapshot and versionid name the very thing Delete Blob then deletes; these two name something else.
+    private static readonly string[] SubResourceSelectors = ["comp", "restype"];
 
     /// <summary>
     /// Gives the block size an upload of <paramref name="length"/> bytes is sent in: <paramref name="blockSize"/>, or the
@@ -43,13 +47,17 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
     /// <summary>Deletes the blob <paramref name="endpoint"/> names (Delete Blob, answered 202); a container or a name ending in <c>/</c> is refused, never deleting the container (ADR-1324).</summary>
     /// <param name="endpoint">The URL's endpoint, whose path is <c>/container/blob</c>; its query (for example <c>snapshot</c>) is sent as it is.</param>
     /// <returns>Zero: a delete transfers no bytes.</returns>
-    /// <exception cref="AzureStorageTransferException">Exit 3 when the URL names no blob.</exception>
+    /// <exception cref="AzureStorageTransferException">Exit 3 when the URL names no blob; exit 4 when its query names a sub-resource.</exception>
     internal Task<long> DeleteAsync(AzureStorageEndpoint endpoint)
     {
         (_, string container, string blob) = SplitPath(endpoint);
-        return container.Length == 0 || blob.Length == 0 || blob.EndsWith('/')
-            ? throw new AzureStorageTransferException(CurlExitCode.UrlMalformat, "An Azure Storage delete needs a blob name in the URL")
-            : client.ExchangeAsync("DELETE", endpoint, [], null, _ => Task.FromResult(0L));
+        if (container.Length == 0 || blob.Length == 0 || blob.EndsWith('/'))
+        {
+            throw new AzureStorageTransferException(CurlExitCode.UrlMalformat, "An Azure Storage delete needs a blob name in the URL");
+        }
+
+        RefuseSelector(endpoint.Query, SubResourceSelectors, "-X DELETE, which could delete the blob");
+        return client.ExchangeAsync("DELETE", endpoint, [], null, _ => Task.FromResult(0L));
     }
 
     /// <summary>Downloads, uploads or lists what <paramref name="endpoint"/> names.</summary>
@@ -143,6 +151,7 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
     }
     private async Task<long> UploadAsync(AzureStorageEndpoint endpoint, Stream upload)
     {
+        RefuseSelector(endpoint.Query, NotTheBlobSelectors, "an upload, which writes the blob");
         int size = upload.CanSeek ? BlockSizeFor(upload.Length - upload.Position, blockSize, maxBlockCount) : blockSize;
         byte[] first = await client.ReadBlockAsync(upload, size);
         if (first.Length < size)
@@ -151,8 +160,6 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
             client.ReportUploaded(sentWhole);
             return sentWhole;
         }
-
-        RefuseBlocksForSelector(endpoint.Query, size);
 
         List<AzureBlockListEntry> blocks = [];
         long sent = 0;
@@ -176,11 +183,11 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
         return await client.ExchangeAsync("PUT", AzureStorageClient.Operation(endpoint, endpoint.Path, "comp=blocklist"), [], blockList, _ => Task.FromResult(sent));
     }
 
-    private static void RefuseBlocksForSelector(string query, int size)
+    private static void RefuseSelector(string query, IReadOnlyList<string> selectors, string refusedOn)
     {
-        if (AzureStorageClient.SelectorIn(query, NotTheBlobSelectors) is { } selector)
+        if (AzureStorageClient.SelectorIn(query, selectors) is { } selector)
         {
-            throw new AzureStorageTransferException(CurlExitCode.NotBuiltIn, $"az:// does not support ?{selector} on an upload of {size} bytes or more, which is sent in blocks that write the blob");
+            throw new AzureStorageTransferException(CurlExitCode.NotBuiltIn, $"az:// does not support ?{selector} on {refusedOn}");
         }
     }
 

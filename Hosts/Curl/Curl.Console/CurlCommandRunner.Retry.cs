@@ -49,7 +49,7 @@ internal sealed partial class CurlCommandRunner
     [return: NotNullIfNotNull(nameof(upload))]
     private Stream? SendRateLimited(CommandLineOptions options, Stream? upload) =>
         upload is not null && options.LimitRate is > 0 and long bytesPerSecond
-            ? new RateLimitedUploadStream(upload, bytesPerSecond, timeProvider)
+            ? RateLimitedUploadStream.Over(upload, bytesPerSecond, timeProvider)
             : upload;
 
     /// <summary>
@@ -143,7 +143,8 @@ internal sealed partial class CurlCommandRunner
                 StartTransferProgress(options, attemptResumeFrom, toStandardOutput: outputFile is null);
             }
 
-            return await PerformThroughEasyAsync(easy, follower, attempt, attemptResumeFrom).ConfigureAwait(false);
+            TransferResult attemptResult = await PerformThroughEasyAsync(easy, follower, attempt, attemptResumeFrom).ConfigureAwait(false);
+            return outputFile is null ? attemptResult : await outputFile.EndAttemptAsync(attemptResult).ConfigureAwait(false);
         });
 
         TransferResult result = await retrier

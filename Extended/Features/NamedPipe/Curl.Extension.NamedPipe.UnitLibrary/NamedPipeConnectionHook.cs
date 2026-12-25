@@ -15,6 +15,9 @@ internal sealed class NamedPipeConnectionHook(NamedPipeName name, INamedPipeOpen
     /// <summary>Gets the pipe the hook connects to.</summary>
     public NamedPipeName Name => name;
 
+    /// <summary>Gets <see langword="true" />: every connection opens the one pipe, whatever host is asked for.</summary>
+    public bool ReachesOneEndpointOnly => true;
+
     /// <inheritdoc />
     public IConnector ConnectorOver(IConnector curlConnector) => new NamedPipeConnector(name, opener);
 

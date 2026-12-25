@@ -2,6 +2,7 @@ using System.Text;
 using Curl.Conformance.Extended.Amqp0;
 using Curl.Conformance.Extended.Amqp0.Messaging;
 using Curl.Conformance.Extended.Harness;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Amqp0.Messaging;
@@ -17,7 +18,7 @@ public sealed class Amqp0MessagingTests
     private static readonly KnownFailures Known = KnownFailures.Load(Path.Combine(AppContext.BaseDirectory, "KnownFailures.txt"));
 
     private static async Task<CurlRunResult> RunAsync(Amqp0ReferenceBroker broker, params string[] arguments) =>
-        await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(AmqpPort, broker)], ["-sS", "-m", "10", .. arguments]);
+        await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(AmqpPort, broker)], ["-sS", .. arguments]);
 
     private static Amqp0ReferenceBroker Broker(Amqp0MethodTable table, uint frameMax = 131072) =>
         new(new Amqp0BrokerSettings { FrameMax = frameMax }, table);

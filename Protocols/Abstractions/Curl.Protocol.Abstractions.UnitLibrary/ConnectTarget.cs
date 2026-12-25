@@ -138,6 +138,13 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public string? PoolScheme { get; init; }
 
     /// <summary>
+    /// Gets the test a pooled connection's kept protocol session must pass for this transfer to reuse it, or
+    /// <see langword="null" /> when any will do. A mail handler refuses a session logged in as another user, so
+    /// the pool opens a new connection and writes no <c>Reusing existing</c> line, as curl does (STD-589).
+    /// </summary>
+    public Func<IConnectionSession, bool>? AcceptsKeptSession { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the connection is kept out of the pool in both
     /// directions even though <see cref="PoolScheme" /> is set: it is never served from the
     /// pool, never shared as a multiplexed connection and never put back.
@@ -206,6 +213,28 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// with that filter for the QUIC one (measured, BL-1320 Notes; BL-1360).
     /// </remarks>
     public string? TcpFirstAttemptVersion { get; init; }
+
+    /// <summary>
+    /// Gets where the connector reports how far this target's QUIC connect has come, or <see langword="null" />,
+    /// the default, when nobody waits on it. The HTTP handler sets it on both attempts' target when an
+    /// <c>--http3</c> race starts with QUIC (ADR-1852).
+    /// </summary>
+    public QuicConnectProgress? QuicConnectProgress { get; init; }
+
+    /// <summary>
+    /// Gets where the connector reports whether this target's TCP connect has seen any data, or <see langword="null" />,
+    /// the default, when nobody waits on it. The HTTP handler sets it on both attempts' target when an
+    /// <c>--alt-svc</c> entry starts an <c>--http3</c> race with TCP (BL-7297).
+    /// </summary>
+    public TcpConnectProgress? TcpConnectProgress { get; init; }
+
+    /// <summary>
+    /// Gets when the <c>--http3</c> race this connect is the second attempt of started, a timestamp of the transfer's
+    /// clock, or <see langword="null" />, the default, for any other connect. The connector then counts its
+    /// <c>Failed to connect to</c> line from it and writes no DNS cache lines, the first attempt having reported the
+    /// name, as curl 8.24.0 does (measured, BL-7300).
+    /// </summary>
+    public long? RaceStarted { get; init; }
 
     /// <summary>
     /// Gets the hook asked before each TCP connect attempt how its socket opens, and told when an

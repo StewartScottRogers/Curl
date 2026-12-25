@@ -105,7 +105,7 @@ internal readonly struct HttpLine
                 throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.NulByteInHeader);
             }
 
-            throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.CarriageReturnInHeader);
+            throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.CarriageReturnInHeader);
         }
     }
 

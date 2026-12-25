@@ -68,6 +68,21 @@ public sealed class HttpRequestIdentityTests
         Assert.AreSame(connection, copy.Connection);
     }
 
+    [TestMethod]
+    public async Task WithTlsSessionPeer_CopiesTheResultWithThePeer()
+    {
+        await using IdentityIgnoringConnection connection = new();
+        ConnectResult result = ConnectResult.Connected(connection);
+        TlsSessionPeer peer = new("https", "example.com", 443);
+
+        ConnectResult copy = result.WithTlsSessionPeer(peer);
+
+        Assert.AreSame(peer, copy.TlsSessionPeer);
+        Assert.IsNull(result.TlsSessionPeer);
+        Assert.AreSame(connection, copy.Connection);
+        Assert.IsNull(((IConnection)connection).TlsSessionPeer, "a connection that does not say");
+    }
+
     private sealed class IdentityIgnoringConnection : IConnection
     {
         public bool IsSecure => false;

@@ -66,6 +66,9 @@ public sealed class TransferContext : ITransferContext
     public System.Net.NetworkCredential? Credentials { get; init; }
 
     /// <inheritdoc />
+    public bool UserNameGivenEmpty { get; init; }
+
+    /// <inheritdoc />
     public IReadOnlyList<string> TelnetOptions { get; init; } = [];
 
     /// <inheritdoc />

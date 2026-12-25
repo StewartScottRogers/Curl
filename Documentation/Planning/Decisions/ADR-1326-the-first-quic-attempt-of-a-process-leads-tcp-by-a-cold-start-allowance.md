@@ -4,6 +4,7 @@
 - Date: 2026-11-20
 - Task: BL-5660
 - Decided by Claude under Stewart's delegation.
+- Amended by [ADR-1852](ADR-1852-http3-starts-tcp-half-the-head-start-after-the-clienthello-when-the-server-is-silent.md) (2026-12-23, BL-7280): against a server that has answered nothing, TCP starts half the happy-eyeballs timeout after the ClientHello, without the allowance.
 
 ## Context
 

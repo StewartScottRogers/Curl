@@ -38,13 +38,14 @@ public sealed class FitnessStd401Tests
     }
 
     [TestMethod]
-    public void TlsHandshake_LibreSslRefusedCertificate_PrintsNoVerifyResult()
+    public void TlsHandshake_LibreSslRefusedCertificate_PrintsTheVerifyResultInHexAndNoVerdict()
     {
         using var certificate = SelfSigned();
 
         string[] lines = [.. TransferEventInfoText.TlsHandshake(Refused(certificate, 20) with { IsQuic = true }, TlsBackend.Schannel)];
 
-        Assert.AreEqual("  subjectAltName: \"localhost\" matches cert's \"localhost\"", lines[^1]);
+        Assert.AreEqual("  subjectAltName: \"localhost\" matches cert's \"localhost\"", lines[^2]);
+        Assert.AreEqual("OpenSSL verify result: 14", lines[^1]);
     }
 
     private static TlsHandshakeEvent Refused(X509Certificate2 certificate, long verifyResult) => new()

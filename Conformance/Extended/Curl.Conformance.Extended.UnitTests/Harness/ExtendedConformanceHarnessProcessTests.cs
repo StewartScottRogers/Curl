@@ -18,7 +18,7 @@ public sealed class ExtendedConformanceHarnessProcessTests
     {
         StandInProcessStarter starter = new();
 
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [], ["-sS", "mcp+stdio://localhost/server?a"], starter);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [], ["-sS", "mcp+stdio://localhost/server?a"], starter);
 
         Assert.AreEqual("server", starter.StartedProgram);
         CollectionAssert.AreEqual(new[] { "a" }, starter.StartedArguments?.ToArray());

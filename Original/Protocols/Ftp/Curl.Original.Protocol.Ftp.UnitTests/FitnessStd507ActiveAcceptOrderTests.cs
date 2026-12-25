@@ -10,8 +10,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// (<c>vsftpd</c>). curl 8.24.0 on Linux (<c>curlimages/curl:8.24.0</c> sharing the server's network) writes
 /// <c>Ready to accept data connection from server</c>, <c>Connection accepted from server</c> and <c>Established 2nd
 /// connection</c> right after <c>&gt; RETR</c> and before <c>&lt; 150</c>, with no <c>Data conn was not available
-/// immediately</c>; the Windows build writes them after <c>Getting file with size</c> as before. The platform is the
-/// handler's <see cref="FtpProtocolHandler.AcceptsDataConnectionBeforeTransferReply" />, so both orders run here.
+/// immediately</c>; the Windows build does the same (BL-7052).
 /// </summary>
 [TestClass]
 public sealed class FitnessStd507ActiveAcceptOrderTests
@@ -31,9 +30,9 @@ public sealed class FitnessStd507ActiveAcceptOrderTests
     private static readonly IPEndPoint Listening = new(IPAddress.Loopback, 39725);
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerConnectsBeforeTheReplyWhereCurlAcceptsEarly_WritesTheAcceptLinesBeforeGettingFile()
+    public async Task ExecuteAsync_ServerConnectsBeforeTheReply_WritesTheAcceptLinesBeforeGettingFile()
     {
-        string[] lines = await InfoAsync(acceptsBeforeReply: true, new ScriptedPendingConnection(Listening, Connected()));
+        string[] lines = await InfoAsync(new ScriptedPendingConnection(Listening, Connected()));
 
         int ready = Array.IndexOf(lines, Ready);
         Assert.IsGreaterThanOrEqualTo(0, ready);
@@ -45,20 +44,9 @@ public sealed class FitnessStd507ActiveAcceptOrderTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerConnectsBeforeTheReplyWhereCurlAcceptsLate_WritesTheAcceptLinesAfterGettingFile()
+    public async Task ExecuteAsync_ServerConnectsOnlyAfterTheReply_WritesTheAcceptLinesAfterGettingFile()
     {
-        string[] lines = await InfoAsync(acceptsBeforeReply: false, new ScriptedPendingConnection(Listening, Connected()));
-
-        int notAvailable = Array.IndexOf(lines, NotAvailable);
-        Assert.IsGreaterThan(Array.IndexOf(lines, GettingFile), notAvailable);
-        Assert.AreEqual(Ready, lines[notAvailable + 1]);
-        Assert.AreEqual(Accepted, lines[notAvailable + 2]);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_ServerConnectsOnlyAfterTheReplyWhereCurlAcceptsEarly_WritesTheAcceptLinesAfterGettingFile()
-    {
-        string[] lines = await InfoAsync(acceptsBeforeReply: true, new CompletesWhenCancelledPendingConnection(Listening, Connected()));
+        string[] lines = await InfoAsync(new CompletesWhenCancelledPendingConnection(Listening, Connected()));
 
         int notAvailable = Array.IndexOf(lines, NotAvailable);
         Assert.IsGreaterThan(Array.IndexOf(lines, GettingFile), notAvailable);
@@ -69,7 +57,7 @@ public sealed class FitnessStd507ActiveAcceptOrderTests
     private static ConnectResult Connected() =>
         ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes("hello")) { RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, 37685) });
 
-    private static async Task<string[]> InfoAsync(bool acceptsBeforeReply, IPendingConnection pending)
+    private static async Task<string[]> InfoAsync(IPendingConnection pending)
     {
         var events = new RecordingTransferEvents();
         var controlWithEndPoint = new ScriptedConnection(Encoding.Latin1.GetBytes(Script)) { LocalEndPoint = new IPEndPoint(IPAddress.Loopback, 55129) };
@@ -79,15 +67,14 @@ public sealed class FitnessStd507ActiveAcceptOrderTests
             {
                 mutable.Events = events;
                 mutable.FtpPort = "-";
+                // The clock stands still, so the accept limit never passes however slow the computer is.
+                mutable.TimeProvider = new SteppingTimeProvider();
                 mutable.FtpAcceptTimeout = TimeSpan.FromSeconds(5);
             });
         var handler = new FtpProtocolHandler(
             new QueuedConnector(ConnectResult.Connected(controlWithEndPoint)),
             new QueuedListener(ListenResult.Listening(pending)),
-            new QueuedTlsProvider())
-        {
-            AcceptsDataConnectionBeforeTransferReply = acceptsBeforeReply,
-        };
+            new QueuedTlsProvider());
 
         TransferResult result = await handler.ExecuteAsync(context);
 

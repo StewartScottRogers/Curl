@@ -6,12 +6,17 @@ namespace Curl.Extended.Protocol.Coap.Blockwise;
 
 /// <summary>
 /// Carries a request whose payload or response is larger than one block across several exchanges
-/// (RFC 7959, ADR-1057). A payload larger than 1024 bytes (SZX 6) goes out in Block1 blocks, the next
-/// after each 2.31 Continue, at the smaller size a 2.31's Block1 asks for; a 4.13 Request Entity Too
+/// (RFC 7959, ADR-1057, ADR-1816). A payload larger than 1024 bytes (SZX 6) goes out in Block1 blocks, the next
+/// after each 2.31 Continue, or after another 2.xx whose Block1 names the block just sent (a stateless server, section
+/// 2.3), at the smaller size that Block1 asks for; any other answer before the last block ends the upload and is told
+/// in <see cref="UploadStoppedEarly" />. A 4.13 Request Entity Too
 /// Large whose Block1 asks for a smaller size starts the payload again at that size. A response with
 /// Block2 is then fetched block after block, at the size the server chooses, by repeating the request
 /// without payload with Block2 naming the next block, and given as one response whose payload is every
-/// block once, in order; a block whose ETag differs from the first block's fails the transfer rather than mix two representations. Each message takes the next Message ID; all keep the request's token.
+/// block once, in order; a block whose ETag differs from the first block's fails the transfer rather than mix two representations.
+/// An answer to a later block request that carries no Block2 (ADR-1870), or whose response class is not the first
+/// answer's, such as an error in place of a block (ADR-1864), ends the download and is told in
+/// <see cref="DownloadStoppedEarly" />. Each message takes the next Message ID; all keep the request's token.
 /// </summary>
 /// <param name="exchange">Sends one confirmable message and gives its response.</param>
 internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken, ValueTask<CoapMessage>> exchange)
@@ -21,10 +26,22 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
 
     private ushort messageId;
 
+    /// <summary>
+    /// Gets what to report when the server's answer ended the upload before every block was sent, or
+    /// <see langword="null" /> when the whole payload went.
+    /// </summary>
+    public string? UploadStoppedEarly { get; private set; }
+
+    /// <summary>
+    /// Gets what to report when the answer to a later block request was not the next block, so the blocks already joined
+    /// are not in the response; <see langword="null" /> otherwise.
+    /// </summary>
+    public string? DownloadStoppedEarly { get; private set; }
+
     /// <summary>Sends <paramref name="request" /> block-wise as its payload needs and gives its whole response.</summary>
     /// <param name="request">The request, with its whole payload.</param>
     /// <param name="cancellationToken">Cancels the transfer.</param>
-    /// <returns>The final response, its payload every Block2 block joined.</returns>
+    /// <returns>The final response, its payload every Block2 block joined; or, under <see cref="DownloadStoppedEarly" />, the answer that was not the next block, as it came.</returns>
     /// <exception cref="CoapException">The server sent a block out of order, a short block, a block whose ETag differs from the first block's or an invalid block option (exit 56), or an exchange failed.</exception>
     public async ValueTask<CoapMessage> RunAsync(CoapMessage request, CancellationToken cancellationToken)
     {
@@ -52,8 +69,14 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
                 continue;
             }
 
-            if (!more || response.Code != CoapCode.Continue)
+            if (!more)
             {
+                return response;
+            }
+
+            if (!AsksForNextBlock(response, offset / size))
+            {
+                UploadStoppedEarly = $"CoAP server answered {response.Code} after {offset + length} of {payload.Length} bytes: the upload is incomplete";
                 return response;
             }
 
@@ -61,6 +84,11 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
             sizeExponent = Math.Min(sizeExponent, asked);
         }
     }
+
+    // 2.31 Continue, or a stateless server's success for this one block (RFC 7959 section 2.3, Figure 8).
+    private static bool AsksForNextBlock(CoapMessage response, int blockNumber) =>
+        response.Code == CoapCode.Continue
+        || (response.Code.Class == 2 && BlockOf(response, CoapOptionNumber.Block1)?.Number == blockNumber);
 
     /// <summary>Gives no Block1 option for a payload that fits one block whole, else the Block1 option for the block at <paramref name="offset" />.</summary>
     private static CoapOption[] Block1Options(int offset, int size, bool more, int sizeExponent) =>
@@ -70,13 +98,10 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
     {
         var body = new MemoryStream();
         byte[]? etag = ETagOf(response);
-        while (BlockOf(response, CoapOptionNumber.Block2) is { } block)
+        int responseClass = response.Code.Class;
+        while (BlockOf(response, CoapOptionNumber.Block2) is { } block && response.Code.Class == responseClass)
         {
-            if (!ETagOf(response).AsSpan().SequenceEqual(etag))
-            {
-                throw new CoapException(CurlExitCode.RecvError, $"CoAP server sent block {block.Number} of a different representation (its ETag changed)");
-            }
-
+            RefuseAnotherRepresentation(response, block, etag);
             Append(body, block, response.Payload);
             if (!block.More)
             {
@@ -87,7 +112,24 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
             response = await ExchangeAsync(request, [block2], [], stop).ConfigureAwait(false);
         }
 
+        if (body.Length > 0)
+        {
+            DownloadStoppedEarly = $"CoAP server answered {response.Code} {DifferenceFromABlock(response)} after {body.Length} bytes: the download is incomplete";
+        }
+
         return response;
+    }
+
+    /// <summary>Says why an answer to a later block request is not the next block: it has no Block2, or it has one but another response class.</summary>
+    private static string DifferenceFromABlock(CoapMessage response) =>
+        BlockOf(response, CoapOptionNumber.Block2) is null ? "without Block2" : "in place of a block";
+
+    private static void RefuseAnotherRepresentation(CoapMessage response, CoapBlockValue block, byte[]? etag)
+    {
+        if (!ETagOf(response).AsSpan().SequenceEqual(etag))
+        {
+            throw new CoapException(CurlExitCode.RecvError, $"CoAP server sent block {block.Number} of a different representation (its ETag changed)");
+        }
     }
 
     /// <summary>Writes the part of a block's payload not yet in <paramref name="body" />, so a repeated block is written once.</summary>

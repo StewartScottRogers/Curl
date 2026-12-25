@@ -4,7 +4,7 @@ Decided by Claude under Stewart's delegation.
 
 ## Status
 
-Accepted
+Accepted; extended by ADR-1811 to every transfer whose cookie engine is on
 
 ## Context
 

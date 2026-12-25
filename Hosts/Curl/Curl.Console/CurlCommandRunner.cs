@@ -386,6 +386,17 @@ internal sealed partial class CurlCommandRunner(
     /// </summary>
     private Stream standardError = standardError;
 
+    /// <summary><see cref="standardError" /> as it stands now, for the writer the extension hooks are lent, which is made before the runner is (BL-7340).</summary>
+    internal Stream CurrentStandardError => standardError;
+
+    /// <summary>
+    /// Gets where <c>--stderr</c> sends standard error, behind the write gate the run puts in front of it before its
+    /// first transfer, or <see langword="null" /> while standard error is the process's own. A program an extension starts has its
+    /// standard error copied there (BL-7351).
+    /// </summary>
+    internal Stream? RedirectedStandardError =>
+        standardErrorFile is not null || standardErrorIsStandardOutput ? standardError : null;
+
     /// <summary>
     /// What curl's C <c>stderr</c> is, where <c>-D %</c> writes: the stream the runner was given, until a
     /// <c>--stderr</c> file replaces it, as curl's <c>freopen</c> does; <c>--stderr -</c> leaves it alone
@@ -534,6 +545,13 @@ internal sealed partial class CurlCommandRunner(
     /// </summary>
     private static readonly TransferResult QueryRejectedFailure =
         TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL");
+
+    /// <summary>
+    /// The result of <c>-G</c> or <c>--url-query</c> on a URL of a scheme that is not served: exit 1 (BL-7268). Compared by
+    /// reference and reported as <see cref="QueryRejectedFailure" /> is.
+    /// </summary>
+    private static readonly TransferResult QueryOnUnservedSchemeFailure =
+        TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol");
 
     /// <summary>
     /// The result of an <c>ipfs://</c> or <c>ipns://</c> URL whose gateway, or rewritten URL, curl
@@ -827,16 +845,16 @@ internal sealed partial class CurlCommandRunner(
         await WriteDefaultConfigFileNoteAsync(parsed.NotedDefaultConfigFile).ConfigureAwait(false);
         await OpenDiagnosticLogAsync(parsed, filesTriedWhileParsing).ConfigureAwait(false);
 
-        int exitCode = await RunAcceptedAsync(parsed.Options, parsed.Groups, parsed.WarningLinesAfterTransfers).ConfigureAwait(false);
-        if (parsed.RefusalAfterGroups is not { } refusalAfterGroups)
+        if (await RefuseLaterMethodConflictAsync(parsed).ConfigureAwait(false) is { } conflictExitCode)
         {
-            return exitCode;
+            return conflictExitCode;
         }
 
         // curl 8.21.0 refuses a later -:/--next group only once the groups before it have run
         // (test686: "htdhdhdtp://localhost --next" exits 2).
-        await WriteRefusalLinesAsync(refusalAfterGroups).ConfigureAwait(false);
-        return (int)refusalAfterGroups.ExitCode;
+        return parsed.RefusalAfterGroups is { } refusalAfterGroups
+            ? await RunBeforeRefusedGroupAsync(parsed, refusalAfterGroups).ConfigureAwait(false)
+            : await RunAcceptedAsync(parsed.Options, parsed.Groups, parsed.WarningLinesAfterTransfers).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -919,6 +937,7 @@ internal sealed partial class CurlCommandRunner(
         RemoteNameUnsupportedSchemeFailure,
         IpfsQueryFailure,
         QueryRejectedFailure,
+        QueryOnUnservedSchemeFailure,
         UploadUrlMalformedFailure,
         TransferPerformer.InterfaceSetoptFailure,
         TransferPerformer.EchSetoptFailure,

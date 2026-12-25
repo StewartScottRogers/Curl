@@ -19,7 +19,7 @@ public sealed class Http3ExtendedConnectClientTests
         await using Http3ExtendedConnectWebSocket webSocket = await OpenAsync(connection);
 
         // RFC 9220 section 3: the extended CONNECT of RFC 8441 section 4, on an HTTP/3 request stream left open.
-        byte[] expected = Http3ServerBytes.Headers([.. ExtendedConnectRequestFields.Build("https", "/chat", "example.com", ["chat"])]);
+        byte[] expected = Http3ServerBytes.Headers([.. ExtendedConnectRequestFields.Build("https", "/chat", "example.com", ["chat"], [])]);
         CollectionAssert.AreEqual(expected, connection.RequestStream.Written.ToArray());
         Assert.IsFalse(connection.RequestStream.IsWriteEnded);
         Assert.AreEqual("chat", webSocket.Subprotocol);
@@ -66,6 +66,7 @@ public sealed class Http3ExtendedConnectClientTests
     [TestMethod]
     [DataRow("403", "403")]
     [DataRow(null, "(none)")]
+    [DataRow("4\u001b\n", "4\\x1B\\x0A")]
     public async Task OpenAsync_ResponseIsNot2xx_FailsNamingTheStatus(string? status, string named)
     {
         InMemoryMultiplexedConnection connection = new();
@@ -91,5 +92,5 @@ public sealed class Http3ExtendedConnectClientTests
     }
 
     private static async Task<Http3ExtendedConnectWebSocket> OpenAsync(InMemoryMultiplexedConnection connection) =>
-        await Http3ExtendedConnectClient.OpenAsync(connection, "https", "/chat", "example.com", ["chat"], Http3ServerBytes.FixedRandomSource, CancellationToken.None);
+        await Http3ExtendedConnectClient.OpenAsync(connection, "https", "/chat", "example.com", ["chat"], [], Http3ServerBytes.FixedRandomSource, CancellationToken.None);
 }

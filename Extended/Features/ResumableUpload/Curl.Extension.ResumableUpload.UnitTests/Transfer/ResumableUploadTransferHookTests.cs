@@ -332,6 +332,23 @@ public sealed class ResumableUploadTransferHookTests
     }
 
     [TestMethod]
+    [DataRow(CurlExitCode.GotNothing)]
+    [DataRow(CurlExitCode.RecvError)]
+    public async Task ExecuteAsync_OptionsConnectionBroken_UploadsLikeCurlsHandler(CurlExitCode broken)
+    {
+        // EXT-260, ADR-1658: a server that drops OPTIONS shows no resumable upload support.
+        var next = new ScriptedNext(Failure(broken), Response(201, "stored"));
+        var context = Context("http://up.example.com/keep.txt", headerOutput: new MemoryStream());
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(2, next.Sent);
+        Assert.AreSame(context, next.Sent[1].Context);
+        Assert.AreEqual("hello", next.Sent[1].Upload);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_FailureThatCannotResume_EndsWithItsExitCodeAndSendsNoMore()
     {
         var next = new ScriptedNext(Failure(CurlExitCode.CouldntConnect, "Failed to connect"));
@@ -415,6 +432,7 @@ public sealed class ResumableUploadTransferHookTests
             fail == HttpFailMode.None ? $"The upload is incomplete: the server answered PUT with {status}." : $"The requested URL returned error: {status}",
             result.ErrorMessage);
         Assert.AreEqual(fail == HttpFailMode.Fail ? string.Empty : "no", Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+        Assert.AreEqual(0, result.Report!.UploadSize); // EXT-260: no upload byte was sent.
         Assert.HasCount(2, next.Sent);
     }
 
@@ -503,6 +521,7 @@ public sealed class ResumableUploadTransferHookTests
         Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual(307, result.Report!.ResponseCode);
         Assert.IsNull(result.Report.RedirectUrl);
+        Assert.AreEqual(0, result.Report.UploadSize);
         Assert.HasCount(2, next.Sent);
     }
 

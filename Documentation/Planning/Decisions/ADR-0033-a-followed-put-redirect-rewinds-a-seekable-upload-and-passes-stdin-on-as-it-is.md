@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-26
+- **Amended by:** ADR-1805 - a read stdin upload curl could not rewind ends the redirect with exit 65
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions").
 

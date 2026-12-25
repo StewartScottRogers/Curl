@@ -45,9 +45,14 @@ whether or not the handshake succeeds) and then carries each CoAP datagram as on
 `Blockwise/` (namespace `Curl.Extended.Protocol.Coap.Blockwise`, ADR-1057) carries large bodies (RFC 7959):
 
 - `CoapBlockwiseTransfer` sends a payload over 1024 bytes in Block1 blocks, the next after each 2.31
-  Continue, at the smaller size a 2.31 asks for, and again from block 0 at the smaller size a 4.13 asks
+  Continue or a stateless server's 2.xx whose Block1 names the block just sent, at the smaller size that Block1 asks for,
+  telling in `UploadStoppedEarly` any other answer before the last block (the handler then fails with exit 55, ADR-1816); and again from block 0 at the smaller size a 4.13 asks
   for; then fetches a Block2 response block by block at the server's size, and gives it as one
   response whose payload holds every block once, in order (exit 56 for a block out of order or short, or one whose ETag differs from the first block's).
+  An answer to a later block request without Block2, or of another response class than the first answer (an error in
+  place of a block, ADR-1864), ends the download and is told in
+  `DownloadStoppedEarly`: the handler writes that answer's payload and fails with exit 56 (22 under `-f` or
+  `--fail-with-body` for an error answer), and `CoapObservation` fails with exit 56 and writes nothing (ADR-1870).
 
 `Wire/` (namespace `Curl.Extended.Protocol.Coap.Wire`) holds the message format:
 

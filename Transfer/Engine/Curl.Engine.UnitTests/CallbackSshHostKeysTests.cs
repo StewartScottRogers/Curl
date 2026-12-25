@@ -22,6 +22,18 @@ public sealed class CallbackSshHostKeysTests
     }
 
     [TestMethod]
+    public void AcceptanceOfAndDecisionOf_TheSameCallbackTwice_HaveEqualTargets()
+    {
+        SshHostKeyCallback accept = (_, _) => SshKeyMatch.Ok;
+        SshKeyCallback decide = (_, _, _) => SshKeyStatus.Fine;
+
+        // The SSH handler reuses a connection only for callbacks with equal targets (ADR-1873).
+        Assert.AreEqual(CallbackSshHostKeys.AcceptanceOf(accept)!.Target, CallbackSshHostKeys.AcceptanceOf(accept)!.Target);
+        Assert.AreEqual(CallbackSshHostKeys.DecisionOf(decide)!.Target, CallbackSshHostKeys.DecisionOf(decide)!.Target);
+        Assert.AreNotEqual(CallbackSshHostKeys.AcceptanceOf(accept)!.Target, CallbackSshHostKeys.AcceptanceOf((_, _) => SshKeyMatch.Missing)!.Target);
+    }
+
+    [TestMethod]
     [DataRow(SshKnownHostMatch.Match, SshKeyMatch.Ok, DisplayName = "CURLKHMATCH_OK")]
     [DataRow(SshKnownHostMatch.Mismatch, SshKeyMatch.Mismatch, DisplayName = "CURLKHMATCH_MISMATCH")]
     [DataRow(SshKnownHostMatch.Missing, SshKeyMatch.Missing, DisplayName = "CURLKHMATCH_MISSING")]

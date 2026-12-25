@@ -1,4 +1,4 @@
-﻿using Curl.Http2;
+using Curl.Http2;
 using Curl.Original.Protocol.Http.Fakes;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;

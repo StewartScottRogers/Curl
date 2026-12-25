@@ -20,6 +20,10 @@ public sealed class FakeTimeProvider(DateTimeOffset start) : TimeProvider
 
     private readonly List<(TimeSpan DueTime, int Count, TaskCompletionSource Created)> dueTimeWaiters = [];
 
+    private readonly List<TimeSpan> disposedDueTimes = [];
+
+    private readonly List<(TimeSpan DueTime, TaskCompletionSource Disposed)> disposalWaiters = [];
+
     private TimeSpan elapsed;
 
     /// <inheritdoc />
@@ -63,6 +67,27 @@ public sealed class FakeTimeProvider(DateTimeOffset start) : TimeProvider
         }
     }
 
+    /// <summary>
+    /// Returns a task that completes once a timer created with <paramref name="dueTime" /> has been disposed, so a test
+    /// can wait until the code under test has given up a time limit before it moves the clock past it.
+    /// </summary>
+    /// <param name="dueTime">The due time the timer was created with.</param>
+    /// <returns>The task.</returns>
+    public Task TimerDisposedAsync(TimeSpan dueTime)
+    {
+        lock (gate)
+        {
+            if (disposedDueTimes.Contains(dueTime))
+            {
+                return Task.CompletedTask;
+            }
+
+            TaskCompletionSource disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            disposalWaiters.Add((dueTime, disposed));
+            return disposed.Task;
+        }
+    }
+
     /// <inheritdoc />
     public override DateTimeOffset GetUtcNow() => start + elapsed;
 
@@ -75,7 +100,7 @@ public sealed class FakeTimeProvider(DateTimeOffset start) : TimeProvider
     {
         ArgumentNullException.ThrowIfNull(callback);
 
-        FakeTimer timer = new(this, callback, state);
+        FakeTimer timer = new(this, callback, state, dueTime);
         timer.Change(dueTime, period);
         lock (gate)
         {
@@ -120,14 +145,22 @@ public sealed class FakeTimeProvider(DateTimeOffset start) : TimeProvider
         lock (gate)
         {
             timers.Remove(timer);
+            disposedDueTimes.Add(timer.CreatedDueTime);
+            foreach ((TimeSpan _, TaskCompletionSource disposed) in disposalWaiters.Where(waiter => waiter.DueTime == timer.CreatedDueTime))
+            {
+                disposed.TrySetResult();
+            }
         }
     }
 
     /// <summary>
     /// One timer: due at an instant on the fake clock, or never.
     /// </summary>
-    private sealed class FakeTimer(FakeTimeProvider owner, TimerCallback callback, object? state) : ITimer
+    private sealed class FakeTimer(FakeTimeProvider owner, TimerCallback callback, object? state, TimeSpan createdDueTime) : ITimer
     {
+        /// <summary>Gets the due time the timer was created with.</summary>
+        internal TimeSpan CreatedDueTime => createdDueTime;
+
         /// <summary>
         /// Gets the elapsed time the timer fires at, <see cref="TimeSpan.MaxValue" /> when never.
         /// </summary>

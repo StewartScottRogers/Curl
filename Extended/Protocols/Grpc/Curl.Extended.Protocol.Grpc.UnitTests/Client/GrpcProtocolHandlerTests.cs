@@ -214,6 +214,17 @@ public sealed class GrpcProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_GrpcMessageWithControlCharacters_EscapesThem()
+    {
+        using var proto = new ProtoFixture();
+        var call = new Call(GrpcServerReply.Of(GrpcServerReply.Headers(false, GrpcServerReply.OkHeaders), GrpcServerReply.Trailers(5, "no%1B%0Auser")));
+
+        TransferResult result = await call.RunAsync(GreeterUrl, proto.GreeterPath, "{}");
+
+        Assert.AreEqual("grpc-status 5 (NOT_FOUND): no\\x1B\\x0Auser", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_NonZeroGrpcStatus_WritesTheMessagesAndFailsWithExit22AndGrpcMessage()
     {
         using var proto = new ProtoFixture();
@@ -600,7 +611,7 @@ public sealed class GrpcProtocolHandlerTests
 
             ITransferHook dpop = DpopExtension.HookFor(new ExtensionOptionValues(new Dictionary<string, string> { [DpopExtension.Option.Name] = keyFile }))!;
             var refused = new ScriptedConnection(Reflection.ReflectionFixture.Server(
-                Reflection.ReflectionFixture.Headers(1, true, ":status", "401", "dpop-nonce", "n-1")));
+                Reflection.ReflectionFixture.Headers(1, true, ":status", "401", "www-authenticate", "DPoP error=\"use_dpop_nonce\"", "dpop-nonce", "n-1")));
             var accepted = new ScriptedConnection(Reflection.ReflectionFixture.Server(
                 Reflection.ReflectionFixture.Headers(1, false, GrpcServerReply.OkHeaders),
                 Reflection.ReflectionFixture.Message(1, Reflection.ReflectionFixture.FilesResponse(Reflection.ReflectionFixture.HelloWorldFile)),

@@ -3,6 +3,7 @@ using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
 using Curl.Conformance.Extended.Mqtt5.Connack;
 using Curl.Conformance.Extended.Mqtt5.DisconnectAuth;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5;
@@ -31,7 +32,7 @@ public sealed class DisconnectAuthCases
     public async Task Publish_EndsWithANormalDisconnectAndSendsNothingAfterIt()
     {
         Mqtt5ReferenceBroker broker = new();
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "-d", "hi", "mqtt5://localhost/t"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "-d", "hi", "mqtt5://localhost/t"]);
 
         Mqtt5ConnectTests.AssertSucceededSilently(result);
         CollectionAssert.AreEqual(
@@ -148,7 +149,7 @@ public sealed class DisconnectAuthCases
     {
         byte[] answer = [.. Mqtt5DisconnectAuthBytes.SubAckGrantingQos0(), .. afterSubAck.SelectMany(packet => packet)];
         Mqtt5ReferenceBroker broker = new(responders: new Dictionary<int, Func<Mqtt5WirePacket, byte[]>> { [Mqtt5WirePacket.Subscribe] = _ => answer });
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "mqtt5://localhost/t"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "mqtt5://localhost/t"]);
         return (result, broker);
     }
 
@@ -156,7 +157,7 @@ public sealed class DisconnectAuthCases
     internal static async Task<(CurlRunResult Result, Mqtt5ReferenceBroker Broker)> PublishAnsweredByAsync(byte[] connectAnswer)
     {
         Mqtt5ReferenceBroker broker = new(connectAnswer);
-        CurlRunResult result = await ExtendedConformanceHarness.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "-d", "hi", "mqtt5://localhost/t"]);
+        CurlRunResult result = await UnmovingClockRun.RunAsync(Curl, [ReferenceRoute.Tcp(Port, broker)], ["-sS", "-d", "hi", "mqtt5://localhost/t"]);
         return (result, broker);
     }
 

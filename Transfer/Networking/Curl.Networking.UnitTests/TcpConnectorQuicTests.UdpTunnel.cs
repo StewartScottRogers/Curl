@@ -266,6 +266,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("isProxy of each handshake", "True", string.Join(",", tls.ReceivedIsProxy));
         CollectionAssert.AreEqual(new[] { true }, tls.ReceivedIsProxy);
+        Assert.AreEqual(new TlsSessionPeer("https-proxy", target.Proxy.Host, target.Proxy.Port), tls.ReceivedSessionPeers.Single());
     }
 
     [TestMethod]

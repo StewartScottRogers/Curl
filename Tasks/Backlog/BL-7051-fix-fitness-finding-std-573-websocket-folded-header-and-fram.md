@@ -36,6 +36,19 @@ The finding, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found it again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-573 [Low] (NOT FIXED): Small WebSocket text differences
+
+- **Notation:** `P` and `P2` are local ports. "curl" and "Expected" are curl 8.24.0 run with the same arguments; "port" is the .NET build. A mock is a small scripted server that sends the bytes described.
+- **Severity:** Low. **Area:** WebSocket output.
+- **Set-up:** server's 101 holds `X: a\r\n b`, followed by a text frame and a close.
+- **Repro:** `curl -sS -m 4 -D head.txt --trace-config ws -v ws://127.0.0.1:P/`
+- **Expected:** one header line, `X: a b`; trace `decoded head [...]`.
+- **Actual:** two lines; trace `decoded decoded [...]`.
+- **Source:** `WsFrameTrace.cs:42`, `WsUpgradeResponseReader`.
+- **Acceptance check:** both match.
+
 ## Acceptance criteria
 
 - [ ] STD-573's acceptance check holds on the platforms it names.

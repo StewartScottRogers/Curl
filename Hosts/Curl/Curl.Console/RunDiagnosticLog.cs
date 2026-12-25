@@ -76,7 +76,7 @@ internal sealed class RunDiagnosticLog : IAsyncDisposable
 
         if (logFilePath is null)
         {
-            return new(new GatedDiagnosticLog(new DiagnosticLogWriter(new StandardErrorLogTarget(currentStandardError), level, timeProvider, lineEnd), gate), null, logFileOpenFailed: false);
+            return new(new GatedDiagnosticLog(new DiagnosticLogWriter(new CurrentStandardErrorWriter(currentStandardError), level, timeProvider, lineEnd), gate), null, logFileOpenFailed: false);
         }
 
         FileOpenResult opened = await fileSystem

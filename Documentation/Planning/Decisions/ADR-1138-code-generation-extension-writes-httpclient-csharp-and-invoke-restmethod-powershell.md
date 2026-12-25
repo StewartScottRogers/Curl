@@ -30,20 +30,21 @@ transfer hook (ADR-1007) sees each transfer's request before running it unchange
   `-ContentType`, `-Body` as a byte array, `-MaximumRedirection` (0 unless `-L`), and always `-SkipHeaderValidation`
   and `-SkipHttpErrorCheck`, since curl sends fields as given and does not fail on an error status.
 - **What is sent.** The method curl sends (`-X`, else POST for a body, PUT for `-T`, HEAD for `-I`, else GET); the
-  URL as sent (no fragment); `-A`, `-e`, the body's `Content-Type`, `--oauth2-bearer` as `Bearer` and credentials as
-  `Basic` (RFC 7617), each unless `-H` gave that field; then every `-H` field (`Name;` sends it empty, `Name:` sends
+  URL as sent (no fragment); `-A`, `-e`, `-b name=value` strings as `Cookie`, the body's `Content-Type`, `-z` as its date field, and `--oauth2-bearer` and credentials as `Bearer` or
+  `Basic` (RFC 7617) only where curl sends one before any challenge (ADR-1876), each unless `-H` gave that field; then every `-H` field (`Name;` sends it empty, `Name:` sends
   nothing, since the generated code adds no field it could remove). A body is written as UTF-8 text when it is valid
   UTF-8, else as base64, so its bytes are exact. With `-G` the data is in the URL's query and the request has no body: the code is the GET (or, with `-I`, the HEAD) curl sends, never a POST (BL-5125, EXT-052).
 
 ## Left out, and why
 
-- A body curl streams (`-T`, or a `-F` form too large or unseekable to read ahead): its bytes are read only while
-  sending, so the generated code keeps the method but sends no body. A seekable `-F` form of 1 MiB or less is read
-  ahead and written into the code with its boundary (BL-4922); PowerShell writes a body with line breaks as base64.
+- A body that cannot be read ahead (`-T -`, or a `-T` file or `-F` form over 1 MiB or unseekable), and an upload with
+  `-C` or `-r`: the generated code sends nothing at all and fails with a message saying why (ADR-1800). A seekable
+  `-T` file or `-F` form of 1 MiB or less is read ahead and written into the code (BL-4922, BL-7188); PowerShell writes
+  a body with line breaks as base64.
 - `-` for standard output: the generated code would mix with the response body on the same stream. `--csharp -` and `--powershell -` are refused with exit 2 naming the option (BL-5050), rather than
   creating a file named `-`. Decided by Claude under Stewart's delegation: the fitness review allowed either refusing or
   writing to stdout, and refusing matches this exclusion.
-- TLS, proxy, cookie, timeout and authentication-negotiation options: HttpClient and Invoke-RestMethod configure them
+- TLS, proxy, cookie-jar, timeout and authentication-negotiation options (cookies read from `-b` files get a comment; `-b name=value` strings are sent as `Cookie`): HttpClient and Invoke-RestMethod configure them
   differently enough that a partial mapping would mislead; the request itself is what is generated.
 
 ## Consequences

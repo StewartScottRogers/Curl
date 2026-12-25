@@ -5,6 +5,9 @@
 - **Supersedes:** ADR-0017, for HTTP/3 (its HTTP/2 half is superseded by ADR-0141)
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-718.
+- Amended by [ADR-1852](ADR-1852-http3-starts-tcp-half-the-head-start-after-the-clienthello-when-the-server-is-silent.md) (2026-12-23, BL-7280): TCP starts at half the happy-eyeballs timeout when the server has sent nothing, as curl 8.24.0 does, and both attempts share one `--connect-timeout`.
+- Amended 2026-12-24 (BL-7260): the Windows ClientHello offers the twelve signature algorithms of curl 8.24.0 (LibreSSL 4.4.1), `0806 080b 0601 0603 0805 080a 0501 0503 0804 0809 0401 0403`, not the nine of section 5.
+- Amended by [ADR-1923](ADR-1923-over-http-3-on-windows-curves-is-read-as-libressl-reads-it.md) (2026-12-24, BL-7322): the Windows ClientHello offers X25519MLKEM768 first, with a key share for it and one for X25519.
 
 ## Context
 
@@ -308,7 +311,7 @@ whose text the task that implements them copies from that file.
 | --- | --- | --- | --- |
 | `--http3-only` with an `http://` URL | 3 `UrlMalformat` | `HTTP/3 requested for non-HTTPS URL` | measured |
 | A UDP receive fails during the handshake (ICMP port unreachable) | 56 `RecvError` | `QUIC: recvfrom() unexpectedly returned -1 (errno=<n>; <text>)`, with the platform's error number and curl's text for it (Windows: `10054`, `Connection was reset`) | measured |
-| The handshake does not complete in 10 s and `--connect-timeout` is not set | 55 `SendError` | `ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT` | measured |
+| The handshake does not complete in 10 s and `--connect-timeout` is not set | 55 `SendError` | `Failed to connect to <host>:<port> after <n> ms: Failed sending data to the peer`, after a `-v` line `ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT` | measured with 8.24.0 (BL-7278) |
 | `--connect-timeout` or `-m` elapses | 28 `OperationTimedOut` | `Connection timed out after <n> milliseconds` | measured |
 | The peer closes the connection during the handshake with a transport error, a TLS alert (`CRYPTO_ERROR`), or Version Negotiation without version 1 | 7 `CouldntConnect` | `Failed to connect to <host> port <port> after <n> ms: Could not connect to server` | source |
 | The peer closes during the handshake with `CONNECTION_REFUSED` (`0x2`) | 8 `WeirdServerReply` | as above, with `Weird server reply` | source |

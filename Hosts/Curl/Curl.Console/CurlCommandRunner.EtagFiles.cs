@@ -365,10 +365,7 @@ internal sealed partial class CurlCommandRunner
     /// <exception cref="IOException">The file could not be opened again, which fails the transfer (<see cref="SaveKeptEtagAsync" />).</exception>
     private async ValueTask SaveEtagToFileAsync(string saveFile, byte[] etagLine, CancellationToken cancellationToken)
     {
-        FileOpenResult opened = await fileSystem
-            .OpenForWriteAsync(saveFile, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, cancellationToken)
-            .ConfigureAwait(false);
-        if (opened.Content is not { } saved)
+        if (await OpenEmptiedEtagSaveFileAsync(saveFile, cancellationToken).ConfigureAwait(false) is not { } saved)
         {
             throw new IOException($"Could not write the ETag to {saveFile}.");
         }
@@ -377,5 +374,30 @@ internal sealed partial class CurlCommandRunner
         {
             await saved.WriteAsync(etagLine, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Opens the <c>--etag-save</c> file holding nothing: truncated, or, when it cannot be opened so, as a hidden
+    /// file on Windows cannot, opened for appending and then emptied, as curl 8.24.0 opens it <c>"ab"</c> and calls
+    /// <c>ftruncate</c> (measured 2026-12-23, BL-7175).
+    /// </summary>
+    /// <param name="saveFile">The <c>--etag-save</c> file.</param>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The empty file, or <see langword="null" /> when it cannot be opened.</returns>
+    private async ValueTask<Stream?> OpenEmptiedEtagSaveFileAsync(string saveFile, CancellationToken cancellationToken)
+    {
+        FileOpenResult truncated = await fileSystem
+            .OpenForWriteAsync(saveFile, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, cancellationToken)
+            .ConfigureAwait(false);
+        if (truncated.Content is { } content)
+        {
+            return content;
+        }
+
+        FileOpenResult appended = await fileSystem
+            .OpenForWriteAsync(saveFile, FileWriteMode.Append, DeferredOutputFileStream.CreateMode, cancellationToken)
+            .ConfigureAwait(false);
+        appended.Content?.SetLength(0);
+        return appended.Content;
     }
 }

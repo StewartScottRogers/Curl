@@ -6,7 +6,7 @@ namespace Curl.Original.Protocol.Ldap.Fakes;
 /// <summary>
 /// An <see cref="IConnection" /> that plays an LDAP server from a script as
 /// <see cref="ScriptedConnection" /> does, then resets: once <paramref name="reads" /> is
-/// exhausted every read throws an <see cref="IOException" />, and every write after the first
+/// exhausted every read throws <see cref="ReadFailure" />, and every write after the first
 /// <paramref name="writesBeforeReset" /> throws one, as a socket reset by the server does.
 /// </summary>
 /// <param name="writesBeforeReset">How many writes succeed before the reset reaches them.</param>
@@ -16,6 +16,9 @@ public sealed class ResettingConnection(int writesBeforeReset, params byte[][] r
     private readonly ScriptedConnection script = new(reads);
 
     private int writesDone;
+
+    /// <summary>Gets what every read throws once the script is exhausted.</summary>
+    public IOException ReadFailure { get; init; } = new("Connection reset by peer.");
 
     /// <inheritdoc />
     public bool IsSecure => false;
@@ -32,7 +35,7 @@ public sealed class ResettingConnection(int writesBeforeReset, params byte[][] r
         int read = await script.ReadAsync(buffer, cancellationToken);
         if (read == 0)
         {
-            throw new IOException("Connection reset by peer.");
+            throw ReadFailure;
         }
 
         return read;

@@ -38,6 +38,10 @@ public sealed class Cgr164Tests
         [Insecure, Insecure with { ChecksHostNameWhenInsecure = true }],
         [WithCaFile, WithCaFile with { RequireCertificateStatus = true }],
         [WithCaFile, WithCaFile with { ClientCertificate = "client.pem", PrivateKey = "client.key" }],
+        [Insecure, Insecure with { SignatureAlgorithms = "ed25519" }],
+        [Insecure, Insecure with { Ciphers = "DEFAULT@SECLEVEL=3" }],
+        [WithCaFile, WithCaFile with { CertificateRevocationListFile = "crl.pem" }],
+        [WithCaFile, WithCaFile with { SkipRevocationCheck = false }],
     ];
 
     [TestMethod]
@@ -48,8 +52,8 @@ public sealed class Cgr164Tests
         Diagnostics.Arrange("first", first);
         Diagnostics.Arrange("second", second);
 
-        var firstResumes = partitions.MayResume("localhost", first);
-        var secondResumes = partitions.MayResume("localhost", second);
+        var firstResumes = partitions.MayResume("localhost", PeerOf("localhost"), first);
+        var secondResumes = partitions.MayResume("localhost", PeerOf("localhost"), second);
 
         Diagnostics.Act("MayResume", (firstResumes, secondResumes));
         Assert.IsTrue(firstResumes);
@@ -92,15 +96,39 @@ public sealed class Cgr164Tests
 
         var answers = new[]
         {
-            partitions.MayResume("localhost", Insecure),
-            partitions.MayResume("LOCALHOST", WithCaFile),
-            partitions.MayResume("localhost", Insecure),
-            partitions.MayResume("example.com", WithCaFile),
+            partitions.MayResume("localhost", PeerOf("localhost"), Insecure),
+            partitions.MayResume("LOCALHOST", PeerOf("LOCALHOST"), WithCaFile),
+            partitions.MayResume("localhost", PeerOf("localhost"), Insecure),
+            partitions.MayResume("example.com", PeerOf("example.com"), WithCaFile),
         };
 
         Diagnostics.Act("answers", answers);
         CollectionAssert.AreEqual(new[] { true, false, true, true }, answers);
     }
+
+    // SslStream resumes by host name alone, so another port or route must not reach its cache (ADR-1877).
+    [TestMethod]
+    public void MayResume_TheSameHostAtAnotherPortOrThroughAProxy_IsFalse()
+    {
+        SslStreamSessionPartitions partitions = new();
+        TlsSessionPeer peer = PeerOf("localhost");
+        TlsClientOptions verifying = new();
+
+        var answers = new[]
+        {
+            partitions.MayResume("localhost", null, verifying),
+            partitions.MayResume("localhost", peer, verifying),
+            partitions.MayResume("localhost", peer with { Port = 8443 }, verifying),
+            partitions.MayResume("localhost", peer with { Route = "Http proxy:3128" }, verifying),
+            partitions.MayResume("localhost", null, verifying),
+            partitions.MayResume("localhost", peer, verifying),
+        };
+
+        Diagnostics.Act("answers", answers);
+        CollectionAssert.AreEqual(new[] { false, true, false, false, false, true }, answers);
+    }
+
+    private static TlsSessionPeer PeerOf(string host) => new("https", host, 443);
 
     private static async Task<bool> AllowTlsResumeAsync(TlsClientOptions options, SslStreamSessionPartitions partitions)
     {
@@ -117,7 +145,7 @@ public sealed class Cgr164Tests
         var (client, _) = InMemoryDuplexStream.CreatePair();
 
         await provider.AuthenticateAsClientAsync(
-            new StreamConnection(client, new IPEndPoint(IPAddress.Loopback, 443)), "localhost", CancellationToken.None);
+            new StreamConnection(client, new IPEndPoint(IPAddress.Loopback, 443)) { TlsSessionPeer = PeerOf("localhost") }, "localhost", CancellationToken.None);
 
         return handshakeOptions!.AllowTlsResume;
     }

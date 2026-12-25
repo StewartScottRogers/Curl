@@ -12,7 +12,8 @@ namespace Curl.Output;
 /// Pins <see cref="VerboseTransferEventWriter"/>'s TLS lines for a QUIC connect (BL-1050): on
 /// Windows those curl.se's build (curl 8.18.0, LibreSSL 4.2.1, ngtcp2 1.21.0) wrote for
 /// <c>-s -v --http3-only https://cloudflare-quic.com/</c> on 2026-10-01, with and without
-/// <c>--cacert</c>, <c>--ca-native</c> and <c>-k</c>; on Linux and macOS the OpenSSL lines
+/// <c>--cacert</c>, <c>--ca-native</c> and <c>-k</c>, with the <c>OpenSSL verify result</c> line curl 8.24.0
+/// adds (ADR-1796); on Linux and macOS the OpenSSL lines
 /// the TCP path writes (ADR-0144).
 /// </summary>
 [TestClass]
@@ -46,6 +47,7 @@ public sealed class VerboseTransferEventWriterQuicTlsTests
             "*   Certificate level 0: Public key type ? (256/128 Bits/secBits), signed using ecdsa-with-SHA256\n" +
             "*   Certificate level 1: Public key type ? (2048/112 Bits/secBits), signed using sha256WithRSAEncryption\n" +
             "*   subjectAltName: \"cloudflare-quic.com\" matches cert's \"cloudflare-quic.com\"\n" +
+            "* OpenSSL verify result: 0\n" +
             "* SSL certificate verified via OpenSSL.\n";
         string written = Written();
         diagnostics.Act("written", written);
@@ -53,20 +55,20 @@ public sealed class VerboseTransferEventWriterQuicTlsTests
         Assert.AreEqual(expected, written);
     }
 
-    // -k: no host-name line, and the failure line without "OpenSSL verify result".
+    // -k: no host-name line, then the verify result in hex and the failure line (measured with curl 8.24.0).
     [TestMethod]
-    public void TlsHandshake_QuicOnWindowsWithoutVerification_WritesTheFailureLineOnly()
+    public void TlsHandshake_QuicOnWindowsWithoutVerification_WritesTheVerifyResultAndTheFailureLine()
     {
         using var leaf = EcCertificate();
 
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("backend", TlsBackend.Schannel);
-        diagnostics.Arrange("handshake", "QUIC, CertificateVerified=false, CertificateVerifyResult=null");
+        diagnostics.Arrange("handshake", "QUIC, CertificateVerified=false, CertificateVerifyResult=19");
 
-        Writer(TlsBackend.Schannel).ReportTlsHandshake(QuicHandshake(leaf) with { CertificateVerified = false, CertificateVerifyResult = null });
+        Writer(TlsBackend.Schannel).ReportTlsHandshake(QuicHandshake(leaf) with { CertificateVerified = false, CertificateVerifyResult = 19 });
 
         string written = Written();
-        const string expectedEnd = "signed using ecdsa-with-SHA256\n*  SSL certificate verification failed, continuing anyway!\n";
+        const string expectedEnd = "signed using ecdsa-with-SHA256\n* OpenSSL verify result: 13\n*  SSL certificate verification failed, continuing anyway!\n";
         diagnostics.Act("written", written);
         diagnostics.Assert("ends with failure line", true, written.EndsWith(expectedEnd, StringComparison.Ordinal));
         StringAssert.EndsWith(written, expectedEnd);
@@ -135,6 +137,25 @@ public sealed class VerboseTransferEventWriterQuicTlsTests
         diagnostics.Act("written", written);
         diagnostics.Diff("written", expected, written);
         Assert.AreEqual(expected, written);
+    }
+
+    // Measured with curl 8.24.0 --http3-only --ca-native --cacert <no certificate> --capath capathC (BL-7146, ADR-1867).
+    [TestMethod]
+    public void TlsTrust_QuicOnWindowsPassingOverAnUnusableCaFile_SaysSoBeforeNamingIt()
+    {
+        Writer(TlsBackend.Schannel).ReportTlsTrust(new TlsTrustEvent
+        {
+            VerifiesPeer = true,
+            CaCertificateFile = "bad.pem",
+            CaCertificateDirectory = "capathC",
+            UsesWindowsSystemStores = true,
+            UnusableCaCertificatesIgnored = true,
+            IsQuic = true,
+        });
+
+        Assert.AreEqual(
+            "* SSL Trust Anchors:\n*   Native: Windows System Stores ROOT+CA\n* error setting certificate verify locations, continuing anyway\n*   CAfile: bad.pem\n*   CApath: capathC\n",
+            Written());
     }
 
     [TestMethod]

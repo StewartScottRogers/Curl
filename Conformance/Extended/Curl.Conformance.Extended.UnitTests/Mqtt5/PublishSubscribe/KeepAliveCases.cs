@@ -2,12 +2,15 @@ using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Mqtt5;
 using Curl.Conformance.Extended.Mqtt5.Connack;
 using Curl.Conformance.Extended.Mqtt5.PublishSubscribe;
+using Curl.Conformance.Extended.UnitTests.Harness;
+using Curl.Console;
 
 namespace Curl.Conformance.Extended.UnitTests.Mqtt5.PublishSubscribe;
 
 /// <summary>
 /// PINGREQ and PINGRESP while a subscribing curl waits (OASIS MQTT Version 5.0 sections 3.1.2.10, 3.12 and 3.13,
-/// BL-4485), on a CONNACK's Server Keep Alive of one or two seconds, so curl pings every half or whole second.
+/// BL-4485), on a CONNACK's Server Keep Alive of one or two seconds, so curl pings every half or whole second of a clock
+/// that passes each interval when the case says so.
 /// </summary>
 [TestClass]
 public sealed class KeepAliveCases
@@ -15,7 +18,9 @@ public sealed class KeepAliveCases
     private static readonly byte[] KeepAliveOneSecond =
         Mqtt5ConnAckBytes.Build(0, 0, Mqtt5ConnAckBytes.TwoByteProperty(Mqtt5ConnAckBytes.ServerKeepAlive, 1));
 
-    // Two seconds, so curl pings every second: a loaded CI machine gets a whole second to deliver each PINGRESP (BL-5171).
+    // Nothing shows when curl has read a PINGRESP, so the case gives it this long on the computer's own clock (BL-7324).
+    private static readonly TimeSpan PingResponseReadTime = TimeSpan.FromSeconds(2);
+
     private static readonly byte[] KeepAliveTwoSeconds =
         Mqtt5ConnAckBytes.Build(0, 0, Mqtt5ConnAckBytes.TwoByteProperty(Mqtt5ConnAckBytes.ServerKeepAlive, 2));
 
@@ -29,7 +34,8 @@ public sealed class KeepAliveCases
             [Mqtt5WirePacket.Subscribe] = _ => Mqtt5PublishSubscribeBytes.SubAck(1, 0x00),
             [PublishSubscribeRun.PingReq] = _ => ++pings == 2 ? PublishSubscribeRun.NormalDisconnect : Mqtt5PublishSubscribeBytes.PingResp,
         };
-        (CurlRunResult result, Mqtt5ReferenceBroker broker) = await PublishSubscribeRun.RunAsync(responders, KeepAliveTwoSeconds, "-m", "10", "mqtt5://localhost/t");
+        Mqtt5ReferenceBroker broker = new(KeepAliveTwoSeconds, responders);
+        CurlRunResult result = await RunPassingTwoPingIntervalsAsync(broker, TimeSpan.FromSeconds(1), afterFirstPing: PingResponseReadTime);
 
         PublishSubscribeRun.AssertSucceeded(result, string.Empty);
         CollectionAssert.AreEqual(
@@ -47,7 +53,8 @@ public sealed class KeepAliveCases
             {
                 [Mqtt5WirePacket.Subscribe] = _ => Mqtt5PublishSubscribeBytes.SubAck(1, 0x00),
             };
-            (CurlRunResult result, Mqtt5ReferenceBroker broker) = await PublishSubscribeRun.RunAsync(responders, KeepAliveOneSecond, "-m", "3", "mqtt5://localhost/t");
+            Mqtt5ReferenceBroker broker = new(KeepAliveOneSecond, responders);
+            CurlRunResult result = await RunPassingTwoPingIntervalsAsync(broker, TimeSpan.FromSeconds(0.5), afterFirstPing: TimeSpan.Zero);
 
             Assert.AreEqual(8, result.ExitCode, System.Text.Encoding.UTF8.GetString(result.StandardError));
             CollectionAssert.AreEqual(
@@ -55,4 +62,21 @@ public sealed class KeepAliveCases
                 PublishSubscribeRun.TypesOf(broker));
             PublishSubscribeRun.AssertEndedWithDisconnect(broker, 0x8D);
         });
+
+    private static Task<CurlRunResult> RunPassingTwoPingIntervalsAsync(Mqtt5ReferenceBroker broker, TimeSpan pingInterval, TimeSpan afterFirstPing)
+    {
+        string[] arguments = ["-sS", "mqtt5://localhost/t"];
+        return UnmovingClockRun.EndingAsync(PassTwoPingIntervalsAsync(), arguments, UnmovingClockRun.HangLimit);
+
+        async Task<CurlRunResult> PassTwoPingIntervalsAsync()
+        {
+            SelectedWaitClock clock = new(pingInterval);
+            Task<CurlRunResult> run = ExtendedConformanceHarness.RunAsync(InProcessCurl.RunAsync, [ReferenceRoute.Tcp(1883, broker)], arguments, timeProvider: clock);
+            await clock.EndNextWaitAsync(run);
+            await clock.UntilCurlWaitsAsync(run);
+            await Task.Delay(afterFirstPing);
+            await clock.EndNextWaitAsync(run);
+            return await run;
+        }
+    }
 }

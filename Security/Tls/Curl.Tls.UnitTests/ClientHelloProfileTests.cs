@@ -32,7 +32,44 @@ public sealed class ClientHelloProfileTests
     [TestMethod]
     public void LibreSslProfileRebuildsTheCapturedHello()
     {
-        AssertProfileRebuilds(ClientHelloProfile.LibreSsl, Convert.FromHexString(LibreSslCapture));
+        // The capture is a TLS 1.2 to 1.3 hello of curl 8.18.0, whose signature_algorithms and groups the profile no longer carries (BL-7260, BL-7322).
+        ushort[] capturedSchemes = [0x0806, 0x0601, 0x0603, 0x0805, 0x0501, 0x0503, 0x0804, 0x0401, 0x0403, 0x0201, 0x0203];
+
+        ClientHelloProfile captured = ClientHelloProfile.LibreSsl with
+        {
+            SignatureAlgorithms = capturedSchemes,
+            SupportedGroups = [0x001d, 0x0017, 0x0018, 0x0019],
+            KeyShareGroups = [0x001d],
+        };
+
+        AssertProfileRebuilds(captured, Convert.FromHexString(LibreSslCapture));
+    }
+
+    [TestMethod]
+    public void LibreSslProfileOffersTheGroupsAndKeySharesOfCurls824Http3Hello()
+    {
+        // The same in every HTTP/3 hello measured of curl 8.24.0's official Windows build (LibreSSL 4.4.1).
+        const string Measured = "000a11ec001d001700180019";
+        Diagnostics.Arrange("measured supported_groups", Measured);
+
+        string offered = Convert.ToHexStringLower(SupportedGroupsExtension.Encode(ClientHelloProfile.LibreSsl.SupportedGroups).Data);
+
+        Diagnostics.Assert("offered supported_groups", Measured, offered);
+        Assert.AreEqual(Measured, offered);
+        CollectionAssert.AreEqual(new[] { TlsNamedGroup.X25519MlKem768, TlsNamedGroup.X25519 }, ClientHelloProfile.LibreSsl.KeyShareGroups.ToArray());
+    }
+
+    [TestMethod]
+    public void LibreSslProfileOffersTheSignatureAlgorithmsOfCurls824Http3Hello()
+    {
+        // The extension's data in the HTTP/3 hello of curl 8.24.0's official Windows build (LibreSSL 4.4.1), the same in every hello measured.
+        const string Measured = "00180806080b060106030805080a050105030804080904010403";
+        Diagnostics.Arrange("measured signature_algorithms", Measured);
+
+        string offered = Convert.ToHexStringLower(SignatureAlgorithmsExtension.Encode(ClientHelloProfile.LibreSsl.SignatureAlgorithms).Data);
+
+        Diagnostics.Assert("offered signature_algorithms", Measured, offered);
+        Assert.AreEqual(Measured, offered);
     }
 
     [TestMethod]
@@ -84,17 +121,17 @@ public sealed class ClientHelloProfileTests
     }
 
     [TestMethod]
-    public void ProfilesShareTheGroupsTheCapturesShare()
+    public void ProfilesShareTheGroupsMeasuredOfCurl()
     {
         Diagnostics.Arrange("profiles", "LibreSSL, Schannel, OpenSSL");
 
         Diagnostics.Act("LibreSSL key share groups", Groups(ClientHelloProfile.LibreSsl.KeyShareGroups));
         Diagnostics.Act("Schannel key share groups", Groups(ClientHelloProfile.Schannel.KeyShareGroups));
         Diagnostics.Act("OpenSSL key share groups", Groups(ClientHelloProfile.OpenSsl.KeyShareGroups));
-        Diagnostics.Assert("LibreSSL key share groups", "0x001d", Groups(ClientHelloProfile.LibreSsl.KeyShareGroups));
+        Diagnostics.Assert("LibreSSL key share groups", "0x11ec, 0x001d", Groups(ClientHelloProfile.LibreSsl.KeyShareGroups));
         Diagnostics.Assert("Schannel key share groups", "0x001d, 0x0017, 0x0018", Groups(ClientHelloProfile.Schannel.KeyShareGroups));
         Diagnostics.Assert("OpenSSL key share groups", "0x11ec, 0x001d", Groups(ClientHelloProfile.OpenSsl.KeyShareGroups));
-        CollectionAssert.AreEqual(new ushort[] { 0x001d }, ClientHelloProfile.LibreSsl.KeyShareGroups.ToArray());
+        CollectionAssert.AreEqual(new ushort[] { 0x11ec, 0x001d }, ClientHelloProfile.LibreSsl.KeyShareGroups.ToArray());
         CollectionAssert.AreEqual(new ushort[] { 0x001d, 0x0017, 0x0018 }, ClientHelloProfile.Schannel.KeyShareGroups.ToArray());
         CollectionAssert.AreEqual(new ushort[] { 0x11ec, 0x001d }, ClientHelloProfile.OpenSsl.KeyShareGroups.ToArray());
     }

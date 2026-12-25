@@ -329,8 +329,8 @@ public sealed class TlsClientConnectionTests
     public async Task InvalidArgumentsAreRefused()
     {
         (Stream clientEnd, _) = InMemoryPipe.Create();
-        Tls12Session session = new(TlsProtocolVersion.Tls12, 0xc02b, [1], null, 0, new byte[48], true);
-        Diagnostics.Arrange("cases", "null stream, null settings, null TLS 1.3 or 1.2 settings, TLS 1.2 maximum below 1.2, a session to resume, no cipher suites");
+        Tls12Session session = new(TlsProtocolVersion.Tls12, 0x1301, [1], null, 0, new byte[48], true);
+        Diagnostics.Arrange("cases", "null stream, null settings, null TLS 1.3 or 1.2 settings, TLS 1.2 maximum below 1.2, a session of a suite not offered, no cipher suites");
 
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(() => ConnectAsync(null!, Settings));
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(() => ConnectAsync(clientEnd, null!));

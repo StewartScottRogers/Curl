@@ -165,14 +165,14 @@ public sealed partial class HandBuiltTlsProviderTests
         var control = new LegacyTlsTestServer(controlServer, TlsProtocolVersion.Tls11, rsaKey, s_serverCertificate.RawData);
         var controlTask = Task.Run(control.HandshakeAsync);
         var secured = await provider.AuthenticateAsClientAsync(
-            new StreamConnection(controlClient, ServerEndPoint, ControlLocalEndPoint), CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
+            new StreamConnection(controlClient, ServerEndPoint, ControlLocalEndPoint) { TlsSessionPeer = ServerPeer }, CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
         await controlTask;
 
         var (dataClient, dataServer) = InMemoryDuplexStream.CreatePair();
         var data = new LegacyTlsTestServer(dataServer, TlsProtocolVersion.Tls11, rsaKey, s_serverCertificate.RawData) { ResumedServer = control };
         var dataTask = Task.Run(data.HandshakeAsync);
         var resumed = await provider.AuthenticateAsClientResumingSessionOfAsync(
-            new StreamConnection(dataClient, ServerEndPoint, OtherLocalEndPoint), secured.Connection!, CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
+            new StreamConnection(dataClient, ServerEndPoint, OtherLocalEndPoint) { TlsSessionPeer = ServerPeer }, secured.Connection!, CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
         await dataTask;
 
         AssertChainIs(s_serverCertificate.RawData, secured);
@@ -206,7 +206,7 @@ public sealed partial class HandBuiltTlsProviderTests
 
             await records.SendAsync(Curl.Tls.TlsContentType.ApplicationData, Encoding.ASCII.GetBytes("hello"));
         });
-        var plaintext = new StreamConnection(client, ServerEndPoint, localEndPoint);
+        var plaintext = new StreamConnection(client, ServerEndPoint, localEndPoint) { TlsSessionPeer = ServerPeer };
         var control = await provider.AuthenticateAsClientResumingSessionOfAsync(plaintext, plaintext, CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
         await serverTask;
         Assert.AreEqual(CurlExitCode.Ok, control.ExitCode, control.ErrorMessage);
@@ -225,7 +225,7 @@ public sealed partial class HandBuiltTlsProviderTests
         var (client, serverStream) = InMemoryDuplexStream.CreatePair();
         var server = new Tls13TestServer(pki.LeafCredential) { Tickets = tickets };
         var serverTask = Task.Run(() => new Tls13RecordTestServer(serverStream, server).HandshakeAsync());
-        var plaintext = new StreamConnection(client, ServerEndPoint, localEndPoint ?? new IPEndPoint(IPAddress.Loopback, 50100));
+        var plaintext = new StreamConnection(client, ServerEndPoint, localEndPoint ?? new IPEndPoint(IPAddress.Loopback, 50100)) { TlsSessionPeer = ServerPeer };
         var events = new RecordingTransferEvents();
         var data = await provider.AuthenticateAsClientResumingSessionOfAsync(plaintext, source ?? plaintext, CertificateHost, events, CancellationToken.None);
         await serverTask;

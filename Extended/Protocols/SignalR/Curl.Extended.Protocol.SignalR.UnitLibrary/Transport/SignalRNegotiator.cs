@@ -10,11 +10,14 @@ namespace Curl.Extended.Protocol.SignalR.Transport;
 /// </summary>
 /// <param name="openConnection">Opens a connection to the host and port of a URL; each exchange has its own, disposed after it.</param>
 /// <param name="requestFields">The fields curl's options add to each request, or <see langword="null"/> for none.</param>
+/// <param name="signRedirectedRequest">Given the URL and fields of the <c>POST</c> a redirect asks for, gives the fields it sends
+/// (<see cref="FurtherRequestFields"/>), or <see langword="null"/> to send them unchanged.</param>
 /// <param name="sendsCredentialsToOtherOrigins"><c>--location-trusted</c>: keep the user's <c>Authorization</c> and <c>Cookie</c> on a redirect to another scheme, host or port.</param>
 internal sealed class SignalRNegotiator(
     Func<Uri, CancellationToken, ValueTask<IConnection>> openConnection,
     IReadOnlyList<KeyValuePair<string, string>>? requestFields = null,
-    bool sendsCredentialsToOtherOrigins = false)
+    bool sendsCredentialsToOtherOrigins = false,
+    Func<Uri, IReadOnlyList<KeyValuePair<string, string>>, IReadOnlyList<KeyValuePair<string, string>>>? signRedirectedRequest = null)
 {
     /// <summary>Negotiates with the endpoint at <paramref name="endpointUrl"/>.</summary>
     /// <exception cref="SignalRTransportException">
@@ -34,7 +37,7 @@ internal sealed class SignalRNegotiator(
 
         // Like -L without --location-trusted: another scheme, host or port gets none of the user's Authorization or Cookie (BL-5311, BL-5377).
         IReadOnlyList<KeyValuePair<string, string>>? redirectFields = FieldsForRedirect(endpointUrl, redirectUrl);
-        NegotiateResponse redirected = await ExchangeAsync(redirectUrl, response.AccessToken, cancellationToken, redirectFields);
+        NegotiateResponse redirected = await ExchangeAsync(redirectUrl, response.AccessToken, cancellationToken, SentOnRedirect(redirectUrl, redirectFields));
         return redirected.IsRedirect
             ? throw new SignalRTransportException("The negotiate response redirected a second time.")
             : WebSocketEndpoint(redirectUrl, redirected, response.AccessToken, redirectFields);
@@ -44,6 +47,9 @@ internal sealed class SignalRNegotiator(
         sendsCredentialsToOtherOrigins || IsSameOrigin(endpointUrl, redirectUrl)
             ? requestFields
             : (requestFields ?? []).Where(field => !IsUserCredential(field.Key)).ToList();
+
+    private IReadOnlyList<KeyValuePair<string, string>>? SentOnRedirect(Uri redirectUrl, IReadOnlyList<KeyValuePair<string, string>>? fields) =>
+        signRedirectedRequest is null ? fields : signRedirectedRequest(SignalRUrls.NegotiateUrl(redirectUrl), fields ?? []);
 
     private static bool IsUserCredential(string name) =>
         name.Equals("Authorization", StringComparison.OrdinalIgnoreCase) || name.Equals("Cookie", StringComparison.OrdinalIgnoreCase);

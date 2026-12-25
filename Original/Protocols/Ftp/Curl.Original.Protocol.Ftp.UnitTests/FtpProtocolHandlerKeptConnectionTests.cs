@@ -172,6 +172,25 @@ public sealed class FtpProtocolHandlerKeptConnectionTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ConnectTarget_RefusesAKeptSessionOfAnotherLogin()
+    {
+        // curl 8.24.0 writes no "Reusing existing" line for a second URL with another -u: it keeps the first connection
+        // and logs in on a new one (measured, BL-7217). The pool asks the target before it reports a reuse.
+        var connector = new QueuedConnector(
+            ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes(LoggedIn + Ok + Retrieved))),
+            ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes("x"))));
+        var context = new TransferContext { Url = CurlUrl.Parse(Host + "/d/f"), Output = new MemoryStream(), Credentials = new NetworkCredential("bob", "pw") };
+        var otherContext = new TransferContext { Url = context.Url, Output = Stream.Null, Credentials = new NetworkCredential("alice", "pw") };
+
+        await new FtpProtocolHandler(connector).ExecuteAsync(context);
+        Func<IConnectionSession, bool>? accepts = connector.Targets[0].AcceptsKeptSession;
+
+        Assert.IsNotNull(accepts);
+        Assert.IsTrue(accepts(new FtpKeptConnection(FtpKeptConnection.LoginKeyOf(context))));
+        Assert.IsFalse(accepts(new FtpKeptConnection(FtpKeptConnection.LoginKeyOf(otherContext))));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ReusedConnectionFailingWithoutQuit_SendsNoQuitAtClose()
     {
         string replies = LoggedIn + Ok + Retrieved + Ok + Ok + Epsv + "213 1\r\n150 Opening\r\n";

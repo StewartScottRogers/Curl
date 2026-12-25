@@ -223,6 +223,7 @@ public sealed class ObliviousHttpTransferHookTests
     [DataRow(403, "message/ohttp-res", CurlExitCode.HttpReturnedError, "The Oblivious HTTP relay returned error: 403")]
     [DataRow(200, "text/html", CurlExitCode.WeirdServerReply, "The Oblivious HTTP relay answered with Content-Type text/html, not message/ohttp-res")]
     [DataRow(200, null, CurlExitCode.WeirdServerReply, "The Oblivious HTTP relay answered with Content-Type (none), not message/ohttp-res")]
+    [DataRow(200, "text/\u001b[2J", CurlExitCode.WeirdServerReply, "The Oblivious HTTP relay answered with Content-Type text/\\x1B[2J, not message/ohttp-res")]
     public async Task ExecuteAsync_RelayDoesNotAnswerWithAnEncapsulatedResponse_Fails(int status, string? contentType, CurlExitCode exitCode, string message)
     {
         FakeObliviousServers servers = new() { RelayStatus = status, RelayContentType = contentType };
@@ -253,6 +254,15 @@ public sealed class ObliviousHttpTransferHookTests
         TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), _ => ValueTask.FromResult(refused));
 
         Assert.AreSame(refused, result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnUnreadableReplyQuotingControlCharacters_EscapesThem()
+    {
+        TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, KeysUrl).ExecuteAsync(Context(), _ => throw new FormatException("bad \u001b\nfield"));
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual("Oblivious HTTP: bad \\x1B\\x0Afield", result.ErrorMessage);
     }
 
     [TestMethod]

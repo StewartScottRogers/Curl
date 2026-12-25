@@ -258,4 +258,17 @@ public sealed class WebDavMultistatusReaderTests
 
     private static WebDavResourceEntry ReadSingleSuccessful(string properties) =>
         ReadSingle($"<propstat><prop>{properties}</prop><status>HTTP/1.1 200 OK</status></propstat>");
+
+    [TestMethod]
+    [DataRow("<multistatus xmlns=\"DAV:\"><response><href>/r</href><status>FTP\u001b</status></response></multistatus>")]
+    [DataRow("<multistatus xmlns=\"DAV:\"><response><href>/r</href><status>FTP&#xA;200</status></response></multistatus>")]
+    [DataRow("<multistatus xmlns=\"urn:a&#xA;b\"/>")]
+    [DataRow("<multistatus xmlns=\"DAV:\">\u001b</multistatus>")]
+    public void Read_RefusedBodyHoldingControlCharacters_SaysWhyWithNone(string body)
+    {
+        var result = WebDavMultistatusReader.Read(body);
+
+        Assert.IsFalse(result.Succeeded);
+        Assert.IsFalse(result.Failure!.Any(char.IsControl), result.Failure);
+    }
 }

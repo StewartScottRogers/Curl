@@ -95,15 +95,17 @@ public sealed partial class HandBuiltTlsProviderTests
 
     // curl 8.24.0 finds the issuer in the chain that verified, so the server need not send it (measured on OpenSSL 4.1.1, ADR-1795).
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_WithCertStatusAndAGoodStapleWhoseIssuerTheServerDidNotSend_Connects()
+    [DataRow(SchannelBuild, DisplayName = "Schannel, --http3 falling back to TCP (ADR-1822)")]
+    [DataRow(OpenSslBuild, DisplayName = "OpenSSL")]
+    public async Task AuthenticateAsClientAsync_WithCertStatusAndAGoodStapleWhoseIssuerTheServerDidNotSend_Connects(bool matchesSchannelBuild)
     {
         using var pki = new OcspTestPki();
         var testServer = new Tls13TestServer(pki.LeafCredential) { LeafExtensions = [StatusRequestExtension.EncodeOcspResponse(pki.Response(DateTimeOffset.UtcNow).Build())] };
-        var options = new TlsClientOptions(CaCertificateFile: WriteFile("ocsp-ca.pem", pki.Ca.ExportCertificatePem()), RequireCertificateStatus: true);
+        var options = new TlsClientOptions(CaCertificateFile: WriteFile("ocsp-ca.pem", pki.Ca.ExportCertificatePem()), SkipRevocationCheck: true, RequireCertificateStatus: true);
         var events = new RecordingTransferEvents();
         Diagnostics.Arrange("server", "TLS 1.3 staples a good OCSP response and sends its leaf alone");
 
-        var (result, _) = await HandshakeWithTestServerAsync(Provider(options, OpenSslBuild), testServer, events);
+        var (result, _) = await HandshakeWithTestServerAsync(Provider(options, matchesSchannelBuild), testServer, events);
 
         ActConnectResult(result);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
@@ -184,9 +186,9 @@ public sealed partial class HandBuiltTlsProviderTests
         }
     }
 
-    // curl stops before the status line for a response it never found the certificate in.
+    // curl stops before the status line for a response it never found the certificate in, and writes only why (curl 8.24.0, ADR-1822).
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_WithCertStatusAndNoStapledResponse_ReportsNoStatusLine()
+    public async Task AuthenticateAsClientAsync_WithCertStatusAndNoStapledResponse_ReportsTheReasonAndNoStatusLine()
     {
         using var pki = new OcspTestPki();
         var events = new RecordingTransferEvents();
@@ -203,9 +205,8 @@ public sealed partial class HandBuiltTlsProviderTests
         ActConnectResult(result);
         Diagnostics.Act("info lines", events.Info.Count);
         Diagnostics.Assert("exit code", CurlExitCode.SslInvalidCertStatus, result.ExitCode);
-        Diagnostics.Assert("info lines", 0, events.Info.Count);
         Assert.AreEqual(CurlExitCode.SslInvalidCertStatus, result.ExitCode);
-        Assert.IsEmpty(events.Info);
+        Assert.AreEqual("No OCSP response received", Assert.ContainsSingle(events.Info));
     }
 
     // The TLS 1.2 client asks too: a server-side SslStream staples nothing.
@@ -270,7 +271,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     // Under -k the OpenSSL build trusts no OCSP responder, so even a good staple is exit 91
-    // (CGR-167, ADR-0862); the OpenSSL build also writes the failure under -v (STD-401, BL-6710).
+    // (CGR-167, ADR-0862), and the failure is written under -v (STD-401, BL-6710, ADR-1822).
     [TestMethod]
     [DataRow(SchannelBuild)]
     [DataRow(OpenSslBuild)]
@@ -292,7 +293,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("info lines", events.Info.Count);
         Diagnostics.Assert("exit code", CurlExitCode.SslInvalidCertStatus, result.ExitCode);
         Diagnostics.Assert("error message", "OCSP response verification failed", result.ErrorMessage);
-        string[] expectedInfo = matchesSchannelBuild ? [] : ["OCSP response verification failed"];
+        string[] expectedInfo = ["OCSP response verification failed"];
         Diagnostics.Assert("info lines", expectedInfo.Length, events.Info.Count);
         Assert.AreEqual(CurlExitCode.SslInvalidCertStatus, result.ExitCode);
         Assert.AreEqual("OCSP response verification failed", result.ErrorMessage);
@@ -328,7 +329,7 @@ public sealed partial class HandBuiltTlsProviderTests
         var (client, server) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(() => new Tls13RecordTestServer(server, testServer).HandshakeAsync());
 
-        var plaintext = new StreamConnection(client, ServerEndPoint);
+        var plaintext = new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer };
         var result = events is null
             ? await provider.AuthenticateAsClientAsync(plaintext, CertificateHost, CancellationToken.None)
             : await provider.AuthenticateAsClientAsync(plaintext, CertificateHost, events, CancellationToken.None);

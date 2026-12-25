@@ -18,26 +18,27 @@ internal static class ResumableUploadOutcome
     {
         var fail = context.Http?.Fail ?? HttpFailMode.None;
         var failed = fail != HttpFailMode.None && response.StatusCode >= 400;
-        var head = response.Head;
         if (!(failed && fail == HttpFailMode.Fail))
         {
             await WriteResponseAsync(context, response);
         }
 
-        var report = new TransferReport
-        {
-            ResponseCode = response.StatusCode,
-            HttpVersion = HttpVersion.Version11,
-            Method = response.Method,
-            ResponseHeaders = response.Headers,
-            HeaderSize = head.Length,
-            UploadSize = uploadSize,
-            DownloadSize = response.Body.Length,
-        };
+        var report = ReportOf(response, uploadSize);
         return ErrorOf(response, failed) is { } error
             ? TransferResult.Failure(CurlExitCode.HttpReturnedError, error) with { Report = report }
             : TransferResult.Success(response.Body.Length) with { Report = report };
     }
+
+    private static TransferReport ReportOf(ResumableUploadExchange response, long uploadSize) => new()
+    {
+        ResponseCode = response.StatusCode,
+        HttpVersion = HttpVersion.Version11,
+        Method = response.Method,
+        ResponseHeaders = response.Headers,
+        HeaderSize = response.Head.Length,
+        UploadSize = response.SentNoUploadBytes ? 0 : uploadSize,
+        DownloadSize = response.Body.Length,
+    };
 
     private static string? ErrorOf(ResumableUploadExchange response, bool failed)
     {

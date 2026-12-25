@@ -15,7 +15,8 @@ namespace Curl.Extended.Protocol.McpClient.StreamableHttp;
 /// Each message is a POST with <c>Accept: application/json, text/event-stream</c>. The <c>Mcp-Session-Id</c> a response
 /// assigns is sent on every later request, and <see cref="ProtocolVersion"/>, once the caller sets it after initialization,
 /// as <c>MCP-Protocol-Version</c>. A connection is kept for the next exchange only when its response was read to its end and
-/// leaves it open; otherwise it is disposed and the next exchange opens another. Every failure of an exchange is an
+/// leaves it open; otherwise it is disposed and the next exchange opens another. A <c>ping</c> the server sends in an event
+/// stream is answered by a POST on a second connection, closed once accepted, while the stream stays open. Every failure of an exchange is an
 /// <see cref="McpHttpException"/>, or the <see cref="McpWireFormatException"/> of a message that is not JSON-RPC.
 /// </remarks>
 public sealed class McpStreamableHttpTransport : IAsyncDisposable
@@ -24,6 +25,8 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     private readonly string authority;
     private readonly string target;
     private readonly IReadOnlyList<string> headerFields;
+    private readonly Func<string, IReadOnlyList<string>>? headerFieldsOfFurtherRequest;
+    private bool sentFirstRequest;
     private IConnection? connection;
     private McpHttpConnectionReader? reader;
     private string? protocolVersion;
@@ -34,13 +37,17 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     /// <param name="target">The MCP endpoint's request target in origin form, such as <c>/mcp</c>, already percent-encoded.</param>
     /// <param name="headerFields">Fields every request carries after <c>Host</c>, each as <c>Name: value</c> without its line
     /// end, such as <c>Authorization</c> and <c>User-Agent</c> (ADR-1243); none when <see langword="null"/>.</param>
-    public McpStreamableHttpTransport(Func<CancellationToken, ValueTask<IConnection>> openConnection, string authority, string target, IReadOnlyList<string>? headerFields = null)
+    /// <param name="headerFieldsOfFurtherRequest">Given the method of each request after the first, gives the fields it carries in place
+    /// of <paramref name="headerFields"/>, so a signature that names one request is made anew (ADR-1888); <paramref name="headerFields"/>
+    /// on every request when <see langword="null"/>.</param>
+    public McpStreamableHttpTransport(Func<CancellationToken, ValueTask<IConnection>> openConnection, string authority, string target, IReadOnlyList<string>? headerFields = null, Func<string, IReadOnlyList<string>>? headerFieldsOfFurtherRequest = null)
     {
         ArgumentNullException.ThrowIfNull(openConnection);
         this.openConnection = openConnection;
         this.authority = RequireVisibleAscii(authority, nameof(authority));
         this.target = RequireVisibleAscii(target, nameof(target));
         this.headerFields = headerFields ?? [];
+        this.headerFieldsOfFurtherRequest = headerFieldsOfFurtherRequest;
     }
 
     /// <summary>Gets the session id the server assigned with <c>Mcp-Session-Id</c> ("Session Management"), or <see langword="null"/>.</summary>
@@ -59,7 +66,8 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
 
     /// <summary>
     /// Sends a JSON-RPC request as a POST and returns its response from the <c>application/json</c> or <c>text/event-stream</c>
-    /// reply ("Sending Messages to the Server"), skipping the server's own requests and notifications in an event stream.
+    /// reply ("Sending Messages to the Server"). In an event stream a server's <c>ping</c> is answered with an empty result
+    /// ("Utilities &gt; Ping") and its other requests and notifications are skipped.
     /// </summary>
     /// <param name="request">The request.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
@@ -134,7 +142,7 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     private static McpHttpException NoResponse() =>
         new(McpHttpFailure.NoResponse, "The reply ended without the response to the request.");
 
-    private static async Task<McpResponse> ReadEventStreamResponseAsync(McpEventStreamReader events, long awaitedId, CancellationToken cancellationToken)
+    private async Task<McpResponse> ReadEventStreamResponseAsync(McpEventStreamReader events, long awaitedId, CancellationToken cancellationToken)
     {
         for (var data = await events.ReadEventDataAsync(cancellationToken); data is not null; data = await events.ReadEventDataAsync(cancellationToken))
         {
@@ -142,9 +150,33 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
             {
                 return response;
             }
+
+            if (McpResponseReader.WritePingAnswer(data) is { } answer)
+            {
+                await PostPingAnswerAsync(answer, cancellationToken);
+            }
         }
 
         throw NoResponse();
+    }
+
+    /// <summary>
+    /// POSTs <paramref name="answer"/> on a connection of its own, because the current one still carries the event stream
+    /// being read, then closes it and takes the stream's connection back.
+    /// </summary>
+    private async Task PostPingAnswerAsync(byte[] answer, CancellationToken cancellationToken)
+    {
+        var (streamConnection, streamReader) = (connection, reader);
+        (connection, reader) = (null, null);
+        try
+        {
+            await SendNotificationAsync(answer, cancellationToken);
+            await CloseConnectionAsync();
+        }
+        finally
+        {
+            (connection, reader) = (streamConnection, streamReader);
+        }
     }
 
     /// <summary>
@@ -196,7 +228,7 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     private string FormatHead(string method, int? bodyLength)
     {
         var head = new StringBuilder().Append(method).Append(' ').Append(target).Append(" HTTP/1.1\r\nHost: ").Append(authority).Append("\r\n");
-        foreach (string field in headerFields)
+        foreach (string field in FieldsOfNextRequest(method))
         {
             head.Append(field).Append("\r\n");
         }
@@ -209,6 +241,17 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
         AppendField(head, "Mcp-Session-Id", SessionId);
         AppendField(head, "MCP-Protocol-Version", protocolVersion);
         return head.Append("\r\n").ToString();
+    }
+
+    private IReadOnlyList<string> FieldsOfNextRequest(string method)
+    {
+        if (!sentFirstRequest)
+        {
+            sentFirstRequest = true;
+            return headerFields;
+        }
+
+        return headerFieldsOfFurtherRequest?.Invoke(method) ?? headerFields;
     }
 
     private static void AppendField(StringBuilder head, string name, string? value)

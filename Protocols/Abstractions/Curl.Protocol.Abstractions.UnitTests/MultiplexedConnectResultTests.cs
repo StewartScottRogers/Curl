@@ -144,6 +144,26 @@ public sealed class MultiplexedConnectResultTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WithPeerCertificates_OfAFailure_GivesTheConnectResultTheCertificatesAndKeepsTheRest(bool refusedBeforeOpening)
+    {
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
+        var failed = refusedBeforeOpening
+            ? MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.PeerFailedVerification, "no")
+            : MultiplexedConnectResult.Failed(CurlExitCode.PeerFailedVerification, "no");
+
+        var listed = failed.WithPeerCertificates(chain);
+        var connect = listed.ToConnectResult(_ => throw new AssertFailedException("opened"));
+
+        Assert.IsEmpty(failed.PeerCertificates);
+        Assert.AreEqual(refusedBeforeOpening, listed.IsRefusedBeforeOpening);
+        Assert.AreSame(chain, connect.PeerCertificates);
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, connect.ExitCode);
+        Assert.AreEqual("no", connect.ErrorMessage);
+    }
+
+    [TestMethod]
     [DataRow(true, -1)]
     [DataRow(false, 0)]
     public void ToConnectResult_OfAFailure_NumbersNoConnectionOnlyWhenRefusedBeforeOpening(bool refused, int expectedNumber)

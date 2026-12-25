@@ -20,6 +20,19 @@ public sealed class MasqueUpgradeTests
             Encoding.ASCII.GetString(MasqueUpgrade.BuildRequest(new Uri("https://proxy.example.org:4443/ip?t=%2A"), MasqueTunnelKind.ConnectIp)));
 
     [TestMethod]
+    [DataRow("https://user:pw@localhost:4443/m?h=a", "user:pw")]
+    [DataRow("https://us%40r:p%3Aw%20@localhost:4443/m?h=a", "us@r:p:w ")]
+    [DataRow("https://user@localhost:4443/m?h=a", "user:")]
+    public void BuildRequest_UserInfoInTheUri_GoesInAuthorizationAndNotTheRequestLine(string target, string credentials)
+    {
+        var request = Encoding.ASCII.GetString(MasqueUpgrade.BuildRequest(new Uri(target), MasqueTunnelKind.ConnectUdp));
+
+        Assert.AreEqual(
+            $"GET https://localhost:4443/m?h=a HTTP/1.1\r\nHost: localhost:4443\r\nAuthorization: Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials))}\r\nConnection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
+            request);
+    }
+
+    [TestMethod]
     [DataRow("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: connect-udp", false)]
     [DataRow("HTTP/1.1 101 Switching Protocols\r\nbad line\r\nupgrade:CONNECT-IP\r\nconnection: keep-alive, upgrade", true)]
     [DataRow("HTTP/1.1 101\r\nConnection: Upgrade\r\nUpgrade: connect-udp", false)]
@@ -58,5 +71,13 @@ public sealed class MasqueUpgradeTests
         var exception = Assert.ThrowsExactly<MasqueException>(() => MasqueUpgrade.CheckReply(head, MasqueTunnelKind.ConnectIp));
         Assert.IsNull(exception.StatusCode);
         StringAssert.Contains(exception.Message, "malformed status line");
+    }
+
+    [TestMethod]
+    public void CheckReply_MalformedStatusLineHoldingControlCharacters_QuotesItEscaped()
+    {
+        var exception = Assert.ThrowsExactly<MasqueException>(() => MasqueUpgrade.CheckReply("HTTP/2 \u001b[2J\n101", MasqueTunnelKind.ConnectUdp));
+
+        Assert.AreEqual("MASQUE proxy sent a malformed status line: HTTP/2 \\x1B[2J\\x0A101", exception.Message);
     }
 }

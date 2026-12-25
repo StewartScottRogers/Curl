@@ -42,6 +42,19 @@ The finding, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found it again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-552 [Low] (PARTLY FIXED): Wrong Negotiate error text for unusable credential caches
+
+- **Notation:** `P` is the server port. `port` is the .NET build. References are curl 8.24.0: `ci` = curlimages/curl, `byo` = byo-curl (both Linux, OpenSSL), `off` = the official Windows build; `sys` is Windows' own curl 8.23.0 (Schannel). `root.pem` signs `int.pem`, which signs the leaf for `localhost`; `leaf.pem` holds the leaf and the intermediate; `cli.*` is a client certificate from the same intermediate. On Linux the port uses .NET `SslStream` by default, and its hand-built TLS client with `-v`, `--trace*`, `--cert`, `--cert-status`, `--ssl-sessions` or `--tls-earlydata`.
+- **Low, Confirmed. Negotiate. Linux.**
+- **Set-up:** any server that answers 401 with `WWW-Authenticate: Negotiate`.
+- **Repro:** `KRB5CCNAME=/etc/hostname curl -q -v --negotiate -u : http://localhost:P/`; also `KRB5CCNAME=MEMORY:` and `KCM:`
+- **Expected:** `gss_acquire_cred() failed: ... No Kerberos credentials available: Unsupported credentials cache format version number (filename: ...)`; `(default cache: MEMORY:)`; `No KCM server found`.
+- **Actual:** `gss_init_sec_context() failed: ... SPNEGO cannot find mechanisms to negotiate.`
+- **Source:** the Kerberos credential-cache code in `Security/Authentication`.
+- **Acceptance:** texts equal.
+
 ## Acceptance criteria
 
 - [ ] STD-552's acceptance check holds on the platforms it names.

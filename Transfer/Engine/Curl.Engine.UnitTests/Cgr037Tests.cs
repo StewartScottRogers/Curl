@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Api.Options.Tls;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
+using HttpVersion = Curl.Api.Options.Http.HttpVersion;
 
 namespace Curl.Engine;
 
@@ -119,7 +120,7 @@ public sealed class Cgr037Tests
     {
         ScriptedConnector proxy = new([Forbidden]);
         TcpConnector connector = EngineComposition.CreateDohConnector(
-            EngineTraceComponents.None, new EasyTlsOptions(), new ScriptedTcpDialer(proxy), TimeProvider.System);
+            EngineTraceComponents.None, new EasyTlsOptions(), HttpVersion.None, new ScriptedTcpDialer(proxy), TimeProvider.System);
 
         ConnectResult result = await connector.ConnectAsync(
             new ConnectTarget("127.0.0.1", 21801, true) { Proxy = new ProxyEndpoint(ProxyKind.Http, "127.0.0.1", 21803, null) },

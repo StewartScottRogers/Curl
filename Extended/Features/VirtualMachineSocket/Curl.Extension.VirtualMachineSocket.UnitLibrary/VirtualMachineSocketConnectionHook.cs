@@ -15,6 +15,9 @@ internal sealed class VirtualMachineSocketConnectionHook(VirtualMachineSocketAdd
     /// <summary>Gets the address the hook connects to.</summary>
     public VirtualMachineSocketAddress Address => address;
 
+    /// <summary>Gets <see langword="true" />: every connection opens the one socket, whatever host is asked for.</summary>
+    public bool ReachesOneEndpointOnly => true;
+
     /// <inheritdoc />
     public IConnector ConnectorOver(IConnector curlConnector) => new VirtualMachineSocketConnector(address, opener);
 

@@ -46,7 +46,7 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
             AzureStorageClient client = new(new SslRequiredConnector(connector, context), context, new AzureStorageRequestAuthorizer(context.TimeProvider), credential, headReporter);
             context.Progress.ReportTransferStarted();
             long downloaded = await TransferAsync(context, client, endpoint, output);
-            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
+            return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0), SourceLastWriteUnixSeconds = headReporter.LastModifiedUnixSeconds };
         }
         catch (AzureStorageRequestException failure)
         {
@@ -77,6 +77,7 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
         failure switch
         {
             AzureStorageHttpFailure.ReceiveFailed => CurlExitCode.RecvError,
+            AzureStorageHttpFailure.SendFailed => CurlExitCode.SendError,
             AzureStorageHttpFailure.BodyShort => CurlExitCode.PartialFile,
             _ => CurlExitCode.WeirdServerReply,
         };

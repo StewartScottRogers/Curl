@@ -402,6 +402,38 @@ public sealed class PoolingConnectorMultiplexingTests
         Assert.AreEqual(1L, second.ConnectionNumber);
     }
 
+    /// <summary>
+    /// Holds the cache's lock, which waking a waiting transfer needs, until the failed connect has its number: were the
+    /// waiter woken first, it could take the number before the connection tried first (BL-7329). The connect goes on with a
+    /// thread of its own, which a busy thread pool cannot hold up.
+    /// </summary>
+    [TestMethod]
+    public async Task ConnectAsync_AConnectThatFails_TakesItsNumberBeforeItWakesTheWaitingTransfer()
+    {
+        await using var cache = new ConnectionCache(_time);
+        await using var pool = new PoolingConnector(_inner, cache, configuration: null) { WaitsForMultiplexing = true };
+        _inner.Failure = ConnectResult.Refused("Failed to connect");
+        var gate = _inner.GateNext(TaskCreationOptions.None);
+        var opening = pool.ConnectAsync(Target(), CancellationToken.None).AsTask();
+        Thread connectFailing = new(gate.SetResult);
+
+        Diagnostics.Arrange("next number while opening", cache.NextConnectionNumber);
+
+        bool isNumbered;
+        lock (cache.Gate)
+        {
+            connectFailing.Start();
+            isNumbered = SpinWait.SpinUntil(() => cache.NextConnectionNumber == 1, TimeSpan.FromSeconds(30));
+        }
+
+        var failed = await opening;
+
+        Diagnostics.Act("failed connect number", failed.ConnectionNumber);
+        Diagnostics.Assert("numbered while no waiter can be woken", true, isNumbered);
+        Assert.IsTrue(isNumbered);
+        Assert.AreEqual(0L, failed.ConnectionNumber);
+    }
+
     [TestMethod]
     public async Task ConnectAsync_WaitingForAConnectThatThrows_OpensItsOwnAndTheOpenerSeesTheException()
     {
@@ -466,9 +498,9 @@ public sealed class PoolingConnectorMultiplexingTests
 
         public Exception? Exception { get; set; }
 
-        public TaskCompletionSource GateNext()
+        public TaskCompletionSource GateNext(TaskCreationOptions options = TaskCreationOptions.RunContinuationsAsynchronously)
         {
-            gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            gate = new TaskCompletionSource(options);
             return gate;
         }
 

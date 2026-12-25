@@ -7,6 +7,21 @@ namespace Curl.Extended.Protocol.Mqtt5;
 public sealed class Mqtt5SchemeHandlerTests
 {
     [TestMethod]
+    [DataRow("mqtt5://broker/t", "0-9", null)]
+    [DataRow("mqtt5://broker/t", null, 5L)]
+    [DataRow("mqtt5+ws://broker/t", "0-9", null)]
+    [DataRow("mqtt5+ws://broker/t", null, 5L)]
+    public async Task ExecuteAsync_RangeOrResume_IsExit4BeforeConnecting(string url, string? range, long? resumeFrom)
+    {
+        TransferContext context = new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), RangeText = range, ResumeFrom = resumeFrom };
+
+        TransferResult result = await new Mqtt5SchemeHandler(new ScriptedMqtt5Connector(ConnectResult.Refused("The server was contacted."))).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, "does not support -");
+    }
+
+    [TestMethod]
     [DataRow("mqtt5://broker/t", 1883, false)]
     [DataRow("mqtt5s://broker/t", 8883, true)]
     [DataRow("MQTT5+WS://broker/t", 80, false)]

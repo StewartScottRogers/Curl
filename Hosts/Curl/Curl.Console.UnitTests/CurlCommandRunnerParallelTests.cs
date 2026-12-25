@@ -320,11 +320,12 @@ public sealed class CurlCommandRunnerParallelTests
     }
 
     [TestMethod]
-    public async Task RunAsync_RequestMethodsConflictInALaterGroup_WaitsForTheRunningTransferThenRefuses()
+    public async Task RunAsync_RequestMethodsConflictAfterMoreTransfersThanParallelMax_PerformsAllButTheLastThenRefuses()
     {
+        // curl 8.24.0 aborts the last --parallel-max transfers (BL-7328, ADR-1930).
         HeldTransferHandler http = new();
 
-        Task<int> run = RunAsync(http, ["-Z", "-s", A, "--next", "-I", "-d", "x", B]);
+        Task<int> run = RunAsync(http, ["-Z", "-s", "--parallel-max", "1", A, B, "--next", "-I", "-d", "x", B]);
         await http.WhenStartedAsync("/a");
         http.Finish("/a", "a");
 
@@ -333,6 +334,7 @@ public sealed class CurlCommandRunnerParallelTests
         Diagnostics.Diff("stdout", "a", Lf(standardOutput.Text));
         Assert.AreEqual(2, exitCode);
         Assert.AreEqual("a", standardOutput.Text);
+        Assert.HasCount(1, http.Started);
     }
 
     [TestMethod]

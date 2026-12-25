@@ -28,8 +28,17 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     /// </summary>
     public int WinLdapLostResultCode { get; private set; } = WinLdapResultText.ServerDown;
 
+    /// <summary>
+    /// Gets the TLS library's text once a read has found that the server ended the TLS connection without
+    /// <c>close_notify</c>; otherwise <see langword="null" />.
+    /// </summary>
+    public string? MissingCloseNotifyText => reader.MissingCloseNotifyText;
+
     /// <summary>Whether a send failed with an I/O error, after which every read finds the server closed.</summary>
     private bool sendFailed;
+
+    /// <summary>Gets or sets the certificates of the handshake StartTLS made, or refused once made, for <c>%{certs}</c>.</summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; set; } = [];
 
     /// <summary>
     /// Sends and reads every later message through the SASL security layer, sealed with the

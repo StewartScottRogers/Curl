@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.Kafka;
+using Curl.Conformance.Extended.UnitTests.Harness;
 using static Curl.Conformance.Extended.UnitTests.Kafka.KafkaCases;
 
 namespace Curl.Conformance.Extended.UnitTests.Kafka;
@@ -12,7 +13,7 @@ namespace Curl.Conformance.Extended.UnitTests.Kafka;
 [TestClass]
 public sealed class KafkaMetadataTests
 {
-    private static readonly string[] Arguments = ["-sS", "-m", "10", $"kafka://localhost/{Topic}/0"];
+    private static readonly string[] Arguments = ["-sS", $"kafka://localhost/{Topic}/0"];
 
     [TestMethod]
     [SpecRequirement("Kafka:Guide-Metadata-2")]
@@ -22,7 +23,7 @@ public sealed class KafkaMetadataTests
         {
             KafkaReferenceBroker broker = new(Metadata(1));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
 
             Assert.HasCount(1, result.Exchanges);
             Assert.AreEqual((short)1, broker.Requests[1].ApiKey);
@@ -40,7 +41,7 @@ public sealed class KafkaMetadataTests
             KafkaReferenceBroker first = new(Metadata(2, other));
             KafkaReferenceBroker leader = new(Metadata(2, other));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, first), ReferenceRoute.Tcp(19092, leader)], Arguments);
+            CurlRunResult result = await UnmovingClockRun.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, first), ReferenceRoute.Tcp(19092, leader)], Arguments);
 
             Assert.HasCount(2, result.Exchanges);
             Assert.AreEqual(19092, result.Exchanges[1].Port);
@@ -57,7 +58,7 @@ public sealed class KafkaMetadataTests
         {
             KafkaReferenceBroker broker = new(new KafkaMetadataApi([ThisBroker], []));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await RunEndingLeaderRetryDelaysAsync(ReferenceRoute.Tcp(Port, broker), Arguments);
 
             Assert.AreEqual(8, result.ExitCode);
             Assert.HasCount(10, broker.Requests);
@@ -71,7 +72,7 @@ public sealed class KafkaMetadataTests
         {
             KafkaReferenceBroker broker = new(new KafkaMetadataApi([ThisBroker], [new KafkaReferenceTopic(Topic, 0, [new KafkaReferencePartition(0, 5, -1)])]));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tcp(Port, broker)], Arguments);
+            CurlRunResult result = await RunEndingLeaderRetryDelaysAsync(ReferenceRoute.Tcp(Port, broker), Arguments);
 
             Assert.AreEqual(8, result.ExitCode);
             Assert.AreEqual($"curl: (8) Kafka broker answered error 5 (LEADER_NOT_AVAILABLE) for topic {Topic} partition 0" + Environment.NewLine, Text(result.StandardError));
@@ -85,10 +86,17 @@ public sealed class KafkaMetadataTests
             using X509Certificate2 certificate = ReferenceCertificate.CreateSelfSigned("localhost");
             KafkaReferenceBroker broker = new(new KafkaMetadataApi([ThisBroker with { Port = 9093 }], []));
 
-            CurlRunResult result = await ExtendedConformanceHarness.RunAsync(CurlRunner, [ReferenceRoute.Tls(9093, broker, certificate)], ["-sS", "-k", "-m", "10", $"kafkas://localhost/{Topic}/0"]);
+            CurlRunResult result = await RunEndingLeaderRetryDelaysAsync(ReferenceRoute.Tls(9093, broker, certificate), ["-sS", "-k", $"kafkas://localhost/{Topic}/0"]);
 
             Assert.AreEqual(ReferenceTransport.Tls, result.Exchanges.Single().Transport);
             Assert.AreEqual(((short)3, 1), (broker.Requests[0].ApiKey, broker.Requests[0].CorrelationId));
             Assert.AreEqual(8, result.ExitCode);
         });
+
+    // curl asks again 250 ms after a retriable error; only that wait ends, and at once.
+    private static Task<CurlRunResult> RunEndingLeaderRetryDelaysAsync(ReferenceRoute route, string[] arguments)
+    {
+        SelectedWaitClock clock = new(TimeSpan.FromMilliseconds(250));
+        return clock.EndingEachWaitAsync(ExtendedConformanceHarness.RunAsync(CurlRunner, [route], arguments, timeProvider: clock), arguments);
+    }
 }

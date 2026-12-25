@@ -1335,6 +1335,15 @@ public sealed class CommandLineOptions
     public string? CaCertificateDirectory { get; internal set; }
 
     /// <summary>
+    /// The CA file the environment names for HTTP/3 connections alone, verbatim; <see langword="null"/> for none. Only the Windows
+    /// build has one: it reads <c>CURL_CA_BUNDLE</c>, or else <c>SSL_CERT_FILE</c>, over QUIC and not over TCP (ADR-1896).
+    /// </summary>
+    public string? Http3CaCertificateFile { get; internal set; }
+
+    /// <summary>The CA directory the environment names for HTTP/3 connections alone (<c>SSL_CERT_DIR</c>), as <see cref="Http3CaCertificateFile"/> is the file.</summary>
+    public string? Http3CaCertificateDirectory { get; internal set; }
+
+    /// <summary>
     /// The <c>--crlfile</c> certificate revocation list file, verbatim, checked as <c>--cacert</c> is;
     /// <see langword="null"/> when not given. The last value wins. Applied by BL-608 to BL-610.
     /// </summary>

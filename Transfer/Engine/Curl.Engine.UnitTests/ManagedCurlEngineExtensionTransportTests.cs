@@ -85,6 +85,40 @@ public sealed class ManagedCurlEngineExtensionTransportTests
         }
     }
 
+    // ADR-1828 (BL-7238): the resolver's checks may differ from the transfer's, and the tunnel is lent before any connection.
+    [TestMethod]
+    public async Task CreateTransports_WithResolverChecksOfTheirOwn_JudgesTheDohConnectionsByThem()
+    {
+        await using ManagedCurlEngine engine = new(null);
+        RefusingConnector resolverChecking = new();
+        EasyOptions options = new() { Network = new EasyNetworkOptions { DohUrl = "https://127.0.0.1:1/dns-query" } };
+        EngineExtensionHooks hooks = new() { CertificateCheckingConnectorOver = _ => throw new AssertFailedException("the transfer's checks"), ResolverCertificateCheckingConnectorOver = _ => resolverChecking };
+
+        CurlTransports transports = ManagedCurlEngine.CreateTransports(options, engine.Shared, hooks);
+        _ = await transports.DnsResolver.ResolveAsync("hook.example", TestContext.CancellationToken);
+
+        Assert.IsNotEmpty(resolverChecking.Targets);
+    }
+
+    [TestMethod]
+    public async Task PerformAsync_WithCertificateChecks_LendsThemTheTunnelBeforeTheTransferConnects()
+    {
+        int lent = 0;
+        RefusingConnector tunnel = new();
+        await using ManagedCurlEngine engine = new(null, _ => new EngineExtensionHooks
+        {
+            ConnectorOver = (_, _) => tunnel,
+            LendTunnelToCertificateChecks = (_, _, _) => lent += tunnel.Targets.Count == 0 ? 1 : 100,
+        });
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = "http://hook.example/" } };
+
+        _ = await easy.PerformAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(1, lent);
+        Assert.IsNotEmpty(tunnel.Targets);
+    }
+
     [TestMethod]
     public async Task PerformAsync_TftpWithARefusalNamingDatagramConnector_ReportsTheNamedFailure()
     {
@@ -132,6 +166,32 @@ public sealed class ManagedCurlEngineExtensionTransportTests
 
         Assert.IsNotNull(asked);
         Assert.IsNotEmpty(asked.Connector.HttpOverTlsApplicationProtocols);
+    }
+
+    // ADR-1815 (EXT-268): an extension's own request goes through the tunnel the transfer goes through.
+    [TestMethod]
+    public async Task PerformAsync_WithAConnectionHook_LendsTheExtensionsAConnectorThatGoesThroughIt()
+    {
+        EngineExtensionTransfer? asked = null;
+        RefusingConnector tunnel = new();
+        ITlsProvider? givenTls = null;
+        await using ManagedCurlEngine engine = new(
+            null,
+            transfer =>
+            {
+                asked = transfer;
+                return new EngineExtensionHooks { ExtensionRequestConnectorOver = (_, tls) => { givenTls = tls; return tunnel; } };
+            });
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = "unsupported-scheme://host/" } };
+        ConnectTarget tokenEndpoint = new("idp.example", 443, true);
+
+        _ = await easy.PerformAsync(TestContext.CancellationToken);
+        ConnectResult result = await asked!.Connector.ConnectAsync(tokenEndpoint, TestContext.CancellationToken);
+
+        Assert.AreEqual(Refused, result.ErrorMessage);
+        Assert.AreSame(tokenEndpoint, tunnel.Targets.Single());
+        Assert.IsNotNull(givenTls);
     }
 
     /// <summary>A connector that records every target and connects none.</summary>

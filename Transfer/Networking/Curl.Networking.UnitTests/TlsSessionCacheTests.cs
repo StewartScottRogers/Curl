@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
+using Curl.Protocol.Abstractions;
 using Curl.Testing;
 using Curl.Tls;
 
@@ -9,7 +11,7 @@ namespace Curl.Networking;
 [TestClass]
 public sealed class TlsSessionCacheTests
 {
-    private const string PeerKey = "example.com:443:IMPL-Curl:G";
+    private const string PeerKey = "https:example.com:443:IMPL-Curl/3:G";
 
     private static readonly DateTimeOffset Received = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
 
@@ -24,17 +26,17 @@ public sealed class TlsSessionCacheTests
     {
         Diagnostics.Arrange("peers", "example.com:443 default; h:8443 insecure with status; h:1 with ca.pem; h:1 with null options");
 
-        var plain = TlsSessionCache.PeerKey("example.com", 443, new TlsClientOptions());
-        var insecure = TlsSessionCache.PeerKey("h", 8443, new TlsClientOptions(Insecure: true, CaCertificateFile: "ca.pem", RequireCertificateStatus: true));
+        var plain = TlsSessionCache.PeerKey("example.com", new TlsSessionPeer("https", "example.com", 443), new TlsClientOptions());
+        var insecure = TlsSessionCache.PeerKey("h", new TlsSessionPeer("https", "h", 8443), new TlsClientOptions(Insecure: true, RequireCertificateStatus: true));
         Diagnostics.Act("plain key", plain);
         Diagnostics.Act("insecure key", insecure);
-        Diagnostics.Assert("plain key", "example.com:443:IMPL-Curl:G", plain);
-        Diagnostics.Assert("insecure key", "h:8443:NO-VRFY-PEER:NO-VRFY-HOST:VRFY-STATUS:IMPL-Curl:G", insecure);
+        Diagnostics.Assert("plain key", "https:example.com:443:IMPL-Curl/3:G", plain);
+        Diagnostics.Assert("insecure key", "https:h:8443:NO-VRFY-PEER:NO-VRFY-HOST:VRFY-STATUS:IMPL-Curl/3:G", insecure);
 
-        Assert.AreEqual("example.com:443:IMPL-Curl:G", TlsSessionCache.PeerKey("example.com", 443, new TlsClientOptions()));
-        Assert.AreEqual("h:8443:NO-VRFY-PEER:NO-VRFY-HOST:VRFY-STATUS:IMPL-Curl:G", TlsSessionCache.PeerKey("h", 8443, new TlsClientOptions(Insecure: true, CaCertificateFile: "ca.pem", RequireCertificateStatus: true)));
-        Assert.AreEqual($"h:1:CA-{Path.GetFullPath("ca.pem")}:IMPL-Curl:G", TlsSessionCache.PeerKey("h", 1, new TlsClientOptions(CaCertificateFile: "ca.pem")));
-        var exception = Assert.ThrowsExactly<ArgumentNullException>(() => TlsSessionCache.PeerKey("h", 1, null!));
+        Assert.AreEqual("https:example.com:443:IMPL-Curl/3:G", TlsSessionCache.PeerKey("example.com", new TlsSessionPeer("https", "example.com", 443), new TlsClientOptions()));
+        Assert.AreEqual("https:h:8443:NO-VRFY-PEER:NO-VRFY-HOST:VRFY-STATUS:IMPL-Curl/3:G", TlsSessionCache.PeerKey("h", new TlsSessionPeer("https", "h", 8443), new TlsClientOptions(Insecure: true, RequireCertificateStatus: true)));
+        Assert.StartsWith($"https:h:1:CA-{Path.GetFullPath("ca.pem")}:CA-SHA256-", TlsSessionCache.PeerKey("h", new TlsSessionPeer("https", "h", 1), new TlsClientOptions(CaCertificateFile: "ca.pem")));
+        var exception = Assert.ThrowsExactly<ArgumentNullException>(() => TlsSessionCache.PeerKey("h", new TlsSessionPeer("https", "h", 1), null!));
         Diagnostics.Act("exception type", exception.GetType().Name);
         Diagnostics.Assert("exception type", nameof(ArgumentNullException), exception.GetType().Name);
     }
@@ -45,12 +47,12 @@ public sealed class TlsSessionCacheTests
         var options = new TlsClientOptions(ClientCertificate: "client.pem", PrivateKey: "client.key", CertificateType: "pem", PrivateKeyType: "Der", Passphrase: "secret");
         Diagnostics.Arrange("options", options);
 
-        var key = TlsSessionCache.PeerKey("h", 1, options);
+        var key = TlsSessionCache.PeerKey("h", new TlsSessionPeer("https", "h", 1), options);
 
         Diagnostics.Act("key", key);
-        Assert.AreEqual($"h:1:CCERT-{Path.GetFullPath("client.pem")}:KEY-{Path.GetFullPath("client.key")}:CT-PEM:KT-DER:IMPL-Curl:G", key);
-        Assert.AreEqual(key, TlsSessionCache.PeerKey("h", 1, options with { Passphrase = null }), "the pass phrase is not part of the key (upstream test3304)");
-        Assert.AreEqual("h:1:IMPL-Curl:G", TlsSessionCache.PeerKey("h", 1, new TlsClientOptions(ClientCertificate: "", PrivateKey: "", CertificateType: "", PrivateKeyType: "")), "empty values add nothing");
+        Assert.AreEqual($"https:h:1:CCERT-{Path.GetFullPath("client.pem")}:CCERT-SHA256-UNREAD:KEY-{Path.GetFullPath("client.key")}:CT-PEM:KT-DER:IMPL-Curl/3:G", key);
+        Assert.AreEqual(key, TlsSessionCache.PeerKey("h", new TlsSessionPeer("https", "h", 1), options with { Passphrase = null }), "the pass phrase is not part of the key (upstream test3304)");
+        Assert.AreEqual("https:h:1:IMPL-Curl/3:G", TlsSessionCache.PeerKey("h", new TlsSessionPeer("https", "h", 1), new TlsClientOptions(ClientCertificate: "", PrivateKey: "", CertificateType: "", PrivateKeyType: "")), "empty values add nothing");
     }
 
     [TestMethod]
@@ -82,7 +84,7 @@ public sealed class TlsSessionCacheTests
     [TestMethod]
     public void Export_WithNoSession_IsEmpty()
     {
-        Diagnostics.Arrange("cache", "no tracked or imported session");
+        Diagnostics.Arrange("cache", "no session");
 
         var exported = new TlsSessionCache(new FixedClock(Received)).Export();
 
@@ -95,13 +97,13 @@ public sealed class TlsSessionCacheTests
     // The file bytes for a fixed session: curl's two comment lines, then the salt and the
     // HMAC-SHA256 of the peer key under it, and the packed SSL_SESSION.
     [TestMethod]
-    public void Export_TrackedSession_WritesCurlsLine()
+    public void Export_AddedSession_WritesCurlsLine()
     {
         var cache = new TlsSessionCache(new FixedClock(Received), () => Salt);
         var session = Session(maxEarlyData: 16384);
         Diagnostics.Arrange("peer key", PeerKey);
         Diagnostics.Arrange("max early data", 16384);
-        cache.Track(PeerKey, () => [session]);
+        cache.Add(PeerKey, session);
 
         string text;
         using (Diagnostics.Phase("export"))
@@ -125,14 +127,14 @@ public sealed class TlsSessionCacheTests
             "# Your SSL session cache. https://curl.se/docs/ssl-sessions.html\n# This file was generated by libcurl! Edit at your own risk.\n"
                 + $"{Convert.ToBase64String(shmac)}:{Convert.ToBase64String(packed)}\n",
             text);
-        Assert.AreEqual(text, cache.Export(), "a tracked connection is read once and its peer keeps its salt");
+        Assert.AreEqual(text, cache.Export(), "its peer keeps its salt");
     }
 
     [TestMethod]
     public void Import_ExportedFile_ResumesTheSessionForTheSamePeerOnly()
     {
         var writer = new TlsSessionCache(new FixedClock(Received), () => Salt);
-        writer.Track(PeerKey, () => [Session()]);
+        writer.Add(PeerKey, Session());
         var text = writer.Export();
         Diagnostics.Arrange("peer key", PeerKey);
         Diagnostics.Arrange("exported lines", text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
@@ -143,8 +145,8 @@ public sealed class TlsSessionCacheTests
             Assert.AreEqual(0, reader.Import(text.Replace("\n", "\r\n", StringComparison.Ordinal) + "\n  \n", "f").Count);
         }
 
-        Diagnostics.Act("other peer", reader.Take("other:443:IMPL-Curl:G") is null ? "null" : "session");
-        Assert.IsNull(reader.Take("other:443:IMPL-Curl:G"));
+        Diagnostics.Act("other peer", reader.Take("other:443:IMPL-Curl/3:G") is null ? "null" : "session");
+        Assert.IsNull(reader.Take("other:443:IMPL-Curl/3:G"));
         var resumed = reader.Take(PeerKey);
         Diagnostics.Act("same peer", resumed is null ? "null" : "session");
         Diagnostics.Assert("same peer", "session", resumed is null ? "null" : "session");
@@ -161,7 +163,7 @@ public sealed class TlsSessionCacheTests
     public void Import_UnusedLine_IsWrittenBackUnchanged()
     {
         var writer = new TlsSessionCache(new FixedClock(Received), () => Salt);
-        writer.Track(PeerKey, () => [Session()]);
+        writer.Add(PeerKey, Session());
         var text = writer.Export();
         var reader = new TlsSessionCache(new FixedClock(Received));
         Diagnostics.Arrange("imported text", text);
@@ -234,22 +236,22 @@ public sealed class TlsSessionCacheTests
         Diagnostics.Assert("take after TLS 1.2 replaced", "null", "checked by the next assertion");
         Assert.IsNull(cache.Take(PeerKey), "the TLS 1.2 session replaced the TLS 1.3 one and is not offered");
 
-        Diagnostics.Arrange("second import", "a TLS 1.2 line, a TLS 1.3 line, an undecodable line");
-        cache.Import(string.Join('\n', Line(good with { ProtocolId = 0x0303 }), Line(good), Line(good with { SessionData = [1, 2] })), "f");
+        Diagnostics.Arrange("second import", "a TLS 1.2 line, an undecodable line, a TLS 1.3 line");
+        cache.Import(string.Join('\n', Line(good with { ProtocolId = 0x0303 }), Line(good with { SessionData = [1, 2] }), Line(good)), "f");
         Diagnostics.Act("exported lines after second import", cache.Export().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
         Diagnostics.Assert("take after second import", "a session", "checked by the next assertion");
-        Assert.IsNotNull(cache.Take(PeerKey), "the undecodable newest is dropped, the one before it offered");
+        Assert.IsNotNull(cache.Take(PeerKey), "the undecodable oldest is dropped, the one after it offered");
     }
 
     [TestMethod]
-    public void Track_KeepsTheNewestTwoUnexpiredSessionsPerPeer()
+    public void Add_KeepsTheNewestTwoUnexpiredSessionsPerPeer()
     {
         var clock = new FixedClock(Received);
         var cache = new TlsSessionCache(clock, () => Salt);
         var sessions = Enumerable.Range(1, 3).Select(value => Session(ticket: (byte)value)).ToArray();
-        Diagnostics.Arrange("sessions tracked", "three for the peer, one short-lived (10 s) for another");
-        cache.Track(PeerKey, () => sessions);
-        cache.Track("short:443:IMPL-Curl:G", () => [Session(lifetime: 10)]);
+        Diagnostics.Arrange("sessions added", "three for the peer, one short-lived (10 s) for another");
+        Array.ForEach(sessions, session => cache.Add(PeerKey, session));
+        cache.Add("short:443:IMPL-Curl/3:G", Session(lifetime: 10));
 
         clock.Now = Received.AddSeconds(60);
         var lines = cache.Export().Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(2).ToArray();
@@ -258,10 +260,49 @@ public sealed class TlsSessionCacheTests
         Diagnostics.Assert("session lines after 60 s", 2, lines.Length);
 
         Assert.HasCount(2, lines);
-        Diagnostics.Assert("newest ticket taken first", 3, "checked by the next assertion");
-        Assert.AreEqual(3, cache.Take(PeerKey)!.Ticket[0]);
+        Diagnostics.Assert("oldest kept ticket taken first, as curl does", 2, "checked by the next assertion");
         Assert.AreEqual(2, cache.Take(PeerKey)!.Ticket[0]);
-        Assert.IsNull(cache.Take(PeerKey), "the oldest of three was dropped");
+        Assert.AreEqual(3, cache.Take(PeerKey)!.Ticket[0]);
+        Assert.IsNull(cache.Take(PeerKey), "the oldest of three was dropped when the third came");
+    }
+
+    [TestMethod]
+    public void RemoveAll_OfAPeer_LeavesTheOtherPeersSessions()
+    {
+        var cache = new TlsSessionCache(new FixedClock(Received));
+        const string other = "https:other:443:IMPL-Curl/3:G";
+        cache.Add(PeerKey, Session(ticket: 1));
+        cache.Add(PeerKey, Session(ticket: 2));
+        cache.Add(other, Session(ticket: 3));
+
+        cache.RemoveAll(PeerKey);
+        cache.RemoveAll("https:unknown:443:IMPL-Curl/3:G");
+
+        Diagnostics.Act("sessions left", cache.ListSessions().Count);
+        Assert.IsNull(cache.Take(PeerKey));
+        Assert.AreEqual(3, cache.Take(other)!.Ticket[0]);
+    }
+
+    // -Z transfers share the run's cache, and libcurl's threads a share's.
+    [TestMethod]
+    public void AddTakeAndList_FromManyThreads_OfferNoSessionTwice()
+    {
+        var cache = new TlsSessionCache(new FixedClock(Received), () => Salt);
+        ConcurrentBag<string> taken = [];
+
+        Parallel.For(0, 2000, index =>
+        {
+            string peerKey = $"https:h{index % 8}:443:IMPL-Curl/3:G";
+            cache.Add(peerKey, Session() with { Ticket = BitConverter.GetBytes(index) });
+            _ = cache.ListSessions();
+            if (cache.Take(peerKey) is { } session)
+            {
+                taken.Add(Convert.ToHexString(session.Ticket));
+            }
+        });
+
+        Assert.HasCount(taken.Count, taken.Distinct().ToArray());
+        Assert.IsLessThanOrEqualTo(16, cache.ListSessions().Count);
     }
 
     [TestMethod]
@@ -276,7 +317,7 @@ public sealed class TlsSessionCacheTests
         Diagnostics.Act("code", code);
         Diagnostics.Assert("code", 0, code);
         Assert.AreEqual(0, code);
-        Assert.IsNull(cache.Take("other:443:IMPL-Curl:G"));
+        Assert.IsNull(cache.Take("other:443:IMPL-Curl/3:G"));
         CollectionAssert.AreEqual(Session().Ticket, cache.Take(PeerKey)!.Ticket);
     }
 
@@ -293,7 +334,7 @@ public sealed class TlsSessionCacheTests
         Diagnostics.Act("code", code);
         Diagnostics.Assert("code", 0, code);
         Assert.AreEqual(0, code);
-        Assert.IsNull(cache.Take("other:443:IMPL-Curl:G"));
+        Assert.IsNull(cache.Take("other:443:IMPL-Curl/3:G"));
         Assert.IsNotNull(cache.Take(PeerKey));
     }
 
@@ -346,10 +387,10 @@ public sealed class TlsSessionCacheTests
     {
         var cache = new TlsSessionCache(new FixedClock(Received), () => Salt);
         var session = Session(maxEarlyData: 16384);
-        cache.Track(PeerKey, () => [session]);
+        cache.Add(PeerKey, session);
         var expired = TlsSessionPacking.Pack(new PackedTlsSession([1], 0x0304, Received.ToUnixTimeSeconds() - 1, null, 0, null));
-        cache.ImportSession("old:443:IMPL-Curl:G", null, expired);
-        Diagnostics.Arrange("held", "one tracked TLS 1.3 session, one expired imported session");
+        cache.ImportSession("old:443:IMPL-Curl/3:G", null, expired);
+        Diagnostics.Arrange("held", "one added TLS 1.3 session, one expired imported session");
 
         var held = cache.ListSessions();
 

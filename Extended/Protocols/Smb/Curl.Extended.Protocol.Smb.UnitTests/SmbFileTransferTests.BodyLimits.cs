@@ -39,7 +39,7 @@ public sealed partial class SmbFileTransferTests
     [TestMethod]
     public async Task TransferAsync_NoBodyEmptyFile_SucceedsAsNoBytesArrive()
     {
-        var connection = new ScriptedConnection(Replies(ReadResponse([])));
+        var connection = new ScriptedConnection(EmptyFileReplies());
 
         TransferResult result = await RunAsync(Download(connection, noBody: true), connection, SmbRecordedExchange.Host, DownloadPath());
 

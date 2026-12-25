@@ -83,7 +83,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     private static string PeerKeyOf(TlsClientOptions options) =>
-        TlsSessionCache.PeerKey(ResumedHost, ServerEndPoint.Port, options);
+        TlsSessionCache.PeerKey(ResumedHost, ServerPeer, options);
 
     // A cache holding one unexpired TLS 1.3 session for the test's peer, as a first transfer leaves it.
     private static TlsSessionCache CacheHoldingASessionFor(TlsClientOptions options)
@@ -95,8 +95,7 @@ public sealed partial class HandBuiltTlsProviderTests
             ApplicationProtocol = "http/1.1",
             Group = 0x001D,
         };
-        sessions.Track(PeerKeyOf(options), () => [session]);
-        _ = sessions.Export();
+        sessions.Add(PeerKeyOf(options), session);
         return sessions;
     }
 
@@ -116,7 +115,7 @@ public sealed partial class HandBuiltTlsProviderTests
         var provider = new HandBuiltTlsProvider(options, OpenSslBuild, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance, sessions);
 
         var result = await provider.AuthenticateAsClientAsync(
-            new StreamConnection(client, ServerEndPoint), ResumedHost, new RecordingTransferEvents(), false, Http11, CancellationToken.None);
+            new StreamConnection(client, ServerEndPoint) { TlsSessionPeer = ServerPeer }, ResumedHost, new RecordingTransferEvents(), false, Http11, CancellationToken.None);
 
         Assert.AreNotEqual(Protocol.Abstractions.CurlExitCode.Ok, result.ExitCode);
         return await serverTask;

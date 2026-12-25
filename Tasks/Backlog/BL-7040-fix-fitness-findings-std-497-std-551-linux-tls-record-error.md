@@ -66,6 +66,46 @@ The findings, verbatim:
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
+The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), found them again. Its newer wording, verbatim, wins where the two differ:
+
+### Newer wording: STD-497 [Low] (NOT FIXED): TLS record and alert error texts differ
+
+- **Notation:** `P` is the server port. `port` is the .NET build. References are curl 8.24.0: `ci` = curlimages/curl, `byo` = byo-curl (both Linux, OpenSSL), `off` = the official Windows build; `sys` is Windows' own curl 8.23.0 (Schannel). `root.pem` signs `int.pem`, which signs the leaf for `localhost`; `leaf.pem` holds the leaf and the intermediate; `cli.*` is a client certificate from the same intermediate. On Linux the port uses .NET `SslStream` by default, and its hand-built TLS client with `-v`, `--trace*`, `--cert`, `--cert-status`, `--ssl-sessions` or `--tls-earlydata`.
+- **Low, Confirmed. Error text. Linux.**
+- **Set-up:** a TCP proxy in front of a TLS server that corrupts or injects records.
+- **Repro:** `curl -q -sS -k https://localhost:P/`, with and without `--trace-ascii /dev/null`
+
+| Injected | Port | References |
+|---|---|---|
+| Random or over-long record | `0A000139 record layer failure`; with `-v`, `Failure when receiving data from the peer` | `0A000119 decryption failed or bad record mac`; `0A000096 encrypted length too long` |
+| Oversized plaintext, `-v` | `tlsv1 alert record overflow` | `0A000092 data length too long` |
+| Early EOF | `unexpected message` | `unexpected eof while reading` |
+| Malformed alert | `length mismatch` | `invalid alert` |
+| Unknown alert | `ssl/tls alert handshake failure` | `unknown alert type` |
+| Many warning alerts | `tlsv1 alert user cancelled` | `too many warn alerts` |
+| Server limited to TLS 1.0/1.1, `--tls-max 1.2` | `0A000410 handshake failure` | `0A000102 unsupported protocol` |
+
+- **Source:** OpenSSL error mapping of both routes; BL-7040.
+- **Acceptance:** texts equal the right column.
+
+### Newer wording: STD-551 [Low] (NOT FIXED): Different exit or verify codes for some bad chains
+
+- **Notation:** `P` is the server port. `port` is the .NET build. References are curl 8.24.0: `ci` = curlimages/curl, `byo` = byo-curl (both Linux, OpenSSL), `off` = the official Windows build; `sys` is Windows' own curl 8.23.0 (Schannel). `root.pem` signs `int.pem`, which signs the leaf for `localhost`; `leaf.pem` holds the leaf and the intermediate; `cli.*` is a client certificate from the same intermediate. On Linux the port uses .NET `SslStream` by default, and its hand-built TLS client with `-v`, `--trace*`, `--cert`, `--cert-status`, `--ssl-sessions` or `--tls-earlydata`.
+- **Low, Confirmed. Certificate verification. Linux.**
+- **Repro:** `curl -q -sS --cacert root.pem [--crlfile crl.pem] -w '%{exitcode} %{ssl_verify_result}' https://localhost:P/`
+
+| Case | Port | References |
+|---|---|---|
+| Damaged leaf signature | exit 60, result 7 | exit 35 |
+| Name constraint broken, plus CRL | result 47 | result 3 |
+| Expired intermediate, plus CRL | result 10 | result 3 |
+| Path length exceeded, partial chain | result 20 | result 25 |
+| Origin refused through an HTTPS-proxy tunnel (`--proxy-cacert root.pem -x https://localhost:PP`, no `--cacert`) | exit 60, result 20 | exit 35, `error:00000000:lib(0)` |
+
+- In the last row the port's answer is the more useful one.
+- **Source:** the certificate verifier's check order; BL-7040.
+- **Acceptance:** values equal the references, or the last row is recorded as deliberate.
+
 ## Acceptance criteria
 
 - [ ] STD-497's acceptance check holds on the platforms it names.
@@ -77,6 +117,36 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+2026-12-23, session lane 1. Partly done (`fix(tls): BL-7040 ...`): STD-497 cases (a), (b), (c) and (e) under `-v`.
+STD-497's other cases and all of STD-551 are not done.
+
+Measured with curl 8.24.0 (`curlimages/curl:8.24.0`, OpenSSL 3.5.10) and this build in
+`mcr.microsoft.com/dotnet/runtime:10.0`, both against a raw TLS mock on the host, reached with
+`--connect-to localhost:P:host.docker.internal:P`:
+
+- Without `-v`, (a) (b) (c) (e) (g) (h) (i) (j) and a missing close_notify all matched already. Only `-v`, which takes the
+  hand-built client, differed.
+- Fixed: (a) and (b) now trace the sent alert and word `SSL_read`'s error; (c) `data length too long`; (e)
+  `error:00000000:lib(0)::reason(0)`.
+- (g), an empty handshake record `16 03 03 00 00`: curl sends `decode error (562)` and says
+  `0A000126 ... unexpected eof while reading`; Curl sends `unexpected message` and says `0A0000F4 unexpected message`.
+- (h), alert record `15 03 03 00 01 02`: curl sends `unexpected message (522)`, `0A0000CD ... invalid alert`; Curl traces
+  a `Truncated message (0)` read and says `0A00009F length mismatch`.
+- (i), `15 03 03 00 02 05 28`: curl traces the received `handshake failure`, sends `illegal parameter (559)` and says
+  `0A0000F6 ... unknown alert type`; Curl says `ssl/tls alert handshake failure`.
+- (j), six `15 03 03 00 02 01 5A`: curl traces five, sends `unexpected message (522)` and says
+  `0A000199 ... too many warn alerts`; Curl fails at the first with `tlsv1 alert user cancelled`.
+- Missing close_notify: curl traces `(OUT), TLS alert, decode error (562)` and
+  `* OpenSSL SSL_read: ... 0A000126 ... unexpected eof while reading` before the closing line; Curl traces neither.
+- (e) curl also writes `* OpenSSL SSL_connect: SSL_ERROR_ZERO_RETURN in connection to localhost:P `; Curl's run showed none.
+
+Next step: (g) to (j) need the record parsing in `Curl.Tls` (`TlsAlertRecord`, `Tls13ClientConnection`,
+`HandshakeMessageReader`) to count warning alerts and to carry OpenSSL's reason for a record it refuses, without moving
+the Schannel build's texts, which use the same client. The missing close_notify lines belong in
+`HandBuiltTlsConnection.ThrowWhenEndedWithoutCloseNotify`. STD-551 was not measured or read.
+
 ## Log
 
 - 2026-12-21: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: d5ef40a4 c777b69e be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Backlog. Partly done: STD-497 (g) to (j), the close_notify lines and STD-551 remain; see Notes.

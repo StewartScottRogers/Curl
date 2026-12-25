@@ -79,15 +79,15 @@ public sealed class ResumableUploadTransferHook : ITransferHook
         var session = new ResumableUploadSession(context, next, target);
 
         // Asked before the upload is read, so a redirected OPTIONS leaves even stdin whole for the next hop.
-        var options = await session.SendAsync("OPTIONS", target, []);
-        if (options.Redirect is not null)
+        var options = await SendOptionsAsync(session, target);
+        if (options?.Redirect is not null)
         {
             return await ResumableUploadOutcome.HandToRedirectFollowerAsync(context, options);
         }
 
         // The draft's creation has no body, so a server that knows no resumable upload would take it as a plain
         // request and empty the existing resource (EXT-215, ADR-1658): upload as curl's handler does instead.
-        if (ProtocolOffered(context, options) is not { } protocol)
+        if (options is null || ProtocolOffered(context, options) is not { } protocol)
         {
             return await next(context);
         }
@@ -97,6 +97,20 @@ public sealed class ResumableUploadTransferHook : ITransferHook
         return response.Redirect is null
             ? await ResumableUploadOutcome.WriteAsync(context, response, body.Length)
             : await FollowRedirectedCreationAsync(context, response);
+    }
+
+    // The OPTIONS exchange, or none when its connection broke, which shows no support (EXT-260, ADR-1658). A failure
+    // that would meet the upload too, such as a refused connection, ends the transfer.
+    private static async Task<ResumableUploadExchange?> SendOptionsAsync(ResumableUploadSession session, Uri target)
+    {
+        try
+        {
+            return await session.SendAsync("OPTIONS", target, []);
+        }
+        catch (ResumableUploadTransferException exception) when (exception.CanResume)
+        {
+            return null;
+        }
     }
 
     private static Task<TransferResult> FollowRedirectedCreationAsync(ITransferContext context, ResumableUploadExchange creation) =>

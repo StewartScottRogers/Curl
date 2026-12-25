@@ -14,7 +14,7 @@ public sealed class WireGuardTunnelDnsResolverTests
     public async Task ResolveAsync_HostName_AsksTheTunnelsDnsServerAndGivesTheAnswerWithoutTheCurlResolver()
     {
         TunnelTestPeer peer = new();
-        WireGuardResolverHook hook = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardResolverHook hook = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
         IDnsResolver resolver = hook.ResolverOver(new ThrowingDnsResolver());
 
         Task<IReadOnlyList<IPAddress>> resolving = resolver.ResolveAsync("example.com", CancellationToken.None).AsTask();
@@ -31,7 +31,7 @@ public sealed class WireGuardTunnelDnsResolverTests
     public async Task ResolveAsync_NoDnsServerToAsk_GivesNoAddressAndOpensNothing()
     {
         TunnelTestPeer peer = new();
-        WireGuardResolverHook hook = new(TunnelTestPeer.Configuration(), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardResolverHook hook = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         IReadOnlyList<IPAddress> addresses = await hook.ResolverOver(new ThrowingDnsResolver()).ResolveAsync("example.com", CancellationToken.None);
 
@@ -45,7 +45,7 @@ public sealed class WireGuardTunnelDnsResolverTests
     public async Task ResolveAsync_AddressLiteral_IsItsOwnAnswerAndOpensNothing(string host, string expected)
     {
         TunnelTestPeer peer = new();
-        WireGuardResolverHook hook = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), peer, new ManualTimeProvider(), RandomNumberGenerator.Create());
+        WireGuardResolverHook hook = new(TunnelTestPeer.Configuration(extraInterfaceLine: "DNS = 10.0.0.53"), new WireGuardSharedTunnels(peer, new ManualTimeProvider(), RandomNumberGenerator.Create()));
 
         IReadOnlyList<IPAddress> addresses = await hook.ResolverOver(new ThrowingDnsResolver()).ResolveAsync(host, CancellationToken.None);
 

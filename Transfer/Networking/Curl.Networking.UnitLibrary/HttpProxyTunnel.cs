@@ -109,7 +109,7 @@ internal static class HttpProxyTunnel
     // Appends "name: value" unless value is null or a --proxy-header value names the header.
     private static void AppendUnlessNamed(StringBuilder request, HttpProxyTunnelHeader[] proxyHeaders, string name, string? value)
     {
-        if (value is not null && !proxyHeaders.Any(header => header.Names(name)))
+        if (value is { Length: > 0 } && !proxyHeaders.Any(header => header.Names(name)))
         {
             request.Append(CultureInfo.InvariantCulture, $"{name}: {value}\r\n");
         }
@@ -288,7 +288,12 @@ internal static class HttpProxyTunnel
 
         if (header.IndexOf(0, lineStart) >= 0)
         {
-            return NulByteReply(header, lineStart);
+            return RefusedByteReply(header, lineStart, NulByteInHeader);
+        }
+
+        if (HoldsStrayCarriageReturn(header, lineStart))
+        {
+            return RefusedByteReply(header, lineStart, CarriageReturnInHeader);
         }
 
         return IsEmptyLine(header, lineStart) ? ParseReply(header, forConnectUdp) : null;
@@ -344,21 +349,40 @@ internal static class HttpProxyTunnel
         };
     // The exit 8 reply for a first line that is no HTTP/1.0 or HTTP/1.1 status line (SSH-2.0-OpenSSH,
     // HTTP/2 200, HTTP/1.1 2000 OK): curl 8.23.0 refuses it as an invalid response header, so
-    // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750, and the line itself is kept in RefusedFirstLine for -v (BL-6657).
+    // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750, and the line itself is kept in RefusedLine for -v (BL-6657).
     private static HttpProxyTunnelReply NotAStatusLineReply(List<byte> header) =>
         HttpProxyTunnelReply.Failed(InvalidResponseHeader) with
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
-            RefusedFirstLine = header.ToArray(),
+            RefusedLine = header.ToArray(),
         };
 
-    // The exit 8 reply for a line holding a NUL byte, its head the lines before it, as curl
-    // refuses the line before writing it to -v.
-    private static HttpProxyTunnelReply NulByteReply(List<byte> header, int lineStart) =>
-        HttpProxyTunnelReply.Failed(NulByteInHeader) with
+    /// <summary>
+    /// The message curl 8.24.0 fails a reply with, exit 8, once a header line holding a carriage return
+    /// anywhere but before its line feed has ended (measured, STD-564).
+    /// </summary>
+    internal const string CarriageReturnInHeader = "Carriage return found in header";
+
+    // A line after the status line with a CR that is neither its first byte nor the one before its LF.
+    private static bool HoldsStrayCarriageReturn(List<byte> header, int lineStart)
+    {
+        if (lineStart == 0 || header[lineStart] == '\r')
+        {
+            return false;
+        }
+
+        var carriageReturn = header.IndexOf((byte)'\r', lineStart);
+        return carriageReturn >= 0 && carriageReturn != header.Count - 2;
+    }
+
+    // The exit 8 reply for a header line holding a refused byte: curl 8.24.0 writes the line to -v and keeps the
+    // status of the lines before it, which are the head (measured, STD-564).
+    private static HttpProxyTunnelReply RefusedByteReply(List<byte> header, int lineStart, string message) =>
+        new(lineStart == 0 ? 0 : ParseStatusCode(header), message)
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
             Head = header[..lineStart].ToArray(),
+            RefusedLine = header[lineStart..].ToArray(),
         };
 
     // The line from lineStart to the LF just read follows the status line, does not start with
@@ -424,6 +448,7 @@ internal static class HttpProxyTunnel
         {
             ProxyAuthenticate = proxyAuthenticate,
             ContentLength = framing.ContentLength,
+            HasBodyLength = framing.HasBodyLength,
             IsChunked = framing.IsChunked,
             LeavesConnectionReusable = reusable & framing.EndsWithoutClosing,
             Head = header.ToArray(),

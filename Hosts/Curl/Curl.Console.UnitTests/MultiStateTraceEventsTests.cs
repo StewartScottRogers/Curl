@@ -48,7 +48,8 @@ public sealed class MultiStateTraceEventsTests
     [TestMethod]
     public void TheMeasuredPlainTransferUnderMultiAlone_WritesCurlsLinesInCurlsOrder()
     {
-        // curl 8.21.0, -s -v --trace-config multi, a 200 with Content-Length: 2 and "hi" (measured 2026-10-02, BL-1188 Notes).
+        // curl 8.21.0, -s -v --trace-config multi, a 200 with Content-Length: 2 and "hi" (measured 2026-10-02, BL-1188 Notes). 8.24.0
+        // writes no using HTTP/1.x line (BL-6907), so the request ends the connect groups.
         CallRecordingEvents inner = new();
         Diagnostics.Arrange("events", "recording inner events, microsecond clock");
         MicrosecondClock clock = new();
@@ -58,7 +59,6 @@ public sealed class MultiStateTraceEventsTests
         events.ReportInfo("  Trying 127.0.0.1:47821...");
         clock.Microseconds = 633;
         events.ReportConnectionOpened(Opened);
-        events.ReportInfo("using HTTP/1.x");
         events.ReportRequestHeader("GET / HTTP/1.1\r\n"u8);
         clock.Microseconds = 732;
         events.ReportInfo("Request completely sent off");
@@ -90,7 +90,6 @@ public sealed class MultiStateTraceEventsTests
                 "Info [MULTI] [CONNECTING] reduced to [0][TCP]",
                 "Info [MULTI] [CONNECTING] -> [PROTOCONNECT]",
                 "Info [MULTI] [PROTOCONNECT] -> [DO]",
-                "Info using HTTP/1.x",
                 "Info [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0",
                 "RequestHeader 16",
                 "Info Request completely sent off",
@@ -139,7 +138,6 @@ public sealed class MultiStateTraceEventsTests
         events.ReportConnectionOpened(Opened);
         events.ReportInfo("[DNS] destroy");
         events.ReportInfo("[TCP] query ALPN");
-        events.ReportInfo("using HTTP/1.x");
         events.ReportInfo("Request completely sent off");
         events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);
         events.ReportInfo("[WRITE] [OUT] done");
@@ -178,7 +176,6 @@ public sealed class MultiStateTraceEventsTests
                 "Info [MULTI] [CONNECTING] -> [PROTOCONNECT]",
                 "Info [MULTI] [PROTOCONNECT] -> [DO]",
                 "Info [TCP] query ALPN",
-                "Info using HTTP/1.x",
                 "Info [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0",
                 "Info Request completely sent off",
                 "Info [MULTI] [DO] -> [DID]",
@@ -421,6 +418,25 @@ public sealed class MultiStateTraceEventsTests
         Diagnostics.Assert("recorded calls", string.Join(" | ", expected), string.Join(" | ", inner.Calls));
 
         CollectionAssert.AreEqual(expected, inner.Calls);
+    }
+
+    [TestMethod]
+    [DataRow("[HTTP/2] [1] OPENED stream for http://127.0.0.1:18463/x", DisplayName = "HTTP/2")]
+    [DataRow("[HTTP/3] [0] OPENED stream for https://127.0.0.1:18463/x", DisplayName = "HTTP/3")]
+    public void TheFirstStreamsOpenedLine_ComesAfterTheDoLines(string opened)
+    {
+        // curl 8.24.0 --http2-prior-knowledge --trace-config multi writes its [DO] lines before the OPENED line (BL-7335).
+        CallRecordingEvents inner = new();
+        MultiStateTraceEvents events = new(inner, new MicrosecondClock(), () => 0);
+        events.ReportConnectionOpened(Opened);
+        Diagnostics.Arrange("stream line", opened);
+
+        events.ReportInfo(opened);
+
+        int stream = inner.Calls.IndexOf("Info " + opened);
+        Diagnostics.Act("call before the stream line", inner.Calls[stream - 1]);
+        Assert.AreEqual("Info [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0", inner.Calls[stream - 1]);
+        CollectionAssert.Contains(inner.Calls.Take(stream).ToList(), "Info [MULTI] [PROTOCONNECT] -> [DO]");
     }
 
     /// <summary>A clock that counts in microseconds and stands still until a test moves it.</summary>

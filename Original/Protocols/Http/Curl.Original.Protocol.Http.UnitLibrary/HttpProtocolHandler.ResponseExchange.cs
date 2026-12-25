@@ -28,7 +28,7 @@ public sealed partial class HttpProtocolHandler
 
         // curl 8.21.0 says which version it uses before it builds the request, so the cookie
         // store's limit lines come after it (measured, BL-1136 Notes).
-        ReportProtocolChosen(plan, newConnection, streams);
+        ReportIgnoredPriorKnowledge(plan, newConnection);
         IHttpStreamConnection? requestStream = CreateRequestStream(plan, streams);
         IConnection connection = ExchangeConnectionOf(plan, requestStream, transport);
         plan = PlanForConnection(plan, connection);
@@ -74,7 +74,7 @@ public sealed partial class HttpProtocolHandler
             body.HeadersStoredBefore = headReader.HeadersStoredWith(exchange.Head);
             exchangeLog.ReplyRead(actedOn);
             exchange.RedirectUrl = HttpRedirectLocation.Find(context.Url, actedOn, options.CommandLineTextEncoding);
-            await WriteHeadersAsync(context.HeaderOutput, exchange.Head.HeadBytes, cancellationToken).ConfigureAwait(false);
+            await headReader.WriteHeadReportingEachHeaderFirstAsync(exchange.Head.HeadBytes, bytes => WriteHeadersAsync(context.HeaderOutput, bytes, cancellationToken)).ConfigureAwait(false);
             ThrowIfHeaderRefused(refusal);
             ThrowIfClosedBeforeContentLength(plan, actedOn, headReader);
             headReader.ReportHeaderHeldAtClose();
@@ -110,7 +110,8 @@ public sealed partial class HttpProtocolHandler
         }
         catch (HttpTransferException failure)
         {
-            HttpAttemptOutcome failedOutcome = OutcomeOfFailure(plan, exchange, body, exchangeLog, headReader, upload, !newConnection, failure);
+            bool staysOpen = failure.BodyReceivedWhole && KeepsAlive(plan, actedOn!, upload, headReader, delivery, StreamSessionAfter(streams, connection), body.FoundExcess);
+            HttpAttemptOutcome failedOutcome = KeptIfStillOpen(staysOpen, OutcomeOfFailure(plan, exchange, body, exchangeLog, headReader, upload, !newConnection, failure));
             failedOutcome.UpgradedSession = UpgradedSessionOf(connection);
             await ResetFailedStreamAsync(failure, requestStream, connect, connection, context.TimeProvider).ConfigureAwait(false);
             return failedOutcome;
@@ -126,6 +127,8 @@ public sealed partial class HttpProtocolHandler
         {
             // A cancellation that is not this exchange's own limit (the -Y/-y watchdog) ends the transfer in the engine, which reads the report as far as the exchange got from the exception (BL-5862).
             canceled.Data[CancelledReportDataKey] = exchange.Report(body);
+            // The engine writes this after its own line, as curl does (STD-578).
+            canceled.Data["Curl.Engine.ClosingConnectionLine"] = HttpConnectionInfoLines.Closing(connect.ConnectionNumber);
             throw;
         }
 
@@ -143,6 +146,9 @@ public sealed partial class HttpProtocolHandler
         };
         return RefusingResendPastRedirectLimit(plan, actedOn!.StatusLine.StatusCode, exchangeLog, completed);
     }
+
+    private static HttpAttemptOutcome KeptIfStillOpen(bool staysOpen, HttpAttemptOutcome failed) =>
+        staysOpen ? new HttpAttemptOutcome(failed.Result, null, true) : failed;
 
     /// <summary>
     /// Ends an exchange whose response asks for a resend that would pass

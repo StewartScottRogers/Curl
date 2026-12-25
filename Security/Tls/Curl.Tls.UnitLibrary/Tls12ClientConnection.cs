@@ -94,7 +94,7 @@ public sealed class Tls12ClientConnection
         {
             null => true,
             { Origin: TlsHandshakeFailureOrigin.TransportClosed } => false,
-            _ => throw new TlsAlertException(failure.Alert, false),
+            _ => throw new TlsAlertException(failure.Alert, false) { IsMessageRefusedByHeader = failure.MessageRefusedByHeader },
         };
     }
 
@@ -160,12 +160,12 @@ public sealed class Tls12ClientConnection
                 layer.FixVersion(version);
             }
 
+            // What the handshake made before it failed goes out before the alert: the Certificate of a key that then cannot sign.
+            await SendAsync(output, cancellationToken).ConfigureAwait(false);
             if (output.Failure is { } failure)
             {
                 return failure;
             }
-
-            await SendAsync(output, cancellationToken).ConfigureAwait(false);
         }
 
         return null;
@@ -227,10 +227,11 @@ public sealed class Tls12ClientConnection
 
     private async Task SendAsync(Tls12HandshakeOutput output, CancellationToken cancellationToken)
     {
-        foreach (Tls12OutgoingMessage message in output.MessagesToSend)
+        for (int index = 0; index < output.MessagesToSend.Count; index++)
         {
+            Tls12OutgoingMessage message = output.MessagesToSend[index];
             Observe(TlsTrafficDirection.Write, message.ContentType, (ushort)(handshake.Version ?? settings.ClientHelloRecordVersion), message.Bytes);
-            await layer.SendAsync(message.ContentType, message.Bytes, cancellationToken).ConfigureAwait(false);
+            await layer.SendAsync(message.ContentType, message.Bytes, endsFlight: index == output.MessagesToSend.Count - 1, cancellationToken).ConfigureAwait(false);
             if (message.ContentType == TlsContentType.ChangeCipherSpec)
             {
                 layer.SwitchWriteState(Tls12RecordWriteState.Create(handshake.RecordProtection!, handshake.KeyBlock!.ClientWrite, random, settings.InsertEmptyFragment));

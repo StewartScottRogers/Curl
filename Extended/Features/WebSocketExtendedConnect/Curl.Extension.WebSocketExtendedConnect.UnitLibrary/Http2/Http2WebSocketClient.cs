@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.WebSocketExtendedConnect.Wire;
 using Curl.Http2;
 using Curl.WebSocket;
@@ -20,6 +21,7 @@ internal static class Http2WebSocketClient
     /// <param name="path">The <c>:path</c>, the request path with any query.</param>
     /// <param name="authority">The <c>:authority</c>, the host with any non-default port.</param>
     /// <param name="subprotocols">The WebSocket subprotocols offered, in order of preference.</param>
+    /// <param name="optionFields">The header fields curl's options add to the request.</param>
     /// <param name="randomSource">The source of each sent frame's mask.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>The open WebSocket.</returns>
@@ -33,6 +35,7 @@ internal static class Http2WebSocketClient
         string path,
         string authority,
         IReadOnlyList<string> subprotocols,
+        IReadOnlyList<HeaderField> optionFields,
         IWebSocketRandomSource randomSource,
         CancellationToken cancellationToken)
     {
@@ -49,13 +52,13 @@ internal static class Http2WebSocketClient
         var streamId = connection.OpenStream();
         var encoder = new HpackEncoder();
         encoder.SetPeerMaximumTableSize((int)Math.Min(connection.PeerSettings.HeaderTableSize, int.MaxValue));
-        var request = encoder.Encode(ExtendedConnectRequestFields.Build(scheme, path, authority, subprotocols));
+        var request = encoder.Encode(ExtendedConnectRequestFields.Build(scheme, path, authority, subprotocols, optionFields));
         await connection.WriteHeadersAsync(streamId, request, isEndStream: false, cancellationToken).ConfigureAwait(false);
         var response = await ReadResponseFieldsAsync(connection, cancellationToken).ConfigureAwait(false);
         if (!ExtendedConnectResponse.IsAccepted(response))
         {
             throw new Http2WebSocketException(
-                $"The server refused the WebSocket: the extended CONNECT was answered with :status {ExtendedConnectResponse.StatusOf(response) ?? "(none)"}, not 2xx (RFC 8441 section 5).");
+                $"The server refused the WebSocket: the extended CONNECT was answered with :status {ServerTextEscaping.EscapeControlCharacters(ExtendedConnectResponse.StatusOf(response) ?? "(none)")}, not 2xx (RFC 8441 section 5).");
         }
 
         return new Http2WebSocket(connection, streamId, randomSource);

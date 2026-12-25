@@ -44,7 +44,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_Tls12InTheOpenSslBuild_ReportsTheHelloAsOfferedAndTheRestAsNegotiated()
+    public async Task AuthenticateAsClientAsync_Tls12InTheOpenSslBuild_ReportsBothHellosAsOfferedAndTheRestAsNegotiated()
     {
         var events = new RecordingTransferEvents();
         Diagnostics.Arrange("build", "OpenSSL");
@@ -57,7 +57,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("messages", string.Join(" ", messages));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
-        string[] expected = ["OUT 0304 1", "IN 0303 2", "IN 0303 11", "IN 0303 12", "IN 0303 14", "OUT 0303 16", "OUT 0303 CCS", "OUT 0303 20"];
+        string[] expected = ["OUT 0304 1", "IN 0304 2", "IN 0303 11", "IN 0303 12", "IN 0303 14", "OUT 0303 16", "OUT 0303 CCS", "OUT 0303 20"];
         CollectionAssert.AreEqual(expected, messages.Take(expected.Length).ToArray());
         Assert.AreEqual("IN 0303 20", messages[^1]);
         AssertEachHandshakeMessageIsWhole(events);
@@ -65,11 +65,10 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.IsNotNull(events.Handshakes[0].PeerSignatureTypeName);
     }
 
-    // ADR-0985 (BL-4010): options no other row routes, which SslStream would run, go to the
-    // hand-built client in the OpenSSL build once the handshake messages are traced, and the
-    // trace begins with the ClientHello.
+    // ADR-0985 (BL-4010): a connection whose handshake messages are traced names the trace as the reason
+    // it runs on the hand-built client in the OpenSSL build, and the trace begins with the ClientHello.
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_AnSslStreamConnectionTracedInTheOpenSslBuild_ReportsItsClientHello()
+    public async Task AuthenticateAsClientAsync_ConnectionTracedInTheOpenSslBuild_ReportsItsClientHello()
     {
         var events = new RecordingTransferEvents();
         var options = new TlsClientOptions(Insecure: true, TracesHandshakeMessages: true);
@@ -82,8 +81,8 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("reason", reason ?? "null");
         Diagnostics.Act("first message", events.TlsMessages.Count == 0 ? "none" : Describe(events.TlsMessages[0]));
 
-        Assert.IsNull(TlsClientRouting.ReasonInBuild(options with { TracesHandshakeMessages = false }, OpenSslBuild));
-        Assert.IsNotNull(reason);
+        Assert.AreEqual("the OpenSSL build traces the handshake messages, which SslStream does not show", reason);
+        Assert.AreNotEqual(reason, TlsClientRouting.ReasonInBuild(options with { TracesHandshakeMessages = false }, OpenSslBuild));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.IsTrue(events.TlsMessages[0].Sent);
         Assert.AreEqual(TlsContentType.Handshake, events.TlsMessages[0].ContentType);

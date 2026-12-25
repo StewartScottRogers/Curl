@@ -68,6 +68,15 @@ internal sealed record OcspResponseBuilder(byte[] Certificate, byte[] Issuer, Da
 
     public bool CorruptSignature { get; init; }
 
+    /// <summary>Gets the bytes written after the <c>BasicOCSPResponse</c>, in the octet string that holds it.</summary>
+    public byte[] AfterBasicResponse { get; init; } = [];
+
+    /// <summary>Gets one more DER value written at the end of the <c>BasicOCSPResponse</c> itself, or <see langword="null" />.</summary>
+    public byte[]? ExtraFieldOfBasicResponse { get; init; }
+
+    /// <summary>Gets one more DER value written at the end of the <c>OCSPResponse</c> itself, or <see langword="null" />.</summary>
+    public byte[]? ExtraFieldOfResponse { get; init; }
+
     public static (byte[] Algorithm, Func<byte[], byte[]> Sign) EcdsaSigner(ECDsa key) =>
         (AlgorithmIdentifier(EcdsaSha256Oid, null), data => key.SignData(data, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
 
@@ -146,8 +155,13 @@ internal sealed record OcspResponseBuilder(byte[] Certificate, byte[] Issuer, Da
                 using (writer.PushSequence())
                 {
                     writer.WriteObjectIdentifier(ResponseType);
-                    writer.WriteOctetString(BuildBasic());
+                    writer.WriteOctetString([.. BuildBasic(), .. AfterBasicResponse]);
                 }
+            }
+
+            if (ExtraFieldOfResponse is not null)
+            {
+                writer.WriteEncodedValue(ExtraFieldOfResponse);
             }
         }
 
@@ -179,6 +193,11 @@ internal sealed record OcspResponseBuilder(byte[] Certificate, byte[] Issuer, Da
                         writer.WriteEncodedValue(certificate);
                     }
                 }
+            }
+
+            if (ExtraFieldOfBasicResponse is not null)
+            {
+                writer.WriteEncodedValue(ExtraFieldOfBasicResponse);
             }
         }
 

@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebSocketRepl.Handshake;
 using Curl.Extension.WebSocketRepl.Session;
@@ -47,7 +48,7 @@ internal sealed class WebSocketReplTransferHook(Func<Stream, WebSocketReplLineRe
             .ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
-            return TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!); // a failed connect always carries its message (ConnectResult.Failed, Refused)
+            return TransferResult.Failure(connect.ExitCode, ServerTextEscaping.EscapeControlCharacters(connect.ErrorMessage!)); // a failed connect always carries its message (ConnectResult.Failed, Refused)
         }
 
         await using (connection.ConfigureAwait(false))
@@ -75,7 +76,7 @@ internal sealed class WebSocketReplTransferHook(Func<Stream, WebSocketReplLineRe
             .ConfigureAwait(false);
         if (handshake.Failure is { } failure)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, $"Refused WebSocket upgrade: {failure}");
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, $"Refused WebSocket upgrade: {ServerTextEscaping.EscapeControlCharacters(failure)}");
         }
 
         using WebSocketReplSession session = new(connection, randomSource);

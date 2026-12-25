@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-29
 - Decided by Claude under Stewart's delegation (BL-4095)
+- Amended by [ADR-1815](ADR-1815-an-extensions-own-requests-and-ftp-data-go-through-the-transfers-tunnel.md) (2026-12-23, BL-7160): the extensions' own requests and FTP passive data connections go through the hook too.
 
 ## Context
 

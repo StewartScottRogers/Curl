@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using Curl.Extension.WireGuard.Configuration;
 using Curl.Extension.WireGuard.IpStack;
 using Curl.Protocol.Abstractions;
@@ -8,15 +7,15 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.WireGuard.Tunnel;
 
 /// <summary>
-/// Opens each connection of a transfer inside its own WireGuard tunnel (ADR-1159): the peer that cryptokey routing
-/// picks for the target address, a new UDP socket and handshake to it, and a user-space TCP connection through it;
-/// curl's TLS handshake runs over that for a TLS target (ADR-1055). A host name is resolved by DNS over TCP through
-/// the tunnel to the configuration's first <c>DNS</c> address (ADR-1161), never by the system resolver.
+/// Opens each connection of a transfer inside a WireGuard tunnel (ADR-1159): the peer that cryptokey routing picks for
+/// the target address, the tunnel to it, which every connection to that peer shares (ADR-1862), and a user-space TCP
+/// connection through it; curl's TLS handshake runs over that for a TLS target (ADR-1055). A host name is resolved by DNS over TCP through
+/// the tunnel to the configuration's first <c>DNS</c> address (ADR-1161), never by the system resolver. A target that
+/// asks for a SOCKS proxy or a <c>CONNECT</c> tunnel is refused rather than reached past the proxy or outside the
+/// tunnel (ADR-1814).
 /// </summary>
 /// <param name="configuration">The wg-quick configuration.</param>
-/// <param name="opener">Opens the UDP socket to the peer.</param>
-/// <param name="timeProvider">The clock the handshake and TCP timers run on.</param>
-/// <param name="random">The randomness for the handshake's ephemeral keys and indexes.</param>
+/// <param name="tunnels">The open tunnels.</param>
 /// <param name="tlsProvider">The TLS provider curl built from the option group's TLS options; <see langword="null" /> refuses a TLS target.</param>
 /// <param name="httpOverTlsApplicationProtocols">What curl's connector offers through ALPN for <c>https</c>; <see langword="null" /> offers <c>http/1.1</c> alone.</param>
 /// <param name="quicConnector">
@@ -25,9 +24,7 @@ namespace Curl.Extension.WireGuard.Tunnel;
 /// </param>
 internal sealed class WireGuardConnector(
     WireGuardConfiguration configuration,
-    IWireGuardUdpOpener opener,
-    TimeProvider timeProvider,
-    RandomNumberGenerator random,
+    WireGuardSharedTunnels tunnels,
     ITlsProvider? tlsProvider = null,
     IReadOnlyList<string>? httpOverTlsApplicationProtocols = null,
     IConnector? quicConnector = null) : IConnector
@@ -46,6 +43,12 @@ internal sealed class WireGuardConnector(
     /// <returns>Curl's connector's result, or a refusal without one.</returns>
     public async ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { } proxy)
+        {
+            return MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+        }
+
         try
         {
             return quicConnector is null
@@ -65,6 +68,12 @@ internal sealed class WireGuardConnector(
     /// <returns>Curl's connector's result, or a refusal without one.</returns>
     public async ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(ConnectTarget target, Func<IMultiplexedConnection, IConnection> openSession, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { } proxy)
+        {
+            return ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+        }
+
         try
         {
             return quicConnector is null
@@ -81,6 +90,11 @@ internal sealed class WireGuardConnector(
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { } proxy)
+        {
+            return ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+        }
+
         if (target.UseTls && tlsProvider is null)
         {
             return ConnectResult.Failed(CurlExitCode.NotBuiltIn, "TLS through the WireGuard tunnel is not built in");
@@ -101,6 +115,9 @@ internal sealed class WireGuardConnector(
         string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase)
             ? target.ApplicationProtocols ?? HttpOverTlsApplicationProtocols
             : [];
+
+    private static string ProxyRefusal(ConnectTarget target, ProxyEndpoint proxy) =>
+        $"--wireguard cannot go through the proxy {proxy.Host}:{proxy.Port}, so {target.Host} port {target.Port} is not connected to";
 
     private static ConnectResult Unresolved(ConnectTarget target) =>
         ConnectResult.Failed(CurlExitCode.CouldntResolveHost, $"Could not resolve host: {target.Host}");
@@ -125,8 +142,8 @@ internal sealed class WireGuardConnector(
     }
 
     /// <summary>
-    /// Resolves the target's host name by DNS over TCP to the configuration's first <c>DNS</c> address, through its
-    /// own tunnel (ADR-1161), then connects to the first address of the answer; the system resolver is never asked.
+    /// Resolves the target's host name by DNS over TCP to the configuration's first <c>DNS</c> address, through the
+    /// tunnel (ADR-1161), then connects to the first address of the answer; the system resolver is never asked.
     /// </summary>
     private async ValueTask<ConnectResult> ResolveAndConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
@@ -137,7 +154,7 @@ internal sealed class WireGuardConnector(
     }
 
     /// <summary>
-    /// Resolves <paramref name="host" /> by DNS over TCP to the configuration's first <c>DNS</c> address through its own
+    /// Resolves <paramref name="host" /> by DNS over TCP to the configuration's first <c>DNS</c> address through the
     /// tunnel (ADR-1161), giving the first address of the answer.
     /// </summary>
     /// <param name="host">The host name.</param>
@@ -159,7 +176,7 @@ internal sealed class WireGuardConnector(
             ? WireGuardDnsMessage.AddressType
             : WireGuardDnsMessage.Ipv6AddressType;
         byte[] idBytes = new byte[2];
-        random.GetBytes(idBytes);
+        tunnels.Random.GetBytes(idBytes);
         ushort id = BitConverter.ToUInt16(idBytes);
         byte[] query;
         try
@@ -217,12 +234,12 @@ internal sealed class WireGuardConnector(
 
     private async ValueTask<ConnectResult> ConnectThroughAsync(WireGuardPeer peer, IPAddress source, IPEndPoint destination, ConnectTarget target, CancellationToken cancellationToken)
     {
-        IWireGuardUdpChannel udp;
+        WireGuardTunnelPort port;
         try
         {
-            udp = await opener.OpenAsync(peer.Endpoint!, cancellationToken).ConfigureAwait(false);
+            port = await tunnels.OpenPortAsync(configuration.Interface, peer, IpPacketCodec.TcpProtocol, cancellationToken).ConfigureAwait(false);
         }
-        catch (SocketException exception)
+        catch (Exception exception) when (IsTunnelFailure(exception))
         {
             return Unreachable(target, exception);
         }
@@ -230,34 +247,23 @@ internal sealed class WireGuardConnector(
         Exception failure;
         try
         {
-            return await ConnectOverAsync(udp, peer, source, destination, target, cancellationToken).ConfigureAwait(false);
+            return await ConnectOverAsync(port, new IPEndPoint(source, port.Number), destination, target, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
             failure = exception;
         }
 
-        await udp.DisposeAsync().ConfigureAwait(false);
-        return WireGuardConnector.IsTunnelFailure(failure) ? Unreachable(target, failure) : throw failure;
+        await port.DisposeAsync().ConfigureAwait(false);
+        return IsTunnelFailure(failure) ? Unreachable(target, failure) : throw failure;
     }
 
-    private async ValueTask<ConnectResult> ConnectOverAsync(IWireGuardUdpChannel udp, WireGuardPeer peer, IPAddress source, IPEndPoint destination, ConnectTarget target, CancellationToken cancellationToken)
+    private async ValueTask<ConnectResult> ConnectOverAsync(WireGuardTunnelPort port, IPEndPoint local, IPEndPoint destination, ConnectTarget target, CancellationToken cancellationToken)
     {
-        WireGuardPacketTunnel tunnel = await WireGuardPacketTunnel.OpenAsync(configuration.Interface, peer, udp, timeProvider, random, cancellationToken).ConfigureAwait(false);
-        Stream stream;
-        try
-        {
-            stream = await UserSpaceTcpClient.ConnectAsync(tunnel, source, destination, MaximumSegmentSizeFor(destination.Address), timeProvider, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
-            tunnel.Dispose();
-            throw;
-        }
-
-        WireGuardConnection connection = new(stream, udp, tunnel, destination);
+        Stream stream = await UserSpaceTcpClient.ConnectAsync(port, local, destination, MaximumSegmentSizeFor(destination.Address), tunnels.TimeProvider, cancellationToken).ConfigureAwait(false);
+        WireGuardConnection connection = new(stream, port, destination);
         return target.UseTls
-            ? await tlsProvider!.AuthenticateAsClientAsync(connection, TlsServerNameOf(target), target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
+            ? await tlsProvider!.TrustedFor(target).AuthenticateAsClientAsync(connection, TlsServerNameOf(target), target.Events, ApplicationProtocolsFor(target), cancellationToken).ConfigureAwait(false)
             : ConnectResult.Connected(connection);
     }
 

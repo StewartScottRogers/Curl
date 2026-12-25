@@ -22,7 +22,10 @@ ClientHello (BL-821, ADR-0205), post-handshake client authentication (BL-880),
 and Encrypted Client Hello (BL-706, ADR-0233).
 
 - `HandshakeMessageReader` frames handshake bytes into `HandshakeMessage`s (type and
-  body); an unknown type is `unexpected_message`.
+  body); an unknown type is `unexpected_message`. The handshakes and streams also give it a judge of the
+  header, so a type that may not come now, or a body longer than `HandshakeMessageLimits` allows its type, is
+  refused before the body arrives (`MessageRefusedByHeader`). `CertificateDer` finds bytes after a certificate's
+  DER (`CertificateLengthMismatched`). Both as OpenSSL does (BL-7327, ADR-1898).
 - One record per message with `Encode()` (header included) and `Decode(body)`:
   `ClientHello`, `ServerHello` (`IsHelloRetryRequest`), `EncryptedExtensions`,
   `CertificateRequest`, `CertificateMessage`, `CertificateVerify`, `Finished`,
@@ -68,7 +71,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   handshake takes a CompressedCertificate in place of the Certificate; anything that does
   not decompress is `bad_certificate`.
 - `ClientHelloProfile` (BL-787): ADR-0140's three measured hellos as data -
-  `Schannel`, `OpenSsl` (OpenSSL 3.5.5) and `LibreSsl` (curl.se's LibreSSL 4.2.1 build):
+  `Schannel`, `OpenSsl` (OpenSSL 3.5.5) and `LibreSsl` (curl.se's LibreSSL 4.2.1 build, with the signature algorithms, groups and key shares of curl 8.24.0's HTTP/3 hello, BL-7260, BL-7322):
   record version, suites, extension order and each extension's list. `Build(host, random,
   sessionId, keyShares)` returns the build's ClientHello byte for byte; `EncodeRecord`
   wraps it in the record header. Options change the lists with `with`, never the order.
@@ -79,8 +82,8 @@ and Encrypted Client Hello (BL-706, ADR-0233).
 - `Tls13ClientSettings`: suites, groups, key share groups, signature algorithms, ALPN,
   legacy session ID on or off, the ClientHello extension order and verbatim extra
   extensions (`padding` in the order pads a 256-to-511-byte hello to 512).
-- Key shares: `X25519KeyShare`, `X448KeyShare`, `EcdhKeyShare` (NIST curves, points
-  checked by `NistCurve`), `BrainpoolKeyShare` (TLS 1.2's brainpool curves over
+- Key shares: `X25519KeyShare`, `X448KeyShare`, `EcdhKeyShare` (NIST curves, and secp224k1, secp224r1 and secp256k1 as LibreSSL shares them, points
+  checked by `SecPrimeCurve`), `BrainpoolKeyShare` (TLS 1.2's brainpool curves over
   `Curl.Cryptography`'s `BrainpoolEcdh`, BL-803, and their RFC 8734 `tls13` groups,
   BL-1049), `FfdheKeyShare` (RFC 7919 groups),
   `X25519MlKem768KeyShare` (BL-879: the ML-KEM-768 encapsulation key then the X25519
@@ -98,11 +101,14 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   every TLS 1.3 suite: GCM, ChaCha20-Poly1305, CCM, and CCM8 with its 8-byte tag,
   BL-811). The internal
   `Tls13RecordLayer` reads whole records off the caller's `Stream` and holds a protection
-  per level. `Tls13ClientConnection.ConnectAsync` runs `Tls13ClientHandshake` over it
+  per level. Both record layers read through `TlsRecordReader`, which keeps the part of a record that has arrived when a read is
+  cancelled, so the next read goes on from there (BL-7336). `Tls13ClientConnection.ConnectAsync` runs `Tls13ClientHandshake` over it
   (middlebox compatibility `change_cipher_spec` included) and returns a
   `Tls13ConnectResult`: a `Tls13ClientStream` or a `TlsHandshakeFailure` whose `Origin`
   (`TlsHandshakeFailureOrigin`) says who ended it. `Tls13ClientStream` reads and writes
-  application data like `SslStream`'s stream, handles NewSessionTicket, KeyUpdate and a
+  application data like `SslStream`'s stream, handles NewSessionTicket (the newest
+  `MaximumTicketsKept` are held), KeyUpdate (one the server asks for goes out before the next
+  application data, as OpenSSL's does, so a read never waits for a held-up write, BL-7302) and a
   post-handshake CertificateRequest (answered under the record layer's write lock, so a
   KeyUpdate cannot slip between keying the Finished and sending it),
   returns 0 at `close_notify` or a bare transport end (`CloseNotifyReceived` tells them
@@ -136,14 +142,15 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   sending the ChangeCipherSpec and its read state after the server's is accepted. Key
   exchanges: ECDHE (X25519, P-256/384/521, and x448 and brainpoolP256r1/384r1/512r1 when
   offered, ADR-0219), DHE with the server's group (1024 bits at
-  least, authenticated by RSA or DSA), RSA and anonymous; `Tls12CipherSuite` holds the 104
+  least, authenticated by RSA or DSA), RSA and anonymous; the ECDHE and DHE suites RSA authenticates
+  also take an `id-RSASSA-PSS` server certificate, which the RSA key exchange refuses (ADR-1865); `Tls12CipherSuite` holds the 104
   suites the record layer can protect (`Tls12KeyExchange`, `Tls12Authentication`, bulk
   cipher, MAC, PRF). Covers the ServerKeyExchange signature (TLS 1.2 schemes, and TLS
   1.0/1.1's MD5+SHA-1 RSA and SHA-1 ECDSA and DSA; DSA is checked with
   `Curl.Cryptography`'s `DsaSignature`, ADR-0211), `renegotiation_info` (a server without it is refused), extended
   master secret, encrypt-then-MAC, ALPN, SNI, `status_request` with the CertificateStatus
   handed to the verifier with the chain, resumption by session ID and by ticket
-  (`Tls12Session`, `Tls12NewSessionTicket`), and an optional client certificate (an RSA
+  (`Tls12Session`, `Tls12NewSessionTicket`; an empty ticket is ignored, so the session ID still resumes), and an optional client certificate (an RSA
   key cannot yet sign TLS 1.0/1.1's CertificateVerify, so it sends an empty Certificate).
   A HelloRequest during a handshake is ignored; `CreateRenegotiation()` gives the handshake
   that renegotiates a completed one (`Tls12RenegotiatedHandshake`, ADR-1760). The TLS 1.2 codecs: `Tls12CertificateMessage`,
@@ -172,9 +179,12 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   or a bare transport end, `CloseNotifyReceived`, `TlsAlertException`, `ShutdownAsync`)
   and renegotiates at a HelloRequest through `Tls12ClientConnection.RenegotiateAsync` before the
   read returns, keeping application data sent before the ServerHello and holding writes (ADR-1760).
+  While a write is held up by a server that has stopped reading, it reads on instead and renegotiates once that write ends,
+  so an alert, a bad record or a response still arrives. In both streams a read that ends in a fatal alert leaves the alert unsent
+  while a write is held up, so that the read never waits for it (BL-7325).
 - One ClientHello for both (ADR-0205): `TlsClientConnection.ConnectAsync` takes a
   `TlsClientSettings` (a `Tls13ClientSettings` and a `Tls12ClientSettings` with a TLS 1.2
-  ceiling and no session to resume) and sends the TLS 1.3 hello with the TLS 1.2 half added
+  ceiling and perhaps a session to resume, whose ticket or session ID the hello then carries) and sends the TLS 1.3 hello with the TLS 1.2 half added
   through the internal `Tls13ClientSettings.LowerVersions` (versions in
   `supported_versions`, suites, signature schemes, and the TLS 1.2 extensions the TLS 1.3
   order does not build). It reads the server's first handshake message through the internal
@@ -203,16 +213,21 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   `SystemTlsRandomSource` is the production one.
 - `IServerCertificateVerifier` gets the chain as a `ServerCertificateChain` (DER
   certificates, SNI name, stapled OCSP response) and answers a `ServerCertificateVerdict`.
+- `CertificateIssuance.IsIssuedBy(certificate, issuer)` tells whether one certificate issued another, by name and
+  signature; `--dane` finds the server's certification path with it (ADR-1803).
 - OCSP stapling (ADR-0173): `OcspStapleVerifier.Verify(response, chain, now)` checks a
   stapled response (RFC 6960) in curl's OpenSSL order and returns an
   `OcspStapleOutcome` (`OcspStapleStatus` and the CRL reason or `responseStatus`); an
-  expired response is `Expired` whatever its status (ADR-1795). A
+  expired response, or one whose `thisUpdate` is more than four days old (ADR-1823), is `Expired` whatever its status
+  (ADR-1795). A
   delegated responder outside its validity at `now` is `ResponderNotAuthorised` (no
   leeway); `VerifyForSchannelRevocationCheck`, the Windows stapled-status and
   below-anchor checks' entry, accepts one not yet valid, as curl's Schannel build does
   (ADR-1438), and refuses one with a CRL distribution point or an AIA OCSP address and no
   `id-pkix-ocsp-nocheck` (ADR-1488). Only a SHA-1 `CertID`
-  names the certificate (ADR-1431). It
+  names the certificate (ADR-1431). Bytes after the response are not read (ADR-1894). A response in
+  BER is read too: its signed data gets DER lengths from `BerLengthNormalisation`, and the signature is
+  checked over that form, or for Schannel over the bytes as sent (ADR-1913). It
   reads with the internal `OcspBasicResponse`, `OcspSingleResponse` and
   `OcspCertificateFields`, and maps signature and `CertID` hash OIDs with
   `OcspSignatureAlgorithm`, which verifies an RSASSA-PSS signature with the MGF1 hash and
@@ -220,7 +235,10 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   (ADR-1432). With `RequestOcspStatus` (and the settings' `TimeProvider`)
   both handshakes run it once the verifier accepts the chain, expose `CertificateStatus`,
   and fail anything but good with `bad_certificate_status_response` and
-  `TlsHandshakeFailure.CertificateStatusRejection`.
+  `TlsHandshakeFailure.CertificateStatusRejection`. Three TLS 1.3 settings follow the matched library where the server sends what
+  was not asked for: `IgnoresUnrequestedOcspResponse`, `RefusesUndecodableOcspResponse` (its bytes are
+  `TlsHandshakeFailure.UndecodableOcspResponse`) and `RecognisedExtensions`, outside which an extension not offered is passed over
+  (ADR-1868, ADR-1895).
 - Signatures: `TlsSignatureScheme` (codes, the TLS 1.3 and TLS 1.2 scheme tables - the
   brainpool `tls13` schemes and `mldsa44/65/87` are TLS 1.3 only; TLS 1.2 adds
   `rsa_pkcs1_*` (SHA-224 included), `ecdsa_sha1`, `ecdsa_sha224` and the five `dsa_*`
@@ -233,7 +251,11 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   DigestInfo block checked with the public operation as TLS 1.0's MD5+SHA-1 block is -
   and the RSA pre-master secret encryption), `TlsSigningKey` with `RsaTlsSigningKey`, `EcdsaTlsSigningKey`,
   `Ed25519TlsSigningKey`, `Ed448TlsSigningKey` and `MlDsaTlsSigningKey` (the last two over
-  `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064).
+  `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064). `RsaTlsSigningKey`'s `RsaPssKeyRestriction` holds an
+  `id-RSASSA-PSS` key to the one hash its parameters name (ADR-1865); when they name another one for MGF1, it signs with
+  `Curl.Cryptography`'s `RsaPssSigning` (ADR-1890). A key whose parameters ask for a longer salt than that hash is
+  still chosen, but `RequiresLongerSaltThan` ends the handshake with `internal_error` after the Certificate, and in TLS 1.2 the
+  ClientKeyExchange, went out (`TlsHandshakeFailure.ClientKeyRequiresLongerSalt`, ADR-1889).
 - Tests: `Tls13TestServer` and `Tls12TestServer` in `Curl.Tls.UnitTests` are in-memory
   servers built from these codecs; `Tls12TestServer` resumes from a shared
   `Tls12TestSessionCache` and signs TLS 1.0/1.1 RSA with `BigInteger` (test code only).

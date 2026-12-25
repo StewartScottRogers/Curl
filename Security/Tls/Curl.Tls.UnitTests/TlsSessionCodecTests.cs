@@ -89,6 +89,17 @@ public sealed class TlsSessionCodecTests
         CollectionAssert.AreEqual(certificate, decoded.PeerCertificate);
     }
 
+    // verify_result [5] sits between session_id_context [4] and hostname [6]; the layout test pins that a zero is left out.
+    [TestMethod]
+    public void VerifyResultIsWrittenAsFieldFiveAndReadBack()
+    {
+        byte[] encoded = TlsSessionCodec.Encode(Small with { VerifyResult = 20 });
+
+        Assert.AreEqual(SmallDer.Replace("3043", "3048", StringComparison.Ordinal).Replace("a4020400", "a4020400a503020114", StringComparison.Ordinal), Convert.ToHexStringLower(encoded));
+        Assert.AreEqual(20u, Decode(encoded)!.VerifyResult);
+        Assert.AreEqual(0u, Decode(TlsSessionCodec.Encode(Small))!.VerifyResult);
+    }
+
     [TestMethod]
     public void DecodeSkipsTheFieldsATls13ClientDoesNotUse()
     {
@@ -99,7 +110,7 @@ public sealed class TlsSessionCodecTests
         WriteExplicit(writer, 13, inner => inner.WriteInteger(1));
         WriteExplicit(writer, 20, inner => inner.WriteOctetString([8]));
         writer.PopSequence();
-        Diagnostics.Arrange("fields", "[0] cipher, [5] timeout, [10] ticket, [13] extended master secret, [20] unused");
+        Diagnostics.Arrange("fields", "[0] cipher, [5] verify result, [10] ticket, [13] extended master secret, [20] unused");
 
         TlsSessionRecord session = Decode(writer.Encode())!;
 

@@ -28,7 +28,7 @@ internal static class QuicStreamTest
     /// <summary>Returns a client whose handshake with <paramref name="server" /> has completed and been confirmed, on <paramref name="clock" /> when one is given.</summary>
     public static QuicClientConnectionState Connect(QuicTestServer server, QuicTransportParameters? clientParameters = null, ManualTimerTimeProvider? clock = null)
     {
-        QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettings with { TransportParameters = clientParameters ?? SmallClientLimits }, clock: clock);
+        QuicClientConnectionState client = QuicClientConnectionStateTest.Client(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem with { TransportParameters = clientParameters ?? SmallClientLimits }, clock: clock);
         QuicClientConnectionStateTests.Run(client, server);
         Assert.IsTrue(client.IsConfirmed);
         return client;

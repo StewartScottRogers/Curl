@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-23
+- **Amended by:** ADR-1822 (`--http3` that falls back to TCP on Windows is checked there too), ADR-1868 (a response that cannot be decoded, or was not asked for)
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-7137.
 

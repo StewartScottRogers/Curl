@@ -33,7 +33,6 @@ public sealed class CodeGenerationTextFormTests
 
         Assert.IsNull(GeneratedRequest.From(Context(new StreamBody(unseekable, null, "multipart/form-data"))).Body);
         Assert.IsNull(GeneratedRequest.From(Context(new StreamBody(tooLarge, tooLarge.Length, "multipart/form-data"))).Body);
-        Assert.IsNull(GeneratedRequest.From(Context(new StreamBody(new MemoryStream(), 0, "multipart/form-data"))).Body);
     }
 
     [TestMethod]

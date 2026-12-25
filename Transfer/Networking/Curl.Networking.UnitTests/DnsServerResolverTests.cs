@@ -768,7 +768,11 @@ public sealed class DnsServerResolverTests
                     return await lookup;
                 }
 
-                time.Clock.Advance(time.Clock.NextDueAt!.Value - time.GetTimestamp());
+                // An answer that arrived since the check has ended its query and stopped its timer, so none may be left to run out (BL-7345).
+                if (time.Clock.NextDueAt is { } nextDueAt)
+                {
+                    time.Clock.Advance(nextDueAt - time.GetTimestamp());
+                }
             }
         }
         finally
