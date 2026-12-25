@@ -1,0 +1,102 @@
+using Curl.Protocol.Abstractions;
+
+namespace Curl.Original.Protocol.Http;
+
+/// <summary>
+/// Sends an HTTP/1.x request body and goes on sending it while the response is read, when a response that does not stop
+/// the upload arrives while the server holds it up, as curl 8.24.0 reads and sends in one loop (measured, BL-7363).
+/// </summary>
+/// <param name="watch">The connection that reads the response while a write is held up.</param>
+/// <param name="upload">The writer of the body.</param>
+/// <param name="bodySent">Reports the body sent, or cut short, once its sending has ended beside the response's reading.</param>
+internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch, HttpRequestBodyWriter upload, Action bodySent) : IAsyncDisposable
+{
+    private readonly CancellationTokenSource abandonment = new();
+
+    private Task sending = Task.CompletedTask;
+
+    /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
+    internal bool IsBesideTheResponse => watch.Turns.AreTaken;
+
+    /// <summary>
+    /// Sends <paramref name="body" />, and returns once it is sent or cut short, or once the response is to be read meanwhile
+    /// (<see cref="IsBesideTheResponse" />).
+    /// </summary>
+    /// <param name="body">The body.</param>
+    /// <param name="isChunked">Whether it is sent with chunked transfer coding.</param>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>A task that completes when the response can be read.</returns>
+    /// <exception cref="HttpTransferException">The body could not be read or sent.</exception>
+    internal async ValueTask SendAsync(HttpRequestBody body, bool isChunked, CancellationToken cancellationToken)
+    {
+        sending = SendInTurnAsync(body, isChunked, cancellationToken);
+        await Task.WhenAny(sending, watch.Turns.HandedOver).ConfigureAwait(false);
+        await (IsBesideTheResponse ? watch.Turns.TakeAsync() : sending).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ends the sending once the response is delivered: gives the rest of the body up when the response closes its connection,
+    /// and else waits until it is sent, as curl does. Does nothing for a body not sent beside the response.
+    /// </summary>
+    /// <param name="closesConnection">Whether the response closes its connection.</param>
+    /// <returns>Whether the rest of the body was given up, and what the sending failed with, or <see langword="null" />.</returns>
+    internal async ValueTask<(bool GivenUp, HttpTransferException? Failure)> FinishAsync(bool closesConnection)
+    {
+        if (!IsBesideTheResponse)
+        {
+            return (false, null);
+        }
+
+        if (closesConnection && !sending.IsCompletedSuccessfully)
+        {
+            await DisposeAsync().ConfigureAwait(false);
+            upload.StopAtResponse();
+            return (true, null);
+        }
+
+        try
+        {
+            await watch.Turns.AwaitOutOfTurnAsync(sending).ConfigureAwait(false);
+            return (false, null);
+        }
+        catch (HttpTransferException failure)
+        {
+            return (false, failure);
+        }
+    }
+
+    /// <summary>Gives up a body still being sent beside the response, and waits until nothing more of it is sent.</summary>
+    /// <returns>A task that completes once the sending has ended.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        if (!sending.IsCompleted)
+        {
+            await abandonment.CancelAsync().ConfigureAwait(false);
+            watch.Turns.GiveUp();
+            await sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        abandonment.Dispose();
+    }
+
+    /// <summary>Sends the body and, beside the response, reports it and gives up the turn however the sending ends.</summary>
+    private async Task SendInTurnAsync(HttpRequestBody body, bool isChunked, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource sendingEnds = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, abandonment.Token);
+        try
+        {
+            await upload.WriteAsync(body, isChunked, sendingEnds.Token).ConfigureAwait(false);
+            if (IsBesideTheResponse)
+            {
+                bodySent();
+            }
+        }
+        finally
+        {
+            if (IsBesideTheResponse)
+            {
+                watch.Turns.GiveUp();
+            }
+        }
+    }
+}

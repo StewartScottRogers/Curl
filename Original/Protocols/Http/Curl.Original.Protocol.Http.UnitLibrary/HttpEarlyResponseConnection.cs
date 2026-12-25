@@ -31,6 +31,20 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
 
     private bool isResponseBeingRead;
 
+    private Func<Task<ReadOnlyMemory<byte>>>? earlierReads;
+
+    /// <summary>Gets the turns the upload and the reading of the response take once a response that does not stop the upload has arrived.</summary>
+    internal HttpUploadTurns Turns { get; } = new();
+
+    /// <summary>Gets a value indicating whether the server has ended the connection, as far as it has been read.</summary>
+    internal bool EndedByServer => endedByServer;
+
+    /// <summary>
+    /// Has what another reader took off the connection read first. The bytes begin with a status line, whole or in part.
+    /// </summary>
+    /// <param name="reads">Gives the bytes the response's reader has not had, once that other reader's last read has ended.</param>
+    internal void ReadOnAfter(Func<Task<ReadOnlyMemory<byte>>> reads) => earlierReads = reads;
+
     /// <inheritdoc />
     public bool IsSecure => connection.IsSecure;
 
@@ -53,7 +67,8 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// Writes one piece of the body. While the write is held up the response is read, and a status of 300 or
     /// above, a TLS failure or the connection's end cancels the write, as curl 8.24.0 stops sending there
     /// (measured, BL-7361 Notes). A write that fails after the server refused the request stops the same way.
-    /// A write that goes out at once starts no read.
+    /// A write that goes out at once starts no read. Any other response is handed over to its reader while the write
+    /// goes on (<see cref="Turns" />, BL-7363).
     /// </summary>
     /// <param name="bytes">The piece to send.</param>
     /// <param name="keepsSendingOnError">Whether a status of 300 or above lets the body go on.</param>
@@ -74,16 +89,21 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         {
             await Task.WhenAny(sent, ReadStatusCodeAsync(cancellationToken)).ConfigureAwait(false);
             await CancelIfStoppedAsync(sent, sending, keepsSendingOnError).ConfigureAwait(false);
+            HandOverIfAnswered(sent, keepsSendingOnError);
         }
 
         try
         {
-            await sent.ConfigureAwait(false);
+            await Turns.AwaitOutOfTurnAsync(sent).ConfigureAwait(false);
             return true;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return false;
+        }
+        catch (IOException failure) when (Turns.AreTaken)
+        {
+            throw HttpConnectionSend.SendFailed(failure);
         }
         catch (IOException failure)
         {
@@ -105,6 +125,21 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
             await sending.CancelAsync().ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Has the response read while a write still under way goes on, when what arrived neither stops the upload nor is a
+    /// <c>101</c>, whose protocol the connection itself may switch to.
+    /// </summary>
+    private void HandOverIfAnswered(Task sent, bool keepsSendingOnError)
+    {
+        if (!sent.IsCompleted && !Turns.AreTaken && HasAnswer && !StopsSending(keepsSendingOnError))
+        {
+            Turns.HandOver();
+        }
+    }
+
+    /// <summary>Whether a line that ends the search for a status has arrived and is no <c>101</c>.</summary>
+    private bool HasAnswer => statusLineRead is { IsCompletedSuccessfully: true, Result: not 101 };
 
     /// <summary>
     /// Tells, once a write has failed, whether the server had refused the request: curl reads before it writes,
@@ -138,21 +173,36 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
-        Task? lastReceive = TakeOverFromStatusLineRead();
+        Task? lastReceive = TakeOverFromStatusLineRead(cancellationToken);
         if (replayed == receivedLength && lastReceive is not null)
         {
-            await lastReceive.ConfigureAwait(false);
+            await Turns.AwaitOutOfTurnAsync(lastReceive).ConfigureAwait(false);
         }
 
         if (replayed == receivedLength)
         {
-            return await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            return await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
 
         int length = Math.Min(buffer.Length, receivedLength - replayed);
         received.AsSpan(replayed, length).CopyTo(buffer.Span);
         replayed += length;
         return length;
+    }
+
+    /// <summary>Reads the connection, giving up the turn meanwhile when the upload goes on.</summary>
+    private async ValueTask<int> ReadConnectionAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        if (!Turns.AreTaken)
+        {
+            return await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+
+        Task<int> reading = connection.ReadAsync(buffer, cancellationToken).AsTask();
+        await Turns.AwaitOutOfTurnAsync(reading).ConfigureAwait(false);
+        int read = await reading.ConfigureAwait(false);
+        endedByServer = read == 0;
+        return read;
     }
 
     /// <inheritdoc />
@@ -172,12 +222,12 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// Leaves every further read of the connection to the response's reader, so an interim reply reaches it as it
     /// arrives (BL-7361), and gives the read the search for the status line made last, still under way or not.
     /// </summary>
-    private Task? TakeOverFromStatusLineRead()
+    private Task? TakeOverFromStatusLineRead(CancellationToken cancellationToken)
     {
         lock (receiveGate)
         {
             isResponseBeingRead = true;
-            return receiving;
+            return receiving = earlierReads is null ? receiving : ReceiveAsync(cancellationToken);
         }
     }
 
@@ -190,9 +240,25 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         }
     }
 
-    /// <summary>Reads the connection once into the replay buffer, noting its end.</summary>
+    /// <summary>
+    /// Reads the connection once into the replay buffer, noting its end; the first time after <see cref="ReadOnAfter" /> it
+    /// takes the other reader's bytes instead, if there are any.
+    /// </summary>
     private async Task ReceiveAsync(CancellationToken cancellationToken)
     {
+        if (earlierReads is { } reads)
+        {
+            earlierReads = null;
+            ReadOnlyMemory<byte> bytes = await reads().ConfigureAwait(false);
+            received = new byte[HttpLineReader.MaximumLineLength];
+            bytes.CopyTo(received);
+            receivedLength = bytes.Length;
+            if (receivedLength > 0)
+            {
+                return;
+            }
+        }
+
         int read = await connection.ReadAsync(received.AsMemory(receivedLength), cancellationToken).ConfigureAwait(false);
         endedByServer = read == 0;
         receivedLength += read;
@@ -204,7 +270,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// </summary>
     private async Task<int?> ReadStatusLineAsync(CancellationToken cancellationToken)
     {
-        received = new byte[HttpLineReader.MaximumLineLength];
+        received = received.Length == 0 ? new byte[HttpLineReader.MaximumLineLength] : received;
         int lineStart = 0;
         while (true)
         {
