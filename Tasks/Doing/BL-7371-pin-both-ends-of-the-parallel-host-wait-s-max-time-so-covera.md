@@ -22,7 +22,7 @@ CI run 51724573188 (11e9179c6c, only FTP test changes) failed in its quality job
 
 ## Acceptance criteria
 
-- [ ] A focused test in `Curl.Console.UnitTests` reaches lines 115-116 every time, and one reaches lines 124-125 every time; run alone with coverage 20 times each, the lines are covered in all 20.
+- [x] A focused test in `Curl.Console.UnitTests` reaches lines 115-116 every time, and one reaches lines 124-125 every time; run alone with coverage 20 times each, the lines are covered in all 20.
 
 ## Notes
 
@@ -30,3 +30,9 @@ CI run 51724573188 (11e9179c6c, only FTP test changes) failed in its quality job
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: f4c77506.
+
+Session lane 2, 2026-12-24.
+- New test `Cgr109Tests.RunAsync_MaxTimePassesWhileTheHostIsStillBusy_CancelsTheWaitAndTimesOut` always reaches the catch (lines 115-116): only the waiting transfer has `-m`, and the first holds the host until the waiter has ended. Lines 124-125 are reached by the existing `RunAsync_HostFreedAfterMaxTimePassed_TimesOutTheWaiterWithoutConnecting`, so no new test was needed for them.
+- Each run alone with coverage: lines 115,116 covered and passed in 20 of 20 runs; lines 124,125 covered and passed in 20 of 20 runs (2 hits a line in the report).
+- With the catch filter inverted the new test hangs and the 60 s blame limit fails it.
+- Curl.Console.UnitTests 4024 passed, 43 skipped; Curl.Conformance.UnitTests 4713 passed, 1 skipped; format clean. No product code changed, so the quality gate was not re-measured.
