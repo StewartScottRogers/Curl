@@ -62,8 +62,8 @@ code - the parameters, the return value, the exceptions, the side effects?
 
 ## 3. Documents - 20 statements
 
-From `README.md`, `CLAUDE.md`, every project's `CLAUDE.md` and `README.md`, and
-`Documentation/Product/Requirements.md`, pick 20 statements a reader could check, and check each
+From `README.md`, `CLAUDE.md`, every project's `CLAUDE.md`, `Internals.md` (how its code works,
+where it has one; ADR-1640) and `README.md`, and `Documentation/Product/Requirements.md`, pick 20 statements a reader could check, and check each
 against the code or by running it. Prefer statements an agent would act on: a file path, an
 exit code, a command, a rule, a count.
 
