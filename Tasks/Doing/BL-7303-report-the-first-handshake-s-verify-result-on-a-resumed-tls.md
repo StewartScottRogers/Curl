@@ -25,12 +25,17 @@ resumes in both. OpenSSL keeps the code in `SSL_SESSION` (`verify_result [5]`), 
 
 ## Acceptance criteria
 
-- [ ] The command above prints `20` twice in the OpenSSL build, and `0` twice when the certificate verifies.
-- [ ] `TlsSessionCodec` writes and reads `verify_result [5]`, leaving it out when it is 0, as OpenSSL does.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The command above prints `20` twice in the OpenSSL build, and `0` twice when the certificate verifies.
+- [x] `TlsSessionCodec` writes and reads `verify_result [5]`, leaving it out when it is 0, as OpenSSL does.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done as one change with BL-7319 and BL-7292 (ADR-1918); the comparison with curl and the test results are in the Notes of BL-7292.
+
+- `%{ssl_verify_result}` and `%{proxy_ssl_verify_result}` print 20 twice under `-k` and `--proxy-insecure`, and 0 twice when the certificate verifies, over TLS 1.2 and 1.3, as curl does.
+- `TlsSessionCodec` writes and reads `verify_result [5]`. A session file with another value than 0 is offered only under `-k`; that curl refuses such a connection was read from its source, not measured.
 
 ## Log
 

@@ -34,12 +34,18 @@ The proxy was measured over TLS 1.2 and TLS 1.3, the origin over TLS 1.2 only. O
 
 ## Acceptance criteria
 
-- [ ] The other lines of a resumed handshake, with an origin and with an HTTPS proxy, over TLS 1.2 and TLS 1.3, are as curl 8.24.0 writes them.
-- [ ] Both lines are as curl 8.24.0 writes them, also with `--tls-max 1.2`, which is to be measured first.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected line (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The other lines of a resumed handshake, with an origin and with an HTTPS proxy, over TLS 1.2 and TLS 1.3, are as curl 8.24.0 writes them.
+- [x] Both lines are as curl 8.24.0 writes them, also with `--tls-max 1.2`, which is to be measured first.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected line (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done as one change with BL-7303 and BL-7292 (ADR-1918); the comparison with curl and the test results are in the Notes of BL-7292.
+
+- The server's first message is traced with the highest version offered: `TLSv1.3 (IN), ... Server hello (2)` from a TLS 1.2 or 1.1 server, and `TLSv1.2 (IN)` with `--tls-max 1.2`, measured first.
+  Two older unit tests pinned the negotiated version there and were changed.
+- A resumed TLS 1.2 session names the key group of its full handshake: `x25519` and `secp384r1` were compared, and `[blank]` for an RSA key exchange.
 
 ## Log
 
