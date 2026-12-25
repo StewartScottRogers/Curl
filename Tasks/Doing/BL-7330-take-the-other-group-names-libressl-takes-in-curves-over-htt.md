@@ -35,3 +35,4 @@ Curl refuses all of them with exit 59. `Curl.Tls` has no key share for these cur
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 867ef5f6 c271975f.
