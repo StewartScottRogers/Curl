@@ -8,7 +8,7 @@ depends-on: []
 touches: []
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7296 — Name the bundle file curl names in the -v CAfile line of the OpenSSL build
 
@@ -38,3 +38,4 @@ Measured by session lane 3 on 2026-12-24 beside BL-7263 on Linux: without `--cac
 
 - 2026-12-24: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: b4c9c2a6 88d05211 c271975f.
+- 2026-12-25: Doing -> Done. CI run 51765725914 passed
