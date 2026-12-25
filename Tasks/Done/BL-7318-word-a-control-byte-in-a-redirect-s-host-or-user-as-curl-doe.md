@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7318 — Word a control byte in a redirect's host or user as curl does, and leave redirect_url empty after a 101
 
@@ -34,3 +34,4 @@ Fix: `RedirectFollower.ControlByteReason`, and `HttpRedirectLocation` keeps a sc
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 5e39bd20 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51707659930 passed
