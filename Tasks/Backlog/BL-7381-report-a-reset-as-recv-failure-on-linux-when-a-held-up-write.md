@@ -1,5 +1,5 @@
 ---
-id: BL-7374
+id: BL-7381
 title: Report a reset as Recv failure on Linux when a held-up write is told of it before the read
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7374 — Report a reset as Recv failure on Linux when a held-up write is told of it before the read
+# BL-7381 — Report a reset as Recv failure on Linux when a held-up write is told of it before the read
 
 ## Goal
 
