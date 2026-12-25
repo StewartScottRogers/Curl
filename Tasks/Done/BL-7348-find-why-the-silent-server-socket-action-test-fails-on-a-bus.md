@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7348 — Find why the silent-server socket action test fails on a busy computer
 
@@ -51,6 +51,7 @@ Not a product fault: after a settle limit passes with the transfer between waits
 BL-7219's `StreamConnection` change is not involved: these tests' dialer returns its own `IConnection`, and `StreamConnection` is made only by `TcpDialer` and `TcpPendingConnection`.
 
 Checks: Curl.Engine.UnitTests on Windows 3725 passed, 7 skipped. Two engine mutations (no `Remove` told; no running timer) each fail the silent-server test. Curl.Conformance.UnitTests 4713 passed, 1 skipped. No product code changed.
+- **Closing, 2026-12-25.** The coordinator asked for the wider criteria on 2026-12-25, checked them against the evidence above, and claimed the task again with them. CI run 51762016590 on `02d9489c44`, which holds the change, passed.
 
 ## Log
 
@@ -58,3 +59,6 @@ Checks: Curl.Engine.UnitTests on Windows 3725 passed, 7 skipped. Two engine muta
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 3e7da633 2f0811fb d23d9149.
 - 2026-12-24: Doing -> Backlog. put back for an urgent CI fix (WaitForHostWithinMaxTimeAsync coverage); see Notes
 - 2026-12-25: Backlog -> Doing. Criteria at claim: 3e7da633 2f0811fb d23d9149.
+- 2026-12-25: Doing -> Backlog. the coordinator widened its criteria while it was claimed; claiming it again with them
+- 2026-12-25: Backlog -> Doing. Criteria at claim: 8b80894a 7322fea3 b852607e.
+- 2026-12-25: Doing -> Done. CI run 51762016590 passed
