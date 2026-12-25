@@ -45,6 +45,8 @@ public sealed partial class HttpProtocolHandler
         // Ends a wait still holding the body however the exchange ends.
         using HttpContinueWaitConnection? continueWait = responseConnection as HttpContinueWaitConnection;
         HttpRequestBodyWriter upload = CreateUpload(plan, connection, responseConnection, requestStream, request);
+        HttpEarlyResponseConnection? watch = WatchOf(responseConnection, timedConnection);
+        await using HttpUploadDuringResponse? sending = UploadDuringResponseOf(plan, watch, upload);
         HttpExchange exchange = CreateExchange(plan, connect, connection, timedConnection, request.Length, upload, earlier, newConnection);
         HttpExchangeLog exchangeLog = HttpExchangeLog.For(context.DiagnosticLog, streams);
         HttpResponseBodyReader body = CreateBodyReader(plan, connect, responseConnection, requestStream, exchangeLog, earlier);
@@ -62,8 +64,8 @@ public sealed partial class HttpProtocolHandler
             ThrowIfChunkedResendToHttp10(plan);
             ThrowIfAuthorizationFailed(plan);
             exchange.RequestReady = context.TimeProvider.GetTimestamp();
-            (bool bodyLeftUnsent, HttpTransferException? sendFailedAfter2xx) = await SendBodyBefore2xxAsync(context, framing, responseConnection, upload, headReader, cancellationToken).ConfigureAwait(false);
-            ReportRequestSent(context.Events, framing, upload, bodyLeftUnsent);
+            (bool bodyLeftUnsent, HttpTransferException? sendFailedAfter2xx) = await SendBodyBefore2xxAsync(context, framing, responseConnection, upload, watch, sending, headReader, cancellationToken).ConfigureAwait(false);
+            ReportRequestSentBeforeTheResponse(context.Events, framing, upload, sending, bodyLeftUnsent);
             exchangeLog.RequestSent(framing.Method, context.Url.AbsolutePath, request);
             exchange.RequestSent = context.TimeProvider.GetTimestamp();
             exchange.Head = await ReadHeadAsync(headReader, context.HeaderOutput, newConnection, cancellationToken).ConfigureAwait(false);
@@ -106,7 +108,7 @@ public sealed partial class HttpProtocolHandler
             bool ignoresBody = IgnoresBody(plan, actedOn, delivery, discardsBody);
             headReader.ReportHeldLines();
             await ReadBodyAsync(plan, actedOn, body, TrailerStreamOf(requestStream, connection), delivery, ignoresBody, cancellationToken).ConfigureAwait(false);
-            await FinishSendingBodyAsync(plan, actedOn, upload, responseConnection, sendFailedAfter2xx, cancellationToken).ConfigureAwait(false);
+            await FinishSendingBodyAsync(plan, actedOn, upload, watch, sending, responseConnection, sendFailedAfter2xx, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException failure)
         {
