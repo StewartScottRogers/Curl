@@ -15,6 +15,8 @@ internal sealed class InMemoryMcpServerProcess(string serverOutput, bool exitsWh
 
     public Stream StandardOutput { get; } = new MemoryStream(Encoding.UTF8.GetBytes(serverOutput));
 
+    public Stream? StandardError { get; init; }
+
     public string WrittenInput => Encoding.UTF8.GetString(input.ToArray());
 
     public bool InputClosed => input.Closed;
