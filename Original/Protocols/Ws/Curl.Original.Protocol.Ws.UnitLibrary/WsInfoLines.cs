@@ -18,6 +18,9 @@ internal static class WsInfoLines
     /// <summary>The second of the two lines written once a <c>101</c> head has been read.</summary>
     internal const string SwitchedToWebSocket = "[WS] Received 101, switch to WebSocket";
 
+    /// <summary>The line curl 8.24.0 writes after a colon-less last line the close left (BL-7139).</summary>
+    internal const string InvalidResponseHeader = "Invalid response header";
+
     /// <summary>The line curl 8.22.0 writes instead of <see cref="UploadSent" /> when an empty upload sent no frame (BL-2683).</summary>
     internal const string UploadedNothing = "We are completely uploaded and fine";
 

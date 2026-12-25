@@ -456,6 +456,7 @@ public sealed class WsProtocolHandler(
     private static async ValueTask<TransferResult> EndAtCutHeadAsync(ITransferContext context, HttpRequestOptions options, WsUpgradeResponse response, TransferReport report, long connectionNumber)
     {
         ReportHead(context.Events, response.Head, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        ReportCutOffLine(context.Events, response);
         await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. response.Head], context.CancellationToken).ConfigureAwait(false);
         TransferResult result = TransferResult.Success(0);
         if (options.Fail == HttpFailMode.FailWithBody && response.StatusCode >= 400)
@@ -467,6 +468,19 @@ public sealed class WsProtocolHandler(
 
         context.Events.ReportInfo(WsInfoLines.ShuttingDown(connectionNumber));
         return result with { Report = report };
+    }
+
+    private static void ReportCutOffLine(ITransferEvents events, WsUpgradeResponse response)
+    {
+        if (response.CutOffLine.Length > 0)
+        {
+            events.ReportResponseHeader(response.CutOffLine);
+        }
+
+        if (response.CutOffLineIsInvalid)
+        {
+            events.ReportInfo(WsInfoLines.InvalidResponseHeader);
+        }
     }
 
     /// <summary>The upgrade request's method: <c>-X</c>'s, else <c>HEAD</c> under <c>-I</c>, else <c>GET</c>.</summary>
