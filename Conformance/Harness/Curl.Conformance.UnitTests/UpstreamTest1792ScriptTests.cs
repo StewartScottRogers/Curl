@@ -57,6 +57,17 @@ public sealed class UpstreamTest1792ScriptTests
     }
 
     [TestMethod]
+    public void Run_AtTheLimitOrPastIt_SaysTheMeasuredSeconds()
+    {
+        string file = $"{folder}/stdout1792";
+        File.WriteAllText(file, "3.000000 0.100000");
+
+        Assert.AreEqual(
+            new UpstreamPerlOneLinerResult(1, "time_total 3.000 - time_appconnect 0.100 = 2.900 s, limit 2.8 s"),
+            UpstreamTest1792Script.Run($"{Script} {file}"));
+    }
+
+    [TestMethod]
     public void Run_MissingFile_ExitsOne()
     {
         Assert.AreEqual(new UpstreamPerlOneLinerResult(1, ""), UpstreamTest1792Script.Run($"{Script} {folder}/none"));

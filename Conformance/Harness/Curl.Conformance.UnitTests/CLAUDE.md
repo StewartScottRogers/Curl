@@ -38,6 +38,10 @@ seconds, or the whole case past 30; BL-1859, BL-6069) or the case's own, as test
 (BL-2093). When a change makes
 a case pass, add its number to the list in the same commit.
 
+The cases judged by real time (`MeasuresRealTimeCases`) are rows of `UpstreamCase_RunThroughCurl_HoldsTheRatchetWithNoOtherTestRunning`
+instead, which is `[DoNotParallelize]`: add a case there when a time limit of ten seconds or less must pass at one step
+of its transfer and not before, or its postcheck measures seconds (BL-7368).
+
 ## Our own cases
 
 `CurlTestCases/Extended/` holds our own cases as `ext<number>.curltest` in the upstream format (see its `README.md`); in one subfolder per protocol (`DICT/` ... `WS/`), each owning a block of numbers (`HTTP/` is `ext5001` to `ext5999`; see the README); `UpstreamConformanceTests.ExtendedCases_RunThroughCurl_AllPass` runs them all, runs a failing one once more, fails a number outside its folder's block or used twice, apart from the upstream ratchet and `PassingUpstreamCases.txt` (ADR-0810).
