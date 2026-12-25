@@ -30,6 +30,18 @@ on the same computer that reads the head, stops reading and answers a second lat
 | a line that is no status line | exit 1, `Received HTTP/0.9 when not allowed`, in 1 s | exit 28 |
 | a reset, with nothing sent | exit 52 on Linux, 56 `Recv failure: Connection was reset` on Windows | exit 55 `Send failure: ...` (Linux; ADR-0040) |
 
+The same with curl's default `Expect: 100-continue`, on Linux, Curl built with BL-7361:
+
+| The server sends | curl 8.24.0 | Curl |
+| --- | --- | --- |
+| `100 Continue` at once, then a 413 | exit 0 with its body | exit 28, no body |
+| `100 Continue` at once, then a close | exit 52 | exit 28 |
+| `100 Continue` at once, then a whole 200 with `Connection: close` | exit 0 with its body | exit 28, no body |
+| nothing for 2 s, then the same 200 | exit 0 with its body | exit 28, no body |
+| nothing for 2 s, then a line that is no status line | exit 1 | exit 28 |
+
+The first three are what a server that takes `100-continue` does, so they matter most.
+
 curl reads the response while it writes the body. Curl reads the response's body only once the request body is sent, so a server that sends back what it receives and stops reading while its own writes are held up
 would, read in the code and not measured, leave both waiting. A line that is no status line can still be a response under `--http0.9` or libcurl's `CURLOPT_HTTP200ALIASES`.
 
