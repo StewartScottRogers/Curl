@@ -40,3 +40,4 @@ starved computer, but that is a guess.
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 3e7da633 2f0811fb d23d9149.
 - 2026-12-24: Doing -> Backlog. put back for an urgent CI fix (WaitForHostWithinMaxTimeAsync coverage); see Notes
+- 2026-12-25: Backlog -> Doing. Criteria at claim: 3e7da633 2f0811fb d23d9149.
