@@ -510,6 +510,13 @@ public sealed class QuicDialer
             return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));
         }
 
+        // LibreSSL fails to write a hello that needs a key share on a curve it cannot make one for (BL-7330).
+        if (_matchesSchannelBuild && !groups!.KeyShareGroups.All(TlsNamedGroup.CanLibreSslShare))
+        {
+            certificate?.Dispose();
+            return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(CurlExitCode.SendError, "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE")));
+        }
+
         var tls = groups! with
         {
             CipherSuites = suites ?? profile.CipherSuites,

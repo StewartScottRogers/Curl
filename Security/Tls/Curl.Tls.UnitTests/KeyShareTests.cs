@@ -230,7 +230,7 @@ public sealed class KeyShareTests
     }
 
     [TestMethod]
-    public void AnEcdhShareIsOnlyForANistCurve()
+    public void AnEcdhShareIsOnlyForASecPrimeCurve()
     {
         Diagnostics.Arrange("group", "X25519");
 

@@ -53,6 +53,7 @@ public sealed record QuicClientSettings
         OfferEmptyRenegotiationInfoScsv = true,
         SupportedGroups = ClientHelloProfile.LibreSsl.SupportedGroups,
         KeyShareGroups = ClientHelloProfile.LibreSsl.KeyShareGroups,
+        OffersGroupsAsLibreSsl = true,
         SignatureAlgorithms = ClientHelloProfile.LibreSsl.SignatureAlgorithms,
         ApplicationProtocols = CurlApplicationProtocols,
         ExtensionOrder =
