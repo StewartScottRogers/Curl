@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7364 — Run the FTP active-mode accept tests on a clock that stands still
 
@@ -35,3 +35,4 @@ CI run 51715306773 (6ad44c73d6, windows-latest) failed on `ExecuteAsync_LateRefu
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: b903c0c0 941ccc04.
+- 2026-12-24: Doing -> Done. CI run 51731216700 passed

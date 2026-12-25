@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/McpClient, Hosts/Curl/Curl.Console, Protocols/Abstractions, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7351 — Send an MCP stdio server's standard error where --stderr points
 
@@ -43,3 +43,4 @@ Found checking BL-7340. `McpServerProcessStarter` starts the server with `Redire
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: e04b1514.
+- 2026-12-24: Doing -> Done. CI run 51731216700 passed
