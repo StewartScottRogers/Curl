@@ -14,9 +14,6 @@ internal static class LdapVerboseLines
     /// <summary>The line WinLDAP's build writes first once connected.</summary>
     internal const string WinLdapVendor = "LDAP local: LDAP Vendor = Microsoft Corporation. ; LDAP Version = 510";
 
-    /// <summary>The OpenLDAP build's connection number for a URL refused before a connection was made.</summary>
-    internal const long NoConnection = -1;
-
     /// <summary>curl's texts for its exit codes, which it returns without writing them as a <c>-v</c> line.</summary>
     private static readonly string[] UnwrittenMessages = ["Login denied", "LDAP: cannot bind", "Failure when receiving data from the peer"];
 
@@ -69,7 +66,7 @@ internal static class LdapVerboseLines
         string.Create(CultureInfo.InvariantCulture, $"shutting down connection #{connectionNumber}");
 
     /// <summary>Formats the line for the connection the OpenLDAP build closes after a failure.</summary>
-    /// <param name="connectionNumber">curl's number for the connection; <see cref="NoConnection" /> when none was made.</param>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
     /// <returns>The line, such as <c>closing connection #0</c>.</returns>
     internal static string Closing(long connectionNumber) =>
         string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}");

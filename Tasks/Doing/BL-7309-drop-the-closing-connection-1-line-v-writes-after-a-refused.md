@@ -22,10 +22,12 @@ Measured by lane 5 on 2026-12-24 (BL-7193) with `i81b4u/byo-curl:8.24.0-20261216
 
 ## Acceptance criteria
 
-- [ ] A unit test pins the `-v` lines of a refused LDAP URL in the OpenLDAP build, without the closing line.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A unit test pins the `-v` lines of a refused LDAP URL in the OpenLDAP build, without the closing line.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Remeasured with curl 8.24.0 (OpenLDAP 2.7.2): refused URLs write the refusal line and no closing line. Removed the line and `LdapVerboseLines.NoConnection`; ADR-0166 notes it. LDAP unit tests pass on Windows and Linux, Console and Conformance pass, gate 100/100 with 0 failing members. `dotnet format` reports a missing final newline in `FitnessStd306Tests.cs`, a file this task did not change. Seen beside it and filed: BL-7358.
 
 ## Log
 

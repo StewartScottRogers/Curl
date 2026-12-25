@@ -181,7 +181,6 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         if (dialect == LdapDialect.OpenLdap && OpenLdapUrlReader.Read(context.Url, context.UserNameGivenEmpty).Failure is { } refused)
         {
             LdapVerboseLines.ReportFailure(context.Events, refused);
-            context.Events.ReportInfo(LdapVerboseLines.Closing(LdapVerboseLines.NoConnection));
             return refused;
         }
 
