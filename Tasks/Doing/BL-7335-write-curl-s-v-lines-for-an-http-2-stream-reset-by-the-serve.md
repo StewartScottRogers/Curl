@@ -31,3 +31,4 @@ Seen by session lane 2 on 2026-12-24 during BL-7235, against curl 8.24.0 on Wind
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: b58ba4b2 76295156 c271975f.
