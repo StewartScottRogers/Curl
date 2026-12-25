@@ -1,0 +1,33 @@
+---
+id: BL-7364
+title: Run the FTP active-mode accept tests on a clock that stands still
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests]
+requirement: none
+created: 2026-12-24
+completed:
+---
+# BL-7364 — Run the FTP active-mode accept tests on a clock that stands still
+
+## Goal
+
+Only the FTP tests about the accept timeout can ever reach it, however slow the computer is.
+
+## Context
+
+CI run 51715306773 (6ad44c73d6, windows-latest) failed on `ExecuteAsync_LateRefusalSizeUnknown_ReportsOnlyTheRememberedDirectory` [7 s], `FtpActiveAcceptVerboseTests.cs:68`: expected `Remembering we are in directory ""`, actual `Accept timeout occurred while waiting server connect`. The test sets `FtpAcceptTimeout` to 5 real seconds and gives the context no clock of its own.
+
+## Acceptance criteria
+
+- [ ] Every FTP unit test that sets `FtpAcceptTimeout` and is not about the timeout runs on a clock that does not move.
+- [ ] The old test is shown to fail when the scripted reply comes after the limit, the new one to pass then and to fail when the behaviour it pins is broken.
+
+## Notes
+
+## Log
+
+- 2026-12-24: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: b903c0c0 941ccc04.
