@@ -261,13 +261,22 @@ internal sealed class HttpResponseHeadReader
 
     private int informationalHeaderCount;
 
+    /// <summary>
+    /// The lines <c>-v</c> shows of a head the close cut off that are no part of it: the unfinished line, or the
+    /// header curl dropped (BL-7139).
+    /// </summary>
+    private readonly List<byte[]> cutOffLines = [];
+
+    /// <summary>The <c>-v</c> line after <see cref="cutOffLines" />, or <see langword="null" /> for none.</summary>
+    private string? cutOffInfoLine;
+
     private HttpTransferException? deferredCodeRefusal;
 
     /// <summary>
     /// Reports the lines <see cref="ReadAsync" /> still holds, once: the whole headers of a
     /// final head a failure cut off, each after <see cref="HeaderReceived" /> is told of it, then
     /// those of a header a failure cut off before it was whole, then the final head's empty
-    /// line. Does nothing when none is held.
+    /// line, and what <c>-v</c> shows of a line the close cut off. Does nothing when none is held.
     /// </summary>
     internal void ReportHeldLines()
     {
@@ -279,6 +288,30 @@ internal sealed class HttpResponseHeadReader
             heldEmptyLine = null;
             ReportLine(bytes);
         }
+
+        ReportCutOffLines();
+    }
+
+    /// <summary>Reports <see cref="cutOffLines" /> and <see cref="cutOffInfoLine" />, and holds neither after.</summary>
+    private void ReportCutOffLines()
+    {
+        foreach (byte[] line in cutOffLines)
+        {
+            Events.ReportResponseHeader(line);
+        }
+
+        if (cutOffInfoLine is not null)
+        {
+            Events.ReportInfo(cutOffInfoLine);
+        }
+
+        ForgetCutOffLines();
+    }
+
+    private void ForgetCutOffLines()
+    {
+        cutOffLines.Clear();
+        cutOffInfoLine = null;
     }
 
     /// <summary>
@@ -372,7 +405,13 @@ internal sealed class HttpResponseHeadReader
             return head;
         }
 
-        return closed ? throw EmptyReply() : null;
+        if (closed)
+        {
+            ReportCutOffLines();
+            throw EmptyReply();
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -808,6 +847,12 @@ internal sealed class HttpResponseHeadReader
             }
 
             bool folds = builder.FoldsIntoPendingHeader(line);
+            if (IsColonlessHeader(line, folds) && await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false))
+            {
+                DropColonlessLastLine(bytes);
+                return true;
+            }
+
             AddLineReleasingWholeHeaderBeforeColonlessLine(line, folds);
             if (!folds)
             {
@@ -824,6 +869,24 @@ internal sealed class HttpResponseHeadReader
 
         EndHeadAtClose();
         return true;
+    }
+
+    private static bool IsColonlessHeader(HttpLine line, bool folds) =>
+        !folds && !line.Content.Contains(':', StringComparison.Ordinal) && !line.Content.Contains('\0', StringComparison.Ordinal);
+
+    /// <summary>
+    /// Drops the colon-less line the peer closed after, which curl 8.24.0 does not refuse (measured, BL-7139):
+    /// with nothing after it <c>-v</c> shows it and <c>Invalid response header</c>; with an unfinished line that
+    /// would have folded into it, <c>-v</c> shows it with no line ending. The header before it is still acted on.
+    /// </summary>
+    private void DropColonlessLastLine(byte[] bytes)
+    {
+        byte[] unfinishedLine = lines.TakeRemaining();
+        lastHeaderShownWhole = true;
+        ReleaseHeldHeader();
+        builder.EndHeadAtClose([]);
+        cutOffLines.Add(unfinishedLine.Length == 0 ? bytes : bytes.AsSpan().TrimEnd("\r\n"u8).ToArray());
+        cutOffInfoLine = unfinishedLine.Length == 0 ? HttpTransferMessages.InvalidResponseHeader : null;
     }
 
     /// <summary>
@@ -859,6 +922,10 @@ internal sealed class HttpResponseHeadReader
         closeEmptiesInformationalHead = EmptiesInformationalHead(unfinishedLine);
         builder.EndHeadAtClose(unfinishedLine);
         ReleaseHeldHeader();
+        if (unfinishedLine.Length > 0 && !HttpLine.IsBlank((char)unfinishedLine[0]))
+        {
+            cutOffLines.Add(unfinishedLine);
+        }
     }
 
     /// <summary>
@@ -883,7 +950,7 @@ internal sealed class HttpResponseHeadReader
         for (int index = 0; index < heldHeaderLines.Count; index++)
         {
             byte[] line = heldHeaderLines[index];
-            Events.ReportResponseHeader(index == heldHeaderLines.Count - 1 ? line.AsSpan().TrimEnd("\r\n"u8) : line);
+            cutOffLines.Add(index == heldHeaderLines.Count - 1 ? line.AsSpan().TrimEnd("\r\n"u8).ToArray() : line);
         }
 
         heldHeaderLines.Clear();
@@ -994,6 +1061,7 @@ internal sealed class HttpResponseHeadReader
 
             heldHeaders.RemoveRange(refusal.HeaderIndex, heldHeaders.Count - refusal.HeaderIndex);
             heldEmptyLine = null;
+            ForgetCutOffLines();
         }
         else
         {
