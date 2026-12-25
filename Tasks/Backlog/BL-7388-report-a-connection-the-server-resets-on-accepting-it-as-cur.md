@@ -1,5 +1,5 @@
 ---
-id: BL-7385
+id: BL-7388
 title: Report a connection the server resets on accepting it as curl does on Linux
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7385 — Report a connection the server resets on accepting it as curl does on Linux
+# BL-7388 — Report a connection the server resets on accepting it as curl does on Linux
 
 ## Goal
 
