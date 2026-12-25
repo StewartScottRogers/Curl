@@ -1,7 +1,7 @@
 ---
 id: BL-7363
-title: Deliver a 2xx response that arrives while an HTTP/1.1 upload is held up
-priority: Normal
+title: End an HTTP/1.1 upload held up after a 100 Continue when the server answers or closes, and deliver a 2xx that comes meanwhile
+priority: High
 assignee: Claude
 pipeline: direct
 depends-on: []
@@ -10,11 +10,12 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7363 — Deliver a 2xx response that arrives while an HTTP/1.1 upload is held up
+# BL-7363 — End an HTTP/1.1 upload held up after a 100 Continue when the server answers or closes, and deliver a 2xx that comes meanwhile
 
 ## Goal
 
-An HTTP/1.1 upload that the server holds up while it sends a 2xx response, or something that is no response, ends as curl 8.24.0's does.
+After a `100 Continue`, a 413, a 200 or a close from a server that has stopped reading ends an HTTP/1.1 upload as it ends curl 8.24.0's, where Curl waits until `-m`. So does a 2xx response, or something that is no
+response, that arrives while the upload is held up without a `100 Continue` before it.
 
 ## Context
 
@@ -30,7 +31,7 @@ on the same computer that reads the head, stops reading and answers a second lat
 | a line that is no status line | exit 1, `Received HTTP/0.9 when not allowed`, in 1 s | exit 28 |
 | a reset, with nothing sent | exit 52 on Linux, 56 `Recv failure: Connection was reset` on Windows | exit 55 `Send failure: ...` (Linux; ADR-0040) |
 
-The same with curl's default `Expect: 100-continue`, on Linux, Curl built with BL-7361:
+The same with curl's default `Expect: 100-continue`, on Linux and Windows with the same exit codes and bodies, Curl built with BL-7361:
 
 | The server sends | curl 8.24.0 | Curl |
 | --- | --- | --- |
@@ -47,6 +48,9 @@ would, read in the code and not measured, leave both waiting. A line that is no 
 
 ## Acceptance criteria
 
+- [ ] After a `100 Continue`, a 413 from a server that has stopped reading ends the upload with curl 8.24.0's exit code and body, measured on Windows and on Linux.
+- [ ] After a `100 Continue`, a whole 200 with `Connection: close` from such a server does the same, measured on Windows and on Linux.
+- [ ] After a `100 Continue`, a close by such a server does the same, measured on Windows and on Linux.
 - [ ] Curl gives curl 8.24.0's exit code and writes the same body in each row above, on Windows and on Linux.
 - [ ] A server that echoes a 64 MB upload as it reads it is measured with both, and Curl ends as curl does.
 - [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
