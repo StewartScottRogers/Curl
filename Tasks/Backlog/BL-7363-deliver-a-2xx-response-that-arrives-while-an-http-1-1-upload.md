@@ -54,6 +54,10 @@ would, read in the code and not measured, leave both waiting. A line that is no 
 
 ## Notes
 
+- HTTP/2 is not part of this task. Measured for BL-7362 by session lane 3 on 2026-12-24 on Linux, cleartext, `--http2-prior-knowledge` and curl's default `Expect`, a 64 MB `-T`, against a server that sends a `100`, stops reading and
+  answers a second later. With both windows opened to 1 GB, so that the socket holds the body, Curl has BL-7362's gap there too: a 413 that ends the stream is exit 0 with its body in curl 8.24.0 and exit 28 in Curl, a close is exit 16 and
+  exit 28. With the default windows both give 0 and 16. A 200 that ends the stream leaves curl itself waiting until `-m`, exit 28.
+
 ## Log
 
 - 2026-12-24: Created.

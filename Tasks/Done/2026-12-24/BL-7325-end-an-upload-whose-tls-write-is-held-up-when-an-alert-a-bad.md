@@ -45,6 +45,8 @@ write keeps. The server's own alert needs neither, so there the read has probabl
 
 ## Notes
 
+- Found after this task was closed (2026-12-24, session lane 3): the result above holds only for a server that answers without sending a `100 Continue` first. After a `100 Continue`, a 413, a 200 or a close still left Curl waiting; that is BL-7363.
+
 - Fixed in 6ad44c73d6. Three causes. In both record layers a read that met a bad record waited, to send its alert, for the write that could not end. In `Tls12ClientStream` a read that met a HelloRequest waited for that write
   before renegotiating. And `HttpContinueWaitConnection` stopped a held-up write only for a status of 300 or above. Now a fatal alert is not sent while a write is under way, a renegotiation waits while the read goes on, and an
   HTTP/1.x upload past its `Expect` wait also stops when the connection ends unanswered or TLS fails on it.
