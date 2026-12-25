@@ -199,6 +199,7 @@ public sealed class CurlCommandRunnerSpeedLimitTests
     private RecordingProtocolHandler Stalling() =>
         new("http", async context =>
         {
+            context.Progress.ReportTransferStarted();
             stalled.TrySetResult();
             await Task.Delay(Timeout.Infinite, context.CancellationToken);
             return TransferResult.Success(0);
