@@ -1,5 +1,5 @@
 ---
-id: BL-7384
+id: BL-7385
 title: Hold an HTTP/1.1 download under --limit-rate to the reads curl 8.24.0 makes, so a timeout counts and writes 3072 bytes at 1K
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-24
 completed:
 ---
-# BL-7384 — Hold an HTTP/1.1 download under --limit-rate to the reads curl 8.24.0 makes, so a timeout counts and writes 3072 bytes at 1K
+# BL-7385 — Hold an HTTP/1.1 download under --limit-rate to the reads curl 8.24.0 makes, so a timeout counts and writes 3072 bytes at 1K
 
 ## Goal
 
