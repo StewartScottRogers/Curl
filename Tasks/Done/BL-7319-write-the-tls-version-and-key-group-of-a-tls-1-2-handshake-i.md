@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltHandshakeMessageTrace.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7319 — Write the TLS version and key group of a TLS 1.2 handshake in -v as curl does
 
@@ -51,3 +51,4 @@ Done as one change with BL-7303 and BL-7292 (ADR-1918); the comparison with curl
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 072d764e 77af1190 9a7c6588 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51723002546 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Hosts/Curl/Curl.Console/MultiStateTraceEvents.cs, Hosts/Curl/Curl.Console.UnitTests, Record-CurlExchange.ps1]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7335 — Write curl's -v lines for an HTTP/2 stream reset by the server and h2c prior knowledge
 
@@ -44,3 +44,4 @@ Gates: `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Http.UnitLibrary
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: b58ba4b2 76295156 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51723002546 passed

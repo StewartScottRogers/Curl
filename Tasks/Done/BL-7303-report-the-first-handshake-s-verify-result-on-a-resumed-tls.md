@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/TlsSessionCodec.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7303 — Report the first handshake's verify result on a resumed TLS session
 
@@ -41,3 +41,4 @@ Done as one change with BL-7319 and BL-7292 (ADR-1918); the comparison with curl
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 3fd442aa eacae8ba 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51723002546 passed

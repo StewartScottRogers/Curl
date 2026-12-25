@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/LibreSslGroupList.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7330 — Take the other group names LibreSSL takes in --curves over HTTP/3 on Windows
 
@@ -67,3 +67,4 @@ ClientHello decrypted. Alone means the only name; later means after `X25519:P-25
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 867ef5f6 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51723002546 passed

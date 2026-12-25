@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-24
 ---
 # BL-7292 — Write curl's certificate and verify-result lines under -v for a resumed TLS session
 
@@ -62,3 +62,4 @@ Done as one change with BL-7303 and BL-7319 (ADR-1918), because all three change
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 71d502ee 47f88e4b c271975f.
 - 2026-12-24: Doing -> Backlog. Session lane 6 takes it with BL-7303 and BL-7319, which change the same lines; nothing was changed in the code
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 71d502ee 47f88e4b c271975f.
+- 2026-12-24: Doing -> Done. CI run 51723002546 passed
