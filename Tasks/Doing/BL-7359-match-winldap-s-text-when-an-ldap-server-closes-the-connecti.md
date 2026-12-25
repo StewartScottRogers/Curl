@@ -43,3 +43,4 @@ both kinds of server before changing it.
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-25: Backlog -> Doing. Criteria at claim: 011f7439 c271975f.
