@@ -75,6 +75,6 @@ public sealed class McpSslRequiredTests
 
     private sealed class NeverStartingProcessStarter : IMcpServerProcessStarter
     {
-        public IMcpServerProcess Start(string command, IReadOnlyList<string> arguments) => throw new InvalidOperationException();
+        public IMcpServerProcess Start(string command, IReadOnlyList<string> arguments, bool pipesStandardError) => throw new InvalidOperationException();
     }
 }

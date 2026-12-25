@@ -390,6 +390,14 @@ internal sealed partial class CurlCommandRunner(
     internal Stream CurrentStandardError => standardError;
 
     /// <summary>
+    /// Gets where <c>--stderr</c> sends standard error, behind the write gate the run puts in front of it before its
+    /// first transfer, or <see langword="null" /> while standard error is the process's own. A program an extension starts has its
+    /// standard error copied there (BL-7351).
+    /// </summary>
+    internal Stream? RedirectedStandardError =>
+        standardErrorFile is not null || standardErrorIsStandardOutput ? standardError : null;
+
+    /// <summary>
     /// What curl's C <c>stderr</c> is, where <c>-D %</c> writes: the stream the runner was given, until a
     /// <c>--stderr</c> file replaces it, as curl's <c>freopen</c> does; <c>--stderr -</c> leaves it alone
     /// (measured 2026-10-08, BL-1815 Notes).
