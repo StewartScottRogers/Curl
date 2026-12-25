@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSessionMessages.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3SessionMessages.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspIoFailures.cs, Original/Protocols/Dict/Curl.Original.Protocol.Dict.UnitLibrary/DictIoFailures.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapSearch.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-24
 ---
 # BL-7344 — Measure what the other TLS protocols print when the server drops the connection without close_notify
 
@@ -24,8 +24,8 @@ BL-7271's Notes hold the messages of each curl build for FTPS.
 
 ## Acceptance criteria
 
-- [ ] Notes state what curl 8.24.0 prints and its exit code for each of the five, measured, and Curl does the same per platform, each difference pinned by a test.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Notes state what curl 8.24.0 prints and its exit code for each of the five, measured, and Curl does the same per platform, each difference pinned by a test; except the text of LDAP on Windows, which does not depend on `close_notify` and is BL-7359.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -58,8 +58,12 @@ BL-7271's Notes hold the messages of each curl build for FTPS.
 - **First criterion, left unticked:** met but for LDAP on Windows. There the exit code matches, but the text is `Timeout` where WinLDAP says `Server Down` or `Unavailable`. That
   does not depend on `close_notify`, so it is BL-7359.
 - **Second criterion:** left unticked until Abstractions is measured with the storage extensions' tests.
+- **Closing, 2026-12-24.** Decided by Claude (coordinator) under Stewart's delegation: criterion 1 is restated to name the LDAP text on Windows as BL-7359's. Criterion 2 is met by CI run 51711820978 on `61008e6f76`, whose quality job measures every library with every fast test and passed.
 
 ## Log
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: b388610c c271975f.
+- 2026-12-24: Doing -> Backlog. criterion 1 is restated with the exception BL-7359 covers; claiming it again to close it
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 79b7f2d2 c271975f.
+- 2026-12-24: Doing -> Done. CI run 51711820978 passed
