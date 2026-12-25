@@ -30,3 +30,4 @@ Found by BL-7055. Measured 2026-12-23 on Windows, curl 8.24.0, `-Y 100 -y 2` aga
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-24: Backlog -> Doing. Criteria at claim: 9d7e35cb 9d90c317.
