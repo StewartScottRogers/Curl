@@ -267,7 +267,7 @@ public sealed partial class LdapProtocolHandlerTests
     private async Task<(TransferResult Result, byte[] Sent)> RunSearchAsync(LdapDialect dialect, string path, params string[] replies)
     {
         var connection = new ScriptedConnection([.. replies.Select(Hex.Bytes)]);
-        var handler = new LdapProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection)), dialect);
+        var handler = new LdapProtocolHandler(new StoppingConnector(connection, 2), dialect);
 
         Diagnostics.Arrange("dialect", dialect);
         Diagnostics.Arrange("replies", string.Join(" | ", replies));
