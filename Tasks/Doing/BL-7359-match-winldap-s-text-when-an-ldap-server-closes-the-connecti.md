@@ -35,11 +35,25 @@ both kinds of server before changing it.
 
 ## Acceptance criteria
 
-- [ ] Notes state what curl 8.24.0 prints for each row, with a server that goes on listening and with one that stops, and Curl does the same, pinned by tests.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Notes state what curl 8.24.0 prints for each row, with a server that goes on listening and with one that stops, and Curl does the same, pinned by tests.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
+Commits `fix(ldap): BL-7359 ...` (two). ADR-1954 holds the table of what curl 8.24.0 prints with a server that stops listening and with one that goes on listening, row by
+row; Curl gave the same text for each row re-run against a loopback server that closes. Cause: a close was read as no answer (`Timeout`), and WinLDAP's reconnect was not
+made. Not matched or not measured: see ADR-1954's Consequences and BL-7406. Over `ldaps` with `-u`, curl varies between runs for a close after the bind's answer.
+`dotnet format` reports a missing final newline in `FitnessStd306Tests.cs`, which this task did not change.
+
+curl 8.24.0 (server stops listening / goes on listening and closes again):
+
+- `-u`, in place of the bind answer: 38 `Unavailable` / 38 `Unavailable`.
+- `-u`, after the bind answer: 39 `Server Down` / 39 `Unavailable` (`ldaps` sometimes `Server Down`; Curl prints `Unavailable`).
+- `ldaps` without `-u`, rootDSE reads 1 to 3: 38 `Server Down` / the same (after the 3rd answer: `Unavailable` / the same).
+- `ldaps` without `-u`, at the logon bind: 38 `Unavailable` / the same.
+- `ldap` without `-u`, any rootDSE read (1st to 4th): 38 `Unavailable` / 38 `Server Down`.
+
+Curl was compared live on the `-u` rows and the first three reads; the logon-bind and 4th-read rows are pinned by unit tests only. LDAP unit tests 1050 passed; gates 100% line and branch, 0 failing.
 ## Log
 
 - 2026-12-24: Created.

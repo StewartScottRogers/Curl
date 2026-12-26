@@ -33,6 +33,8 @@ Exit code 65, the `curl: (65)` line and the requests are the same. Start in `Tra
 
 ## Notes
 
+Lane 7 wrote an unbuilt, untested draft on 2026-12-26 before Stewart put syslog first: the commit `wip: unverified drafts of BL-7385 and BL-7245` on branch `lane-work/lane-7` (that branch is overwritten by lane 7's next save).
+
 ## Log
 
 - 2026-12-23: Created.
