@@ -22,9 +22,11 @@ Measured by session lane 2 on 2026-12-25 on Ubuntu (BL-7350), no locale set: for
 
 ## Acceptance criteria
 
-- [ ] Off Windows without a UTF-8 locale, a Unicode `-x` proxy name gives the exit code and message measured from curl 8.24.0, pinned by a unit test.
+- [x] Off Windows without a UTF-8 locale, a Unicode `-x` proxy name gives the exit code and message measured from curl 8.24.0, pinned by a unit test.
 
 ## Notes
+
+Session lane 2, 2026-12-26. Measured curl 8.24.0 built from its release source in a Debian container (no official Linux build): with no locale set, a Unicode proxy name gives exit 3, `URL using bad/illegal format or missing URL`, for `-x` with every scheme, `--preproxy` and `http_proxy`; `--noproxy '*'` skips it. `ProxySelector` now refuses it, through the new `CurlUrl.LocaleRefusesUnicodeHostName`; the built linux-x64 Curl matched in that container. Test: `ProxySelectorUnicodeProxyNameTests`. Follow-ups BL-7406, BL-7407. No ADR.
 
 ## Log
 
