@@ -102,14 +102,22 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// <summary>
     /// Gives a connector over the same <see cref="ConnectionCache" />, configuration and
     /// <see cref="WaitsForMultiplexing" /> that opens new connections through
-    /// <paramref name="innerConnector" /> instead, so what it opens is numbered in this pool's
-    /// sequence; its <see cref="DisposeAsync" /> leaves the cache to this connector's owner. FTP's
-    /// passive data connections go through one over <see cref="TcpConnector.ForFtpDataConnections" /> (BL-797).
+    /// <paramref name="innerConnector" /> instead, for the second connections of a transfer that
+    /// already has one: what it opens takes no connection number and carries <c>-1</c>, as curl 8.24.0
+    /// numbers no FTP data connection (BL-7312). Its <see cref="DisposeAsync" /> leaves the cache to
+    /// this connector's owner. FTP's passive data connections go through one over
+    /// <see cref="TcpConnector.ForFtpDataConnections" /> (BL-797).
     /// </summary>
     /// <param name="innerConnector">Opens a connection when the cache has none for the key.</param>
     /// <returns>The connector.</returns>
     public PoolingConnector Over(IConnector innerConnector) =>
-        new(innerConnector, _cache, _configuration, _connectTo) { WaitsForMultiplexing = WaitsForMultiplexing, PlainTcpMayMultiplex = PlainTcpMayMultiplex, MaximumConnectionLifetime = MaximumConnectionLifetime, FreshConnect = FreshConnect, ForbidReuse = ForbidReuse, ReusableHttpVersions = ReusableHttpVersions, ProxyAuthSchemes = ProxyAuthSchemes };
+        new(innerConnector, _cache, _configuration, _connectTo) { WaitsForMultiplexing = WaitsForMultiplexing, PlainTcpMayMultiplex = PlainTcpMayMultiplex, MaximumConnectionLifetime = MaximumConnectionLifetime, FreshConnect = FreshConnect, ForbidReuse = ForbidReuse, ReusableHttpVersions = ReusableHttpVersions, ProxyAuthSchemes = ProxyAuthSchemes, _presetConnectionNumber = NoConnectionNumber };
+
+    private const long NoConnectionNumber = -1;
+
+    // The number a connection this connector opens holds before it opens: none, so it takes the pool's next one,
+    // except over a connector from Over, whose connections hold -1 and take none.
+    private long? _presetConnectionNumber;
 
     /// <summary>
     /// Gets the HTTP versions a pooled TCP connection may speak for this connector's <c>http</c> and
@@ -681,6 +689,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     {
         var negotiation = StartNegotiation(key);
         var numbering = _cache.ReserveForOpening();
+        numbering.Number = _presetConnectionNumber;
         ConnectResult connect;
         try
         {
