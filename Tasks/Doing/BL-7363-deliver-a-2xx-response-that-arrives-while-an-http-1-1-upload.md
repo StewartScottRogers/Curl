@@ -58,7 +58,7 @@ would, read in the code and not measured, leave both waiting. A line that is no 
 
 ## Notes
 
-- Pushed as the three BL-7363 commits that end at fb62c57e87 (hash before the last rebase); ADR-1928 is amended. While a write is held up, a response that does not stop the upload is read and delivered at once, and the upload goes on beside it.
+- Pushed as the three BL-7363 commits that end at f3433beccb; ADR-1928 is amended. While a write is held up, a response that does not stop the upload is read and delivered at once, and the upload goes on beside it.
   The two take turns (`HttpUploadTurns`, `HttpUploadDuringResponse`), so events
   still come from one of them at a time. A `100 Continue` no longer ends the search for the final status.
 - Measured on 2026-12-26 with the built Curl and curl 8.24.0 against the same server, a 64 MB `-T file`, `-m 25`, plain HTTP/1.1. Linux and Windows gave the same but where the table says otherwise. curl's lines about stopping the upload are the same too, but for BL-7384's.
