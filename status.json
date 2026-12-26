@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "shift": "session-20261222",
+  "branch": "work/dark-factory",
+  "state": "ended",
+  "publishedAt": "2026-12-26T19:49:10Z",
+  "autoLanes": null,
+  "lanes": [
+    {
+      "lane": 1,
+      "task": "BL-7354",
+      "title": "End an --http3 handshake at ngtcp2's 10 seconds when -m is longer",
+      "model": "sonnet",
+      "modelWhy": "routine work",
+      "phase": "finished",
+      "step": "paused for syslog, work saved",
+      "taskStartedAt": "2026-12-26T07:55:12Z",
+      "heartbeatAt": "2026-12-26T14:28:57Z"
+    },
+    {
+      "lane": 2,
+      "task": "BL-7387",
+      "title": "Refuse a Unicode proxy name without a UTF-8 locale with exit 3 as curl does",
+      "model": "sonnet",
+      "modelWhy": "routine work",
+      "phase": "finished",
+      "step": "pushed c92f65173f",
+      "taskStartedAt": "2026-12-26T08:04:34Z",
+      "heartbeatAt": "2026-12-26T15:08:05Z"
+    },
+    {
+      "lane": 3,
+      "task": "BL-7363",
+      "title": "End an HTTP/1.1 upload held up after a 100 Continue when the server answers or closes, and deliver a 2xx that comes meanwhile",
+      "model": "opus",
+      "modelWhy": "hard concurrency work",
+      "phase": "finished",
+      "step": "stopped: usage limit, work saved on GitHub",
+      "taskStartedAt": "2026-12-25T06:25:59Z",
+      "heartbeatAt": "2026-12-26T17:40:45Z"
+    },
+    {
+      "lane": 4,
+      "task": "BL-7389",
+      "title": "Word a reset under -k as curl does on Windows when the server asked for no client certificate",
+      "model": "sonnet",
+      "modelWhy": "routine work",
+      "phase": "finished",
+      "step": "stopped: usage limit, work saved on GitHub",
+      "taskStartedAt": "2026-12-26T06:05:37Z",
+      "heartbeatAt": "2026-12-26T19:45:26Z"
+    },
+    {
+      "lane": 5,
+      "task": "BL-7139",
+      "title": "Match curl on a cut reply head's colon-less last line, dropped folded line and lone-CR header count",
+      "model": "sonnet",
+      "modelWhy": "routine work",
+      "phase": "finished",
+      "step": "pushed ef5bc963f4",
+      "taskStartedAt": "2026-12-25T09:09:41Z",
+      "heartbeatAt": "2026-12-26T14:52:40Z"
+    },
+    {
+      "lane": 6,
+      "task": "BL-7353",
+      "title": "Keep a TLS connection usable when a read is cancelled while it answers the server",
+      "model": "opus",
+      "modelWhy": "hard concurrency work",
+      "phase": "finished",
+      "step": "stopped: usage limit, work saved on GitHub",
+      "taskStartedAt": "2026-12-25T11:38:10Z",
+      "heartbeatAt": "2026-12-26T19:45:32Z"
+    },
+    {
+      "lane": 7,
+      "task": "BL-7359",
+      "title": "Match WinLDAP's text when an LDAP server closes the connection",
+      "model": "sonnet",
+      "modelWhy": "routine work",
+      "phase": "finished",
+      "step": "stopped: usage limit, work saved on GitHub",
+      "taskStartedAt": "2026-12-25T09:55:59Z",
+      "heartbeatAt": "2026-12-26T19:45:39Z"
+    },
+    {
+      "lane": 8,
+      "task": "BL-7396",
+      "title": "Syslog: build RFC 5424 messages from a syslog URL and its data",
+      "model": "sonnet",
+      "modelWhy": "syslog first, as Stewart asked",
+      "phase": "finished",
+      "step": "stopped: usage limit, work saved on GitHub",
+      "taskStartedAt": "2026-12-26T14:33:10Z",
+      "heartbeatAt": "2026-12-26T19:45:49Z"
+    }
+  ]
+}
