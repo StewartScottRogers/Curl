@@ -24,15 +24,17 @@ Adds the project pair and its one line in `Curl.slnx`. No network and no registr
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin the message bytes of cases S1 to S6 and their lengths.
-- [ ] Every query key of the spec is read and percent-decoded, with its default when absent; names and numbers both work for `facility` and `severity`.
-- [ ] An unknown key, a key given twice, a value RFC 5424 does not allow (length, characters, timestamp form, structured data) and a path other than `/` are each refused with exit 3; cases C1 and C2 are among the tests.
-- [ ] Upload data is split into one message per line: LF and CRLF endings are dropped, empty lines skipped, a last line without an ending kept, and the whole upload is never held in memory.
-- [ ] An ADR marked "Decided by Claude under Stewart's delegation" records what the spec leaves open, such as what is sent when the computer's host name is one RFC 5424 does not allow.
-- [ ] The changed libraries meet the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] Unit tests pin the message bytes of cases S1 to S6 and their lengths.
+- [x] Every query key of the spec is read and percent-decoded, with its default when absent; names and numbers both work for `facility` and `severity`.
+- [x] An unknown key, a key given twice, a value RFC 5424 does not allow (length, characters, timestamp form, structured data) and a path other than `/` are each refused with exit 3; cases C1 and C2 are among the tests.
+- [x] Upload data is split into one message per line: LF and CRLF endings are dropped, empty lines skipped, a last line without an ending kept, and the whole upload is never held in memory.
+- [x] An ADR marked "Decided by Claude under Stewart's delegation" records what the spec leaves open, such as what is sent when the computer's host name is one RFC 5424 does not allow.
+- [x] The changed libraries meet the four quality gates by `Measure-CodeQuality.ps1`.
 - [ ] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+Built in `Extended/Protocols/Syslog` (commit "feat(syslog): BL-7396 ..."), not registered and with no network: `Url/SyslogUrl.Read` gives host, port and header; `Message/SyslogMessageBuilder.Build` one message; `Message/SyslogUploadLineReader` the lines of an upload. What the spec leaves open is ADR-1971, a 1 MiB limit on one `-T` line among it. 127 unit tests; gates 100/100, no failing member.
 
 ## Log
 
