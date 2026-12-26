@@ -164,7 +164,7 @@ internal static partial class EngineComposition
             TracesTcpFilter = TracesTcp(traces),
             TracesTimers = TracesTimer(traces),
             TracesTimerExpiry = TracesMulti(traces),
-            TracedConnectTimeout = network.ConnectTimeout > TimeSpan.Zero ? network.ConnectTimeout : null,
+            GivenConnectTimeout = network.ConnectTimeout > TimeSpan.Zero ? network.ConnectTimeout : null,
             TracedTransferTimeout = tool.MaxTime > TimeSpan.Zero ? tool.MaxTime : null,
             IsConnectLimitMaxTime = IsMaxTimeTheConnectLimit(network, tool.MaxTime),
             TracesHttpsConnectFilter = TracesHttpsConnect(traces),
