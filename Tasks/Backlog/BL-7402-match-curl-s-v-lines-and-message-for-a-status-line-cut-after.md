@@ -1,5 +1,5 @@
 ---
-id: BL-7397
+id: BL-7402
 title: Match curl's -v lines and message for a status line cut after its carriage return
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7397 — Match curl's -v lines and message for a status line cut after its carriage return
+# BL-7402 — Match curl's -v lines and message for a status line cut after its carriage return
 
 ## Goal
 

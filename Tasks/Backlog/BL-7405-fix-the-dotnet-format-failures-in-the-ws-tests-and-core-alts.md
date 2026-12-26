@@ -1,5 +1,5 @@
 ---
-id: BL-7400
+id: BL-7405
 title: Fix the dotnet format failures in the Ws tests and Core AltSvc sources
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7400 — Fix the dotnet format failures in the Ws tests and Core AltSvc sources
+# BL-7405 — Fix the dotnet format failures in the Ws tests and Core AltSvc sources
 
 ## Goal
 
