@@ -31,3 +31,4 @@ Measured on Windows, 2026-12-24 (session lane 5), UDP bound and silent on 127.0.
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 3c15e3db c1c60e77 c271975f.
