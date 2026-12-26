@@ -281,21 +281,17 @@ public sealed class RedirectFollower(
             methodDropped |= DropsCustomMethod(responseCode, hop, policy, bodyDropped);
             bool bodyCannotBeResent = CannotBeResent(bodyContent, bodyDropped);
             log.Limit(policy.MaxRedirects, chain.RedirectCount);
-            if (StopBeforeHop(context, http, ref target, methodSwitchMessage, chain, policy, result, bodyCannotBeResent, out CurlUrl? next, out HopProxy hopProxy) is { } stop)
+            TransferResult? RewindUpload() =>
+                UploadRewindFailure(context, SeekUploadToStart(context.Upload, uploadStart, bodyDropped), uploadStart, bodyDropped, result);
+            if (StopBeforeHop(context, http, ref target, methodSwitchMessage, chain, policy, result, bodyCannotBeResent, RewindUpload, out CurlUrl? next, out HopProxy hopProxy) is { } stop)
             {
                 log.Refused(responseCode, target, stop);
                 return chain.Merge(stop);
             }
 
-            string? seekFailure = SeekUploadToStart(context.Upload, uploadStart, bodyDropped);
             Rewind(bodyContent, bodyStart, bodyDropped);
             log.Followed(responseCode, target, bodyDropped, methodDropped);
             chain.Followed(target);
-            if (UploadRewindFailure(context, seekFailure, uploadStart, bodyDropped, result) is { } rewindFailure)
-            {
-                chain.Refused(keepsRedirectUrl: false);
-                return chain.Merge(rewindFailure);
-            }
 
             // No stop means the target parsed, so next is set.
             hop = NextHop(context, hop.Url, next!, HopMethod(http, methodDropped, policy) with { RedirectsFollowed = chain.RedirectCount, ResponseHeadersStored = result.Report.ResponseHeadersStored, AuthSchemePicked = result.Report.AuthSchemePicked, KeptDigestAuthorization = KeptDigestAuthorization(hop.Url, next!, result.Report), KeptProxyDigestAuthorization = result.Report.ProxyDigestAuthorizationSent, EarlierResponseWasHttp10 = receivedHttp10 }, hopProxy, bodyDropped, policy.LocationTrusted || IsSameOrigin(context.Url, next!), operationStarted, selectHopAltSvc, selectHopCredentials);
@@ -309,6 +305,8 @@ public sealed class RedirectFollower(
     /// rewind, which counts the redirect as followed; <see langword="null" />, with
     /// <paramref name="next" /> and <paramref name="hopProxy" /> set, when the hop goes ahead.
     /// A target the HSTS cache switches to <c>https</c> comes back switched in <paramref name="target" />.
+    /// A failure of <paramref name="rewindUpload" /> ends the chain before anything that follows it
+    /// is checked, and counts the redirect as followed.
     /// </summary>
     private TransferResult? StopBeforeHop(
         ITransferContext first,
@@ -319,11 +317,21 @@ public sealed class RedirectFollower(
         RedirectPolicy policy,
         TransferResult result,
         bool bodyCannotBeResent,
+        Func<TransferResult?> rewindUpload,
         out CurlUrl? next,
         out HopProxy hopProxy)
     {
         hopProxy = default;
-        if (Refusal(ref target, chain.TargetHoldsHeaderBytes, methodSwitchMessage, first, chain.RedirectCount, policy, out next) is { } refusal)
+        TransferResult? rewindFailure = null;
+        var refused = Refusal(ref target, chain.TargetHoldsHeaderBytes, methodSwitchMessage, first, chain.RedirectCount, policy, () => rewindFailure = rewindUpload(), out next);
+        if (rewindFailure is not null)
+        {
+            chain.Followed(target);
+            chain.Refused(keepsRedirectUrl: false);
+            return rewindFailure;
+        }
+
+        if (refused is { } refusal)
         {
             if (!refusal.KeepsRedirectUrl)
             {
@@ -434,7 +442,9 @@ public sealed class RedirectFollower(
     /// <c>%{num_redirects}</c>, and only the <c>--proto-redir</c> or <c>--proto</c> refusal
     /// (<c>ReachesTarget</c>) moves <c>%{url_effective}</c> to the target (measured, BL-1277). A target that parses is switched to <c>https</c>
     /// (<see cref="SwitchedToHttps" />) before its scheme is checked, as curl switches it before
-    /// looking the scheme up.
+    /// looking the scheme up. A target that parses within the limit has
+    /// <paramref name="rewindUpload" /> run first, so its <c>-v</c> lines come before
+    /// <c>Issue another request to this URL</c>, as curl 8.24.0 writes them (measured, BL-7245).
     /// </summary>
     private (CurlExitCode ExitCode, string Message, bool KeepsRedirectUrl, bool ReachesTarget)? Refusal(
         ref string target,
@@ -443,6 +453,7 @@ public sealed class RedirectFollower(
         ITransferContext first,
         int followed,
         RedirectPolicy policy,
+        Action rewindUpload,
         out CurlUrl? next)
     {
         next = null;
@@ -457,6 +468,7 @@ public sealed class RedirectFollower(
             return parseRefusal;
         }
 
+        rewindUpload();
         ReportIssuingAnotherRequestWhenTargetIsReached(true, target, first);
         if (methodSwitchMessage is not null)
         {
