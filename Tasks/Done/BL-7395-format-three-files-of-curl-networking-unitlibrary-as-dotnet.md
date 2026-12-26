@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CapsuleDatagramChannel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltCertificateVerifier.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslCommonNameRefusal.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7395 — Format three files of Curl.Networking.UnitLibrary as dotnet format asks
 
@@ -34,3 +34,4 @@ completed:
 
 - 2026-12-25: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: 30ccdf29 018d23e7 c271975f.
+- 2026-12-26: Doing -> Done. CI run 51906224883 passed
