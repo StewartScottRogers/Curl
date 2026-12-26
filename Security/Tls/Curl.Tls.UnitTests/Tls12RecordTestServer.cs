@@ -16,6 +16,9 @@ internal sealed class Tls12RecordTestServer(Stream transport, Tls12TestServer se
     /// <summary>Gets the longest handshake content one record carries; shorter than a flight splits its messages across records.</summary>
     public int HandshakeRecordLength { get; init; } = Tls12RecordWriteState.MaximumFragmentLength;
 
+    /// <summary>Gets what changes the server's ChangeCipherSpec and Finished before they are sent.</summary>
+    public Func<List<Tls12OutgoingMessage>, List<Tls12OutgoingMessage>> ReplaceFinalFlight { get; init; } = flight => flight;
+
     /// <summary>Gets the version of every record the client sent, in order.</summary>
     public List<ushort> RecordVersions { get; } = [];
 
@@ -38,7 +41,7 @@ internal sealed class Tls12RecordTestServer(Stream transport, Tls12TestServer se
 
         server.ReceiveClientKeyExchange(keyExchange);
         reader = Tls12RecordReadState.Create(server.RecordProtection, server.KeyBlock.ClientWrite);
-        await SendFlightAsync(server.ReceiveClientFinished([message, await ReceiveMessageAsync()]));
+        await SendFlightAsync(ReplaceFinalFlight(server.ReceiveClientFinished([message, await ReceiveMessageAsync()])));
     }
 
     /// <summary>Reads the ClientHello and returns the server's answer, unsent.</summary>

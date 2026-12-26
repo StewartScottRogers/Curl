@@ -119,7 +119,7 @@ one issuer the valid one with the newest `thisUpdate` is used. The hand-built pa
 the OpenSSL one words a failure the client found itself by OpenSSL's own error (`wrong version number` for a record of
 another major version, `unexpected message`, `length mismatch`; `unsolicited extension` for a staple or extension not asked for, and the
 ASN.1 error `DerFramingError` names for a staple that is no `OCSPResponse`, ADR-1895; `excessive message size` and
-`cert length mismatch`, ADR-1898), and its trace holds the alert the client sent of its own in
+`cert length mismatch`, ADR-1898; the reason for each `TlsMessageFault`, ADR-1967), and its trace holds the alert the client sent of its own in
 place of its record header (`HoldAlertOfItsOwn`), reports the cipher selection ahead of the ALPN offer
 (`ReportAlpnOffer`) and traces the `decode_error` alert for a transport that closed inside a record or message.
 Its tests run it against a server-side `SslStream` over `Fakes/InMemoryDuplexStream`, TLS 1.3

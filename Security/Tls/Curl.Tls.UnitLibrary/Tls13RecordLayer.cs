@@ -178,8 +178,8 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     /// </summary>
     /// <param name="message">The whole CertificateRequest, header included.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>The alert the request calls for, or <see langword="null" /> when it was answered.</returns>
-    public async Task<TlsAlertDescription?> AnswerCertificateRequestAsync(byte[] message, CancellationToken cancellationToken)
+    /// <returns>Why the request is refused, or <see langword="null" /> when it was answered.</returns>
+    public async Task<TlsHandshakeFailure?> AnswerCertificateRequestAsync(byte[] message, CancellationToken cancellationToken)
     {
         await writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -191,7 +191,7 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
                 await WriteAsync(writers[TlsEncryptionLevel.Application].Protect(TlsContentType.Handshake, answer.Bytes), cancellationToken).ConfigureAwait(false);
             }
 
-            return output.Failure?.Alert;
+            return output.Failure;
         }
         finally
         {

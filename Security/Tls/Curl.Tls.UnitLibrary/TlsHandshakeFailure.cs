@@ -133,4 +133,7 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// Gets a value indicating whether the client ended the handshake because a certificate the server sent has bytes after the end of its DER.
     /// </summary>
     public bool CertificateLengthMismatched { get; init; }
+
+    /// <summary>Gets what was wrong inside the message that ended the handshake, where OpenSSL names it; otherwise <see langword="null" />.</summary>
+    public TlsMessageFault? MessageFault { get; init; }
 }

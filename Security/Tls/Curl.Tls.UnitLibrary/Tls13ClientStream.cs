@@ -200,7 +200,7 @@ public sealed class Tls13ClientStream : Stream
         ObjectDisposedException.ThrowIf(disposed, this);
         if (failure is not null)
         {
-            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader };
+            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader, MessageFault = failure.MessageFault };
         }
     }
 
@@ -328,12 +328,12 @@ public sealed class Tls13ClientStream : Stream
 
         // Only a CertificateRequest writes an answer, so only it waits for the write lock; a
         // NewSessionTicket must not stall behind an application write the transport is holding up.
-        TlsAlertDescription? rejected = message.Type == HandshakeType.CertificateRequest
+        TlsHandshakeFailure? rejected = message.Type == HandshakeType.CertificateRequest
             ? await layer.AnswerCertificateRequestAsync(encoded, CancellationToken.None).ConfigureAwait(false)
-            : Handshake.Receive(TlsEncryptionLevel.Application, encoded).Failure?.Alert;
-        if (rejected is { } alert)
+            : Handshake.Receive(TlsEncryptionLevel.Application, encoded).Failure;
+        if (rejected is not null)
         {
-            throw new TlsAlertException(alert, false);
+            throw new TlsAlertException(rejected.Alert, false) { MessageFault = rejected.MessageFault };
         }
     }
 

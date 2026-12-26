@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace Curl.Tls;
 
 /// <summary>
@@ -42,7 +44,7 @@ public sealed record Tls12CertificateRequest(
     {
         TlsReader reader = new(body);
         byte[] types = reader.ReadOpaque(1);
-        IReadOnlyList<ushort>? algorithms = hasSignatureAlgorithms ? reader.ReadUInt16List(2) : null;
+        IReadOnlyList<ushort>? algorithms = hasSignatureAlgorithms ? ReadSignatureAlgorithms(reader) : null;
         TlsReader list = reader.ReadVector(2);
         List<byte[]> authorities = [];
         while (list.HasMore)
@@ -51,5 +53,23 @@ public sealed record Tls12CertificateRequest(
         }
 
         return reader.Finish(new Tls12CertificateRequest(types, algorithms, authorities));
+    }
+
+    // OpenSSL refuses a list of no schemes, or of half a one, before it reads on.
+    private static List<ushort> ReadSignatureAlgorithms(TlsReader reader)
+    {
+        byte[] octets = reader.ReadOpaque(2);
+        if (octets.Length == 0 || octets.Length % 2 != 0)
+        {
+            reader.Fail(TlsAlertDescription.InternalError, TlsMessageFault.SignatureAlgorithmsError);
+        }
+
+        List<ushort> schemes = [];
+        for (int index = 0; index + 1 < octets.Length; index += 2)
+        {
+            schemes.Add(BinaryPrimitives.ReadUInt16BigEndian(octets.AsSpan(index)));
+        }
+
+        return schemes;
     }
 }

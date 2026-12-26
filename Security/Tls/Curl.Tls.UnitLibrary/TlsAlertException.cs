@@ -63,4 +63,7 @@ public sealed class TlsAlertException : IOException
     /// for a type that may not come now, with <c>illegal_parameter</c> for a body longer than OpenSSL accepts of its type.
     /// </summary>
     public bool IsMessageRefusedByHeader { get; init; }
+
+    /// <summary>Gets what was wrong inside the handshake message the client sent the alert for, where OpenSSL names it; otherwise <see langword="null" />.</summary>
+    public TlsMessageFault? MessageFault { get; init; }
 }

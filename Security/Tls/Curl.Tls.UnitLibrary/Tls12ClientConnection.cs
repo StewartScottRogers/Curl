@@ -94,7 +94,7 @@ public sealed class Tls12ClientConnection
         {
             null => true,
             { Origin: TlsHandshakeFailureOrigin.TransportClosed } => false,
-            _ => throw new TlsAlertException(failure.Alert, false) { IsMessageRefusedByHeader = failure.MessageRefusedByHeader },
+            _ => throw new TlsAlertException(failure.Alert, false) { IsMessageRefusedByHeader = failure.MessageRefusedByHeader, MessageFault = failure.MessageFault },
         };
     }
 

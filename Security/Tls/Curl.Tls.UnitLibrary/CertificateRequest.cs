@@ -22,7 +22,18 @@ public sealed record CertificateRequest(byte[] CertificateRequestContext, IReadO
     {
         TlsReader reader = new(body);
         byte[] context = reader.ReadOpaque(1);
+        if (!reader.HoldsVector(2))
+        {
+            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.BadLength);
+        }
+
         IReadOnlyList<TlsExtension> extensions = TlsExtensionBlock.Read(reader);
+        if (!extensions.Any(extension => extension.Type == TlsExtensionType.SignatureAlgorithms))
+        {
+            // Ahead of any bytes that follow the extensions, as OpenSSL looks.
+            reader.Fail(TlsAlertDescription.MissingExtension, TlsMessageFault.MissingSignatureAlgorithms);
+        }
+
         return reader.Finish(new CertificateRequest(context, extensions));
     }
 }
