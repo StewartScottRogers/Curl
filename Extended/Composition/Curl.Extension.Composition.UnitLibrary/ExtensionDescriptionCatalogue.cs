@@ -76,5 +76,6 @@ internal static class ExtensionDescriptionCatalogue
         Curl.Extension.CompressionDictionary.CompressionDictionaryExtension.Description,
         Curl.Extension.ObliviousHttp.ObliviousHttpExtension.Description,
         Curl.Extension.Ntlm.NtlmExtension.Description,
+        Curl.Extended.Protocol.Syslog.Client.SyslogExtension.Description,
     ];
 }

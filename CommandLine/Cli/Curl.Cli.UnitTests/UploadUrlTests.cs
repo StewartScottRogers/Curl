@@ -53,6 +53,15 @@ public sealed class UploadUrlTests
         ActAndAssertThrown(exception);
     }
 
+    [TestMethod]
+    [DataRow("syslog://host/")]
+    [DataRow("SYSLOG://host")]
+    [DataRow("syslogs://host/?")]
+    public void AppendLocalFileNameWhenUrlNamesNoFile_SyslogUrl_LeavesItAsTyped(string url)
+    {
+        Assert.AreEqual(url, UploadUrl.AppendLocalFileNameWhenUrlNamesNoFile(url, "local.txt"));
+    }
+
     // ---- AppendLocalFileNameWhenUrlNamesNoFile: argument checks --------------------
 
     [TestMethod]
