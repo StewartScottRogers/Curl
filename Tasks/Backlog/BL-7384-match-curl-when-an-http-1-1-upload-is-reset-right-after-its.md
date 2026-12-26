@@ -35,6 +35,9 @@ head and then ends the connection: `curl -sSv -m 10 --http1.1 -H Expect: -T <64 
 
 ## Notes
 
+- Measured by session lane 3 on 2026-12-26 with BL-7363's code: with `--data-binary @file` Curl gives exit 55 for the reset right after the head on Linux, where curl gives 52, and on Windows 55 four times and 56 twice out of six, where curl gives 56 each time.
+- A `-T` file that shrinks: curl writes `* client read function EOF fail, only X/Y of needed bytes read` under `-v` beside its exit 26 message; Curl leaves that line out.
+
 ## Log
 
 - 2026-12-25: Created.
