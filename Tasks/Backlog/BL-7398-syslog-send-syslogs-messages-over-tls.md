@@ -1,7 +1,7 @@
 ---
 id: BL-7398
 title: Syslog: send syslogs:// messages over TLS
-priority: Normal
+priority: High
 assignee: Claude
 pipeline: feature
 depends-on: [BL-7397]

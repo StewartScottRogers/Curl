@@ -1,7 +1,7 @@
 ---
 id: BL-7397
 title: Syslog: send syslog:// messages over UDP and TCP, registered
-priority: Normal
+priority: High
 assignee: Claude
 pipeline: feature
 depends-on: [BL-7396]

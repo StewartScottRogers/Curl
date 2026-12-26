@@ -1,7 +1,7 @@
 ---
 id: BL-7400
 title: Syslog: check the client against rsyslog and syslog-ng
-priority: Normal
+priority: High
 assignee: Claude
 pipeline: feature
 depends-on: [BL-7398]

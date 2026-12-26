@@ -1,7 +1,7 @@
 ---
 id: BL-7399
 title: Conformance: syslog and syslogs against a reference receiver
-priority: Normal
+priority: High
 assignee: Claude
 pipeline: feature
 depends-on: [BL-7398]

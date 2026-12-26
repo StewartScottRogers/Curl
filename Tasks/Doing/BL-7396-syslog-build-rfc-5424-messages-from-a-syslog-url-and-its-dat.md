@@ -1,7 +1,7 @@
 ---
 id: BL-7396
 title: Syslog: build RFC 5424 messages from a syslog URL and its data
-priority: Normal
+priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
@@ -37,3 +37,4 @@ Adds the project pair and its one line in `Curl.slnx`. No network and no registr
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 74b4e92b 180eeb93 a9918a57 7112caca 6f870c78 478f867b 3d836d5e.
