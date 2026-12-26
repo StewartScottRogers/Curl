@@ -63,10 +63,7 @@ public sealed class CancelledRecordAnswerTests
     {
         (Stream clientEnd, Stream serverEnd) = InMemoryPipe.Create();
         Tls12RecordTestServer server = new(serverEnd, new Tls12TestServer(TestServerCredential.Ed25519()));
-        Task<Tls12ConnectResult> connecting = Tls12ClientConnection.ConnectAsync(
-            clientEnd, Tls12PipeDriver.DefaultSettings, SystemTlsRandomSource.Instance, new RecordingCertificateVerifier(), CancellationToken.None);
-        await server.HandshakeAsync();
-        await using Tls12ClientStream stream = (await connecting).Stream!;
+        await using Tls12ClientStream stream = await ConnectTls12Async(clientEnd, server);
         Tls12ClientHandshake first = stream.Handshake;
 
         await server.SendAsync(TlsContentType.Handshake, HelloRequest);
