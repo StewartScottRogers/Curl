@@ -149,10 +149,6 @@ internal sealed class HttpLineReader(IConnection connection)
     }
 
     /// <summary>
-    /// Takes every byte read past the last line returned.
-    /// </summary>
-    /// <returns>The bytes, possibly none.</returns>
-    /// <summary>
     /// Reads until it is known whether the peer closes before another header line: <see langword="false" /> once a
     /// whole line or a byte that begins a new header has arrived, <see langword="true" /> when the peer closes with
     /// nothing, or only the start of a continuation line, unfinished.
@@ -171,6 +167,10 @@ internal sealed class HttpLineReader(IConnection connection)
         return false;
     }
 
+    /// <summary>
+    /// Takes every byte read past the last line returned.
+    /// </summary>
+    /// <returns>The bytes, possibly none.</returns>
     internal byte[] TakeRemaining() => Take(end - start);
 
     private static void RejectTooLong(int lineLength)
