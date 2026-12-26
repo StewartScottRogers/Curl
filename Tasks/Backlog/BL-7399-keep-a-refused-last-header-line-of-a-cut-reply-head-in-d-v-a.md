@@ -1,6 +1,6 @@
 ---
-id: BL-7387
-title: Match curl's -v lines and message for a status line cut after its carriage return
+id: BL-7399
+title: Keep a refused last header line of a cut reply head in -D, -v and num_headers as curl 8.24.0 does
 priority: Low
 assignee: Claude
 pipeline: feature
@@ -10,15 +10,15 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7387 — Match curl's -v lines and message for a status line cut after its carriage return
+# BL-7399 — Keep a refused last header line of a cut reply head in -D, -v and num_headers as curl 8.24.0 does
 
 ## Goal
 
-A cut status line ends as curl ends it.
+A cut head keeps its last header line as curl keeps it.
 
 ## Context
 
-Found in BL-7139. Server sends `HTTP/1.1 200 OK\r` and closes: curl 8.24.0 -v shows `< HTTP/1.1 200 OK\r` followed on the same line by `Invalid response header`, then an empty reply, exit 52 with the message `Invalid response header`. Curl shows neither and says `(52) Empty reply from server`. Measure again before pinning.
+Found in BL-7139. `HTTP/1.1 200 OK\r\nLocation: /a\r\nLocation: /b\r\n` then close (also a last line `A: 1\rB`): curl 8.24.0 exits 0, keeps both lines in -D and -v and counts them in num_headers, over http and ws. ADR-1778 has Curl drop a last line curl would refuse from -D and the count. Measure again and correct ADR-1778.
 
 ## Acceptance criteria
 

@@ -1,5 +1,5 @@
 ---
-id: BL-7388
+id: BL-7398
 title: Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7388 — Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
+# BL-7398 — Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
 
 ## Goal
 
