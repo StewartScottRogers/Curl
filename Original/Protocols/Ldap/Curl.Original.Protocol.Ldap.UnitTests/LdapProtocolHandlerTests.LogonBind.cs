@@ -163,7 +163,7 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(0, "Server Down")]
+    [DataRow(0, "Unavailable")]
     [DataRow(1, "Unavailable")]
     [DataRow(2, "Unavailable")]
     public async Task ExecuteAsync_WinLdapServerClosesWhileTheFirstAttemptReadsTheRootDse_FailsWith38(int answered, string text)
@@ -523,7 +523,7 @@ public sealed partial class LdapProtocolHandlerTests
     private async Task<(TransferResult Result, byte[] Sent)> RunLogonAsync(FakeLogonTokenSource tokens, params string[] replies)
     {
         var connection = new ScriptedConnection([.. replies.Select(Hex.Bytes)]);
-        var handler = new LdapProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection)), LdapDialect.WinLdap, tokens);
+        var handler = new LdapProtocolHandler(new StoppingConnector(connection, 2), LdapDialect.WinLdap, tokens);
         Diagnostics.Arrange("dialect", LdapDialect.WinLdap);
         Diagnostics.Arrange("replies", string.Join(" | ", replies));
 

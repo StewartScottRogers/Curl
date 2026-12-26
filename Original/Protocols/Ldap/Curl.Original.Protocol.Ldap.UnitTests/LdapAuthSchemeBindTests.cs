@@ -34,7 +34,7 @@ public sealed class LdapAuthSchemeBindTests
     {
         (TransferResult result, byte[] sent) = await RunAsync(schemes);
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Server Down"), result);
         Assert.IsTrue(Contains(sent, "supportedCapabilities"u8.ToArray()));
         Assert.IsFalse(Contains(sent, "NTLMSSP\0"u8.ToArray()));
         Assert.IsFalse(Contains(sent, [0x04, 0x04, (byte)'N', (byte)'T', (byte)'L', (byte)'M', 0x8a]));

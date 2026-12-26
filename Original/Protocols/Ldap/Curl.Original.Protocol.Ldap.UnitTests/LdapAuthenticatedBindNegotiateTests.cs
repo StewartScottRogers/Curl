@@ -135,7 +135,7 @@ public sealed partial class LdapAuthenticatedBindNegotiateTests
     {
         (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Ntlm, new FakeLogonTokenSource(1), BindReply(1));
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Server Down"), result);
         Assert.AreEqual(0, CountOf(sent, "NTLMSSP\0"u8.ToArray()));
         Assert.AreEqual(0, CountOf(sent, "pw"u8.ToArray()));
     }
