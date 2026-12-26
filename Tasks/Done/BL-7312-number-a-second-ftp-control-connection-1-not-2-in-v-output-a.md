@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp, Transfer/Networking]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7312 — Number a second FTP control connection 1, not 2, in -v output as curl does
 
@@ -35,3 +35,4 @@ Seen in the whole reach run, not fixed: `ResolveAsync_Rfc9250Section4_2_SendsEac
 
 - 2026-12-24: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: 5e087225 9c221f35.
+- 2026-12-26: Doing -> Done. CI run 51918803256 passed

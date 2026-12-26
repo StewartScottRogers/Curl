@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/TransferPerformer.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Parsed.cs, Transfer/Engine/Curl.Engine.UnitTests, Transfer/Core/Curl.Core.UnitLibrary/LowSpeedWatchdog.cs, Transfer/Core/Curl.Core.UnitTests/LowSpeedWatchdogTests.cs, Hosts/Libcurl/Libcurl.UnitTests/Options/LowSpeedOptionTests.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerSpeedLimitTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-26
 ---
 # BL-7220 — Do not speed-check the CONNECT and SOCKS handshakes under -Y
 
@@ -41,3 +41,4 @@ Not checked: macOS; proxies that close cleanly rather than reset; a later -L hop
 
 - 2026-12-23: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 9d7e35cb 9d90c317.
+- 2026-12-26: Doing -> Done. CI run 51918803256 passed
