@@ -47,6 +47,7 @@ public sealed class WsReplyHeadCutByCloseTests
     }
     private static string[] VerboseLines(RecordingTransferEvents events) =>
         [.. events.Transcript.Where(line => line.StartsWith("< ", StringComparison.Ordinal) || line == "* Invalid response header")];
+
     [TestMethod]
     [DataRow(Status101, Status101, 101, 0)]
     [DataRow(Status101 + "Upgr", Status101, 101, 0)]

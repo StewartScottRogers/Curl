@@ -114,6 +114,7 @@ public sealed class HttpReplyHeadCutByCloseTests
         Assert.AreEqual(written, headers);
         CollectionAssert.AreEqual(expected, VerboseLines(events));
     }
+
     [TestMethod]
     public async Task ExecuteAsync_InterimHeadEndedByALoneCarriageReturn_ShowsItBeforeTheEmptyReply()
     {
