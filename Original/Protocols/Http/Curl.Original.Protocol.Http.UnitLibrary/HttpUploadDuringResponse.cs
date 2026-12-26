@@ -79,7 +79,10 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
         abandonment.Dispose();
     }
 
-    /// <summary>Sends the body and, beside the response, reports it and gives up the turn however the sending ends.</summary>
+    /// <summary>
+    /// Sends the body and, beside the response, reports it, unless it was given up, and gives up the turn however the sending ends.
+    /// A body that could not be read ends the response's reading too; a failed send does not, since the response is delivered first.
+    /// </summary>
     private async Task SendInTurnAsync(HttpRequestBody body, bool isChunked, CancellationToken cancellationToken)
     {
         using CancellationTokenSource sendingEnds = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, abandonment.Token);
@@ -88,8 +91,14 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
             await upload.WriteAsync(body, isChunked, sendingEnds.Token).ConfigureAwait(false);
             if (IsBesideTheResponse)
             {
+                sendingEnds.Token.ThrowIfCancellationRequested();
                 bodySent();
             }
+        }
+        catch (HttpTransferException failure) when (failure.ExitCode != CurlExitCode.SendError)
+        {
+            watch.FailWaitForResponse(failure);
+            throw;
         }
         finally
         {

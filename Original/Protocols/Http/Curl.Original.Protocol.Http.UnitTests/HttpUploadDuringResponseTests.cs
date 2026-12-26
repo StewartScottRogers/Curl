@@ -95,6 +95,24 @@ public sealed class HttpUploadDuringResponseTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_BodySourceEndsEarlyWhileMoreOfThe200IsAwaited_FailsAtOnce()
+    {
+        HeldUploadConnection connection = new(65536, [Open200[..^4], ""]) { HoldsEveryPart = true };
+        PausingStream source = new(Content);
+        TransferContext context = Context(false, new MemoryStream(), new RecordingTransferEvents(), body: new StreamBody(source, Content.Length + 1, "a/b"));
+        Task<TransferResult> transfer = await StartHeldUpAsync(connection, context);
+
+        connection.DeliverPart();
+        await connection.LastPartAwaited.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        connection.FinishWrites();
+        source.Resume();
+        TransferResult result = await FinishedAsync(transfer);
+
+        Diagnostics.Assert("exit code", CurlExitCode.ReadError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.ReadError, result.ExitCode);
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task ExecuteAsync_Closing200WhileTheUploadIsHeldUp_ReportsTheUploadGivenUp(bool expects)
@@ -297,6 +315,8 @@ public sealed class HttpUploadDuringResponseTests
 
         private readonly TaskCompletionSource answerDelivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        private readonly TaskCompletionSource partDelivered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         private readonly TaskCompletionSource writesEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         private readonly TaskCompletionSource everyPartRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -321,6 +341,9 @@ public sealed class HttpUploadDuringResponseTests
 
         public EndPoint? RemoteEndPoint => null;
 
+        /// <summary>Gets a value indicating whether the first part waits too, for <see cref="DeliverPart" />.</summary>
+        public bool HoldsEveryPart { get; init; }
+
         /// <summary>Gets a value indicating whether the first read past the parts meets a reset, as the socket reports it once.</summary>
         public bool ReadsEndInReset { get; init; }
 
@@ -335,6 +358,8 @@ public sealed class HttpUploadDuringResponseTests
 
         public bool HasWriteUnderWay => Volatile.Read(ref writesUnderWay) > 0;
 
+        public void DeliverPart() => partDelivered.SetResult();
+
         public void DeliverAnswer() => answerDelivered.SetResult();
 
         public void FinishWrites() => writesEnd.SetResult();
@@ -346,6 +371,11 @@ public sealed class HttpUploadDuringResponseTests
             Assert.AreEqual(1, Interlocked.Increment(ref readsUnderWay), "One read of the connection at a time.");
             try
             {
+                if (part == 0 && HoldsEveryPart)
+                {
+                    await partDelivered.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+
                 if (part >= parts.Length - 1)
                 {
                     lastPartAwaited.TrySetResult();
