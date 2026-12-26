@@ -40,8 +40,6 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     /// <summary>Gets whether a read has found that the server closed the connection.</summary>
     public bool ServerClosed { get; private set; }
 
-    /// <summary>Gets whether the server has sent at least one whole LDAPMessage.</summary>
-    public bool HasBeenAnswered { get; private set; }
 
     /// <summary>Gets or sets the certificates of the handshake StartTLS made, or refused once made, for <c>%{certs}</c>.</summary>
     public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; set; } = [];
@@ -230,7 +228,7 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
             ? (LdapReadStatus.Closed, Array.Empty<byte>())
             : await reader.ReadMessageAsync(cancellationToken).ConfigureAwait(false);
         ServerClosed |= status == LdapReadStatus.Closed;
-        HasBeenAnswered |= status == LdapReadStatus.Message;
+
         return (status, message);
     }
 }
