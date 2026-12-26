@@ -18,8 +18,7 @@ it loses one, and its text depends on what the server does with that connection:
 | after the `-u` bind's answer, or instead of the search's | 39 `Server Down` | 39 `Unavailable` |
 | `ldaps` without `-u`, at the first two rootDSE reads | 38 `Server Down` | 38 `Server Down` |
 | `ldaps` without `-u`, after the third read or at the bind | 38 `Unavailable` | 38 `Unavailable` |
-| `ldap` without `-u`, at the rootDSE read | 38 `Unavailable` | 38 `Server Down` |
-| `ldap` without `-u`, at a bind | 38 `Unavailable` | 38 `Unavailable` or the reconnected bind's answer |
+| `ldap` without `-u`, at a rootDSE read | 38 `Unavailable` | 38 `Server Down` |
 
 A server that goes on listening and answers nothing on the new connection gives `Timeout` (at the `-u` bind) or `Server Down` (at the search), after 30 seconds. A
 server that closes only once lets curl finish: it binds again on the new connection and succeeds.
@@ -29,11 +28,13 @@ server that closes only once lets curl finish: it binds again on the new connect
 - A bind the server closes on is `Unavailable`. `Timeout` stays for bytes that are not a BindResponse.
 - A search the server closes on after a simple bind: connect again, bind and search. No connection is `Server Down`; a rebind that fails, or a second close, is
   `Unavailable`.
-- A rootDSE read without `-u` that the server closes on is `Server Down` over `ldaps`. Over `ldap`, when nothing was answered yet, connect again: `Server Down` when
-  the connection opens, else `Unavailable`; after an answer, `Unavailable`.
+- A rootDSE read without `-u` that the server closes on is `Server Down` over `ldaps`. Over `ldap`, connect again: `Server Down` when
+  the connection opens, else `Unavailable`, whether or not an earlier read was answered.
 
 ## Consequences
 
 - Not reproduced, and filed as follow-up work: a bind or logon that carries on over the new connection, the 30-second waits against a silent server, and the one
   rootDSE read WinLDAP makes over `ldap` without `-u` where Curl makes three.
 - A server that refuses the rebind was not measured; Curl prints `Unavailable` for it.
+- Over `ldaps` with `-u`, a server that closes after the bind's answer and goes on listening gave `Unavailable` in some runs and `Server Down` in others
+  (it depends on whether the search left before the close was seen); Curl prints `Unavailable`.
