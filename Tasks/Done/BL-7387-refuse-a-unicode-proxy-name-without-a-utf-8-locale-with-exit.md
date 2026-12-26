@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions, Transfer/Core]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7387 — Refuse a Unicode proxy name without a UTF-8 locale with exit 3 as curl does
 
@@ -32,3 +32,4 @@ Session lane 2, 2026-12-26. Measured curl 8.24.0 built from its release source i
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: dc392640.
+- 2026-12-26: Doing -> Done. CI run 51965601730 passed
