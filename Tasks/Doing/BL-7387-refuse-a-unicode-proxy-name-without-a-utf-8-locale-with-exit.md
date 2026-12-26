@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [CommandLine/Cli, Transfer/Core]
+touches: [Protocols/Abstractions, Transfer/Core]
 requirement: none
 created: 2026-12-25
 completed:
@@ -29,3 +29,4 @@ Measured by session lane 2 on 2026-12-25 on Ubuntu (BL-7350), no locale set: for
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: dc392640.
