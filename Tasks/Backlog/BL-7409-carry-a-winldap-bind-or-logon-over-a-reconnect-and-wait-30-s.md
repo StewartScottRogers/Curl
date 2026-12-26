@@ -1,5 +1,5 @@
 ---
-id: BL-7406
+id: BL-7409
 title: Carry a WinLDAP bind or logon over a reconnect and wait 30 seconds on a silent server, as curl 8.24.0 does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-26
 completed:
 ---
-# BL-7406 — Carry a WinLDAP bind or logon over a reconnect and wait 30 seconds on a silent server, as curl 8.24.0 does
+# BL-7409 — Carry a WinLDAP bind or logon over a reconnect and wait 30 seconds on a silent server, as curl 8.24.0 does
 
 ## Goal
 
