@@ -1,6 +1,6 @@
 ---
-id: BL-7399
-title: Keep a refused last header line of a cut reply head in -D, -v and num_headers as curl 8.24.0 does
+id: BL-7403
+title: Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
 priority: Low
 assignee: Claude
 pipeline: feature
@@ -10,15 +10,15 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7399 — Keep a refused last header line of a cut reply head in -D, -v and num_headers as curl 8.24.0 does
+# BL-7403 — Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
 
 ## Goal
 
-A cut head keeps its last header line as curl keeps it.
+The lone carriage return after an interim head is kept.
 
 ## Context
 
-Found in BL-7139. `HTTP/1.1 200 OK\r\nLocation: /a\r\nLocation: /b\r\n` then close (also a last line `A: 1\rB`): curl 8.24.0 exits 0, keeps both lines in -D and -v and counts them in num_headers, over http and ws. ADR-1778 has Curl drop a last line curl would refuse from -D and the count. Measure again and correct ADR-1778.
+Found in BL-7139. Server sends `HTTP/1.1 103 E\r\n\r\n\r` and closes: curl 8.24.0 exits 8 `Invalid status line` with size_header 19 and a -D file ending `\r\n\r\n\r`; Curl gives size_header 18 and drops the last `\r` from -D, over http and ws.
 
 ## Acceptance criteria
 
