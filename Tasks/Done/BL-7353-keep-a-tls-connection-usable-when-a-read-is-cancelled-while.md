@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientStream.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientStream.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7353 — Keep a TLS connection usable when a read is cancelled while it answers the server
 
@@ -30,7 +30,7 @@ A MASQUE proxy would have to ask for a certificate, or renegotiate, during the t
 
 - [x] A read cancelled during each of the first two cases above is followed by a read that carries on, or Notes show that it cannot be cancelled there.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -47,3 +47,4 @@ Fixed by "fix(tls): BL-7353 keep a connection usable when a read is cancelled wh
 
 - 2026-12-24: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: e9b6cb8a 47f88e4b c271975f.
+- 2026-12-26: Doing -> Done. CI run 52015771372 passed

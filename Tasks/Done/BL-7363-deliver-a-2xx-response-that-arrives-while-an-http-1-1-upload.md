@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7363 — End an HTTP/1.1 upload held up after a 100 Continue when the server answers or closes, and deliver a 2xx that comes meanwhile
 
@@ -92,3 +92,4 @@ would, read in the code and not measured, leave both waiting. A line that is no 
 
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 5eb49f09 3d3582e9 87e3711b 6d9ec4d0 4aecf407 47f88e4b c271975f.
+- 2026-12-26: Doing -> Done. CI run 52015771372 passed

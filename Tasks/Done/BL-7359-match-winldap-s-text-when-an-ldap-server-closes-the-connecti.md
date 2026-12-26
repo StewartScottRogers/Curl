@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7359 — Match WinLDAP's text when an LDAP server closes the connection
 
@@ -58,3 +58,4 @@ Curl was compared live on the `-u` rows and the first three reads; the logon-bin
 
 - 2026-12-24: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: 011f7439 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52015771372 passed
