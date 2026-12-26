@@ -118,11 +118,11 @@ public sealed class Cgr289Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_LdapServerClosesAfterSicilyNegotiate_FailsWithTimeout()
+    public async Task ExecuteAsync_LdapServerClosesAfterSicilyNegotiate_FailsWithUnavailable()
     {
         (TransferResult result, _) = await RunAsync("ldap://127.0.0.1:21900/dc=test", new FakeLogonTokenSource(2, "4e", "4e"), Done(1), Done(2), Done(3));
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
     }
 
     [TestMethod]

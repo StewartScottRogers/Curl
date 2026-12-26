@@ -163,34 +163,34 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(0)]
-    [DataRow(1)]
-    [DataRow(2)]
-    public async Task ExecuteAsync_WinLdapServerClosesWhileTheFirstAttemptReadsTheRootDse_FailsWith38Timeout(int answered)
+    [DataRow(0, "Server Down")]
+    [DataRow(1, "Unavailable")]
+    [DataRow(2, "Unavailable")]
+    public async Task ExecuteAsync_WinLdapServerClosesWhileTheFirstAttemptReadsTheRootDse_FailsWith38(int answered, string text)
     {
         string[] replies = [.. new[] { Done(1), Done(2) }.Take(answered)];
         Diagnostics.Arrange("answered", answered);
 
         (TransferResult result, byte[] sent) = await RunLogonAsync(new FakeLogonTokenSource(2, NtlmNegotiate, NtlmAuthenticate), replies);
 
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
         CollectionAssert.AreEqual(Hex.Bytes(Join([.. new[] { CapabilitiesSearch(1), MechanismsSearch(2), CapabilitiesSearch(3) }.Take(answered + 1)])), sent);
     }
 
     [TestMethod]
-    [DataRow(null)]
-    [DataRow(NotABindResponse)]
-    [DataRow(NotALdapMessage)]
-    public async Task ExecuteAsync_WinLdapSpnegoBindUnanswered_FailsWith38TimeoutWithoutUnbinding(string? reply)
+    [DataRow(null, "Unavailable")]
+    [DataRow(NotABindResponse, "Timeout")]
+    [DataRow(NotALdapMessage, "Timeout")]
+    public async Task ExecuteAsync_WinLdapSpnegoBindUnanswered_FailsWith38WithoutUnbinding(string? reply, string text)
     {
         string[] replies = [CapabilitiesEntry(1), Done(1), MechanismsEntry(2), Done(2), .. reply is null ? Array.Empty<string>() : new[] { reply.Replace("02 01 01", "02 01 03", StringComparison.Ordinal) }];
 
         (TransferResult result, byte[] sent) = await RunLogonAsync(new FakeLogonTokenSource(2, NtlmNegotiate, NtlmAuthenticate), replies);
 
         Diagnostics.Arrange("reply", reply);
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
         CollectionAssert.AreEqual(Hex.Bytes(Join(CapabilitiesSearch(1), MechanismsSearch(2), SpnegoBind(3))), sent);
     }
 
@@ -211,7 +211,7 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_WinLdapServerClosesOnTheRetrysBind_FailsWith38Timeout()
+    public async Task ExecuteAsync_WinLdapServerClosesOnTheRetrysBind_FailsWith38Unavailable()
     {
         (TransferResult result, byte[] sent) = await RunLogonAsync(
             new FakeLogonTokenSource(2, NtlmNegotiate, NtlmAuthenticate),
@@ -223,8 +223,8 @@ public sealed partial class LdapProtocolHandlerTests
             Done(4),
             Done(5));
 
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
         CollectionAssert.AreEqual(Hex.Bytes(Join(CapabilitiesSearch(1), MechanismsSearch(2), SpnegoBind(3), CapabilitiesSearch(4), MechanismsSearch(5), SpnegoBind(6))), sent);
     }
 
@@ -357,25 +357,25 @@ public sealed partial class LdapProtocolHandlerTests
             "30 1c 02 01 02 64 17 04 00 30 13 30 11 04 01 78 31 0c 04 0a 47 53 53 2d 53 50 4e 45 47 4f",
             Done(2));
 
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
         CollectionAssert.AreEqual(Hex.Bytes(Join(CapabilitiesSearch(1), MechanismsSearch(2), CapabilitiesSearch(3))), sent);
     }
 
     [TestMethod]
-    [DataRow(false, null)]
-    [DataRow(false, "30 05 02 01 04 04 00")]
-    [DataRow(true, null)]
-    [DataRow(true, "30 05 02 01 05 04 00")]
-    public async Task ExecuteAsync_WinLdapSicilyBindUnanswered_FailsWith38TimeoutWithoutUnbinding(bool challenged, string? reply)
+    [DataRow(false, null, "Unavailable")]
+    [DataRow(false, "30 05 02 01 04 04 00", "Timeout")]
+    [DataRow(true, null, "Unavailable")]
+    [DataRow(true, "30 05 02 01 05 04 00", "Timeout")]
+    public async Task ExecuteAsync_WinLdapSicilyBindUnanswered_FailsWith38WithoutUnbinding(bool challenged, string? reply, string text)
     {
         string[] replies = [Done(1), Done(2), Done(3), .. challenged ? new[] { SicilyChallenge(4) } : [], .. reply is null ? Array.Empty<string>() : new[] { reply }];
 
         (TransferResult result, byte[] sent) = await RunLogonAsync(new FakeLogonTokenSource(2, NtlmNegotiate, NtlmAuthenticate), replies);
 
         Diagnostics.Arrange("challenged", challenged);
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
         string requests = Join(CapabilitiesSearch(1), MechanismsSearch(2), CapabilitiesSearch(3), SicilyNegotiateBind(4));
         CollectionAssert.AreEqual(Hex.Bytes(challenged ? Join(requests, SicilyResponseBind(5)) : requests), sent);
     }
