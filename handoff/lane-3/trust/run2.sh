@@ -1,0 +1,8 @@
+C=/tmp/c; cp /w/curl411 $C; chmod +x $C; cd /w; D=/etc/ssl/certs; cp rootA.pem $D/$(cat rootA.hash).0; { echo; cat rootB.pem; } >> $D/ca-certificates.crt
+q() { r=""; for p in 5201:dirA 5202:fileB 5203:givenC; do $C -q -sS -o /dev/null -m 5 --http3-only "$@" https://srvq:${p%%:*}/ >/dev/null 2>&1; r="$r ${p#*:}=$?"; done; echo "QUIC $* =>$r"; }
+q; q --cacert rootC.pem; q --capath capathC; q --cacert rootC.pem --capath emptydir; q --cacert rootC.pem --capath $D; q --cacert rootC.pem --ca-native; q --cacert bad.pem
+x() { r=""; for p in 5101:dirA 5102:fileB 5103:givenC; do $C -q -sS -o /dev/null -m 5 -x https://srv:${p%%:*} "$@" http://nowhere.invalid/ >/dev/null 2>&1; r="$r ${p#*:}=$?"; done; echo "PROXY $* =>$r"; }
+x; x --cacert rootC.pem; x --proxy-cacert rootC.pem; x --proxy-cacert rootC.pem --proxy-capath emptydir; x --proxy-cacert rootC.pem --capath emptydir; x --proxy-capath capathC
+CURL_CA_BUNDLE=/w/rootC.pem; export CURL_CA_BUNDLE; echo env CURL_CA_BUNDLE; x; q; unset CURL_CA_BUNDLE
+l() { $C -q -sS -o /dev/null -m 5 "$@" https://srv:5101/ 2>&1 | tail -1; echo "CRL $* => $($C -q -s -o /dev/null -m 5 "$@" https://srv:5101/; echo $?)"; }
+l --cacert rootC.pem --crlfile rootC.crl; l --cacert rootC.pem --crlfile rootA.crl; cp rootA.crl $D/$(cat rootA.hash).r0; l --cacert rootC.pem --crlfile rootC.crl; l --cacert rootA.pem --crlfile rootC.crl; l --cacert rootA.pem --capath emptydir --crlfile rootC.crl

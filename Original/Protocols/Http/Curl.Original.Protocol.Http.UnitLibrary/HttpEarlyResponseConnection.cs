@@ -34,6 +34,8 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
 
     private Func<Task<ReadOnlyMemory<byte>>>? earlierReads;
 
+    private readonly TaskCompletionSource bodyFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>Gets the turns the upload and the reading of the response take once a response that does not stop the upload has arrived.</summary>
     internal HttpUploadTurns Turns { get; } = new();
 
@@ -45,6 +47,13 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// </summary>
     /// <param name="reads">Gives the bytes the response's reader has not had, once that other reader's last read has ended.</param>
     internal void ReadOnAfter(Func<Task<ReadOnlyMemory<byte>>> reads) => earlierReads = reads;
+
+    /// <summary>
+    /// Ends the wait for more of the response with <paramref name="failure" />: the body could not be read any further, which ends
+    /// curl's transfer at once, whatever the server still sends (measured, BL-7363 Notes).
+    /// </summary>
+    /// <param name="failure">What reading the body failed with.</param>
+    internal void FailWaitForResponse(HttpTransferException failure) => bodyFailure.TrySetException(failure);
 
     /// <summary>Gets a value indicating whether a reset is reported as on Windows (<see cref="IsMetAsTheEnd" />).</summary>
     internal bool IsWindows { get; init; } = OperatingSystem.IsWindows();
@@ -222,12 +231,21 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         return await EndReadOutOfTurnAsync(connection.ReadAsync(buffer, cancellationToken).AsTask()).ConfigureAwait(false);
     }
 
-    /// <summary>Waits for a read of the connection, letting the upload go on meanwhile, and notes the connection's end.</summary>
+    /// <summary>
+    /// Waits for a read of the connection, letting the upload go on meanwhile, and notes the connection's end. A body that fails
+    /// ends the wait too (<see cref="FailWaitForResponse" />).
+    /// </summary>
     /// <param name="reading">The read.</param>
     /// <returns>The number of bytes read.</returns>
+    /// <exception cref="HttpTransferException">The body could not be read any further.</exception>
     internal async ValueTask<int> EndReadOutOfTurnAsync(Task<int> reading)
     {
-        await Turns.AwaitOutOfTurnAsync(reading).ConfigureAwait(false);
+        await Turns.AwaitOutOfTurnAsync(Task.WhenAny(reading, bodyFailure.Task)).ConfigureAwait(false);
+        if (!reading.IsCompleted)
+        {
+            await bodyFailure.Task.ConfigureAwait(false);
+        }
+
         int read = await reading.ConfigureAwait(false);
         endedByServer = read == 0;
         return read;

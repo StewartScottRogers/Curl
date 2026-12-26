@@ -1,0 +1,10 @@
+QUIC  => dirA=0 fileB=60 givenC=60
+QUIC --cacert rootC.pem => dirA=0 fileB=60 givenC=0
+QUIC --capath capathC => dirA=60 fileB=0 givenC=0
+QUIC --cacert rootC.pem --capath emptydir => dirA=60 fileB=60 givenC=0
+QUIC --cacert rootC.pem --capath /etc/ssl/certs => dirA=0 fileB=60 givenC=0
+QUIC --cacert rootC.pem --ca-native => dirA=0 fileB=60 givenC=0
+QUIC --cacert bad.pem => dirA=77 fileB=77 givenC=77
+QUIC  => dirA=0 fileB=60 givenC=0
+QUIC  => dirA=0 fileB=60 givenC=0
+QUIC --cacert rootC.pem => dirA=0 fileB=60 givenC=0
