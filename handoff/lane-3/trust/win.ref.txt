@@ -1,0 +1,47 @@
+ => public=0 A=60 C=60
+--ca-native => public=0 A=60 C=60
+--cacert rootC.pem => public=60 A=60 C=0
+--cacert rootC.pem --ca-native => public=0 A=60 C=0
+--capath capathC => public=60 A=60 C=0
+--capath capathC --ca-native => public=0 A=60 C=0
+--cacert rootC.pem --capath emptydir --ca-native => public=0 A=60 C=0
+--cacert rootA.pem --capath capathC --ca-native => public=0 A=0 C=0
+--cacert bad.pem --ca-native => public=0 A=60 C=60
+--capath missing --ca-native => public=0 A=60 C=60
+--cacert rootC.pem --ca-native --crlfile rootC.crl => public=60 A=60 C=0
+--ca-native --crlfile rootC.crl => public=60 A=60 C=60
+--cacert rootC.pem --ca-native --pinnedpubkey sha256//AAAA => public=90 A=60 C=90
+CURL_CA_BUNDLE
+ => public=60 A=60 C=0
+--ca-native => public=0 A=60 C=0
+verify result
+1 60 Failed to connect to localhost:5201 after 2342 ms: SSL peer certificate or SSH remote key was not OK
+* Host localhost:5203 was resolved.
+* SSL Trust Anchors:
+*   Native: Windows System Stores ROOT+CA
+*   CAfile: rootC.pem
+*   CApath: capathC
+* Server certificate:
+*   subject: CN=localhost
+*   Certificate level 0: Public key type ? (2048/112 Bits/secBits), signed using sha256WithRSAEncryption
+*   Certificate level 1: Public key type ? (2048/112 Bits/secBits), signed using sha256WithRSAEncryption
+*   subjectAltName: "localhost" matches cert's "localhost"
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Established connection to localhost (127.0.0.1 port 5203) from 127.0.0.1 port 57753 
+* [HTTP/3] [0] OPENED stream for https://localhost:5203/
+* [HTTP/3] [0] [:authority: localhost:5203]
+> Host: localhost:5203
+< content-type: application/octet-stream
+* Connection #0 to host localhost:5203 left intact
+--- refused -v
+* Host localhost:5201 was resolved.
+* IPv6: ::1
+* IPv4: 127.0.0.1
+*   Trying 127.0.0.1:5201...
+* SSL Trust Anchors:
+*   Native: Windows System Stores ROOT+CA
+*   CAfile: rootC.pem
+* QUIC connect to 127.0.0.1 port 5201 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:5201 after 4192 ms: SSL peer certificate or SSH remote key was not OK
+* closing connection #0
