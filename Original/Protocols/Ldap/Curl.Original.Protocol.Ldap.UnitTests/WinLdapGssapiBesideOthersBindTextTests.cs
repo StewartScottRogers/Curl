@@ -87,7 +87,7 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_WinLdapWithoutUserServerClosesDuringTheDigestMd5Rereads_FailsWithTimeout()
+    public async Task ExecuteAsync_WinLdapWithoutUserServerClosesDuringTheDigestMd5Rereads_FailsWithUnavailable()
     {
         (TransferResult result, _) = await RunLogonAsync(
             new FakeLogonTokenSource(2, NtlmNegotiate, NtlmAuthenticate),
@@ -96,11 +96,11 @@ public sealed partial class LdapProtocolHandlerTests
             Done(2),
             Done(3));
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_WinLdapWithoutUserServerClosesBeforeTheDigestMd5CapabilitiesReread_FailsWithTimeout()
+    public async Task ExecuteAsync_WinLdapWithoutUserServerClosesBeforeTheDigestMd5CapabilitiesReread_FailsWithUnavailable()
     {
         (TransferResult result, _) = await RunLogonAsync(
             new FakeLogonTokenSource(2, NtlmNegotiate, NtlmAuthenticate),
@@ -108,7 +108,7 @@ public sealed partial class LdapProtocolHandlerTests
             MechanismsEntryOf(2, "DIGEST-MD5"),
             Done(2));
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
     }
 
     /// <summary>A rootDSE entry whose <c>supportedSASLMechanisms</c> are <paramref name="mechanisms" />.</summary>

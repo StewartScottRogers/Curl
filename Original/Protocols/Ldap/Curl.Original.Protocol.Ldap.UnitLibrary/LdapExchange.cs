@@ -37,6 +37,12 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     /// <summary>Whether a send failed with an I/O error, after which every read finds the server closed.</summary>
     private bool sendFailed;
 
+    /// <summary>Gets whether a read has found that the server closed the connection.</summary>
+    public bool ServerClosed { get; private set; }
+
+    /// <summary>Gets whether the server has sent at least one whole LDAPMessage.</summary>
+    public bool HasBeenAnswered { get; private set; }
+
     /// <summary>Gets or sets the certificates of the handshake StartTLS made, or refused once made, for <c>%{certs}</c>.</summary>
     public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; set; } = [];
 
@@ -218,6 +224,13 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     }
 
     /// <summary>Reads the next whole LDAPMessage; <see cref="LdapReadStatus.Closed" /> once a send has failed.</summary>
-    private ValueTask<(LdapReadStatus Status, byte[] Message)> ReadMessageAsync(CancellationToken cancellationToken) =>
-        sendFailed ? ValueTask.FromResult((LdapReadStatus.Closed, Array.Empty<byte>())) : reader.ReadMessageAsync(cancellationToken);
+    private async ValueTask<(LdapReadStatus Status, byte[] Message)> ReadMessageAsync(CancellationToken cancellationToken)
+    {
+        (LdapReadStatus status, byte[] message) = sendFailed
+            ? (LdapReadStatus.Closed, Array.Empty<byte>())
+            : await reader.ReadMessageAsync(cancellationToken).ConfigureAwait(false);
+        ServerClosed |= status == LdapReadStatus.Closed;
+        HasBeenAnswered |= status == LdapReadStatus.Message;
+        return (status, message);
+    }
 }

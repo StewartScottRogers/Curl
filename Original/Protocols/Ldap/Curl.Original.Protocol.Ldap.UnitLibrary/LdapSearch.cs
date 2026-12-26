@@ -101,6 +101,11 @@ internal static class LdapSearch
         return result with { BytesTransferred = entries.BytesWritten };
     }
 
+    /// <summary>WinLDAP's failure for a search it could not finish on the connection it opened again: exit 39, <c>Unavailable</c>.</summary>
+    /// <returns>The failed transfer's result.</returns>
+    public static TransferResult WinLdapUnavailableAfterReconnect() =>
+        TransferResult.Failure(CurlExitCode.LdapSearchFailed, WinLdapRemotePrefix + WinLdapResultText.Of(WinLdapResultText.Unavailable));
+
     /// <summary>Leaves the search as <paramref name="dialect" />'s build leaves after <paramref name="reply" /> ended it.</summary>
     private static async ValueTask<TransferResult> FinishAsync(
         LdapDialect dialect,
