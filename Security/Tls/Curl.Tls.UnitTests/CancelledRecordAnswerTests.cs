@@ -162,6 +162,22 @@ public sealed class CancelledRecordAnswerTests
         Assert.IsFalse(answer.IsUnfinished);
     }
 
+    // In the renegotiation tests above the server's next record may arrive before the cancel takes effect, and then the put-back
+    // receive gives that record instead. Here it is always cancelled.
+    [TestMethod]
+    public async Task Tls12RecordLayer_ReceiveAfterAPutBackReceiveThatWasCancelled_ReadsTheNextRecord()
+    {
+        using MemoryStream transport = new([21, 3, 3, 0, 2, 1, 0]);
+        using Tls12RecordLayer layer = new(transport, TlsProtocolVersion.Tls12);
+        layer.PutBack(Task.FromCanceled<Tls12RecordContent?>(new CancellationToken(true)));
+
+        Tls12RecordContent? record = await layer.ReceiveAsync(CancellationToken.None);
+
+        Assert.IsNotNull(record);
+        Assert.AreEqual(TlsContentType.Alert, record.Type);
+        CollectionAssert.AreEqual(new byte[] { 1, 0 }, record.Content);
+    }
+
     private static async Task<Tls12ClientStream> ConnectTls12Async(Stream transport, Tls12RecordTestServer server)
     {
         Task<Tls12ConnectResult> connecting = Tls12ClientConnection.ConnectAsync(
