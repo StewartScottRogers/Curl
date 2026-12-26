@@ -1,0 +1,260 @@
+== none   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== none -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== none  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* No OCSP response received
+* QUIC connect to 127.0.0.1 port 6000 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6000 after 8 ms: SSL server certificate status verification FAILED
+== none -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* No OCSP response received
+* QUIC connect to 127.0.0.1 port 6000 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6000 after 7 ms: SSL server certificate status verification FAILED
+== good   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== good -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== good  --cert-status => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* SSL certificate status: good (0)
+== good -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* OCSP response verification failed
+* QUIC connect to 127.0.0.1 port 6001 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6001 after 19 ms: SSL server certificate status verification FAILED
+== garbage   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== garbage -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== garbage  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6002 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6002 after 6 ms: SSL server certificate status verification FAILED
+== garbage -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6002 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6002 after 6 ms: SSL server certificate status verification FAILED
+== truncated   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== truncated -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== truncated  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6003 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6003 after 5 ms: SSL server certificate status verification FAILED
+== truncated -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6003 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6003 after 10 ms: SSL server certificate status verification FAILED
+== trailing   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== trailing -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== trailing  --cert-status => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* SSL certificate status: good (0)
+== trailing -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* OCSP response verification failed
+* QUIC connect to 127.0.0.1 port 6004 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6004 after 19 ms: SSL server certificate status verification FAILED
+== revoked   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== revoked -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== revoked  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* SSL certificate status: revoked (1)
+* QUIC connect to 127.0.0.1 port 6005 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6005 after 6 ms: SSL server certificate status verification FAILED
+== revoked -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* OCSP response verification failed
+* QUIC connect to 127.0.0.1 port 6005 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6005 after 6 ms: SSL server certificate status verification FAILED
+== trylater   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== trylater -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== trylater  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response status: trylater (3)
+* QUIC connect to 127.0.0.1 port 6006 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6006 after 13 ms: SSL server certificate status verification FAILED
+== trylater -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response status: trylater (3)
+* QUIC connect to 127.0.0.1 port 6006 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6006 after 8 ms: SSL server certificate status verification FAILED
+== nullbyte   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== nullbyte -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== nullbyte  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6007 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6007 after 29 ms: SSL server certificate status verification FAILED
+== nullbyte -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6007 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6007 after 6 ms: SSL server certificate status verification FAILED
+== innergarbage   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== innergarbage -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== innergarbage  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6008 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6008 after 7 ms: SSL server certificate status verification FAILED
+== innergarbage -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6008 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6008 after 13 ms: SSL server certificate status verification FAILED
+== othertype   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== othertype -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== othertype  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6009 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6009 after 10 ms: SSL server certificate status verification FAILED
+== othertype -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6009 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6009 after 8 ms: SSL server certificate status verification FAILED
+== successwithoutbytes   => 28
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+== successwithoutbytes -k  => 28
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+== successwithoutbytes  --cert-status => 91
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6010 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6010 after 4 ms: SSL server certificate status verification FAILED
+== successwithoutbytes -k --cert-status => 91
+* SSL Trust: peer verification disabled
+*   issuer: CN=Test OCSP CA
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6010 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6010 after 4 ms: SSL server certificate status verification FAILED

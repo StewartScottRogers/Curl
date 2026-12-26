@@ -1,0 +1,23 @@
+QUIC  => dirA=60 fileB=60 givenC=60
+QUIC --cacert rootC.pem => dirA=60 fileB=60 givenC=60
+QUIC --capath capathC => dirA=60 fileB=60 givenC=60
+QUIC --cacert rootC.pem --capath emptydir => dirA=60 fileB=60 givenC=60
+QUIC --cacert rootC.pem --capath /etc/ssl/certs => dirA=60 fileB=60 givenC=60
+QUIC --cacert rootC.pem --ca-native => dirA=60 fileB=60 givenC=60
+QUIC --cacert bad.pem => dirA=77 fileB=77 givenC=77
+PROXY  => dirA=0 fileB=60 givenC=60
+PROXY --cacert rootC.pem => dirA=0 fileB=60 givenC=60
+PROXY --proxy-cacert rootC.pem => dirA=0 fileB=60 givenC=0
+PROXY --proxy-cacert rootC.pem --proxy-capath emptydir => dirA=60 fileB=60 givenC=0
+PROXY --proxy-cacert rootC.pem --capath emptydir => dirA=60 fileB=60 givenC=0
+PROXY --proxy-capath capathC => dirA=60 fileB=0 givenC=0
+env CURL_CA_BUNDLE
+PROXY  => dirA=0 fileB=60 givenC=60
+QUIC  => dirA=60 fileB=60 givenC=60
+how to fix it, please visit the webpage mentioned above.
+CRL --cacert rootC.pem --crlfile rootC.crl => 60
+CRL --cacert rootC.pem --crlfile rootA.crl => 0
+CRL --cacert rootC.pem --crlfile rootC.crl => 0
+CRL --cacert rootA.pem --crlfile rootC.crl => 0
+how to fix it, please visit the webpage mentioned above.
+CRL --cacert rootA.pem --capath emptydir --crlfile rootC.crl => 60

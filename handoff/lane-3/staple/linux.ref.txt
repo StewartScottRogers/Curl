@@ -1,0 +1,211 @@
+== none  https://localhost:6000/ => 28
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Established connection to localhost (127.0.0.1 port 6000) from 127.0.0.1 port 56617 
+* Request completely sent off
+* Operation timed out after 3001 milliseconds with 0 bytes received
+* Connection #0 to host localhost:6000 left intact
+== none -k https://localhost:6000/ => 28
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Established connection to localhost (127.0.0.1 port 6000) from 127.0.0.1 port 49622 
+* Request completely sent off
+* Operation timed out after 3001 milliseconds with 0 bytes received
+* Connection #0 to host localhost:6000 left intact
+== none  --cert-status https://localhost:6000/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* No OCSP response received
+* QUIC connect to 127.0.0.1 port 6000 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6000 after 16 ms: SSL server certificate status verification FAILED
+== none -k --cert-status https://localhost:6000/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* No OCSP response received
+* QUIC connect to 127.0.0.1 port 6000 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6000 after 64 ms: SSL server certificate status verification FAILED
+== good  https://localhost:6001/ => 60
+* QUIC connect to 127.0.0.1 port 6001 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6001 after 11 ms: SSL peer certificate or SSH remote key was not OK
+== good -k https://localhost:6001/ => 60
+* QUIC connect to 127.0.0.1 port 6001 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6001 after 7 ms: SSL peer certificate or SSH remote key was not OK
+== good  --cert-status https://localhost:6001/ => 28
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* SSL certificate status: good (0)
+* Established connection to localhost (127.0.0.1 port 6001) from 127.0.0.1 port 34659 
+* Request completely sent off
+* Operation timed out after 3001 milliseconds with 0 bytes received
+* Connection #0 to host localhost:6001 left intact
+== good -k --cert-status https://localhost:6001/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* OCSP response verification failed
+* QUIC connect to 127.0.0.1 port 6001 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6001 after 11 ms: SSL server certificate status verification FAILED
+== garbage  https://localhost:6002/ => 60
+* QUIC connect to 127.0.0.1 port 6002 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6002 after 33 ms: SSL peer certificate or SSH remote key was not OK
+== garbage -k https://localhost:6002/ => 60
+* QUIC connect to 127.0.0.1 port 6002 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6002 after 6 ms: SSL peer certificate or SSH remote key was not OK
+== garbage  --cert-status https://localhost:6002/ => 60
+* QUIC connect to 127.0.0.1 port 6002 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6002 after 13 ms: SSL peer certificate or SSH remote key was not OK
+== garbage -k --cert-status https://localhost:6002/ => 60
+* QUIC connect to 127.0.0.1 port 6002 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6002 after 13 ms: SSL peer certificate or SSH remote key was not OK
+== truncated  https://localhost:6003/ => 60
+* QUIC connect to 127.0.0.1 port 6003 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6003 after 13 ms: SSL peer certificate or SSH remote key was not OK
+== truncated -k https://localhost:6003/ => 60
+* QUIC connect to 127.0.0.1 port 6003 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6003 after 6 ms: SSL peer certificate or SSH remote key was not OK
+== truncated  --cert-status https://localhost:6003/ => 60
+* QUIC connect to 127.0.0.1 port 6003 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6003 after 20 ms: SSL peer certificate or SSH remote key was not OK
+== truncated -k --cert-status https://localhost:6003/ => 60
+* QUIC connect to 127.0.0.1 port 6003 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6003 after 52 ms: SSL peer certificate or SSH remote key was not OK
+== trailing  https://localhost:6004/ => 60
+* QUIC connect to 127.0.0.1 port 6004 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6004 after 8 ms: SSL peer certificate or SSH remote key was not OK
+== trailing -k https://localhost:6004/ => 60
+* QUIC connect to 127.0.0.1 port 6004 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6004 after 6 ms: SSL peer certificate or SSH remote key was not OK
+== trailing  --cert-status https://localhost:6004/ => 28
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* SSL certificate status: good (0)
+* Established connection to localhost (127.0.0.1 port 6004) from 127.0.0.1 port 44807 
+* Request completely sent off
+* Operation timed out after 3001 milliseconds with 0 bytes received
+* Connection #0 to host localhost:6004 left intact
+== trailing -k --cert-status https://localhost:6004/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* OCSP response verification failed
+* QUIC connect to 127.0.0.1 port 6004 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6004 after 10 ms: SSL server certificate status verification FAILED
+== revoked  https://localhost:6005/ => 60
+* QUIC connect to 127.0.0.1 port 6005 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6005 after 16 ms: SSL peer certificate or SSH remote key was not OK
+== revoked -k https://localhost:6005/ => 60
+* QUIC connect to 127.0.0.1 port 6005 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6005 after 17 ms: SSL peer certificate or SSH remote key was not OK
+== revoked  --cert-status https://localhost:6005/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* SSL certificate status: revoked (1)
+* SSL certificate revocation reason: keyCompromise (1)
+* QUIC connect to 127.0.0.1 port 6005 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6005 after 8 ms: SSL server certificate status verification FAILED
+== revoked -k --cert-status https://localhost:6005/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* OCSP response verification failed
+* QUIC connect to 127.0.0.1 port 6005 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6005 after 11 ms: SSL server certificate status verification FAILED
+== trylater  https://localhost:6006/ => 60
+* QUIC connect to 127.0.0.1 port 6006 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6006 after 14 ms: SSL peer certificate or SSH remote key was not OK
+== trylater -k https://localhost:6006/ => 60
+* QUIC connect to 127.0.0.1 port 6006 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6006 after 5 ms: SSL peer certificate or SSH remote key was not OK
+== trylater  --cert-status https://localhost:6006/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response status: trylater (3)
+* QUIC connect to 127.0.0.1 port 6006 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6006 after 9 ms: SSL server certificate status verification FAILED
+== trylater -k --cert-status https://localhost:6006/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response status: trylater (3)
+* QUIC connect to 127.0.0.1 port 6006 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6006 after 11 ms: SSL server certificate status verification FAILED
+== nullbyte  https://localhost:6007/ => 60
+* QUIC connect to 127.0.0.1 port 6007 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6007 after 11 ms: SSL peer certificate or SSH remote key was not OK
+== nullbyte -k https://localhost:6007/ => 60
+* QUIC connect to 127.0.0.1 port 6007 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6007 after 11 ms: SSL peer certificate or SSH remote key was not OK
+== nullbyte  --cert-status https://localhost:6007/ => 60
+* QUIC connect to 127.0.0.1 port 6007 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6007 after 21 ms: SSL peer certificate or SSH remote key was not OK
+== nullbyte -k --cert-status https://localhost:6007/ => 60
+* QUIC connect to 127.0.0.1 port 6007 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6007 after 5 ms: SSL peer certificate or SSH remote key was not OK
+== innergarbage  https://localhost:6008/ => 60
+* QUIC connect to 127.0.0.1 port 6008 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6008 after 11 ms: SSL peer certificate or SSH remote key was not OK
+== innergarbage -k https://localhost:6008/ => 60
+* QUIC connect to 127.0.0.1 port 6008 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6008 after 17 ms: SSL peer certificate or SSH remote key was not OK
+== innergarbage  --cert-status https://localhost:6008/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6008 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6008 after 22 ms: SSL server certificate status verification FAILED
+== innergarbage -k --cert-status https://localhost:6008/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6008 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6008 after 8 ms: SSL server certificate status verification FAILED
+== othertype  https://localhost:6009/ => 60
+* QUIC connect to 127.0.0.1 port 6009 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6009 after 7 ms: SSL peer certificate or SSH remote key was not OK
+== othertype -k https://localhost:6009/ => 60
+* QUIC connect to 127.0.0.1 port 6009 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6009 after 12 ms: SSL peer certificate or SSH remote key was not OK
+== othertype  --cert-status https://localhost:6009/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6009 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6009 after 16 ms: SSL server certificate status verification FAILED
+== othertype -k --cert-status https://localhost:6009/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6009 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6009 after 6 ms: SSL server certificate status verification FAILED
+== successwithoutbytes  https://localhost:6010/ => 60
+* QUIC connect to 127.0.0.1 port 6010 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6010 after 17 ms: SSL peer certificate or SSH remote key was not OK
+== successwithoutbytes -k https://localhost:6010/ => 60
+* QUIC connect to 127.0.0.1 port 6010 failed: SSL peer certificate or SSH remote key was not OK
+* Failed to connect to localhost:6010 after 6 ms: SSL peer certificate or SSH remote key was not OK
+== successwithoutbytes  --cert-status https://localhost:6010/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6010 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6010 after 27 ms: SSL server certificate status verification FAILED
+== successwithoutbytes -k --cert-status https://localhost:6010/ => 91
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* OpenSSL verify result: 13
+*  SSL certificate verification failed, continuing anyway!
+* Invalid OCSP response
+* QUIC connect to 127.0.0.1 port 6010 failed: SSL server certificate status verification FAILED
+* Failed to connect to localhost:6010 after 10 ms: SSL server certificate status verification FAILED
