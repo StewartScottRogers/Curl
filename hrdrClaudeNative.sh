@@ -44,12 +44,12 @@
 #  * The repo is public, so cloning needs no credentials.
 #  * Claude Code will ask you to sign in on first run -- that cannot be baked in.
 #
-#  CUSTOMISING THE MODEL
-#  ---------------------
-#      export CLAUDE_MODEL="claude-opus-5-5"     (e.g. in ~/.bashrc or ~/.zshrc)
-#  (default below is "opus", a moving alias Claude Code resolves to the newest
-#   Opus release at launch, so this script does not go stale when a better
-#   model ships. Set CLAUDE_MODEL to pin an exact id instead.)
+#  THE MODEL
+#  ---------
+#  Always "sonnet": a moving alias Claude Code resolves to the newest Sonnet
+#  release at launch, so this script does not go stale when a newer one ships.
+#  A CLAUDE_MODEL set outside this script is ignored on purpose. To use another
+#  model, type /model in the session.
 #
 #  HOW IT DIFFERS FROM THE .cmd
 #  ----------------------------
@@ -90,7 +90,7 @@ die() {
 # -----------------------------------------------------------------------------
 #  Configuration
 # -----------------------------------------------------------------------------
-export CLAUDE_MODEL="${CLAUDE_MODEL:-opus}"
+export CLAUDE_MODEL="sonnet"
 # How long Claude waits for an MCP server to start, in milliseconds. ByteRover's
 # "brv mcp" (step 4) takes about 20s to answer, more on a busy machine, past
 # Claude's 30s default; step 8 forwards this into Claude's pane.
