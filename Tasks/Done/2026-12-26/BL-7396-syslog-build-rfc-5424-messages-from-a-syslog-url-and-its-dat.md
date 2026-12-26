@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Message, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Url, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Curl.Extended.Protocol.Syslog.UnitLibrary.csproj, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Message, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Url, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Curl.Extended.Protocol.Syslog.UnitTests.csproj, Curl.slnx]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7396 — Syslog: build RFC 5424 messages from a syslog URL and its data
 
@@ -30,7 +30,7 @@ Adds the project pair and its one line in `Curl.slnx`. No network and no registr
 - [x] Upload data is split into one message per line: LF and CRLF endings are dropped, empty lines skipped, a last line without an ending kept, and the whole upload is never held in memory.
 - [x] An ADR marked "Decided by Claude under Stewart's delegation" records what the spec leaves open, such as what is sent when the computer's host name is one RFC 5424 does not allow.
 - [x] The changed libraries meet the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
 
@@ -40,3 +40,4 @@ Built in `Extended/Protocols/Syslog` (commit "feat(syslog): BL-7396 ..."), not r
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 74b4e92b 180eeb93 a9918a57 7112caca 6f870c78 478f867b 3d836d5e.
+- 2026-12-26: Doing -> Done. CI run 52015771372 passed
