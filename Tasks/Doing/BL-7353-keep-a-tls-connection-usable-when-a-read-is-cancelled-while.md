@@ -28,11 +28,20 @@ A MASQUE proxy would have to ask for a certificate, or renegotiate, during the t
 
 ## Acceptance criteria
 
-- [ ] A read cancelled during each of the first two cases above is followed by a read that carries on, or Notes show that it cannot be cancelled there.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] A read cancelled during each of the first two cases above is followed by a read that carries on, or Notes show that it cannot be cancelled there.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Fixed by "fix(tls): BL-7353 keep a connection usable when a read is cancelled while it answers the server". No ADR.
+
+- Cause: a read handed its cancellation to all it did with a record, so a cancel could stop an answer after its record sequence number was used, or lose a renegotiation's handshake.
+- Now only waiting for a record can be cancelled. What is done with a whole record is a `RecordAnswer` that runs to its end: a cancelled read stops waiting for it, and the next read finishes it first. So a cancelled read neither loses nor reuses a sequence number. The third case, the alert of a refused record, is corrected the same way.
+- `Dispose` disposes the transport before the keys, so an answer still running sends nothing under zeroed keys.
+- Not changed: an application write that its own caller cancels still breaks the connection.
+- Tests: `CancelledRecordAnswerTests`. `Curl.Tls.UnitTests` 1683 passed, 0 failed on Windows and on Linux (WSL). On Windows also `Curl.Networking.UnitTests` 7672, `Curl.Console.UnitTests` 4024 and `Curl.Conformance.UnitTests` 4716 passed, 0 failed.
+- Gates: measured from `Curl.Tls.UnitTests` alone, every changed member is inside them. Three members this task did not change are not fully covered by those tests alone: `Tls13ClientHelloBuilder.BuildSessionTicket`, `ClientHelloProfile.Tls12ExtensionOrder` and a lambda in `Tls12ClientHelloBuilder.InOrder`. The gate criterion stays unticked until CI's quality job, which adds the other projects' tests, passes.
 
 ## Log
 

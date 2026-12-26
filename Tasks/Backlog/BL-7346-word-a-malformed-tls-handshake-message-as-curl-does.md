@@ -43,6 +43,12 @@ Only a hostile or broken server sends these.
 
 ## Notes
 
+Begun by session lane 6 on 2026-12-25, then set aside for the syslog tasks. The draft is commit `c6700e577d` in the history of the branch `lane-work/lane-6`: code, tests and ADR-1967. It has never been built with its tests, measured or run against curl's results.
+
+- To go on: `git diff --name-only c6700e577d^1 c6700e577d` lists its files. Leave out `handoff/`, which belongs to other tasks. It was written on top of BL-7353.
+- `Tls12RecordTestServer.ReplaceFinalFlight` in the draft is used by no test: remove it.
+- curl 8.24.0 was measured for 37 malformed messages, and every row above was seen again; ADR-1967 in the draft sums them up.
+
 ## Log
 
 - 2026-12-24: Created.
