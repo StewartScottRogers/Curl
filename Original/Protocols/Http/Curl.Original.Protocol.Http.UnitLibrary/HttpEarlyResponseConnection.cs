@@ -91,7 +91,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         using CancellationTokenSource sending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task sent = StartWriteAsync(bytes, sending.Token);
         bool isHeldUp = !sent.IsCompleted;
-        if (isHeldUp)
+        if (isHeldUp && !Turns.AreTaken)
         {
             await Task.WhenAny(sent, ReadStatusCodeAsync(cancellationToken)).ConfigureAwait(false);
             await CancelIfStoppedAsync(sent, sending, keepsSendingOnError).ConfigureAwait(false);
@@ -115,8 +115,23 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         {
             return await IsStoppedAfterFailedWriteAsync(isHeldUp, keepsSendingOnError, cancellationToken).ConfigureAwait(false)
                 ? false
-                : throw await HttpConnectionSend.SendFailedOrPendingAlertAsync(this, failure, cancellationToken).ConfigureAwait(false);
+                : throw await FailedWriteAsync(isHeldUp, failure, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Gives what a failed write that no refusal explains ends with. After a held-up one, a response that has arrived is still read
+    /// and delivered before the failure, as when it arrives before the write fails.
+    /// </summary>
+    private async ValueTask<HttpTransferException> FailedWriteAsync(bool isHeldUp, IOException failure, CancellationToken cancellationToken)
+    {
+        if (!isHeldUp || !HasAnswer)
+        {
+            return await HttpConnectionSend.SendFailedOrPendingAlertAsync(this, failure, cancellationToken).ConfigureAwait(false);
+        }
+
+        Turns.HandOver();
+        return HttpConnectionSend.SendFailed(failure);
     }
 
     /// <summary>Starts a write, giving a failure to start as the task's own.</summary>
@@ -204,7 +219,14 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
             return await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
 
-        Task<int> reading = connection.ReadAsync(buffer, cancellationToken).AsTask();
+        return await EndReadOutOfTurnAsync(connection.ReadAsync(buffer, cancellationToken).AsTask()).ConfigureAwait(false);
+    }
+
+    /// <summary>Waits for a read of the connection, letting the upload go on meanwhile, and notes the connection's end.</summary>
+    /// <param name="reading">The read.</param>
+    /// <returns>The number of bytes read.</returns>
+    internal async ValueTask<int> EndReadOutOfTurnAsync(Task<int> reading)
+    {
         await Turns.AwaitOutOfTurnAsync(reading).ConfigureAwait(false);
         int read = await reading.ConfigureAwait(false);
         endedByServer = read == 0;

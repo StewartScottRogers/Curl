@@ -151,7 +151,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// <see cref="SendBody" />; a status of 300 or above no longer stops it.
     /// </summary>
     /// <param name="cancellationToken">Cancels the send.</param>
-    /// <returns>A task that completes once the body has been sent.</returns>
+    /// <returns>A task that completes once the body has been sent, or goes on beside the response.</returns>
     /// <exception cref="OperationCanceledException">The wait or the send was cancelled.</exception>
     internal async ValueTask SendHeldBodyAsync(CancellationToken cancellationToken)
     {
@@ -370,6 +370,13 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     }
 
     /// <summary>
+    /// Has <paramref name="connectionBesideUpload" /> read the rest of a response whose status arrived during the wait, now that a held
+    /// body is sent beside it (BL-7363). What the wait read has been replayed by then.
+    /// </summary>
+    /// <param name="connectionBesideUpload">The connection that reads the response while the body is sent.</param>
+    internal void ReadRestThrough(HttpEarlyResponseConnection connectionBesideUpload) => afterWait = connectionBesideUpload;
+
+    /// <summary>
     /// Gives the bytes the wait read and has not replayed, once its last read has ended. Interim heads are replayed whole
     /// before the body is sent, so what is left begins with a status line.
     /// </summary>
@@ -393,7 +400,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
             await SendHeldBodyAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return await read.ConfigureAwait(false);
+        return await (afterWait?.EndReadOutOfTurnAsync(read) ?? new ValueTask<int>(read)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

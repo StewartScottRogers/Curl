@@ -49,10 +49,11 @@ sends the body back as it reads it works with curl, where Curl and the server wa
   every further read, to an `HttpEarlyResponseConnection`, so a body with `Expect` and one without are sent the same way.
 - When a line arrives that is neither a refusal nor a `101` while a write is held up, the handler reads and delivers the response, and the upload goes
   on as a task beside it (`HttpUploadDuringResponse`).
+- A body still held for `100 Continue` when a 2xx arrives is sent beside that response from the start, once the wait runs out.
 - The two take turns (`HttpUploadTurns`): only one runs at a time, and it gives the turn up only while it waits for the network, the body's source or the
   clock. Neither the event sinks nor the writer's counts are then used by two threads at once, and the lines come out in an order one loop could give.
 - The upload has ended, sent or cancelled, before the exchange gives its outcome, also when the exchange fails or its time runs out.
-- A write that fails after such a response is exit 55, unless the response closes the connection, as after an early 2xx (BL-4909).
+- A write that fails after such a response, or while it is still to be read, delivers it and is then exit 55, unless the response closes the connection, as after an early 2xx (BL-4909).
 - A reset that ends a held-up upload with no response is reported by the read, not the write: exit 56 on Windows, and off Windows exit 52, as the end of the connection. This
   replaces the exit 55 above for connections without TLS. Over TLS it is not measured, and the exit 55 stays there (BL-7384). A write that fails at once
   keeps its exit 55 too (ADR-0040).
