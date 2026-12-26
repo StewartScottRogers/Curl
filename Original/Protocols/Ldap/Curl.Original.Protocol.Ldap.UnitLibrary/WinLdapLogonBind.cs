@@ -121,10 +121,10 @@ internal static class WinLdapLogonBind
 
     /// <summary>
     /// WinLDAP's result code for a rootDSE read that brought no answer (measured, BL-7359). A server that closed is
-    /// <c>Server Down</c> over <c>ldaps</c> and in the second attempt. Over <c>ldap</c>, in the first attempt, it is
-    /// <c>Unavailable</c> once the server has answered anything; before that WinLDAP connects again, and reports
-    /// <c>Server Down</c> when the server still accepts a connection, <c>Unavailable</c> when it does not. Bytes that
-    /// are not an LDAPMessage are <c>Timeout</c> in the first attempt and <c>Server Down</c> in the second.
+    /// <c>Server Down</c> over <c>ldaps</c> and in the second attempt. Over <c>ldap</c>, in the first attempt, WinLDAP
+    /// connects again, and reports <c>Server Down</c> when the server still accepts a connection, <c>Unavailable</c>
+    /// when it does not. Bytes that are not an LDAPMessage are <c>Timeout</c> in the first attempt and
+    /// <c>Server Down</c> in the second.
     /// </summary>
     private static async ValueTask<int> LostOfferResultCodeAsync(
         LdapExchange exchange,
@@ -143,7 +143,7 @@ internal static class WinLdapLogonBind
             return WinLdapResultText.Timeout;
         }
 
-        return !exchange.HasBeenAnswered && await canConnectAgain(cancellationToken).ConfigureAwait(false)
+        return await canConnectAgain(cancellationToken).ConfigureAwait(false)
             ? WinLdapResultText.ServerDown
             : WinLdapResultText.Unavailable;
     }

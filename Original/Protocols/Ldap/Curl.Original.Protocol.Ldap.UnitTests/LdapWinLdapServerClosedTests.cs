@@ -93,11 +93,27 @@ public sealed class LdapWinLdapServerClosedTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_LdapServerClosesAfterAnsweringARootDseRead_FailsWith38UnavailableWithoutConnectingAgain()
+    public async Task ExecuteAsync_LdapServerClosesAfterAnsweringARootDseReadAndStopsListening_FailsWith38Unavailable()
     {
-        TransferResult result = await RunAsync("ldap://example.test/dc=x", false, Opened(), Opened(RootDseDone));
+        TransferResult result = await RunAsync("ldap://example.test/dc=x", false, Opened(), Opened(RootDseDone), Refused());
 
         Assert.AreEqual(BindFailure("Unavailable"), result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_LdapServerClosesAfterAnsweringARootDseReadAndGoesOnListening_FailsWith38ServerDown()
+    {
+        TransferResult result = await RunAsync("ldap://example.test/dc=x", false, Opened(), Opened(RootDseDone), Opened());
+
+        Assert.AreEqual(BindFailure("Server Down"), result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ServerAnswersTheFirstRootDseReadWithBytesThatAreNoMessage_FailsWith38Timeout()
+    {
+        TransferResult result = await RunAsync("ldap://example.test/dc=x", false, Opened(), Opened("05 00"));
+
+        Assert.AreEqual(BindFailure("Timeout"), result);
     }
 
     private static TransferResult BindFailure(string text) =>

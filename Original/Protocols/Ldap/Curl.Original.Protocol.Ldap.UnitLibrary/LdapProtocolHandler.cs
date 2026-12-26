@@ -460,21 +460,22 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             return lost;
         }
 
+        TransferResult result = LdapSearch.WinLdapUnavailableAfterReconnect();
         await using (connection.ConfigureAwait(false))
         {
             var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog));
             await using (exchange.ConfigureAwait(false))
             {
                 LdapBindReply rebound = await exchange.BindAsync(LdapBind.LdapVersion3, context.Credentials!.UserName, context.Credentials.Password, context.CancellationToken).ConfigureAwait(false);
-                if (!rebound.IsSuccess)
+                if (rebound.IsSuccess)
                 {
-                    return LdapSearch.WinLdapUnavailableAfterReconnect();
+                    TransferResult searched = await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
+                    result = exchange.ServerClosed ? result : searched;
                 }
-
-                TransferResult searched = await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
-                return exchange.ServerClosed ? LdapSearch.WinLdapUnavailableAfterReconnect() : searched;
             }
         }
+
+        return result;
     }
 
     /// <summary>Reports the URL on OpenLDAP, then runs the search; <c>--head</c> skips it on OpenLDAP and fails it as a weird reply on WinLDAP.</summary>
@@ -532,11 +533,15 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     private static bool IsSimpleBindWithoutCredentials(LdapBindKind bindKind, ITransferContext context) =>
         bindKind == LdapBindKind.Simple && context.Credentials is null;
 
+    /// <summary>Makes WinLDAP's bind as the Windows logon user, which may ask whether the server still accepts a connection.</summary>
+    private ValueTask<TransferResult?> BindAsLogonUserAsync(LdapExchange exchange, ITransferContext context) =>
+        WinLdapLogonBind.BindAsync(exchange, logonTokenSource, context.Url.IdnHost, context.Url.Scheme == TlsScheme, cancellation => CanConnectAgainAsync(context, cancellation), context.CancellationToken);
+
     /// <summary>Binds as <paramref name="bindKind" /> says; a simple bind starts with <paramref name="simpleBindVersion" />.</summary>
     private async ValueTask<TransferResult?> BindAsync(LdapExchange exchange, ITransferContext context, LdapBindKind bindKind, int simpleBindVersion) =>
         bindKind switch
         {
-            LdapBindKind.LogonUser => await WinLdapLogonBind.BindAsync(exchange, logonTokenSource, context.Url.IdnHost, context.Url.Scheme == TlsScheme, cancellation => CanConnectAgainAsync(context, cancellation), context.CancellationToken).ConfigureAwait(false),
+            LdapBindKind.LogonUser => await BindAsLogonUserAsync(exchange, context).ConfigureAwait(false),
             LdapBindKind.Simple => await BindWithCredentialsAsync(exchange, context, simpleBindVersion).ConfigureAwait(false),
             LdapBindKind.Sasl => await LdapOpenLdapSaslBind.BindAsync(exchange, SaslAuthenticator, context).ConfigureAwait(false),
             _ => await LdapAuthenticatedBind.BindAsync(bindKind, exchange, context.Credentials!, context.Url.IdnHost, context.Url.Scheme == TlsScheme, logonTokenSource, context.CancellationToken).ConfigureAwait(false),
