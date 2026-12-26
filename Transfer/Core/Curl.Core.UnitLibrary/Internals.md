@@ -98,7 +98,8 @@ to the URL parser. `Curl.Console`'s `CurlCommandRunner` calls `AddScheme` for it
 `--noproxy` and the proxy environment variables (ADR-0024). It reads the environment only
 through the `Func<string, string?>` it is constructed with, asking for curl's exact names;
 production passes `Environment.GetEnvironmentVariable`, and tests pass a dictionary, never
-the real environment. `NoProxyMatcher` is the `--noproxy`/`NO_PROXY` list, and
+the real environment. A proxy name that is not ASCII, off Windows without a UTF-8 locale, is exit 3 with
+`URL using bad/illegal format or missing URL`, as curl 8.24.0 refuses it (BL-7387). `NoProxyMatcher` is the `--noproxy`/`NO_PROXY` list, and
 `ProxyUrlParser` turns proxy text into an endpoint or curl's exit 5 or 7 failure. Text with
 no scheme is the kind of the option that gave it (`-x` is HTTP, `--socks5` is SOCKS5, the
 environment is always HTTP) and `socks://` is SOCKS4 (BL-269). `CurlComposition` in
