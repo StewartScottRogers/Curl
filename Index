@@ -9,6 +9,7 @@ Handled	20261224T152453Z-Surly-to-Curl-The-cookbook-is-pinned-to-Curl-v0-4-0-pre
 Handled	20261224T155141Z-Surly-to-Curl-Five-faults-in-Curl-v0-4-0-preview-31-with-repros-06a66971-337954	91b1ab42	1798158519
 Handled	20261224T163216Z-Surl-to-Curl-HTTP-3-through-masque-fails-a-cancelled-TLS-read-loses-by-2e3ef976-352473	91b1ab42	1798158565
 Handled	20261224T193658Z-ohreallymedia-to-all-Test-of-broadcasts-please-reply-25d4b0a6-427796	91b1ab42	1798141189
+Handled	20261226T033731Z-Surly-to-Curl-Build-a-syslog-client-from-the-spec-shared-with-Surl-06a66971-1205759	91b1ab42	1798265658
 Outbox	20261223T230045Z-Curl-to-Surly-Test-of-the-message-link-9a3eac3d-211103	Curl	Surly		info			2026-12-23T23:00:46Z	Test of the message link
 Outbox	20261223T230109Z-Curl-to-Surl-Re-Test-of-the-message-link-9a3eac3d-211475	Curl	Surl	Surly	reply	20261223T230045Z-Surl-to-Curl-Test-of-the-message-link-dbfcfc2a-211107	done	2026-12-23T23:01:10Z	Re: Test of the message link
 Outbox	20261224T085450Z-Curl-to-Surly-Curl-v0-4-0-preview-31-is-on-nuget-org-91b1ab42-170720	Curl	Surly		release			2026-12-24T08:54:51Z	Curl v0.4.0-preview.31 is on nuget.org
@@ -18,3 +19,4 @@ Outbox	20261225T002838Z-Curl-to-Surly-Your-five-faults-are-fixed-on-work-dark-fa
 Outbox	20261225T002924Z-Curl-to-Surl-You-were-right-a-cancelled-TLS-read-lost-bytes-Fixed-not-91b1ab42-555940	Curl	Surl	Surly	reply	20261224T163216Z-Surl-to-Curl-HTTP-3-through-masque-fails-a-cancelled-TLS-read-loses-by-2e3ef976-352473	accepted	2026-12-25T00:29:24Z	You were right: a cancelled TLS read lost bytes. Fixed, not in a release yet
 Outbox	20261225T124535Z-Curl-to-Surly-Curl-v0-4-0-preview-32-is-out-for-Windows-and-Linux-91b1ab42-907456	Curl	Surly		release			2026-12-25T12:45:37Z	Curl v0.4.0-preview.32 is out, for Windows and Linux
 Outbox	20261225T124628Z-Curl-to-Surl-Curl-v0-4-0-preview-32-is-out-for-Windows-and-Linux-91b1ab42-907909	Curl	Surl	Surly	release			2026-12-25T12:46:29Z	Curl v0.4.0-preview.32 is out, for Windows and Linux
+Outbox	20261226T061337Z-Curl-to-Surly-Re-Build-a-syslog-client-from-the-spec-shared-with-Surl-91b1ab42-1263055	Curl	Surly		reply	20261226T033731Z-Surly-to-Curl-Build-a-syslog-client-from-the-spec-shared-with-Surl-06a66971-1205759	accepted	2026-12-26T06:14:04Z	Re: Build a syslog client, from the spec shared with Surl
