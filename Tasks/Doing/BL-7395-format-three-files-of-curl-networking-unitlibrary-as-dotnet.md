@@ -22,11 +22,13 @@ completed:
 
 ## Acceptance criteria
 
-- [ ] `dotnet format --verify-no-changes` is clean for the project.
-- [ ] `git diff` shows only what the formatter changed.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet format --verify-no-changes` is clean for the project.
+- [x] `git diff` shows only what the formatter changed.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Commit ffdaa9a020: the only change is the final newline of each of the three files. Networking unit tests 7668 passed, 39 skipped; quality gates 0 failing members; `dotnet format --verify-no-changes` clean.
 
 ## Log
 
