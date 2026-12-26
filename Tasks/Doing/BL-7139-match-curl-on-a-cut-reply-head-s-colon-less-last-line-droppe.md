@@ -32,6 +32,7 @@ Measured in BL-7127 (ADR-1778) against the official curl 8.24.0 Windows build: (
 - Fail first: with the old libraries 9 of 32 Http and 9 of 35 Ws cut-head tests failed.
 - Remaining differences, filed: held-open connection (BL-7396), cut status line (BL-7397), `103` + empty line + CR (BL-7398), refused last line at close (BL-7399).
 - `dotnet format` on the Ws tests fails only on WsProtocolHandlerStopsAtCloseTests.cs import order, not touched here (BL-7400).
+- Decision recorded in ADR-1965 (amends ADR-1778). Commits: the two `fix(http,ws): BL-7139` ones and `docs(adr): BL-7139`.
 
 ## Log
 
