@@ -1,6 +1,6 @@
 # Curl.Extended.Protocol.Syslog.UnitLibrary
 
-The syslog client extension (ADR-0999, ADR-1971): `syslog://` and `syslogs://`. How the code works: `Internals.md`.
+The syslog client extension (ADR-0999, ADR-1971, ADR-1972): `syslog://` and `syslogs://`. How the code works: `Internals.md`.
 
 - Reference only `Curl.Extension.Abstractions.UnitLibrary` and the shared layers; never a `Curl.Protocol.*` library or
   another extension.
@@ -10,5 +10,6 @@ The syslog client extension (ADR-0999, ADR-1971): `syslog://` and `syslogs://`. 
 - Expected bytes come from the standards and the specification's tables, never from Surl.
 - Never put a byte order mark before MSG, and never change the bytes of the text.
 - Get the time from the injected `TimeProvider` and the computer's host name from the injected function.
-- Never hold a whole upload in memory.
+- Never hold a whole upload in memory, and never bypass the transfer's proxy.
+- Make every refusal before a connection is opened.
 - Held to the four quality gates in the root `CLAUDE.md`. Tests are in `Curl.Extended.Protocol.Syslog.UnitTests`.

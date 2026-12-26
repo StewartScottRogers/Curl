@@ -1,15 +1,14 @@
 # Internals: Curl.Extended.Protocol.Syslog.UnitLibrary
 
-So far the library turns a URL and the text to send into RFC 5424 messages. It opens no connection, is in no catalogue,
-and `curl` does not serve its schemes yet.
+`curl` serves `syslog://`; `syslogs://` (TLS) is read by `Url/` and served by nothing yet.
 
 ## `Url/`
 
 `SyslogUrl.Read` reads a `syslog:` or `syslogs:` URL into the collector's host and port (514, or 6514 for `syslogs`) and
 a `SyslogMessageHeader`. The path must be `/`. `SyslogQuery` reads the keys `facility`, `severity`, `host`, `app`,
 `procid`, `msgid`, `time` and `sd` and gives each its default; `SyslogSyntax` holds RFC 5424's header rules and the
-priority names; `SyslogTimestamp` checks `time`
-and `SyslogStructuredData` checks `sd`. Every refusal is a `SyslogException` with exit 3.
+priority names; `SyslogTimestamp` checks `time` and `SyslogStructuredData` checks `sd`. Every refusal is a
+`SyslogException` with exit 3.
 
 ## `Message/`
 
@@ -17,3 +16,20 @@ and `SyslogStructuredData` checks `sd`. Every refusal is a `SyslogException` wit
 nothing after STRUCTURED-DATA when the text is empty. It does not frame: TCP's and TLS's octet count is the transport's.
 `SyslogUploadLineReader.ReadLineAsync` gives a `-T` upload's lines one at a time, without their endings, skipping empty
 ones; a line over 1 MiB is exit 55.
+
+## `Client/`
+
+`SyslogExtension` holds the description, `--syslog-transport`, the handler factory and the hook activator;
+`SyslogTransferHook` hands the option to the handler as a `SyslogContext`. `SyslogProtocolHandler` refuses, before any
+connection: an unknown transport (exit 2), a user name or password from `-u`, netrc or the URL (4), a bad URL (3),
+`--ssl-reqd` (64), and neither `-d` nor `-T` (2). `SyslogTexts` gives `-T`'s lines, or `-d`'s data; with `-T` it opens
+no connection until a line with text is read, and with none sends nothing and succeeds. Nothing is written to the output.
+`-T` adds no file name to a `syslog:` URL: `Curl.Cli`'s `UploadUrl` leaves it as typed (ADR-1972).
+
+## `Transport/`
+
+`SyslogTransportSelection` gives the transport a name names. `Udp/SyslogUdpTransport` sends one datagram a message to the
+host's first address on an unconnected socket, so a closed port is never reported; through an HTTP or SOCKS5 proxy it
+goes in the proxy's datagram tunnel, and through a SOCKS4 proxy it is exit 97. `Tcp/SyslogTcpTransport` connects
+through `IConnector` (and the transfer's proxy); `Tcp/SyslogOctetCountingChannel` writes each message as its length, a
+space and its bytes, and shuts down sending after the last. A failed send or close is exit 55 (`SyslogSendFailure`).

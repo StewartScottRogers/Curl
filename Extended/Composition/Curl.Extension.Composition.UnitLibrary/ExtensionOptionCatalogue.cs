@@ -85,5 +85,6 @@ internal static class ExtensionOptionCatalogue
         Curl.Extension.CompressionDictionary.CompressionDictionaryExtension.Option,
         Curl.Extension.ObliviousHttp.ObliviousHttpExtension.RelayOption,
         Curl.Extension.ObliviousHttp.ObliviousHttpExtension.KeysOption,
+        Curl.Extended.Protocol.Syslog.Client.SyslogExtension.TransportOption,
     ];
 }

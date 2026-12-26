@@ -32,7 +32,7 @@ public static class McpExtensionOptionPathTable
         "oauth2-device-url", "oauth2-pkce", "oauth2-redirect-port", "oauth2-scope", "odoh-proxy",
         "odoh-target", "ohttp-relay", "openapi-server", "operation", "otel-endpoint", "privacy-pass",
         "quic-migrate", "ratelimit-pace", "resumable-upload", "segments", "sigstore-identity",
-        "sigstore-issuer", "sse", "ssh-jump", "structured-fields", "user-from-keychain", "vm-socket",
+        "sigstore-issuer", "sse", "ssh-jump", "structured-fields", "syslog-transport", "user-from-keychain", "vm-socket",
         "webdav-list", "ws-extended-connect", "ws-repl", "ws-subprotocol",
     }.ToFrozenSet(StringComparer.Ordinal);
 
