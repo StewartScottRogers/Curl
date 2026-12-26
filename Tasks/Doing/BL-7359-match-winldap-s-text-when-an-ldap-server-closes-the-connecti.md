@@ -40,6 +40,10 @@ both kinds of server before changing it.
 
 ## Notes
 
+Commits `fix(ldap): BL-7359 ...` (two). ADR-1954 holds the table of what curl 8.24.0 prints with a server that stops listening and with one that goes on listening, row by
+row; Curl gave the same text for each row re-run against a loopback server that closes. Cause: a close was read as no answer (`Timeout`), and WinLDAP's reconnect was not
+made. Not matched or not measured: see ADR-1954's Consequences and BL-7406. Over `ldaps` with `-u`, curl varies between runs for a close after the bind's answer.
+`dotnet format` reports a missing final newline in `FitnessStd306Tests.cs`, which this task did not change.
 ## Log
 
 - 2026-12-24: Created.

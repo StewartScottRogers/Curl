@@ -27,6 +27,8 @@ Measured in BL-7273 (2026-12-24, curl 8.24.0 for Windows, loopback server, 30000
 
 ## Notes
 
+Lane 7 wrote an unbuilt, untested draft on 2026-12-26 before Stewart put syslog first: the commit `wip: unverified drafts of BL-7385 and BL-7245` on branch `lane-work/lane-7` (that branch is overwritten by lane 7's next save).
+
 ## Log
 
 - 2026-12-24: Created.
