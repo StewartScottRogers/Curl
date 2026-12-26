@@ -553,6 +553,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ReadOnlyMemory<byte>[] peerCertificates = [];
         var peerVerification = PeerVerification.Unobserved;
         var judgedHandshake = Unnegotiated(offeredApplicationProtocols);
+        var clientCertificateSelectionCalled = false;
         var clientCertificateRequested = false;
         var peerValidated = false;
         var transport = OpenTransport(plaintext);
@@ -565,10 +566,12 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             CertificateChainPolicy = chainPolicy,
             LocalCertificateSelectionCallback = (sender, host, local, remote, issuers) =>
             {
-                // The client-certificate request arrives with the server's certificate; a server
-                // that then ends the handshake for want of one never reaches the validation
+                // .NET calls this before the handshake too, with no server certificate, which is not a
+                // request (BL-7389). The client-certificate request arrives with the server's certificate;
+                // a server that then ends the handshake for want of one never reaches the validation
                 // callback, yet curl judged the certificate first (STD-174, BL-5822).
-                clientCertificateRequested = true;
+                clientCertificateSelectionCalled = true;
+                clientCertificateRequested |= remote is not null;
                 if (remote is not null && chainPolicy is not null && verification.JudgesCertificateOnClientCertificateRequest)
                 {
                     (peerCertificates, peerVerification, verificationFailure) = JudgeCertificateOfClientCertificateRequest(
@@ -600,6 +603,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             await AuthenticateSslStreamAsClientAsync(sslStream, authenticationOptions, cancellationToken).ConfigureAwait(false);
             ThrowWhenRefusedAfterHandshake(verification, verificationFailure);
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
+            // Where the certificate was chosen before the handshake, .NET on Linux calls no second time: sending it shows the request.
+            clientCertificateRequested |= sslStream.IsMutuallyAuthenticated;
             ReadAheadForRefusalAlert(transport, clientCertificateRequested, plaintext.IsSecure, sslStream.SslProtocol);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
@@ -640,7 +645,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         failure = NameRecordVersion(failure, transport);
         verificationFailure = RefusalThatStands(verification, failure, verificationFailure);
         (peerVerification, verificationFailure) = JudgeFailedHandshake(
-            failure, peerVerification, verificationFailure, clientCertificateRequested, peerValidated);
+            failure, peerVerification, verificationFailure, clientCertificateSelectionCalled, peerValidated);
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
         return IsRunAgainByHand(failure)
             ? AskForRedial(targetHost, failure)
@@ -756,7 +761,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // callback ran, ends in the OpenSSL build as the alert's connect error with verify result 1,
     // whatever the early judgment of the certificate found, with --cacert, without it and under
     // -k (measured with curl 8.18.0, OpenSSL 3.5.5, against openssl s_server -Verify 1; BL-6272).
-    // A handshake that fails before the validation callback ran for any other reason (an unusable
+    // The judgement is taken whenever the selection callback ran, which .NET does before any handshake too, so a
+    // handshake that fails before the validation callback ran for any other reason (an unusable
     // --sigalgs, a --cert-status the server cannot answer) is the same, since curl's result starts
     // at 1 and only a finished verification changes it (STD-400, BL-6632). A chain curl 8.24.0's OpenSSL build refuses
     // inside the handshake is refused before the server can end it, so that refusal stands: exit 60 and its verify
@@ -765,10 +771,10 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         Exception failure,
         PeerVerification observed,
         (CurlExitCode ExitCode, string Message)? refusal,
-        bool clientCertificateRequested,
+        bool clientCertificateSelectionCalled,
         bool peerValidated)
     {
-        if (!_matchesSchannelBuild && clientCertificateRequested && !peerValidated)
+        if (!_matchesSchannelBuild && clientCertificateSelectionCalled && !peerValidated)
         {
             return OfHandshakeEndedAtClientCertificateRequest(observed, refusal);
         }
