@@ -22,10 +22,14 @@ Seen while fixing BL-7217. Three FTP URLs of logins `one`, `two`, `one` on one s
 
 ## Acceptance criteria
 
-- [ ] The three URLs above give the connection numbers curl 8.24.0 gives.
-- [ ] A focused unit test in the fixed library's `.UnitTests` project pins the numbering.
+- [x] The three URLs above give the connection numbers curl 8.24.0 gives.
+- [x] A focused unit test in the fixed library's `.UnitTests` project pins the numbering.
 
 ## Notes
+
+Session lane 2, 2026-12-26. Cause: FTP's passive data connection, opened through `PoolingConnector.Over`, took a connection number; curl 8.24.0 numbers none. It now carries -1. Measured with a loopback FTP server and the three URLs: curl 8.24.0 and Curl both write `left intact` for #0, #1, #0 and `conn_id` 0, 1, 0. Test: `Over_OpensThroughTheGivenConnectorWithoutTakingAConnectionNumber`. Gate measured from Curl.Networking.UnitTests coverage alone: no `PoolingConnector` member fails. No ADR.
+
+Seen in the whole reach run, not fixed: `ResolveAsync_Rfc9250Section4_2_SendsEachQueryOnItsOwnClientBidirectionalStreamEndedWithFin` (Curl.Extension.EncryptedDns.UnitTests) failed once after 6 s on a loaded computer.
 
 ## Log
 
