@@ -1,0 +1,34 @@
+heavy: slot 1 of 3 after waiting 0 s
+format Extended\Abstractions\Curl.Extension.Abstractions.UnitLibrary (6 files) exit 0
+format Extended\Abstractions\Curl.Extension.Abstractions.UnitTests (2 files) exit 0
+format Extended\Features\Dane\Curl.Extension.Dane.UnitLibrary (3 files) exit 0
+format Extended\Features\Dane\Curl.Extension.Dane.UnitTests (3 files) exit 0
+format Extended\Features\EncryptedDns\Curl.Extension.EncryptedDns.UnitLibrary (1 files) exit 0
+format Extended\Features\NamedPipe\Curl.Extension.NamedPipe.UnitLibrary (1 files) exit 0
+format Extended\Features\NamedPipe\Curl.Extension.NamedPipe.UnitTests (2 files) exit 0
+format Extended\Features\ObliviousDoh\Curl.Extension.ObliviousDoh.UnitLibrary (1 files) exit 0
+format Extended\Features\QuicMigration\Curl.Extension.QuicMigration.UnitLibrary (1 files) exit 0
+format Extended\Features\QuicMigration\Curl.Extension.QuicMigration.UnitTests (1 files) exit 0
+format Extended\Features\SshJump\Curl.Extension.SshJump.UnitLibrary (1 files) exit 0
+format Extended\Features\VirtualMachineSocket\Curl.Extension.VirtualMachineSocket.UnitLibrary (1 files) exit 0
+format Extended\Features\VirtualMachineSocket\Curl.Extension.VirtualMachineSocket.UnitTests (2 files) exit 0
+format Extended\Features\WireGuard\Curl.Extension.WireGuard.UnitLibrary (1 files) exit 0
+format Hosts\Api\Curl.Api (1 files) exit 0
+format Hosts\Api\Curl.Api.UnitTests (1 files) exit 0
+format Hosts\Curl\Curl.Console (1 files) exit 0
+format Hosts\Curl\Curl.Console.UnitTests (4 files) exit 0
+format Original\Protocols\Ftp\Curl.Original.Protocol.Ftp.UnitLibrary (1 files) exit 0
+format Original\Protocols\Ftp\Curl.Original.Protocol.Ftp.UnitTests (1 files) exit 0
+format Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary (1 files) exit 0
+format Transfer\Engine\Curl.Engine.UnitLibrary (4 files) exit 0
+format Transfer\Engine\Curl.Engine.UnitTests (3 files) exit 0
+format Transfer\Networking\Curl.Networking.UnitLibrary (1 files) exit 0
+format Transfer\Networking\Curl.Networking.UnitTests (1 files) exit 0
+build handoff/lane-7/servers exit 1
+Z:\repos\Curl.lanes\lane-7\handoff\lane-7\servers\Program.cs(1,1): error CA1502: '<Main>$' has a cyclomatic complexity of '25'. Rewrite or refactor the code to decrease its complexity below '11'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1502) [Z:\repos\Curl.lanes\lane-7\handoff\lane-7\servers\servers.csproj]
+Z:\repos\Curl.lanes\lane-7\handoff\lane-7\servers\Program.cs(1,1): error CA1502: '<Main>$' has a cyclomatic complexity of '25'. Rewrite or refactor the code to decrease its complexity below '11'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1502) [Z:\repos\Curl.lanes\lane-7\handoff\lane-7\servers\servers.csproj]
+    1 Error(s)
+build handoff/lane-7/wgpeer exit 1
+Z:\repos\Curl.lanes\lane-7\Directory.Build.props(262,5): error : wgpeer references Curl.Extension.WireGuard.UnitLibrary, but only the hosts (Curl.Console, Curl.Api, Curl.Mcp) and the extensions reference an extension (ADR-0999). Pass the extension in from a host instead. [Z:\repos\Curl.lanes\lane-7\handoff\lane-7\wgpeer\wgpeer.csproj]
+Z:\repos\Curl.lanes\lane-7\Directory.Build.props(262,5): error : wgpeer references Curl.Extension.WireGuard.UnitLibrary, but only the hosts (Curl.Console, Curl.Api, Curl.Mcp) and the extensions reference an extension (ADR-0999). Pass the extension in from a host instead. [Z:\repos\Curl.lanes\lane-7\handoff\lane-7\wgpeer\wgpeer.csproj]
+    1 Error(s)
