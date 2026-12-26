@@ -589,7 +589,7 @@ writes `[SETUP] added SOCKS filter to H:P` first. Per BL-1186
 `ConnectAttemptTraceEvents` write `[TIMER] [HAPPY_EYEBALLS] set for <us>ns` and `gives multi timeout in
 <ms>ms` as a second family's delay starts, and `cleared` once an attempt connects, before `Connected to`.
 Per ADR-0390 and ADR-0401 (BL-1210, BL-1258) it also writes the `[TIMER] [TIMEOUT]` lines of
-`TracedTransferTimeout` (`-m`) and the `[TIMER] [CONNECTTIMEOUT]` lines of `TracedConnectTimeout`: both
+`TracedTransferTimeout` (`-m`) and the `[TIMER] [CONNECTTIMEOUT]` lines of `GivenConnectTimeout`: both
 `set` lines first, then after the first attempt every pending timer's `expires in` (under
 `TracesTimerExpiry`, nearest first) and the nearest's `gives multi timeout`, from the configured delays.
 Per ADR-0357's BL-1195 amendment a plain HTTP connection (`PoolScheme` `http`) dialled under
@@ -661,7 +661,7 @@ once the connect's limit has passed ends the connect with exit 28 (ADR-1761). A 
 timeout line alone (ADR-1851). A limit spent before the first address is dialled gives its `Trying` line, the timeout line and
 `Failed to connect to` (BL-7279). The first address is dialled at once, the next beside it `--happy-eyeballs-timeout-ms` (200 ms)
 after the last start, or at once when no attempt is left running; the first handshake to complete wins and the rest are
-cancelled. Each attempt has its own 10 s handshake timeout, a connect limit writes its lines once (`QuicRaceReport`), and
+cancelled. Each attempt has its own 10 s handshake timeout, which `--connect-timeout` replaces and `-m` does not (BL-7354), a connect limit writes its lines once (`QuicRaceReport`), and
 `--masque` and CONNECT-UDP tunnels dial one channel (measured with curl 8.24.0, BL-7298). `Failed to connect to` is written
 once, when the last has failed (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason

@@ -250,8 +250,15 @@ public sealed class QuicDialer
         var remaining = RemainingOfTheConnectLimit(request);
         return remaining <= TimeSpan.Zero
             ? TimedOut(request, handshakeExpiry: null)
-            : await AttemptAsync(request, endPoint, remaining, tunnel, cancellationToken).ConfigureAwait(false);
+            : await AttemptAsync(request, endPoint, HandshakeLimitWithin(request, remaining), tunnel, cancellationToken).ConfigureAwait(false);
     }
+
+    // curl's ngtcp2 handshake timeout is --connect-timeout, else its own 10 s, never -m (curl 8.24.0, BL-7354): a -m
+    // longer than that leaves the 10 s in place, which null stands for.
+    private static TimeSpan? HandshakeLimitWithin(QuicDialRequest request, TimeSpan? remaining) =>
+        request.IsConnectLimitMaxTime && request.GivenConnectTimeout is null && remaining > QuicClientConnector.DefaultHandshakeTimeout
+            ? null
+            : remaining;
 
     private TimeSpan? RemainingOfTheConnectLimit(QuicDialRequest request) =>
         request.ConnectTimeout - _timeProvider.GetElapsedTime(request.Started);
