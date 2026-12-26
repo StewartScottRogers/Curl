@@ -140,22 +140,100 @@ public sealed class HttpUploadDuringResponseTests
     }
 
     [TestMethod]
-    [DataRow(Open200, CurlExitCode.SendError)]
-    [DataRow(Closing200, CurlExitCode.Ok)]
-    public async Task ExecuteAsync_ResetAfterA200WhileTheUploadIsHeldUp_FailsOnlyWhenTheConnectionStaysOpen(string answer, CurlExitCode exitCode)
+    [DataRow(Open200, false, CurlExitCode.SendError)]
+    [DataRow(Closing200, false, CurlExitCode.Ok)]
+    [DataRow(Open200, true, CurlExitCode.SendError, DisplayName = "Open 200, read after the write has failed")]
+    [DataRow(Closing200, true, CurlExitCode.Ok, DisplayName = "Closing 200, read after the write has failed")]
+    public async Task ExecuteAsync_ResetAfterA200WhileTheUploadIsHeldUp_FailsOnlyWhenTheConnectionStaysOpen(string answer, bool writeFailsFirst, CurlExitCode exitCode)
     {
         HeldUploadConnection connection = new(65536, [answer]);
         MemoryStream output = new();
         Task<TransferResult> transfer = await StartHeldUpAsync(connection, Context(false, output, new RecordingTransferEvents()));
 
-        connection.DeliverAnswer();
-        await connection.EveryPartRead.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
-        connection.FailWrites();
+        if (writeFailsFirst)
+        {
+            connection.FailWrites();
+            await connection.WriteEnded.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            connection.DeliverAnswer();
+        }
+        else
+        {
+            connection.DeliverAnswer();
+            await connection.EveryPartRead.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            connection.FailWrites();
+        }
+
         TransferResult result = await FinishedAsync(transfer);
 
         Diagnostics.Assert("exit code", exitCode, result.ExitCode);
         Assert.AreEqual(exitCode, result.ExitCode);
         Assert.AreEqual("fin\n", Encoding.Latin1.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
+    [DataRow("", true, CurlExitCode.Ok, DisplayName = "The server reads on")]
+    [DataRow("", false, CurlExitCode.SendError, DisplayName = "The server resets")]
+    [DataRow("Connection: close\r\n", null, CurlExitCode.Ok, DisplayName = "The response closes")]
+    public async Task ExecuteAsync_A200BeforeTheWaitForContinueRunsOut_IsReadOnWhileTheUploadIsHeldUp(string header, bool? writesSucceed, CurlExitCode exitCode)
+    {
+        HeldUploadConnection connection = new(1, [$"HTTP/1.1 200 OK\r\n{header}Content-Length: 4\r\n\r\n", "fin\n"]);
+        MemoryStream output = new();
+        FakeTimeProvider clock = new(DateTimeOffset.UnixEpoch);
+        Task<TransferResult> transfer = await StartHeldThroughTheWaitAsync(connection, output, clock);
+
+        connection.DeliverAnswer();
+        await connection.EveryPartRead.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        EndWrites(connection, writesSucceed);
+        TransferResult result = await FinishedAsync(transfer);
+
+        Diagnostics.Assert("exit code, body, sent whole", $"{exitCode}, fin\n, {writesSucceed == true}", $"{result.ExitCode}, {Encoding.Latin1.GetString(output.ToArray())}, {result.Report!.UploadSize == Content.Length}");
+        Assert.AreEqual(exitCode, result.ExitCode);
+        Assert.AreEqual("fin\n", Encoding.Latin1.GetString(output.ToArray()));
+        Assert.AreEqual(writesSucceed == true, result.Report.UploadSize == Content.Length);
+        Assert.IsFalse(connection.HasWriteUnderWay, "The upload has ended with the transfer.");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ResetWhileABodyHeldThroughAnErrorIsSent_DeliversTheErrorAndSucceeds()
+    {
+        HeldUploadConnection connection = new(1, ["HTTP/1.1 500 No\r\nConnection: close\r\nContent-Length: 4\r\n\r\n", "fin\n"]);
+        MemoryStream output = new();
+        FakeTimeProvider clock = new(DateTimeOffset.UnixEpoch);
+        Task<TransferResult> transfer = await StartHeldThroughTheWaitAsync(connection, output, clock);
+
+        connection.FailWrites();
+        connection.DeliverAnswer();
+        TransferResult result = await FinishedAsync(transfer);
+
+        Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("fin\n", Encoding.Latin1.GetString(output.ToArray()));
+    }
+
+    /// <summary>
+    /// Starts a transfer whose response's head arrives during the wait for <c>100 Continue</c>, lets that wait run out and gives the
+    /// transfer once the server holds up its upload.
+    /// </summary>
+    private async Task<Task<TransferResult>> StartHeldThroughTheWaitAsync(HeldUploadConnection connection, Stream output, FakeTimeProvider clock)
+    {
+        Task<TransferResult> transfer = new HttpProtocolHandler(QueueConnector.For(connection), new SilentAuthenticator())
+            .ExecuteAsync(Context(true, output, new RecordingTransferEvents(), clock: clock)).AsTask();
+        await connection.LastPartAwaited.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await connection.WriteHeldUp.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        return transfer;
+    }
+
+    private static void EndWrites(HeldUploadConnection connection, bool? succeed)
+    {
+        if (succeed == true)
+        {
+            connection.FinishWrites();
+        }
+        else if (succeed == false)
+        {
+            connection.FailWrites();
+        }
     }
 
     [TestMethod]
@@ -199,14 +277,14 @@ public sealed class HttpUploadDuringResponseTests
     private Task<TransferResult> FinishedAsync(Task<TransferResult> transfer) =>
         transfer.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
 
-    private static TransferContext Context(bool expects, Stream output, ITransferEvents events, CancellationToken cancellationToken = default, HttpRequestBody? body = null) => new()
+    private static TransferContext Context(bool expects, Stream output, ITransferEvents events, CancellationToken cancellationToken = default, HttpRequestBody? body = null, TimeProvider? clock = null) => new()
     {
         Url = CurlUrl.Parse("http://127.0.0.1:18260/p"),
         Output = output,
         Events = events,
         CancellationToken = cancellationToken,
         Http = new HttpRequestOptions { Body = body ?? new BytesBody(Content, "a/b"), Headers = expects ? [] : ["Expect:"] },
-        TimeProvider = new FakeTimeProvider(DateTimeOffset.UnixEpoch),
+        TimeProvider = clock ?? new FakeTimeProvider(DateTimeOffset.UnixEpoch),
     };
 
     /// <summary>
@@ -224,6 +302,10 @@ public sealed class HttpUploadDuringResponseTests
         private readonly TaskCompletionSource everyPartRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         private readonly TaskCompletionSource writeHeldUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly TaskCompletionSource writeEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly TaskCompletionSource lastPartAwaited = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         private int part;
 
@@ -246,6 +328,11 @@ public sealed class HttpUploadDuringResponseTests
 
         public Task WriteHeldUp => writeHeldUp.Task;
 
+        /// <summary>Gets the task that completes once a write that was held up has ended.</summary>
+        public Task WriteEnded => writeEnded.Task;
+
+        public Task LastPartAwaited => lastPartAwaited.Task;
+
         public bool HasWriteUnderWay => Volatile.Read(ref writesUnderWay) > 0;
 
         public void DeliverAnswer() => answerDelivered.SetResult();
@@ -261,6 +348,7 @@ public sealed class HttpUploadDuringResponseTests
             {
                 if (part >= parts.Length - 1)
                 {
+                    lastPartAwaited.TrySetResult();
                     await answerDelivered.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
                 }
 
@@ -313,6 +401,10 @@ public sealed class HttpUploadDuringResponseTests
             finally
             {
                 Interlocked.Decrement(ref writesUnderWay);
+                if (writeHeldUp.Task.IsCompleted)
+                {
+                    writeEnded.TrySetResult();
+                }
             }
         }
 
