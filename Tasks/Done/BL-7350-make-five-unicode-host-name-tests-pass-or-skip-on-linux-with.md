@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-25
 ---
 # BL-7350 — Make five Unicode host name tests pass or skip on Linux without a UTF-8 locale
 
@@ -68,3 +68,4 @@ So 8.24.0 in the C locale agrees with the 8.18.0 rows. The one difference is the
 
 - 2026-12-24: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: f48df103 9823007c 454396a6.
+- 2026-12-25: Doing -> Done. CI run 51799025965 passed
