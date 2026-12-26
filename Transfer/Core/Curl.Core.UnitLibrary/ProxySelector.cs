@@ -33,6 +33,9 @@ namespace Curl.Core;
 /// </param>
 public sealed class ProxySelector(Func<string, string?> readEnvironmentVariable)
 {
+    /// <summary>Whether to read a proxy name as Windows' curl does, whatever the locale; a test sets it.</summary>
+    internal bool IsWindows { get; init; } = OperatingSystem.IsWindows();
+
     private readonly Func<string, string?> readEnvironmentVariable =
         readEnvironmentVariable ?? throw new ArgumentNullException(nameof(readEnvironmentVariable));
 
@@ -206,9 +209,26 @@ public sealed class ProxySelector(Func<string, string?> readEnvironmentVariable)
             return false;
         }
 
+        if (IsUnicodeNameCurlCannotConvert(proxy.Host))
+        {
+            proxy = null;
+            failure = TransferResult.Failure(CurlExitCode.UrlMalformat, UnconvertibleNameMessage);
+            return false;
+        }
+
         log.Chosen(url, proxy);
         return true;
     }
+
+    /// <summary>curl's message for a proxy name libidn2 cannot convert.</summary>
+    private const string UnconvertibleNameMessage = "URL using bad/illegal format or missing URL";
+
+    /// <summary>
+    /// Whether the proxy's <paramref name="host" /> is not ASCII and the locale keeps curl from converting it,
+    /// as curl 8.24.0 refuses it (BL-7387).
+    /// </summary>
+    private bool IsUnicodeNameCurlCannotConvert(string host) =>
+        !System.Text.Ascii.IsValid(host) && CurlUrl.LocaleRefusesUnicodeHostName(IsWindows, readEnvironmentVariable);
 
     private string? ReadNoProxy() => Read("no_proxy") ?? Read("NO_PROXY");
 
