@@ -82,7 +82,9 @@ public sealed partial class HttpProtocolHandler
         {
             await upload.WriteHeadBeforeContinueAsync(requestBody, cancellationToken).ConfigureAwait(false);
             waiting.InterimHeadArrived = headReader.ReadInterimHeadAsync;
-            waiting.SendBody = token => SendHeldBodyAsync(context.Events, framing, upload, requestBody, waiting, token);
+            waiting.SendBody = token => sending is not null && waiting.AnsweredWithFinal2xx
+                ? SendHeldBodyBesideTheResponseAsync(context.Events, framing, upload, requestBody, waiting, watch!, sending, token)
+                : SendHeldBodyAsync(context.Events, framing, upload, requestBody, waiting, token);
             if (!await waiting.WaitForContinueAsync(context.TimeProvider, cancellationToken).ConfigureAwait(false))
             {
                 return true;
@@ -135,6 +137,27 @@ public sealed partial class HttpProtocolHandler
         }
 
         return failure;
+    }
+
+    /// <summary>
+    /// Starts sending a body held until the wait for <c>100 Continue</c> ran out after a final 2xx over HTTP/1.x, beside that
+    /// response: a server that sends the body back as it reads it reads on only while its response is read (measured, BL-7363 Notes).
+    /// </summary>
+    private static async ValueTask SendHeldBodyBesideTheResponseAsync(
+        ITransferEvents events,
+        HttpRequestFraming framing,
+        HttpRequestBodyWriter upload,
+        HttpRequestBody requestBody,
+        HttpContinueWaitConnection waiting,
+        HttpEarlyResponseConnection watch,
+        HttpUploadDuringResponse sending,
+        CancellationToken cancellationToken)
+    {
+        events.ReportInfo(HttpConnectionInfoLines.DoneWaitingForContinue);
+        waiting.ReadRestThrough(watch);
+        upload.EarlyResponseRead = watch;
+        watch.Turns.HandOver();
+        await sending.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -259,18 +282,19 @@ public sealed partial class HttpProtocolHandler
         HttpTransferException? sendFailedAfter2xx,
         CancellationToken cancellationToken)
     {
-        if (sending is not null)
-        {
-            sendFailedAfter2xx ??= await EndSendingBesideTheResponseAsync(plan, head, upload, watch!, sending).ConfigureAwait(false);
-        }
-
-        await upload.WriteRestAfterResponseAsync(cancellationToken).ConfigureAwait(false);
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
             await ResetStoppedStreamUploadAsync(waiting, cancellationToken).ConfigureAwait(false);
             await SettleHeldBodyAfterResponseAsync(plan, head, waiting, cancellationToken).ConfigureAwait(false);
             sendFailedAfter2xx ??= waiting.HeldSendFailure;
         }
+
+        if (sending is not null)
+        {
+            sendFailedAfter2xx ??= await EndSendingBesideTheResponseAsync(plan, head, upload, watch!, sending).ConfigureAwait(false);
+        }
+
+        await upload.WriteRestAfterResponseAsync(cancellationToken).ConfigureAwait(false);
 
         ThrowIfSendFailedUnlessClosing(sendFailedAfter2xx, head);
     }
