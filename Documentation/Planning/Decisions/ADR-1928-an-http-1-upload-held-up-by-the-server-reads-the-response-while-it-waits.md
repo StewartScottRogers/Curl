@@ -53,6 +53,7 @@ sends the body back as it reads it works with curl, where Curl and the server wa
 - The two take turns (`HttpUploadTurns`): only one runs at a time, and it gives the turn up only while it waits for the network, the body's source or the
   clock. Neither the event sinks nor the writer's counts are then used by two threads at once, and the lines come out in an order one loop could give.
 - The upload has ended, sent or cancelled, before the exchange gives its outcome, also when the exchange fails or its time runs out.
+- A body that cannot be read any further, as a file that shrinks, ends the transfer at once with exit 26, also while more of the response is awaited (measured).
 - A write that fails after such a response, or while it is still to be read, delivers it and is then exit 55, unless the response closes the connection, as after an early 2xx (BL-4909).
 - A reset that ends a held-up upload with no response is reported by the read, not the write: exit 56 on Windows, and off Windows exit 52, as the end of the connection. This
   replaces the exit 55 above for connections without TLS. Over TLS it is not measured, and the exit 55 stays there (BL-7384). A write that fails at once
