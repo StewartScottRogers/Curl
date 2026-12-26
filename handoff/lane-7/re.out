@@ -1,0 +1,6 @@
+heavy: slot 1 of 3 after waiting 86 s
+build Hosts/Curl/Curl.Console.UnitTests exit 0
+build Hosts/Api/Curl.Api.UnitTests exit 0
+Passed!  - Failed:     0, Passed:  3944, Skipped:    42, Total:  3986, Duration: 10 s - Curl.Console.UnitTests.dll (net10.0)
+ALL OK
+gate Curl.Api exit 0
