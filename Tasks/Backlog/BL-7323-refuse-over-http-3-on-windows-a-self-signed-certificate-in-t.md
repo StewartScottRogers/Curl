@@ -28,6 +28,9 @@ Seen by session lane 3 on 2026-12-24 during BL-7276 on Windows with `--http3-onl
 
 ## Notes
 
+- 2026-12-26, session lane 3: still not started in the code; put off because the syslog tasks go first. The draft (`test.diff`, `win23.ps1`) is on GitHub in the branch `lane-work/lane-3` under `handoff/lane-3/bl7323`. It cites ADR-1899; use a free number.
+- Measured again on 2026-12-26 for a self-signed certificate in no store, with the development certificate's extensions: exit 60, `Failed to connect to localhost:<port> after N ms: SSL peer certificate or SSH remote key was not OK`, `%{ssl_verify_result}` 1, as the draft gives.
+
 - Not started in the code. A draft that has not been compiled, with the failing unit test, the fix and the text of ADR-1899 (a number kept for this task), is on the lanes' computer in
   `%LOCALAPPDATA%\Temp\claude\s\931952836890\scratchpad\lane3b\keep7323`: `test.diff`, and `win23.ps1`, which makes the whole change. A temporary folder can be cleared; what was learned is here.
 - Measured on 2026-12-24 on Windows with curl 8.24.0 (LibreSSL 4.4.1) and `--http3-only`, against servers on the same computer whose self-signed certificate for `localhost` was in no Windows store. Every kind ended with exit 60
