@@ -306,7 +306,7 @@ the clock read the limit (ADR-1457, BL-6039); an earlier cancellation escapes. A
 QUIC handshake (`QuicDialer`, under its connect timeout) end by the same rule (BL-6072). Per ADR-0286 (BL-797) `ForFtpDataConnections()` gives a view of
 the same connector (DNS cache, numbering, every setting) whose connects run under the longest
 timer delay instead (the FTP handler applies `--connect-timeout` by cancelling, ADR-1738) and that takes a `--connect-to` mapping's host but keeps the target's port (BL-1976, BL-2042), FTP's passive data connector; `PoolingConnector.Over(inner)` gives a pooling
-connector over the same cache, configuration and numbering that opens through `inner`. A dial whose
+connector over the same cache and configuration that opens through `inner` and takes no connection number: what it opens carries `-1`, as curl numbers no FTP data connection (BL-7312). A dial whose
 last attempt failed with `SocketError.TimedOut` is exit 28 with the usual `Failed to connect to`
 message, as curl 8.21.0 ends a dial the system gave up on. Tests stall through `Fakes/StallingTcpDialer`,
 `StallingTlsProvider` and `StallingConnection` and fire the limit with `ManualTimeProvider.Advance`.
