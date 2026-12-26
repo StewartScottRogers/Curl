@@ -1,0 +1,25 @@
+{
+  "commits": 25081,
+  "contributors": [
+    "Audit runner",
+    "Claude",
+    "Stewart Rogers",
+    "Stewart Scott Rogers",
+    "StewartScottRogers",
+    "copilot-swe-agent[bot]",
+    "github-actions[bot]"
+  ],
+  "firstCommit": 1790354470,
+  "lastCommit": 1798306847,
+  "filesTouched": 69717,
+  "projects": 247,
+  "csharpFiles": 11518,
+  "csharpLines": 1333896,
+  "tests": 38275,
+  "pullRequestsMerged": 512,
+  "tasksDone": 7253,
+  "renderedAt": 1798310378,
+  "width": 3840,
+  "height": 2160,
+  "fps": 30
+}

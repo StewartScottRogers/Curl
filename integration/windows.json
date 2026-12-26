@@ -1,0 +1,26 @@
+{
+  "platform": "Windows",
+  "commit": "c92f65173f1e06ad8e725af0c5069ab953320e28",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/51965601703",
+  "measuredAt": "2026-12-26T15:59:13Z",
+  "resultFiles": 250,
+  "projects": 10,
+  "passed": 115,
+  "failed": 13,
+  "notRun": 5,
+  "failedTests": [
+    "curl.conformance.differential.integrationtests: Replay_ScenJsonScenarios_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MultiAndShareCases_WritesMultiReport",
+    "curl.conformance.differential.integrationtests: RunAsync_WebSocketCases_WritesWebSocketReport",
+    "curl.conformance.differential.integrationtests: RunAsync_InlineEchoCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_ApiCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliHttpCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliTlsCaseFile_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliProtocolCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: Run_PrintfScenarios_WritesPrintfReport",
+    "curl.conformance.differential.integrationtests: RunAsync_EasyHandleCases_WritesEasyReport",
+    "curl.conformance.differential.integrationtests: RunAsync_FormaddCases_WritesFormaddReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MimeCases_WritesMimeReport",
+    "curl.networking.integrationtests: AuthenticateAsClientAsync_WhenTheServerSendsAnIntermediate_ReportsItAfterTheServersCertificate"
+  ]
+}

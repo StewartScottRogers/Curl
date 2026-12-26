@@ -1,0 +1,25 @@
+{
+  "platform": "macOS",
+  "commit": "063daca2968a78d4fa40386446de8c67f9a358a7",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/51192674266",
+  "measuredAt": "2026-12-22T23:45:47Z",
+  "resultFiles": 250,
+  "projects": 10,
+  "passed": 106,
+  "failed": 12,
+  "notRun": 13,
+  "failedTests": [
+    "curl.conformance.differential.integrationtests: Replay_ScenJsonScenarios_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliProtocolCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_ApiCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MultiAndShareCases_WritesMultiReport",
+    "curl.conformance.differential.integrationtests: RunAsync_WebSocketCases_WritesWebSocketReport",
+    "curl.conformance.differential.integrationtests: RunAsync_InlineEchoCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MimeCases_WritesMimeReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliTlsCaseFile_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_FormaddCases_WritesFormaddReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliHttpCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_EasyHandleCases_WritesEasyReport",
+    "curl.networking.integrationtests: DialAsync_ToAPortNothingListensOn_ThrowsNamingTheEphemeralLocalPort"
+  ]
+}
