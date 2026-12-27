@@ -686,39 +686,11 @@ public sealed class QuicDialer
             : (opened.Channel, null);
     }
 
-    // Unbound without a LocalBinding; else on the address chosen for the family dialled and the
-    // first free port of the --local-port range, as libcurl's bindlocal binds a QUIC socket, writing the TCP path's -v bind lines to events
-    // (BL-1078): curl.se's ngtcp2 build writes the same lines for its UDP socket (measured, BL-1025).
-    private async ValueTask<IDatagramChannel> OpenBoundChannelAsync(LocalBindingAddressChooser? localBinding, IPEndPoint endPoint, ITransferEvents events, CancellationToken cancellationToken)
-    {
-        if (localBinding is null)
-        {
-            return _channelOpener.Open(endPoint);
-        }
-
-        var binding = localBinding.Binding;
-        if ((binding.InterfaceName ?? binding.DeviceName) is { } deviceName)
-        {
-            // An --interface name is bound as a device first, as LocalBindingTcpDialer binds TCP's (BL-1077).
-            return await _channelOpener.OpenFromDeviceAsync(
-                endPoint,
-                deviceName,
-                bindsAddressAfterDevice: binding.InterfaceName is null,
-                token => ChooseLocalEndAsync(localBinding, endPoint.AddressFamily, events, token),
-                binding.PortCount,
-                events,
-                cancellationToken).ConfigureAwait(false);
-        }
-
-        var localEndPoint = await ChooseLocalEndAsync(localBinding, endPoint.AddressFamily, events, cancellationToken).ConfigureAwait(false);
-        return _channelOpener.OpenFrom(endPoint, localEndPoint, binding.PortCount, events);
-    }
-
-    private static async ValueTask<IPEndPoint> ChooseLocalEndAsync(LocalBindingAddressChooser localBinding, AddressFamily family, ITransferEvents events, CancellationToken cancellationToken)
-    {
-        var localAddress = await localBinding.ChooseAsync(family, events, cancellationToken).ConfigureAwait(false);
-        return new IPEndPoint(localAddress, localBinding.Binding.FirstPort);
-    }
+    // Unbound without a LocalBinding; else as LocallyBoundUdpChannel binds it.
+    private async ValueTask<IDatagramChannel> OpenBoundChannelAsync(LocalBindingAddressChooser? localBinding, IPEndPoint endPoint, ITransferEvents events, CancellationToken cancellationToken) =>
+        localBinding is null
+            ? _channelOpener.Open(endPoint)
+            : await LocallyBoundUdpChannel.OpenAsync(_channelOpener, localBinding, endPoint, events, cancellationToken).ConfigureAwait(false);
 
     // A local end that could not be bound, as curl.se's ngtcp2 build ends it (measured, BL-1025):
     // no "QUIC connect to" line, only "Failed to connect to", with exit 45 and exit 43 worded as
