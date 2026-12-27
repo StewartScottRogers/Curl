@@ -95,3 +95,15 @@ tasks' Notes).
 - The response is still read only once a write does not complete at once. Reading it from the second write on was tried for a server that answers and resets
   at once on Windows (BL-7413) and rejected: the native build delivers such a response as often as curl does without it, and only a build that is compiled as
   it runs loses the race more often.
+
+## Amendment, 2026-12-27 (BL-7435): the response is also read while the rate or the body's source holds the upload
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 over plain HTTP/1.1 on Linux and Windows (the
+task's Notes).
+
+- While `--limit-rate` holds the next piece back, the response is read as it is while a write is held up, and it stops the upload, or is delivered beside it, in the
+  same cases. The wait is still one timer on the injected `TimeProvider`: an answer ends it at once, and nothing polls.
+- A read of the body's source that is not over yet is raced against the response after a wait for `100 Continue` too, and a response that does not stop the upload
+  is handed over to its reader then, not once the source gives more.
+- A reset met during either wait is the read's failure, exit 56, on every platform. The exit 52 off Windows of the amendments above is for a reset met while a
+  piece is written.
