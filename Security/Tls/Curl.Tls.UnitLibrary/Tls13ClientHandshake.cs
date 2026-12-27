@@ -83,6 +83,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private TlsCertificatePublicKey? serverKey;
     private IReadOnlyList<ushort>? requestedSchemes;
     private IReadOnlyList<byte[]> requestedAuthorities = [];
+    private byte[] certificateRequestContext = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
     private byte[]? undecodableOcspResponse;
@@ -818,17 +819,15 @@ public sealed class Tls13ClientHandshake : IDisposable
             return Refuse(decoded);
         }
 
-        // RFC 8446 section 4.3.2: the context is empty during the handshake and names a request after it.
-        bool afterHandshake = state == State.Connected;
-        TlsAlertDescription? rejection = AcceptCertificateRequestFields(decoded.Value, afterHandshake);
+        TlsAlertDescription? rejection = AcceptCertificateRequestFields(decoded.Value);
         if (rejection is not null)
         {
             return rejection;
         }
 
-        if (afterHandshake)
+        if (state == State.Connected)
         {
-            return AnswerPostHandshakeRequest(decoded.Value.CertificateRequestContext, requestedSchemes!, encoded, output);
+            return AnswerPostHandshakeRequest(certificateRequestContext, requestedSchemes!, encoded, output);
         }
 
         Transcript.Append(encoded);
@@ -836,11 +835,12 @@ public sealed class Tls13ClientHandshake : IDisposable
         return null;
     }
 
-    // Checks a CertificateRequest's context and extensions and remembers the signature schemes and
-    // authorities it asks for; the alert to send when it is malformed, else null.
-    private TlsAlertDescription? AcceptCertificateRequestFields(CertificateRequest request, bool afterHandshake)
+    // Checks a CertificateRequest's context and extensions and remembers the context and the signature schemes and
+    // authorities it asks for; the alert to send when it is malformed, else null. After the handshake an empty context
+    // is taken as well, as OpenSSL and Schannel do (ADR-1990).
+    private TlsAlertDescription? AcceptCertificateRequestFields(CertificateRequest request)
     {
-        if ((request.CertificateRequestContext.Length != 0) != afterHandshake)
+        if (request.CertificateRequestContext.Length != 0 && state != State.Connected && !settings.AcceptsCertificateRequestContextInHandshake)
         {
             return TlsAlertDescription.IllegalParameter;
         }
@@ -859,6 +859,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         requestedSchemes = schemes.Value;
         requestedAuthorities = authorities.Value;
+        certificateRequestContext = request.CertificateRequestContext;
         return null;
     }
 
@@ -1154,7 +1155,7 @@ public sealed class Tls13ClientHandshake : IDisposable
             SendHandshakeMessage(new HandshakeMessage(HandshakeType.EndOfEarlyData, []).Encode(), Transcript, TlsEncryptionLevel.EarlyData, output);
         }
 
-        if (requestedSchemes is not null && !TrySendClientCertificate([], requestedSchemes, Transcript, TlsEncryptionLevel.Handshake, output))
+        if (requestedSchemes is not null && !TrySendClientCertificate(certificateRequestContext, requestedSchemes, Transcript, TlsEncryptionLevel.Handshake, output))
         {
             return TlsAlertDescription.InternalError;
         }
