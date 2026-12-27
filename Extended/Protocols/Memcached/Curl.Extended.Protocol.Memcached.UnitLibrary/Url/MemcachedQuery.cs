@@ -46,7 +46,7 @@ internal sealed record MemcachedQuery(long? ExpTime, uint? Flags)
     }
 
     private MemcachedQuery? WithExpTime(string value, bool expected) =>
-        expected && !value.StartsWith('+') && long.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long expTime)
+        expected && !value.StartsWith('+') && int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int expTime)
             ? this with { ExpTime = expTime }
             : null;
 
