@@ -8,7 +8,8 @@ namespace Curl.Core;
 /// before each read, and after each write, it waits, with <see cref="Task.Delay(TimeSpan, TimeProvider, CancellationToken)" />
 /// on the injected <see cref="TimeProvider" />, until the bytes already moved would have
 /// taken that long at the rate. Reads and writes share one count and one clock, which
-/// starts when the stream is constructed. Only the asynchronous members move bytes; the
+/// starts at the first read or write, not at construction, so that the time spent connecting
+/// is not allowance for the transfer (BL-7385). Only the asynchronous members move bytes; the
 /// synchronous <see cref="Read(byte[], int, int)" /> and <see cref="Write(byte[], int, int)" />
 /// throw, because waiting there would block a thread. <see cref="WriteUnsplitAsync" /> alone moves more at
 /// once, when its caller asks (BL-7273). Disposing it disposes the wrapped stream.
@@ -21,7 +22,7 @@ public sealed class RateLimitedStream : Stream, IUnsplitWriteStream
 
     private readonly TimeProvider timeProvider;
 
-    private readonly long startTimestamp;
+    private long? startTimestamp;
 
     private long bytesMoved;
 
@@ -38,7 +39,6 @@ public sealed class RateLimitedStream : Stream, IUnsplitWriteStream
         this.inner = inner;
         this.bytesPerSecond = bytesPerSecond;
         this.timeProvider = timeProvider;
-        startTimestamp = timeProvider.GetTimestamp();
     }
 
     /// <inheritdoc />
@@ -93,6 +93,7 @@ public sealed class RateLimitedStream : Stream, IUnsplitWriteStream
     /// <remarks>Reads at most one second's worth of bytes, after waiting for the rate.</remarks>
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
+        StartClock();
         await WaitForRateAsync(cancellationToken).ConfigureAwait(false);
         int read = await inner.ReadAsync(buffer[..OneSecondOf(buffer.Length)], cancellationToken).ConfigureAwait(false);
         bytesMoved += read;
@@ -108,6 +109,7 @@ public sealed class RateLimitedStream : Stream, IUnsplitWriteStream
     /// <exception cref="OutputWriteCancelledException">The write was cancelled after some pieces were written; carries how many.</exception>
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
+        StartClock();
         int written = 0;
         try
         {
@@ -133,6 +135,7 @@ public sealed class RateLimitedStream : Stream, IUnsplitWriteStream
     /// <exception cref="OutputWriteCancelledException">The wait was cancelled after the write; carries its length.</exception>
     public async ValueTask WriteUnsplitAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
+        StartClock();
         await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
         bytesMoved += buffer.Length;
         try
@@ -154,10 +157,13 @@ public sealed class RateLimitedStream : Stream, IUnsplitWriteStream
 
     private int OneSecondOf(int length) => (int)Math.Min(length, bytesPerSecond);
 
+    private void StartClock() => startTimestamp ??= timeProvider.GetTimestamp();
+
+    // Every caller has started the clock.
     private Task WaitForRateAsync(CancellationToken cancellationToken)
     {
         TimeSpan due = TimeSpan.FromSeconds((double)bytesMoved / bytesPerSecond);
-        TimeSpan wait = due - timeProvider.GetElapsedTime(startTimestamp);
+        TimeSpan wait = due - timeProvider.GetElapsedTime(startTimestamp!.Value);
         return wait > TimeSpan.Zero
             ? Task.Delay(wait, timeProvider, cancellationToken)
             : Task.CompletedTask;
