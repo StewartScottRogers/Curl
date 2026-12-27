@@ -68,6 +68,8 @@ public sealed class MutableContext
 
     public ITransferEvents Events { get; set; } = NoTransferEvents.Instance;
 
+    public ITransferProgress Progress { get; set; } = NoTransferProgress.Instance;
+
     /// <summary>Gets the output the built context writes to, so a test can send headers there too.</summary>
     public Stream Output { get; private init; } = Stream.Null;
 
@@ -108,6 +110,7 @@ public sealed class MutableContext
             CancellationToken = mutable.CancellationToken,
             ConnectTimeout = mutable.ConnectTimeout,
             Events = mutable.Events,
+            Progress = mutable.Progress,
         };
     }
 }

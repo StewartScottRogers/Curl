@@ -40,6 +40,16 @@ public interface ITransferProgress
     void ReportRequestResentOnFreshConnection() => ReportRequestRetried();
 
     /// <summary>
+    /// Reports that the counters went back to zero within a transfer that has started, as libcurl's
+    /// <c>Curl_pgrsReset</c> puts them when FTP begins a transfer over a connection that is logged in: curl 8.24.0
+    /// draws one more zero line on the same meter line, with the first command (measured, BL-7215). The default
+    /// body does nothing, so a sink that draws no meter needs no change.
+    /// </summary>
+    void ReportCountersReset()
+    {
+    }
+
+    /// <summary>
     /// Reports that the size of the body to download is known before its first byte arrives, as
     /// libcurl's <c>Curl_pgrsSetDownloadSize</c> does once FTP has the <c>SIZE</c> reply: the total
     /// a progress callback sees from then on, with no callback call of its own. The default body

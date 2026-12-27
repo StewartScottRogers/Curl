@@ -102,6 +102,9 @@ internal sealed class CallbackTransferProgress(Func<long, long, long, long, int>
     }
 
     /// <inheritdoc />
+    public void ReportCountersReset() => Report()?.ReportCountersReset();
+
+    /// <inheritdoc />
     public void ReportTransferDone() => Report()?.ReportTransferDone();
 
     /// <summary>Calls the callback again with the counts it was last given, as libcurl does each time a paused transfer wakes (<see cref="EasyPauseGate.TickWhilePaused" />, BL-2631).</summary>
