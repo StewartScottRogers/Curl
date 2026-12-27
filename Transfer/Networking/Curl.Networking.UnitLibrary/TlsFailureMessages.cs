@@ -150,6 +150,18 @@ internal static class TlsFailureMessages
             : OpenSslAlertReadFailure(failure, presentedClientCertificate);
 
     /// <summary>
+    /// The Schannel build's exit 35 message for a read that failed on a handshake message sent once connected, such as a malformed
+    /// TLS 1.3 session ticket, or <see langword="null" /> when the failure is another. curl hands the message back to
+    /// <c>InitializeSecurityContext</c>, so its failure is worded as the handshake's (measured with curl 8.24.0, BL-7414, ADR-1991).
+    /// </summary>
+    /// <param name="failure">What the read threw: <c>SslStream</c> wraps the handshake's own exception in it.</param>
+    /// <returns>The message curl prints, or <see langword="null" />.</returns>
+    internal static string? SchannelHandshakeMessageReadFailure(IOException failure) =>
+        FindInnerException<AuthenticationException>(failure) is not null && FindSecurityStatus(failure) is not null
+            ? SchannelStatusOrAlertFailure(failure)
+            : InternalExceptionStatusLine(failure);
+
+    /// <summary>
     /// Tells whether curl 8.23.0's Schannel build would have lost the alert this read decrypted to a reset
     /// that follows it: verifying the server, curl reads only after the chain was judged and the request
     /// sent, so a TLS 1.3 server that refuses the client certificate and resets the socket at once (a Python
@@ -921,7 +933,7 @@ internal static class TlsFailureMessages
         var securityStatus = FindInnerException<Win32Exception>(exception);
         if (securityStatus is null)
         {
-            return NamedAlertLine(exception) ?? RevokedStatusLine(exception) ?? SchannelHandshakeNotReceived;
+            return NamedAlertLine(exception) ?? InternalExceptionStatusLine(exception) ?? SchannelHandshakeNotReceived;
         }
 
         return securityStatus.NativeErrorCode == SecEIllegalMessage
@@ -947,19 +959,25 @@ internal static class TlsFailureMessages
 
     private const string ReceivedAlertNamePrefix = "TLS alert: '";
 
-    // The status CRYPT_E_REVOKED as a signed decimal, the form System.Net.InternalException's message ends with.
-    private const string CryptERevokedNamedByInternalException = " -2146885616";
+    // SslStream hands a status it has no name for over as an internal exception that holds only the status, a signed decimal, as
+    // the last word of its message: no Win32Exception, no alert name and no HResult of its own. Schannel returns CRYPT_E_REVOKED
+    // for a server's certificate_revoked alert on some handshakes (STD-444, measured with a server that sent the alert after the
+    // ClientHello), and SEC_E_INVALID_PARAMETER for an empty TLS 1.3 CertificateRequest (BL-7414).
+    private static readonly (string LastWord, string? Line)[] InternalExceptionStatusLines =
+    [
+        (" -2146885616", SchannelReceivedAlertStatuses.FatalAlertLine(TlsAlertDescription.CertificateRevoked)),
+        (" -2146892963", SchannelInvalidParameter),
+    ];
 
-    // SslStream hands a server's certificate_revoked alert over, on some handshakes, as an internal exception that holds only the
-    // status Schannel returned for it, CRYPT_E_REVOKED, as the last word of its message: no Win32Exception, no alert name and
-    // no HResult of its own (STD-444, measured with a server that sent the alert after the ClientHello).
-    private static string? RevokedStatusLine(Exception exception)
+    private static string? InternalExceptionStatusLine(Exception exception)
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
-            if (current.Message.EndsWith(CryptERevokedNamedByInternalException, StringComparison.Ordinal))
+            var message = current.Message;
+            var named = Array.Find(InternalExceptionStatusLines, status => message.EndsWith(status.LastWord, StringComparison.Ordinal));
+            if (named.Line is not null)
             {
-                return SchannelReceivedAlertStatuses.FatalAlertLine(TlsAlertDescription.CertificateRevoked);
+                return named.Line;
             }
         }
 

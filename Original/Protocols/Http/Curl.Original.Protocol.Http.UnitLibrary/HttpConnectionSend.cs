@@ -88,7 +88,7 @@ internal static class HttpConnectionSend
             }
             catch (MissingCloseNotifyException alert)
             {
-                return new(CurlExitCode.RecvError, alert.Message);
+                return new(alert.ExitCode, alert.Message);
             }
             catch (IOException)
             {
