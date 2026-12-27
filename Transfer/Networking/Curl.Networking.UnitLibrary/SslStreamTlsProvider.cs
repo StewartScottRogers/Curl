@@ -1072,7 +1072,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     internal static TlsTrustEvent DescribeTrust(TlsClientOptions options, string targetHost) => new()
     {
         UsesAutomaticClientCertificate = options.AutoClientCertificate,
-        HasCipherList = options.Ciphers is not null,
+        HasCipherList = options is { Ciphers: not null, MinimumVersion: not TlsVersion.Tls13, MaximumVersion: TlsVersion.SystemDefault or TlsVersion.Tls13 },
         CipherSelection = options.MinimumVersion == TlsVersion.Tls13 ? null : options.Ciphers,
         Tls13CipherSelection = Tls13CipherSelectionOf(options),
         TargetsIpAddress = IPAddress.TryParse(targetHost.Trim('[', ']'), out _),
@@ -1170,8 +1170,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     /// <summary>
     /// Reports, in the Schannel build only, the trust curl writes before a <c>--ciphers</c> list it refuses: the
-    /// automatic-client-certificate line alone, for the less-secure-TLS warning follows a list that was accepted
-    /// (STD-441, measured with curl 8.23.0).
+    /// automatic-client-certificate line and, when it would offer TLS 1.3 beside an earlier version, the less-secure-TLS
+    /// warning (STD-441, STD-495, measured with curl 8.24.0 and 8.23.0, ADR-1998).
     /// </summary>
     /// <param name="events">Where the trust is reported.</param>
     /// <param name="options">The handshake's settings.</param>
@@ -1181,7 +1181,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         if (matchesSchannelBuild)
         {
-            events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false, HasCipherList = false });
+            events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false });
         }
     }
 
