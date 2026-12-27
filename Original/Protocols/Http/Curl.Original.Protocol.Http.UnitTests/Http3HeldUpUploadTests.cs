@@ -31,7 +31,7 @@ public sealed class Http3HeldUpUploadTests
 
     private readonly FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
 
-    private readonly MemoryStream output = new();
+    private readonly ExpectedTextStream output = new();
 
     public Http3HeldUpUploadTests() => request = new FakeMultiplexedStream(0, []) { Incoming = server, WritesBeforeHold = 2 };
 
@@ -266,10 +266,36 @@ public sealed class Http3HeldUpUploadTests
         }
 
         await headers.HoldsAsync("HTTP/3 200 \r\n\r\n").WaitAsync(NeverArrives);
+        await output.HoldsAsync("fin\n").WaitAsync(NeverArrives);
         time.Advance(MaximumTime);
         TransferResult result = await transfer.WaitAsync(NeverArrives);
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual("fin\n", OutputText);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TheEndingWriteFailsAfterA200ThatFollowsTheRanOutWait_DeliversItAndFailsWith55()
+    {
+        // Completing this runs the pending read of the response inline, so the 200 has been taken before the ending write.
+        TaskCompletionSource answered = new();
+        FakeMultiplexedStream stream = new(0, [.. Head("200"), .. Data("fin\n")]) { ReadsAfter = answered.Task };
+
+        // A body of unknown length ends with a write of its own, which finds the connection gone.
+        StreamBody body = new(
+            new EndingSource(() =>
+            {
+                answered.SetResult();
+                stream.WriteException = new MultiplexedConnectionFailedException(CurlExitCode.SendError, "the write's words");
+            }),
+            null,
+            "application/octet-stream");
+
+        Task<TransferResult> transfer = StartAsync(body, "Expect: 100-continue", stream: stream);
+        time.Advance(HttpRequestOptions.DefaultContinueWait);
+        TransferResult result = await transfer.WaitAsync(NeverArrives);
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode, result.ErrorMessage);
         Assert.AreEqual("fin\n", OutputText);
     }
 
@@ -282,7 +308,7 @@ public sealed class Http3HeldUpUploadTests
 
     private static TimeSpan MaximumTime => TimeSpan.FromSeconds(20);
 
-    private string OutputText => Encoding.Latin1.GetString(output.ToArray());
+    private string OutputText => output.Text;
 
     private static BytesBody ZeroBytes() => new(new byte[BodyLength], "application/octet-stream");
 
@@ -319,6 +345,23 @@ public sealed class Http3HeldUpUploadTests
 
         return new HttpProtocolHandler(new Http3SessionConnector(new FakeMultiplexedConnection(stream ?? request)), new SilentAuthenticator())
             .ExecuteAsync(context).AsTask();
+    }
+
+    /// <summary>A source of <see cref="BodyLength" /> zero bytes, of unknown length, that does something as it reports its end.</summary>
+    private sealed class EndingSource(Action act) : MemoryStream(new byte[BodyLength])
+    {
+        public override bool CanSeek => false;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int read = Read(buffer.Span);
+            if (read == 0)
+            {
+                act();
+            }
+
+            return ValueTask.FromResult(read);
+        }
     }
 
     /// <summary>A source of <see cref="BodyLength" /> zero bytes whose second read does something first.</summary>
