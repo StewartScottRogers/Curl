@@ -9,3 +9,5 @@
   and asks the connector for a connection keyed `memcached`. `MemcachedExchange` sends, receives and writes, and marks
   the connection reusable only when the reply was read to its end and the next command can follow it: success, a missing
   key, or an item not stored.
+- `Login/MemcachedLogin` asks `version` on a new connection when there are credentials and logs in only if asked to.
+  Connections are pooled per scheme and user name, so a reused one is not asked again.

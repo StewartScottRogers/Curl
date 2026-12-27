@@ -113,7 +113,6 @@ public sealed class MemcachedCommandLineTests
     [DataRow(2, "-sS", "-d", "x", "memcached://cache/get/k")]
     [DataRow(3, "-sS", "memcached://cache/bump/k")]
     [DataRow(3, "-sS", "-d", "x", "memcached://cache/set/")]
-    [DataRow(67, "-sS", "-u", "name:secret", "memcached://cache/get/k")]
     public async Task RunAsync_Refused_EndsWithItsExitCodeAndSendsNothing(int expected, params string[] arguments)
     {
         var run = await RunAsync(string.Empty, arguments);
