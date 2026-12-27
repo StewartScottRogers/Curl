@@ -6,7 +6,7 @@ Namespace `Curl.Extended.Protocol.GoogleCloudStorage`. It references the base cl
 is written here rather than shared with the S3 extension. It is registered in
 `Curl.Extension.Composition` by `Client/GcsExtension` (ADR-1099).
 
-- `Client/GcsProtocolHandler` serves `gs://bucket/object`: `-T` uploads (one PUT Object), an empty
+- `Client/GcsProtocolHandler` serves `gs://bucket/object`: `-T` uploads (one PUT Object, of the length the source had at the start, else exit 26, ADR-2004), an empty
   name or one ending in `/` lists (List objects, `list-type=2`, delimiter `/`, every page; names written through `ServerTextEscaping.EscapeListedName`, ADR-1887), anything
   else downloads (GET Object). `--oauth2-bearer` sends a bearer token, else `--user ACCESS_ID:SECRET`
   signs with an HMAC key (region `auto`, or the third field of `--aws-sigv4 goog4:goog:<region>:storage`,

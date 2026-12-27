@@ -27,13 +27,14 @@ public sealed class FitnessExt252Tests
     [TestMethod]
     public async Task ExecuteAsync_UploadOfUnknownLengthPastTenThousandParts_StopsAtTenThousand()
     {
-        QueuedS3Connector connector = Connector(10_001, "<CompleteMultipartUploadResult/>");
+        QueuedS3Connector connector = Connector(10_000, string.Empty);
 
         TransferResult result = await Handler(connector).ExecuteAsync(Context(new UnseekableStream(new byte[80_008])));
 
         Assert.AreEqual(CurlExitCode.UploadFailed, result.ExitCode);
         Assert.AreEqual("An S3 upload of unknown length needs more than 10000 parts of 8 bytes; upload a file, whose length is known", result.ErrorMessage);
         Assert.AreEqual(10_000, PartsSentBy(connector));
+        Assert.StartsWith("DELETE /bucket/k?uploadId=u1 HTTP/1.1\r\n", connector.Connections[^1].Written);
     }
 
     [TestMethod]
