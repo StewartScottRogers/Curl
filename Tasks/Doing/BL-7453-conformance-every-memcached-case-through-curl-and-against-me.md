@@ -47,7 +47,9 @@ Measured on 2026-12-27 on Windows with the native curl (`dotnet publish Hosts/Cu
 
 Against the reference server: `MemcachedSpecificationCaseTests` (`Documentation/Conformance/Extended/Memcached.md`), expected bytes from the spec's tables, version 3. It passed with the extended conformance and console tests (1942 and 4081 passed).
 
-Not measured: Linux and macOS against real memcached; a client certificate (`--cert`, `--key`); the 64 MiB upload limit against a real server (unit test only). The platform-neutral and build criteria are left for CI's Linux and whole-solution run.
+Linux, measured the same day: curl published for `linux-x64` framework-dependent (`-p:PublishAot=false`, so **not the native binary**) from the same source, run in `mcr.microsoft.com/dotnet/runtime:10.0` (Ubuntu 24.04, .NET 10.0.16) against `memcached:1.6.39` containers on a private `docker network create --internal` network. The same script: **91 of 91 passed**, plain, `-Y`, `-Z` and `-Y -Z`, one connection reused. The two extra rows are `--cacert --cert --key` to a fifth server with `ssl_verify_mode=2,ssl_ca_cert=...` (`set` then `get`); without `--cert` that server gives exit 56. Nothing differed.
+
+Not measured: macOS against real memcached; the native Linux binary; the 64 MiB upload limit against a real server (unit test only). The platform-neutral and build criteria are left for CI's Linux and whole-solution run.
 
 ## Log
 
