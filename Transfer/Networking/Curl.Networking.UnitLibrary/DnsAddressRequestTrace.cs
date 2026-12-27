@@ -6,8 +6,8 @@ namespace Curl.Networking;
 
 /// <summary>
 /// The <c>[DNS] get Nth result for H:P</c> lines curl 8.24.0 writes as happy eyeballing asks its DNS filter for the next
-/// address of a family, IPv6 first and then the families in turn (measured, BL-7454 Notes). curl repeats a request on
-/// every pass of its loop; each is written once here.
+/// address of a family, IPv6 first and then the families in turn (measured, BL-7454 Notes). curl asks whether more is
+/// left twice after each <c>Trying</c>, and writes the request that finds the address of a further attempt twice.
 /// </summary>
 /// <param name="host">The host the filter resolved.</param>
 /// <param name="port">The port it resolved it for.</param>
@@ -57,8 +57,8 @@ internal sealed class DnsAddressRequestTrace(string host, int port, int ipv6Fami
 
     /// <summary>
     /// Gives the lines written after <paramref name="text" />: after <c>Trying</c>, the question whether another address
-    /// is left; after an attempt's <c>connect to ... failed</c>, the request for the next one. Also reads the address
-    /// counts from the <c>IPv6:</c> and <c>IPv4:</c> lines.
+    /// is left, twice; after an attempt's <c>connect to ... failed</c>, the request for the next one, the line that finds
+    /// one twice. Also reads the address counts from the <c>IPv6:</c> and <c>IPv4:</c> lines.
     /// </summary>
     /// <param name="text">The line just written.</param>
     /// <returns>The lines, none for any other line.</returns>
@@ -70,10 +70,14 @@ internal sealed class DnsAddressRequestTrace(string host, int port, int ipv6Fami
             _attempted = true;
             _lastWasIpv6 = text[TryingPrefix.Length..].StartsWith('[');
             AskWhetherMoreIsLeft(lines);
+            AskWhetherMoreIsLeft(lines);
         }
         else if (text.StartsWith(ConnectToPrefix, StringComparison.Ordinal))
         {
-            RequestNext(lines, ipv6First: !_lastWasIpv6);
+            if (RequestNext(lines, ipv6First: !_lastWasIpv6))
+            {
+                lines.Add(lines[^1]);
+            }
         }
         else
         {
@@ -100,14 +104,9 @@ internal sealed class DnsAddressRequestTrace(string host, int port, int ipv6Fami
         }
     }
 
-    // Asks one family for its next address and, when it has none, the other.
-    private void RequestNext(List<string> lines, bool ipv6First)
-    {
-        if (!TryRequest(lines, ipv6First))
-        {
-            TryRequest(lines, !ipv6First);
-        }
-    }
+    // Asks one family for its next address and, when it has none, the other; whether either had one.
+    private bool RequestNext(List<string> lines, bool ipv6First) =>
+        TryRequest(lines, ipv6First) || TryRequest(lines, !ipv6First);
 
     private bool TryRequest(List<string> lines, bool ipv6)
     {
