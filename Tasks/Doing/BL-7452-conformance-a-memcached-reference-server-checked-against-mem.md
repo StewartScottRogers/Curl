@@ -61,6 +61,13 @@ Proof: `dotnet build -warnaserror` of the solution (0 warnings, 0 errors) and it
 Curl.Conformance.Extended.UnitLibrary` gives 100% line and branch, 0 failing members; format check clean. The measured replies are
 pinned over fixed client bytes, and one curl run each over TCP and TLS logs in and reads the recorded bytes.
 
+Exptime range, measured the same day (asked by the coordinating session): `set k 0 <e> 1`, `touch k <e>` and `gat <e> k` alike keep
+the low 32 bits of `<e>`, signed. 2147483647 keeps the key; 2147483648, 4294967295, -2147483648 and 9223372036854775807 are accepted
+and the key is then gone (`gat` still returns the value that once); 4294967296 and -2147483649 are accepted and the key stays.
+9223372036854775808: `set` is `CLIENT_ERROR bad command line format\r\nERROR\r\n`; `touch` and `gat` are `CLIENT_ERROR invalid
+exptime argument\r\n` and the key is unchanged. A stored 10: `incr` replies `11\r\n`; `decr` replies `9\r\n`, without a space, and
+`get` then gives `VALUE k 0 2\r\n9 \r\nEND\r\n`.
+
 ## Log
 
 - 2026-12-27: Created.

@@ -14,7 +14,7 @@ internal sealed class MemcachedReferenceItems(TimeProvider time)
     internal const int LargestValue = 1024 * 1024;
 
     // protocol.txt: an exptime of up to 30 days is that many seconds from now; more is a Unix time.
-    private const long LongestRelativeExpiry = 2592000;
+    private const int LongestRelativeExpiry = 2592000;
 
     private const string Stored = "STORED\r\n";
 
@@ -181,12 +181,13 @@ internal sealed class MemcachedReferenceItems(TimeProvider time)
         return Stored;
     }
 
-    private DateTimeOffset ExpiryOf(long exptime) => exptime switch
+    // memcached keeps the low 32 bits of an exptime, signed (measured).
+    private DateTimeOffset ExpiryOf(long exptime) => unchecked((int)exptime) switch
     {
         0 => DateTimeOffset.MaxValue,
         < 0 => DateTimeOffset.MinValue,
-        <= LongestRelativeExpiry => time.GetUtcNow().AddSeconds(exptime),
-        _ => DateTimeOffset.FromUnixTimeSeconds(Math.Min(exptime, DateTimeOffset.MaxValue.ToUnixTimeSeconds())),
+        <= LongestRelativeExpiry and var seconds => time.GetUtcNow().AddSeconds(seconds),
+        var unixTime => DateTimeOffset.FromUnixTimeSeconds(unixTime),
     };
 
     private sealed record Item(byte[] Value, uint Flags, DateTimeOffset Expires);

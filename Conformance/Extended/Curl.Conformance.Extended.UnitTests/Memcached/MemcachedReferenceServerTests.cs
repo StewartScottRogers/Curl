@@ -129,6 +129,38 @@ public sealed class MemcachedReferenceServerTests
     }
 
     [TestMethod]
+    [DataRow("2147483647", true)]
+    [DataRow("2147483648", false)]
+    [DataRow("4294967295", false)]
+    [DataRow("4294967296", true)]
+    [DataRow("-2147483648", false)]
+    [DataRow("-2147483649", true)]
+    [DataRow("9223372036854775807", false)]
+    public async Task ServeAsync_AnExptimeWiderThan32Bits_KeepsItsLowBitsSigned(string exptime, bool isKept)
+    {
+        string after = isKept ? "VALUE k 0 1\r\nx\r\nEND\r\n" : "END\r\n";
+
+        await AssertRepliesAsync(new MemcachedReferenceServer(time: new SteppedClock()), [
+            ($"set k 0 {exptime} 1\r\nx\r\n", "STORED\r\n"),
+            ("get k\r\n", after),
+            ("set k 0 0 1\r\nx\r\n", "STORED\r\n"),
+            ($"touch k {exptime}\r\n", "TOUCHED\r\n"),
+            ("get k\r\n", after),
+            ("set k 0 0 1\r\nx\r\n", "STORED\r\n"),
+            ($"gat {exptime} k\r\n", "VALUE k 0 1\r\nx\r\nEND\r\n"),
+            ("get k\r\n", after),
+        ]);
+    }
+
+    [TestMethod]
+    public async Task ServeAsync_AnExptimePast64Bits_IsRefused() =>
+        await AssertRepliesAsync(new MemcachedReferenceServer(), [
+            ("set k 0 9223372036854775808 1\r\nx\r\n", "CLIENT_ERROR bad command line format\r\nERROR\r\n"),
+            ("touch k 9223372036854775808\r\n", "CLIENT_ERROR invalid exptime argument\r\n"),
+            ("gat 9223372036854775808 k\r\n", "CLIENT_ERROR invalid exptime argument\r\n"),
+        ]);
+
+    [TestMethod]
     public async Task ServeAsync_CasesL1AndL4_LogInAndKeepThePasswordOutOfTheItems()
     {
         await AssertRepliesAsync(new MemcachedReferenceServer(Account), [
