@@ -132,6 +132,9 @@ public sealed class OpenSslSystemPolicyTests
             "Ciphersuites = TLS_AES_128_GCM_SHA256",
             "Groups = secp384r1",
             "SignatureAlgorithms = RSA-PSS+SHA512",
+            "Options = UnsafeLegacyServerConnect",
+            "CipherString = SUITEB128",
+            "CipherString = SUITEB128ONLY",
         ];
 
         Assert.IsNull(PolicyOf("CipherString = DEFAULT:@SECLEVEL=2").Text);

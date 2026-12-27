@@ -144,11 +144,16 @@ internal sealed record OpenSslSystemPolicy
         {
             "CIPHERSTRING" => WithCipherString(value),
             "CIPHERSUITES" => WithTls13Suites(value),
-            "GROUPS" or "CURVES" => WithGroups(value),
-            "SIGNATUREALGORITHMS" => WithSignatureAlgorithms(value),
-            "OPTIONS" => WithOptions(value),
-            _ => this,
+            var command => WithHandshakeCommand(command, value),
         };
+
+    private OpenSslSystemPolicy WithHandshakeCommand(string command, string value) => command switch
+    {
+        "GROUPS" or "CURVES" => WithGroups(value),
+        "SIGNATUREALGORITHMS" => WithSignatureAlgorithms(value),
+        "OPTIONS" => WithOptions(value),
+        _ => this,
+    };
 
     // The names OpenSSL 3.5 takes in a client's Options, in any case, each with + or - before it or not (measured with curl
     // 8.24.0 on OpenSSL 3.5.10). The first it does not take - an unknown, empty or server-only one - ends the list, and

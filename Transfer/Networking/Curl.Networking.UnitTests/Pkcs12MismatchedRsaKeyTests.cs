@@ -101,6 +101,19 @@ public sealed class Pkcs12MismatchedRsaKeyTests
         }
     }
 
+    // LibreSSL's build keeps such a key as the file holds it, for the loader to refuse.
+    [TestMethod]
+    public void APrivateExponentAndCrtPartsAllWrong_UnderLegacySchemes_IsNotMarkedAsSigningWrongly()
+    {
+        using var key = RSA.Create(2048);
+        using var certificate = CertificateFor(Rsa, key.ExportRSAPublicKey());
+        var file = WithMac(Passphrase, Safe(CertificateBag(certificate)), Safe(KeyBag(PrivateKeyInfoWithWrong(key, "d dP dQ qInv"))));
+
+        Pkcs12Decryption.WithFirstKeyAlone(file, Passphrase, withLegacySchemes: true, out var signsWrongly);
+
+        Assert.IsFalse(signsWrongly);
+    }
+
     [TestMethod]
     [DataRow("p q")]
     public void TooManyWrongParts_AreExit58(string wrong)

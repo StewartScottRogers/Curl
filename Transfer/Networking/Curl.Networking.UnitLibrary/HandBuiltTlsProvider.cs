@@ -1288,6 +1288,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return PrepareTrust(verification, targetHost, offeredApplicationProtocols, signable, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
     }
 
+    private bool SharesUnlistedGroups => !_matchesSchannelBuild && OpenSslSuiteB.Of(_options) is not null;
+
     private bool NarrowsSuitesBySignatureAlgorithms =>
         !_matchesSchannelBuild && (_options.SignatureAlgorithms ?? _options.SystemPolicy.SignatureAlgorithms) is not null;
 
@@ -1396,7 +1398,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificateChooser = clientCertificate.Chooser,
             RequestOcspStatus = _options.RequireCertificateStatus,
             MatchesOpenSslBuild = !_matchesSchannelBuild,
-            MayShareUnlistedGroups = !_matchesSchannelBuild && OpenSslSuiteB.Of(_options) is not null,
+            MayShareUnlistedGroups = SharesUnlistedGroups,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),

@@ -56,8 +56,11 @@ internal static class CurvesAndSignatureAlgorithms
         }
 
         var applied = profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = [.. schemes.Where(scheme => OfferedSecurityLevel.OfSignatureScheme(scheme) >= securityLevel)] };
-        return Offer(suiteB?.Narrow(applied, (options.Curves ?? options.SystemPolicy.Groups) is not null) ?? applied, ReachesTls13(options));
+        return Offer(InSuiteB(applied, options, suiteB), ReachesTls13(options));
     }
+
+    private static ClientHelloProfile InSuiteB(ClientHelloProfile applied, TlsClientOptions options, OpenSslSuiteB? suiteB) =>
+        suiteB?.Narrow(applied, (options.Curves ?? options.SystemPolicy.Groups) is not null) ?? applied;
 
     /// <summary>
     /// Returns <paramref name="suites" /> without each TLS 1.2-and-below suite whose server authentication none of
