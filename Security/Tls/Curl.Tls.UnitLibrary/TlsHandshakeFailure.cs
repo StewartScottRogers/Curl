@@ -134,6 +134,6 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// </summary>
     public bool CertificateLengthMismatched { get; init; }
 
-    /// <summary>Gets what was wrong inside the message that ended the handshake, where OpenSSL names it; otherwise <see langword="null" />.</summary>
-    public TlsMessageFault? MessageFault { get; init; }
+    /// <summary>Gets what was wrong with the record or message that ended the handshake, where OpenSSL names it; otherwise <see langword="null" />.</summary>
+    public TlsReadFault? ReadFault { get; init; }
 }

@@ -17,12 +17,14 @@ namespace Curl.Tls;
 /// same number of blocks whatever the padding length, so neither the padding's length nor
 /// its validity shows in the time taken (the complete Lucky Thirteen countermeasure,
 /// ADR-0150).
+/// <paramref name="macThenEncryptFault" /> is what OpenSSL names as wrong with such a record (ADR-1982).
 /// </remarks>
 internal sealed class Tls12CbcRecordCipher(
     ITls12CbcBlockCipher blockCipher,
     Tls12RecordMac mac,
     byte[] keyBlockIv,
     bool encryptThenMac,
+    TlsReadFault? macThenEncryptFault,
     ITlsRandomSource? randomSource) : Tls12RecordCipher
 {
     // TLS 1.0's IV, replaced by each record's last ciphertext block; empty when records carry explicit IVs.
@@ -63,12 +65,12 @@ internal sealed class Tls12CbcRecordCipher(
         CryptographicOperations.ZeroMemory(chainedIv);
     }
 
-    private static TlsDecodeResult<byte[]> Finish(byte[] plaintext, int contentLength, bool good)
+    private static TlsDecodeResult<byte[]> Finish(byte[] plaintext, int contentLength, bool good, TlsReadFault? fault)
     {
         if (!good)
         {
             CryptographicOperations.ZeroMemory(plaintext);
-            return TlsDecodeResult<byte[]>.Failure(TlsAlertDescription.BadRecordMac);
+            return TlsDecodeResult<byte[]>.Failure(TlsAlertDescription.BadRecordMac, fault);
         }
 
         return TlsDecodeResult<byte[]>.Success(plaintext[..contentLength]);
@@ -95,11 +97,16 @@ internal sealed class Tls12CbcRecordCipher(
         uint paddingGood = Tls12CbcPadding.Check(plaintext, mac.Length, out int unpaddedLength);
         int contentLength = unpaddedLength - mac.Length;
         bool macGood = mac.VerifyInFixedBlocks(sequenceNumber, contentType, version, plaintext, contentLength);
-        return Finish(plaintext, contentLength, macGood & (paddingGood == uint.MaxValue));
+        return Finish(plaintext, contentLength, macGood & (paddingGood == uint.MaxValue), macThenEncryptFault);
     }
 
     private TlsDecodeResult<byte[]> OpenEncryptThenMac(ulong sequenceNumber, TlsContentType contentType, TlsProtocolVersion version, ReadOnlySpan<byte> fragment)
     {
+        if (fragment.Length < mac.Length)
+        {
+            return TlsDecodeResult<byte[]>.Failure(TlsAlertDescription.DecodeError, TlsReadFault.LengthTooShort);
+        }
+
         int blockSize = blockCipher.BlockSize;
         int ciphertextLength = fragment.Length - mac.Length - ExplicitIvLength;
         if (ciphertextLength < blockSize || ciphertextLength % blockSize != 0)
@@ -115,7 +122,7 @@ internal sealed class Tls12CbcRecordCipher(
 
         byte[] plaintext = Decrypt(encrypted);
         uint paddingGood = Tls12CbcPadding.Check(plaintext, 0, out int contentLength);
-        return Finish(plaintext, contentLength, paddingGood == uint.MaxValue);
+        return Finish(plaintext, contentLength, paddingGood == uint.MaxValue, null);
     }
 
     /// <summary>Fills <paramref name="explicitIv" /> with random bytes and returns it, or returns TLS 1.0's chained IV.</summary>

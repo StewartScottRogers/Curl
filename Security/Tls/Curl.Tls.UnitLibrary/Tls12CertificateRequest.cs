@@ -61,7 +61,7 @@ public sealed record Tls12CertificateRequest(
         byte[] octets = reader.ReadOpaque(2);
         if (octets.Length == 0 || octets.Length % 2 != 0)
         {
-            reader.Fail(TlsAlertDescription.InternalError, TlsMessageFault.SignatureAlgorithmsError);
+            reader.Fail(TlsAlertDescription.InternalError, TlsReadFault.SignatureAlgorithmsError);
         }
 
         List<ushort> schemes = [];

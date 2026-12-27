@@ -56,7 +56,7 @@ public sealed record ServerHello(
         byte compressionMethod = reader.ReadUInt8();
         if (reader.HasMore && !reader.EndsWithVector(2))
         {
-            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.BadLength);
+            reader.Fail(TlsAlertDescription.DecodeError, TlsReadFault.BadLength);
         }
 
         // A server older than extensions sends none (RFC 5246 section 7.4.1.2).

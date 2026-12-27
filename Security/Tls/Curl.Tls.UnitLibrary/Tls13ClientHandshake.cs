@@ -91,7 +91,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private bool clientKeyRequiresLongerSalt;
     private bool messageRefusedByHeader;
     private bool certificateLengthMismatched;
-    private TlsMessageFault? messageFault;
+    private TlsReadFault? readFault;
 
     /// <summary>Creates a handshake that has not started.</summary>
     /// <param name="settings">What to offer and present.</param>
@@ -1046,7 +1046,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
     // OpenSSL answers a staple of another status type with decode_error. LibreSSL, which the Schannel build's curl uses for QUIC, sends illegal_parameter.
     private TlsAlertDescription? RefuseStaple(TlsDecodeResult<byte[]> decoded, byte[] data) =>
-        !settings.RefusesUndecodableOcspResponse && data.Length > 0 && decoded.MessageFault == TlsMessageFault.UnsupportedStatusType
+        !settings.RefusesUndecodableOcspResponse && data.Length > 0 && decoded.ReadFault == TlsReadFault.UnsupportedStatusType
             ? TlsAlertDescription.IllegalParameter
             : Refuse(decoded);
 
@@ -1070,7 +1070,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     {
         if (certificateVerify.Length < sizeof(ushort))
         {
-            messageFault = TlsMessageFault.BadPacket;
+            readFault = TlsReadFault.BadPacket;
             return TlsAlertDescription.DecodeError;
         }
 
@@ -1079,7 +1079,7 @@ public sealed class Tls13ClientHandshake : IDisposable
             return null;
         }
 
-        messageFault = TlsMessageFault.WrongSignatureType;
+        readFault = TlsReadFault.WrongSignatureType;
         return TlsAlertDescription.IllegalParameter;
     }
 
@@ -1101,7 +1101,7 @@ public sealed class Tls13ClientHandshake : IDisposable
         TlsAlertDescription? alert = serverKey!.VerifySignature(decoded.Value.Algorithm, content, decoded.Value.Signature);
         if (alert is not null)
         {
-            messageFault = alert == TlsAlertDescription.IllegalParameter ? TlsMessageFault.WrongSignatureType : null;
+            readFault = alert == TlsAlertDescription.IllegalParameter ? TlsReadFault.WrongSignatureType : null;
             return alert;
         }
 
@@ -1117,13 +1117,13 @@ public sealed class Tls13ClientHandshake : IDisposable
         byte[] expected = Schedule.ComputeFinishedVerifyData(serverHandshakeTrafficSecret, Transcript.GetCurrentHash());
         if (body.Length != expected.Length)
         {
-            messageFault = TlsMessageFault.BadDigestLength;
+            readFault = TlsReadFault.BadDigestLength;
             return TlsAlertDescription.DecodeError;
         }
 
         if (!CryptographicOperations.FixedTimeEquals(expected, body))
         {
-            messageFault = TlsMessageFault.DigestCheckFailed;
+            readFault = TlsReadFault.DigestCheckFailed;
             return TlsAlertDescription.DecryptError;
         }
 
@@ -1393,13 +1393,13 @@ public sealed class Tls13ClientHandshake : IDisposable
     // OpenSSL calls fields that do not add up to the message a length mismatch, unless it names something closer.
     private TlsAlertDescription? Refuse<T>(TlsDecodeResult<T> decoded)
     {
-        messageFault = decoded.MessageFault ?? (decoded.Alert == TlsAlertDescription.DecodeError ? TlsMessageFault.LengthMismatch : null);
+        readFault = decoded.ReadFault ?? (decoded.Alert == TlsAlertDescription.DecodeError ? TlsReadFault.LengthMismatch : null);
         return decoded.Alert;
     }
 
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse, ExtensionMisplaced = extensionMisplaced, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, MessageFault = messageFault };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse, ExtensionMisplaced = extensionMisplaced, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, ReadFault = readFault };
     }
 }

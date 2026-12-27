@@ -64,6 +64,6 @@ public sealed class TlsAlertException : IOException
     /// </summary>
     public bool IsMessageRefusedByHeader { get; init; }
 
-    /// <summary>Gets what was wrong inside the handshake message the client sent the alert for, where OpenSSL names it; otherwise <see langword="null" />.</summary>
-    public TlsMessageFault? MessageFault { get; init; }
+    /// <summary>Gets what was wrong with the record or handshake message the client sent the alert for, where OpenSSL names it; otherwise <see langword="null" />.</summary>
+    public TlsReadFault? ReadFault { get; init; }
 }

@@ -46,7 +46,7 @@ public sealed class Tls12RecordReadState : IDisposable
     /// <summary>
     /// Checks and removes the protection from one record's fragment (the bytes after its
     /// header). A bad MAC, bad padding, a failed AEAD tag or a malformed length is
-    /// <c>bad_record_mac</c>; a fragment or content over the limits is <c>record_overflow</c>.
+    /// <c>bad_record_mac</c>, a fragment shorter than a MAC read before decrypting <c>decode_error</c>; a fragment or content over the limits is <c>record_overflow</c>.
     /// </summary>
     /// <param name="contentType">The record header's content type.</param>
     /// <param name="fragment">The record's fragment.</param>
