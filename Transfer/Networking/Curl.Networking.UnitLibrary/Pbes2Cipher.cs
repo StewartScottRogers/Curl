@@ -142,8 +142,8 @@ internal static class Pbes2Cipher
         {
             return cipher.Mode switch
             {
-                Mode.Ecb => WithoutPadding(BlockCipherModes.DecryptEcb(decryptBlock, cipher.BlockLength, ciphertext), cipher.BlockLength),
-                Mode.Cbc => WithoutPadding(BlockCipherModes.DecryptCbc(decryptBlock, initializationVector, ciphertext), cipher.BlockLength),
+                Mode.Ecb => WithoutPadding(BlockCipherModes.DecryptEcb(decryptBlock, cipher.BlockLength, InWholeBlocks(ciphertext, cipher.BlockLength)), cipher.BlockLength),
+                Mode.Cbc => WithoutPadding(BlockCipherModes.DecryptCbc(decryptBlock, initializationVector, InWholeBlocks(ciphertext, cipher.BlockLength)), cipher.BlockLength),
                 Mode.Cfb => BlockCipherModes.DecryptCfb(encryptBlock, initializationVector, ciphertext),
                 Mode.Ofb => BlockCipherModes.ApplyOfb(encryptBlock, initializationVector, ciphertext),
                 _ => BlockCipherModes.ApplyCtr(encryptBlock, initializationVector, ciphertext),
@@ -151,10 +151,16 @@ internal static class Pbes2Cipher
         }
     }
 
+    // OpenSSL names a ciphertext a padded mode cannot have, before it looks at any padding (BL-7376).
+    private static byte[] InWholeBlocks(byte[] ciphertext, int blockLength) =>
+        ciphertext.Length > 0 && ciphertext.Length % blockLength == 0
+            ? ciphertext
+            : throw new CipherFinalBlockLengthException();
+
     // RFC 8018 section 6.1.1: each of the 1 to blockLength padding bytes is their number.
     private static byte[] WithoutPadding(byte[] padded, int blockLength)
     {
-        var padding = padded.Length == 0 ? (byte)0 : padded[^1];
+        var padding = padded[^1];
         if (padding == 0 || padding > blockLength || padded.AsSpan(padded.Length - padding).ContainsAnyExcept(padding))
         {
             CryptographicOperations.ZeroMemory(padded);

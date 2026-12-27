@@ -129,7 +129,7 @@ public sealed class Pkcs12BrokenKeyTests
     }
 
     [TestMethod]
-    public void InTheSchannelBuild_ACipherWindowsDoesNotHave_IsExit58AsBefore()
+    public void InTheSchannelBuild_AKeyUnderACipherWindowsDoesNotHave_IsExit58()
     {
         using var key = RSA.Create(2048);
         using var certificate = CertificateFor(Rsa, key.ExportRSAPublicKey());
@@ -138,7 +138,7 @@ public sealed class Pkcs12BrokenKeyTests
 
         Assert.IsNull(loaded);
         Assert.AreEqual(CurlExitCode.SslCertProblem, failure!.ExitCode);
-        Assert.AreEqual($"schannel: Failed to import cert file {FilePath}, password is bad", failure.ErrorMessage);
+        Assert.AreEqual($"schannel: Failed to import cert file {FilePath}, last error is 0x80090005", failure.ErrorMessage);
     }
 
     // PKCS#12's own schemes take an empty passphrase for a terminating null character in some tools' files and for nothing in others'.

@@ -35,6 +35,9 @@ internal static class ClientCertificateLoader
 
     private static readonly Pkcs12LoaderLimits CertificatesAlone = new() { IgnorePrivateKeys = true };
 
+    private const string OpenSslPkcs12WrongFinalBlockLength =
+        "could not parse PKCS12 file, check password, OpenSSL error error:1C80006B:Provider routines::wrong final block length";
+
     // Has the BCL check a PKCS#12 file's MAC and decrypt nothing. curl holds the MAC's iterations to no limit (BL-7373).
     private static readonly Pkcs12LoaderLimits MacAlone = new() { IgnorePrivateKeys = true, IgnoreEncryptedAuthSafes = true, MacIterationLimit = null };
 
@@ -170,8 +173,7 @@ internal static class ClientCertificateLoader
             return Failed(TlsFailureMessages.SchannelClientCertificateNotFound(path));
         }
 
-        return (SchannelPkcs12FormatRefusal(path, contents, certificateType)
-            ?? (OpensInWindows(contents, passphrase) ? null : TlsFailureMessages.SchannelClientCertificatePasswordBad(path))) is { } refusal
+        return (SchannelPkcs12FormatRefusal(path, contents, certificateType) ?? SchannelPkcs12ImportRefusal(path, contents, passphrase)) is { } refusal
             ? Failed(refusal)
             : LoadPkcs12WithEveryUsableKey(path, contents, passphrase);
     }
@@ -182,8 +184,11 @@ internal static class ClientCertificateLoader
         : IsPkcs12(contents) ? null
         : TlsFailureMessages.SchannelClientCertificateNotImported(path);
 
-    private static bool OpensInWindows(byte[] contents, string? passphrase) =>
-        OpenSslPkcs12MacRefusal(contents, passphrase) is null && !Pkcs12EncryptionSchemes.IncludeOneWindowsRefuses(contents);
+    // Curl decrypts ciphers Windows' import does not, so it refuses them itself, as the curl.exe of Windows does (ADR-1975).
+    private static string? SchannelPkcs12ImportRefusal(string path, byte[] contents, string? passphrase) =>
+        OpenSslPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.SchannelClientCertificatePasswordBad(path)
+        : Pkcs12EncryptionSchemes.ErrorOfWindowsImport(contents) is { } error ? $"schannel: Failed to import cert file {path}, last error is {error}"
+        : null;
 
     // Schannel curl imports the file and presents its certificate and key (ADR-1240, measured with curl 8.22.0 Schannel on 2026-11-11).
     private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12WithEveryUsableKey(string path, byte[] contents, string? passphrase)
@@ -577,6 +582,10 @@ internal static class ClientCertificateLoader
         {
             decrypted = Pkcs12Decryption.WithFirstKeyAlone(contents, passphrase ?? string.Empty, withLegacySchemes);
             return LoadDecryptedPkcs12(decrypted, securityLevel);
+        }
+        catch (CipherFinalBlockLengthException)
+        {
+            return Failed(OpenSslPkcs12WrongFinalBlockLength);
         }
         catch (AsnContentException)
         {
