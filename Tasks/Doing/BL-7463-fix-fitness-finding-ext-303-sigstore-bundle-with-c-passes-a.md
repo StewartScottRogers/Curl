@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/SigstoreTransferHook.cs]
+touches: [Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/SigstoreTransferHook.cs, Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/SigstoreExtension.cs, Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitTests/SigstoreTransferHookTests.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionTransferHookCatalogue.cs, Extended/Composition/Curl.Extension.Composition.UnitTests/BodyVerificationHookOrderTests.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
 completed:
@@ -70,13 +70,23 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-303's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-303's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in 5497660bf2, session lane 6, 2026-12-27; ADR-2004. The repro (bundle, key and server rebuilt in PowerShell and C#) still gave exit 0.
+- `--sigstore-bundle` with `-C` past offset 0 is refused with exit 2 before anything is sent, as `--checksum` refuses it: the hook sees the
+  bytes received and not the file. `-C -`, `-C 5`, `-C 5 ... >> o` and `--retry` with `-C -` all end so, on Windows and Linux, and leave the file as it was.
+  `-C -` with no file starts at offset 0 and is verified.
+- A second way round was found and closed: `--segments` ran outside both verifiers, so a server answering each range with the whole
+  signed file had every segment pass and the joined file differ, exit 0, also with `--checksum`. Both verifiers now run outside it (exit 60 and 61).
+- Checked and sound: `-r` (what is written is what is verified), `--no-clobber`, `--remove-on-error`, a new download over an old file. A plain
+  shell `>> o` without `-C` cannot be seen. `--mldsa-verify` judges certificates only, and `--content-digest` judges each
+  response's own content (RFC 9530), so neither has this hole. A `--cache-dir` hit is BL-7464.
 
 ## Log
 

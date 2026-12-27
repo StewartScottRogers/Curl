@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary/Lookup/DnssecQueryTransport.cs]
+touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary, Extended/Features/Dane/Curl.Extension.Dane.UnitTests, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/EndpointProxySelector.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Certificates/CertificateCheckTunnelTests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Connection/EndpointProxySelectionTests.cs, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests/ExtensionCertificateCheckProxyTests.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
 completed:
@@ -40,13 +40,23 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-313's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-313's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in b08abdcc10, session lane 6, 2026-12-27; ADR-2004. The repro still sent `DNSKEY .` by UDP straight from the client, with every kind of proxy.
+- The lookups go through the proxy selected for `https://<resolver>:<port>/`, over TCP, and never by UDP. A proxy that fails or refuses the
+  port ends the transfer with exit 60 and a message that names the proxy; nothing is asked directly instead.
+- Run on Windows with SOCKS4, 4a, 5 and 5h, CONNECT with and without `-p`, `https_proxy`, `ALL_PROXY`, `imaps_proxy`, `--preproxy` alone and with
+  an HTTP proxy, and for the check of a `--doh-url` server: the proxy log shows the connection to the resolver, which sees no datagram.
+  On Linux with 4a, 5h, CONNECT and `https_proxy`. `--noproxy` for the resolver asks it directly.
+- `--ssh-jump`, `--wireguard` and `--masque` come first, as ADR-1828 has it (unit tests; not run end to end).
+- The mock zone is unsigned, so each run ends in exit 60 as the review's did; the unit tests cover signed answers over TCP.
+- The first check on GitHub found `DaneCheckHook.RefusalOfAsync` over the complexity limit; it was split and the second check passed whole.
 
 ## Log
 
