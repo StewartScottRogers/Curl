@@ -23,12 +23,18 @@ public sealed record Tls12EcdheParameters(ushort NamedGroup, byte[] PublicKey) :
     /// <summary>Reads the parameters.</summary>
     internal static Tls12EcdheParameters Read(TlsReader reader)
     {
-        if (reader.ReadUInt8() != NamedCurveType)
+        if (!reader.Holds(sizeof(byte) + sizeof(ushort)))
         {
-            reader.Fail(TlsAlertDescription.IllegalParameter);
+            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.LengthTooShort);
         }
 
+        byte curveType = reader.ReadUInt8();
         ushort group = reader.ReadUInt16();
+        if (curveType != NamedCurveType)
+        {
+            reader.Fail(TlsAlertDescription.IllegalParameter, TlsMessageFault.WrongCurve);
+        }
+
         return new Tls12EcdheParameters(group, reader.ReadOpaque(1));
     }
 }

@@ -10,10 +10,11 @@ public sealed class TlsDecodeResult<T>
 {
     private readonly T? value;
 
-    private TlsDecodeResult(T? value, TlsAlertDescription? alert)
+    private TlsDecodeResult(T? value, TlsAlertDescription? alert, TlsMessageFault? fault)
     {
         this.value = value;
         Alert = alert;
+        MessageFault = fault;
     }
 
     /// <summary>Gets a value indicating whether the bytes decoded.</summary>
@@ -21,6 +22,9 @@ public sealed class TlsDecodeResult<T>
 
     /// <summary>Gets the alert the bytes call for, or <see langword="null" /> when they decoded.</summary>
     public TlsAlertDescription? Alert { get; }
+
+    /// <summary>Gets what OpenSSL names as wrong with the bytes, or <see langword="null" /> when they decoded or it is no more than the alert says.</summary>
+    public TlsMessageFault? MessageFault { get; }
 
     /// <summary>Gets the decoded value.</summary>
     /// <exception cref="InvalidOperationException">The bytes did not decode.</exception>
@@ -31,10 +35,11 @@ public sealed class TlsDecodeResult<T>
     /// <summary>Returns a result holding <paramref name="decoded" />.</summary>
     /// <param name="decoded">The decoded value.</param>
     /// <returns>A successful result.</returns>
-    public static TlsDecodeResult<T> Success(T decoded) => new(decoded, null);
+    public static TlsDecodeResult<T> Success(T decoded) => new(decoded, null, null);
 
     /// <summary>Returns a result that calls for <paramref name="alert" />.</summary>
     /// <param name="alert">The alert the bytes call for.</param>
+    /// <param name="fault">What OpenSSL names as wrong with the bytes, when it is more than the alert says.</param>
     /// <returns>A failed result.</returns>
-    public static TlsDecodeResult<T> Failure(TlsAlertDescription alert) => new(default, alert);
+    public static TlsDecodeResult<T> Failure(TlsAlertDescription alert, TlsMessageFault? fault = null) => new(default, alert, fault);
 }

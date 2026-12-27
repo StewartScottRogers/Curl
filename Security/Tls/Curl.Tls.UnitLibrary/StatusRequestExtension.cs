@@ -4,7 +4,8 @@ namespace Curl.Tls;
 /// The <c>status_request</c> extension (RFC 6066 section 8, RFC 8446 section 4.4.2.1): an
 /// OCSP request in a ClientHello, and the stapled OCSP response in a TLS 1.3 Certificate
 /// entry. Only the <c>ocsp</c> status type (1) exists; any other decodes as
-/// <see cref="TlsAlertDescription.IllegalParameter" />.
+/// <see cref="TlsAlertDescription.IllegalParameter" /> in a request and, as OpenSSL answers it, as
+/// <see cref="TlsAlertDescription.DecodeError" /> in a response.
 /// </summary>
 public static class StatusRequestExtension
 {
@@ -35,7 +36,11 @@ public static class StatusRequestExtension
     public static TlsDecodeResult<OcspStatusRequest> DecodeOcspRequest(byte[] data)
     {
         TlsReader reader = new(data);
-        ReadStatusType(reader);
+        if (reader.ReadUInt8() != OcspStatusType)
+        {
+            reader.Fail(TlsAlertDescription.IllegalParameter);
+        }
+
         TlsReader list = reader.ReadVector(2);
         List<byte[]> responderIds = [];
         while (list.HasMore)
@@ -64,15 +69,11 @@ public static class StatusRequestExtension
     public static TlsDecodeResult<byte[]> DecodeOcspResponse(byte[] data)
     {
         TlsReader reader = new(data);
-        ReadStatusType(reader);
-        return reader.Finish(reader.ReadOpaque(3));
-    }
-
-    private static void ReadStatusType(TlsReader reader)
-    {
-        if (reader.ReadUInt8() != OcspStatusType)
+        if (!reader.HasMore || reader.ReadUInt8() != OcspStatusType)
         {
-            reader.Fail(TlsAlertDescription.IllegalParameter);
+            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.UnsupportedStatusType);
         }
+
+        return reader.Finish(reader.ReadOpaque(3));
     }
 }
