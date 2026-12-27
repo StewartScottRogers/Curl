@@ -38,6 +38,8 @@ RFC 5425. The TLS options (`-k`, `--cacert`, `--cert`, `--key`) come from the sh
 - On Windows a PEM --cert/--key is exit 58, as with Schannel curl; a PKCS#12 client certificate is presented. PEM --cert/--key is tested off Windows.
 - Gates: the Syslog library has no failing member.
 
+- CI (run 52032160153, Linux) failed the untrusted-certificate test, which was wrong, not the code: the type-23 record was curl's encrypted TLS 1.3 alert (19 bytes; the server read it as "alert unknown ca"). The test now checks TLS 1.2 and TLS 1.3 separately. The class and the Syslog unit tests pass in Ubuntu WSL.
+
 ## Log
 
 - 2026-12-25: Created.

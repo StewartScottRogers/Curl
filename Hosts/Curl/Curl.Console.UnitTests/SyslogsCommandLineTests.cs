@@ -22,6 +22,9 @@ public sealed class SyslogsCommandLineTests
     private const byte Alert = 21;
     private const byte ApplicationData = 23;
 
+    // A TLS 1.3 record holding an alert: 2 bytes of alert, 1 of content type and a 16-byte tag.
+    private const int EncryptedAlertLength = 19;
+
     private static async Task<(int ExitCode, string Error, CollectorDialer Collector)> RunAsync(CollectorDialer collector, params string[] arguments)
     {
         using MemoryStream error = new();
@@ -52,15 +55,48 @@ public sealed class SyslogsCommandLineTests
     }
 
     [TestMethod]
-    public async Task RunAsync_UntrustedCertificate_EndsWithExit60AndSendsNothing()
+    public async Task RunAsync_UntrustedCertificateUnderTls12_EndsWithExit60AndSendsNoApplicationData()
     {
         using X509Certificate2 certificate = Certificate();
 
-        (int exitCode, string error, CollectorDialer collector) = await RunAsync(new(certificate), Url);
+        (int exitCode, string error, CollectorDialer collector) = await RunAsync(new(certificate), "--tls-max", "1.2", Url);
 
         Assert.AreEqual(60, exitCode, error);
         Assert.AreEqual(string.Empty, collector.Text);
-        CollectionAssert.DoesNotContain(collector.RecordTypes(), ApplicationData);
+        CollectionAssert.DoesNotContain(collector.RecordTypes(), ApplicationData, collector.Records());
+    }
+
+    // Under TLS 1.3 everything encrypted has the outer type of application data, curl's alert refusing the certificate
+    // included (OpenSSL sends one, Schannel none), so such a record is told from a message by its length. macOS's server
+    // side has no TLS 1.3.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)]
+    public async Task RunAsync_UntrustedCertificateUnderTls13_EndsWithExit60AndSendsNothingLongerThanAnAlert()
+    {
+        using X509Certificate2 certificate = Certificate();
+
+        (int exitCode, string error, CollectorDialer collector) = await RunAsync(new(certificate), "--tlsv1.3", Url);
+
+        Assert.AreEqual(60, exitCode, error);
+        Assert.AreEqual(string.Empty, collector.Text);
+        int[] encrypted = collector.LengthsOfType(ApplicationData);
+        Assert.IsLessThanOrEqualTo(1, encrypted.Length, collector.Records());
+        Assert.IsTrue(encrypted.All(length => length == EncryptedAlertLength), collector.Records());
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)]
+    public async Task RunAsync_InsecureUnderTls13_SendsTheMessageAndThenARecordAsLongAsAnAlert()
+    {
+        using X509Certificate2 certificate = Certificate();
+
+        (int exitCode, string error, CollectorDialer collector) = await RunAsync(new(certificate), "-k", "--tlsv1.3", Url);
+
+        Assert.AreEqual(0, exitCode, error);
+        Assert.AreEqual(Message, collector.Text);
+        int[] encrypted = collector.LengthsOfType(ApplicationData);
+        Assert.AreEqual(EncryptedAlertLength, encrypted[^1], collector.Records());
+        Assert.IsGreaterThan(Message.Length, encrypted[^2], collector.Records());
     }
 
     [TestMethod]
@@ -152,18 +188,26 @@ public sealed class SyslogsCommandLineTests
 
         public string? ClientSubject { get; private set; }
 
+        public string HandshakeFailure { get; private set; } = "none";
+
         public int Port { get; private set; }
 
-        public byte[] RecordTypes()
+        public byte[] RecordTypes() => [.. ReadRecords().Select(record => record.Type)];
+
+        public int[] LengthsOfType(byte type) => [.. ReadRecords().Where(record => record.Type == type).Select(record => record.Length)];
+
+        public string Records() => "records (type:length): " + string.Join(' ', ReadRecords().Select(record => $"{record.Type}:{record.Length}")) + "; server: " + HandshakeFailure;
+
+        private List<(byte Type, int Length)> ReadRecords()
         {
             byte[] bytes = written.ToArray();
-            List<byte> types = [];
+            List<(byte, int)> records = [];
             for (int at = 0; at + 5 <= bytes.Length; at += 5 + (bytes[at + 3] << 8) + bytes[at + 4])
             {
-                types.Add(bytes[at]);
+                records.Add((bytes[at], (bytes[at + 3] << 8) + bytes[at + 4]));
             }
 
-            return [.. types];
+            return records;
         }
 
         public ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken) =>
@@ -205,6 +249,7 @@ public sealed class SyslogsCommandLineTests
             catch (Exception failure) when (failure is IOException or System.Security.Authentication.AuthenticationException)
             {
                 // curl refused the certificate and closed.
+                HandshakeFailure = failure.GetBaseException().Message;
             }
 
             Text = Encoding.UTF8.GetString(read.ToArray());
