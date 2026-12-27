@@ -70,7 +70,8 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Gives up what is still being sent of the body, as libcurl 8.24.0 does also under <c>CURLOPT_KEEP_SENDING_ON_ERROR</c>
-    /// (measured, BL-7410 Notes), so nothing reads the body while it is rewound, and then seeks a stream body that <paramref name="upload" /> began reading back to where it
+    /// (measured, BL-7410 Notes), so nothing reads the body while it is rewound.
+    /// Then seeks a stream body that <paramref name="upload" /> began reading back to where it
     /// began, so an authentication retry sends it again whole, as curl 8.21.0 rewinds a
     /// <c>-T</c> file or a <c>-F</c> form before it answers a 401 or 407 (upstream test1030,
     /// test259), or one that implements <see cref="IUploadRewinder" /> through it, which keeps a
