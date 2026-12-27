@@ -23,10 +23,16 @@ It failed once for session lane 4 on 2026-12-25, in a Linux container on a busy 
 ## Acceptance criteria
 
 - [ ] The cause is found and named in Notes.
-- [ ] The test advances the clock only when the dial waits on it, and passes 200 times in a row on a busy computer.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The test advances the clock only when the dial waits on it, and passes 200 times in a row on a busy computer.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Not reproduced: the unchanged test passed 424 runs (200 in a row, then 224 at 32 at once). The likely cause, from
+reading and not proven: the helper moved the clock on real time, so both dials' continuations could run at once on pool
+threads and write to `RecordingTransferEvents`' unsynchronised list, losing a line. The first criterion is left unticked
+for that reason. The test now moves the clock only when a dial waits on it, or after the first handshake's expiry line.
+After the change: 0 failures of 424 runs, the same way, with the processor at 100%.
 
 ## Log
 

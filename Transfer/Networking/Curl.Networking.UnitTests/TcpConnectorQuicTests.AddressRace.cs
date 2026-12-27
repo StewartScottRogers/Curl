@@ -52,11 +52,29 @@ public sealed partial class TcpConnectorQuicTests
     {
         var clock = new ManualTimeProvider();
         var opener = new QuicServerChannelOpener();
-        var events = new RecordingTransferEvents();
+        var firstExpired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var events = new RecordingTransferEvents
+        {
+            OnInfo = line =>
+            {
+                if (line.EndsWith("ERR_HANDSHAKE_TIMEOUT", StringComparison.Ordinal))
+                {
+                    firstExpired.TrySetResult();
+                }
+            },
+        };
         var connector = Connector(opener, clock, resolver: new FakeDnsResolver(IPAddress.Loopback, SecondAddress));
 
+        // The clock moves only once the dial waits on it, so the two attempts never run at the same time (BL-7392):
+        // the second is dialled at 200 ms, the first expires at 10 s and the second 200 ms later.
         var connecting = connector.ConnectMultiplexedAsync(Target(events), CancellationToken.None).AsTask();
-        var result = await AdvanceUntilDoneAsync(clock, connecting);
+        await opener.WaitingToReceive.WaitAsync();
+        clock.Advance(200);
+        await opener.WaitingToReceive.WaitAsync();
+        clock.Advance(9800);
+        await firstExpired.Task;
+        clock.Advance(200);
+        var result = await connecting;
 
         Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
         Assert.AreEqual(2, events.Info.Count(line => line.EndsWith("ERR_HANDSHAKE_TIMEOUT", StringComparison.Ordinal)));
