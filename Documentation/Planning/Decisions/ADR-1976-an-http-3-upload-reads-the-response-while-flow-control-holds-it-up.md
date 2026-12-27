@@ -38,7 +38,6 @@ Measured on 2026-12-26 with curl 8.24.0 on Windows (the official build) and Linu
 ## Consequences
 
 - Against a server that answers a 200 and never opens its window again, a transfer without `-m` waits for ever, as curl's does.
-- A 200 that arrives while the upload is held up is written only once the upload has ended, so not at all when `-m` ends the transfer.
-  curl writes it at once; BL-7428 has that.
+- A 200 that arrives while the upload is held up is written when it arrives (ADR-1989).
 - When a server closes the connection right after a whole 413, Curl ends with exit 0, where curl, still waiting, gives 56.
 - DATA of the response that arrives during an upload is copied, since the next frame may be read before it is written.

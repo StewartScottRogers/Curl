@@ -21,18 +21,25 @@ public sealed partial class HttpProtocolHandler
         };
 
     /// <summary>
-    /// Gives what sends an HTTP/1.x request's body and goes on while a response that does not stop it is read, or
-    /// <see langword="null" /> for a request without a body and on an HTTP/2 or HTTP/3 stream.
+    /// Gives what sends a request's body and goes on while a response that does not stop it is read, over HTTP/1.x or on an
+    /// HTTP/2 or HTTP/3 stream, or <see langword="null" /> for a request without a body.
     /// </summary>
     private static HttpUploadDuringResponse? UploadDuringResponseOf(HttpRequestPlan plan, HttpEarlyResponseConnection? watch, HttpRequestBodyWriter upload)
     {
-        if (watch is null)
+        Action bodySent = () => ReportRequestSent(plan.Context.Events, plan.Framing, upload, bodyLeftUnsent: false);
+        if (watch is not null)
+        {
+            watch.HasLittleLeftToSend = () => HasLittleLeftToSend(plan, upload);
+            return new(watch.Turns, watch.FailWaitForResponse, upload, bodySent);
+        }
+
+        if (plan.Framing.Body is null || upload.ServerStoppableStream is null)
         {
             return null;
         }
 
-        watch.HasLittleLeftToSend = () => HasLittleLeftToSend(plan, upload);
-        return new(watch, upload, () => ReportRequestSent(plan.Context.Events, plan.Framing, upload, bodyLeftUnsent: false));
+        HttpUploadTurns turns = new();
+        return new(turns, turns.FailResponseWait, upload, bodySent);
     }
 
     /// <summary>

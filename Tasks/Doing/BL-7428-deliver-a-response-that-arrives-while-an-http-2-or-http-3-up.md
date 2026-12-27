@@ -38,6 +38,14 @@ and `FitnessStd459Tests` then fails. BL-7417 also changes how an HTTP/2 upload g
 
 ## Notes
 
+- 2026-12-27 (lane 2): Measured again with the native build of Curl and curl 8.24.0 on Windows and Linux (servers: lane 3's
+  h3s.cs and Srv2.cs, and a small h2c server). All the task's cases reproduced: Curl wrote no head and no body. It now writes the
+  same heads and bodies as curl (ADR-1989), also for the ADR-1950 amendment's stall, open-stall and TCP-reset cases.
+- `%{size_upload}`: equal for the 413 rows; over HTTP/3 both tools vary between runs in the same range (262035 to 524179).
+- One run of HTTP/3 `200` with the stream left open wrote nothing (000 at `-m 5`); 30 repeats did not show it again.
+- Left open: on Linux a TCP reset during the rest of an HTTP/2 upload is 55 where curl gives 18, now with the body.
+  An HTTP/3 `413` that ends the stream stays exit 0 where curl waits for `-m` (ADR-1976).
+
 ## Log
 
 - 2026-12-27: Created.

@@ -187,7 +187,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
                 return 0;
             }
 
-            await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
+            await ReceiveForReadAsync(framesSeen, cancellationToken).ConfigureAwait(false);
         }
 
         int count = Math.Min(unread.Length, buffer.Length);
@@ -469,12 +469,39 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             if (isResponseEnded)
             {
                 // Nothing more comes on the stream; how the write ends is told by IsWrittenAsync.
-                await Task.WhenAny(written).ConfigureAwait(false);
+                HandOverIfAnswered(written);
+                await AwaitOutOfTurnAsync(Task.WhenAny(written)).ConfigureAwait(false);
                 return;
             }
 
             await ReceiveUnlessWrittenAsync(written, framesSeen, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <inheritdoc />
+    public HttpUploadTurns? Turns { get; set; }
+
+    /// <summary>Does nothing: a connection lost after the response ended is not reported (ADR-1976).</summary>
+    public void ThrowFailureAfterUpload()
+    {
+    }
+
+    /// <summary>Hands a response already received to its reader (<see cref="Turns" />) when the write of DATA is held up.</summary>
+    private void HandOverIfAnswered(Task written)
+    {
+        if (Turns is { AreTaken: false } turns && HasReceivedFinal2xx && !written.IsCompleted)
+        {
+            turns.HandOver();
+        }
+    }
+
+    private ValueTask AwaitOutOfTurnAsync(Task task) => Turns?.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
+
+    /// <summary>Takes a frame for a read of the response, letting the upload beside it go on meanwhile.</summary>
+    private ValueTask ReceiveForReadAsync(int framesSeen, CancellationToken cancellationToken)
+    {
+        ValueTask receive = ReceiveFrameAsync(framesSeen, cancellationToken);
+        return Turns is { AreTaken: true } turns ? turns.AwaitResponseAsync(receive.AsTask()) : receive;
     }
 
     private async ValueTask<bool> IsWrittenAsync(Task written, CancellationToken cancellationToken)
@@ -508,7 +535,8 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     {
         using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task receive = ReceiveWhileSendingAsync(framesSeen, waiting.Token).AsTask();
-        await Task.WhenAny(written, receive).ConfigureAwait(false);
+        HandOverIfAnswered(written);
+        await AwaitOutOfTurnAsync(Task.WhenAny(written, receive)).ConfigureAwait(false);
         await waiting.CancelAsync().ConfigureAwait(false);
         try
         {

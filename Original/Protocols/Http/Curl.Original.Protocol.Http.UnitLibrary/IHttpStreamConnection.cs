@@ -50,4 +50,18 @@ internal interface IHttpStreamConnection : IConnection
     /// have arrived by then; it may read this stream as far as they go. By default nothing.
     /// </summary>
     Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; }
+
+    /// <summary>
+    /// Gets or sets the turns the upload and the response's reading take once a final status under 300 arrived while the
+    /// upload is held up, which hands the response to its reader (<see cref="HttpUploadTurns.HandOver" />), as curl 8.24.0
+    /// writes it when it arrives (measured, BL-7428 Notes); <see langword="null" />, the default, leaves it until the upload ends.
+    /// </summary>
+    HttpUploadTurns? Turns { get; set; }
+
+    /// <summary>
+    /// Fails, once the upload beside the response has ended, with a failure the upload met after the response had ended,
+    /// which no read of the response reports.
+    /// </summary>
+    /// <exception cref="HttpTransferException">The stream failed (exit 18, 56 or 92).</exception>
+    void ThrowFailureAfterUpload();
 }
