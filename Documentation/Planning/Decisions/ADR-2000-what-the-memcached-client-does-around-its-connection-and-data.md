@@ -20,3 +20,12 @@ how much of a piped upload is held. It does not say what becomes of the connecti
   `-d`'s data is already held and is not limited.
 - A reply is held whole and written only once complete, so a failure writes nothing.
 - `--ssl-reqd` with `memcached://` is exit 64, as for the other extensions without in-band TLS.
+
+## Login and TLS (BL-7451)
+
+- An answer to `version` other than `VERSION` or `CLIENT_ERROR unauthenticated` ends the transfer (exit 8) with the
+  password unsent: the specification says only when the password is sent.
+- A refused login is exit 67 with a fixed message; the server's text, which could repeat the password, is not shown.
+- A connection is pooled under the scheme and the user name, because a login belongs to its connection. It is asked about
+  once, when it is new.
+- A URL without credentials gives no login: `CLIENT_ERROR unauthenticated` is exit 67 (case L3).

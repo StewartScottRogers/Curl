@@ -24,7 +24,7 @@ Curl serves two groups of URL schemes, each protocol in its own class library.
   ADR-1263).
 - **Extended**, schemes Curl adds that curl refuses: `amqp`, `amqps`, `amqp1`, `amqp1s`,
   `az`, `abfs`, `abfss`, `coap`, `coaps`, `dns`, `gs`, `grpc`, `grpcs`, `kafka`, `kafkas`,
-  `mcp`, `mcps`, `mcp+stdio`, `memcached`, `mqtt5`, `mqtt5s`, `mqtt5+ws`, `nats`, `natss`, `oci`,
+  `mcp`, `mcps`, `mcp+stdio`, `memcached`, `memcacheds`, `mqtt5`, `mqtt5s`, `mqtt5+ws`, `nats`, `natss`, `oci`,
   `redis`, `rediss`, `s3`, `signalr`, `signalrs`, `smb`, `smbs`, `socketio`, `socketios`, `stomp`,
   `stomps`, `syslog`, `syslogs`, `webtransport`, `xmpp` and `xmpps`, plus any scheme served by a
   `curl-proto-<scheme>` helper program on `PATH`. `CURL_EXTENSIONS=0` switches every

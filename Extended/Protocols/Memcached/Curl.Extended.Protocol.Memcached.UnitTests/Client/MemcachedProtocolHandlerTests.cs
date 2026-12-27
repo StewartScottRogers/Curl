@@ -100,15 +100,55 @@ public sealed class MemcachedProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task Credentials_are_refused_rather_than_ignored()
+    public async Task Credentials_that_cannot_be_sent_are_exit_67_before_connecting()
     {
         var connector = new ScriptedMemcachedConnector(ConnectResult.Connected(new ScriptedMemcachedConnection(string.Empty)));
-        var context = new TransferContext { Url = CurlUrl.Parse("memcached://cache/get/k"), Output = new MemoryStream(), Credentials = new NetworkCredential("a", "s3cret") };
+        var context = new TransferContext { Url = CurlUrl.Parse("memcached://cache/get/k"), Output = new MemoryStream(), Credentials = new NetworkCredential("a", "two words") };
 
         TransferResult result = await ExecuteAsync(connector, context);
 
         Assert.AreEqual(CurlExitCode.LoginDenied, result.ExitCode);
         Assert.IsEmpty(connector.Targets);
+    }
+
+    [TestMethod]
+    [DataRow(false, "version\r\nget k\r\n")]
+    [DataRow(true, "get k\r\n")]
+    public async Task The_login_is_asked_about_only_on_a_new_connection(bool isReused, string sent)
+    {
+        var connection = new ScriptedMemcachedConnection((isReused ? string.Empty : "VERSION 1.6.39\r\n") + Value);
+        var connector = new ScriptedMemcachedConnector(ConnectResult.Connected(connection, timings: null, isReused: isReused));
+        var context = new TransferContext { Url = CurlUrl.Parse("memcached://cache/get/k"), Output = new MemoryStream(), Credentials = new NetworkCredential("a", "b") };
+
+        TransferResult result = await ExecuteAsync(connector, context);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(sent, connection.WrittenText);
+        Assert.AreEqual("memcached a", connector.Targets.Single().PoolScheme);
+    }
+
+    [TestMethod]
+    public async Task A_connection_lost_while_logging_in_is_exit_56()
+    {
+        var connection = new ScriptedMemcachedConnection(string.Empty) { FailsReads = true };
+        var connector = new ScriptedMemcachedConnector(ConnectResult.Connected(connection));
+        var context = new TransferContext { Url = CurlUrl.Parse("memcached://cache/get/k"), Output = new MemoryStream(), Credentials = new NetworkCredential("a", "b") };
+
+        TransferResult result = await ExecuteAsync(connector, context);
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.IsFalse(connection.IsMarkedReusable);
+    }
+
+    [TestMethod]
+    public async Task Memcacheds_connects_with_TLS_on_port_11211()
+    {
+        var connector = new ScriptedMemcachedConnector(ConnectResult.Connected(new ScriptedMemcachedConnection(Value)));
+
+        await ExecuteAsync(connector, new TransferContext { Url = CurlUrl.Parse("MEMCACHEDS://cache/get/k"), Output = new MemoryStream() });
+
+        ConnectTarget target = connector.Targets.Single();
+        Assert.AreEqual((11211, true, "memcacheds"), (target.Port, target.UseTls, target.PoolScheme));
     }
 
     [TestMethod]
@@ -201,8 +241,8 @@ public sealed class MemcachedProtocolHandlerTests
 
         IProtocolHandler handler = MemcachedExtension.CreateHandler(services);
 
-        CollectionAssert.AreEqual(new[] { "memcached" }, handler.SupportedSchemes.ToArray());
-        CollectionAssert.AreEqual(new[] { "memcached" }, MemcachedExtension.Description.Schemes.ToArray());
+        CollectionAssert.AreEqual(new[] { "memcached", "memcacheds" }, handler.SupportedSchemes.ToArray());
+        CollectionAssert.AreEqual(new[] { "memcached", "memcacheds" }, MemcachedExtension.Description.Schemes.ToArray());
     }
 
     private static Task<TransferResult> ExecuteAsync(ScriptedMemcachedConnection connection, string url, byte[]? postData = null, Stream? upload = null) =>

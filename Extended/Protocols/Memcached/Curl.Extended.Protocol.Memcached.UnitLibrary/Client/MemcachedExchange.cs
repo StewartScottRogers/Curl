@@ -1,3 +1,5 @@
+using System.Net;
+using Curl.Extended.Protocol.Memcached.Login;
 using Curl.Extended.Protocol.Memcached.Url;
 using Curl.Extended.Protocol.Memcached.Wire;
 using Curl.Extension.Abstractions;
@@ -13,12 +15,13 @@ internal sealed class MemcachedExchange(IConnection connection, CancellationToke
 {
     private readonly MemcachedReplyReader reader = new(connection, cancellationToken);
 
-    /// <summary>Runs <paramref name="command" /> and gives how the transfer ended.</summary>
-    internal async ValueTask<TransferResult> RunAsync(MemcachedUrlCommand command, byte[] request, long dataLength, Stream output, ITransferProgress progress)
+    /// <summary>Logs in when <paramref name="login" /> is given, runs <paramref name="command" /> and gives how the transfer ended.</summary>
+    internal async ValueTask<TransferResult> RunAsync(MemcachedUrlCommand command, byte[] request, long dataLength, Stream output, ITransferProgress progress, NetworkCredential? login)
     {
         TransferReport report = new() { UploadSize = dataLength, UploadSizeIsFinal = true };
         try
         {
+            await LogInAsync(login).ConfigureAwait(false);
             await SendAsync(request).ConfigureAwait(false);
             byte[] reply = await ReceiveAsync(command).ConfigureAwait(false);
             KeepWhenDrained();
@@ -34,6 +37,23 @@ internal sealed class MemcachedExchange(IConnection connection, CancellationToke
             }
 
             return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message)) with { Report = report };
+        }
+    }
+
+    private async ValueTask LogInAsync(NetworkCredential? login)
+    {
+        if (login is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await MemcachedLogin.RunAsync(connection, reader, login, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            throw new MemcachedReplyException(CurlExitCode.RecvError, "Failed logging in to memcached");
         }
     }
 
