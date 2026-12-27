@@ -334,7 +334,7 @@ internal sealed class HttpResponseHeadReader
 
         headCutByTimeout = true;
         byte[] unfinishedLine = lines.TakeRemaining();
-        if (lineHeld is { } held)
+        SizeOfCutHead = HttpContentLength.OfCutHead(builder.StatusCode, HeadersActedOn(lineHeld ?? unfinishedLine), IgnoresContentLength);        if (lineHeld is { } held)
         {
             lineHeld = null;
             HoldCutOffHeldLine(held, unfinishedLine);
@@ -348,6 +348,22 @@ internal sealed class HttpResponseHeadReader
         infoLineCutByTimeout ??= cutOffInfoLine;
         ForgetCutOffLines();
     }
+
+    /// <summary>
+    /// Gets the size curl has of a head <c>-m</c> cut, the "out of N bytes" of its message, or
+    /// <see langword="null" /> for none; set by <see cref="CutHeadByTimeout" />.
+    /// </summary>
+    internal long? SizeOfCutHead { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a header curl acted on was a <c>Content-Length</c> too large
+    /// to hold, which curl answers by not keeping the connection.
+    /// </summary>
+    internal bool ReadOverflowingContentLength { get; private set; }
+
+    // curl acts on a header once a byte that does not continue it follows.
+    private IReadOnlyList<HttpResponseHeader> HeadersActedOn(byte[] following) =>
+        following is [not (byte)' ' and not (byte)'\t', ..] ? builder.HeadersWithPending : builder.WholeHeaders;
 
     /// <summary>Reports, after the <c>-m</c> timeout message, the lines <see cref="CutHeadByTimeout" /> kept for it, once.</summary>
     internal void ReportLinesCutByTimeout()
@@ -1469,6 +1485,7 @@ internal sealed class HttpResponseHeadReader
     /// </summary>
     private void ReportHeaderLines(IReadOnlyList<byte[]> headerLines, string? infoLine)
     {
+        ReadOverflowingContentLength |= infoLine == HttpConnectionInfoLines.OverflowContentLength;
         if (infoLine is not null)
         {
             Events.ReportInfo(infoLine);

@@ -55,6 +55,12 @@ internal sealed class HttpResponseHeadBuilder
     /// <summary>Gets the head's headers, one still awaiting a continuation included.</summary>
     internal IReadOnlyList<HttpResponseHeader> HeadersWithPending => hasPendingHeader ? [.. headers, PendingHeader] : [.. headers];
 
+    /// <summary>Gets the current head's headers, one still awaiting a continuation left out.</summary>
+    internal IReadOnlyList<HttpResponseHeader> WholeHeaders => [.. headers];
+
+    /// <summary>Gets the status code of the last status line, 0 before the first.</summary>
+    internal int StatusCode => headStatusCode;
+
     /// <summary>
     /// Starts the next response's head with its status line, dropping the previous head's
     /// headers but keeping its bytes.
