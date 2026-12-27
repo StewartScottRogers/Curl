@@ -56,7 +56,9 @@ internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Fu
         {
             for (byte[]? text = first; text is not null; text = await rest.NextAsync(context.CancellationToken).ConfigureAwait(false))
             {
-                await channel.SendAsync(builder.Build(text), context.CancellationToken).ConfigureAwait(false);
+                byte[] sent = await channel.SendAsync(builder.Build(text), context.CancellationToken).ConfigureAwait(false);
+                context.Events.ReportDataSent(sent);
+                context.Progress.ReportUploaded(rest.BytesTaken, rest.Length);
             }
 
             await channel.CompleteAsync(context.CancellationToken).ConfigureAwait(false);
