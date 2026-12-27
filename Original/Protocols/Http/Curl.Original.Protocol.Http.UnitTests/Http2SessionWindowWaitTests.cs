@@ -46,6 +46,22 @@ public sealed class Http2SessionWindowWaitTests
         Assert.AreEqual(2, connection.ReadCount);
     }
 
+    // A stream that saw a buffered frame may find another stream took it: waiting for the connection then would never end
+    // once the server has sent everything, as with parallel uploads each answered 405 (BL-7469).
+    [TestMethod]
+    public async Task RouteBufferedFrameAsync_WithNoFrameBuffered_ReturnsWithoutReadingTheConnection()
+    {
+        InlineAnsweredConnection connection = new();
+        Http2Session session = new(connection);
+        Http2StreamConnection stream = await StartAsync(session, "GET /1 HTTP/1.1\r\nHost: h\r\n\r\n", 0);
+
+        await session.RouteBufferedFrameAsync(stream, CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(30));
+
+        Diagnostics.Act("connection reads", connection.ReadCount);
+        Diagnostics.Assert("connection reads", 0, connection.ReadCount);
+        Assert.AreEqual(0, connection.ReadCount);
+    }
+
     private static async Task<Http2StreamConnection> StartAsync(Http2Session session, string head, long bodyLength)
     {
         Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", bodyLength, ignoresBody: false);
