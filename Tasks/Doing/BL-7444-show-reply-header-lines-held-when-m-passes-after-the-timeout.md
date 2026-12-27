@@ -22,9 +22,11 @@ Found in BL-7401 to BL-7404, measured against curl 8.24.0 on Windows. Measure ag
 
 ## Acceptance criteria
 
-- [ ] Each held whole line appears in -v after the timeout message, as curl 8.24.0 writes it.
+- [x] Each held whole line appears in -v after the timeout message, as curl 8.24.0 writes it.
 
 ## Notes
+
+A line no later byte showed whole is shown after the timeout message. curl's order does not depend on timing: 80 of 80 repeated runs (4 cases, http and ws, 10 each) gave the same output on Linux. Commit: 'fix(http,ws): BL-7447 BL-7443 BL-7444 frame, keep and order a cut reply head's lines as curl does' (one commit: the three share the reply head readers). Compared with curl 8.24.0 through curl.exe on Windows and the linux-x64 build in a container without network. ADR-1980 and ADR-1981 updated.
 
 ## Log
 

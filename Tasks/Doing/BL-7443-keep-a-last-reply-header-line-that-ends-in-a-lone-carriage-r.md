@@ -22,9 +22,11 @@ Found in BL-7401 to BL-7404, measured against curl 8.24.0 on Windows. Measure ag
 
 ## Acceptance criteria
 
-- [ ] Both lines give curl 8.24.0's -D file and num_headers over http and ws, closed and timed out.
+- [x] Both lines give curl 8.24.0's -D file and num_headers over http and ws, closed and timed out.
 
 ## Notes
+
+A header line ending in a lone CR joins the head, closed or timed out; a colon-less one draws `Invalid response header`, and after a 1xx head the close is exit 52. Commit: 'fix(http,ws): BL-7447 BL-7443 BL-7444 frame, keep and order a cut reply head's lines as curl does' (one commit: the three share the reply head readers). Compared with curl 8.24.0 through curl.exe on Windows and the linux-x64 build in a container without network. ADR-1980 and ADR-1981 updated.
 
 ## Log
 

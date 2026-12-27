@@ -22,9 +22,11 @@ Found in BL-7401 to BL-7404, measured against curl 8.24.0 on Windows. Measure ag
 
 ## Acceptance criteria
 
-- [ ] Each case gives curl 8.24.0's exit code, -v lines, -D file and -w numbers through curl.exe.
+- [x] Each case gives curl 8.24.0's exit code, -v lines, -D file and -w numbers through curl.exe.
 
 ## Notes
+
+ws refuses a header once a byte of the next line is in, and a cut head with an acted-on Content-Length above zero ends with exit 18. Outside these cases, filed as a follow-up: the `with 0 out of N bytes received` wording under -m, and two -v closing lines. Commit: 'fix(http,ws): BL-7447 BL-7443 BL-7444 frame, keep and order a cut reply head's lines as curl does' (one commit: the three share the reply head readers). Compared with curl 8.24.0 through curl.exe on Windows and the linux-x64 build in a container without network. ADR-1980 and ADR-1981 updated.
 
 ## Log
 
