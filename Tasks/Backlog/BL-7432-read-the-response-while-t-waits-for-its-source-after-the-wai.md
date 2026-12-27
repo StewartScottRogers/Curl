@@ -1,5 +1,5 @@
 ---
-id: BL-7430
+id: BL-7432
 title: Read the response while -T . waits for its source after the wait for 100 Continue on Windows
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-27
 completed:
 ---
-# BL-7430 — Read the response while -T . waits for its source after the wait for 100 Continue on Windows
+# BL-7432 — Read the response while -T . waits for its source after the wait for 100 Continue on Windows
 
 ## Goal
 

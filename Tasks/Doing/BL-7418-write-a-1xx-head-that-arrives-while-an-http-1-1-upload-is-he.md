@@ -39,7 +39,7 @@ The response is read beside the upload by `HttpEarlyResponseConnection` (ADR-192
   `Expect: 100-continue`, the header file looked at while the transfer still ran and at its end: `100` at once; `100` after 1.5 s; `100` then a 413; `103`, `100`, 413; `100` then a closing
   200. All twelve rows are the same as curl's on both systems.
 - `-T -` from a slow source: curl does not write the 100 when it arrives. It blocks in the read of standard input and writes it once the source gives more, on both systems. Curl writes it
-  then too, or earlier, so there is nothing to match. curl does write it at once with `-T .` on Windows: Curl now does as well without `Expect`; after a wait for the 100 that ran out it does not (BL-7430).
+  then too, or earlier, so there is nothing to match. curl does write it at once with `-T .` on Windows: Curl now does as well without `Expect`; after a wait for the 100 that ran out it does not (BL-7432).
 - Found on the way and fixed here: a `100 Continue` and a 413 in one segment made Curl wait until `-m` (28), where curl delivers the 413 (0). The reader of the 100 had taken the 413's bytes.
 
 ## Log
