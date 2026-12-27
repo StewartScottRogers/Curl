@@ -29,11 +29,21 @@ An upload at a limited rate can so go on long after it was refused. Curl reads t
 
 ## Acceptance criteria
 
-- [ ] In the two cases above, with `--data-binary` and with `-T`, Curl stops where curl does, with its `-v` lines, measured against curl 8.24.0 on Windows and Linux; a 200 lets the upload go on.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] In the two cases above, with `--data-binary` and with `-T`, Curl stops where curl does, with its `-v` lines, measured against curl 8.24.0 on Windows and Linux; a 200 lets the upload go on.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Session lane 3, 2026-12-27. Measured over HTTP/1.1 with curl 8.24.0 and Curl on Windows and Linux: 26 cases at `--limit-rate`, 12000 bytes at 2000 a second and 3000 at 1000, the server answering after 1000 bytes and 1.3 s and reading on.
+  - curl stops at a 413 and at a 401 it answers with a second request (the server gets 4000 of 12000 bytes), also with `-T`, `-F`, `-T -`, a chunked body and after an `Expect` wait that ran out. A 200 is delivered at once and the body goes on; one with
+    `Connection: close` ends the upload. A connection the server closes ends it with exit 52, one it resets with exit 56, on both platforms.
+  - Before: `--data-binary` was sent whole each time, and `-T` too after an `Expect` wait. `-T` without one already stopped at a refusal, but a 200 was delivered only once the source gave more.
+- Now all 26 cases agree in output, exit code and `-v` lines, except that a 413 with `Connection: close` has other `-v` lines, at full speed too (BL-7439). No delay or polling was added: the wait for the rate, on the injected `TimeProvider`, is raced against the
+  one read of the connection.
+- Off Windows a reset counted as the connection's end (exit 52) whenever the response was read during the upload. That is right only while a write is held up; during the wait for the rate or for the source it is exit 56, as curl's.
+- Changed by this: a 401 answered with a second request while fewer than 2000 bytes are left now closes the connection at `--limit-rate`, as it does for a write held up, where curl sends the rest (BL-7438).
+- HTTP/2 and HTTP/3 have the same fault: BL-7437, after BL-7428.
 
 ## Log
 

@@ -26,6 +26,9 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
 
     private bool endedByServer;
 
+    // Whether a piece of the body is being written; until a write that failed has been looked into, it stays so.
+    private volatile bool isWriting;
+
     private readonly Lock receiveGate = new();
 
     private Task? receiving;
@@ -145,15 +148,18 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
             return false;
         }
 
+        isWriting = true;
+        bool isSent = await WriteUnlessStoppedAsync(bytes, keepsSendingOnError, cancellationToken).ConfigureAwait(false);
+        isWriting = false;
+        return isSent;
+    }
+
+    /// <summary>Writes one piece of the body as <see cref="SendUnlessStoppedAsync" /> says, once nothing has stopped the upload before it.</summary>
+    private async ValueTask<bool> WriteUnlessStoppedAsync(ReadOnlyMemory<byte> bytes, bool keepsSendingOnError, CancellationToken cancellationToken)
+    {
         using CancellationTokenSource sending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task sent = StartWriteAsync(bytes, sending.Token);
-        if (!sent.IsCompleted && !Turns.AreTaken)
-        {
-            await AwaitResponseWhileHeldAsync(sent, sending, cancellationToken).ConfigureAwait(false);
-            await CancelIfStoppedAsync(sent, sending, keepsSendingOnError).ConfigureAwait(false);
-            HandOverIfAnswered(sent, keepsSendingOnError);
-        }
-
+        await FollowResponseWhileHeldAsync(sent, sending, keepsSendingOnError, cancellationToken).ConfigureAwait(false);
         try
         {
             await Turns.AwaitOutOfTurnAsync(sent).ConfigureAwait(false);
@@ -173,6 +179,73 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
                 ? false
                 : throw FailedWrite(failure);
         }
+    }
+
+    /// <summary>
+    /// Waits <paramref name="delay" /> before the next piece of a body sent at a limited rate, and reads the response meanwhile as
+    /// <see cref="SendUnlessStoppedAsync" /> does while a write is held up: curl 8.24.0 polls the socket for reading while
+    /// <c>--limit-rate</c> holds the send, and stops at the same answers (measured, BL-7435 Notes).
+    /// </summary>
+    /// <param name="delay">How long the rate holds the next piece.</param>
+    /// <param name="timeProvider">The clock to wait on.</param>
+    /// <param name="keepsSendingOnError">Whether a status of 300 or above lets the body go on.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns><see langword="true" /> once the piece may go out; <see langword="false" /> as soon as sending stopped.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken" /> was cancelled.</exception>
+    internal async ValueTask<bool> DelayUnlessStoppedAsync(TimeSpan delay, TimeProvider timeProvider, bool keepsSendingOnError, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task delayed = Task.Delay(delay, timeProvider, waiting.Token);
+        await FollowResponseWhileHeldAsync(delayed, waiting, keepsSendingOnError, cancellationToken).ConfigureAwait(false);
+        if (StopsSending(keepsSendingOnError))
+        {
+            return false;
+        }
+
+        await Turns.AwaitOutOfTurnAsync(delayed).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Waits for a read of the body's source that is not over yet, until it ends or the response arrives. One that neither
+    /// refuses the request nor is a <c>101</c> is handed over to its reader while the read goes on, as curl 8.24.0 delivers it
+    /// before the source gives more (measured, BL-7435 Notes).
+    /// </summary>
+    /// <param name="read">The read of the source.</param>
+    /// <param name="reading">Cancels <paramref name="read" />, when an interim head fails the transfer.</param>
+    /// <param name="cancellationToken">Cancels the read of the response.</param>
+    /// <returns><see langword="true" /> when a status of 300 or above arrived before the read ended.</returns>
+    internal async ValueTask<bool> IsRefusedWhileReadingAsync(Task read, CancellationTokenSource reading, CancellationToken cancellationToken)
+    {
+        if (Turns.AreTaken)
+        {
+            return false;
+        }
+
+        await AwaitResponseWhileHeldAsync(read, reading, cancellationToken).ConfigureAwait(false);
+        if (read.IsCompleted || IsRefused)
+        {
+            return !read.IsCompleted;
+        }
+
+        HandOverIfAnswered(read, keepsSendingOnError: true);
+        return false;
+    }
+
+    /// <summary>
+    /// Reads the response while <paramref name="held" />, a write or a wait, is not over: what stops the upload cancels it, and any
+    /// other response is handed over to its reader. Does nothing once <paramref name="held" /> is over or the response is being read.
+    /// </summary>
+    private async ValueTask FollowResponseWhileHeldAsync(Task held, CancellationTokenSource heldCancellation, bool keepsSendingOnError, CancellationToken cancellationToken)
+    {
+        if (held.IsCompleted || Turns.AreTaken)
+        {
+            return;
+        }
+
+        await AwaitResponseWhileHeldAsync(held, heldCancellation, cancellationToken).ConfigureAwait(false);
+        await CancelIfStoppedAsync(held, heldCancellation, keepsSendingOnError).ConfigureAwait(false);
+        HandOverIfAnswered(held, keepsSendingOnError);
     }
 
     /// <summary>
@@ -359,11 +432,12 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     }
 
     /// <summary>
-    /// Tells whether <paramref name="failure" /> counts as the connection's end: off Windows a reset of a connection without TLS.
-    /// There curl 8.24.0 ends an upload held up at the reset with exit 52, and on Windows with exit 56 (measured, BL-7363 Notes).
+    /// Tells whether <paramref name="failure" /> counts as the connection's end: off Windows a reset of a connection without TLS
+    /// while a piece is written. There curl 8.24.0 ends an upload held up at the reset with exit 52, and on Windows with exit 56
+    /// (measured, BL-7363 Notes); while it waits for the rate or the body's source it ends with exit 56 on both (measured, BL-7435 Notes).
     /// </summary>
     private bool IsMetAsTheEnd(IOException failure) =>
-        !IsWindows && !IsSecure && failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset };
+        isWriting && !IsWindows && !IsSecure && failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset };
 
     /// <summary>
     /// Reads the connection into the replay buffer; the first time after <see cref="ReadOnAfter" /> it takes the other reader's
