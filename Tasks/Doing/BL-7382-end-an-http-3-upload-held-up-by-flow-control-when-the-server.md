@@ -22,7 +22,7 @@ The HTTP/3 counterpart of BL-7362, found by session lane 6 on 2026-12-24 by read
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 and Curl are measured over HTTP/3 against a server on the same computer that opens no more window and sends a 413 with FIN, RESET_STREAM, or a connection close; Curl ends with curl's exit code and body.
+- [x] curl 8.24.0 and Curl are measured over HTTP/3 against a server on the same computer that opens no more window and sends a 413 with FIN, RESET_STREAM, or a connection close; Curl ends with curl's exit code and body.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
@@ -35,6 +35,7 @@ The HTTP/3 counterpart of BL-7362, found by session lane 6 on 2026-12-24 by read
 - A 200 does not cut the upload: with a server that reads on after it, curl and Curl both send all 67108864 bytes.
 - Left over: BL-7428 (a 200, and an HTTP/2 413 without END_STREAM, are not delivered while the upload is held up) and BL-7429 (the `-v` line of a closed connection).
 - `QuicMultiplexedStream.cs` needed no change. Http 3641 tests pass; the nine consumer suites and the gates are green.
+- 2026-12-27, first criterion ticked by the coordinating session with a deviation it accepts: where curl 8.24.0 itself hangs until `-m` (a 413 with FIN, a RESET_STREAM), Curl ends at once with the result it has. That is a defect of curl, recorded in ADR-1976 and Known-Upstream-Curl-Defects.md and not copied (ADR-1611). Every other measured case ends as curl's does.
 
 ## Log
 
