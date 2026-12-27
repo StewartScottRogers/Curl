@@ -38,3 +38,4 @@ ADR-0817 left them out because the `TlsCipherSuite` list and `SslStream` lack th
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 9d901ef8 0192537e 63717af6 c271975f.

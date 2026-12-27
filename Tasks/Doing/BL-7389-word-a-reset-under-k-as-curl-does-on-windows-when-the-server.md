@@ -48,3 +48,4 @@ Read in the code, not proven: the text is the one for a server that refused a cl
 - 2026-12-26: Doing -> Backlog. Fix pushed (8b27a9990b); the refused-client-certificate criterion is not yet met, see Notes.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: a8e9a2e4 72001f5a b27aeb06 c271975f.
 - 2026-12-26: Doing -> Backlog. The fix holds and the remaining refusal differences are older than it; criterion 2 is not met, see Notes.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: a8e9a2e4 72001f5a b27aeb06 c271975f.
