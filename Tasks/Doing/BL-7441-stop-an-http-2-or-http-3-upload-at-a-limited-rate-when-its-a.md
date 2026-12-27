@@ -38,3 +38,4 @@ servers that answer after 1.5 s and then keep the stream's window open:
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 68bdf9e4 40307d67 c271975f.
