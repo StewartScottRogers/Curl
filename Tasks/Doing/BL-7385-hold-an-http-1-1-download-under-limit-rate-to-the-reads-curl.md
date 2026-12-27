@@ -22,12 +22,12 @@ Measured in BL-7273 (2026-12-24, curl 8.24.0 for Windows, loopback server, 30000
 
 ## Acceptance criteria
 
-- [ ] A unit test pins the counter, the message and the bytes written at the timeout.
-- [ ] The built curl and curl 8.24.0 give the same three numbers for the command above.
+- [x] A unit test pins the counter, the message and the bytes written at the timeout.
+- [x] The built curl and curl 8.24.0 give the same three numbers for the command above.
 
 ## Notes
 
-Lane 7 wrote an unbuilt, untested draft on 2026-12-26 before Stewart put syslog first: the commit `wip: unverified drafts of BL-7385 and BL-7245` on branch `lane-work/lane-7` (that branch is overwritten by lane 7's next save).
+Commit `fix(http): BL-7385 ...`, ADR-1983. Cause: HTTP/1.1 handed the limiter a whole read, and the limiter's clock started when the output was opened. Built curl on Windows, after the fix: 1024 at `-m 1`, 3072 at `-m 3`, 10240 at `-m 10` (one of three `-m 10` runs gave 9216), as curl 8.24.0. Linux curl 8.24.0 also gives 3072; Curl was not run on Linux. Gates: Core and Http over all consuming test projects (the one Core member then failing was BL-7245's, fixed there); Http again after the rebase, 0 failing.
 
 ## Log
 
