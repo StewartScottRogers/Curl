@@ -211,6 +211,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
         if (Http2Stream is { } http2)
         {
             http2.StopsUploadAtErrorStatus = WaitRanOut;
+            http2.WithholdsStoppedData = true;
         }
 
         if (Http3Stream is { } http3)

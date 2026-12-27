@@ -266,7 +266,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                 return 0;
             }
 
-            await ReceiveFrameAsync(framesSeen, cancellationToken, cancellationToken).ConfigureAwait(false);
+            await ReceiveForReadAsync(framesSeen, cancellationToken).ConfigureAwait(false);
         }
 
         int count = Math.Min(unread.Length, buffer.Length);
@@ -610,7 +610,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     private async ValueTask SendDataWithinWindowsAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         int offered = data.Length;
-        while (!data.IsEmpty && !StopsSendingData)
+        while (!data.IsEmpty && !StopsSendingData && !IsUploadStoppedForGood)
         {
             int framesSeen = framesTaken;
             await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
@@ -621,15 +621,62 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             {
                 if (IsUploadStopped)
                 {
-                    withheldData = data.ToArray();
-                    return;
+                    if (WithholdsStoppedData)
+                    {
+                        withheldData = data.ToArray();
+                        return;
+                    }
+
+                    continue;
                 }
 
-                await ReceiveWhileSendingAsync(framesSeen, cancellationToken, cancellationToken).ConfigureAwait(false);
+                await WaitForWindowAsync(framesSeen, cancellationToken).ConfigureAwait(false);
             }
         }
 
         CountBodyBytesNotSent(offered, data.Length);
+    }
+
+    /// <summary>
+    /// Takes a frame while DATA waits for window: the upload is then held up, so a response already received is first handed
+    /// to its reader (<see cref="Turns" />).
+    /// </summary>
+    private async ValueTask WaitForWindowAsync(int framesSeen, CancellationToken cancellationToken)
+    {
+        HandOverIfAnswered();
+        await AwaitOutOfTurnAsync(ReceiveWhileSendingAsync(framesSeen, cancellationToken, cancellationToken).AsTask()).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the rest of a body an error status stopped is kept, to be sent if the response
+    /// does not end, as it is for a request that waited for <c>100 Continue</c>; otherwise it is counted as not sent.
+    /// </summary>
+    internal bool WithholdsStoppedData { get; set; }
+
+    /// <summary>Whether an error status stopped the upload and nothing of the body is kept to be sent after all.</summary>
+    private bool IsUploadStoppedForGood => IsUploadStopped && !WithholdsStoppedData;
+
+    /// <inheritdoc />
+    public HttpUploadTurns? Turns { get; set; }
+
+    /// <inheritdoc />
+    public void ThrowFailureAfterUpload() => ThrowResetAfterResponseEnd();
+
+    private void HandOverIfAnswered()
+    {
+        if (Turns is { AreTaken: false } turns && HasReceivedFinal2xx)
+        {
+            turns.HandOver();
+        }
+    }
+
+    private ValueTask AwaitOutOfTurnAsync(Task task) => Turns?.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
+
+    /// <summary>Takes a frame for a read of the response, letting the upload beside it go on meanwhile.</summary>
+    private ValueTask ReceiveForReadAsync(int framesSeen, CancellationToken cancellationToken)
+    {
+        ValueTask receive = ReceiveFrameAsync(framesSeen, cancellationToken, cancellationToken);
+        return Turns is { AreTaken: true } turns ? turns.AwaitResponseAsync(receive.AsTask()) : receive;
     }
 
     /// <summary>The size of the chunks curl reads its upload in, whose first one it counts as uploaded even when the response ends before all of it goes out.</summary>
@@ -669,7 +716,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             DataRefusedAtFrame = null;
             await ReceiveUnlessGoneOutAsync(goneOut, framesSeen, cancellationToken).ConfigureAwait(false);
             bool isGivenUp = cancellationToken.IsCancellationRequested || goneOut.IsCanceled;
-            await (isGivenUp ? session.WaitForWriteAsync(goneOut, cancellationToken) : Task.CompletedTask).ConfigureAwait(false);
+            await AwaitOutOfTurnAsync(isGivenUp ? session.WaitForWriteAsync(goneOut, cancellationToken) : Task.CompletedTask).ConfigureAwait(false);
         }
     }
 
@@ -678,7 +725,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     {
         using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task receive = ReceiveWhileSendingAsync(framesSeen, waiting.Token, cancellationToken).AsTask();
-        await Task.WhenAny(goneOut.IsFaulted ? receive : goneOut, receive).ConfigureAwait(false);
+        await AwaitOutOfTurnAsync(Task.WhenAny(goneOut.IsFaulted ? receive : goneOut, receive)).ConfigureAwait(false);
         await waiting.CancelAsync().ConfigureAwait(false);
         try
         {

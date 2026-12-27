@@ -50,4 +50,23 @@ internal sealed class HttpUploadTurns
         await TakeAsync().ConfigureAwait(false);
         await task.ConfigureAwait(false);
     }
+
+    private readonly TaskCompletionSource uploadFailed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Ends a wait for the response (<see cref="AwaitResponseAsync" />) with the failure that stopped the upload.</summary>
+    /// <param name="failure">Why the body could not be sent.</param>
+    internal void FailResponseWait(HttpTransferException failure) => uploadFailed.TrySetException(failure);
+
+    /// <summary>
+    /// Waits for a read of an HTTP/2 or HTTP/3 stream's response as <see cref="AwaitOutOfTurnAsync" /> does, ending also
+    /// when the upload beside it fails (<see cref="FailResponseWait" />).
+    /// </summary>
+    /// <param name="read">The read waited for.</param>
+    /// <returns>A task that ends as <paramref name="read" /> does, or with the upload's failure.</returns>
+    /// <exception cref="HttpTransferException">The upload failed.</exception>
+    internal async ValueTask AwaitResponseAsync(Task read)
+    {
+        await AwaitOutOfTurnAsync(Task.WhenAny(read, uploadFailed.Task)).ConfigureAwait(false);
+        await (uploadFailed.Task.IsCompleted ? uploadFailed.Task : read).ConfigureAwait(false);
+    }
 }

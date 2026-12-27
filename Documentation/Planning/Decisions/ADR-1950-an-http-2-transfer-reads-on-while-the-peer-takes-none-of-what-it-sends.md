@@ -81,8 +81,7 @@ Decided:
 - A close, a TCP reset or an error reset that comes during the rest of the upload fails the transfer once the response is read.
 - Against a server that never opens its window again, a transfer without `-m` waits for ever, as curl's does.
 
-Curl writes a `200` only once its upload has ended, so not at all when `-m` or a failure to write ends the transfer first; curl
-writes it at once. BL-7428 has that.
+The `200` and its body are written when they arrive, also when `-m` or a failure to write then ends the transfer (ADR-1989).
 
-On Linux a TCP reset after the early `200` is Curl's exit 55 (`Send failure: Broken pipe`) with nothing of the response, where curl
-gives 18 with the body: a write finds the reset before a read does. It was exit 0 with a cut upload before this amendment.
+On Linux a TCP reset after the early `200` is Curl's exit 55 (`Send failure: Broken pipe`) with the body, where curl gives 18: a
+write finds the reset before a read does. It was exit 0 with a cut upload before this amendment.
