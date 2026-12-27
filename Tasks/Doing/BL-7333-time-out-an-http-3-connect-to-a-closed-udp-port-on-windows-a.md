@@ -28,6 +28,9 @@ Measured by session lane 4 on 2026-12-24, once each, on a busy computer, with th
 
 ## Notes
 
+- Measured again on 2026-12-27, the official curl 8.24.0 and a native build of Curl, `--http3-only https://127.0.0.1:9/`, five runs each. With `-k`, and with `--cacert`, under `-m 1`, `-m 5`, `--connect-timeout 3` and `-m 30`, both are exit 56, `Failed to connect to 127.0.0.1:9 after <n> ms: Failure when receiving data from the peer`, in every run. So the product needed no change; the test added pins the message under each kind of time limit, beside the test without one.
+- Cause of curl's delay: it loads the Windows system certificate stores (its default native CA) before it reads the socket, about 8.5 s on this computer (`-v --trace-time`: the gap before `Native: Windows System Stores ROOT+CA`). Without `-k` or `--cacert`, `-m 30` still ends with exit 56 after 8.5-9 s, and `-m 1`, `-m 5` and `--connect-timeout 3` are spent by the time the load ends, so curl reports exit 28 with the `recvfrom()` text after 9-10 s. Curl loads the stores without that wait and answers 56 at once. That is curl's speed, not its behaviour, and is not copied.
+
 ## Log
 
 - 2026-12-24: Created.
