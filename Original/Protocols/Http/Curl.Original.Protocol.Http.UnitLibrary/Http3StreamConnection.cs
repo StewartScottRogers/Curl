@@ -481,6 +481,20 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// <inheritdoc />
     public HttpUploadTurns? Turns { get; set; }
 
+    /// <inheritdoc />
+    public async ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken)
+    {
+        while (!held.IsCompleted && Turns is { AreTaken: false } && !StopsSendingData && !isResponseEnded)
+        {
+            int framesSeen = framesTaken;
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
+            await ReceiveUnlessWrittenAsync(held, framesSeen, cancellationToken).ConfigureAwait(false);
+        }
+
+        HandOverIfAnswered(held);
+        return StopsSendingData;
+    }
+
     /// <summary>Does nothing: a connection lost after the response ended is not reported (ADR-1976).</summary>
     public void ThrowFailureAfterUpload()
     {
