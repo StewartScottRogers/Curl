@@ -32,7 +32,10 @@ internal static class Pbes2Cipher
     // Those OpenSSL keeps in its legacy provider and LibreSSL has. RC2's parameters give its key length.
     private static readonly Dictionary<string, Cipher> LegacyCiphers = new()
     {
+        ["1.3.14.3.2.6"] = new(Mode.Ecb, DesBlockLength, DesBlockLength, Family.Des),
         ["1.3.14.3.2.7"] = new(Mode.Cbc, DesBlockLength, DesBlockLength, Family.Des),
+        ["1.3.14.3.2.8"] = new(Mode.Ofb, DesBlockLength, DesBlockLength, Family.Des),
+        ["1.3.14.3.2.9"] = new(Mode.Cfb, DesBlockLength, DesBlockLength, Family.Des),
         [Rc2Oid] = new(Mode.Cbc, 0, DesBlockLength, Family.Rc2),
         ["1.3.6.1.4.1.3029.1.2"] = new(Mode.Cbc, 16, Blowfish.BlockSize, Family.Blowfish),
         ["1.2.840.113533.7.66.10"] = new(Mode.Cbc, Cast128.MaximumKeySize, Cast128.BlockSize, Family.Cast128),
