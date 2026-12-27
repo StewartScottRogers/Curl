@@ -16,7 +16,6 @@ public sealed class OpenSslSignatureFailureTests
 {
     private const string Prefix = "TLS connect error: error:";
     private const string Sha256WithRsaOid = "1.2.840.113549.1.1.11";
-    private const string RsassaPssOid = "1.2.840.113549.1.1.10";
 
     [TestMethod]
     public void MessageOf_AnEcdsaIssuerWithAnotherKey_IsTheProvidersFailure()
@@ -45,7 +44,7 @@ public sealed class OpenSslSignatureFailureTests
         Array.Fill(block, (byte)fill);
         Convert.FromHexString(start).CopyTo(block.AsSpan());
 
-        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(2048), Sha256WithRsaOid, new byte[] { 5, 0 }, block);
+        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(2048), isPss: false, null, block);
 
         Assert.AreEqual(Prefix + expected, message);
         Assert.IsTrue(OpenSslSignatureFailure.Is(message));
@@ -61,7 +60,7 @@ public sealed class OpenSslSignatureFailureTests
         block[0] = (byte)first;
         block[^1] = (byte)last;
 
-        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(modulusBits), RsassaPssOid, PssParameters(32), block);
+        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(modulusBits), isPss: true, RsaPssSignatureParameters.Read(PssParameters(32)), block);
 
         Assert.AreEqual(Prefix + expected, message);
         Assert.IsTrue(OpenSslSignatureFailure.Is(message));
@@ -84,7 +83,18 @@ public sealed class OpenSslSignatureFailureTests
         encoding[^1] = 0xBC;
         byte[] block = [.. new byte[256 - encoding.Length], .. encoding];
 
-        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(modulusBits), RsassaPssOid, PssParameters(32), block);
+        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(modulusBits), isPss: true, RsaPssSignatureParameters.Read(PssParameters(32)), block);
+
+        Assert.AreEqual(Prefix + expected, message);
+        Assert.IsTrue(OpenSslSignatureFailure.Is(message));
+    }
+
+    [TestMethod]
+    [DataRow(255, "02000086:rsa routines::last octet invalid", DisplayName = "shorter than the key")]
+    [DataRow(257, "0200006C:rsa routines::data greater than mod len", DisplayName = "longer than the key")]
+    public void RsaMessageOf_APssSignatureOfAnotherLength_IsRefusedForItsLengthOnlyWhenLonger(int length, string expected)
+    {
+        var message = OpenSslSignatureFailure.RsaMessageOf(KeyLeavingTheSignatureAsItIs(2048), isPss: true, RsaPssSignatureParameters.Read(PssParameters(32)), new byte[length]);
 
         Assert.AreEqual(Prefix + expected, message);
         Assert.IsTrue(OpenSslSignatureFailure.Is(message));
@@ -99,7 +109,7 @@ public sealed class OpenSslSignatureFailureTests
         block[^1] = 0xBC;
 
         var message = OpenSslSignatureFailure.RsaMessageOf(
-            KeyLeavingTheSignatureAsItIs(modulusBits), RsassaPssOid, hasParameters ? PssParameters(32) : default, block);
+            KeyLeavingTheSignatureAsItIs(modulusBits), isPss: true, hasParameters ? RsaPssSignatureParameters.Read(PssParameters(32)) : null, block);
 
         Assert.AreEqual(Prefix + "02000068:rsa routines::bad signature", message);
     }
