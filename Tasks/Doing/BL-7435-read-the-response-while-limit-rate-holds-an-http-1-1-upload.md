@@ -38,3 +38,4 @@ An upload at a limited rate can so go on long after it was refused. Curl reads t
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 2377a7c4 40307d67 c271975f.

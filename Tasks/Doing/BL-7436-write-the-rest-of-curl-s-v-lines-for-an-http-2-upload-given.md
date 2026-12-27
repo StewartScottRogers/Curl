@@ -43,3 +43,4 @@ leaves the second out because an HTTP/2 head without `Content-Length` reads as c
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 0e7ed52f 40307d67 c271975f.
