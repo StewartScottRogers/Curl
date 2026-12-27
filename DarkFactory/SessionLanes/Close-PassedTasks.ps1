@@ -14,9 +14,12 @@ if (@(git -C $tree status --porcelain).Count) { throw "$tree has uncommitted cha
 git -C $tree fetch -q origin
 git -C $tree checkout -q --detach "origin/$branch"
 $utf8 = New-Object Text.UTF8Encoding $false; $closed = @(); $since = [DateTime]::UtcNow.AddDays(-30).ToString('yyyy-MM-dd')
+# One search of the history for all tasks; one for each took most of this script's time.
+$commits = @(git -C $tree log HEAD "--since=$since" '--format=%H %s' -- . ':(exclude)Tasks')
+if ($LASTEXITCODE -or -not $commits) { throw 'git log found no commits.' }
 foreach ($path in [IO.Directory]::GetFiles((Join-Path $tree 'Tasks/Doing'), 'BL-*.md')) {
     $id = [regex]::Match([IO.Path]::GetFileName($path), '^BL-\d+').Value
-    $code = @(git -C $tree log HEAD "--since=$since" '--format=%H %s' -- . ':(exclude)Tasks' | Where-Object { $_ -match "$id\b" } | ForEach-Object { $_.Substring(0, 40) })
+    $code = @($commits | Where-Object { $_ -match "$id\b" } | ForEach-Object { $_.Substring(0, 40) })
     if (-not $code) { "$id  in progress"; continue }
     $late = @($code | Where-Object { git -C $tree merge-base --is-ancestor $_ $ci.headSha; $LASTEXITCODE -ne 0 })
     if ($late) { "$id  code not in this run ($($late[0].Substring(0, 10)))"; continue }
