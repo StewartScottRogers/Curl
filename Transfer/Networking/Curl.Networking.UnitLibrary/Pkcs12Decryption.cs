@@ -19,7 +19,19 @@ internal static class Pkcs12Decryption
     /// <exception cref="AsnContentException">What was decrypted is no safe or private key, or the file is malformed.</exception>
     /// <exception cref="CryptographicException">The passphrase does not decrypt it, or it names an encryption that is not supported.</exception>
     public static byte[] WithFirstKeyAlone(byte[] contents, string passphrase, bool withLegacySchemes = false) =>
-        WithoutEncryptionAndMac(contents, passphrase, withLegacySchemes, new FirstKeyAlone(passphrase, withLegacySchemes));
+        WithFirstKeyAlone(contents, passphrase, withLegacySchemes, out _);
+
+    /// <summary>
+    /// As <see cref="WithFirstKeyAlone(byte[], string, bool)" />, saying too whether the key is one whose signatures the server
+    /// must refuse (<see cref="Pkcs12RsaKeyParts" />). LibreSSL's such key is left as it is, for the loader to refuse.
+    /// </summary>
+    public static byte[] WithFirstKeyAlone(byte[] contents, string passphrase, bool withLegacySchemes, out bool signsWrongly)
+    {
+        FirstKeyAlone keys = new(passphrase, withLegacySchemes);
+        var file = WithoutEncryptionAndMac(contents, passphrase, withLegacySchemes, keys);
+        signsWrongly = keys.SignsWrongly;
+        return file;
+    }
 
     /// <summary>
     /// Decrypts the safes and every private key, the legacy schemes included, and leaves out a key that does not decrypt, as Windows'
@@ -178,6 +190,8 @@ internal static class Pkcs12Decryption
 
         public IPrivateKeyChoice? ForNestedBags => this;
 
+        public bool SignsWrongly { get; private set; }
+
         public byte[]? PrivateKeyInfoOf(string bagType, byte[] value)
         {
             if (_hasFoundKey)
@@ -186,7 +200,10 @@ internal static class Pkcs12Decryption
             }
 
             _hasFoundKey = true;
-            return Pkcs12EcKeyCurve.Named(Pkcs12RsaKeyParts.MadeConsistent(ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes)));
+            var read = ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes);
+            var (consistent, signsWrongly) = Pkcs12RsaKeyParts.MadeConsistent(read);
+            SignsWrongly = signsWrongly && !withLegacySchemes;
+            return Pkcs12EcKeyCurve.Named(signsWrongly && withLegacySchemes ? read : consistent);
         }
     }
 

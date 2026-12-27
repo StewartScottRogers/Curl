@@ -256,7 +256,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   and `MlDsa`, SHA-224 hashed with its `DsaSignature.HashData`, and `rsa_pkcs1_sha224`'s
   DigestInfo block checked with the public operation as TLS 1.0's MD5+SHA-1 block is -
   and the RSA pre-master secret encryption), `TlsSigningKey` with `RsaTlsSigningKey`, `EcdsaTlsSigningKey`,
-  `Ed25519TlsSigningKey`, `Ed448TlsSigningKey` and `MlDsaTlsSigningKey` (the last two over
+  `Ed25519TlsSigningKey`, `Ed448TlsSigningKey` and `MlDsaTlsSigningKey` (and `SpoiledSignatureTlsSigningKey`, which flips a byte of another key's signatures, BL-7378; `Ed448` and `MlDsa`'s over
   `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064). `RsaTlsSigningKey`'s `RsaPssKeyRestriction` holds an
   `id-RSASSA-PSS` key to the one hash its parameters name (ADR-1865); when they name another one for MGF1, it signs with
   `Curl.Cryptography`'s `RsaPssSigning` (ADR-1890). A key whose parameters ask for a longer salt than that hash is

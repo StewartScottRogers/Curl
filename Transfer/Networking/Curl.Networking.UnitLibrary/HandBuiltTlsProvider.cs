@@ -1265,7 +1265,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return FailedBeforeHello(cipherFailure, events, messageTrace, targetHost);
         }
 
-        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild, OpenSslSecurityLevel.Of(_options));
+        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild, OpenSslSecurityLevel.Of(_options), OpenSslSuiteB.Of(_options));
         if (listFailure is not null)
         {
             return FailedBeforeHello(listFailure, events, messageTrace, targetHost);
@@ -1396,6 +1396,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificateChooser = clientCertificate.Chooser,
             RequestOcspStatus = _options.RequireCertificateStatus,
             MatchesOpenSslBuild = !_matchesSchannelBuild,
+            MayShareUnlistedGroups = !_matchesSchannelBuild && OpenSslSuiteB.Of(_options) is not null,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
@@ -1661,6 +1662,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // should not have sent (ADR-1895).
         internal bool MatchesOpenSslBuild { get; init; }
 
+        // OpenSSL's Suite B mode sends the default key shares though its groups list leaves them out (BL-7460).
+        internal bool MayShareUnlistedGroups { get; init; }
+
         // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
         internal int MinimumDhPrimeBits { get; init; }
 
@@ -1720,6 +1724,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             CipherSuites = [.. OfferedSuites.Where(Tls13RecordProtection.CanProtect)],
             SupportedGroups = alongsideTls12 ? Profile.SupportedGroups : [.. Profile.SupportedGroups.Where(TlsNamedGroup.CanShare)],
             KeyShareGroups = Profile.KeyShareGroups,
+            MayShareUnlistedGroups = MayShareUnlistedGroups,
             SignatureAlgorithms = ClientHelloProfileMapping.CheckableSignatureAlgorithms(Profile),
             CertificateCompressionAlgorithms = Profile.CertificateCompressionAlgorithms,
             ExtensionOrder = WithEncryptedClientHello(WithPadding(WithEarlyData(ClientHelloProfileMapping.ExtensionOrder(Profile, RequestOcspStatus)))),
@@ -1773,6 +1778,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ExtensionOrder = ClientHelloProfileMapping.Tls12ExtensionOrder(Profile, RequestOcspStatus),
             FixedExtensions = ClientHelloProfileMapping.Tls12FixedExtensions(Profile),
             InsertEmptyFragment = InsertsEmptyFragment(options),
+            AcceptsServerWithoutRenegotiationInfo = options.SystemPolicy.AcceptsServerWithoutRenegotiationInfo,
             KeyLog = KeyLog,
             HandshakeMessageObserver = HandshakeMessageObserver,
         };
