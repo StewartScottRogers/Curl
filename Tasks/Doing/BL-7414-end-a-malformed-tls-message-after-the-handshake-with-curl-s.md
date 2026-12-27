@@ -30,11 +30,20 @@ curl hands such a message back to `InitializeSecurityContext`, so its failure is
 
 ## Acceptance criteria
 
-- [ ] Each row ends with curl's exit code and text on the Schannel build, measured again first, or an ADR says why not.
-- [ ] A focused unit test in `Curl.Networking.UnitTests` pins each corrected text (ADR-0482) and is platform-neutral.
+- [x] Each row ends with curl's exit code and text on the Schannel build, measured again first, or an ADR says why not.
+- [x] A focused unit test in `Curl.Networking.UnitTests` pins each corrected text (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done by session lane 6 on 2026-12-27 in `98a60754a8`; ADR-1991.
+
+- **Cause.** curl hands a handshake message that comes once connected back to `InitializeSecurityContext`, so its failure is one of the handshake. Curl worded it as a failed read.
+- **Measured again** on Windows 11 with curl 8.24.0's Schannel build: every row of the table gives the same exit code and text, with and without `-v`. So do a malformed message inside the head and inside the body.
+- **Exit code.** `MissingCloseNotifyException.ExitCode` carries it, 56 unless named, and HTTP reports it.
+- **Left as they were.** Inside an HTTPS proxy's TLS tunnel nothing changes: not measured. The other protocols over TLS print the new text but still exit 56, and `ftps` prints `response reading failed (errno: 0)`: BL-7432.
+- **Tests.** `MalformedMessageAfterHandshakeTests` in `Curl.Networking.UnitTests`, and new cases in the HTTP and `Curl.Protocol.Abstractions` suites.
+- **Gates.** No member changed here fails one, measured from each library's own tests; CI's quality job has the last word.
 
 ## Log
 
