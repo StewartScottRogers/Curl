@@ -213,7 +213,7 @@ public sealed partial class TcpConnector
 
         // A pre-proxy behind a Unix domain socket has no address of its own; it is on this machine.
         var remoteEndPoint = dialed.RemoteEndPoint ?? new IPEndPoint(IPAddress.Loopback, route.FirstHop.Port);
-        return (new UdpTunnel(new CapsuleDatagramChannel(connection, remoteEndPoint, dropsUnknownCapsules: route.RequiresUpgradeReply), remoteEndPoint, request.NameResolved), null, null);
+        return (new UdpTunnel(new CapsuleDatagramChannel(connection, remoteEndPoint, dropsUnknownCapsules: route.RequiresUpgradeReply, reportInfo: target.Events.ReportInfo), remoteEndPoint, request.NameResolved), null, null);
     }
 
     /// <summary>

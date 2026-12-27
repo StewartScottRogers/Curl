@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 
@@ -26,7 +27,8 @@ namespace Curl.Networking;
 /// <param name="dropsUnknownCapsules">
 /// <see langword="true" /> for an extension's tunnel (EXT-173, BL-6530): a capsule of a type other than <c>DATAGRAM</c> and a <c>DATAGRAM</c> capsule with a Context ID other than 0 are dropped whole, as RFC 9297 section 3.2 and RFC 9298 section 4 say, instead of failing the receive as curl does (<see cref="DecodeDatagram" />).
 /// </param>
-internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint serverEndPoint, bool dropsUnknownCapsules = false) : IDatagramChannel
+/// <param name="reportInfo">Takes curl's <c>-v</c> line for a capsule that fails the receive, or <see langword="null" /> to write none.</param>
+internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint serverEndPoint, bool dropsUnknownCapsules = false, Action<string>? reportInfo = null) : IDatagramChannel
 {
     /// <summary>The capsule type of an HTTP Datagram (RFC 9297 section 3.5).</summary>
     internal const ulong DatagramCapsuleType = 0;
@@ -253,8 +255,36 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
         }
 
         var status = DecodeDatagram(_received.AsSpan(0, _receivedCount), destination, out var consumed, out payloadLength);
+        ReportRefusal(status);
         ConsumeReceived(consumed);
         return status;
+    }
+
+    // curl's -v line for a capsule its decode refuses; the bytes are still at the front of the bytes received.
+    private void ReportRefusal(DecodeStatus status)
+    {
+        if (status == DecodeStatus.Malformed && RefusalLine(_received.AsSpan(0, _receivedCount)) is { } line)
+        {
+            reportInfo?.Invoke(line);
+        }
+    }
+
+    // The line curl 8.24.0 writes (lib/vquic/capsule.c) for the type byte, the context ID or a length of 0; null for any other refusal.
+    private static string? RefusalLine(ReadOnlySpan<byte> received)
+    {
+        if (received[0] != DatagramCapsuleType)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Error! Invalid capsule type: {received[0]}");
+        }
+
+        QuicVariableLengthInteger.TryRead(received[1..], out var length, out var lengthBytes);
+        var contextId = received[1 + lengthBytes];
+        if (contextId != 0)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"Error! Invalid context ID: {contextId:x2}");
+        }
+
+        return length == 0 ? "Error! Invalid capsule length: 0" : null;
     }
 
     // Drops every unknown capsule at the front of the bytes received, its body too as it arrives (RFC 9297 section 3.2, RFC 9298 section 4):
