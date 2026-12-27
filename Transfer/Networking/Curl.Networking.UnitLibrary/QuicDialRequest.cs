@@ -52,6 +52,9 @@ internal sealed record QuicDialRequest(
     /// </summary>
     public TimeSpan? GivenConnectTimeout { get; init; }
 
+    /// <summary>Gets whether the handshake runs inside a CONNECT-UDP tunnel, whose failures curl words as their own (BL-7394).</summary>
+    public bool IsThroughTunnel { get; init; }
+
     /// <summary>Gets what this attempt shares with the others racing it; a dial of one channel has its own.</summary>
     public QuicRaceReport Race { get; init; } = new(1);
 

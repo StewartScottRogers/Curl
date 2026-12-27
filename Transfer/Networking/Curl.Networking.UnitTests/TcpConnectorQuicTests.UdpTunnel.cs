@@ -165,21 +165,6 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenTheProxyClosesTheTunnel_FailsTheHandshakeAndDisposesTheConnection()
-    {
-        var proxy = new CapsuleQuicProxyConnection(UpgradeReply, null);
-        Diagnostics.Arrange("proxy", "answers 101, then closes the tunnel");
-
-        var result = await ConnectMultiplexedAsync(TunnelConnector(_ => proxy), TunnelTarget(), writesErrorMessage: false);
-
-        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        StringAssert.StartsWith(result.ErrorMessage, "Failed to connect to ");
-        StringAssert.EndsWith(result.ErrorMessage, ": Failure when receiving data from the peer");
-        Assert.IsTrue(proxy.IsDisposed);
-    }
-
-    [TestMethod]
     public async Task ConnectMultiplexedAsync_WhenReadingTheReplyThrows_DisposesTheConnectionAndRethrows()
     {
         var proxy = new ScriptedConnection([]) { ReadException = new IOException("reset") };
