@@ -24,11 +24,15 @@ Linux tells one call only of the reset. When that is the held-up send, the read 
 
 ## Acceptance criteria
 
-- [ ] Curl gives curl 8.24.0's exit code and message in the case above, over cleartext and TLS, and over HTTP/1.1 and HTTP/2, in each of 20 runs.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Curl gives curl 8.24.0's exit code and message in the case above, over cleartext and TLS, and over HTTP/1.1 and HTTP/2, in each of 20 runs.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Commit `fix(networking): BL-7381 ...`; ADR-1995.
+- Still happened before the fix. Linux (Docker, 4 processors, loopback only, `--network none`), 64 MB `-H Expect:` upload to a server that stops reading and resets a second later, 20 runs each. curl 8.24.0 (`i81b4u/byo-curl:8.24.0-2026121601`): 56 `Recv failure: Connection reset by peer`, 20 of 20 for HTTP/1.1 and HTTP/2, cleartext and TLS. Curl before: HTTP/1.1 52 `Empty reply from server`, HTTP/1.1 over TLS 56 `Unexpected TLS EOF (missing close_notify)`, h2c 16; HTTP/2 over TLS did not finish within the run's 500 s.
+- Curl after: 56 `Recv failure: Connection reset by peer`, 20 of 20 in all four. Curl was a self-contained linux-x64 publish run by the JIT, not native AOT (no Linux AOT toolchain on this computer).
 
 ## Log
 

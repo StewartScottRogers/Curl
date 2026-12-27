@@ -22,9 +22,9 @@ Measured by session lane 4 on 2026-12-24, once each, on a busy computer, with th
 
 ## Acceptance criteria
 
-- [ ] curl is measured again, several times, on a quiet computer, and the cause of its delay is named.
-- [ ] Unit tests pin the exit code and message with and without a time limit.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl is measured again, several times, on a quiet computer, and the cause of its delay is named.
+- [x] Unit tests pin the exit code and message with and without a time limit.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
