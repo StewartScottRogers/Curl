@@ -23,6 +23,11 @@ internal static class TlsExtensionBlock
         HashSet<TlsExtensionType> seen = [];
         while (block.HasMore)
         {
+            if (!block.HoldsVector(2, after: sizeof(ushort)))
+            {
+                block.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.BadExtension);
+            }
+
             TlsExtensionType type = (TlsExtensionType)block.ReadUInt16();
             byte[] data = block.ReadOpaque(2);
             if (!seen.Add(type))
