@@ -101,14 +101,15 @@ public sealed partial class HttpProtocolHandler
             bool discardsBody = DiscardsBody(options, retry, actedOn, exchange.RedirectUrl);
             ReportAuthRetryRewind(plan, actedOn, retry, upload, responseConnection);
             SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection);
-            ReportIgnoredBody(plan, actedOn, discardsBody && !upload.CutShort);
             ReportUploadStopped(context.Events, upload, retry, discardsBody);
+            ReportIgnoredBody(plan, actedOn, upload, discardsBody);
             delivery = DeliveryOf(plan, actedOn, discardsBody);
             HttpDownloadConditions.ReportUndeliveredBody(context, actedOn, delivery);
             bool ignoresBody = IgnoresBody(plan, actedOn, delivery, discardsBody);
             headReader.ReportHeldLines();
             await ReadBodyAsync(plan, actedOn, body, TrailerStreamOf(requestStream, connection), delivery, ignoresBody, cancellationToken).ConfigureAwait(false);
             await FinishSendingBodyAsync(plan, actedOn, upload, watch, sending, responseConnection, sendFailedAfter2xx, cancellationToken).ConfigureAwait(false);
+            ReportStreamUploadAbortedForAuthRetry(plan, actedOn, retry, upload);
         }
         catch (HttpTransferException failure)
         {
