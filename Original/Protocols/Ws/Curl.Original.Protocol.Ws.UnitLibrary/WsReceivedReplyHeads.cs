@@ -44,9 +44,71 @@ internal sealed class WsReceivedReplyHeads
         lastHeadStart = bytes.Count;
     }
 
+    /// <summary>
+    /// Gets what tells whether curl refuses a head of this status and these bytes, so the reader ends it as soon as a
+    /// byte of the next line shows its last line whole (BL-7447). By default no head is refused.
+    /// </summary>
+    internal Func<int, byte[], bool> RefusesHead { get; init; } = static (_, _) => false;
+
+    /// <summary>Gets where the current head's last header line starts, or <see cref="Length" /> when it ends in none.</summary>
+    internal int LastHeaderLineStart
+    {
+        get
+        {
+            byte[] head = LastHead;
+            int start = head.Length == 0 ? 0 : head.AsSpan(0, head.Length - 1).LastIndexOf((byte)'\n') + 1;
+            return start == 0 || head.AsSpan(start).TrimEnd("\r\n"u8).IsEmpty ? Length : lastHeadStart + start;
+        }
+    }
+
     /// <summary>Adds one line, its line ending included, or the lone carriage return a close left.</summary>
     /// <param name="line">The line.</param>
     internal void Add(ReadOnlySpan<byte> line) => bytes.AddRange(line);
+
+    /// <summary>
+    /// Adds an unfinished header line ending in a carriage return to the current head, as curl 8.24.0 takes it
+    /// (measured, BL-7443): one with a colon as a header of its own, one starting with a blank folded into the header
+    /// before it. A lone carriage return begins the empty line, and any other line is not added.
+    /// </summary>
+    /// <param name="line">The bytes after the last whole line.</param>
+    /// <param name="start">Where the header the line belongs to starts.</param>
+    /// <returns><see langword="true" /> when the line was added.</returns>
+    internal bool TryAddHeaderCutAfterCarriageReturn(ReadOnlySpan<byte> line, out int start)
+    {
+        start = Length;
+        if (line.Length < 2 || line[^1] != (byte)'\r')
+        {
+            return false;
+        }
+
+        if (WsUpgradeResponseReader.IsBlankStart(line))
+        {
+            return TryFold(line, ref start);
+        }
+
+        if (line.StartsWith("HTTP/"u8) || !line.Contains((byte)':'))
+        {
+            return false;
+        }
+
+        Add(line);
+        return true;
+    }
+
+
+    private bool TryFold(ReadOnlySpan<byte> line, ref int start)
+    {
+        int lastLineStart = LastHeaderLineStart;
+        if (lastLineStart == Length)
+        {
+            return false;
+        }
+
+        start = lastLineStart;
+        CutTo(lastHeadStart + LastHead.AsSpan().TrimEnd("\r\n"u8).Length);
+        Add([(byte)' ', .. line.TrimStart(" \t"u8)]);
+        return true;
+    }
 
     /// <summary>Drops every byte from <paramref name="length" /> on: a refused header line and what follows it.</summary>
     /// <param name="length">How many bytes to keep.</param>
