@@ -35,3 +35,4 @@ Seen beside BL-7365 on 2026-12-27: `-v --trace-config doh` with a loopback DoH s
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 85792fc7 ac9ada50 c271975f.
