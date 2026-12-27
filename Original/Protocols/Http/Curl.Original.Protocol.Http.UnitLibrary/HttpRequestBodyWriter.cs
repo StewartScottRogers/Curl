@@ -900,7 +900,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
         await HttpConnectionSend.FlushAsync(connection, cancellationToken).ConfigureAwait(false);
         Task<int?> statusCode = watch.ReadStatusCodeAsync(cancellationToken);
-        await Task.WhenAny(read, statusCode).ConfigureAwait(false);
+        await watch.AwaitResponseWhileHeldAsync(read, reading, cancellationToken).ConfigureAwait(false);
         if (read.IsCompleted || !StopsSending(statusCode))
         {
             using (reading)

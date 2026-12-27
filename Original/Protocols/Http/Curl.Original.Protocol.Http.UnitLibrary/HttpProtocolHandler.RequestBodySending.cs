@@ -105,6 +105,7 @@ public sealed partial class HttpProtocolHandler
         }
 
         (responseConnection as HttpContinueWaitConnection)?.ReadOnThrough(watch!);
+        watch!.InterimHeadArrived = headReader.ReadInterimHeadAsync;
         upload.EarlyResponseRead = watch;
         await sending.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
         return false;
