@@ -11,6 +11,8 @@ namespace Curl.Extension.Composition;
 /// do not overlap. A host passes them to <see cref="TransferHooks.ActivatedBy" /> for each option group. Plain
 /// method references, no reflection, so native AOT sees every type. A hook that sends several requests, or changes a
 /// request's method or URL, is listed before the <c>--dpop</c> hook, so each request is signed on its own (ADR-1439).
+/// The <c>--checksum</c> and <c>--sigstore-bundle</c> hooks are listed before every hook that sends its own requests or puts a file
+/// together, so they judge the file that is written (ADR-2004).
 /// </summary>
 public static class ExtensionTransferHookCatalogue
 {
@@ -25,13 +27,13 @@ public static class ExtensionTransferHookCatalogue
         Curl.Extension.WebSocketSubprotocols.WebSocketSubprotocolsExtension.HookFor,
         Curl.Extended.Protocol.Coap.Observe.CoapObserveTransferHook.ActivatedBy,
         Curl.Extension.ServerSentEvents.ServerSentEventsExtension.HookFor,
+        Curl.Extension.Checksum.ChecksumExtension.HookFor,
+        Curl.Extension.Sigstore.SigstoreExtension.HookFor,
         Curl.Extension.SegmentedDownload.SegmentedDownloadExtension.HookFor,
         OAuth2.Options.OAuth2Options.ActivatedBy,
         Curl.Extension.ResumableUpload.ResumableUploadExtension.HookFor,
         Curl.Extension.WebDavTools.WebDavToolsExtension.HookFor,
         Curl.Extension.DeltaDownload.DeltaDownloadExtension.HookFor,
-        Curl.Extension.Checksum.ChecksumExtension.HookFor,
-        Curl.Extension.Sigstore.SigstoreExtension.HookFor,
         PrivacyPass.Options.PrivacyPassOptions.ActivatedBy,
         Curl.Extension.WebSocketRepl.WebSocketReplExtension.HookFor,
         Curl.Extension.ContentDigest.ContentDigestExtension.HookFor,

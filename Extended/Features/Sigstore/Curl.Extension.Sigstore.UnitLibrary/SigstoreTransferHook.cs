@@ -8,7 +8,9 @@ namespace Curl.Extension.Sigstore;
 /// <summary>
 /// The <c>--sigstore-bundle</c> transfer hook (ADR-1101). It runs curl's transfer with the body held back, the headers
 /// written as they arrive, and writes the body only when <see cref="SigstoreVerification" /> passes it. A body that fails
-/// is not written and the transfer fails with exit code 60; a transfer that fails itself is returned as it is.
+/// is not written and the transfer fails with exit code 60; a transfer that fails itself is returned as it is. A resumed
+/// download (<c>-C</c> past offset 0) is refused with exit 2 before it starts, because the hook sees only the received bytes, not
+/// the file prefix the signature also covers (ADR-2004).
 /// </summary>
 /// <param name="expectation">The bundle, and the identity, issuer and roots, or the key, the user gave.</param>
 internal sealed class SigstoreTransferHook(SigstoreExpectation expectation) : ITransferHook
@@ -21,6 +23,11 @@ internal sealed class SigstoreTransferHook(SigstoreExpectation expectation) : IT
         if (expectation.Refusal is { } refusal)
         {
             return TransferResult.Failure(CurlExitCode.FailedInit, refusal);
+        }
+
+        if (context.ResumeFrom is > 0)
+        {
+            return TransferResult.Failure(CurlExitCode.FailedInit, "--sigstore-bundle cannot verify a resumed download (-C): the hook sees only the bytes received, not the file prefix the signature also covers");
         }
 
         if (await ReadBundleAsync(expectation.BundlePath!, context.CancellationToken) is not { } bundle)
