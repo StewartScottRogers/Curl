@@ -1,3 +1,5 @@
+using Curl.Extension.Abstractions.Connection;
+
 namespace Curl.Extension.Abstractions.Certificates;
 
 /// <summary>
@@ -17,6 +19,17 @@ public interface ICertificateCheckHook
     /// </summary>
     /// <param name="tunnel">The tunnel.</param>
     void LookUpThrough(CertificateCheckTunnel tunnel)
+    {
+    }
+
+    /// <summary>
+    /// Hands the check what chooses the proxy for an endpoint, once, before any connection is checked. A check that makes lookups
+    /// of its own sends each through the proxy chosen for the server it asks, and refuses the chain when that proxy cannot be used
+    /// or does not carry the lookup; it never asks directly instead (ADR-2004). A tunnel it was handed comes first. By default,
+    /// for a check that opens nothing, it is not used.
+    /// </summary>
+    /// <param name="selectProxy">Chooses the proxy.</param>
+    void LookUpThroughProxyOf(EndpointProxySelector selectProxy)
     {
     }
 

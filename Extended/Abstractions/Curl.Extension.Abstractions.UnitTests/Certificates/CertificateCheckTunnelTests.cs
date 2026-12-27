@@ -68,11 +68,35 @@ public sealed class CertificateCheckTunnelTests
     }
 
     [TestMethod]
+    public void LookingUpThroughProxyOf_ASelector_HandsItToEachCheck()
+    {
+        EndpointProxySelector selector = EndpointProxySelection.Always(null);
+        CertificateCheckHooks checks = Checks();
+
+        Assert.AreSame(checks, checks.LookingUpThroughProxyOf(selector));
+
+        Assert.AreSame(selector, check.GivenSelector);
+        Assert.ThrowsExactly<ArgumentNullException>(() => checks.LookingUpThroughProxyOf(null!));
+    }
+
+    [TestMethod]
+    public async Task CarryingStreamsOnly_AConnector_KeepsItAndRefusesDatagrams()
+    {
+        CertificateCheckTunnel path = CertificateCheckTunnel.CarryingStreamsOnly(curl);
+
+        DatagramOpenResult opened = await path.DatagramConnector.OpenAsync("192.0.2.53", 53, CancellationToken.None);
+
+        Assert.AreSame(curl, path.Connector);
+        Assert.IsNull(opened.Channel);
+    }
+
+    [TestMethod]
     public void LookUpThrough_ACheckThatOpensNothing_ChangesNothing()
     {
         ICertificateCheckHook passive = new PassiveHook();
 
         passive.LookUpThrough(new CertificateCheckTunnel(curl, curl));
+        passive.LookUpThroughProxyOf(EndpointProxySelection.Always(null));
 
         Assert.AreSame(Check, passive.Option);
     }
@@ -97,7 +121,11 @@ public sealed class CertificateCheckTunnelTests
 
         public CertificateCheckTunnel? GivenTunnel { get; private set; }
 
+        public EndpointProxySelector? GivenSelector { get; private set; }
+
         public void LookUpThrough(CertificateCheckTunnel tunnel) => GivenTunnel = tunnel;
+
+        public void LookUpThroughProxyOf(EndpointProxySelector selectProxy) => GivenSelector = selectProxy;
 
         public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
             throw new NotSupportedException("never checks");

@@ -26,7 +26,7 @@ public static class DaneExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "dane",
-        "Validates the server's TLSA records with DNSSEC from the root trust anchors and refuses a certificate chain they do not match (exit 60) (RFC 4033-4035, RFC 6698, RFC 7671). With --ssh-jump, --wireguard or --masque the resolver is asked through the tunnel, and a transfer whose lookup the tunnel cannot carry fails.",
+        "Validates the server's TLSA records with DNSSEC from the root trust anchors and refuses a certificate chain they do not match (exit 60) (RFC 4033-4035, RFC 6698, RFC 7671). With --ssh-jump, --wireguard or --masque the resolver is asked through the tunnel, and otherwise through the proxy -x, a SOCKS option or a proxy variable selects for it, over TCP; --noproxy <resolver> asks it directly. A transfer whose lookup the tunnel or the proxy cannot carry fails.",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc6698"));
@@ -40,12 +40,12 @@ public static class DaneExtension
     public static ICertificateCheckHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.ValueOf(Option) is { } resolver ? new DaneCheckHook(resolver, TimeProvider.System, LookupThrough) : null;
+        return values.ValueOf(Option) is { } resolver ? new DaneCheckHook(resolver, TimeProvider.System, LookupThrough) { ProxyAccess = DaneProxyAccess.From(values) } : null;
     }
 
-    /// <summary>Builds a lookup that queries <paramref name="resolver" /> over the network, or through the tunnel, checked against the system clock.</summary>
+    /// <summary>Builds a lookup that queries <paramref name="resolver" /> over the network, or through the tunnel or proxy, checked against the system clock.</summary>
     /// <param name="resolver">The recursive resolver <c>--dane</c> named.</param>
-    /// <param name="tunnel">The tunnel every query goes through, or <see langword="null" /> to query directly (ADR-1828).</param>
+    /// <param name="tunnel">The tunnel or proxy path every query goes through, or <see langword="null" /> to query directly (ADR-1828, ADR-2004).</param>
     /// <returns>The lookup, from the root trust anchors.</returns>
     internal static TlsaLookup LookupThrough(DaneResolverAddress resolver, CertificateCheckTunnel? tunnel)
     {

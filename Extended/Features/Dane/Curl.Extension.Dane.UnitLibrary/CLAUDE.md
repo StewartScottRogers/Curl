@@ -4,7 +4,7 @@ The `--dane <resolver>` extension (ADR-0999, ADR-1123, ADR-1156): DNSSEC validat
 matching, built up by BL-4151's split: BL-4333 the wire codec, BL-4334, BL-4335 and BL-4332 their own folders, and
 BL-4151 the option, the hook and the catalogue lines. Namespaces `Curl.Extension.Dane` and one per folder. Tested
 against RFC 1035, RFC 4034, RFC 4035, RFC 5155, RFC 6698, RFC 7671 and RFC 6891, not against curl. It references `Curl.Protocol.Abstractions`, `Curl.Extension.Abstractions`,
-`Curl.Networking`, `Curl.Cryptography` and `Curl.Tls`, and no other extension: `Curl.Extension.EncryptedDns`'s A/AAAA codec is
+`Curl.Core` (proxy text), `Curl.Networking`, `Curl.Cryptography` and `Curl.Tls`, and no other extension: `Curl.Extension.EncryptedDns`'s A/AAAA codec is
 that extension's own, so this one is separate.
 
 - `Wire/`: the DNSSEC-aware DNS message codec.
@@ -36,6 +36,8 @@ that extension's own, so this one is separate.
     registers in its option, description and certificate check hook catalogues; `LookupThrough` builds the networked
     `TlsaLookup` (UDP, then TCP when truncated or no channel opens; five seconds a query, root trust anchors), over the
     tunnel `DaneCheckHook.LookUpThrough` was lent, never directly then (ADR-1828), or with the system resolver without one.
+  - `Lookup/DaneProxyAccess` gives the path through the proxy the host's `EndpointProxySelector` chooses for the resolver when there
+    is no tunnel: TCP in the proxy's tunnels, no UDP, and a refusal, never a direct lookup, when the proxy fails (ADR-2004).
   - `DaneResolverAddress.Parse` reads the `--dane` value: `host`, `host:port`, a bare IPv6 address or `[IPv6]:port`.
   - `DaneCheckHook` refuses a chain curl accepted (exit 60) when the TLSA RRset (`_<port>._tcp.<host>`, or `_udp` for a UDP service, ADR-1695) is bogus, gets no usable answer, or
     is secure with usable records none of which matches; an insecure zone, a proved absence, no usable records or a
