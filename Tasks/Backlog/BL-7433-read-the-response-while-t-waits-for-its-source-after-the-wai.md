@@ -35,6 +35,10 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
 
 ## Notes
 
+- Session lane 3, 2026-12-27, after BL-7435, which changed both places the Context names. Measured again on Windows with `-T .`: the four cases, and a 200 that keeps its connection, are now written when they arrive, as curl does. Left are `-v` lines only: with a closing 200
+  Curl lacks `we are done reading and this is set to close, stop send` and counts what the source gave later (`abort upload after having sent 14 bytes` for curl's 7); after the wait it lacks `Done waiting for 100-continue` and, for an answer that stops
+  the upload, the count in `abort upload`; a closing 413 is BL-7439. Not measured on Linux.
+
 ## Log
 
 - 2026-12-27: Created.

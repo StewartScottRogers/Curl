@@ -36,7 +36,7 @@ leaves the second out because an HTTP/2 head without `Content-Length` reads as c
 
 - [x] Curl's `-v` lines for that `401`, over HTTP/2 and HTTP/3, are curl 8.24.0's, measured on Windows and Linux.
 - [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
