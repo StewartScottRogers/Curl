@@ -65,6 +65,10 @@ public sealed class HttpCutHeadSizeTests
         Assert.AreEqual(closing, events.Events[^1]);
     }
 
+    [TestMethod]
+    public void OfCutHead_InvalidContentLength_GivesNoSize() =>
+        Assert.IsNull(HttpContentLength.OfCutHead(200, [new HttpResponseHeader("Content-Length", "x")], ignoresContentLength: false));
+
     private static ValueTask<TransferResult> RunAsync(IConnection connection, RecordingTransferEvents events, TimeProvider time, bool ignoresContentLength) =>
         new HttpProtocolHandler(QueueConnector.For(connection), new SilentAuthenticator())
             .ExecuteAsync(new TransferContext
