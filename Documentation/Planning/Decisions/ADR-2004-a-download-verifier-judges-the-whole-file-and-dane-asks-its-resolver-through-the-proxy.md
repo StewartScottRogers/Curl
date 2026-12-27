@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-27
-- Decision: Decided by Claude under Stewart's delegation (BL-7463, BL-7470)
+- Decision: Decided by Claude under Stewart's delegation (BL-7463, BL-7470, BL-7478, BL-7482)
 - Amends: [ADR-1101](ADR-1101-sigstore-bundle-verifies-a-download-before-it-is-written.md) (a resumed download), [ADR-1156](ADR-1156-dane-extension-checks-tlsa-records-validated-from-the-root-with-dane.md) and [ADR-1828](ADR-1828-a-certificate-checks-own-lookups-go-through-the-tunnel-or-are-refused.md) (how `--dane` reaches its resolver)
 
 ## Context
@@ -47,5 +47,24 @@ each segment pass and the joined file differ.
   the system's resolver, as the resolver's name is without a proxy. Neither names the server.
 - As in ADR-1716 a proxy credential is sent as `Basic` only.
 - `--mldsa-verify` and `--require-sct` make no lookup and judge no body. `--content-digest` judges each response's own content, which for a
-  `206` is the part received (RFC 9530), and does not claim more. Neither changes.
+  `206` is the part received (RFC 9530), and does not claim more.
 - A plain `>> file` in the shell still appends a verified body to whatever is there; Curl cannot see it.
+
+## Added for BL-7478 and BL-7482: what a storage upload stores, and what `--content-digest` judges
+
+The same review found that an `s3`, `gs`, `az` or `abfs` upload of a file that shrank stored what was left with exit 0, that an S3
+multipart completion answered with anything but an `Error` counted as success, and that `--content-digest` failed correct transfers.
+
+- **An upload is as long as its source was when the transfer started** (`StartLengthUpload`). A source that ends sooner fails with exit
+  26 and the message curl gives for `-T` over HTTP. Bytes added later are not sent, as curl sends none past its `Content-Length`.
+  `-T -` has no length and is read to its end; so is a source of length zero, which Linux gives for the files of `/proc`.
+- **Nothing is made final.** A source that shrinks within the first part, block or, for `gs`, at all is found before any request. Later, S3
+  gets AbortMultipartUpload, also when an upload of unknown length passes 10,000 parts, and Azure gets no block list. A Data Lake upload
+  begins by creating the file, which replaces an old one: that waits for the first block, and if the source shrinks after it
+  the file created is deleted, on the condition that it still has the ETag it was created with. An old file of that name is lost then.
+- **Only a `CompleteMultipartUploadResult` completes an S3 upload**; an `Error` stays exit 22, and any other body is exit 8. The upload is not aborted
+  then, since the object may exist.
+- **`--content-digest` does not judge content curl left out of the output**: a redirect `-L` follows, a 416 to a `-C` download that is
+  complete, and a whole answer exactly as long as the `-C` offset, which curl does not read. Every other response is judged, the last one of a chain included.
+- `Repr-Digest` covers the whole representation, so a `206` that is a part cannot be judged by it; one whose `Content-Range` is
+  all of it now is.
