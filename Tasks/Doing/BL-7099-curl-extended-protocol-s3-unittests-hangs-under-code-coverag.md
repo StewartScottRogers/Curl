@@ -22,9 +22,11 @@ Measured on 2026-12-22 during BL-6996 (lane worktree, SDK 10.0.405): with --coll
 
 ## Acceptance criteria
 
-- [ ] The project runs to completion under coverage, or the cause is named in Notes with what was measured.
+- [x] The project runs to completion under coverage, or the cause is named in Notes with what was measured.
 
 ## Notes
+
+- 2026-12-27, session lane 7: it no longer happens. `dotnet test Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests --collect "Code Coverage;Format=cobertura" --blame-hang-timeout 4m`, three runs on the Windows lane PC: exit 0 each, 318 passed, 18 s, 8 s and 7 s. No code change. The 2026-12-22 cause was not established and could not be reproduced.
 
 ## Log
 
