@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.UploadReports.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7412 — Say what is left of a running upload when a 401 is answered with a resend
 
@@ -53,3 +53,4 @@ and Curl writes only the first line. When the `401` has `Connection: close`, cur
 
 - 2026-12-26: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d453b591 c87e639f c271975f.
+- 2026-12-27: Doing -> Done. CI run 52090115721 passed
