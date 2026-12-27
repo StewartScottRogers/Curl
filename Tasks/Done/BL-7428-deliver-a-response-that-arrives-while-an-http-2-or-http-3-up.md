@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7428 — Deliver a response that arrives while an HTTP/2 or HTTP/3 upload is still being sent
 
@@ -50,3 +50,4 @@ and `FitnessStd459Tests` then fails. BL-7417 also changes how an HTTP/2 upload g
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: aca4b928 8e11bbdb 99ac6f5e 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52114726820 passed
