@@ -21,6 +21,16 @@ internal static class FtpTransferMessages
     /// </summary>
     internal const string DataConnectTimeout = "connect timeout";
 
+    /// <summary>
+    /// curl 8.24.0's exit 28 message for an active data connection whose TLS handshake a time limit ended, no data byte
+    /// having arrived (measured, STD-626).
+    /// </summary>
+    /// <param name="milliseconds">The time since the operation began.</param>
+    /// <param name="expectedSize">The download's size, or <see langword="null" /> when unknown or for an upload.</param>
+    /// <returns>The message.</returns>
+    internal static string OperationTimedOutBeforeData(long milliseconds, long? expectedSize) =>
+        Format($"Operation timed out after {milliseconds} milliseconds with 0 {(expectedSize is { } size ? Format($"out of {size} ") : string.Empty)}bytes received");
+
     /// <summary>curl 8.24.0's exit 28 message for a passive data connection <c>--connect-timeout</c> ended (measured, BL-7017).</summary>
     internal static string DataConnectionTimeout(long milliseconds) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timeout after {milliseconds} ms");
