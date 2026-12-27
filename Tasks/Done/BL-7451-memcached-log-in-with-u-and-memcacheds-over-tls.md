@@ -8,7 +8,7 @@ depends-on: [BL-7450]
 touches: [Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Client, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Login, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Internals.md, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitTests/Client, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitTests/Login, Documentation/Protocols.md, README.md, Hosts/Curl/Curl.Console.UnitTests/MemcachedsCommandLineTests.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Memcached, Documentation/Conformance/Extended/CurlSurface-Transfer-Memcached.md]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7451 — Memcached: log in with -u, and memcacheds:// over TLS
 
@@ -52,3 +52,4 @@ Built in commit b726292a80 (ADR-2000, "Login and TLS"); its CI run passed. Proof
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 91f3a87d d267058b 78d7ddd8 97c134ae 2c0c7c00 f2fcf954 20ba3a75 162f8b9f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52149492548 passed

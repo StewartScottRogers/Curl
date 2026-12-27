@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CurvesAndSignatureAlgorithms.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-27
 ---
 # BL-7230 — Offer no TLS 1.2 suite whose authentication --sigalgs leaves without a scheme in the OpenSSL build
 
@@ -42,3 +42,4 @@ A unit test of these cases must not wait for a server: while Curl still sends th
 
 - 2026-12-23: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 8f57d4ef b83a0326 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52149492548 passed
