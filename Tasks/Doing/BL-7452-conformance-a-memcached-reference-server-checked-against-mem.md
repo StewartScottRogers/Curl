@@ -36,3 +36,4 @@ Needs nothing from the client, so it is built at the same time. The Redis and Sy
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 3c9bd8a3 53005065 0645f917 bf9af975 162f8b9f 5b435bc9.
