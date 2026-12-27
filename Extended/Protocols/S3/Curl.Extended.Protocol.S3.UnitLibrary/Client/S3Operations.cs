@@ -3,6 +3,7 @@ using System.Text;
 using Curl.Extended.Protocol.S3.Http;
 using Curl.Extended.Protocol.S3.Xml;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.S3.Client;
@@ -112,7 +113,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// <summary>
     /// Uploads <paramref name="upload"/> to <paramref name="key"/>: in one PutObject when it is shorter than a part, otherwise in
     /// parts of <c>partSize</c> bytes, or as many more as keep a known length within the part count (<see cref="PartSizeFor"/>),
-    /// the last one shorter. An upload of unknown length that outgrows the part count stops before the part past it (ADR-1775). A URL query names what the PutObject writes (for example
+    /// the last one shorter. A source that shrinks stops it before the object is made (<see cref="StartLengthUpload"/>), and parts already sent are aborted. An upload of unknown length that outgrows the part count stops before the part past it (ADR-1775). A URL query names what the PutObject writes (for example
     /// <c>?tagging</c>, PutObjectTagging), so it goes on that request, and an upload that would need parts is refused (ADR-1687).
     /// </summary>
     /// <param name="key">The object key.</param>
@@ -120,13 +121,14 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// <param name="query">The URL's own query parameters, sent and signed with the PutObject, which then carries <c>Content-MD5</c> too.</param>
     /// <param name="progress">Told the bytes sent so far after each request, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
-    /// <exception cref="S3TransferException">Exit 4, before any request, when S3 defines no such query for an upload (ADR-1819), or there is a query and the upload fills a part; exit 25 when it is too long for S3.</exception>
+    /// <exception cref="S3TransferException">Exit 4, before any request, when S3 defines no such query for an upload (ADR-1819), or there is a query and the upload fills a part; exit 25 when it is too long for S3; exit 26 when the source shrank.</exception>
     internal async Task<long> UploadAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query, Stream upload, ITransferProgress progress)
     {
         S3WriteQueryRefusal.RefuseUnknownUploadQuery(query);
         string path = endpoint.PathOf(bucket, key);
-        int size = upload.CanSeek ? PartSizeFor(upload.Length - upload.Position, partSize) : partSize;
-        byte[] first = await ReadPartAsync(upload, size);
+        StartLengthUpload source = new(upload, (exitCode, message) => new S3TransferException(exitCode, message));
+        int size = source.Length is { } length ? PartSizeFor(length, partSize) : partSize;
+        byte[] first = await source.ReadPieceAsync(size, cancellationToken);
         if (first.Length < partSize)
         {
             long sentWhole = await client.ExchangeAsync("PUT", path, query, first, _ => Task.FromResult((long)first.Length), sendContentMd5: query.Count > 0);
@@ -139,22 +141,17 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
             throw new S3TransferException(CurlExitCode.NotBuiltIn, string.Create(CultureInfo.InvariantCulture, $"s3:// does not support a ?query on an upload of {partSize} bytes or more, which would be a multipart upload"));
         }
 
-        return await UploadInPartsAsync(path, upload, first, size, progress);
+        return await UploadInPartsAsync(path, source, first, size, progress);
     }
 
-    private async Task<long> UploadInPartsAsync(string path, Stream upload, byte[] first, int size, ITransferProgress progress)
+    private async Task<long> UploadInPartsAsync(string path, StartLengthUpload upload, byte[] first, int size, ITransferProgress progress)
     {
         S3MultipartUpload started = await client.ExchangeAsync("POST", path, [new("uploads", string.Empty)], [], ReadInitiatedAsync);
         List<S3UploadedPart> parts = [];
         long sent = 0;
-        for (byte[] part = first; part.Length > 0; part = await ReadPartAsync(upload, size))
+        for (byte[] part = first; part.Length > 0; part = await ReadNextPartAsync(path, started.UploadId, upload, parts.Count, size))
         {
             int number = parts.Count + 1;
-            if (number > MaxPartCount)
-            {
-                throw new S3TransferException(CurlExitCode.UploadFailed, string.Create(CultureInfo.InvariantCulture, $"An S3 upload of unknown length needs more than {MaxPartCount} parts of {size} bytes; upload a file, whose length is known"));
-            }
-
             KeyValuePair<string, string>[] partQuery = [new("partNumber", number.ToString(CultureInfo.InvariantCulture)), new("uploadId", started.UploadId)];
             parts.Add(new S3UploadedPart(number, await client.ExchangeAsync("PUT", path, partQuery, part, ETagOf)));
             sent += part.Length;
@@ -163,6 +160,38 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
 
         byte[] completion = Encoding.UTF8.GetBytes(S3CompleteMultipartUploadWriter.Write(parts));
         return await client.ExchangeAsync("POST", path, [new("uploadId", started.UploadId)], completion, response => ReadCompletedAsync(response, sent));
+    }
+
+    // An upload that cannot go on is aborted, so S3 does not keep, and charge for, the parts of an object that never comes to be.
+    private async Task<byte[]> ReadNextPartAsync(string path, string uploadId, StartLengthUpload upload, int sentParts, int size)
+    {
+        Exception stopped;
+        try
+        {
+            byte[] part = await upload.ReadPieceAsync(size, cancellationToken);
+            return part.Length > 0 && sentParts == MaxPartCount
+                ? throw new S3TransferException(CurlExitCode.UploadFailed, string.Create(CultureInfo.InvariantCulture, $"An S3 upload of unknown length needs more than {MaxPartCount} parts of {size} bytes; upload a file, whose length is known"))
+                : part;
+        }
+        catch (Exception failure) when (failure is S3TransferException or IOException)
+        {
+            stopped = failure;
+        }
+
+        await AbortAsync(path, uploadId);
+        throw stopped;
+    }
+
+    // AbortMultipartUpload. Its own failure is not told: the transfer ends with the reason it was aborted for.
+    private async Task AbortAsync(string path, string uploadId)
+    {
+        try
+        {
+            await client.ExchangeAsync("DELETE", path, [new("uploadId", uploadId)], null, _ => Task.FromResult(0L));
+        }
+        catch (Exception failure) when (failure is S3TransferException or S3HttpException)
+        {
+        }
     }
 
     private static string? NewTokenOf(string? token, HashSet<string> tokensSent) =>
@@ -204,23 +233,23 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     // The ETag of an object stored under a KMS key is not its MD5; any other 32-digit ETag is.
     private static bool EtagIsMd5(S3HttpResponse response) => !(response.FindHeader("x-amz-server-side-encryption") ?? string.Empty).StartsWith("aws:kms", StringComparison.OrdinalIgnoreCase);
 
-    private async Task<byte[]> ReadPartAsync(Stream upload, int size)
-    {
-        byte[] buffer = new byte[size];
-        int read = await upload.ReadAtLeastAsync(buffer, size, throwOnEndOfStream: false, cancellationToken);
-        return buffer[..read];
-    }
-
     private async Task<S3ObjectListing> ReadListingAsync(S3HttpResponse response) =>
         ValueOf(S3ListBucketResultParser.Parse(await client.ReadTextAsync(response)));
 
     private async Task<S3MultipartUpload> ReadInitiatedAsync(S3HttpResponse response) =>
         ValueOf(S3InitiateMultipartUploadResultParser.Parse(await client.ReadTextAsync(response)));
 
-    // CompleteMultipartUpload can answer 200 OK with an Error body (API reference, CompleteMultipartUpload, "Description").
+    // CompleteMultipartUpload can answer 200 OK with an Error body (API reference, CompleteMultipartUpload, "Description"); only its
+    // result means the object exists. S3 may send white space first, to keep the connection open.
     private async Task<long> ReadCompletedAsync(S3HttpResponse response, long sent)
     {
-        string body = await client.ReadTextAsync(response);
-        return S3ErrorResponseParser.Parse(body).Succeeded ? throw S3Client.ErrorOf(response.StatusCode, body) : sent;
+        string body = (await client.ReadTextAsync(response)).TrimStart();
+        if (S3ErrorResponseParser.Parse(body).Succeeded)
+        {
+            throw S3Client.ErrorOf(response.StatusCode, body);
+        }
+
+        _ = ValueOf(S3CompleteMultipartUploadResult.Parse(body));
+        return sent;
     }
 }
