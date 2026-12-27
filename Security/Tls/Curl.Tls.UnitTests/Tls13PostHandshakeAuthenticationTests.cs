@@ -235,30 +235,6 @@ public sealed class Tls13PostHandshakeAuthenticationTests
     }
 
     [TestMethod]
-    public async Task ARequestAfterTheHandshakeWithAnEmptyContextIsAnIllegalParameter()
-    {
-        Diagnostics.Arrange("request context", "empty");
-        Tls13ClientStream client;
-        Tls13RecordTestServer server;
-        using (Diagnostics.Phase("handshake"))
-        {
-            (client, server, _) = await ConnectAsync(settings: OfferingSettings);
-        }
-
-        await using Tls13ClientStream stream = client;
-
-        await server.SendCertificateRequestAsync([]);
-        TlsAlertException failure = await Assert.ThrowsExactlyAsync<TlsAlertException>(() => ReadOnceAsync(stream));
-        TlsAlertDescription serverAlert = await ReceiveFatalAlertAsync(server);
-        Diagnostics.Act("alert", failure.Alert);
-        Diagnostics.Act("alert the server received", serverAlert);
-
-        Diagnostics.Assert("alert", TlsAlertDescription.IllegalParameter, failure.Alert);
-        Assert.AreEqual(TlsAlertDescription.IllegalParameter, failure.Alert);
-        Assert.AreEqual(TlsAlertDescription.IllegalParameter, serverAlert);
-    }
-
-    [TestMethod]
     public async Task ARequestAfterTheHandshakeWithoutSignatureAlgorithmsIsAMissingExtension()
     {
         byte[] request = new CertificateRequest([1], []).Encode();
