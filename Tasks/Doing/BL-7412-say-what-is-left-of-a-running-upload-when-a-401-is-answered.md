@@ -32,11 +32,20 @@ and Curl writes only the first line. When the `401` has `Connection: close`, cur
 
 ## Acceptance criteria
 
-- [ ] Curl's `-v` lines for that `401`, kept open and closing, are curl 8.24.0's, for `-T` and `--data-binary`.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins them (ADR-0482) and is platform-neutral.
+- [x] Curl's `-v` lines for that `401`, kept open and closing, are curl 8.24.0's, for `-T` and `--data-binary`.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins them (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Session lane 3, 2026-12-27. Measured with curl 8.24.0 on Windows and Linux and with Curl (native build on Windows) against a loopback server that reads 1 MB of an 8 MB body, answers and stops reading. curl's lines after the head's last header:
+  - kept open: `Need to rewind upload for next request`, `close instead of sending N more bytes`, `Keep sending data to get tossed away`; a chunked body (`-T -` or the header) has `unknown amount of` for N, and a 401 that offers Negotiate has
+    `NEGOTIATE send, ` in front of `close`.
+  - `Connection: close`: the first and the third line.
+  - fewer than 2000 bytes left (3000 bytes at `--limit-rate 1000`): the first and the third line; curl then sends the rest and stays on the connection.
+- Curl now writes the same for `-T`, `--data-binary`, `-T -`, a chunked `-T`, Negotiate, a 407 of a proxy, and after a wait for `100 Continue` that ran out. All fourteen of these cases are the same on Windows. On Linux too, but where the server reads on after its
+  answer: there the outcome is a race that Curl can lose for a body as small as 8 MB, and it then sends the whole body first.
+- Not changed: with fewer than 2000 bytes left in a write held up, Curl still closes the connection, where curl sends them. With `--limit-rate` Curl sees the answer only after the body (BL-7435). HTTP/2 has two of its lines (BL-7436).
 
 ## Log
 
