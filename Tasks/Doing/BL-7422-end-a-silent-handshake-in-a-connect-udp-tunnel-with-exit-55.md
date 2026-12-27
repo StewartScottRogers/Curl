@@ -32,3 +32,4 @@ Measured beside BL-7394 (ADR-1986), 2026-12-26, curl 8.24.0 on Windows against a
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: eeb3d91e 2bb1c55e 67871a54 c271975f.
