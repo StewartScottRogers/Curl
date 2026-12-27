@@ -154,6 +154,7 @@ internal static partial class EngineComposition
         {
             TracesDnsFilter = TracesDns(traces),
             TracesSetupFilter = TracesSetup(traces),
+            UsesHttp2PriorKnowledge = http.HttpVersion == HttpVersion.Http2PriorKnowledge,
             TracesHaproxyFilter = TracesHaproxy(traces),
             TracesSocksFilter = TracesSocks(traces),
             TracesHttpProxyFilter = TracesHttpProxy(traces),

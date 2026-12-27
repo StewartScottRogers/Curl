@@ -87,7 +87,7 @@ public sealed partial class TcpConnector
 
         var timings = new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null);
         var named = destination.IsMapped ? dialed with { MappedDestination = destination } : dialed;
-        var secured = await SecureWhenAskedAsync(named, target, timings, 0, cancellationToken, WritesSslFilterAddedFor(target)).ConfigureAwait(false);
+        var secured = await SecureWhenAskedAsync(named, target, timings, 0, cancellationToken).ConfigureAwait(false);
         return WithTimingsWhenFailedWithout(secured, timings);
     }
 }

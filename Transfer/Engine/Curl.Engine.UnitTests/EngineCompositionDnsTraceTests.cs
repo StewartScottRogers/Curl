@@ -79,7 +79,6 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "Established connection",
@@ -101,7 +100,6 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3",
                 "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110",
                 "[DNS] cache lookup 127.0.0.1:47110 queries=A+AAAA -> 0 not found",
@@ -152,7 +150,6 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "[SETUP] added HAPROXY filter",

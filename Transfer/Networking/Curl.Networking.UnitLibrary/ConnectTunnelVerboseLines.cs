@@ -215,7 +215,8 @@ internal static class ConnectTunnelVerboseLines
     /// reply, the <c>Recv failure: ...</c> of a read that failed before the reply's first byte
     /// (BL-1449), <c>Proxy CONNECT aborted</c> for a head the proxy closed or reset short, and
     /// <c>CONNECT response too large</c> or <c>Too large response headers: ...</c> (measured with
-    /// curl 8.21.0, BL-1455 Notes); nothing for a reply that did not fail.
+    /// curl 8.21.0, BL-1455 Notes); <see cref="ProxyConnectClosure.ClosedMessage" /> for a head the proxy closed short
+    /// that is taken as a refusal (BL-7096); nothing for a reply that did not fail.
     /// </summary>
     /// <param name="events">Where the line goes.</param>
     /// <param name="reply">The reply read.</param>
@@ -226,9 +227,9 @@ internal static class ConnectTunnelVerboseLines
             events.ReportResponseHeader(reply.RefusedLine.Span);
         }
 
-        if (reply.FailureMessage is { } failureMessage)
+        if ((reply.HeadWasCutByClose ? reply.MessageWhenClosed : reply.FailureMessage) is { } endingMessage)
         {
-            events.ReportInfo(failureMessage);
+            events.ReportInfo(endingMessage);
         }
     }
 
@@ -350,7 +351,7 @@ internal static class ConnectTunnelVerboseLines
     /// The scheme a sent value starts with when a <c>407</c> to it is given up on: Basic, or
     /// Digest unless the <c>407</c> marks its nonce stale; else none.
     /// </summary>
-    private static string? RefusedScheme(string? authorization, bool digestNonceIsStale) =>
+    internal static string? RefusedScheme(string? authorization, bool digestNonceIsStale) =>
         authorization is null
             ? null
             : SchemeOf(authorization) switch
@@ -366,7 +367,7 @@ internal static class ConnectTunnelVerboseLines
     /// Decides whether a challenge starts with <paramref name="scheme" />, in any case, followed by
     /// its end or white space, as curl's <c>is_valid_auth_separator</c> does.
     /// </summary>
-    private static bool Offers(string challenge, string scheme) =>
+    internal static bool Offers(string challenge, string scheme) =>
         challenge.StartsWith(scheme, StringComparison.OrdinalIgnoreCase)
             && (challenge.Length == scheme.Length || char.IsWhiteSpace(challenge[scheme.Length]));
 }
