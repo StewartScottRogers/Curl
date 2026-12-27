@@ -40,6 +40,13 @@ going on with the upload until it is sent, reset or timed out, is the one that l
 
 ## Notes
 
+- Lane 2, 2026-12-27. Measured again on Windows and Linux; the table is in ADR-1950's amendment. Besides the two rows of the
+  task, Curl also exited 0 with a cut upload after an early `200` when the server then closed or reset the connection (curl: 18,
+  56) and against a server that never reopens its window (curl: 28). Fixed in `Http2StreamConnection`; tests in
+  `Http2UploadAfterAnswerTests` (5 of 7 fail without the fix, the other two pin the 413 and RST_STREAM NO_ERROR cuts).
+- Left open: a `200` is written only after the upload ends (BL-7426), so against a server that stalls Curl gives 28 without the
+  head and body curl writes.
+
 ## Log
 
 - 2026-12-26: Created.

@@ -83,6 +83,12 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private bool isResponseEnded;
 
+    /// <summary>
+    /// Whether the server ended the response with a status under 300 and has not reset the stream: the request's DATA still
+    /// goes out then, as curl 8.24.0 sends it on, since the server may be reading it yet (BL-7417, ADR-1950).
+    /// </summary>
+    private bool isAnsweredInSuccess;
+
     private bool isResetByPeer;
 
     /// <summary>Whether taking a frame failed: the failure is that caller's, and nothing more can arrive (BL-7362).</summary>
@@ -288,9 +294,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>
     /// Ends the request with an empty DATA frame carrying END_STREAM, then grows the stream's
     /// receive window, unless it has ended already - it had no body, or the last body write
-    /// ended it - or its upload is stopped (<see cref="IsUploadStopped" />), or the response has
-    /// ended, after which nothing more is sent unless <see cref="SendBodyAfterResponseEnd" />
-    /// asked for it.
+    /// ended it - or its upload is stopped (<see cref="IsUploadStopped" />), or an error response
+    /// has ended or the stream was reset, after which nothing more is sent unless
+    /// <see cref="SendBodyAfterResponseEnd" /> asked for it.
     /// </summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when the frame is written.</returns>
@@ -698,20 +704,38 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
         catch (HttpTransferException failure) when (isAnyHeadReceived)
         {
-            failureAfterReceivedBytes = failure;
+            KeepForTheRead(failure);
         }
         catch (IOException exception)
         {
             HttpTransferException failure = HttpTransferException.OfReceiveFailure(exception);
-            failureAfterReceivedBytes = isAnyHeadReceived ? failure : throw failure;
+            KeepForTheRead(isAnyHeadReceived ? failure : throw failure);
+        }
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="failure" /> for the read that follows what has been received. A response already ended is read
+    /// whole and then fails too: curl gives a close or a reset during the rest of the upload after a 200 that ended the
+    /// response exit 18, 56 or 92 (measured with curl 8.24.0, BL-7417 Notes).
+    /// </summary>
+    private void KeepForTheRead(HttpTransferException failure)
+    {
+        failureAfterReceivedBytes = failure;
+        if (isResponseEnded)
+        {
+            resetAfterResponseEndFailure = failure;
         }
     }
 
     /// <summary>Gets whether a failure waits for the next read (<see cref="HttpRequestBodyWriter.IsStoppedByStreamFailure" />).</summary>
     public bool IsFailureWaiting => failureAfterReceivedBytes is not null;
 
-    /// <summary>Whether the response's end, the peer's RST_STREAM a write came across, or a failure waiting to be read has stopped the request's DATA.</summary>
-    private bool StopsSendingData => isResetByPeer || isReceiveFailed || failureAfterReceivedBytes is not null || (isResponseEnded && !sendsAfterResponseEnd);
+    /// <summary>
+    /// Whether the end of an error response or of one the stream was reset after, the peer's RST_STREAM a write came across,
+    /// or a failure waiting to be read has stopped the request's DATA.
+    /// </summary>
+    private bool StopsSendingData => isResetByPeer || isReceiveFailed || failureAfterReceivedBytes is not null
+        || (isResponseEnded && !sendsAfterResponseEnd && !isAnsweredInSuccess);
 
     /// <summary>Resets the stream with STREAM_CLOSED, which ends it both ways.</summary>
     private async ValueTask ResetAsClosedAsync(CancellationToken cancellationToken)
@@ -962,6 +986,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
 
         isResponseEnded = true;
+        isAnsweredInSuccess = false;
     }
 
     /// <summary>
@@ -1314,6 +1339,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
 
         isResponseEnded = frame.IsEndStream;
+        isAnsweredInSuccess = isResponseEnded && !isErrorStatusReceived;
     }
 
     /// <summary>Gives how curl 8.23.0 prints <paramref name="frame" /> in its invalid-frame line.</summary>
@@ -1408,6 +1434,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>Resets the stream with <paramref name="errorCode" /> and logs the RST_STREAM sent.</summary>
     private async ValueTask ResetAsync(Http2ErrorCode errorCode, CancellationToken cancellationToken)
     {
+        isAnsweredInSuccess = false;
         await session.ResetStreamAsync(streamId, errorCode, cancellationToken).ConfigureAwait(false);
         FrameLog.FrameSent("RST_STREAM", streamId, ResetPayloadLength);
     }
