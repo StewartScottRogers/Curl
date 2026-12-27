@@ -30,8 +30,8 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
 ## Acceptance criteria
 
 - [ ] In the four cases of the Context that differ, Curl writes the answer when it arrives, measured against curl 8.24.0 on Windows; Linux and `-T -` stay as they are.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -43,6 +43,7 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
   - After a closing 200, Curl ended only when the source gave more, so never for a source that stays silent; that was the count of 14 bytes. curl ends at once.
   - The same wait was found, and fixed, when the server closes or resets the connection: exit 52 or 56 now comes at once, as curl's on Windows with `-T .`.
 - Now on Windows with `-T .` every case agrees in time, output, exit code and `-v` lines, except the wording for a closing 413 (BL-7439).
+- The first criterion is left open: its first half is met, but "Linux and `-T -` stay as they are" is not to the letter, as the next line says.
 - On Linux, and with `-T -`, curl is blocked in the read. The output and exit code of the answered cases are the same; Curl ends earlier and its count can be lower. This is a change: Curl waited for the source there too. When the server ends the connection, curl
   then fails with exit 55 where Curl gives 52 or 56, before and after this change: BL-7448.
 

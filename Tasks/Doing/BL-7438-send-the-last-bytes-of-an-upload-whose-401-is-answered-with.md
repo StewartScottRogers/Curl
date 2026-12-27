@@ -29,9 +29,9 @@ The upload is stopped at the status line (`HttpEarlyResponseConnection.StopsSend
 
 ## Acceptance criteria
 
-- [ ] In the case above Curl sends the rest and reuses the connection, with curl's `-v` lines, measured against curl 8.24.0 on Windows and Linux; `Connection: close` and a 401 with no second request still stop the upload.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] In the case above Curl sends the rest and reuses the connection, with curl's `-v` lines, measured against curl 8.24.0 on Windows and Linux; `Connection: close` and a 401 with no second request still stop the upload.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -40,6 +40,7 @@ The upload is stopped at the status line (`HttpEarlyResponseConnection.StopsSend
   - Curl now does the same in all 20, in output, exit code, `-v` lines and what the server receives. The one difference left is the `-v` wording of a closing 401 with no second request (BL-7439).
 - A held-up write, forced on Windows with a body 1000 bytes longer than what curl gets out before the socket is full: curl sends the rest. If the server closes without reading, curl ends with exit 55, `Send failure: Connection was reset`; Curl does too,
   where it used to repeat the request on a new connection. If the server reads on, both reuse the connection; Curl leaves out `Keep sending data to get tossed away` when the rest has gone out before it reads the 401.
+- Full run on 2026-12-27, for BL-7433 too: Http 3708 tests and the nine consumer suites passed, format clean, Http at 100% lines and branches with no failing member. Both measurements were repeated with the native build on Windows.
 - Curl counts what is left in whole writes of at most 64 KiB, so a held-up last write that curl has almost finished can still close the connection.
 
 ## Log
