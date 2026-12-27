@@ -29,3 +29,4 @@ BL-7335 (ADR-1938) measured curl 8.24.0 on Windows: no using HTTP/2 or HTTP/3 li
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 81038e77.

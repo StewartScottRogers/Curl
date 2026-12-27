@@ -31,3 +31,4 @@ Measured by session lane 4 on 2026-12-25 on Linux beside BL-7332, with a cache f
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: d00f895f 3fe28275 c271975f.
