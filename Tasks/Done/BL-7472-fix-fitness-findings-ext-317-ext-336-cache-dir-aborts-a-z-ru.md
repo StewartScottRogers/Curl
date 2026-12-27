@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheDirectory.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/HttpCacheTransferHook.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7472 — Fix fitness findings EXT-317, EXT-336: --cache-dir aborts a -Z run, and --har and --record miss a hit
 
@@ -55,7 +55,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -66,3 +66,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: c76061ae d4589c15 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52178844630 passed

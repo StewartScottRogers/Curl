@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/EncryptedDns]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7408 — Steady the DoQ one-stream-per-query test that failed once on a loaded computer
 
@@ -32,3 +32,4 @@ Seen once by session lane 2 on 2026-12-26 in `Curl.Extension.EncryptedDns.UnitTe
 
 - 2026-12-26: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 6e02aa52.
+- 2026-12-27: Doing -> Done. CI run 52178844630 passed
