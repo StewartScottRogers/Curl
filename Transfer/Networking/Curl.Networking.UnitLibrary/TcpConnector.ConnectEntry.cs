@@ -209,9 +209,9 @@ public sealed partial class TcpConnector
     /// reported first as curl 8.21.0's <c>Alt-svc connecting from [&lt;id&gt;]&lt;host&gt;:&lt;port&gt;
     /// to [&lt;id&gt;]&lt;host&gt;:&lt;port&gt;</c> (measured, BL-623 Notes), else the target itself.
     /// An alternative counts as mapped, so exit 7 names it after <c>via</c>, as curl's does.
-    /// The line is reported once per target object: <c>--http3</c> races QUIC and TCP with one
-    /// target, and curl 8.18.0's ngtcp2 build reports it once for both attempts (measured, BL-733
-    /// Notes, BL-949). A <see cref="ConnectTarget.IsForwardProxy" /> target names the proxy, which
+    /// The line is reported once per <see cref="ConnectTarget.AltSvcRoute" /> object, which every <c>with</c> copy of a target
+    /// shares: <c>--http3</c> tries QUIC and then TCP with copies of one target, and curl 8.24.0 writes the line once for both
+    /// attempts (measured, BL-733 Notes, BL-949, BL-7393). A <see cref="ConnectTarget.IsForwardProxy" /> target names the proxy, which
     /// <c>--connect-to</c> never maps, as curl 8.21.0 maps only the origin (upstream test 2050).
     /// </summary>
     private ConnectDestination DestinationOf(ConnectTarget target)
@@ -225,7 +225,7 @@ public sealed partial class TcpConnector
         }
 
         var alternative = route.Alternative;
-        if (_altSvcReported.TryAdd(target, target))
+        if (_altSvcReported.TryAdd(route, route))
         {
             target.Events.ReportInfo(
                 $"Alt-svc connecting from [{route.OriginAlpn}]{target.Host}:{target.Port} to [{alternative.Alpn}]{alternative.Host}:{alternative.Port}");

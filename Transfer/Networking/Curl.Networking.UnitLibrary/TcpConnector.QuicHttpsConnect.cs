@@ -47,11 +47,7 @@ public sealed partial class TcpConnector
             QuicSetupFilterStarter(DestinationOf(target), udpTunnelProxy),
             secondAttemptVersion: HttpsConnectSecondAttemptVersion,
             firstAttempt: TcpAttemptBefore(target));
-        var traced = target with { Events = events };
-
-        // DestinationOf writes the Alt-svc line once per target; the traced copy is the same target.
-        _altSvcReported.TryAdd(traced, traced);
-        return (traced, httpsConnect, QuicAttemptKeptFor(target, httpsConnect));
+        return (target with { Events = events }, httpsConnect, QuicAttemptKeptFor(target, httpsConnect));
     }
 
     // The TCP attempt an --alt-svc entry put before this QUIC one, whose filter it goes on from.

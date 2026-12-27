@@ -22,11 +22,18 @@ Measured by session lane 4 on 2026-12-25 on Linux beside BL-7332, with a cache f
 
 ## Acceptance criteria
 
-- [ ] A unit test pins one line for a connect that tries QUIC and then TCP.
-- [ ] The built Curl writes the line once for the measured command.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A unit test pins one line for a connect that tries QUIC and then TCP.
+- [x] The built Curl writes the line once for the measured command.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Cause: the connector wrote the line once for each `ConnectTarget` object, and the handler gives the QUIC and the TCP
+attempt each its own `with` copy. It is now once for each `AltSvcRoute` object, which the copies share; `TargetOf` gives
+every target it builds its own copy of the route, so a later connect of the same transfer writes the line again.
+curl 8.24.0 on Linux (`--http3 --alt-svc`, entries h1-h1, h3-h3 and h1-h3, a refused certificate and a closed port)
+writes it once; the native Curl now does on Windows and Linux. On Windows the 8.24.0 build ends those runs with exit 28
+after its connect limit instead, also writing it once. Gates: both libraries 100/100, 0 failing members.
 
 ## Log
 

@@ -37,7 +37,7 @@ public sealed partial class HttpProtocolHandler
             {
                 Proxy = plan.Options.ForwardProxy,
                 SpeaksHttp = true,
-                AltSvcRoute = plan.Options.AltSvcRoute,
+                AltSvcRoute = RouteOfThisConnect(plan.Options.AltSvcRoute),
                 ApplicationProtocols = plan.DowngradedToHttp11 ? Http11ApplicationProtocols : AltSvcApplicationProtocols.Of(plan.Options.AltSvcRoute),
             };
         return target with
@@ -50,6 +50,10 @@ public sealed partial class HttpProtocolHandler
             AllowsNegotiate = (plan.AuthRequest.AllowedSchemes & HttpAuthSchemes.Negotiate) != 0,
         };
     }
+
+    // A copy for each target built: the connector writes curl's Alt-svc line once for each route object, so once for the
+    // QUIC and TCP attempts of one connect and again for a later connect (BL-7393).
+    private static AltSvcRoute? RouteOfThisConnect(AltSvcRoute? route) => route is null ? null : route with { };
 
     /// <summary>
     /// Gives what the handshake with a forward proxy offers through ALPN: <c>h2</c> then <c>http/1.1</c> to an

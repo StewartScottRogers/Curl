@@ -39,6 +39,24 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
+    public async Task ConnectAsync_WithACopyOfTheTargetAfterAFailedQuicAttempt_ReportsAltSvcConnectingOnce()
+    {
+        // The HTTP handler gives each attempt of the race its own copy of the target (BL-7393).
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server(closeAfterClientHello: 0x1) };
+        var events = new RecordingTransferEvents();
+        var connector = Connector(opener, new ManualTimeProvider());
+        var target = AltSvcTarget(events);
+        Diagnostics.Arrange("alt-svc route", "h1 127.0.0.1 18736 -> h1 127.0.0.1 18735");
+
+        await ConnectMultiplexedAsync(connector, target with { SpeaksHttp = true });
+        await ConnectAsync(connector, target with { SpeaksHttp = true });
+
+        ActEvents(events);
+        Diagnostics.Assert("Alt-svc connecting lines", 1, events.Info.Count(line => line == AltSvcConnectingLine));
+        Assert.AreEqual(1, events.Info.Count(line => line == AltSvcConnectingLine));
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_ToAnAlternativeOverTcpOnly_ReportsAltSvcConnectingOnce()
     {
         var events = new RecordingTransferEvents();
