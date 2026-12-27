@@ -8,7 +8,7 @@ depends-on: [BL-7398]
 touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/RealCollectors]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7400 — Syslog: check the client against rsyslog and syslog-ng
 
@@ -28,7 +28,7 @@ Run both collectors in containers on this computer only, with a throwaway certif
 - [x] The commands and collector settings are in the Notes, so the measurement can be repeated.
 - [x] Each fault found is fixed with a focused unit test or has a task.
 - [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -138,3 +138,4 @@ log { source(s_internal); destination(d_internal); };
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 62915e67 7b3baef2 13854145 162f8b9f 5b435bc9.
+- 2026-12-26: Doing -> Done. CI run 52037803900 passed on the same code
