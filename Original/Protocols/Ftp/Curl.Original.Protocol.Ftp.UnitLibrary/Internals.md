@@ -95,3 +95,9 @@ Wildcard names (upstream test2805, BL-6279): a matched file is requested as the 
 `FtpUrlPath.PercentEncode(name)` (curl's `curl_easy_escape`), so the decoding `FtpUrlPath.Parse` does hands the server the
 listed name, a `%` in it included; a listed name holding a `/` is dropped before the match callback is asked, as curl 8.23.0's
 `ftp_pl_insert_finfo` does.
+
+Every `-v` line that says what became of the control connection (`left intact`, `shutting down`, `closing`) goes
+through `FtpSession.ReportConnectionEnd`, which reports the transfer done to `ITransferProgress` first, so the meter's
+last lines come before it. The transfer phase reports `ReportCountersReset` once, with its first command or, when it
+sends none, as it ends: curl's `ftp_regular_transfer` calls `Curl_pgrsReset`, which draws a second zero row (BL-7215).
+`FtpDataConnectEvents` passes the CONNECT reply head of the data connection on, so `-D` holds it too (BL-7458).

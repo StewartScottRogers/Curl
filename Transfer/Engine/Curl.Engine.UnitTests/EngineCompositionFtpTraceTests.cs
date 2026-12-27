@@ -144,10 +144,10 @@ public sealed class EngineCompositionFtpTraceTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Diagnostics.Assert("FTP stop line present", tracesFtp, events.Info.Contains("[FTP] [STOP] setup connection -> 0"));
         Assert.AreEqual(tracesFtp, events.Info.Contains("[FTP] [STOP] setup connection -> 0"));
-        // Curl's 26 lines less the poll written as the data connection opens, which this
+        // Curl's 27 lines less the poll written as the data connection opens, which this
         // scripted connector does not report.
-        Diagnostics.Assert("[FTP] line count", tracesFtp ? 25 : 0, events.Info.Count(line => line.StartsWith("[FTP] ", StringComparison.Ordinal)));
-        Assert.AreEqual(tracesFtp ? 25 : 0, events.Info.Count(line => line.StartsWith("[FTP] ", StringComparison.Ordinal)));
+        Diagnostics.Assert("[FTP] line count", tracesFtp ? 26 : 0, events.Info.Count(line => line.StartsWith("[FTP] ", StringComparison.Ordinal)));
+        Assert.AreEqual(tracesFtp ? 26 : 0, events.Info.Count(line => line.StartsWith("[FTP] ", StringComparison.Ordinal)));
     }
 
     private bool TracesFtp(string[] arguments)

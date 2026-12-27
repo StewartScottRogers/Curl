@@ -557,6 +557,14 @@ internal static class FtpTransferMessages
     internal static string ConnectionLeftIntact(long connectionNumber, string host, int port) =>
         ConnectionLeftIntactLine.Format(connectionNumber, host, port);
 
+    /// <summary>The <c>-v</c> line for bytes of unknown total size that a <c>-r</c> range leaves out (measured with curl 8.24.0, BL-7215).</summary>
+    /// <param name="excess">How many bytes of the read lie past the range.</param>
+    /// <param name="maxDownload">The range's length.</param>
+    /// <param name="byteCount">The bytes written so far.</param>
+    /// <returns>The line.</returns>
+    internal static string ExcessFound(int excess, long maxDownload, long byteCount) =>
+        Format($"Excess found writing body: excess = {excess}, size = -1, maxdownload = {maxDownload}, bytecount = {byteCount}");
+
     /// <summary>The <c>-v</c> line after <see cref="PartialDownloadClosing" /> (BL-931).</summary>
     /// <param name="connectionNumber">The control connection's number.</param>
     /// <returns>The line, such as <c>shutting down connection #0</c>.</returns>
