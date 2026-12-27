@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslCipherSuites.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslCipherString.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7420 — Take every TLS 1.2 cipher suite of curl's OpenSSL by name in --ciphers
 
@@ -43,3 +43,4 @@ ADR-0817 left them out because the `TlsCipherSuite` list and `SslStream` lack th
 
 - 2026-12-26: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 9d901ef8 0192537e 63717af6 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52115913703 passed
