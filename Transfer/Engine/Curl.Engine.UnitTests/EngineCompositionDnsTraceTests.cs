@@ -70,7 +70,6 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "Established connection",
@@ -92,9 +91,15 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
+<<<<<<< HEAD
                 "[SETUP] added",
                 "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3",
                 "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110",
+=======
+                "[DNS] created DNS filter for 127.0.0.1:47110, transport=3, queries=3",
+                "[DNS] added",
+                "[DNS] cf_dns_start host 127.0.0.1:47110",
+>>>>>>> ac381f02fd (fix(networking): BL-7096 exit 7 when a proxy cuts short a 407 to a CONNECT with credentials, BL-7047 keep a cut CONNECT head and write curl's [SETUP] lines)
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",
@@ -136,7 +141,6 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "[SETUP] added HAPROXY filter",

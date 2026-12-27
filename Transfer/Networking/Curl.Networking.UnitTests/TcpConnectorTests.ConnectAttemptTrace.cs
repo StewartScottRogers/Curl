@@ -30,6 +30,7 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 48764, UseTls: false) { Events = events });
 
+<<<<<<< HEAD
         Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[SETUP] added", "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:48764, transport=3", "[DNS] added", "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:48764", "[SETUP] happy eyeballing to origin 127.0.0.1:48764", "[HAPPY-EYEBALLS] init ip ballers for transport 3", "[HAPPY-EYEBALLS] want to do more", "[HAPPY-EYEBALLS] check for next AAAA address: none", "[HAPPY-EYEBALLS] check for next A address: found", "[HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0", "  Trying 127.0.0.1:48764...", "[TCP] Set TCP_KEEP* on fd=3", "[TCP] cf_socket_open() -> 0, fd=3", "[TCP] local address 0.0.0.0 port 0...", "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[TCP] adjust_pollset, !connected, POLLOUT fd=3", "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks", "[TCP] connected on fd=3", "[HAPPY-EYEBALLS] connect attempt #0 successful", "[HAPPY-EYEBALLS] Connected to 127.0.0.1 (127.0.0.1) port 48764", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", "[SETUP] removing connected setup filter", "[SETUP] destroy", "[HAPPY-EYEBALLS] removing connected setup filter", "[HAPPY-EYEBALLS] destroy", }), string.Join(" | ", events.Calls));
         CollectionAssert.AreEqual(
             new[]
@@ -37,6 +38,15 @@ public sealed partial class TcpConnectorTests
                 "[SETUP] added",
                 "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:48764, transport=3",
                 "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:48764",
+=======
+        Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[DNS] created DNS filter for 127.0.0.1:48764, transport=3, queries=3", "[DNS] added", "[DNS] cf_dns_start host 127.0.0.1:48764", "[SETUP] happy eyeballing to origin 127.0.0.1:48764", "[HAPPY-EYEBALLS] init ip ballers for transport 3", "[HAPPY-EYEBALLS] want to do more", "[HAPPY-EYEBALLS] check for next AAAA address: none", "[HAPPY-EYEBALLS] check for next A address: found", "[HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0", "  Trying 127.0.0.1:48764...", "[TCP] Set TCP_KEEP* on fd=3", "[TCP] cf_socket_open() -> 0, fd=3", "[TCP] local address 0.0.0.0 port 0...", "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[TCP] adjust_pollset, !connected, POLLOUT fd=3", "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks", "[TCP] connected on fd=3", "[HAPPY-EYEBALLS] connect attempt #0 successful", "[HAPPY-EYEBALLS] Connected to 127.0.0.1 (127.0.0.1) port 48764", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", "[SETUP] removing connected setup filter", "[SETUP] destroy", "[HAPPY-EYEBALLS] removing connected setup filter", "[HAPPY-EYEBALLS] destroy", }), string.Join(" | ", events.Calls));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "[DNS] created DNS filter for 127.0.0.1:48764, transport=3, queries=3",
+                "[DNS] added",
+                "[DNS] cf_dns_start host 127.0.0.1:48764",
+>>>>>>> ac381f02fd (fix(networking): BL-7096 exit 7 when a proxy cuts short a 407 to a CONNECT with credentials, BL-7047 keep a cut CONNECT head and write curl's [SETUP] lines)
                 "[SETUP] happy eyeballing to origin 127.0.0.1:48764",
                 "[HAPPY-EYEBALLS] init ip ballers for transport 3",
                 "[HAPPY-EYEBALLS] want to do more",

@@ -185,7 +185,7 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhenTheProxyClosesBeforeItsHeaderBlockEnds_GivesTheEventsNoHead()
+    public async Task ConnectAsync_WhenTheProxyClosesBeforeItsHeaderBlockEnds_GivesTheEventsTheLinesThatEnded()
     {
         var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\n"));
         var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
@@ -195,6 +195,6 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.IsEmpty(events.Heads);
+        Assert.HasCount(1, events.Heads);
     }
 }

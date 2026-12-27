@@ -8,8 +8,7 @@ namespace Curl.Networking;
 /// curl gives up on.
 /// </summary>
 /// <param name="StatusCode">
-/// The status code on the reply's first line, <c>0</c> when it is not an HTTP status line;
-/// <c>0</c> as well when <paramref name="FailureMessage" /> is set.
+/// The status code on the reply's first line, <c>0</c> when that line did not end or is not an HTTP status line.
 /// </param>
 /// <param name="FailureMessage">
 /// The message curl prints when it gives up on the reply - cut short or too large, exit 56, or
@@ -18,6 +17,7 @@ namespace Curl.Networking;
 internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? FailureMessage)
 {
     private readonly IReadOnlyList<string>? _proxyAuthenticate;
+    private readonly string? _messageWhenClosed;
 
     /// <summary>
     /// Gets the status code on the reply's first line, or <c>0</c>.
@@ -59,23 +59,40 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
 
     /// <summary>
     /// Gets the reply's head exactly as read, from its status line to the blank line that
-    /// ends it; empty for a reply curl gives up on.
+    /// ends it; for a reply curl gives up on, the lines that had ended before (measured, STD-564).
     /// </summary>
     public ReadOnlyMemory<byte> Head { get; init; }
 
     /// <summary>
     /// Gets the line, as read, that the reply was refused at, which curl writes as a <c>-v</c> header-in line
     /// though the head does not hold it: a first line that is no HTTP status line (STD-376, BL-6657), or a
-    /// header line holding a NUL byte or a stray carriage return (STD-564); empty otherwise.
+    /// header line that holds no colon, a NUL byte or a stray carriage return (STD-564); empty otherwise.
     /// </summary>
     public ReadOnlyMemory<byte> RefusedLine { get; init; }
 
     /// <summary>
     /// Gets how many header lines <see cref="Head" /> holds - its lines less the status line and
-    /// the blank line that ends it - which curl 8.21.0 stores and counts toward its limit of
+    /// the blank line that ends a complete one - which curl 8.21.0 stores and counts toward its limit of
     /// 5000 response headers (measured, BL-1609 Notes); <c>0</c> for an empty head.
     /// </summary>
-    public int HeaderCount => Math.Max(0, Head.Span.Count((byte)'\n') - 2);
+    public int HeaderCount => Math.Max(0, Head.Span.Count((byte)'\n') - (EndsWithBlankLine ? 2 : 1));
+
+    private bool EndsWithBlankLine => Head.Span.EndsWith("\n\r\n"u8) || Head.Span.EndsWith("\n\n"u8);
+
+    /// <summary>
+    /// Gets a value indicating whether the proxy closed the connection after part of the head had arrived.
+    /// </summary>
+    public bool HeadWasCutByClose { get; init; }
+
+    /// <summary>
+    /// Gets the message for the proxy closing the connection before the reply or its body has ended:
+    /// <see cref="HttpProxyTunnel.ConnectAbortedMessage" /> unless <see cref="ProxyConnectClosure.Judge" /> says otherwise.
+    /// </summary>
+    public string MessageWhenClosed
+    {
+        get => _messageWhenClosed ?? HttpProxyTunnel.ConnectAbortedMessage;
+        init => _messageWhenClosed = value;
+    }
 
     /// <summary>
     /// Gets a value indicating whether the body is <c>Transfer-Encoding: chunked</c>, so it ends

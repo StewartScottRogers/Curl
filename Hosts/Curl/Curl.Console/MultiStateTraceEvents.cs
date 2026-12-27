@@ -131,8 +131,13 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
         startTimestamp = timeProvider.GetTimestamp();
         milestones =
         [
+<<<<<<< HEAD
             new(["[SETUP] added", "[DNS] [A+AAAA] created ", "[DNS] [A] created ", "[DNS] [AAAA] created "], ConnectionCreatedLines),
             new(["[DNS] [A+AAAA] cf_dns_start", "[DNS] [A] cf_dns_start", "[DNS] [AAAA] cf_dns_start"], Fixed("[MULTI] [CONNECT] Curl_conn_setup() -> 0", "[MULTI] [CONNECT] -> [CONNECTING]")),
+=======
+            new(["[DNS] created "], ConnectionCreatedLines),
+            new(["[DNS] cf_dns_start"], Fixed("[MULTI] [CONNECT] Curl_conn_setup() -> 0", "[MULTI] [CONNECT] -> [CONNECTING]")),
+>>>>>>> ac381f02fd (fix(networking): BL-7096 exit 7 when a proxy cuts short a 407 to a CONNECT with credentials, BL-7047 keep a cut CONNECT head and write curl's [SETUP] lines)
             new(["[SETUP] happy eyeballing"], NameLookedUpLines),
             new(["[HAPPY-EYEBALLS] init ip ballers"], Fixed("[MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]")),
             new(["  Trying "], None),
@@ -302,7 +307,7 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
         }
     }
 
-    /// <summary>The lines after <c>[SETUP] added</c>; takes the connection's number from the run here, as curl creates the connection then.</summary>
+    /// <summary>The lines before <c>[DNS] created</c>; takes the connection's number from the run here, as curl creates the connection then.</summary>
     /// <returns>The lines, naming that connection in the pool line.</returns>
     private string[] ConnectionCreatedLines()
     {

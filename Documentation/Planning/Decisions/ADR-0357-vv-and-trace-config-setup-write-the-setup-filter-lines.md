@@ -485,3 +485,20 @@ HTTPS proxy, under `--trace-config ssl`, `proxy`, `network`, `tls`, `all` and `-
 - A failed handshake ends with `cf_connect() -> <exit code>, done=0` (measured `60` for an untrusted
   certificate); through an HTTPS proxy its one round writes a second `[HTTP-PROXY] CONNECT`.
 - Not written: curl's `[SSLS]` session-cache lines under `all`.
+
+## Amendment, 2026-12-27 (BL-7047, STD-564): the `[SETUP]` lines of curl 8.24.0
+
+Decided by Claude under Stewart's delegation. Measured on loopback with curl 8.24.0 on Windows and Linux under
+`-vv` and `--trace-config setup`, directly, through each kind of proxy, and for other schemes.
+
+- `[SETUP] added` is no longer written, for any connection.
+- `[SETUP] added SSL filter for origin` is written for every scheme that speaks TLS (`ftps`, `smtps`, `wss` and
+  the like) and for an HTTPS forward proxy, not only for `https`.
+- Just before `Established connection`, a transfer that speaks HTTP, and `rtsp`, writes `[SETUP] query ALPN` and then
+  `[SETUP] using HTTP/1.x`, or `[SETUP] adding HTTP/2 filter` and `[SETUP] using HTTP/2 (via ALPN)`, or the same with
+  `(over clean TCP)` for `--http2-prior-knowledge` when ALPN agreed nothing. Prior knowledge does not count to a forward
+  proxy. Any other scheme writes none of these.
+- An `https` origin inside a tunnel through an HTTP/2 proxy writes the SSL filter's line too; that route was not
+  measured and follows from the others.
+- Not changed: the `[HTTPS-CONNECT]`, `[HAPPY-EYEBALLS]`, `[MULTI]`, `[DNS]`, `[TIMER]` and `[WRITE]` lines, which
+  still have their 8.21.0 forms.

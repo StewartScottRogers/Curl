@@ -27,7 +27,6 @@ public sealed partial class TcpConnector
 
         // Through a plain HTTP proxy the setup filter adds an https:// origin's SSL filter once the
         // tunnel is open (measured, BL-1193 Notes).
-        var writesSslFilterAdded = WritesSslFilterAddedFor(tunnel.Target);
-        return await SecureWhenAskedAsync(dialed, tunnel.Target, timings, statusCode, cancellationToken, writesSslFilterAdded).ConfigureAwait(false);
+        return await SecureWhenAskedAsync(dialed, tunnel.Target, timings, statusCode, cancellationToken).ConfigureAwait(false);
     }
 }
