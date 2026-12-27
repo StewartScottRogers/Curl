@@ -32,3 +32,4 @@ Measured by session lane 3 on 2026-12-26 on Windows and Linux during BL-7382: a 
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 00d67412 40307d67 c271975f.

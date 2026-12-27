@@ -30,3 +30,4 @@ Seen beside BL-7394 (ADR-1986): for a capsule of type 33, curl 8.24.0's `-v` wri
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 16c989f2 c271975f.
