@@ -92,7 +92,7 @@ internal sealed class TlsReader
     /// <summary>Records <paramref name="alert" /> unless a failure is already recorded.</summary>
     /// <param name="alert">The alert the bytes call for.</param>
     /// <param name="fault">What OpenSSL names as wrong with them, when it is more than the alert says.</param>
-    public void Fail(TlsAlertDescription alert, TlsMessageFault? fault = null)
+    public void Fail(TlsAlertDescription alert, TlsReadFault? fault = null)
     {
         if (failure.Alert is null)
         {
@@ -170,6 +170,6 @@ internal sealed class TlsReader
     {
         public TlsAlertDescription? Alert { get; set; }
 
-        public TlsMessageFault? Fault { get; set; }
+        public TlsReadFault? Fault { get; set; }
     }
 }

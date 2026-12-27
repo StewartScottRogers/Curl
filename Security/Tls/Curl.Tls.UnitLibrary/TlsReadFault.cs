@@ -1,10 +1,10 @@
 namespace Curl.Tls;
 
 /// <summary>
-/// What was wrong inside a handshake message of an accepted type and length, where OpenSSL names it more closely than the
-/// alert the client answers with does (ADR-1967).
+/// What was wrong with a record the server sent (ADR-1982), or inside a handshake message of an accepted type and length (ADR-1967),
+/// where OpenSSL names it more closely than the alert the client answers with does.
 /// </summary>
-public enum TlsMessageFault
+public enum TlsReadFault
 {
     /// <summary>The extensions of a ServerHello do not fill the rest of it, or those of a TLS 1.3 CertificateRequest run past its end.</summary>
     BadLength,
@@ -15,10 +15,13 @@ public enum TlsMessageFault
     /// <summary>A CertificateVerify is too short to name a signature scheme.</summary>
     BadPacket,
 
+    /// <summary>A record is as long as its cipher suite asks but does not decrypt, or not to what its tag or MAC covers, where OpenSSL finds that inside the cipher.</summary>
+    CipherOperationFailed,
+
     /// <summary>The fields of a message do not add up to its length.</summary>
     LengthMismatch,
 
-    /// <summary>An ECDHE ServerKeyExchange is too short to name a curve.</summary>
+    /// <summary>An ECDHE ServerKeyExchange is too short to name a curve, or a record is shorter than the MAC at its end.</summary>
     LengthTooShort,
 
     /// <summary>A Finished is not as long as the hash of the handshake.</summary>

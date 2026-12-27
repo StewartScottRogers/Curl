@@ -28,7 +28,7 @@ internal sealed class Tls12NullRecordCipher(Tls12RecordMac? mac) : Tls12RecordCi
 
         if (fragment.Length < mac.Length)
         {
-            return TlsDecodeResult<byte[]>.Failure(TlsAlertDescription.BadRecordMac);
+            return TlsDecodeResult<byte[]>.Failure(TlsAlertDescription.DecodeError, TlsReadFault.LengthTooShort);
         }
 
         ReadOnlySpan<byte> content = fragment[..^mac.Length];
