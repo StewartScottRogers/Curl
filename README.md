@@ -26,7 +26,7 @@ Curl serves two groups of URL schemes, each protocol in its own class library.
   `az`, `abfs`, `abfss`, `coap`, `coaps`, `dns`, `gs`, `grpc`, `grpcs`, `kafka`, `kafkas`,
   `mcp`, `mcps`, `mcp+stdio`, `mqtt5`, `mqtt5s`, `mqtt5+ws`, `nats`, `natss`, `oci`,
   `redis`, `rediss`, `s3`, `signalr`, `signalrs`, `smb`, `smbs`, `socketio`, `socketios`, `stomp`,
-  `stomps`, `syslog`, `webtransport`, `xmpp` and `xmpps`, plus any scheme served by a
+  `stomps`, `syslog`, `syslogs`, `webtransport`, `xmpp` and `xmpps`, plus any scheme served by a
   `curl-proto-<scheme>` helper program on `PATH`. `CURL_EXTENSIONS=0` switches every
   Extended protocol off.
 
