@@ -8,7 +8,7 @@ namespace Curl.Extended.Protocol.Syslog.Client;
 /// <summary>
 /// Serves <c>syslog://host[:port]/</c> and <c>syslogs://host[:port]/</c>: sends <c>-d</c>'s text as one RFC 5424 message, or one message for each line of
 /// <c>-T</c>'s upload, over TLS for <c>syslogs:</c>, else the transport <c>--syslog-transport</c> names (UDP by default). Nothing is written to the
-/// output, and exit 0 means sent, not received. Every refusal is made before a connection is opened.
+/// output, and exit 0 means sent, not received; over TLS it also means no refusal came back in the channel's wait (ADR-2006). Every refusal is made before a connection is opened.
 /// </summary>
 /// <param name="services">Curl's connection services.</param>
 /// <param name="hostName">Gives this computer's host name, for a URL with no <c>host</c> key.</param>

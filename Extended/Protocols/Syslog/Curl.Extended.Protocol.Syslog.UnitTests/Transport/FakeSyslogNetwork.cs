@@ -24,6 +24,11 @@ internal sealed class FakeSyslogNetwork : IDatagramConnector, IConnector
 
     public List<string> Actions { get; } = [];
 
+    /// <summary>Gets the connection a TLS connect gives, in place of the clear-text one.</summary>
+    public IConnection? SecureConnection { get; set; }
+
+    public ConnectTarget? Target { get; private set; }
+
     public ProxyEndpoint? ConnectProxy { get; private set; }
 
     public ValueTask<DatagramOpenResult> OpenAsync(string host, int port, CancellationToken cancellationToken)
@@ -36,7 +41,9 @@ internal sealed class FakeSyslogNetwork : IDatagramConnector, IConnector
     {
         Actions.Add($"tcp {target.Host}:{target.Port}");
         ConnectProxy = target.Proxy;
-        return ValueTask.FromResult(ConnectFailure ?? ConnectResult.Connected(new Connection(this)));
+        Target = target;
+        IConnection connection = target.UseTls && SecureConnection is { } secure ? secure : new Connection(this);
+        return ValueTask.FromResult(ConnectFailure ?? ConnectResult.Connected(connection));
     }
 
     private void Fail()

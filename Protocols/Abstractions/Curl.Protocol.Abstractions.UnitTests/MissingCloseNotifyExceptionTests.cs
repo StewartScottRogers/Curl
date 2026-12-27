@@ -34,6 +34,13 @@ public sealed class MissingCloseNotifyExceptionTests
     }
 
     [TestMethod]
+    public void IsEndWithoutCloseNotify_IsFalseUnlessNamed()
+    {
+        Assert.IsFalse(new MissingCloseNotifyException("x").IsEndWithoutCloseNotify);
+        Assert.IsTrue(new MissingCloseNotifyException("x") { IsEndWithoutCloseNotify = true }.IsEndWithoutCloseNotify);
+    }
+
+    [TestMethod]
     public void ReceiveFailure_OfAMissingCloseNotify_IsItsMessageOnEveryPlatform()
     {
         var failure = new MissingCloseNotifyException("Unexpected TLS EOF (missing close_notify)");

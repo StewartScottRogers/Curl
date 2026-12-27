@@ -24,6 +24,29 @@ public sealed class StreamConnectionShutDownSendingTests
     }
 
     [TestMethod]
+    [DataRow(false, "dispose")]
+    [DataRow(true, "shutdown dispose discard")]
+    public async Task DisposeAsync_DiscardsUnreadInputOnlyOnceSendingWasShutDownAndNotBefore(bool shutsDown, string steps)
+    {
+        using var stream = new MemoryStream();
+        List<string> done = [];
+        var connection = new StreamConnection(stream, remoteEndPoint: null)
+        {
+            ShutDownSendSide = _ => done.Add("shutdown"),
+            DiscardUnreadInput = _ => done.Add("discard"),
+        };
+        if (shutsDown)
+        {
+            await connection.ShutDownSendingAsync(CancellationToken.None);
+        }
+
+        done.Add("dispose");
+        await connection.DisposeAsync();
+
+        Assert.AreEqual(steps, string.Join(' ', done));
+    }
+
+    [TestMethod]
     public async Task ShutDownSendingAsync_OverAStreamWithNoSocket_DoesNothing()
     {
         using var stream = new MemoryStream([1, 2, 3]);
