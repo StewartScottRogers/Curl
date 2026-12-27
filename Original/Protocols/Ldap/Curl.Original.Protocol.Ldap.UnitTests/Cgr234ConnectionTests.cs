@@ -60,7 +60,7 @@ public sealed class Cgr234ConnectionTests
     public async Task ExecuteAsync_WinLdapSimpleBindOverLdap_LeavesCurlsConnectionIdleBesideWinLdapsOwn()
     {
         var curlConnection = new ScriptedConnection();
-        var winLdapConnection = new ScriptedConnection();
+        var winLdapConnection = new ScriptedConnection(Hex.Bytes(BindSuccess(1)), Hex.Bytes(Done(2)));
         var connector = new SequenceConnector(ConnectResult.Connected(curlConnection), ConnectResult.Connected(winLdapConnection));
         var handler = new LdapProtocolHandler(connector, LdapDialect.WinLdap, new FakeLogonTokenSource(2, NtlmNegotiate, NtlmNegotiate));
         var context = new TransferContext { Url = CurlUrl.Parse("ldap://127.0.0.1:21001/dc=bench"), Output = new MemoryStream(), Credentials = new NetworkCredential("user", "secret") };
