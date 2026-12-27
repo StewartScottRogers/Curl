@@ -1,5 +1,5 @@
 ---
-id: BL-7438
+id: BL-7442
 title: Write curl 8.24.0's [DNS] line text under --trace-config dns and all
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-27
 completed:
 ---
-# BL-7438 — Write curl 8.24.0's [DNS] line text under --trace-config dns and all
+# BL-7442 — Write curl 8.24.0's [DNS] line text under --trace-config dns and all
 
 ## Goal
 
