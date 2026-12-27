@@ -119,11 +119,12 @@ public sealed partial class HttpProtocolHandler
     /// <c>100 Continue</c>, which curl has read no byte of and so has nothing to rewind: one the
     /// response leaves the connection open for (<see cref="AbandonsHeldUploadForAuthRetry" />), or a
     /// body of known length, a file or a form, whose response closes it (measured, BL-6534 Notes).
-    /// An upload of unknown length that closes keeps the line, as measured for stdin (BL-2337).
+    /// An upload of unknown length that closes keeps the line, as measured for stdin (BL-2337). Nothing was read either of a
+    /// body an HTTP/2 or HTTP/3 stream left unsent (measured, BL-7440 Notes).
     /// </summary>
     private static bool AbandonsHeldUpload(HttpRequestPlan plan, HttpResponseHead head, IConnection responseConnection) =>
-        responseConnection is HttpContinueWaitConnection { HoldsBody: true }
-            && (AbandonsHeldUploadForAuthRetry(plan, head) || plan.Framing.KnownLength is not null);
+        responseConnection is HttpContinueWaitConnection waiting
+            && (waiting.StoppedStreamUpload || (waiting.HoldsBody && (AbandonsHeldUploadForAuthRetry(plan, head) || plan.Framing.KnownLength is not null)));
 
     /// <summary>
     /// Tells whether the request carries a body that is not known to be empty.
