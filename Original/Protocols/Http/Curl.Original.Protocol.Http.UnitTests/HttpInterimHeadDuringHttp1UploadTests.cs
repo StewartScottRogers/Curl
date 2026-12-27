@@ -62,6 +62,19 @@ public sealed class HttpInterimHeadDuringHttp1UploadTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_A413InTheSameReadAsThe100_StopsTheUploadHeldUpAndIsDelivered()
+    {
+        ExpectedTextStream headers = new();
+
+        Task<TransferResult> transfer = StartAsync(new HeldAfterFirstWriteConnection(peer), headers, Body(new MemoryStream(Content)), expects: true);
+        Push(Continue + Refusal);
+        TransferResult result = await transfer.WaitAsync(NeverArrives);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(Continue + Refusal, headers.Text);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_A103ArrivesWhileTheBodysSourceWaits_WritesItAtOnce()
     {
         ExpectedTextStream headers = new();

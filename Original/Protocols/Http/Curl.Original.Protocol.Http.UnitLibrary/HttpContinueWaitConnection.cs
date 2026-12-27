@@ -359,10 +359,22 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
             return await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
 
-        int length = Math.Min(buffer.Length, receivedLength - replayed);
+        int length = Math.Min(buffer.Length, NextReplayLength());
         received.AsSpan(replayed, length).CopyTo(buffer.Span);
         replayed += length;
         return length;
+    }
+
+    /// <summary>
+    /// Gives how many of the bytes not yet replayed the next read may take: over HTTP/1.x only one line once a <c>100 Continue</c>
+    /// has arrived, so that the reader of that head takes nothing of a final response behind it, which has to stop the upload
+    /// (<see cref="ReadsOfWaitAsync" />, BL-7418).
+    /// </summary>
+    private int NextReplayLength()
+    {
+        ReadOnlySpan<byte> rest = received.AsSpan(replayed, receivedLength - replayed);
+        int lineFeed = !IsMultiplexedStream && AnsweredWithInformational ? rest.IndexOf((byte)'\n') : -1;
+        return lineFeed < 0 ? rest.Length : lineFeed + 1;
     }
 
     /// <summary>
