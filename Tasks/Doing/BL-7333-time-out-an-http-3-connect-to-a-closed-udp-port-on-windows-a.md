@@ -31,3 +31,4 @@ Measured by session lane 4 on 2026-12-24, once each, on a busy computer, with th
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: f5b69eb0 81880644 c271975f.

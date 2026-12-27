@@ -33,3 +33,4 @@ Linux tells one call only of the reset. When that is the held-up send, the read 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 3012b5c2 47f88e4b c271975f.
