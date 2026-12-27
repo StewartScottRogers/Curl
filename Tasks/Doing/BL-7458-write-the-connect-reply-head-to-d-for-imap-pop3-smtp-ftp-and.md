@@ -39,3 +39,4 @@ the same wrapper since BL-7041, so it is probably affected as well: measure curl
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 41cd3b83 3ac641fe 36887931 722cb6df c271975f efc6e1b7.
