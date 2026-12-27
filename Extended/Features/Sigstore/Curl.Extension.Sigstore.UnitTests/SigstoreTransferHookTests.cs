@@ -49,6 +49,32 @@ public sealed class SigstoreTransferHookTests
         Assert.AreEqual(0, context.Output.Length);
     }
 
+    // EXT-303 (BL-7463, ADR-2004): the whole signed file as the answer to a range would be appended to an unverified prefix.
+    [TestMethod]
+    [DataRow(1L)]
+    [DataRow(1000L)]
+    public async Task ExecuteAsync_TheTransferResumesPastOffsetZero_FailsWith2BeforeTransferring(long offset)
+    {
+        var context = Context(resumeFrom: offset);
+
+        var result = await Hook(ValidBundle()).ExecuteAsync(context, NoServer);
+
+        Assert.AreEqual(CurlExitCode.FailedInit, result.ExitCode);
+        Assert.AreEqual("--sigstore-bundle cannot verify a resumed download (-C): the hook sees only the bytes received, not the file prefix the signature also covers", result.ErrorMessage);
+        Assert.AreEqual(0, context.Output.Length);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TheTransferResumesFromOffsetZero_VerifiesTheWholeBody()
+    {
+        var context = Context(resumeFrom: 0);
+
+        var result = await Hook(ValidBundle()).ExecuteAsync(context, Serve(Artifact));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        CollectionAssert.AreEqual(Artifact, Bytes(context.Output));
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_AnotherIdentityExpected_FailsWith60()
     {
@@ -292,8 +318,9 @@ public sealed class SigstoreTransferHookTests
 
     private static byte[] Bytes(Stream stream) => ((MemoryStream)stream).ToArray();
 
-    private static TransferContext Context(Curl.Protocol.Abstractions.HttpRequestOptions? http = null) => new()
+    private static TransferContext Context(Curl.Protocol.Abstractions.HttpRequestOptions? http = null, long? resumeFrom = null) => new()
     {
+        ResumeFrom = resumeFrom,
         Http = http,
         Url = CurlUrl.Parse("https://example.com/release-1.0.tar.gz"),
         Output = new MemoryStream(),
