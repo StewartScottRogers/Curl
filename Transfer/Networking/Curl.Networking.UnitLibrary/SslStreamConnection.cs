@@ -108,6 +108,9 @@ internal sealed class SslStreamConnection(
     private string? HandshakeMessageReadFailure(IOException failure) =>
         MatchesSchannelBuild && !plaintext.IsSecure ? TlsFailureMessages.SchannelHandshakeMessageReadFailure(failure) : null;
 
+    private static MissingCloseNotifyException RefusedHandshakeMessage(string text) =>
+        TransferTlsRefusal.Note(new MissingCloseNotifyException(text) { ExitCode = CurlExitCode.SslConnectError });
+
     /// <summary>
     /// Gets the detector that tells, at the first read returning plaintext, how many session
     /// ticket records came before it; <see langword="null" /> when none is watching (BL-1089).
@@ -162,7 +165,7 @@ internal sealed class SslStreamConnection(
         catch (IOException failure) when (HandshakeMessageReadFailure(failure) is { } text)
         {
             TicketEvents.ReportInfo(text);
-            throw new MissingCloseNotifyException(text) { ExitCode = CurlExitCode.SslConnectError };
+            throw RefusedHandshakeMessage(text);
         }
         catch (IOException failure) when (
             TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext) is not null)
@@ -223,6 +226,11 @@ internal sealed class SslStreamConnection(
         catch (IOException failure)
         {
             _failureAfterPlaintext = ExceptionDispatchInfo.Capture(failure);
+            if (HandshakeMessageReadFailure(failure) is { } text)
+            {
+                // SslStream fails every send from here on, and a protocol that sends next never comes to the read that names it.
+                RefusedHandshakeMessage(text);
+            }
         }
         finally
         {

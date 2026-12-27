@@ -25,7 +25,7 @@ For `SEC_E_INVALID_PARAMETER`, which it has no name for, it wraps a `System.Net.
 
 - `SslStreamConnection` words such a read with the handshake's own text, on the Schannel build.
 - `MissingCloseNotifyException`, the exception whose text a protocol prints for a read TLS ended, carries the exit code. It is 56 unless named.
-- HTTP reports that code. The other protocols print the new text, but still with exit 56: BL-7432.
+- HTTP reports that code. The other protocols get it from the engine: ADR-1993 (BL-7432).
 
 ## Consequences
 
