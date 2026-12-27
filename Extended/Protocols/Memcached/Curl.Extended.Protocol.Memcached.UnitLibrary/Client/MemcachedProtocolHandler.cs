@@ -1,3 +1,4 @@
+using Curl.Extended.Protocol.Memcached.Login;
 using Curl.Extended.Protocol.Memcached.Url;
 using Curl.Extended.Protocol.Memcached.Wire;
 using Curl.Extension.Abstractions;
@@ -7,7 +8,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.Memcached.Client;
 
 /// <summary>
-/// Serves <c>memcached://host[:port]/command/...</c>, port 11211: one command for each URL, its reply written to the
+/// Serves <c>memcached://host[:port]/command/...</c> and, over TLS, <c>memcacheds://</c>, port 11211: one command for each URL, its reply written to the
 /// output (ADR-1999, ADR-2000). Everything a URL or its data can get wrong is refused before connecting.
 /// </summary>
 /// <param name="connector">Opens the connection to the server, or gives a kept one.</param>
@@ -21,7 +22,7 @@ internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocol
     private const string SecureScheme = "memcacheds";
 
     /// <inheritdoc />
-    public IReadOnlyCollection<string> SupportedSchemes { get; } = [Scheme];
+    public IReadOnlyCollection<string> SupportedSchemes { get; } = [Scheme, SecureScheme];
 
     /// <inheritdoc />
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
@@ -41,13 +42,18 @@ internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocol
         return RefusalOf(context, command) ?? await RunAsync(context, command).ConfigureAwait(false);
     }
 
-    /// <summary>Gives where to connect: the URL's host and its port or 11211, kept for the next URL to the same server.</summary>
+    /// <summary>
+    /// Gives where to connect: the URL's host and its port or 11211, with TLS for <c>memcacheds</c>, kept for the next URL
+    /// to the same server with the same user name, since a login belongs to its connection.
+    /// </summary>
     internal static ConnectTarget TargetOf(ITransferContext context)
     {
         CurlUrl url = context.Url;
-        return new ConnectTarget(url.IdnHost, url.Port >= 0 ? url.Port : DefaultPort, UseTls: false)
+        bool useTls = string.Equals(url.Scheme, SecureScheme, StringComparison.OrdinalIgnoreCase);
+        string pool = useTls ? SecureScheme : Scheme;
+        return new ConnectTarget(url.IdnHost, url.Port >= 0 ? url.Port : DefaultPort, useTls)
         {
-            PoolScheme = Scheme,
+            PoolScheme = context.Credentials is { } credentials ? $"{pool} {credentials.UserName}" : pool,
             Proxy = context.Proxy,
             Events = context.Events,
             DiagnosticLog = context.DiagnosticLog,
@@ -57,9 +63,9 @@ internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocol
     /// <summary>Gives the refusal of credentials, or of data given or missing for the command; <see langword="null" /> when there is none.</summary>
     private static TransferResult? RefusalOf(ITransferContext context, MemcachedUrlCommand command)
     {
-        if (context.Credentials is not null)
+        if (context.Credentials is { } credentials && !MemcachedLogin.CanSend(credentials))
         {
-            return TransferResult.Failure(CurlExitCode.LoginDenied, "Logging in to memcached is not supported yet");
+            return TransferResult.Failure(CurlExitCode.LoginDenied, "A memcached user name or password is empty or holds a space or a control character");
         }
 
         if (command.Shape.TakesData == MemcachedRequestData.IsGiven(context))
@@ -94,7 +100,7 @@ internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocol
         await using (connection.ConfigureAwait(false))
         {
             return await new MemcachedExchange(connection, context.CancellationToken)
-                .RunAsync(command, request, dataLength, output, context.Progress).ConfigureAwait(false);
+                .RunAsync(command, request, dataLength, output, context.Progress, connect.IsReused ? null : context.Credentials).ConfigureAwait(false);
         }
     }
 }
