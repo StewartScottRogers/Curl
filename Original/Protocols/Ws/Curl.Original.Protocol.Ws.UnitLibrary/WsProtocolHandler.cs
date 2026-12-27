@@ -696,7 +696,7 @@ public sealed class WsProtocolHandler(
     private static IReadOnlyList<int> OverflowLinesOfCutHead(ITransferContext context, WsReceivedReplyHeads received, int shownLength)
     {
         byte[] head = received.LastHeadBefore(shownLength);
-        if (received.StatusCode is < 200 or 204 or 304 || context.Http?.IgnoreContentLength == true)
+        if (!WsContentLength.ReadsLengthOf(received.StatusCode) || context.Http?.IgnoreContentLength == true)
         {
             return [];
         }

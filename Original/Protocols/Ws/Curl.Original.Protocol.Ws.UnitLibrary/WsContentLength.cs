@@ -68,6 +68,11 @@ internal static class WsContentLength
     }
 
     /// <summary>Checks one header line; any line that is not <c>Content-Length</c> is accepted.</summary>
+    /// <summary>Tells whether curl reads a length from a head of this status: 200 or more, not 204 or 304.</summary>
+    /// <param name="statusCode">The head's status code.</param>
+    /// <returns><see langword="true" /> when it does.</returns>
+    internal static bool ReadsLengthOf(int statusCode) => statusCode >= 200 && statusCode is not (204 or 304);
+
     /// <summary>
     /// Gives the size curl has of a head <c>-m</c> cut: 0 for a <c>204</c> or <c>304</c>, else the
     /// <c>Content-Length</c> of the header lines it acted on; an interim or <c>101</c> head has none
