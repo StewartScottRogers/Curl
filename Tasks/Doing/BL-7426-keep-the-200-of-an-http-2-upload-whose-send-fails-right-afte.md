@@ -22,12 +22,22 @@ CI run 52071994868 failed on Linux on 2026-12-27 at 05ad8819c4: response code ex
 
 ## Acceptance criteria
 
-- [ ] The Notes name the cause, and say whether the test or the product was at fault, with the evidence.
-- [ ] If the product can lose a received head, it is fixed, and a deterministic test that fails without the fix pins it.
-- [ ] The test passes 500 runs in a row with the processor busy, and still checks what its name says.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The Notes name the cause, and say whether the test or the product was at fault, with the evidence.
+- [x] If the product can lose a received head, it is fixed, and a deterministic test that fails without the fix pins it.
+- [x] The test passes 500 runs in a row with the processor busy, and still checks what its name says.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+The product was at fault. `HttpContinueWaitConnection.AnsweredWithFinal2xx` was true only once the wait's own read of
+the status line had completed. The HTTP/2 body write takes frames itself while it waits for window, so it can take the
+`200`'s HEADERS, then the window, fail its next write and throw before that read's continuation has run; the failure
+then escaped and the `200` was lost (response code 0). `HttpTransferDeadline.cs` (BL-7422) is not on this path: ruled
+out. Evidence: the failing test, unchanged, failed 1 of 1920 runs here (32 at once) before the fix and 0 of 1920 after
+(640 each at 1, 32 and 128 at once, processor busy); `HttpContinueWaitFinal2xxTests`, which takes the head through the
+body write with no status line read at all, fails for `200` without the fix. The fix: a final 2xx the stream has
+received answers at once (`Http2StreamConnection.HasReceivedFinal2xx`, agreed with lane 2). HTTP/3 has its own stream
+type and was not examined. Gates: `Curl.Original.Protocol.Http.UnitLibrary` 100/100, 0 failing members.
 
 ## Log
 
