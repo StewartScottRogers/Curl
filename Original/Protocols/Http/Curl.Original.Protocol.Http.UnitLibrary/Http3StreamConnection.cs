@@ -348,7 +348,8 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// <returns>A completed task.</returns>
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private static HttpTransferException Lost(MultiplexedConnectionFailedException lost) => new(lost.ExitCode, lost.Message);
+    // curl's failf writes the loss as a -v line too, the ERR_DRAINING of a connection the server closed among them (BL-7429).
+    private static HttpTransferException Lost(MultiplexedConnectionFailedException lost) => HttpTransferException.Failf(lost.ExitCode, lost.Message);
 
     private void ReportCancelledStreamsClosed()
     {

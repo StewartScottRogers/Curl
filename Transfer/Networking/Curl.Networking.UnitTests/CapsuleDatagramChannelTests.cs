@@ -101,6 +101,38 @@ public sealed class CapsuleDatagramChannelTests
     }
 
     [TestMethod]
+    [DataRow(new byte[] { 0x21, 0x00, 0x00 }, "Error! Invalid capsule type: 33", DisplayName = "capsule type 33")]
+    [DataRow(new byte[] { 0x40, 0x41, 0x02, 0xAA, 0xBB }, "Error! Invalid capsule type: 64", DisplayName = "a two-byte capsule type, by its first byte")]
+    [DataRow(new byte[] { 0x00, 0x03, 0x0a, 0xCC, 0xDD }, "Error! Invalid context ID: 0a", DisplayName = "another context ID")]
+    [DataRow(new byte[] { 0x00, 0x00, 0x00 }, "Error! Invalid capsule length: 0", DisplayName = "capsule length 0")]
+    public async Task ReceiveAsync_ACapsuleCurlRejects_WritesCurlsLine(byte[] stream, string line)
+    {
+        List<string> lines = [];
+        await using var channel = new CapsuleDatagramChannel(new ScriptedConnection(stream), Proxy, reportInfo: lines.Add);
+        Diagnostics.Bytes("stream", stream);
+
+        await Assert.ThrowsExactlyAsync<SocketException>(() => channel.ReceiveAsync(new byte[8], CancellationToken.None).AsTask());
+        Diagnostics.Act("lines", string.Join('|', lines));
+
+        Diagnostics.Assert("lines", line, string.Join('|', lines));
+        CollectionAssert.AreEqual(new[] { line }, lines);
+    }
+
+    [TestMethod]
+    public async Task ReceiveAsync_ADatagramLongerThanTheBuffer_WritesNoCapsuleLine()
+    {
+        List<string> lines = [];
+        await using var channel = new CapsuleDatagramChannel(new ScriptedConnection(CapsuleDatagramChannel.BuildCapsule([1, 2, 3])), Proxy, reportInfo: lines.Add);
+        Diagnostics.Arrange("datagram length", 3);
+
+        await Assert.ThrowsExactlyAsync<SocketException>(() => channel.ReceiveAsync(new byte[2], CancellationToken.None).AsTask());
+        Diagnostics.Act("lines", lines.Count);
+
+        Diagnostics.Assert("lines", 0, lines.Count);
+        Assert.IsEmpty(lines);
+    }
+
+    [TestMethod]
     public async Task ReceiveAsync_ADatagramLongerThanTheBuffer_FailsAndIsDiscarded()
     {
         var connection = new ScriptedConnection([.. CapsuleDatagramChannel.BuildCapsule([1, 2, 3, 4, 5]), .. CapsuleDatagramChannel.BuildCapsule([9])]);
