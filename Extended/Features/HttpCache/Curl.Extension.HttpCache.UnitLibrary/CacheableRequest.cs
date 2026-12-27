@@ -13,9 +13,10 @@ internal static class CacheableRequest
     /// this hook's sight, so no key could tell one session from another (EXT-210, EXT-289, ADR-1614, ADR-1811).
     /// </summary>
     public static Uri? TargetUriOf(ITransferContext context) =>
-        IsHttpScheme(context.Url) && context.Http is { } http && IsPlainGetWithoutStoredCookies(http) && KeepsWhatItReceives(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
-            ? TargetUri(context.Url)
-            : null;
+        IsHttpScheme(context.Url) && context.Http is { } http && IsCacheable(context, http) ? TargetUri(context.Url) : null;
+
+    private static bool IsCacheable(ITransferContext context, HttpRequestOptions http) =>
+        IsPlainGetWithoutStoredCookies(http) && KeepsWhatItReceives(http) && SendsNoBody(context) && AsksForTheWholeResource(context);
 
     /// <summary>The request header fields curl's options and the other hooks give, as name and value pairs.</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> HeaderFieldsOf(HttpRequestOptions http) =>
