@@ -150,6 +150,8 @@ public sealed partial class TcpConnectorTests
             {
                 "[SETUP] happy eyeballing to origin 127.0.0.1:18476",
                 "  Trying 127.0.0.1:18476...",
+                "[SETUP] query ALPN",
+                "[SETUP] using HTTP/1.x",
                 "opened",
                 "[SETUP] removing connected setup filter",
                 "[SETUP] destroy",
