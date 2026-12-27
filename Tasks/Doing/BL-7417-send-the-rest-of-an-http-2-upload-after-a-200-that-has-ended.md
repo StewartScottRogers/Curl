@@ -43,3 +43,4 @@ going on with the upload until it is sent, reset or timed out, is the one that l
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 1578bf03 39ff19b6 40307d67 c271975f.
