@@ -152,6 +152,7 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
     {
         Enter(Stop);
         Note("protocol connect phase DONE");
+        Write("connected");
     }
 
     /// <summary>Writes the start of the DO phase, which prepares <paramref name="transferVerb" />.</summary>

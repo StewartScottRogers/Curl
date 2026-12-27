@@ -222,6 +222,17 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     /// </remarks>
     public void ReportRequestResentOnFreshConnection() => StartRequest(restartsClock: false, DiedConnectionDoneDrawCount);
 
+    /// <inheritdoc />
+    /// <remarks>Draws the new zero line over the last one, with no newline between them; the transfer's start time stays.</remarks>
+    public void ReportCountersReset()
+    {
+        lock (gate)
+        {
+            StartHop(restartsClock: false);
+            WriteLive();
+        }
+    }
+
     /// <summary>
     /// Handles a request starting: the first only marks the transfer started and hands out the lines drawn
     /// so far; a later one ends the hop before it (releasing the held <c>-v</c> lines, drawing it done and
