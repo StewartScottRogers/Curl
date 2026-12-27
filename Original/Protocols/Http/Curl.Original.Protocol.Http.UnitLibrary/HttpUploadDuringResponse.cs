@@ -3,13 +3,15 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Http;
 
 /// <summary>
-/// Sends an HTTP/1.x request body and goes on sending it while the response is read, when a response that does not stop
-/// the upload arrives while the server holds it up, as curl 8.24.0 reads and sends in one loop (measured, BL-7363).
+/// Sends a request body and goes on sending it while the response is read, when a response that does not stop
+/// the upload arrives while the server holds it up, as curl 8.24.0 reads and sends in one loop (measured, BL-7363; over HTTP/2
+/// and HTTP/3, BL-7428).
 /// </summary>
-/// <param name="watch">The connection that reads the response while a write is held up.</param>
+/// <param name="turns">The turns the upload and the reading of the response take.</param>
+/// <param name="failResponseWait">Ends the wait for the response when the body cannot be read.</param>
 /// <param name="upload">The writer of the body.</param>
 /// <param name="bodySent">Reports the body sent, or cut short, once its sending has ended beside the response's reading.</param>
-internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch, HttpRequestBodyWriter upload, Action bodySent) : IAsyncDisposable
+internal sealed class HttpUploadDuringResponse(HttpUploadTurns turns, Action<HttpTransferException> failResponseWait, HttpRequestBodyWriter upload, Action bodySent) : IAsyncDisposable
 {
     private readonly CancellationTokenSource abandonment = new();
 
@@ -18,7 +20,10 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
     private bool isGivenUpForResend;
 
     /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
-    internal bool IsBesideTheResponse => watch.Turns.AreTaken;
+    internal bool IsBesideTheResponse => turns.AreTaken;
+
+    /// <summary>Gets the turns this takes with the response's reading, for the stream the body goes out on.</summary>
+    internal HttpUploadTurns Turns => turns;
 
     /// <summary>
     /// Sends <paramref name="body" />, and returns once it is sent or cut short, or once the response is to be read meanwhile
@@ -32,8 +37,8 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
     internal async ValueTask SendAsync(HttpRequestBody body, bool isChunked, CancellationToken cancellationToken)
     {
         sending = SendInTurnAsync(body, isChunked, cancellationToken);
-        await Task.WhenAny(sending, watch.Turns.HandedOver).ConfigureAwait(false);
-        await (IsBesideTheResponse ? watch.Turns.TakeAsync() : sending).ConfigureAwait(false);
+        await Task.WhenAny(sending, turns.HandedOver).ConfigureAwait(false);
+        await (IsBesideTheResponse ? turns.TakeAsync() : sending).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -76,7 +81,7 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
 
         try
         {
-            await watch.Turns.AwaitOutOfTurnAsync(sending).ConfigureAwait(false);
+            await turns.AwaitOutOfTurnAsync(sending).ConfigureAwait(false);
             return (false, null);
         }
         catch (HttpTransferException failure)
@@ -99,9 +104,9 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
         if (!sending.IsCompleted)
         {
             await abandonment.CancelAsync().ConfigureAwait(false);
-            watch.Turns.GiveUp();
+            turns.GiveUp();
             await sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            await watch.Turns.TakeAsync().ConfigureAwait(false);
+            await turns.TakeAsync().ConfigureAwait(false);
         }
     }
 
@@ -123,14 +128,14 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
         }
         catch (HttpTransferException failure) when (failure.ExitCode != CurlExitCode.SendError)
         {
-            watch.FailWaitForResponse(failure);
+            failResponseWait(failure);
             throw;
         }
         finally
         {
             if (IsBesideTheResponse)
             {
-                watch.Turns.GiveUp();
+                turns.GiveUp();
             }
         }
     }

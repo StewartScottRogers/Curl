@@ -19,7 +19,7 @@ public sealed class HttpUploadGivenUpAsItsLastWriteEndsTests
         HttpEarlyResponseConnection watch = new(new LastWriteEndsOnceCancelledConnection());
         HttpRequestBodyWriter writer = new(watch) { EarlyResponseRead = watch };
         int reports = 0;
-        await using HttpUploadDuringResponse upload = new(watch, writer, () => reports++);
+        await using HttpUploadDuringResponse upload = new(watch.Turns, watch.FailWaitForResponse, writer, () => reports++);
         await upload.SendAsync(new BytesBody(new byte[100_000], "a/b"), isChunked: false, TestContext.CancellationToken).AsTask()
             .WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
         Assert.IsTrue(upload.IsBesideTheResponse, "The response arrived while the write was held up.");

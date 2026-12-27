@@ -339,7 +339,10 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     internal bool IsEndedByServer => !isSent && (EarlyResponseRead is { EndedByServer: true } || EarlyResponseWatch is { IsMultiplexedStream: false, EndedByServer: true });
 
     /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
-    internal bool IsBesideTheResponse => EarlyResponseRead is { Turns.AreTaken: true };
+    internal bool IsBesideTheResponse => Turns is { AreTaken: true };
+
+    /// <summary>The turns this writer takes with the response's reading: the HTTP/1.x connection's, or the HTTP/2 or HTTP/3 stream's.</summary>
+    private HttpUploadTurns? Turns => EarlyResponseRead?.Turns ?? ServerStoppableStream?.Turns;
 
     /// <summary>
     /// Sends the rest of a stream body whose read was left pending when a status of 300 or above
@@ -642,7 +645,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     internal void StopAtResponse() => CutShort = true;
 
     /// <summary>Waits for <paramref name="task" />, letting the response be read meanwhile when the body is sent beside it.</summary>
-    private ValueTask AwaitOutOfTurnAsync(Task task) => EarlyResponseRead?.Turns.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
+    private ValueTask AwaitOutOfTurnAsync(Task task) => Turns?.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
 
     /// <summary>
     /// Reads the connection after a write that failed once the writer had waited on its upload
@@ -1027,6 +1030,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     {
         long notSent = ServerStoppableStream?.TakeBodyBytesNotSent() ?? 0;
         CutShort |= notSent > 0;
+        handedToStream -= notSent; // Dropped, so the stream does not hold them either (-m counts what it holds).
         BytesSent += framed.Length - notSent;
         BytesWritten += piece.Length - notSent;
         Progress.ReportUploaded(BytesSent, expectedLength);
