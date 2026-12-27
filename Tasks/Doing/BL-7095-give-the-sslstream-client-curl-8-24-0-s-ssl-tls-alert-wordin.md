@@ -30,3 +30,4 @@ Measured 2026-12-22 while working BL-6997: in `mcr.microsoft.com/dotnet/sdk:10.0
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 2aae86e0 d541463e.

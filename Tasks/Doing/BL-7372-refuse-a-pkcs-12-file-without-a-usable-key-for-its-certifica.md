@@ -32,3 +32,4 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352 (ADR-1933), with files m
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 9a08a7fe 05898288 f0d259e9 c271975f.

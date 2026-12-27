@@ -30,3 +30,4 @@ Found in BL-7139. `HTTP/1.1 200 OK\r\nLocation: /a\r\nLocation: /b\r\n` then clo
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 51937988 184db2a0.

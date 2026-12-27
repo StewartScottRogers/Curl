@@ -32,3 +32,4 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352: the `curl.exe` of Windo
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 8698620c d9246f17 12640a9f c271975f.

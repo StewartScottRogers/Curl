@@ -32,3 +32,4 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352. A ciphertext that is em
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 1e413af4 0f5f9c04 9fde41d3 c271975f.

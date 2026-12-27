@@ -1,6 +1,6 @@
 ---
-id: BL-7403
-title: Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
+id: BL-7402
+title: Match curl's -v lines and message for a status line cut after its carriage return
 priority: Low
 assignee: Claude
 pipeline: feature
@@ -10,15 +10,15 @@ requirement: none
 created: 2026-12-25
 completed:
 ---
-# BL-7403 — Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
+# BL-7402 — Match curl's -v lines and message for a status line cut after its carriage return
 
 ## Goal
 
-The lone carriage return after an interim head is kept.
+A cut status line ends as curl ends it.
 
 ## Context
 
-Found in BL-7139. Server sends `HTTP/1.1 103 E\r\n\r\n\r` and closes: curl 8.24.0 exits 8 `Invalid status line` with size_header 19 and a -D file ending `\r\n\r\n\r`; Curl gives size_header 18 and drops the last `\r` from -D, over http and ws.
+Found in BL-7139. Server sends `HTTP/1.1 200 OK\r` and closes: curl 8.24.0 -v shows `< HTTP/1.1 200 OK\r` followed on the same line by `Invalid response header`, then an empty reply, exit 52 with the message `Invalid response header`. Curl shows neither and says `(52) Empty reply from server`. Measure again before pinning.
 
 ## Acceptance criteria
 
@@ -30,3 +30,4 @@ Found in BL-7139. Server sends `HTTP/1.1 103 E\r\n\r\n\r` and closes: curl 8.24.
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 51937988 184db2a0.

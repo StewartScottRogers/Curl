@@ -38,3 +38,4 @@ Lane 7 wrote an unbuilt, untested draft on 2026-12-26 before Stewart put syslog 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 19151b27 7d2d9760 c271975f.

@@ -34,3 +34,4 @@ Not looked into: the likely cause is that .NET's connect takes the socket's pend
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: ef62621d 422396a4 b27aeb06 c271975f.

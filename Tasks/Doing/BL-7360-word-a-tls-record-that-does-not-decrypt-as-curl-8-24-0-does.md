@@ -39,3 +39,4 @@ ADR-1664 pinned Curl's text from an OpenSSL 3.5.5 build. Only one cipher suite f
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: ee72e741 a14589f9 cbb2dc70 c271975f.

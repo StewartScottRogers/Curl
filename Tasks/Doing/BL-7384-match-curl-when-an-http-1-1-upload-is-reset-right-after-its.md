@@ -41,3 +41,4 @@ head and then ends the connection: `curl -sSv -m 10 --http1.1 -H Expect: -T <64 
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: c1dc72db e94a2a05 253bf98e 47f88e4b c271975f.
