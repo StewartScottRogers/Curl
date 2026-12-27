@@ -273,17 +273,25 @@ internal static class ClientCertificateLoader
             return LoadPkcs12AsOpenSslBuild(path, passphrase, securityLevel, library);
         }
 
-        var (certificatePem, failure) = certificateFileType switch
+        var (certificatePem, failure) = CertificateFileAsOpenSslBuild(path, certificateFileType, certificateType, securityLevel, library);
+        return certificatePem is null
+            ? (null, failure)
+            : CombineWithPrivateKeyFile(certificatePem, privateKeyPath ?? path, privateKeyType, passphrase ?? AskedPassPhrase(privateKeyPath ?? path, privateKeyType, passPhrasePrompt), library);
+    }
+
+    // The certificate of a --cert file that is not PKCS#12, as PEM, or the failure to load it or to take its type.
+    private static (string? CertificatePem, ConnectResult? Failure) CertificateFileAsOpenSslBuild(
+        string path,
+        ClientCertificateFileType certificateFileType,
+        string? certificateType,
+        int securityLevel,
+        ClientCertificateLibrary library) =>
+        certificateFileType switch
         {
             ClientCertificateFileType.Pem => PemCertificate(path, ReadPemCertificatesAs(library, path, securityLevel), library),
             ClientCertificateFileType.Der => DerCertificate(path, DerCertificateFile.Read(path), securityLevel, library),
             _ => (null, LibreSslFileTypeRefused(certificateFileType, "certificate", library) ?? OpenSslCertificateTypeRefused(certificateFileType, certificateType!, path)),
         };
-
-        return certificatePem is null
-            ? (null, failure)
-            : CombineWithPrivateKeyFile(certificatePem, privateKeyPath ?? path, privateKeyType, passphrase ?? AskedPassPhrase(privateKeyPath ?? path, privateKeyType, passPhrasePrompt), library);
-    }
 
     // CURLOPT_SSLCERT_BLOB and CURLOPT_SSLKEY_BLOB (BL-6300): the certificate and its key from memory, in the format
     // --cert-type and --key-type name, the key taken from the certificate's own bytes when no key blob is given.
