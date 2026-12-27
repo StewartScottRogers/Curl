@@ -15,6 +15,12 @@ internal sealed class SyslogUdpTransport(IDatagramConnector connector) : ISyslog
     /// <inheritdoc />
     public async ValueTask<ISyslogChannel> OpenAsync(string host, int port, ITransferContext context)
     {
+        // Nothing listens on port 0, and Windows takes a datagram sent there without a word; TCP ends with exit 7 too.
+        if (port == 0)
+        {
+            throw new SyslogException(CurlExitCode.CouldntConnect, $"Failed to connect to {host}:0: Could not connect to server");
+        }
+
         DatagramOpenResult open = await connector.OpenAsync(host, port, context.CancellationToken).ConfigureAwait(false);
         IDatagramChannel channel = open.Channel ?? throw new SyslogException(open.ExitCode, open.ErrorMessage!);
         ReportConnectionOpened(context, host, channel, open.ConnectionNumber);
@@ -38,7 +44,7 @@ internal sealed class SyslogUdpTransport(IDatagramConnector connector) : ISyslog
 
     private sealed class DatagramChannel(IDatagramChannel channel) : ISyslogChannel
     {
-        public async ValueTask SendAsync(byte[] message, CancellationToken cancellationToken)
+        public async ValueTask<byte[]> SendAsync(byte[] message, CancellationToken cancellationToken)
         {
             try
             {
@@ -53,6 +59,8 @@ internal sealed class SyslogUdpTransport(IDatagramConnector connector) : ISyslog
                 // A datagram tunnelled through a proxy goes over a stream.
                 throw SyslogSendFailure.Of(failure);
             }
+
+            return message;
         }
 
         public ValueTask CompleteAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;

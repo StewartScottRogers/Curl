@@ -19,6 +19,10 @@ internal sealed class SyslogUploadLineReader(Stream upload)
     private readonly MemoryStream line = new();
     private int start;
     private int end;
+    private long filled;
+
+    /// <summary>Gets how many bytes of the upload the lines read so far took.</summary>
+    public long BytesConsumed => filled - (end - start);
 
     /// <summary>Reads the next line that is not empty.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>
@@ -41,6 +45,7 @@ internal sealed class SyslogUploadLineReader(Stream upload)
     {
         start = 0;
         end = await upload.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        filled += end;
         return end > 0;
     }
 

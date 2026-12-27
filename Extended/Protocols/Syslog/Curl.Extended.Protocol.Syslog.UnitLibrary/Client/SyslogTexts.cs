@@ -9,11 +9,18 @@ internal sealed class SyslogTexts
     private readonly SyslogUploadLineReader? lines;
     private byte[]? data;
 
-    private SyslogTexts(SyslogUploadLineReader? lines, byte[]? data)
+    private SyslogTexts(SyslogUploadLineReader? lines, byte[]? data, long? length)
     {
         this.lines = lines;
         this.data = data;
+        Length = length;
     }
+
+    /// <summary>Gets how long the upload or <c>-d</c>'s text is, or <see langword="null" /> when a stream does not say.</summary>
+    public long? Length { get; }
+
+    /// <summary>Gets how many of those bytes the texts given so far took.</summary>
+    public long BytesTaken => lines?.BytesConsumed ?? (data is null ? Length!.Value : 0);
 
     /// <summary>Gives a transfer's texts.</summary>
     /// <param name="context">The transfer.</param>
@@ -23,11 +30,14 @@ internal sealed class SyslogTexts
     {
         if (context.Upload is { } upload)
         {
-            return new SyslogTexts(new SyslogUploadLineReader(upload), data: null);
+            // Standard input that was read already, as a retry finds it, would send what is left and call it the whole (EXT-321).
+            return upload is IRewindableUpload { CanRewind: false }
+                ? throw new SyslogException(CurlExitCode.SendFailRewind, $"Cannot resend the upload: {IRewindableUpload.SeekFailedMessage}")
+                : new SyslogTexts(new SyslogUploadLineReader(upload), data: null, upload.CanSeek ? upload.Length : null);
         }
 
         return context.PostData is { } postData
-            ? new SyslogTexts(lines: null, postData.ToArray())
+            ? new SyslogTexts(lines: null, postData.ToArray(), postData.Length)
             : throw new SyslogException(CurlExitCode.FailedInit, $"{context.Url.Scheme}:// has nothing to send: give -d <text> or -T <file>");
     }
 

@@ -45,3 +45,21 @@ curl's own close over unread bytes does), and the wait above ends at its limit h
 
 FTPS uploads, which share the shutdown, were compared with curl 8.24.0 against a loopback server that closes the data
 connection 3 seconds after the upload, never closes it, or keeps sending on it: both exit 0 in all three.
+
+## The local end of a datagram (EXT-309, EXT-323)
+
+`UdpDatagramConnector` takes `--interface`, `--local-port` and `--unix-socket`, so every protocol that opens its channel
+through it gets them (syslog, the other datagram extensions, TFTP), bound as `QuicDialer` binds
+(`LocallyBoundUdpChannel`). Measured on curl 8.24.0 with `tftp://`: `--local-port 25911` sends from port 25911;
+`--unix-socket` fails with exit 7 `Failed to connect to <host>:<port> over unix://<path> ...`. For an unknown
+`--interface` curl's `tftp://` ends with exit 28 and the bind text; Curl ends with exit 45, as both do for TCP.
+The `-v` bind lines are not written for a datagram channel. With an interface or host to bind, a refused first datagram
+does not move to the next address. `syslog://` to port 0 is exit 7, as over TCP.
+
+## Query values, progress and retries (EXT-321, EXT-322, EXT-325, EXT-326)
+
+In a `syslog://` query value `+` is a space, because that is what `--url-query` writes (a plus there is `%2B`); `time`
+keeps `+`, its zone's sign. This changes ADR-1971's percent-decoding alone. Each message sent is reported to `--trace`
+as sent data, in its transport's framing, and the upload's bytes to the progress meter. Standard input that was already
+read and cannot rewind, as a `--retry` finds it, ends with exit 65 rather than sending what is left. `%{time_appconnect}`
+needed no change of its own: the handshake now runs inside the connector (above), which times it.
