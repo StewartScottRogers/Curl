@@ -2,6 +2,7 @@ using System.Globalization;
 using Curl.Extended.Protocol.AzureStorage.Bodies;
 using Curl.Extended.Protocol.AzureStorage.Http;
 using Curl.Extended.Protocol.AzureStorage.Requests;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.AzureStorage.Client;
@@ -63,9 +64,12 @@ internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blo
             throw new AzureStorageTransferException(CurlExitCode.NotBuiltIn, $"{scheme}:// does not support ?{selector} on an upload, which creates the file anew");
         }
 
-        await client.ExchangeAsync("PUT", AzureStorageClient.Operation(endpoint, endpoint.Path, "resource=file"), [], [], _ => Task.FromResult(0));
+        // Path Create replaces an existing file, so the first block is read before it: a small source that shrank changes nothing.
+        StartLengthUpload source = AzureStorageClient.StartLengthOf(upload);
+        byte[] first = await client.ReadBlockAsync(source, blockSize);
+        string? etag = await client.ExchangeAsync("PUT", AzureStorageClient.Operation(endpoint, endpoint.Path, "resource=file"), [], [], response => Task.FromResult(response.FindHeader("ETag")));
         long position = 0;
-        for (byte[] block = await client.ReadBlockAsync(upload, blockSize); block.Length > 0; block = await client.ReadBlockAsync(upload, blockSize))
+        for (byte[] block = first; block.Length > 0; block = await ReadNextBlockAsync(endpoint, etag, source))
         {
             await client.ExchangeAsync("PATCH", AzureStorageClient.Operation(endpoint, endpoint.Path, "action=append&position=" + Position(position)), [], block, _ => Task.FromResult(0));
             position += block.Length;
@@ -73,6 +77,35 @@ internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blo
         }
 
         return await client.ExchangeAsync("PATCH", AzureStorageClient.Operation(endpoint, endpoint.Path, "action=flush&position=" + Position(position)), [], [], _ => Task.FromResult(position));
+    }
+
+    // Path Create has made the file already, empty: a source that cannot be read on takes it away again, unless another writer has changed it since.
+    private async Task<byte[]> ReadNextBlockAsync(AzureStorageEndpoint endpoint, string? etag, StartLengthUpload source)
+    {
+        Exception stopped;
+        try
+        {
+            return await client.ReadBlockAsync(source, blockSize);
+        }
+        catch (Exception failure) when (etag is not null && failure is AzureStorageTransferException or IOException)
+        {
+            stopped = failure;
+        }
+
+        await DeleteCreatedFileAsync(endpoint, etag!);
+        throw stopped;
+    }
+
+    // Its own failure is not told: the transfer ends with the reason the upload stopped for.
+    private async Task DeleteCreatedFileAsync(AzureStorageEndpoint endpoint, string etag)
+    {
+        try
+        {
+            await client.ExchangeAsync("DELETE", endpoint, [new("If-Match", etag)], null, _ => Task.FromResult(0));
+        }
+        catch (Exception failure) when (failure is AzureStorageTransferException or AzureStorageHttpException)
+        {
+        }
     }
 
     private static string Position(long position) => position.ToString(CultureInfo.InvariantCulture);
