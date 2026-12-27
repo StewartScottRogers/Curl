@@ -95,7 +95,13 @@ internal sealed class ExtensionHookActivation(
         new(
             options.ExtensionOptions,
             TlsTrustOf(options.Tls),
-            new ExtensionConnectionOverrides(options.Network.Resolve, options.Network.ConnectTo, options.Proxy.PreProxy),
+            new ExtensionConnectionOverrides(options.Network.Resolve, options.Network.ConnectTo, options.Proxy.PreProxy)
+            {
+                RoutingOptions = ExtensionConnectionOverrides.RoutingOptionsOf(
+                    ("unix-socket", options.Network.UnixSocketPath),
+                    ("doh-url", options.Network.DohUrl),
+                    ("dns-servers", options.Network.DnsServers)),
+            },
             ClientCertificatesOf(options.Tls),
             new ExtensionSshTrust(options.Protocols.Ssh.KnownHostsFile, options.Protocols.Ssh.HostPublicKeySha256));
 

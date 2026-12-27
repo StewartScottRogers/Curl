@@ -787,7 +787,17 @@ internal static class CurlComposition
     /// <param name="options">The option group.</param>
     /// <returns>The group's extension option values, holding none when it gave none.</returns>
     internal static ExtensionOptionValues ExtensionOptionValuesOf(CommandLineOptions options) =>
-        new(options.ExtensionOptionValues, TlsTrustOf(options), new ExtensionConnectionOverrides([.. options.ResolveEntries], [.. options.ConnectToEntries], options.PreProxy), ClientCertificatesOf(options), new ExtensionSshTrust(options.SshKnownHostsFile, options.SshHostPublicKeySha256));
+        new(options.ExtensionOptionValues, TlsTrustOf(options), ConnectionOverridesOf(options), ClientCertificatesOf(options), new ExtensionSshTrust(options.SshKnownHostsFile, options.SshHostPublicKeySha256));
+
+    private static ExtensionConnectionOverrides ConnectionOverridesOf(CommandLineOptions options) =>
+        new([.. options.ResolveEntries], [.. options.ConnectToEntries], options.PreProxy)
+        {
+            RoutingOptions = ExtensionConnectionOverrides.RoutingOptionsOf(
+                (options.UnixSocketIsAbstract ? "abstract-unix-socket" : "unix-socket", options.UnixSocketPath),
+                ("doh-url", options.DohUrl),
+                ("dns-servers", options.DnsServers),
+                ("haproxy-clientip", options.HaproxyClientIp)),
+        };
 
     private static ExtensionTlsTrust TlsTrustOf(CommandLineOptions options) =>
         new(

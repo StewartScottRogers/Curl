@@ -59,7 +59,20 @@ public sealed class CacheDirectory
             await stream.WriteAsync(StoredResponseEncoding.Encode(response), cancellationToken);
         }
 
-        File.Move(temporaryPath, entryPath, overwrite: true);
+        Replace(temporaryPath, entryPath);
+    }
+
+    // Windows refuses the move while another transfer holds the entry; the temporary file is not left behind (EXT-317).
+    private static void Replace(string temporaryPath, string entryPath)
+    {
+        try
+        {
+            File.Move(temporaryPath, entryPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
     }
 
     private void CreateTheDirectory()
@@ -82,7 +95,7 @@ public sealed class CacheDirectory
     private static FileStreamOptions OwnerOnlyEntryCreateOptions() =>
         new() { Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = OwnerReadWrite };
 
-    /// <summary>Reads the entry for <paramref name="key"/>; <see langword="null"/> when there is none or it is corrupt or truncated.</summary>
+    /// <summary>Reads the entry for <paramref name="key"/>; <see langword="null"/> when there is none, it cannot be read, or it is corrupt or truncated.</summary>
     public async Task<StoredResponse?> ReadAsync(string key, CancellationToken cancellationToken)
     {
         byte[] bytes;
@@ -90,12 +103,9 @@ public sealed class CacheDirectory
         {
             bytes = await File.ReadAllBytesAsync(EntryPath(key), cancellationToken);
         }
-        catch (FileNotFoundException)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            return null;
-        }
-        catch (DirectoryNotFoundException)
-        {
+            // No such entry, or another transfer is replacing it: a miss (EXT-317).
             return null;
         }
 

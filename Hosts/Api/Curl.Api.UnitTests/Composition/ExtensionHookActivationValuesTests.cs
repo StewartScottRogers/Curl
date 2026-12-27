@@ -61,6 +61,13 @@ public sealed class ExtensionHookActivationValuesTests
         Assert.AreEqual("socks5://192.0.2.7:1080", values.ConnectionOverrides.PreProxy);
     }
 
+    [TestMethod]
+    public void ValuesOf_TheOptionsChoosingTheServer_GivesThemAsRoutingOptions_Adr2002()
+    {
+        ExtensionOptionValues values = ExtensionHookActivation.ValuesOf(new EasyOptions { Network = new() { UnixSocketPath = "/run/a.sock", DohUrl = "https://doh.test/q", DnsServers = "192.0.2.53" } });
+
+        CollectionAssert.AreEqual(new[] { "unix-socket=/run/a.sock", "doh-url=https://doh.test/q", "dns-servers=192.0.2.53" }, values.ConnectionOverrides.RoutingOptions.ToArray());
+    }
     private static ITransferHook? Recorded(ExtensionOptionValues values, Action<ExtensionOptionValues> record)
     {
         record(values);
