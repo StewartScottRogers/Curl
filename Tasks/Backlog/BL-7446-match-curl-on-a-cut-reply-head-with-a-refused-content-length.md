@@ -1,5 +1,5 @@
 ---
-id: BL-7442
+id: BL-7446
 title: Match curl on a cut reply head with a refused Content-Length or a refused line after 103
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-27
 completed:
 ---
-# BL-7442 — Match curl on a cut reply head with a refused Content-Length or a refused line after 103
+# BL-7446 — Match curl on a cut reply head with a refused Content-Length or a refused line after 103
 
 ## Goal
 
