@@ -334,7 +334,8 @@ internal sealed class HttpResponseHeadReader
 
         headCutByTimeout = true;
         byte[] unfinishedLine = lines.TakeRemaining();
-        SizeOfCutHead = HttpContentLength.OfCutHead(builder.StatusCode, HeadersActedOn(lineHeld ?? unfinishedLine), IgnoresContentLength);        if (lineHeld is { } held)
+        SizeOfCutHead = HttpContentLength.OfCutHead(builder.StatusCode, HeadersActedOn(lineHeld ?? unfinishedLine), IgnoresContentLength);
+        if (lineHeld is { } held)
         {
             lineHeld = null;
             HoldCutOffHeldLine(held, unfinishedLine);
