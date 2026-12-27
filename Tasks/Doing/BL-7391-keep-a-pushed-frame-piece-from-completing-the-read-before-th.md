@@ -26,7 +26,7 @@ Seen by session lane 6 on 2026-12-25 on Windows in the full check of BL-7362, on
 
 - [x] The test passes when the pushed bytes are buffered before the next call and when they are not.
 - [x] The other tests in the class that push to a pending read are read for the same fault.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
