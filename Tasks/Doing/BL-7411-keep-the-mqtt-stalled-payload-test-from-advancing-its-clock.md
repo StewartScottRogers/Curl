@@ -22,13 +22,18 @@ It failed once, on Linux, in CI run 52049946516 (commit c6d1175632, which change
 
 ## Acceptance criteria
 
-- [ ] The extra lines are reproduced with the old test, for example by delaying the transfer after the release, or the Notes say why not and what else explains the failure.
-- [ ] The test advances the clock only as far as the case needs, and passes 500 runs in a row under load.
-- [ ] It still fails if the line is not written after a second, or is written before.
-- [ ] Other tests that advance a manual clock in a loop until a transfer ends are checked for the same race; any that has it is fixed here or has a task.
+- [x] The extra lines are reproduced with the old test, for example by delaying the transfer after the release, or the Notes say why not and what else explains the failure.
+- [x] The test advances the clock only as far as the case needs, and passes 500 runs in a row under load.
+- [x] It still fails if the line is not written after a second, or is written before.
+- [x] Other tests that advance a manual clock in a loop until a transfer ends are checked for the same race; any that has it is fixed here or has a task.
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Fixed in 09b48ec348 (test only). The test now asserts that the handler's next timer is due at one second, advances 999 ms, checks nothing was written, advances the last millisecond and awaits the transfer. An interval other than a second fails the timer assertion, a line written early fails the check, and a line never written fails the transcript comparison (by reading; not run against a changed product).
+- Reproduced with the old test on Windows by releasing the held read 100 ms late: `CollectionAssert.AreEqual failed. Different number of elements`.
+- After the fix: 500 runs in a row in one test host on a machine loaded by seven lanes, passed; the MQTT unit tests 202 passed, 5 skipped; build with `-warnaserror` and the format check clean. Only the MQTT test project was built and run.
+- Other tests that move a manual clock in a loop until something completes, read on 2026-12-26 (searched by `IsCompleted` beside an `Advance` call): none asserts output counted per timer tick, so none has this failure. The nearest is `TcpConnectorQuicTests.AddressRace`, whose 50 ms steps would have to run 180 times after its 1 s limit before the 10 s handshake timer changed the answer.
 
 ## Log
 
