@@ -24,12 +24,16 @@ Not looked into: the likely cause is that .NET's connect takes the socket's pend
 
 ## Acceptance criteria
 
-- [ ] Curl gives curl 8.24.0's exit code and message on Linux in each case above, and over cleartext HTTP, where curl is measured first.
-- [ ] A connect the server refuses stays exit 7.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Curl gives curl 8.24.0's exit code and message on Linux in each case above, and over cleartext HTTP, where curl is measured first.
+- [x] A connect the server refuses stays exit 7.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Fixed in c6d1175632 (ADR-1978). Cause: .NET ends the connect with `ConnectionReset` when the reset follows the handshake before the outcome is read; `ResetOnAcceptTcpDialer` counts that connect as made.
+- Measured on Linux on 2026-12-26 against a loopback server that accepts and resets: curl 8.24.0 (OpenSSL), 10 runs each, and Curl after the fix, 5 runs each, gave the same answer in all of `https://` with `-k` and `--cacert`, an HTTPS proxy forwarding and tunnelling (35 `Send failure`), `http://` GET and POST, an HTTP proxy forwarding and tunnelling, `ftp://` (56 `Recv failure`), `socks5h` and `socks4a` (97 `Recv failure`) and a refused port (7). Before the fix Curl said 7 in almost every run.
+- Networking tests 7680 passed, 39 skipped; gates run (every referencing test project) 0 failing members, none failed; format clean.
 
 ## Log
 
