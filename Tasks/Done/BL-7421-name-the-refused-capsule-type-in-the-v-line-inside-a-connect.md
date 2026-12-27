@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CapsuleDatagramChannel.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7421 — Name the refused capsule type in the -v line inside a CONNECT-UDP tunnel as curl does
 
@@ -36,3 +36,4 @@ Gates: `Curl.Networking.UnitLibrary` 100/100, 0 failing members.
 
 - 2026-12-26: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 16c989f2 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52088108707 passed

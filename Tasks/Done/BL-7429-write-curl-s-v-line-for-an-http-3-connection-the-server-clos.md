@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7429 — Write curl's -v line for an HTTP/3 connection the server closes
 
@@ -41,3 +41,4 @@ a complete 413, is filed as its own task. Gates: `Curl.Original.Protocol.Http.Un
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 00d67412 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52088108707 passed
