@@ -32,7 +32,7 @@ ADR-1664 pinned Curl's text from an OpenSSL 3.5.5 build. Only one cipher suite f
 - [x] curl 8.24.0's text is measured for each kind of cipher suite Curl offers, over TLS 1.2 and TLS 1.3, once connected and during the handshake.
 - [x] Curl gives that text, or an ADR says why it keeps the one of ADR-1664.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected text (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
