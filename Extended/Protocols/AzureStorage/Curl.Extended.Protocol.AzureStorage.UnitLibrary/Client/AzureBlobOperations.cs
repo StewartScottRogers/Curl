@@ -152,8 +152,9 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
     private async Task<long> UploadAsync(AzureStorageEndpoint endpoint, Stream upload)
     {
         RefuseSelector(endpoint.Query, NotTheBlobSelectors, "an upload, which writes the blob");
-        int size = upload.CanSeek ? BlockSizeFor(upload.Length - upload.Position, blockSize, maxBlockCount) : blockSize;
-        byte[] first = await client.ReadBlockAsync(upload, size);
+        StartLengthUpload source = AzureStorageClient.StartLengthOf(upload);
+        int size = source.Length is { } length ? BlockSizeFor(length, blockSize, maxBlockCount) : blockSize;
+        byte[] first = await client.ReadBlockAsync(source, size);
         if (first.Length < size)
         {
             long sentWhole = await client.ExchangeAsync("PUT", endpoint, [new("x-ms-blob-type", "BlockBlob")], first, _ => Task.FromResult((long)first.Length));
@@ -163,7 +164,7 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
 
         List<AzureBlockListEntry> blocks = [];
         long sent = 0;
-        for (byte[] block = first; block.Length > 0; block = await client.ReadBlockAsync(upload, size))
+        for (byte[] block = first; block.Length > 0; block = await client.ReadBlockAsync(source, size))
         {
             // An upload of unknown length stops before the block that would take the blob past the limit (ADR-1213).
             if (blocks.Count == maxBlockCount)

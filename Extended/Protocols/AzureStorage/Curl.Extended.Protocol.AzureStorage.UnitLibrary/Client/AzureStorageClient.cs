@@ -119,16 +119,17 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
         return contradicted is null ? copied : throw new AzureStorageTransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash Azure Storage declared in {contradicted}.");
     }
 
+    /// <summary>Holds an upload to the length it has now, so that one whose source shrinks ends with exit 26.</summary>
+    /// <param name="upload">The upload.</param>
+    /// <returns>The upload to read blocks from.</returns>
+    internal static StartLengthUpload StartLengthOf(Stream upload) => new(upload, (exitCode, message) => new AzureStorageTransferException(exitCode, message));
+
     /// <summary>Reads up to <paramref name="size"/> bytes of an upload, fewer only at its end.</summary>
     /// <param name="upload">The upload.</param>
     /// <param name="size">The most bytes to read.</param>
     /// <returns>The bytes read.</returns>
-    internal async Task<byte[]> ReadBlockAsync(Stream upload, int size)
-    {
-        byte[] buffer = new byte[size];
-        int read = await upload.ReadAtLeastAsync(buffer, size, throwOnEndOfStream: false, context.CancellationToken);
-        return buffer[..read];
-    }
+    /// <exception cref="AzureStorageTransferException">Exit 26 when the source shrank.</exception>
+    internal async Task<byte[]> ReadBlockAsync(StartLengthUpload upload, int size) => await upload.ReadPieceAsync(size, context.CancellationToken);
 
     /// <summary>Writes names to <paramref name="output"/>, one per line.</summary>
     /// <param name="names">The names.</param>

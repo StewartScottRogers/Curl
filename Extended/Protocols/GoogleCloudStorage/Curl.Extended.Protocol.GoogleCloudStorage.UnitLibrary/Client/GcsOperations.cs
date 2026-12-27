@@ -70,13 +70,11 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
     /// <param name="upload">The bytes to upload.</param>
     /// <param name="progress">Told the bytes sent once the object is uploaded, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
-    /// <exception cref="GcsTransferException">Exit 4, before any request, when the XML API defines no such query for a PUT to an object (ADR-1820).</exception>
+    /// <exception cref="GcsTransferException">Exit 4, before any request, when the XML API defines no such query for a PUT to an object (ADR-1820); exit 26, before any request, when the source shrank while it was read.</exception>
     internal async Task<long> UploadAsync(string objectName, IReadOnlyList<KeyValuePair<string, string>> urlQuery, Stream upload, ITransferProgress progress)
     {
         GcsUploadQueryRefusal.RefuseUnknownUploadQuery(urlQuery);
-        using MemoryStream buffered = new();
-        await upload.CopyToAsync(buffered, cancellationToken);
-        byte[] body = buffered.ToArray();
+        byte[] body = await new StartLengthUpload(upload, (exitCode, message) => new GcsTransferException(exitCode, message)).ReadToEndAsync(cancellationToken);
         long sent = await client.ExchangeAsync("PUT", GcsEndpoint.PathOf(bucket, objectName), urlQuery, body, _ => Task.FromResult((long)body.Length));
         progress.ReportUploaded(sent, null);
         return sent;
