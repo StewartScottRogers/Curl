@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.Dialing.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7388 — Report a connection the server resets on accepting it as curl does on Linux
 
@@ -39,3 +39,4 @@ Not looked into: the likely cause is that .NET's connect takes the socket's pend
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: ef62621d 422396a4 b27aeb06 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52050918179 passed

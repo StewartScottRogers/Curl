@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7384 — Match curl when an HTTP/1.1 upload is reset right after its head, and say how much was sent
 
@@ -61,3 +61,4 @@ head and then ends the connection: `curl -sSv -m 10 --http1.1 -H Expect: -T <64 
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: c1dc72db e94a2a05 253bf98e 47f88e4b c271975f.
+- 2026-12-26: Doing -> Done. CI run 52050918179 passed

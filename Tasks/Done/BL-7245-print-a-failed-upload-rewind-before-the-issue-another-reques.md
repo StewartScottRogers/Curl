@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-26
 ---
 # BL-7245 — Print a failed upload rewind before the Issue another request line under -v
 
@@ -39,3 +39,4 @@ Commit `fix(core): BL-7245 ...`. Cause: the Issue line was reported before the u
 
 - 2026-12-23: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 19151b27 7d2d9760 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52050918179 passed
