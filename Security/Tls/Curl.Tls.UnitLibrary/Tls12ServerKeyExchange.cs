@@ -35,13 +35,19 @@ public sealed record Tls12ServerKeyExchange(Tls12ServerKeyExchangeParameters Par
     /// <param name="keyExchange"><see cref="Tls12KeyExchange.Ecdhe" /> or <see cref="Tls12KeyExchange.Dhe" />, which the suite names.</param>
     /// <param name="signed"><see langword="false" /> for a suite with no certificate (anonymous).</param>
     /// <param name="hasSignatureAlgorithm"><see langword="true" /> in TLS 1.2, whose signature names its scheme.</param>
+    /// <param name="offeredGroups">The groups the client offered, an ECDHE group outside which is refused; <see langword="null" /> to take any group.</param>
     /// <returns>The ServerKeyExchange, or the alert the bytes call for.</returns>
-    public static TlsDecodeResult<Tls12ServerKeyExchange> Decode(byte[] body, Tls12KeyExchange keyExchange, bool signed, bool hasSignatureAlgorithm)
+    public static TlsDecodeResult<Tls12ServerKeyExchange> Decode(
+        byte[] body,
+        Tls12KeyExchange keyExchange,
+        bool signed,
+        bool hasSignatureAlgorithm,
+        IReadOnlyList<ushort>? offeredGroups = null)
     {
         TlsReader reader = new(body);
         Tls12ServerKeyExchangeParameters parameters = keyExchange switch
         {
-            Tls12KeyExchange.Ecdhe => Tls12EcdheParameters.Read(reader),
+            Tls12KeyExchange.Ecdhe => Tls12EcdheParameters.Read(reader, offeredGroups),
             _ => Tls12DheParameters.Read(reader),
         };
         ushort? algorithm = signed && hasSignatureAlgorithm ? reader.ReadUInt16() : null;

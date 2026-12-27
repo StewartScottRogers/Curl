@@ -678,7 +678,7 @@ public sealed class Tls12ClientHandshake
     {
         bool signed = CipherSuite!.Authentication != Tls12Authentication.Anonymous;
         TlsDecodeResult<Tls12ServerKeyExchange> decoded =
-            Tls12ServerKeyExchange.Decode(body, CipherSuite.KeyExchange, signed, Version == TlsProtocolVersion.Tls12);
+            Tls12ServerKeyExchange.Decode(body, CipherSuite.KeyExchange, signed, Version == TlsProtocolVersion.Tls12, settings.SupportedGroups);
         if (!decoded.Succeeded)
         {
             return Refuse(decoded);
@@ -713,12 +713,6 @@ public sealed class Tls12ClientHandshake
 
     private TlsAlertDescription? AgreeEcdhe(Tls12EcdheParameters parameters)
     {
-        if (!settings.SupportedGroups.Contains(parameters.NamedGroup))
-        {
-            readFault = TlsReadFault.WrongCurve;
-            return TlsAlertDescription.IllegalParameter;
-        }
-
         using Tls13KeyShare share = random.CreateKeyShare(parameters.NamedGroup);
         byte[]? sharedSecret = share.ComputeSharedSecret(parameters.PublicKey);
         if (sharedSecret is null)

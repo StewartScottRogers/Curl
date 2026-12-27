@@ -25,6 +25,8 @@ public sealed class MalformedHandshakeMessageTests
     [DataRow(HandshakeType.ServerHello, ServerHelloFields, TlsAlertDescription.HandshakeFailure, TlsReadFault.UnsafeLegacyRenegotiation)]
     [DataRow(HandshakeType.ServerKeyExchange, "03", TlsAlertDescription.DecodeError, TlsReadFault.LengthTooShort)]
     [DataRow(HandshakeType.CertificateStatus, "010000010000", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.ServerKeyExchange, "0300990100", TlsAlertDescription.IllegalParameter, TlsReadFault.WrongCurve)]
+    [DataRow(HandshakeType.ServerKeyExchange, "03001D20", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
     [DataRow(HandshakeType.CertificateRequest, "014000000000", TlsAlertDescription.InternalError, TlsReadFault.SignatureAlgorithmsError)]
     [DataRow(HandshakeType.CertificateRequest, "014000030403040000", TlsAlertDescription.InternalError, TlsReadFault.SignatureAlgorithmsError)]
     [DataRow(HandshakeType.CertificateRequest, "0140000904", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
