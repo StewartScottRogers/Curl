@@ -29,7 +29,7 @@ public sealed class HttpReplyHeadCutByTimeoutTests
     [DataRow(Interim + "bad\r\n", Interim, "", "< bad\r\n" + Invalid, 0)]
     [DataRow(Status200 + "bad", Status200, "", "< bad", 0)]
     [DataRow(Status200 + "bad\r\n ", Status200, "", "< bad", 0)]
-    [DataRow(Status200 + "A: 1\r\n ", Status200 + "A: 1\r\n", "< A: 1\r\n", "", 1)]
+    [DataRow(Status200 + "A: 1\r\n ", Status200, "", "< A: 1", 0)]
     public async Task ExecuteAsync_HeadHeldOpenPastMaxTime_ShowsTheHeldLineAfterTheTimeoutMessage(string reply, string written, string shownBefore, string shownAfter, int headers)
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);

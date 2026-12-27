@@ -64,7 +64,7 @@ internal static class WsContentLength
             lineStart = lineEnd;
         }
 
-        return WsContentLengthCheck.Accepted(head.Length, overflowLineStarts);
+        return WsContentLengthCheck.Accepted(head.Length, overflowLineStarts) with { DeclaredLength = length };
     }
 
     /// <summary>Checks one header line; any line that is not <c>Content-Length</c> is accepted.</summary>

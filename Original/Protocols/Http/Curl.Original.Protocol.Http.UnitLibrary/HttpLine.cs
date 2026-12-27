@@ -86,7 +86,7 @@ internal readonly struct HttpLine
     internal static HttpLine SplitKeepingCarriageReturns(ReadOnlySpan<byte> line)
     {
         int terminatorLength = line.EndsWith("\r\n"u8) ? 2 : 1;
-        return new HttpLine(Encoding.Latin1.GetString(line[..^terminatorLength]), terminatorLength == 2 ? "\r\n" : "\n");
+        return new HttpLine(Encoding.Latin1.GetString(line[..^terminatorLength]), Encoding.Latin1.GetString(line[^terminatorLength..]));
     }
 
     /// <summary>

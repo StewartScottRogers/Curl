@@ -26,5 +26,8 @@ that does not continue it is refused as before.
 
 - The HTTP handler judges a header line it would refuse only once the next byte is in, so a server that stops after one now
   times out under `-m` (exit 28), as curl does, instead of failing at once.
-- The `ws` reader judges a `Location` or carriage-return line when the head ends, so a head held open after one still waits
-  where curl refuses at once.
+- The `ws` reader judges a header line once a byte of the next one is in, so it refuses a held-open head at once, as curl
+  does, and it frames a cut head by the lines curl acts on: a `Content-Length` above zero ends it with exit 18 (BL-7447).
+- A last line cut after its carriage return is a header like any other kept one; a colon-less one draws
+  `Invalid response header` (BL-7443).
+- curl 8.24.0 on Linux, measured in BL-7447, gives the same results as on Windows.
