@@ -56,8 +56,14 @@ internal static class HttpConnectionPersistence
     private static bool AsksToClose(HttpResponseHead head, bool throughHttpProxy) =>
         NamesConnectionOption(head, "close") || (throughHttpProxy && ClosesHttp11Proxy(head));
 
-    // A body that only the server's close ends, so the connection cannot carry another request.
-    private static bool BodyRunsToClose(HttpResponseHead head, bool noBody, bool passesTransferCoding, bool ignoresContentLength, bool decodesTransferCoding) =>
+    /// <summary>Tells whether only the server's close ends the body, so the connection cannot carry another request.</summary>
+    /// <param name="head">The response head.</param>
+    /// <param name="noBody"><see langword="true" /> for a request made with HEAD (<c>-I</c>).</param>
+    /// <param name="passesTransferCoding"><see langword="true" /> for <c>--raw</c>.</param>
+    /// <param name="ignoresContentLength"><see langword="true" /> for <c>--ignore-content-length</c>.</param>
+    /// <param name="decodesTransferCoding"><see langword="true" /> for <c>--tr-encoding</c>.</param>
+    /// <returns><see langword="true" /> when the body runs until the server closes.</returns>
+    internal static bool BodyRunsToClose(HttpResponseHead head, bool noBody, bool passesTransferCoding, bool ignoresContentLength, bool decodesTransferCoding) =>
         HttpResponseBodyReader.HasBody(head, noBody)
         && HttpResponseBodyFraming.Of(head.Headers, passesTransferCoding, ignoresContentLength, decodesTransferCoding).RunsToClose;
 

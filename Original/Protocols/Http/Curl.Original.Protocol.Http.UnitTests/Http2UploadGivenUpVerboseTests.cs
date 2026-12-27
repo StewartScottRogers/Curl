@@ -18,6 +18,10 @@ public sealed class Http2UploadGivenUpVerboseTests
 
     private const string TossedAway = "* Keep sending data to get tossed away";
 
+    private const string StopSending = "* HTTP error before end of send, stop sending";
+
+    private const string AbortUpload = "* abort upload";
+
     private const string Ignoring = "* Ignoring the response-body";
 
     private const string SettingSize = "* setting size while ignoring";
@@ -59,8 +63,22 @@ public sealed class Http2UploadGivenUpVerboseTests
             string.Join(" | ", lines));
     }
 
+    /// <summary>Measured, BL-7440 Notes: the body is still held for <c>100 Continue</c>, and curl has read nothing of it to rewind.</summary>
+    [TestMethod]
+    [DataRow(2000, new[] { "* close instead of sending 2000 more bytes", StopSending, AbortUpload, Ignoring, SettingSize }, DisplayName = "2000 bytes")]
+    [DataRow(1999, new[] { StopSending, AbortUpload, Ignoring }, DisplayName = "1999 bytes")]
+    public async Task ExecuteAsync_ChallengeDuringTheContinueWait_StopsTheUploadBeforeItIsRead(int bodyLength, string[] expected)
+    {
+        string[] lines = await LinesOfTheFirstResponseAsync(bodyLength, "401", Challenge, waitsForContinue: true);
+
+        CollectionAssert.AreEqual(
+            (string[])["< www-authenticate: Digest realm=\"r\"", .. expected, "< ", LeftIntact],
+            lines,
+            string.Join(" | ", lines));
+    }
+
     /// <summary>Gives the lines from the first response's status line, without it, to the one that leaves the connection intact.</summary>
-    private static async Task<string[]> LinesOfTheFirstResponseAsync(int bodyLength, string status, HeaderField field)
+    private static async Task<string[]> LinesOfTheFirstResponseAsync(int bodyLength, string status, HeaderField field, bool waitsForContinue = false)
     {
         RecordingTransferEvents events = new();
         TransferContext context = new()
@@ -75,11 +93,12 @@ public sealed class Http2UploadGivenUpVerboseTests
                 AuthSchemes = HttpAuthSchemes.Any,
                 FollowRedirects = true,
                 Body = new BytesBody(new byte[bodyLength], "a/b"),
-                Headers = ["Expect:"],
+                Headers = [waitsForContinue ? "Expect: 100-continue" : "Expect:"],
             },
+            TimeProvider = new FakeTimeProvider(DateTimeOffset.UnixEpoch),
         };
 
-        await using SessionHoldingConnection connection = new(new AnsweringPeer(status, field));
+        await using SessionHoldingConnection connection = new(new AnsweringPeer(status, field) { AnswersAtOnce = waitsForContinue });
         await new HttpProtocolHandler(QueueConnector.For(connection, connection), new ScriptedAuthenticator(null, "Digest x"), null, HttpAuthSchemes.Any)
             .ExecuteAsync(context).AsTask().WaitAsync(TimeSpan.FromSeconds(30));
 
@@ -87,7 +106,10 @@ public sealed class Http2UploadGivenUpVerboseTests
         return lines[..(Array.IndexOf(lines, LeftIntact) + 1)];
     }
 
-    /// <summary>An HTTP/2 server that answers the first stream once its window is used up, and the second one at once.</summary>
+    /// <summary>
+    /// An HTTP/2 server that answers the first stream once its window is used up, or at once, and the second one at once: with a
+    /// status that stops an upload still held for <c>100 Continue</c> when it <see cref="AnswersAtOnce" />.
+    /// </summary>
     private sealed class AnsweringPeer : IConnection
     {
         private const int InitialWindow = 65_535;
@@ -111,6 +133,9 @@ public sealed class Http2UploadGivenUpVerboseTests
             Push(Http2FrameFactory.CreateSettings([]));
         }
 
+        /// <summary>Gets a value indicating whether the first stream is answered as soon as its head arrives.</summary>
+        public bool AnswersAtOnce { get; init; }
+
         public bool IsSecure => false;
 
         public EndPoint? RemoteEndPoint => null;
@@ -120,19 +145,19 @@ public sealed class Http2UploadGivenUpVerboseTests
         public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
         {
             await peer.WriteAsync(buffer, cancellationToken);
-            if (!answeredFirst && peer.Written.Length > InitialWindow)
+            if (!answeredFirst && (peer.Written.Length > InitialWindow || (AnswersAtOnce && IsHeadersOfStream(1, buffer.Span))))
             {
                 answeredFirst = true;
                 Push(Http2FrameFactory.CreateHeaders(1, encoder.Encode([new(":status", status), field]), isEndStream: false, isEndHeaders: true));
                 Push(Http2FrameFactory.CreateData(1, "nope"u8.ToArray(), isEndStream: true));
             }
 
-            if (!answeredSecond && IsHeadersOfTheSecondStream(buffer.Span))
+            if (!answeredSecond && IsHeadersOfStream(3, buffer.Span))
             {
                 answeredSecond = true;
                 Push(Http2FrameFactory.CreateWindowUpdate(0, 1 << 20));
                 Push(Http2FrameFactory.CreateWindowUpdate(3, 1 << 20));
-                Push(Http2FrameFactory.CreateHeaders(3, encoder.Encode([new(":status", "200")]), isEndStream: true, isEndHeaders: true));
+                Push(Http2FrameFactory.CreateHeaders(3, encoder.Encode([new(":status", AnswersAtOnce ? "500" : "200")]), isEndStream: true, isEndHeaders: true));
             }
         }
 
@@ -140,7 +165,7 @@ public sealed class Http2UploadGivenUpVerboseTests
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-        private static bool IsHeadersOfTheSecondStream(ReadOnlySpan<byte> written) => written.Length > 9 && written[3] == (byte)Http2FrameType.Headers && written[8] == 3;
+        private static bool IsHeadersOfStream(byte id, ReadOnlySpan<byte> written) => written.Length > 9 && written[3] == (byte)Http2FrameType.Headers && written[8] == id;
 
         private void Push(Http2Frame frame) => peer.Push(Http2FrameCodec.Serialize(frame));
     }
