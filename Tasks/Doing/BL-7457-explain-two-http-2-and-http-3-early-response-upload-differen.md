@@ -31,7 +31,7 @@ Both found by session lane 2 on 2026-12-27 while doing BL-7428; neither has a kn
 
 - [x] The Linux reset case is measured again with curl 8.24.0 and Curl, and Curl gives curl's exit code and body, or an ADR amendment records why it does not.
 - [ ] The HTTP/3 run is repeated at least 100 times; a reproduction is fixed with a focused unit test (ADR-0482), or the Notes record that none came.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -40,13 +40,15 @@ exit 18 `Send failure: Broken pipe`, 10 of 10. Curl was 55 with the same words, 
 beside its response is now exit 18 (3 of 3 after the fix, with and without the 413). A whole 413 then a reset is exit 0 with both. On Windows curl is 56 `Recv failure: Connection was
 reset`, 10 of 10, and Curl the same 9 of 10; the tenth was 55 `Send failure: Connection was reset`, left as it is.
 
-**2. HTTP/3 `000`: reproduced, cause found in part, not fixed.** 23 of 300 runs of the Context's command, 6 at once, wrote `000`.
-It is not a dropped reply: the QUIC handshake is slow, and it needs no upload. With the two curls run in turn against one server,
-8 at once, on a computer at 100% CPU: curl 8.24.0 400 of 400 and 250 of 250, Curl 364 of 400 and 234 of 250 (`-m 5`), some with no
-handshake in 5 s and some with one at about 4 s. A UDP relay between them shows the server's first flight arriving within 3 ms
-and Curl sending nothing for 0.7 to 4 s, not even its own probe timeout, while the server resends at 1 s and 3 s. So Curl stalls
-in or around the processing of that flight (`QuicClientConnector.ExchangeAsync`); which step is not known. The fix is in the QUIC
-or TLS code, outside this task's `touches`, and is filed on its own. The second criterion stays open.
+**2. HTTP/3 `000`: reproduced; no reply is lost, the handshake is slow. Not fixed.** 23 of 300 runs of the Context's command, 6 at
+once, wrote `000`; plain GETs do too. With the two curls run in turn against one server, 8 at once, on a computer at 100% CPU:
+curl 8.24.0 400 of 400 and 250 of 250, Curl 364 of 400 and 234 of 250 (`-m 5`). With `-m 8`, 400 of 400 Curl handshakes completed
+and 400 replies arrived. A build with timing lines shows where the time goes: from the start of `X509Chain.Build` in
+`HandBuiltCertificateVerifier` to the end of the judging takes over 0.5 s in each of 150 runs sampled, over 2 s in 102, and up to
+5.7 s; nothing else is sent while it runs. A first chain build in a fresh PowerShell process takes 0.56 s on the same computer.
+`-k` still builds the chain because `--write-out %{ssl_verify_result}` and `-v` report its verdict, as curl does; curl 8.24.0's
+OpenSSL does not use the Windows chain engine. It is speed under load, not behaviour, so there is no unit test to write; the
+second criterion stays open for the coordinator to decide.
 
 ## Log
 
