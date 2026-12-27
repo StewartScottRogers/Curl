@@ -662,6 +662,24 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <inheritdoc />
     public void ThrowFailureAfterUpload() => ThrowResetAfterResponseEnd();
 
+    /// <inheritdoc />
+    public async ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken)
+    {
+        while (!held.IsCompleted && !IsStopped)
+        {
+            int framesSeen = framesTaken;
+            cancellationToken.ThrowIfCancellationRequested();
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
+            HandOverIfAnswered();
+            await ReceiveUnlessGoneOutAsync(held, framesSeen, cancellationToken).ConfigureAwait(false);
+        }
+
+        return IsStopped;
+    }
+
+    /// <summary>Whether the response, its end or the stream's failure has stopped the upload.</summary>
+    private bool IsStopped => StopsSendingData || IsUploadStopped;
+
     private void HandOverIfAnswered()
     {
         if (Turns is { AreTaken: false } turns && HasReceivedFinal2xx)
@@ -704,7 +722,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         while (!goneOut.IsCompletedSuccessfully)
         {
             int framesSeen = framesTaken;
-            if (StopsSendingData || IsUploadStopped)
+            if (IsStopped)
             {
                 session.LeaveUploadUnfinished();
                 return;
