@@ -221,6 +221,9 @@ returned as the attempt's connection with no dial and local end point `0.0.0.0:0
 When the opener has a `CreatedSocketTaker`, `TcpConnector` dials through `ITcpDialer.GivingSocketsTo`: `TcpDialer` then
 hands each connected socket's handle over and reads and writes it through an `UnownedSocketStream`, which neither shuts
 it down nor closes it (ADR-1836).
+Every attempt is dialled through `ResetOnAcceptTcpDialer` (BL-7388, ADR-1978): a connect that ends with `ConnectionReset`
+(Linux, a server that accepts and resets at once) gives a `ResetOnAcceptConnection`, whose reads fail with the reset, as does
+the write that opens a TLS handshake; other writes are taken. A refused connect stays a failed one.
 
 `TcpConnector` fills `ConnectResult.Timings` and `LocalEndPoint` per ADR-0030: it takes
 `Started`, `NameResolved` and `Connected` from its `TimeProvider`, the local end point from
