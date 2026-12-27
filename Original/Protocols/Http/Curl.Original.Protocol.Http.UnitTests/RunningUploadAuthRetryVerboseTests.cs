@@ -45,11 +45,11 @@ public sealed class RunningUploadAuthRetryVerboseTests
     }
 
     [TestMethod]
-    [DataRow(200_000, "Connection: close\r\n", DisplayName = "the response closes the connection")]
-    [DataRow(FirstWrite, "", DisplayName = "fewer than 2000 bytes are left, the head's length")]
-    public async Task ExecuteAsync_ChallengeWithNothingToClose_OnlyKeepsSending(int length, string connectionHeader)
+    [DataRow(200_000, DisplayName = "much is left")]
+    [DataRow(FirstWrite, DisplayName = "fewer than 2000 bytes are left, the head's length")]
+    public async Task ExecuteAsync_ChallengeThatClosesTheConnection_OnlyKeepsSending(int length)
     {
-        (string[] lines, _) = await LinesAfterTheHeadersAsync(new BytesBody(new byte[length], "a/b"), byProxy: false, Digest, connectionHeader);
+        (string[] lines, _) = await LinesAfterTheHeadersAsync(new BytesBody(new byte[length], "a/b"), byProxy: false, Digest, "Connection: close\r\n");
 
         CollectionAssert.AreEqual(new[] { RewindLine, TossedAwayLine }, lines, string.Join(" | ", lines));
     }

@@ -96,14 +96,14 @@ public sealed partial class HttpProtocolHandler
     /// BL-2001 Notes). Nothing for a body still held for <c>100 Continue</c>: curl 8.23.0 then gives it up and,
     /// when the response leaves the connection open, closes it instead
     /// (<see cref="ReportHeldUploadAbandonedForAuthRetry" />, measured, BL-6481 and BL-6534 Notes).
-    /// The lines of a body cut short while it was being sent follow (<see cref="ReportRunningUploadGivenUpForAuthRetry" />).
+    /// The lines of a body cut short while it was being sent follow (<see cref="ReportRunningUploadAtAuthRetry" />).
     /// </summary>
-    private static void ReportAuthRetryRewind(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, IConnection responseConnection)
+    private static void ReportAuthRetryRewind(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending, IConnection responseConnection)
     {
         if (IsAuthChallengeRetried(head, retry) && SentNonEmptyBody(plan) && !AbandonsHeldUpload(plan, head, responseConnection))
         {
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.NeedToRewindUpload);
-            ReportRunningUploadGivenUpForAuthRetry(plan, head, upload);
+            ReportRunningUploadAtAuthRetry(plan, head, upload, sending);
         }
     }
 

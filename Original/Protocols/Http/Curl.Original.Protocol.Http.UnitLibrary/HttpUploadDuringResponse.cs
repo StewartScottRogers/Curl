@@ -15,7 +15,7 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
 
     private Task sending = Task.CompletedTask;
 
-    private bool isGivenUpForResend;
+    private bool isGivenUp;
 
     /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
     internal bool IsBesideTheResponse => watch.Turns.AreTaken;
@@ -36,12 +36,21 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
         await (IsBesideTheResponse ? watch.Turns.TakeAsync() : sending).ConfigureAwait(false);
     }
 
+    /// <summary>Gets a value indicating whether some of the body is still to be sent beside the response, or could not be sent.</summary>
+    internal bool IsUnderWay => IsBesideTheResponse && !sending.IsCompletedSuccessfully;
+
+    /// <summary>Gets a value indicating whether the rest of the body is sent before the request is sent again (<see cref="SendRestBeforeResend" />).</summary>
+    internal bool SendsRestBeforeResend { get; private set; }
+
+    /// <summary>Lets the body go on to its end although the request is sent again, so the connection can carry the next one.</summary>
+    internal void SendRestBeforeResend() => SendsRestBeforeResend = true;
+
     /// <summary>
-    /// Gives up what is still to be sent of the body, because the request is sent again, and returns once nothing reads the
-    /// body any more. Does nothing for a body that was sent whole.
+    /// Gives up what is still to be sent of the body, because the request is sent again or was refused, and returns once nothing
+    /// reads the body any more. Does nothing for a body that was sent whole.
     /// </summary>
     /// <returns>A task that completes once the body can be rewound.</returns>
-    internal async ValueTask GiveUpForResendAsync()
+    internal async ValueTask GiveUpAsync()
     {
         await upload.GiveUpPendingReadAsync().ConfigureAwait(false);
         if (!IsBesideTheResponse || sending.IsCompletedSuccessfully)
@@ -49,7 +58,7 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
             return;
         }
 
-        isGivenUpForResend = true;
+        isGivenUp = true;
         await AbandonAsync().ConfigureAwait(false);
         upload.StopAtResponse();
     }
@@ -62,7 +71,7 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
     /// <returns>Whether the rest of the body was given up, and what the sending failed with, or <see langword="null" />.</returns>
     internal async ValueTask<(bool GivenUp, HttpTransferException? Failure)> FinishAsync(bool closesConnection)
     {
-        if (!IsBesideTheResponse || isGivenUpForResend)
+        if (!IsBesideTheResponse || isGivenUp)
         {
             return (false, null);
         }

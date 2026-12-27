@@ -863,7 +863,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         {
             ValueTask<int> plainRead = StartRead(stream, buffer, cancellationToken);
             waitedOnSource = !plainRead.IsCompleted;
-            return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask()) : plainRead;
+            return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask(), cancellationToken) : plainRead;
         }
 
         CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -892,16 +892,21 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     private HttpEarlyResponseConnection? ResponseRacedAgainstReads => racesPendingReads ? EarlyResponseRead : null;
 
-    /// <summary>Waits for a read of the body, letting the response be read meanwhile.</summary>
-    private async ValueTask<int> ReadOutOfTurnAsync(Task<int> read)
+    /// <summary>
+    /// Waits for a read of the body, letting the response be read meanwhile. A source that cannot cancel its read, as standard
+    /// input cannot, is not waited for once <paramref name="cancellationToken" /> is cancelled: curl 8.24.0 ends at a response
+    /// that closes its connection, whether or not <c>-T .</c> gets more to send (measured, BL-7433 Notes).
+    /// </summary>
+    private async ValueTask<int> ReadOutOfTurnAsync(Task<int> read, CancellationToken cancellationToken)
     {
-        await AwaitOutOfTurnAsync(read).ConfigureAwait(false);
-        return await read.ConfigureAwait(false);
+        Task<int> readOrCancellation = read.WaitAsync(cancellationToken);
+        await AwaitOutOfTurnAsync(readOrCancellation).ConfigureAwait(false);
+        return await readOrCancellation.ConfigureAwait(false);
     }
 
     /// <summary>
     /// Sends the request head and what is held back, then waits for whichever comes first: the
-    /// pending <paramref name="read" />, or the response's status line. A status of 300 or above
+    /// pending <paramref name="read" />, or the response's status line. A status of 300 or above, or the connection's end,
     /// first leaves the read pending and gives <see cref="ReadLeftPending" />: under
     /// <see cref="KeepsSendingOnError" /> the read is kept in <see cref="pendingRead" /> for
     /// <see cref="WriteRestAfterResponseAsync" />, and otherwise it is cancelled and the body
@@ -912,12 +917,13 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     {
         await WriteHeldHeadAsync(cancellationToken).ConfigureAwait(false);
         await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
+        await SendWatchedHeldPieceAsync(ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
         await HttpConnectionSend.FlushAsync(connection, cancellationToken).ConfigureAwait(false);
-        if (!await watch.IsRefusedWhileReadingAsync(read, reading, cancellationToken).ConfigureAwait(false))
+        if (!await watch.IsStoppedWhileReadingAsync(read, reading, cancellationToken).ConfigureAwait(false))
         {
             using (reading)
             {
-                return await ReadOutOfTurnAsync(read).ConfigureAwait(false);
+                return await ReadOutOfTurnAsync(read, cancellationToken).ConfigureAwait(false);
             }
         }
 
