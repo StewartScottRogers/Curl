@@ -16,7 +16,8 @@ CertificateRequest, before the first byte of plaintext and after each step of th
 | Schannel (Windows 11) | exit 35 when a receive meets the message, exit 55 when a send does; both with `schannel: next InitializeSecurityContext failed: ...` |
 | OpenSSL 3.5.10 (Linux) | exit 56 in every case, with `OpenSSL SSL_read: ...: error:0A00009F:SSL routines::length mismatch, errno 0` |
 
-Exit 55 came when the message arrived together with the server's reply, so that it depends on timing: 8 of the 60 cases in one run.
+Exit 55 came when the message arrived together with the server's reply. It depends on timing: 8 of the 60 cases in one run of curl, and other
+cases in the next.
 `ldaps` gave exit 38 on Windows, as Curl does. The Linux curl has no `ldaps`.
 
 Curl gave exit 56 on Windows, and over `ftps` a text of its own on both builds, `response reading failed (errno: N)`. After a failed read that

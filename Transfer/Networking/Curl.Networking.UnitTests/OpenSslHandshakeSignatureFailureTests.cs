@@ -16,6 +16,8 @@ public sealed class OpenSslHandshakeSignatureFailureTests
     private const string EcPublicKey = "1.2.840.10045.2.1";
     private const string Dsa = "1.2.840.10040.4.1";
     private const string Ed25519 = "1.3.101.112";
+    private const string Ed448 = "1.3.101.113";
+    private const string MlDsa65 = "2.16.840.1.101.3.4.3.18";
 
     private const string ProviderSignatureFailure = "030000EA:digital envelope routines::provider signature failure";
     private const string UnreadableSignature = "0A00007B:SSL routines::bad signature";
@@ -36,6 +38,8 @@ public sealed class OpenSslHandshakeSignatureFailureTests
     [DataRow(Dsa, "3006020101020102", ProviderSignatureFailure, DisplayName = "DSA, r and s")]
     [DataRow(Dsa, "FFFFFFFF", UnreadableSignature, DisplayName = "DSA, no SEQUENCE")]
     [DataRow(Ed25519, "00", ProviderSignatureFailure, DisplayName = "Ed25519, too short")]
+    [DataRow(Ed448, "00", ProviderSignatureFailure, DisplayName = "Ed448, too short")]
+    [DataRow(MlDsa65, "00", ProviderSignatureFailure, DisplayName = "ML-DSA-65, too short")]
     [DataRow(RsaEncryption, "00", ProviderSignatureFailure, DisplayName = "an RSA key the platform refuses")]
     public void OpenSslHandBuiltHandshakeFailure_AWrongSignature_IsTheFirstErrorForThatKindOfKey(string keyOid, string signature, string expected) =>
         AssertWorded(expected, new TlsRefusedSignature(new TlsCertificatePublicKey(keyOid, null, [], []), null, Convert.FromHexString(signature)));
