@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Syslog, Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Transfer/Networking/Curl.Networking.IntegrationTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests, Hosts/Curl/Curl.Console.UnitTests, Documentation/Protocols.md]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7466 — Fix fitness findings EXT-302, EXT-308: syslogs exits 0 when the collector refused the TLS connection
 
@@ -67,3 +67,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 08938c6c 4046d3a5 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52186258836 passed
