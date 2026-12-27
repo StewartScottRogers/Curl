@@ -12,7 +12,8 @@ namespace Curl.Extension.ContentDigest;
 /// SHA-256 or SHA-512 does not match; other algorithms are ignored (§2). Both digests are over the bytes as the
 /// server encoded them (§2, §3), so with <c>--compressed</c> the hook hashes a content-coded body before curl decodes
 /// it (<see cref="TransferContextContentCodedBodyTap" />). <c>Repr-Digest</c> is checked only against a whole
-/// representation, not a 206, and neither is checked for a response with no content (<c>-I</c>, 304), or when
+/// representation, not a part of one in a 206, and neither is checked when no content reached the output
+/// (<see cref="ResponseContent.IsUndelivered" />), or when
 /// <c>--tr-encoding</c> decodes a Transfer-Encoding before the content coding, which leaves no encoded bytes to hash.
 /// </summary>
 internal sealed class ContentDigestTransferHook : ITransferHook
@@ -22,10 +23,6 @@ internal sealed class ContentDigestTransferHook : ITransferHook
     private const string ReprDigest = "Repr-Digest";
 
     private const string WantedDigests = DigestAlgorithms.Sha256 + "=10, " + DigestAlgorithms.Sha512 + "=5";
-
-    private const int PartialContent = 206;
-
-    private const int NotModified = 304;
 
     public IEnumerable<string> RequestHeadersFor(ITransferContext context)
     {
@@ -56,7 +53,7 @@ internal sealed class ContentDigestTransferHook : ITransferHook
         await using DigestingStream encoded = new(Stream.Null);
         var hooked = context.WithOutputs(received, context.HeaderOutput, context.DumpHeaderOutput);
         var result = await next(context.Http.Compressed ? hooked.WithContentCodedBodyTap(encoded) : hooked);
-        return HasContentToCheck(context, result) && DigestedBody(context.Http, result.Report!, received, encoded) is { } body && MismatchIn(result.Report!, body) is { } message
+        return HasContentToCheck(context, result, received.BytesWritten + encoded.BytesWritten) && DigestedBody(context.Http, result.Report!, received, encoded) is { } body && MismatchIn(result.Report!, body) is { } message
             ? TransferResult.Failure(CurlExitCode.RecvError, message, result.BytesTransferred) with { Report = result.Report }
             : result;
     }
@@ -64,24 +61,23 @@ internal sealed class ContentDigestTransferHook : ITransferHook
     private static bool GivesField(IEnumerable<string> headers, string name) =>
         headers.Any(header => header.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase));
 
-    private static bool HasContentToCheck(ITransferContext context, TransferResult result) =>
-        result is { IsSuccess: true, Report: { ResponseCode: not NotModified } report }
-        && !context.NoBody;
+    private static bool HasContentToCheck(ITransferContext context, TransferResult result, long bytesReceived) =>
+        result is { IsSuccess: true, Report: { } report } && !ResponseContent.IsUndelivered(context, context.Http!, report, bytesReceived);
 
     /// <summary>The body the digests cover: what was written, or for a content-coded response curl decoded, the encoded bytes; <see langword="null" /> when curl decoded without any reaching the tap.</summary>
     private static DigestingStream? DigestedBody(HttpRequestOptions http, TransferReport report, DigestingStream received, DigestingStream encoded) =>
         !(http.Compressed && IsContentCoded(report.ResponseHeaders)) ? received : encoded.BytesWritten > 0 ? encoded : null;
 
     private static bool IsContentCoded(IReadOnlyList<KeyValuePair<string, string>> headers) =>
-        FieldValueOf(headers, "Content-Encoding") is { } coding && !coding.Trim().Equals("identity", StringComparison.OrdinalIgnoreCase);
+        ResponseContent.FieldValueOf(headers, "Content-Encoding") is { } coding && !coding.Trim().Equals("identity", StringComparison.OrdinalIgnoreCase);
 
     private static string? MismatchIn(TransferReport report, DigestingStream received) =>
         MismatchOf(ContentDigest, report.ResponseHeaders, received)
-        ?? (report.ResponseCode == PartialContent ? null : MismatchOf(ReprDigest, report.ResponseHeaders, received));
+        ?? (ResponseContent.IsWholeRepresentation(report) ? MismatchOf(ReprDigest, report.ResponseHeaders, received) : null);
 
     private static string? MismatchOf(string field, IReadOnlyList<KeyValuePair<string, string>> headers, DigestingStream received)
     {
-        foreach (var (algorithm, expected) in DigestField.Parse(FieldValueOf(headers, field)))
+        foreach (var (algorithm, expected) in DigestField.Parse(ResponseContent.FieldValueOf(headers, field)))
         {
             if (received.DigestOf(algorithm) is { } actual && !CryptographicOperations.FixedTimeEquals(actual, expected))
             {
@@ -90,11 +86,5 @@ internal sealed class ContentDigestTransferHook : ITransferHook
         }
 
         return null;
-    }
-
-    private static string? FieldValueOf(IReadOnlyList<KeyValuePair<string, string>> headers, string name)
-    {
-        var values = headers.Where(header => header.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(header => header.Value).ToList();
-        return values.Count == 0 ? null : string.Join(", ", values);
     }
 }
