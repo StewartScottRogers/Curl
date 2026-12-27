@@ -98,14 +98,9 @@ public sealed partial class HttpProtocolHandler
             }
         }
 
-        if (sending is null)
-        {
-            await upload.WriteAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
-            return false;
-        }
-
-        ReadResponseBesideUpload(responseConnection, upload, watch, sending, headReader);
-        await sending.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
+        // Every body goes out over HTTP/1.x with a watch or on an HTTP/2 or HTTP/3 stream, so it has a sender beside its response.
+        ReadResponseBesideUpload(responseConnection, upload, watch, sending!, headReader);
+        await sending!.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
         return false;
     }
 
@@ -182,7 +177,7 @@ public sealed partial class HttpProtocolHandler
         // A stream's response never closes its connection, so its upload goes on to the end.
         (bool givenUp, HttpTransferException? failure) = await sending.FinishAsync(watch is not null && !KeepsConnectionOpen(plan, head)).ConfigureAwait(false);
         await EndStreamUploadBesideTheResponseAsync(upload, sending, cancellationToken).ConfigureAwait(false);
-        if (givenUp && watch is not { EndedByServer: true })
+        if (givenUp && !watch!.EndedByServer)
         {
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.DoneReadingStopSending);
         }
