@@ -121,9 +121,7 @@ internal sealed class RedialedConnectTransferEvents(ITransferEvents events, int 
 
     /// <inheritdoc />
     public ValueTask WriteConnectReplyHeadAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken) =>
-        PassedOn is IConnectReplyHeadWritingEvents headOutput
-            ? headOutput.WriteConnectReplyHeadAsync(head, cancellationToken)
-            : ValueTask.CompletedTask;
+        IConnectReplyHeadWritingEvents.PassOnAsync(PassedOn, head, cancellationToken);
 
     // The connect's own events once the redialled handshake is reached, null while what the first
     // attempt reported is repeated.
