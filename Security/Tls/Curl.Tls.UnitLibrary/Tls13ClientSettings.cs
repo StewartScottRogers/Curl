@@ -147,6 +147,13 @@ public sealed record Tls13ClientSettings
     public bool RefusesUndecodableOcspResponse { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether a CertificateRequest during the handshake may carry a context, which the client's Certificate
+    /// then echoes, as in OpenSSL (measured with curl 8.24.0, ADR-1990). RFC 8446 section 4.3.2 leaves it empty there, and Schannel
+    /// refuses any other.
+    /// </summary>
+    public bool AcceptsCertificateRequestContextInHandshake { get; init; }
+
+    /// <summary>
     /// Gets the extensions the TLS library being matched knows. One it does not know, sent in EncryptedExtensions or beside a
     /// certificate without having been offered, is passed over, as OpenSSL and LibreSSL do (measured with curl 8.24.0, ADR-1895).
     /// <see langword="null" /> refuses every extension that was not offered, as RFC 8446 section 4.2 says.

@@ -113,7 +113,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   application data like `SslStream`'s stream, handles NewSessionTicket (the newest
   `MaximumTicketsKept` are held), KeyUpdate (one the server asks for goes out before the next
   application data, as OpenSSL's does, so a read never waits for a held-up write, BL-7302) and a
-  post-handshake CertificateRequest (answered under the record layer's write lock, so a
+  post-handshake CertificateRequest (answered, with its context echoed, under the record layer's write lock, so a
   KeyUpdate cannot slip between keying the Finished and sending it),
   returns 0 at `close_notify` or a bare transport end (`CloseNotifyReceived` tells them
   apart), and throws `TlsAlertException` for any other alert. The AEADs behind

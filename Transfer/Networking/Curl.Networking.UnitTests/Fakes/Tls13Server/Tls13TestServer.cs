@@ -33,6 +33,9 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
 
     public bool RequestClientCertificate { get; init; }
 
+    /// <summary>Gets the context the CertificateRequest carries, which the client's Certificate must echo.</summary>
+    public byte[] CertificateRequestContext { get; init; } = [];
+
     /// <summary>Gets the extensions the CertificateRequest carries after <c>signature_algorithms</c>, such as <c>certificate_authorities</c>.</summary>
     public IReadOnlyList<TlsExtension> CertificateRequestExtensions { get; init; } = [];
 
@@ -183,7 +186,7 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
         Add(flight, new EncryptedExtensions(EncryptedExtensionsFor(hello)).Encode());
         if (RequestClientCertificate)
         {
-            Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode(ClientCertificateSchemes), .. CertificateRequestExtensions]).Encode());
+            Add(flight, new CertificateRequest(CertificateRequestContext, [SignatureAlgorithmsExtension.Encode(ClientCertificateSchemes), .. CertificateRequestExtensions]).Encode());
         }
 
         if (preSharedKey is null)
@@ -232,7 +235,7 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
         HandshakeMessageReadResult certificate = HandshakeMessageReader.Read(flight);
         Assert.AreEqual(HandshakeType.Certificate, certificate.Message!.Type);
         CertificateMessage message = CertificateMessage.Decode(certificate.Message.Body).Value;
-        Assert.IsEmpty(message.CertificateRequestContext);
+        CollectionAssert.AreEqual(CertificateRequestContext, message.CertificateRequestContext);
         transcriptMessages.Add(flight[..certificate.BytesConsumed]);
         if (message.CertificateList.Count == 0)
         {
