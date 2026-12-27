@@ -52,8 +52,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] EXT-308's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -61,6 +61,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Measured with 50 ms delay, syslog-ng and rsyslog, ports with required and optional client certificate, with and without `--cert`: Windows native 24/24 and Linux 72/72 correct (exit 56 naming the alert only where the certificate was required and missing). Silent listener with `--connect-timeout 2`: exit 28 at 2 s, Windows and Linux. FTPS upload, late close, never close and flooding data connection: exit 0, as curl 8.24.0.
 - Memcached TLS login is not affected: every command reads a reply (measured on Linux: exit 56 without `--cert`). No other extended scheme only sends and never reads.
 - The in-memory refusing-collector test in Curl.Console is Windows only (on Linux that server refused without an alert, CI run 52173851811); `SyslogTlsTransportTests` pins the alert path everywhere.
+- Full CI on GitHub for 66c964d342 (run 52176847799): build and fast tests on Windows and Linux and all four quality gates passed.
 
 ## Log
 
