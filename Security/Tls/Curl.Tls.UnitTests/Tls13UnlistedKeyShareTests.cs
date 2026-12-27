@@ -4,20 +4,17 @@ namespace Curl.Tls;
 [TestClass]
 public sealed class Tls13UnlistedKeyShareTests
 {
-    [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void Start_AShareForAGroupNotListed_IsSentOnlyWhereItIsAllowed(bool allowed)
-    {
-        using var client = HandshakeDriver.Client(HandshakeDriver.DefaultSettings with { SupportedGroups = [TlsNamedGroup.Secp256r1], KeyShareGroups = [TlsNamedGroup.X25519], MayShareUnlistedGroups = allowed });
+    private static readonly Tls13ClientSettings Unlisted = HandshakeDriver.DefaultSettings with { SupportedGroups = [TlsNamedGroup.Secp256r1], KeyShareGroups = [TlsNamedGroup.X25519] };
 
-        if (allowed)
-        {
-            Assert.IsNotEmpty(client.Start().BytesToSend);
-        }
-        else
-        {
-            Assert.ThrowsExactly<ArgumentException>(() => client.Start());
-        }
+    [TestMethod]
+    public void Start_AShareForAGroupNotListed_IsSentWhereAllowed()
+    {
+        using var client = HandshakeDriver.Client(Unlisted with { MayShareUnlistedGroups = true });
+
+        Assert.IsNotEmpty(client.Start().BytesToSend);
     }
+
+    [TestMethod]
+    public void Client_AShareForAGroupNotListed_IsRefusedOtherwise() =>
+        Assert.ThrowsExactly<ArgumentException>(() => HandshakeDriver.Client(Unlisted));
 }
