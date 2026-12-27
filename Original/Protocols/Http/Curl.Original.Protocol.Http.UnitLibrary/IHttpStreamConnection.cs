@@ -38,4 +38,16 @@ internal interface IHttpStreamConnection : IConnection
     /// </summary>
     /// <returns>The bytes not sent, 0 when the write went out whole.</returns>
     long TakeBodyBytesNotSent();
+
+    /// <summary>Gets a value indicating whether the stream failed while the body was sent, which a read of the response tells once what came before is read.</summary>
+    bool IsFailureWaiting { get; }
+
+    /// <summary>Gets how many 1xx heads have been received.</summary>
+    int InterimHeadsReceived { get; }
+
+    /// <summary>
+    /// Gets or sets what is called while the body is sent, before each wait for the peer, whichever read took the frames that
+    /// have arrived by then; it may read this stream as far as they go. By default nothing.
+    /// </summary>
+    Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; }
 }

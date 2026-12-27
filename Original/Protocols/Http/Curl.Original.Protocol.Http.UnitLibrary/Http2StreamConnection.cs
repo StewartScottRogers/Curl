@@ -583,13 +583,13 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>Gets how many 1xx heads have been received.</summary>
-    internal int InterimHeadsReceived { get; private set; }
+    public int InterimHeadsReceived { get; private set; }
 
     /// <summary>
     /// Gets or sets what is called while the body is sent, before each wait for the peer, whichever read took the frames that
     /// have arrived by then; it may read this stream as far as they go. By default nothing.
     /// </summary>
-    internal Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
+    public Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
 
     /// <summary>
     /// Sends <paramref name="data" />, taking a frame whenever the windows are used up, until it
@@ -705,7 +705,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>Gets whether a failure waits for the next read (<see cref="HttpRequestBodyWriter.IsStoppedByStreamFailure" />).</summary>
-    internal bool IsFailureWaiting => failureAfterReceivedBytes is not null;
+    public bool IsFailureWaiting => failureAfterReceivedBytes is not null;
 
     /// <summary>Whether the response's end, the peer's RST_STREAM a write came across, or a failure waiting to be read has stopped the request's DATA.</summary>
     private bool StopsSendingData => isResetByPeer || isReceiveFailed || failureAfterReceivedBytes is not null || (isResponseEnded && !sendsAfterResponseEnd);
