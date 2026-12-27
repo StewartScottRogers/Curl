@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using Curl.Http2;
@@ -69,7 +70,23 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
 
     private readonly byte[] dataBuffer = new byte[DataBufferLength];
 
-    private readonly Queue<ReadOnlyMemory<byte>> received = new();
+    // Concurrent, because the upload takes frames too while a read of the response waits.
+    private readonly ConcurrentQueue<ReadOnlyMemory<byte>> received = new();
+
+    // Held while a frame is taken, so that a read of the response and the upload do not both take one.
+    private readonly SemaphoreSlim receiving = new(1, 1);
+
+    private readonly CancellationTokenSource streamGivenUp = new();
+
+    // A read of the next frame begun while the request was still being sent, which whoever waits next goes on waiting for.
+    private Task<Http3FrameOrData>? pendingFrame;
+
+    private volatile int framesTaken;
+
+    private bool isReceiveFailed;
+
+    // What a frame taken by the upload failed with after a head had arrived, thrown once what came before it is read.
+    private HttpTransferException? failureWhileSending;
 
     private readonly MemoryStream trailers = new();
 
@@ -102,9 +119,9 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
 
     /// <summary>
     /// Gets or sets whether a final status of 300 or above stops the request's body being sent, as
-    /// it does once the wait for <c>100 Continue</c> has run out.
+    /// it does when the request did not wait for <c>100 Continue</c> (measured with curl 8.24.0, BL-7382) and once that wait has run out.
     /// </summary>
-    internal bool StopsUploadAtErrorStatus { get; set; }
+    public bool StopsUploadAtErrorStatus { get; set; }
 
     /// <summary>
     /// Gets whether such a status has arrived under <see cref="StopsUploadAtErrorStatus" />: the
@@ -118,11 +135,11 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// </summary>
     internal bool IsUploadStoppedByServer { get; private set; }
 
-    /// <summary>Gets how many body bytes the server's STOP_SENDING kept from going out.</summary>
+    /// <summary>Gets how many body bytes were kept from going out by the server's STOP_SENDING, an error status, a reset or a lost connection.</summary>
     internal long BodyBytesNotSent { get; private set; }
 
     /// <summary>
-    /// Takes the count of body bytes the server's STOP_SENDING kept from going out in the write
+    /// Takes the count of body bytes kept from going out (<see cref="BodyBytesNotSent" />) in the write
     /// just made, so the body writer does not count them as sent.
     /// </summary>
     /// <returns>The bytes not sent, 0 when the write went out whole.</returns>
@@ -150,9 +167,15 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         ReportCancelledStreamsClosed();
         while (unread.IsEmpty)
         {
+            int framesSeen = framesTaken;
             if (received.TryDequeue(out unread))
             {
                 continue;
+            }
+
+            if (failureWhileSending is not null)
+            {
+                throw failureWhileSending;
             }
 
             if (isResponseEnded)
@@ -161,7 +184,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
                 return 0;
             }
 
-            await ReceiveFrameAsync(cancellationToken).ConfigureAwait(false);
+            await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
         }
 
         int count = Math.Min(unread.Length, buffer.Length);
@@ -191,15 +214,14 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// <summary>
     /// Ends the request stream with an empty write carrying FIN, unless it has ended already
     /// (it had no body, or the last body write ended it) or a status stopped the upload
-    /// (<see cref="IsUploadStopped" />). Over HTTP/3 only the response's head is read while the
-    /// body is sent, so the response cannot have ended yet.
+    /// (<see cref="IsUploadStopped" />).
     /// </summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when the stream's end is sent.</returns>
     /// <exception cref="HttpTransferException">The connection was lost (the connection's own exit code).</exception>
     public async ValueTask EndRequestAsync(CancellationToken cancellationToken)
     {
-        if (isRequestEnded || IsUploadStopped || IsUploadStoppedByServer)
+        if (isRequestEnded || StopsSendingData)
         {
             return;
         }
@@ -214,7 +236,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     {
         while (!isResponseEnded)
         {
-            await ReceiveFrameAsync(cancellationToken).ConfigureAwait(false);
+            await ReceiveFrameAsync(framesTaken, cancellationToken).ConfigureAwait(false);
             received.Clear();
         }
 
@@ -245,7 +267,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         {
             while (!isResponseEnded)
             {
-                ValueTask read = ReceiveFrameAsync(noWait.Token);
+                ValueTask read = ReceiveFrameAsync(framesTaken, noWait.Token);
                 if (!read.IsCompleted)
                 {
                     await noWait.CancelAsync().ConfigureAwait(false);
@@ -283,6 +305,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             return;
         }
 
+        await streamGivenUp.CancelAsync().ConfigureAwait(false);
         try
         {
             await request.CancelAsync(cancellationToken).ConfigureAwait(false);
@@ -387,16 +410,9 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             ReadOnlyMemory<byte> slice = remaining[..Math.Min(remaining.Length, UploadSliceLength)];
             remaining = remaining[slice.Length..];
             bool endsRequest = isLast && remaining.IsEmpty;
-            try
+            if (!await IsSliceSentAsync(slice, endsRequest, cancellationToken).ConfigureAwait(false))
             {
-                await WriteOnStreamAsync(() => request!.SendDataAsync(slice, endsRequest, cancellationToken)).ConfigureAwait(false);
-            }
-            catch (MultiplexedStreamResetException)
-            {
-                // The server asked this stream to stop sending (STOP_SENDING): curl 8.23.0 stops the upload there (BL-6402).
-                IsUploadStoppedByServer = true;
                 BodyBytesNotSent += slice.Length + remaining.Length;
-                isRequestEnded = true;
                 return;
             }
 
@@ -405,6 +421,130 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
 
         isRequestEnded = isLast;
     }
+
+    /// <summary>
+    /// Sends one slice of the body, taking the frames that arrive while flow control holds it up, and tells whether it went
+    /// out: the server's STOP_SENDING (curl 8.23.0 stops the upload there, BL-6402), an error status, a reset or a lost
+    /// connection ends the upload first (BL-7382).
+    /// </summary>
+    private async ValueTask<bool> IsSliceSentAsync(ReadOnlyMemory<byte> slice, bool endsRequest, CancellationToken cancellationToken)
+    {
+        if (StopsSendingData)
+        {
+            return false;
+        }
+
+        using CancellationTokenSource writing = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task written = request!.SendDataAsync(slice, endsRequest, writing.Token).AsTask();
+        try
+        {
+            await ReceiveUntilWrittenAsync(written, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Lets go of a write still held up; the stream is reset with its bytes.
+            await writing.CancelAsync().ConfigureAwait(false);
+        }
+
+        return await IsWrittenAsync(written, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask ReceiveUntilWrittenAsync(Task written, CancellationToken cancellationToken)
+    {
+        while (!written.IsCompleted)
+        {
+            int framesSeen = framesTaken;
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
+            if (StopsSendingData)
+            {
+                return;
+            }
+
+            if (isResponseEnded)
+            {
+                // Nothing more comes on the stream; how the write ends is told by IsWrittenAsync.
+                await Task.WhenAny(written).ConfigureAwait(false);
+                return;
+            }
+
+            await ReceiveUnlessWrittenAsync(written, framesSeen, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async ValueTask<bool> IsWrittenAsync(Task written, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await written.ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (MultiplexedStreamResetException)
+        {
+            IsUploadStoppedByServer = true;
+            isRequestEnded = true;
+            return false;
+        }
+        catch (MultiplexedConnectionFailedException)
+        {
+            await ReceiveUntilLostAsync(cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+    }
+
+    /// <summary>Takes a frame, ending the wait for one, and losing none, when <paramref name="written" /> completes first.</summary>
+    private async ValueTask ReceiveUnlessWrittenAsync(Task written, int framesSeen, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task receive = ReceiveWhileSendingAsync(framesSeen, waiting.Token).AsTask();
+        await Task.WhenAny(written, receive).ConfigureAwait(false);
+        await waiting.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await receive.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // No frame had arrived: the next wait takes it.
+        }
+    }
+
+    /// <summary>Takes what arrived before the connection was lost, whose failure or whose response's end then says how the transfer ends, as curl's does.</summary>
+    private async ValueTask ReceiveUntilLostAsync(CancellationToken cancellationToken)
+    {
+        while (!StopsSendingData && !isResponseEnded)
+        {
+            await ReceiveWhileSendingAsync(framesTaken, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Takes a frame for the upload; a failure after a head arrived is kept for the read of the response (<see cref="ReadAsync" />).</summary>
+    private async ValueTask ReceiveWhileSendingAsync(int framesSeen, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpTransferException failure) when (InterimHeadsReceived > 0 || isFinalHeadReceived)
+        {
+            failureWhileSending = failure;
+        }
+    }
+
+    /// <inheritdoc />
+    public bool IsFailureWaiting => failureWhileSending is not null;
+
+    // A 2xx that ends the response leaves the upload going, as curl does: the server may still be reading it.
+    private bool StopsSendingData => IsUploadStopped || isReceiveFailed || isEndedByReset;
+
+    /// <summary>Gets how many 1xx heads have been received.</summary>
+    public int InterimHeadsReceived { get; private set; }
+
+    /// <inheritdoc />
+    public Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
 
     private static async ValueTask WriteOnStreamAsync(Func<ValueTask> write)
     {
@@ -418,14 +558,41 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         }
     }
 
-    private async ValueTask ReceiveFrameAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Takes the next frame, unless another caller has taken one since <paramref name="framesSeen" /> was
+    /// <see cref="framesTaken" />: that one may be what the caller waits for.
+    /// </summary>
+    private async ValueTask ReceiveFrameAsync(int framesSeen, CancellationToken cancellationToken)
+    {
+        await receiving.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (framesSeen == framesTaken)
+            {
+                await TakeNextFrameAsync(cancellationToken).ConfigureAwait(false);
+                framesTaken++;
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            isReceiveFailed = true;
+            framesTaken++;
+            throw;
+        }
+        finally
+        {
+            receiving.Release();
+        }
+    }
+
+    private async ValueTask TakeNextFrameAsync(CancellationToken cancellationToken)
     {
         if (malformedFieldsFailure is not null)
         {
             throw malformedFieldsFailure;
         }
 
-        Http3FrameOrData read = await ReadFrameOrDataAsync(cancellationToken).ConfigureAwait(false);
+        Http3FrameOrData read = await ReadNextFrameOrDataAsync(cancellationToken).ConfigureAwait(false);
         switch (read.Frame)
         {
             case null when read.IsEndOfStream:
@@ -440,6 +607,23 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             default:
                 throw ReadStreamFailed(Nghttp3ErrorName(Http3ErrorCode.FrameUnexpected));
         }
+    }
+
+    /// <summary>
+    /// Reads the next frame as <see cref="ReadFrameOrDataAsync" /> does. While the request is still being sent a caller may stop
+    /// waiting part way through a frame, so the read itself goes on and the next caller waits for it.
+    /// </summary>
+    private async ValueTask<Http3FrameOrData> ReadNextFrameOrDataAsync(CancellationToken cancellationToken)
+    {
+        if (isRequestEnded && pendingFrame is null)
+        {
+            return await ReadFrameOrDataAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        pendingFrame ??= ReadFrameOrDataAsync(streamGivenUp.Token).AsTask();
+        Http3FrameOrData read = await pendingFrame.WaitAsync(cancellationToken).ConfigureAwait(false);
+        pendingFrame = null;
+        return read;
     }
 
     /// <summary>
@@ -575,6 +759,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields)));
         trace.HeadReceived(request!.StreamId, statusCode);
         isFinalHeadReceived = statusCode >= 200;
+        InterimHeadsReceived += isFinalHeadReceived ? 0 : 1;
         isErrorStatusReceived = statusCode >= 300;
         promisedBodyLength = isFinalHeadReceived ? PromisedBodyLengthOf(statusCode, fields) : null;
     }
@@ -649,7 +834,9 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             throw BrokenMessageFraming();
         }
 
-        received.Enqueue(dataBuffer.AsMemory(0, count));
+        // The upload may take the next DATA before this is read, so it gets a copy.
+        ReadOnlyMemory<byte> data = dataBuffer.AsMemory(0, count);
+        received.Enqueue(isRequestEnded ? data : data.ToArray());
         bodyBytesReceived += count;
         trace.DataReceived(request!.StreamId, count);
     }

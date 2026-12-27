@@ -204,5 +204,13 @@ public sealed class HttpConnectionSendPendingAlertTests
         public ValueTask ReadToEndAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public long TakeBodyBytesNotSent() => 0;
+
+        public bool StopsUploadAtErrorStatus { get; set; }
+
+        public bool IsFailureWaiting => false;
+
+        public int InterimHeadsReceived => 0;
+
+        public Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
     }
 }

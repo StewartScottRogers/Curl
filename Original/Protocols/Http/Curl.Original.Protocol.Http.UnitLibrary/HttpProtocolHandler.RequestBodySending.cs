@@ -78,7 +78,7 @@ public sealed partial class HttpProtocolHandler
             return false;
         }
 
-        ReadInterimHeadsDuringUpload(upload.ServerStoppableStream as Http2StreamConnection, headReader);
+        FollowResponseDuringUpload(upload.ServerStoppableStream, framing, headReader);
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
             await upload.WriteHeadBeforeContinueAsync(requestBody, cancellationToken).ConfigureAwait(false);
@@ -112,15 +112,17 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Has <paramref name="stream" /> read each 1xx head that arrives while it sends the body, which reports and writes it
-    /// at once, as curl 8.24.0 does (measured, BL-7383).
+    /// at once, and stop the body at an error status, as curl 8.24.0 does (measured, BL-7383 and BL-7382); a request that
+    /// waits for <c>100 Continue</c> has its status decide that (<see cref="HttpContinueWaitConnection" />).
     /// </summary>
-    private static void ReadInterimHeadsDuringUpload(Http2StreamConnection? stream, HttpResponseHeadReader headReader)
+    private static void FollowResponseDuringUpload(IHttpStreamConnection? stream, HttpRequestFraming framing, HttpResponseHeadReader headReader)
     {
         if (stream is null)
         {
             return;
         }
 
+        stream.StopsUploadAtErrorStatus = !framing.AwaitsContinue;
         stream.FrameTakenWhileSending = async cancellationToken =>
         {
             while (headReader.InterimHeadsRead < stream.InterimHeadsReceived)
@@ -303,9 +305,9 @@ public sealed partial class HttpProtocolHandler
         HttpTransferException? sendFailedAfter2xx,
         CancellationToken cancellationToken)
     {
+        await ResetStoppedStreamUploadAsync(upload, responseConnection is HttpContinueWaitConnection { StoppedStreamUpload: true }, cancellationToken).ConfigureAwait(false);
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
-            await ResetStoppedStreamUploadAsync(waiting, cancellationToken).ConfigureAwait(false);
             await SettleHeldBodyAfterResponseAsync(plan, head, waiting, cancellationToken).ConfigureAwait(false);
             sendFailedAfter2xx ??= waiting.HeldSendFailure;
         }
@@ -321,25 +323,16 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Resets the HTTP/2 or HTTP/3 stream whose upload a status stopped, during the wait for
-    /// <c>100 Continue</c> or part way through the body, once its response is read.
+    /// Resets the HTTP/2 or HTTP/3 stream whose upload was stopped, during the wait for <c>100 Continue</c>
+    /// (<paramref name="stoppedDuringWait" />) or part way through the body, once its response is read; nothing when none was.
     /// </summary>
-    private static ValueTask ResetStoppedStreamUploadAsync(HttpContinueWaitConnection waiting, CancellationToken cancellationToken) =>
-        waiting.Http3Stream is { } http3
-            ? CancelStoppedHttp3UploadAsync(waiting, http3, cancellationToken)
-            : ResetStoppedHttp2UploadAsync(waiting, cancellationToken);
-
-    /// <summary>Cancels the HTTP/3 stream of an upload a status stopped; nothing when none did.</summary>
-    private static ValueTask CancelStoppedHttp3UploadAsync(HttpContinueWaitConnection waiting, Http3StreamConnection stream, CancellationToken cancellationToken) =>
-        waiting.StoppedStreamUpload || stream.IsUploadStopped
-            ? stream.CancelUnlessEndedBothWaysAsync(cancellationToken)
-            : ValueTask.CompletedTask;
-
-    /// <summary>Resets the HTTP/2 stream of an upload a status stopped; nothing when none did, or on HTTP/1.x.</summary>
-    private static ValueTask ResetStoppedHttp2UploadAsync(HttpContinueWaitConnection waiting, CancellationToken cancellationToken) =>
-        waiting.Http2Stream is { } stream && (waiting.StoppedStreamUpload || stream.IsUploadStopped)
-            ? stream.ResetUnendedRequestAsync(cancellationToken)
-            : ValueTask.CompletedTask;
+    private static ValueTask ResetStoppedStreamUploadAsync(HttpRequestBodyWriter upload, bool stoppedDuringWait, CancellationToken cancellationToken) =>
+        (stoppedDuringWait || upload.CutShort, upload.ServerStoppableStream) switch
+        {
+            (true, Http3StreamConnection http3) => http3.CancelUnlessEndedBothWaysAsync(cancellationToken),
+            (true, Http2StreamConnection http2) => http2.ResetUnendedRequestAsync(cancellationToken),
+            _ => ValueTask.CompletedTask,
+        };
 
     /// <summary>
     /// Resets a failed exchange's HTTP/2 stream whose response ended it with the upload unsent

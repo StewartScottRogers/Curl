@@ -38,4 +38,22 @@ internal interface IHttpStreamConnection : IConnection
     /// </summary>
     /// <returns>The bytes not sent, 0 when the write went out whole.</returns>
     long TakeBodyBytesNotSent();
+
+    /// <summary>
+    /// Gets or sets whether a final status of 300 or above stops the request's body being sent, as it does when the request
+    /// did not wait for <c>100 Continue</c> (measured with curl 8.24.0, BL-7382) and once that wait has run out.
+    /// </summary>
+    bool StopsUploadAtErrorStatus { get; set; }
+
+    /// <summary>Gets a value indicating whether the stream failed while the body was sent, which a read of the response tells once what came before is read.</summary>
+    bool IsFailureWaiting { get; }
+
+    /// <summary>Gets how many 1xx heads have been received.</summary>
+    int InterimHeadsReceived { get; }
+
+    /// <summary>
+    /// Gets or sets what is called while the body is sent, before each wait for the peer, whichever read took the frames that
+    /// have arrived by then; it may read this stream as far as they go. By default nothing.
+    /// </summary>
+    Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; }
 }
