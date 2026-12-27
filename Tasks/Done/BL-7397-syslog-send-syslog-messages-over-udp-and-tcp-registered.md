@@ -8,7 +8,7 @@ depends-on: [BL-7396]
 touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Client, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/CLAUDE.md, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Internals.md, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Client, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Transport, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionOptionCatalogue.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionTransferHookCatalogue.cs, Documentation/Protocols.md, README.md, CommandLine/Cli/Curl.Cli.UnitLibrary/UploadUrl.cs, CommandLine/Cli/Curl.Cli.UnitTests/UploadUrlTests.cs, Hosts/Curl/Curl.Console.UnitTests/SyslogCommandLineTests.cs, Hosts/Mcp/Curl.Mcp.UnitLibrary/McpExtensionOptionPathTable.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Syslog, Documentation/Conformance/Extended/CurlSurface-Transfer.md, Documentation/Conformance/Extended/CurlSurface-Transfer-Syslog.md, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7397 — Syslog: send syslog:// messages over UDP and TCP, registered
 
@@ -33,7 +33,7 @@ Watch for this: curl adds the name of a `-T` file to a URL that ends in `/`, whi
 - [x] `curl --extensions` lists the extension, and with `CURL_EXTENSIONS=0` the URL fails as an unsupported scheme does.
 - [x] `Documentation/Protocols.md` and the Protocols section of `README.md` name the scheme.
 - [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -45,3 +45,4 @@ Watch for this: curl adds the name of a `-T` file to a URL that ends in `/`, whi
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 4fd82159 053045c9 49698f3b 44fa3c46 42812898 e5d130e8 4a75e8cc 688d38f7 162f8b9f 5b435bc9.
+- 2026-12-26: Doing -> Done. CI run 52028416116 passed
