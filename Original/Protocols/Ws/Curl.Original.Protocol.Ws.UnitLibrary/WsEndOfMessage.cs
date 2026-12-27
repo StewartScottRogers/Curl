@@ -22,13 +22,12 @@ internal static class WsEndOfMessage
     /// <returns><see langword="true" /> when curl writes <see cref="MissingLine" />.</returns>
     internal static bool IsMissing(byte[] head, int statusCode, WsContentLengthCheck lengths, bool noBody) =>
         !noBody
-            && CanHaveBody(statusCode)
+            && WsContentLength.ReadsLengthOf(statusCode)
             && head.AsSpan().StartsWith("HTTP/1.1 "u8)
-            && lengths.DeclaredLength is null
-            && lengths.OverflowLineStarts.Count == 0
+            && NamesNoLength(lengths)
             && !Encoding.Latin1.GetString(head).Split('\n').Any(FramesOrCloses);
 
-    private static bool CanHaveBody(int statusCode) => statusCode >= 200 && statusCode is not (204 or 304);
+    private static bool NamesNoLength(WsContentLengthCheck lengths) => lengths.DeclaredLength is null && lengths.OverflowLineStarts.Count == 0;
 
     private static bool FramesOrCloses(string line) =>
         line.StartsWith("Transfer-Encoding:", StringComparison.OrdinalIgnoreCase)
