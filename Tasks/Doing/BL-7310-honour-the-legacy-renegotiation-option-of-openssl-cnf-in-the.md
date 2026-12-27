@@ -25,12 +25,14 @@ refuses. That is the safe answer, so this is no security fault. Start by measuri
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured with and without the option against a TLS 1.2 server that sends no `renegotiation_info`, and Curl gives the same exit codes.
-- [ ] The option is part of the TLS session key (`TlsSessionVerificationKey`).
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl 8.24.0 is measured with and without the option against a TLS 1.2 server that sends no `renegotiation_info`, and Curl gives the same exit codes.
+- [x] The option is part of the TLS session key (`TlsSessionVerificationKey`).
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `feat(tls): BL-7378, BL-7310, BL-7460`, amendment to ADR-1879. Measured against `gnutls-serv` with `%DISABLE_SAFE_RENEGOTIATION` and `-k`: without the option curl 8.24.0 and the built Curl exit 35, with `Options = UnsafeLegacyServerConnect` 0. A renegotiation without the extension is still refused; that was not measured.
 
 ## Log
 
