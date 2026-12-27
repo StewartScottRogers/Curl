@@ -61,14 +61,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-304's acceptance check holds on the platforms it names.
-- [ ] EXT-314's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] EXT-304's acceptance check holds on the platforms it names.
+- [x] EXT-314's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Commit `fix(oauth2): BL-7462`, ADR-1996. Both acceptance checks run on Windows against the built tool: EXT-304 exit 8 and no connection to the resource; EXT-314 no 0x1B byte on stderr. The code has no platform-specific path, and the unit tests run on Windows and Linux.
 
 ## Log
 
