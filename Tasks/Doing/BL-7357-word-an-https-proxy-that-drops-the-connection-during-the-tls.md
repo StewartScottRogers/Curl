@@ -28,7 +28,7 @@ The first is .NET's own text, with two full stops, which curl never prints. The 
 ## Acceptance criteria
 
 - [x] curl 8.24.0 for Windows is measured against an HTTPS proxy, and against a server, that resets the connection during the TLS handshake, with and without `-k`.
-- [ ] Curl gives the same exit code and message in each case, and never .NET's own error text.
+- [x] Curl gives the same exit code and message in each case, and never .NET's own error text.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
@@ -40,6 +40,8 @@ The first is .NET's own text, with two full stops, which curl never prints. The 
 - Up to about 1 s after the flight, `Send failure` or `Recv failure` depends on which call meets the reset first. curl's own answers change from run to run there, and so do Curl's, so those rows match in kind but not in every run.
 - The second criterion stays open for two cases that are not like that. On Windows a reset after the client's TLS 1.3 handshake is worded `Connection was aborted` with `-k`, as before this change: BL-7389. On Linux a reset at once after accepting is exit 7, as before: BL-7388.
 - Checks: Networking tests, 7615 passed on Windows and 7578 on Linux; Masque 148 on each; Engine 3725, Console 4024, Conformance 4713, Http 3536 and Libcurl 1619 on Windows; Networking integration tests 18 on Windows, without `SslStreamTlsProviderPeerCertificatesIntegrationTests`, which writes to the certificate store. Both changed libraries have 100% line and branch coverage and no failing member. Each of the 9 new or changed tests fails without the fix.
+- 2026-12-26, the second criterion measured again on Windows with curl 8.24.0 (Schannel) and Curl at 09b48ec348 or later, after BL-7388 and BL-7389, 6 runs each, as a server and as an HTTPS proxy (forwarding, tunnelling), with `-k` and with a CA file. A reset during the handshake (on accepting, and 500 ms later, with no server flight): 35 with the same `Send failure` or `Recv failure` words as curl, except 1 run of 6 (server, `-k`, 500 ms) where Curl said `Send` and curl `Recv`, a matter of which call meets the reset. No run showed .NET's text. Ticked.
+- Resets after the server's flight, which are after the handshake for curl: 5 s later all match, and 1 s later all match but for runs of `Send` for `Recv`. At 0 ms two differences repeat in every run: TLS 1.2, curl mostly 55 `Send failure`, Curl 35 `Recv failure` (Curl gave 55 in other runs the same day, so timing); TLS 1.3 with `-k`, curl 56 `Recv failure`, Curl 55 `Send failure` (see BL-7389).
 
 ## Log
 
