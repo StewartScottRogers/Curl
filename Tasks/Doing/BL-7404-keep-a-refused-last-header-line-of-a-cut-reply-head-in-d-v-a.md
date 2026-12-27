@@ -22,10 +22,12 @@ Found in BL-7139. `HTTP/1.1 200 OK\r\nLocation: /a\r\nLocation: /b\r\n` then clo
 
 ## Acceptance criteria
 
-- [ ] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
-- [ ] A focused unit test in each changed library's .UnitTests project, seen to fail first.
+- [x] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
+- [x] A focused unit test in each changed library's .UnitTests project, seen to fail first.
 
 ## Notes
+
+Context cases r1 and r2, with r7, r8 and r10-r12, give curl's numbers over http and ws. ADR-1981 corrects ADR-1778. r3 over ws and r9 over http still differ, filed as follow-ups. Measured with curl 8.24.0 on Windows only (no 8.24.0 on Linux: WSL has 8.18.0, Docker closed).
 
 ## Log
 

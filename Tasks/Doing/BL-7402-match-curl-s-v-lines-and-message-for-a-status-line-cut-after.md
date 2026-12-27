@@ -22,10 +22,12 @@ Found in BL-7139. Server sends `HTTP/1.1 200 OK\r` and closes: curl 8.24.0 -v sh
 
 ## Acceptance criteria
 
-- [ ] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
-- [ ] A focused unit test in each changed library's .UnitTests project, seen to fail first.
+- [x] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
+- [x] A focused unit test in each changed library's .UnitTests project, seen to fail first.
 
 ## Notes
+
+Cases c1-c6 give curl's exit, -v, -D and -w numbers over http and ws. Measured with curl 8.24.0 on Windows only (no 8.24.0 on Linux: WSL has 8.18.0, Docker closed).
 
 ## Log
 

@@ -22,10 +22,12 @@ Found in BL-7139. Server sends `HTTP/1.1 103 E\r\n\r\n\r` and closes: curl 8.24.
 
 ## Acceptance criteria
 
-- [ ] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
-- [ ] A focused unit test in each changed library's .UnitTests project, seen to fail first.
+- [x] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
+- [x] A focused unit test in each changed library's .UnitTests project, seen to fail first.
 
 ## Notes
+
+Context case (l1) and l3-l5 give curl's numbers over http and ws; l2 (103 and 'A: 1' then a refused ending) still differs in num_headers, filed as a follow-up. Measured with curl 8.24.0 on Windows only (no 8.24.0 on Linux: WSL has 8.18.0, Docker closed).
 
 ## Log
 

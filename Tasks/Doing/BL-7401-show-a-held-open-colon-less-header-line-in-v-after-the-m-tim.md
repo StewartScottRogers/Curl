@@ -22,10 +22,12 @@ Found in BL-7139. Server sends `HTTP/1.1 200 OK\r\nbad\r\n` and holds the connec
 
 ## Acceptance criteria
 
-- [ ] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
-- [ ] A focused unit test in each changed library's .UnitTests project, seen to fail first.
+- [x] Each case in Context gives curl 8.24.0's exit code, -v lines, -D file and -w numbers over http and ws through curl.exe.
+- [x] A focused unit test in each changed library's .UnitTests project, seen to fail first.
 
 ## Notes
+
+Commits: 8da31acf22 and follow-ups on work/dark-factory, then 'fix(http,engine): BL-7401 count no head byte shown after the -m timeout message'. Cause: the reply head readers judged a held colon-less line only when it ended. Cases h1-h8 give curl's exit, -v, -D and -w numbers over http and ws. ADR-1980. Measured with curl 8.24.0 on Windows only (no 8.24.0 on Linux: WSL has 8.18.0, Docker closed).
 
 ## Log
 
