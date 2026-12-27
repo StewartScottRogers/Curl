@@ -36,3 +36,4 @@ a protocol library may not reference another, so the ws library needs its own. B
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 917b7105 0196d528 722cb6df c271975f efc6e1b7.
