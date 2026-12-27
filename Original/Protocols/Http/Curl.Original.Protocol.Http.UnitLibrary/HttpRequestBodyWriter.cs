@@ -342,7 +342,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     internal bool IsBesideTheResponse => Turns is { AreTaken: true };
 
     /// <summary>The turns this writer takes with the response's reading: the HTTP/1.x connection's, or the HTTP/2 or HTTP/3 stream's.</summary>
-    private HttpUploadTurns? Turns => EarlyResponseRead?.Turns ?? ServerStoppableStream?.Turns;
+    private HttpUploadTurns? Turns => EarlyResponseRead is { } early ? early.Turns : ServerStoppableStream?.Turns;
 
     /// <summary>
     /// Sends the rest of a stream body whose read was left pending when a status of 300 or above
