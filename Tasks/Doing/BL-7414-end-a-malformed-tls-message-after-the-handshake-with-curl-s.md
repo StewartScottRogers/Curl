@@ -39,3 +39,4 @@ curl hands such a message back to `InitializeSecurityContext`, so its failure is
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: e4fe6183 6a83c5ac c271975f.

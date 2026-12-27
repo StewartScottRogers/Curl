@@ -38,3 +38,4 @@ Both exit 35 against the measuring server. The first is right in Curl when the m
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: d2f39e33 a566c0c3 c271975f.
