@@ -24,16 +24,30 @@ Run memcached in containers on this computer only, with a throwaway certificate 
 
 ## Acceptance criteria
 
-- [ ] M1 to M17 and L1 to L4 pass over TCP and TLS against the reference server, bytes sent, output and exit code compared.
-- [ ] C1 to C7 pass (C7, the range of `exptime`, came with version 3 of the spec: https://github.com/StewartScottRogers/Surly/blob/19a82578c/Documentation/Planning/Protocols-In-Work/Memcached.md), with the exit code and, where the spec says so, that nothing was sent.
-- [ ] The built Curl passes the same M and L cases against memcached 1.6.39 with and without its login (`-Y`) and its TLS (`-Z`). The commands are in the Notes.
-- [ ] `-u` leaves no item `auth` on a memcached without a login, measured with a `get auth` afterwards.
+- [x] M1 to M17 and L1 to L4 pass over TCP and TLS against the reference server, bytes sent, output and exit code compared.
+- [x] C1 to C7 pass (C7, the range of `exptime`, came with version 3 of the spec: https://github.com/StewartScottRogers/Surly/blob/19a82578c/Documentation/Planning/Protocols-In-Work/Memcached.md), with the exit code and, where the spec says so, that nothing was sent.
+- [x] The built Curl passes the same M and L cases against memcached 1.6.39 with and without its login (`-Y`) and its TLS (`-Z`). The commands are in the Notes.
+- [x] `-u` leaves no item `auth` on a memcached without a login, measured with a `get auth` afterwards.
 - [ ] The tests are platform-neutral, M5's `café` included.
-- [ ] Each fault found is fixed with a focused unit test or has a task.
-- [ ] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] Each fault found is fixed with a focused unit test or has a task.
+- [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Measured on 2026-12-27 on Windows with the native curl (`dotnet publish Hosts/Curl/Curl.Console -c Release -r win-x64`) against the official `memcached:1.6.39` image, which has TLS (`memcached -h` lists `-Z`), so nothing was built. Ports on 127.0.0.1 only; a certificate and the account `alice:s3cret` made for the run; containers removed by name afterwards.
+
+    docker run -d --name lane7-mc   -p 127.0.0.1:27211:11211 -v <dir>:/run-files:ro memcached:1.6.39 memcached -vv
+    docker run -d --name lane7-mcy  -p 127.0.0.1:27212:11211 ... memcached -vv -Y /run-files/auth
+    docker run -d --name lane7-mcz  -p 127.0.0.1:27213:11211 ... memcached -vv -Z -o ssl_chain_cert=/run-files/cert.pem,ssl_key=/run-files/key.pem
+    docker run -d --name lane7-mcyz -p 127.0.0.1:27214:11211 ... memcached -vv -Y /run-files/auth -Z -o ssl_chain_cert=...,ssl_key=...
+    curl -q -sS [--cacert cert.pem] [-u alice:s3cret] memcached[s]://127.0.0.1|localhost:<port>/<path>   (each case of the spec's tables)
+
+89 of 89 checks of exit code and output bytes passed: M1 to M17 on each of the four servers; L1 to L3 with `-Y` and `-Y -Z`; L4 without `-Y`, plain and TLS, with `get auth` answering exit 78 afterwards; C4; a 300,000-byte random file with `-T`, read back identical, and all 256 byte values with `--data-binary`; several URLs in one run. `-v` shows one connection reused for the second URL, plain and TLS. A 2,000,000-byte value is exit 8, `SERVER_ERROR object too large for cache`. No fault found.
+
+Against the reference server: `MemcachedSpecificationCaseTests` (`Documentation/Conformance/Extended/Memcached.md`), expected bytes from the spec's tables, version 3. It passed with the extended conformance and console tests (1942 and 4081 passed).
+
+Not measured: Linux and macOS against real memcached; a client certificate (`--cert`, `--key`); the 64 MiB upload limit against a real server (unit test only). The platform-neutral and build criteria are left for CI's Linux and whole-solution run.
 
 ## Log
 
