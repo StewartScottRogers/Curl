@@ -167,7 +167,7 @@ public sealed partial class TcpConnectorTests
         {
             TracesTimers = true,
             TracesTimerExpiry = true,
-            TracedConnectTimeout = TimeSpan.FromSeconds(1),
+            GivenConnectTimeout = TimeSpan.FromSeconds(1),
             TracesDnsFilter = true,
         };
 

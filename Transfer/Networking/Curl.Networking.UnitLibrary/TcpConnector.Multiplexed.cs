@@ -125,7 +125,7 @@ public sealed partial class TcpConnector
             TakeConnectionNumber(),
             LocalAddressChooser(),
             IsConnectLimitMaxTime)
-        { IsMapped = destination.IsMapped };
+        { IsMapped = destination.IsMapped, GivenConnectTimeout = GivenConnectTimeout };
 
     private static bool IsAnsweredWithoutALookUp(string host) => IPAddress.TryParse(host, out _) || IsLocalhost(host);
 
@@ -157,6 +157,6 @@ public sealed partial class TcpConnector
             TakeConnectionNumber(),
             LocalAddressChooser(),
             IsConnectLimitMaxTime)
-        { HappyEyeballsTimeout = HappyEyeballsTimeout, IsMapped = destination.IsMapped }, null);
+        { HappyEyeballsTimeout = HappyEyeballsTimeout, IsMapped = destination.IsMapped, GivenConnectTimeout = GivenConnectTimeout }, null);
     }
 }

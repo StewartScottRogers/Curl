@@ -46,6 +46,12 @@ internal sealed record QuicDialRequest(
     /// </summary>
     public string FailedToConnect => $"Failed to connect to {Target.Host}:{Target.Port}{(IsMapped ? $" via {DestinationHost}:{Port}" : string.Empty)}";
 
+    /// <summary>
+    /// Gets the <c>--connect-timeout</c> given, or <see langword="null" /> when none was: under a <c>-m</c> it says
+    /// whether ngtcp2's 10-second handshake timeout still applies (BL-7354).
+    /// </summary>
+    public TimeSpan? GivenConnectTimeout { get; init; }
+
     /// <summary>Gets what this attempt shares with the others racing it; a dial of one channel has its own.</summary>
     public QuicRaceReport Race { get; init; } = new(1);
 
