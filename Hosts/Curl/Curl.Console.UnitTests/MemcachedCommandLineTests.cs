@@ -166,6 +166,8 @@ public sealed class MemcachedCommandLineTests
 
         string help = Encoding.UTF8.GetString(run.Output);
         Assert.Contains("memcached://", help);
+        Assert.Contains("memcacheds://", help);
+        Assert.Contains("-u", help);
         Assert.Contains("/flush_all", help);
     }
 
