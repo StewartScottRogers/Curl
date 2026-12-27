@@ -48,7 +48,7 @@ internal static class SyslogQuery
                 throw Malformed($"A syslog URL has no query key \"{key}\"");
             }
 
-            string value = UrlPercentDecoding.Utf8TextOf(parts.Length == 2 ? parts[1] : string.Empty)
+            string value = UrlPercentDecoding.Utf8TextOf(RawValueOf(key, parts))
                 ?? throw Malformed($"The syslog URL's \"{key}\" is not valid UTF-8");
             if (!values.TryAdd(key, value))
             {
@@ -57,6 +57,13 @@ internal static class SyslogQuery
         }
 
         return values;
+    }
+
+    // --url-query writes a space as + (and a plus as %2B), so + is a space, except in time, where it is a zone's sign.
+    private static string RawValueOf(string key, string[] parts)
+    {
+        string raw = parts.Length == 2 ? parts[1] : string.Empty;
+        return key == "time" ? raw : raw.Replace('+', ' ');
     }
 
     private static int FacilityOf(string value) =>
