@@ -93,7 +93,7 @@ public sealed partial class TcpConnector
 
     private ConnectAttemptTraceEvents? ConnectAttemptTraceOf(ITransferEvents events, string host) =>
         TracesHappyEyeballsFilter || TracesTcpFilter || TracesTimers
-            ? new ConnectAttemptTraceEvents(events, host, TracesHappyEyeballsFilter, TracesTcpFilter, TracesTimers, TracesTimerExpiry, TracedConnectTimeout, TracedTransferTimeout)
+            ? new ConnectAttemptTraceEvents(events, host, TracesHappyEyeballsFilter, TracesTcpFilter, TracesTimers, TracesTimerExpiry, GivenConnectTimeout, TracedTransferTimeout)
             : null;
 
     // The [SETUP] filter's events over the [DNS] filter's over the given ones, each when traced; the
