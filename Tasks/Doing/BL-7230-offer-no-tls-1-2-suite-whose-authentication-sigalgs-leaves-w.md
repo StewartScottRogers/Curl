@@ -29,11 +29,14 @@ A unit test of these cases must not wait for a server: while Curl still sends th
 
 ## Acceptance criteria
 
-- [ ] The two cases above fail before the hello with curl's message, pinned by unit tests.
-- [ ] The TLS 1.2 suites offered under an RSA-only and an ECDSA-only `--sigalgs` list match what curl 8.24.0 was measured to offer.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The two cases above fail before the hello with curl's message, pinned by unit tests.
+- [x] The TLS 1.2 suites offered under an RSA-only and an ECDSA-only `--sigalgs` list match what curl 8.24.0 was measured to offer.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Measured with curl 8.24.0 and OpenSSL 3.5.10: the TLS 1.2 suites keep an authentication only when a scheme signs for it (RSA covers static-RSA suites, Ed25519 and Ed448 count as ECDSA, anonymous suites stay); the same holds when TLS 1.3 is offered too. `--sigalgs DSA+SHA256` and `DSA+SHA1` with `DEFAULT@SECLEVEL=0`, under `--tls-max 1.2`, send no hello and are `no ciphers available`.
+- `HandBuiltTlsProvider.cs` changed besides the task's `touches`: it is where the suites and the schemes meet.
 
 ## Log
 

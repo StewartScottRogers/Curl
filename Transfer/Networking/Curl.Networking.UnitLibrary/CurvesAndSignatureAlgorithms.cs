@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
@@ -20,6 +22,15 @@ namespace Curl.Networking;
 /// </summary>
 internal static class CurvesAndSignatureAlgorithms
 {
+    // The TLS 1.2 authentication each signature scheme signs for; a scheme not here signs for no TLS 1.2 suite.
+    private static readonly FrozenDictionary<ushort, Tls12Authentication> SignerBySignatureScheme =
+        new (Tls12Authentication Signer, ushort[] Schemes)[]
+        {
+            (Tls12Authentication.Rsa, [0x0201, 0x0301, 0x0401, 0x0501, 0x0601, 0x0804, 0x0805, 0x0806, 0x0809, 0x080a, 0x080b]),
+            (Tls12Authentication.Dss, [0x0202, 0x0302, 0x0402, 0x0502, 0x0602]),
+            (Tls12Authentication.Ecdsa, [0x0203, 0x0303, 0x0403, 0x0503, 0x0603, 0x0807, 0x0808]),
+        }.SelectMany(row => row.Schemes.Select(scheme => (scheme, row.Signer))).ToFrozenDictionary(row => row.scheme, row => row.Signer);
+
     /// <summary>Applies the options to <paramref name="profile" />.</summary>
     /// <param name="profile">The platform curl's profile.</param>
     /// <param name="options">The connection's TLS options.</param>
@@ -44,6 +55,21 @@ internal static class CurvesAndSignatureAlgorithms
         }
 
         return Offer(profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = [.. schemes.Where(scheme => OfferedSecurityLevel.OfSignatureScheme(scheme) >= securityLevel)] }, ReachesTls13(options));
+    }
+
+    /// <summary>
+    /// Returns <paramref name="suites" /> without each TLS 1.2-and-below suite whose server authentication none of
+    /// <paramref name="schemes" /> can sign for, as OpenSSL leaves it out of the ClientHello (measured with curl 8.24.0 and
+    /// OpenSSL 3.5.10, BL-7230): RSA schemes keep the RSA suites, static RSA key exchange included; ECDSA, Ed25519 and Ed448
+    /// ones the ECDSA suites; DSA ones the DSS suites. Anonymous and TLS 1.3 suites are kept.
+    /// </summary>
+    /// <param name="suites">The suites about to be offered.</param>
+    /// <param name="schemes">The signature schemes TLS 1.2 is offered.</param>
+    /// <returns>The suites to offer, in their order.</returns>
+    internal static ushort[] WithoutUnsignableSuites(IReadOnlyList<ushort> suites, IReadOnlyList<ushort> schemes)
+    {
+        var signers = schemes.Select(scheme => SignerBySignatureScheme.GetValueOrDefault(scheme, Tls12Authentication.Anonymous)).ToHashSet();
+        return [.. suites.Where(code => Tls12CipherSuite.Find(code) is not { } suite || suite.Authentication == Tls12Authentication.Anonymous || signers.Contains(suite.Authentication))];
     }
 
     private static OfferedGroups? ReadCurves(ClientHelloProfile profile, string? curves, int securityLevel) =>

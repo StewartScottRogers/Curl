@@ -53,10 +53,29 @@ Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 and Open
 
 - Every TLS 1.2 suite name of that list is taken by `--ciphers`: the CCM, ARIA, Camellia, anonymous and
   NULL ones the table lacked, and the PSK and SRP ones. This replaces the last sentence above.
-- The added names are taken by name only. No alias selects them and `DEFAULT` does not hold them, so
-  what `ALL`, `HIGH` and the other aliases expand to is unchanged.
+- The added names are selected by the aliases too, as the amendment below says; `DEFAULT` does not hold them.
 - Curl's TLS has no PSK or SRP key exchange, so those suites are never offered. A list that leaves
   nothing to offer is exit 35 `no ciphers available`, which is what curl, with no PSK or SRP set up,
   gives for them; it was exit 59. Beside a suite that can be offered, or a TLS 1.3 one, they change nothing.
 - Anonymous, NULL and CCM_8 suites, `TLS_AES_128_CCM_8_SHA256` included, are offered only at
   `@SECLEVEL=0`, as measured. The TLS 1.3 CCM_8 suite was refused at every level before.
+
+## Amendment (BL-7455 and BL-7230, 2026-12-27)
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 and OpenSSL 3.5.10 by the
+ClientHello it sends to `openssl s_server`, each alias as `ALIAS:@SECLEVEL=0` and as `ALIAS`.
+
+- The table is one list in OpenSSL 3.5.10's order, with the PSK and SRP suites after it, and each alias
+  selects from it what curl offered: `ALL`, `HIGH`, `MEDIUM`, `aRSA`, `kRSA`, `CBC`, `MD5`, `AESCCM`
+  and the rest. `SSLv3` and `TLSv1` are different sets: `TLSv1` is the SHA-1 and NULL-SHA ECDHE suites,
+  `SSLv3` the other SHA-1 and MD5 ones.
+- `DEFAULT`, and no `--ciphers`, offer the 27 suites they did: no DSS, CCM, ARIA, Camellia, anonymous,
+  NULL or export suite.
+- A CCM_8 suite counts as 64 bits, so `HIGH` leaves it out, `MEDIUM` is the CCM_8 suites and `@STRENGTH`
+  puts them last.
+- `SUITEB128`, `SUITEB128ONLY` and `SUITEB192` select their suites only; Curl does not narrow the groups
+  and signature schemes as OpenSSL's Suite B mode does.
+- `--sigalgs`, or `openssl.cnf`'s list, takes out every TLS 1.2 suite whose authentication none of its
+  schemes can sign for: an RSA-only list drops the ECDSA and DSS suites, an ECDSA-only one (Ed25519 and
+  Ed448 included) also the static-RSA ones. Anonymous suites stay. With nothing left and no TLS 1.3 it is
+  exit 35 `no ciphers available` before the ClientHello.

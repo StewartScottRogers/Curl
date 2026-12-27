@@ -22,11 +22,15 @@ BL-7420 (ADR-0817 amendment) made every suite name work, but the added CCM, ARIA
 
 ## Acceptance criteria
 
-- [ ] For each alias `openssl ciphers` accepts, the suites Curl offers match those curl 8.24.0 offers, measured from the ClientHello.
-- [ ] The default ClientHello with no `--ciphers` still matches curl's.
-- [ ] Focused unit tests in `Curl.Networking.UnitTests` pin them, and the four quality gates hold.
+- [x] For each alias `openssl ciphers` accepts, the suites Curl offers match those curl 8.24.0 offers, measured from the ClientHello.
+- [x] The default ClientHello with no `--ciphers` still matches curl's.
+- [x] Focused unit tests in `Curl.Networking.UnitTests` pin them, and the four quality gates hold.
 
 ## Notes
+
+- Measured with curl 8.24.0 and OpenSSL 3.5.10 (`curlimages/curl:8.24.0`) from the ClientHello in `--trace`, `--tls-max 1.2`, each alias `openssl ciphers` accepts at `@SECLEVEL=0` and at the default level. The lists are data in `OpenSslCipherStringMeasuredAliasTests`; the default, `DEFAULT`, `HIGH` and `ALL` hellos are pinned in `HandBuiltTlsProviderTests.OfferedSuiteFamilies.cs`, which also asserts no anonymous, NULL or export suite.
+- The default and `DEFAULT` hellos already matched (27 suites). `SSLv3` and `TLSv1` were wrong besides the missing suites. ADR-0817 is amended; ADR number 1996 was not used.
+- `SUITEB*` aliases take their suites only; the Suite B narrowing of groups and signature schemes is not done.
 
 ## Log
 

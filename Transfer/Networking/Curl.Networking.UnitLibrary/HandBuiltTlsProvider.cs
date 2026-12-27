@@ -1271,6 +1271,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return FailedBeforeHello(listFailure, events, messageTrace, targetHost);
         }
 
+        var (signable, signatureFailure) = WithoutSuitesSigalgsLeaveUnsignable(suites, profile!);
+        if (signatureFailure is not null)
+        {
+            return FailedBeforeHello(signatureFailure, events, messageTrace, targetHost);
+        }
+
         var (clientCertificate, clientCertificateFailure) = LoadClientCertificate();
         if (clientCertificateFailure is not null)
         {
@@ -1279,7 +1285,38 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
 
         ReportTrust(events, messageTrace, DescribeTrust(targetHost));
-        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
+        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, signable, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
+    }
+
+    private bool NarrowsSuitesBySignatureAlgorithms =>
+        !_matchesSchannelBuild && (_options.SignatureAlgorithms ?? _options.SystemPolicy.SignatureAlgorithms) is not null;
+
+    // --sigalgs, or the system's openssl.cnf list, takes out the TLS 1.2 suites none of its schemes can sign for (BL-7230);
+    // with nothing left to run that is OpenSSL's local refusal. Without a list the suites stay as they are.
+    private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesSigalgsLeaveUnsignable(IReadOnlyList<ushort>? suites, ClientHelloProfile profile)
+    {
+        if (!NarrowsSuitesBySignatureAlgorithms)
+        {
+            return (suites, null);
+        }
+
+        var signable = CurvesAndSignatureAlgorithms.WithoutUnsignableSuites(suites ?? profile.CipherSuites, ClientHelloProfileMapping.Tls12SignatureAlgorithms(profile));
+        return OffersTls13 || HoldsTls12Suite(signable)
+            ? (signable, null)
+            : (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable));
+    }
+
+    private static bool HoldsTls12Suite(ushort[] suites)
+    {
+        foreach (var suite in suites)
+        {
+            if (IsTls12Suite(suite))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // A suite, group or scheme list that leaves nothing to offer: in the OpenSSL build an exit 35 one fails inside

@@ -13,9 +13,8 @@ namespace Curl.Networking;
 /// </summary>
 internal static class OpenSslCipherSuites
 {
-    // OpenSSL's names for the TLS 1.2-and-below suites TlsCipherSuite has, in the order of
-    // OpenSSL 3.5.5's ALL list (ADR-0817). The DHE-DSS ones are its COMPLEMENTOFDEFAULT, so
-    // DEFAULT, offered when --ciphers is absent, is the others in this order.
+    // OpenSSL's names for the TLS 1.2-and-below suites, in the order OpenSSL 3.5.10's aliases select them, as curl 8.24.0's
+    // ClientHello shows it (ADR-0817, BL-7455); the PSK and SRP ones, which are never offered, follow.
     private static readonly (string OpenSslName, TlsCipherSuite Suite)[] Tls12Names =
     [
         ("ECDHE-ECDSA-AES256-GCM-SHA384", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384),
@@ -25,79 +24,88 @@ internal static class OpenSslCipherSuites
         ("ECDHE-ECDSA-CHACHA20-POLY1305", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256),
         ("ECDHE-RSA-CHACHA20-POLY1305", TlsCipherSuite.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256),
         ("DHE-RSA-CHACHA20-POLY1305", TlsCipherSuite.TLS_DHE_RSA_WITH_CHACHA20_POLY1305_SHA256),
-        ("DHE-DSS-ARIA256-GCM-SHA384", TlsCipherSuite.TLS_DHE_DSS_WITH_ARIA_256_GCM_SHA384),
-        ("ECDHE-ECDSA-AES128-GCM-SHA256", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256),
-        ("ECDHE-RSA-AES128-GCM-SHA256", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256),
-        ("DHE-DSS-AES128-GCM-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_128_GCM_SHA256),
-        ("DHE-RSA-AES128-GCM-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_GCM_SHA256),
-        ("DHE-DSS-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_ARIA_128_GCM_SHA256),
-        ("ECDHE-ECDSA-AES256-SHA384", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384),
-        ("ECDHE-RSA-AES256-SHA384", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384),
-        ("DHE-RSA-AES256-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_CBC_SHA256),
-        ("DHE-DSS-AES256-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_256_CBC_SHA256),
-        ("DHE-DSS-CAMELLIA256-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_256_CBC_SHA256),
-        ("ECDHE-ECDSA-AES128-SHA256", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256),
-        ("ECDHE-RSA-AES128-SHA256", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256),
-        ("DHE-RSA-AES128-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_CBC_SHA256),
-        ("DHE-DSS-AES128-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_128_CBC_SHA256),
-        ("DHE-DSS-CAMELLIA128-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_128_CBC_SHA256),
-        ("ECDHE-ECDSA-AES256-SHA", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA),
-        ("ECDHE-RSA-AES256-SHA", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA),
-        ("DHE-RSA-AES256-SHA", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_CBC_SHA),
-        ("DHE-DSS-AES256-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_256_CBC_SHA),
-        ("DHE-DSS-CAMELLIA256-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_256_CBC_SHA),
-        ("ECDHE-ECDSA-AES128-SHA", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA),
-        ("ECDHE-RSA-AES128-SHA", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA),
-        ("DHE-RSA-AES128-SHA", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_CBC_SHA),
-        ("DHE-DSS-AES128-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_128_CBC_SHA),
-        ("DHE-DSS-CAMELLIA128-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_128_CBC_SHA),
-        ("AES256-GCM-SHA384", TlsCipherSuite.TLS_RSA_WITH_AES_256_GCM_SHA384),
-        ("AES128-GCM-SHA256", TlsCipherSuite.TLS_RSA_WITH_AES_128_GCM_SHA256),
-        ("AES256-SHA256", TlsCipherSuite.TLS_RSA_WITH_AES_256_CBC_SHA256),
-        ("AES128-SHA256", TlsCipherSuite.TLS_RSA_WITH_AES_128_CBC_SHA256),
-        ("AES256-SHA", TlsCipherSuite.TLS_RSA_WITH_AES_256_CBC_SHA),
-        ("AES128-SHA", TlsCipherSuite.TLS_RSA_WITH_AES_128_CBC_SHA),
-    ];
-
-    // Suites taken by name only: no alias of this table selects them. 3DES is disabled in OpenSSL 3.5; the rest are the
-    // other TLS 1.2 names of OpenSSL 3.5.10's "ALL:COMPLEMENTOFALL" (ADR-0817), the PSK and SRP ones never offered.
-    private static readonly (string OpenSslName, TlsCipherSuite Suite)[] Tls12NamedOnlyNames =
-    [
-        ("DHE-DSS-DES-CBC3-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_3DES_EDE_CBC_SHA),
         ("ECDHE-ECDSA-AES256-CCM", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_CCM),
         ("DHE-RSA-AES256-CCM", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_CCM),
         ("ECDHE-ECDSA-ARIA256-GCM-SHA384", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_ARIA_256_GCM_SHA384),
         ("ECDHE-ARIA256-GCM-SHA384", TlsCipherSuite.TLS_ECDHE_RSA_WITH_ARIA_256_GCM_SHA384),
+        ("DHE-DSS-ARIA256-GCM-SHA384", TlsCipherSuite.TLS_DHE_DSS_WITH_ARIA_256_GCM_SHA384),
         ("DHE-RSA-ARIA256-GCM-SHA384", TlsCipherSuite.TLS_DHE_RSA_WITH_ARIA_256_GCM_SHA384),
         ("ADH-AES256-GCM-SHA384", TlsCipherSuite.TLS_DH_anon_WITH_AES_256_GCM_SHA384),
+        ("ECDHE-ECDSA-AES128-GCM-SHA256", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256),
+        ("ECDHE-RSA-AES128-GCM-SHA256", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256),
+        ("DHE-DSS-AES128-GCM-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_128_GCM_SHA256),
+        ("DHE-RSA-AES128-GCM-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_GCM_SHA256),
         ("ECDHE-ECDSA-AES128-CCM", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_CCM),
         ("DHE-RSA-AES128-CCM", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_CCM),
         ("ECDHE-ECDSA-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_ARIA_128_GCM_SHA256),
         ("ECDHE-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_ECDHE_RSA_WITH_ARIA_128_GCM_SHA256),
+        ("DHE-DSS-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_ARIA_128_GCM_SHA256),
         ("DHE-RSA-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_ARIA_128_GCM_SHA256),
         ("ADH-AES128-GCM-SHA256", TlsCipherSuite.TLS_DH_anon_WITH_AES_128_GCM_SHA256),
         ("ECDHE-ECDSA-AES256-CCM8", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_CCM_8),
         ("ECDHE-ECDSA-AES128-CCM8", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8),
         ("DHE-RSA-AES256-CCM8", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_CCM_8),
         ("DHE-RSA-AES128-CCM8", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_CCM_8),
+        ("ECDHE-ECDSA-AES256-SHA384", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384),
+        ("ECDHE-RSA-AES256-SHA384", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384),
+        ("DHE-RSA-AES256-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_CBC_SHA256),
+        ("DHE-DSS-AES256-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_256_CBC_SHA256),
         ("ECDHE-ECDSA-CAMELLIA256-SHA384", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_CAMELLIA_256_CBC_SHA384),
         ("ECDHE-RSA-CAMELLIA256-SHA384", TlsCipherSuite.TLS_ECDHE_RSA_WITH_CAMELLIA_256_CBC_SHA384),
         ("DHE-RSA-CAMELLIA256-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_CAMELLIA_256_CBC_SHA256),
+        ("DHE-DSS-CAMELLIA256-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_256_CBC_SHA256),
         ("ADH-AES256-SHA256", TlsCipherSuite.TLS_DH_anon_WITH_AES_256_CBC_SHA256),
         ("ADH-CAMELLIA256-SHA256", TlsCipherSuite.TLS_DH_anon_WITH_CAMELLIA_256_CBC_SHA256),
+        ("ECDHE-ECDSA-AES128-SHA256", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256),
+        ("ECDHE-RSA-AES128-SHA256", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256),
+        ("DHE-RSA-AES128-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_CBC_SHA256),
+        ("DHE-DSS-AES128-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_128_CBC_SHA256),
         ("ECDHE-ECDSA-CAMELLIA128-SHA256", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_CAMELLIA_128_CBC_SHA256),
         ("ECDHE-RSA-CAMELLIA128-SHA256", TlsCipherSuite.TLS_ECDHE_RSA_WITH_CAMELLIA_128_CBC_SHA256),
         ("DHE-RSA-CAMELLIA128-SHA256", TlsCipherSuite.TLS_DHE_RSA_WITH_CAMELLIA_128_CBC_SHA256),
+        ("DHE-DSS-CAMELLIA128-SHA256", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_128_CBC_SHA256),
         ("ADH-AES128-SHA256", TlsCipherSuite.TLS_DH_anon_WITH_AES_128_CBC_SHA256),
         ("ADH-CAMELLIA128-SHA256", TlsCipherSuite.TLS_DH_anon_WITH_CAMELLIA_128_CBC_SHA256),
+        ("ECDHE-ECDSA-AES256-SHA", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA),
+        ("ECDHE-RSA-AES256-SHA", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA),
+        ("DHE-RSA-AES256-SHA", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_256_CBC_SHA),
+        ("DHE-DSS-AES256-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_256_CBC_SHA),
         ("DHE-RSA-CAMELLIA256-SHA", TlsCipherSuite.TLS_DHE_RSA_WITH_CAMELLIA_256_CBC_SHA),
+        ("DHE-DSS-CAMELLIA256-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_256_CBC_SHA),
         ("AECDH-AES256-SHA", TlsCipherSuite.TLS_ECDH_anon_WITH_AES_256_CBC_SHA),
         ("ADH-AES256-SHA", TlsCipherSuite.TLS_DH_anon_WITH_AES_256_CBC_SHA),
         ("ADH-CAMELLIA256-SHA", TlsCipherSuite.TLS_DH_anon_WITH_CAMELLIA_256_CBC_SHA),
+        ("ECDHE-ECDSA-AES128-SHA", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA),
+        ("ECDHE-RSA-AES128-SHA", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA),
+        ("DHE-RSA-AES128-SHA", TlsCipherSuite.TLS_DHE_RSA_WITH_AES_128_CBC_SHA),
+        ("DHE-DSS-AES128-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_AES_128_CBC_SHA),
         ("DHE-RSA-CAMELLIA128-SHA", TlsCipherSuite.TLS_DHE_RSA_WITH_CAMELLIA_128_CBC_SHA),
+        ("DHE-DSS-CAMELLIA128-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_CAMELLIA_128_CBC_SHA),
         ("AECDH-AES128-SHA", TlsCipherSuite.TLS_ECDH_anon_WITH_AES_128_CBC_SHA),
         ("ADH-AES128-SHA", TlsCipherSuite.TLS_DH_anon_WITH_AES_128_CBC_SHA),
         ("ADH-CAMELLIA128-SHA", TlsCipherSuite.TLS_DH_anon_WITH_CAMELLIA_128_CBC_SHA),
+        ("ECDHE-ECDSA-NULL-SHA", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_NULL_SHA),
+        ("ECDHE-RSA-NULL-SHA", TlsCipherSuite.TLS_ECDHE_RSA_WITH_NULL_SHA),
+        ("AECDH-NULL-SHA", TlsCipherSuite.TLS_ECDH_anon_WITH_NULL_SHA),
+        ("AES256-GCM-SHA384", TlsCipherSuite.TLS_RSA_WITH_AES_256_GCM_SHA384),
+        ("AES256-CCM", TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM),
+        ("ARIA256-GCM-SHA384", TlsCipherSuite.TLS_RSA_WITH_ARIA_256_GCM_SHA384),
+        ("AES128-GCM-SHA256", TlsCipherSuite.TLS_RSA_WITH_AES_128_GCM_SHA256),
+        ("AES128-CCM", TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM),
+        ("ARIA128-GCM-SHA256", TlsCipherSuite.TLS_RSA_WITH_ARIA_128_GCM_SHA256),
+        ("AES256-CCM8", TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM_8),
+        ("AES128-CCM8", TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM_8),
+        ("AES256-SHA256", TlsCipherSuite.TLS_RSA_WITH_AES_256_CBC_SHA256),
+        ("CAMELLIA256-SHA256", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_256_CBC_SHA256),
+        ("AES128-SHA256", TlsCipherSuite.TLS_RSA_WITH_AES_128_CBC_SHA256),
+        ("CAMELLIA128-SHA256", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_128_CBC_SHA256),
+        ("NULL-SHA256", TlsCipherSuite.TLS_RSA_WITH_NULL_SHA256),
+        ("AES256-SHA", TlsCipherSuite.TLS_RSA_WITH_AES_256_CBC_SHA),
+        ("CAMELLIA256-SHA", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_256_CBC_SHA),
+        ("AES128-SHA", TlsCipherSuite.TLS_RSA_WITH_AES_128_CBC_SHA),
+        ("CAMELLIA128-SHA", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_128_CBC_SHA),
+        ("NULL-SHA", TlsCipherSuite.TLS_RSA_WITH_NULL_SHA),
+        ("NULL-MD5", TlsCipherSuite.TLS_RSA_WITH_NULL_MD5),
         ("RSA-PSK-AES256-GCM-SHA384", TlsCipherSuite.TLS_RSA_PSK_WITH_AES_256_GCM_SHA384),
         ("DHE-PSK-AES256-GCM-SHA384", TlsCipherSuite.TLS_DHE_PSK_WITH_AES_256_GCM_SHA384),
         ("RSA-PSK-CHACHA20-POLY1305", TlsCipherSuite.TLS_RSA_PSK_WITH_CHACHA20_POLY1305_SHA256),
@@ -106,8 +114,6 @@ internal static class OpenSslCipherSuites
         ("DHE-PSK-AES256-CCM", TlsCipherSuite.TLS_DHE_PSK_WITH_AES_256_CCM),
         ("RSA-PSK-ARIA256-GCM-SHA384", TlsCipherSuite.TLS_RSA_PSK_WITH_ARIA_256_GCM_SHA384),
         ("DHE-PSK-ARIA256-GCM-SHA384", TlsCipherSuite.TLS_DHE_PSK_WITH_ARIA_256_GCM_SHA384),
-        ("AES256-CCM", TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM),
-        ("ARIA256-GCM-SHA384", TlsCipherSuite.TLS_RSA_WITH_ARIA_256_GCM_SHA384),
         ("PSK-AES256-GCM-SHA384", TlsCipherSuite.TLS_PSK_WITH_AES_256_GCM_SHA384),
         ("PSK-CHACHA20-POLY1305", TlsCipherSuite.TLS_PSK_WITH_CHACHA20_POLY1305_SHA256),
         ("PSK-AES256-CCM", TlsCipherSuite.TLS_PSK_WITH_AES_256_CCM),
@@ -117,19 +123,13 @@ internal static class OpenSslCipherSuites
         ("DHE-PSK-AES128-CCM", TlsCipherSuite.TLS_DHE_PSK_WITH_AES_128_CCM),
         ("RSA-PSK-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_RSA_PSK_WITH_ARIA_128_GCM_SHA256),
         ("DHE-PSK-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_DHE_PSK_WITH_ARIA_128_GCM_SHA256),
-        ("AES128-CCM", TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM),
-        ("ARIA128-GCM-SHA256", TlsCipherSuite.TLS_RSA_WITH_ARIA_128_GCM_SHA256),
         ("PSK-AES128-GCM-SHA256", TlsCipherSuite.TLS_PSK_WITH_AES_128_GCM_SHA256),
         ("PSK-AES128-CCM", TlsCipherSuite.TLS_PSK_WITH_AES_128_CCM),
         ("PSK-ARIA128-GCM-SHA256", TlsCipherSuite.TLS_PSK_WITH_ARIA_128_GCM_SHA256),
         ("DHE-PSK-AES256-CCM8", TlsCipherSuite.TLS_PSK_DHE_WITH_AES_256_CCM_8),
         ("DHE-PSK-AES128-CCM8", TlsCipherSuite.TLS_PSK_DHE_WITH_AES_128_CCM_8),
-        ("AES256-CCM8", TlsCipherSuite.TLS_RSA_WITH_AES_256_CCM_8),
-        ("AES128-CCM8", TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM_8),
         ("PSK-AES256-CCM8", TlsCipherSuite.TLS_PSK_WITH_AES_256_CCM_8),
         ("PSK-AES128-CCM8", TlsCipherSuite.TLS_PSK_WITH_AES_128_CCM_8),
-        ("CAMELLIA256-SHA256", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_256_CBC_SHA256),
-        ("CAMELLIA128-SHA256", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_128_CBC_SHA256),
         ("ECDHE-PSK-AES256-CBC-SHA384", TlsCipherSuite.TLS_ECDHE_PSK_WITH_AES_256_CBC_SHA384),
         ("ECDHE-PSK-AES256-CBC-SHA", TlsCipherSuite.TLS_ECDHE_PSK_WITH_AES_256_CBC_SHA),
         ("SRP-DSS-AES-256-CBC-SHA", TlsCipherSuite.TLS_SRP_SHA_DSS_WITH_AES_256_CBC_SHA),
@@ -142,7 +142,6 @@ internal static class OpenSslCipherSuites
         ("ECDHE-PSK-CAMELLIA256-SHA384", TlsCipherSuite.TLS_ECDHE_PSK_WITH_CAMELLIA_256_CBC_SHA384),
         ("RSA-PSK-CAMELLIA256-SHA384", TlsCipherSuite.TLS_RSA_PSK_WITH_CAMELLIA_256_CBC_SHA384),
         ("DHE-PSK-CAMELLIA256-SHA384", TlsCipherSuite.TLS_DHE_PSK_WITH_CAMELLIA_256_CBC_SHA384),
-        ("CAMELLIA256-SHA", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_256_CBC_SHA),
         ("PSK-AES256-CBC-SHA384", TlsCipherSuite.TLS_PSK_WITH_AES_256_CBC_SHA384),
         ("PSK-AES256-CBC-SHA", TlsCipherSuite.TLS_PSK_WITH_AES_256_CBC_SHA),
         ("PSK-CAMELLIA256-SHA384", TlsCipherSuite.TLS_PSK_WITH_CAMELLIA_256_CBC_SHA384),
@@ -158,14 +157,9 @@ internal static class OpenSslCipherSuites
         ("ECDHE-PSK-CAMELLIA128-SHA256", TlsCipherSuite.TLS_ECDHE_PSK_WITH_CAMELLIA_128_CBC_SHA256),
         ("RSA-PSK-CAMELLIA128-SHA256", TlsCipherSuite.TLS_RSA_PSK_WITH_CAMELLIA_128_CBC_SHA256),
         ("DHE-PSK-CAMELLIA128-SHA256", TlsCipherSuite.TLS_DHE_PSK_WITH_CAMELLIA_128_CBC_SHA256),
-        ("CAMELLIA128-SHA", TlsCipherSuite.TLS_RSA_WITH_CAMELLIA_128_CBC_SHA),
         ("PSK-AES128-CBC-SHA256", TlsCipherSuite.TLS_PSK_WITH_AES_128_CBC_SHA256),
         ("PSK-AES128-CBC-SHA", TlsCipherSuite.TLS_PSK_WITH_AES_128_CBC_SHA),
         ("PSK-CAMELLIA128-SHA256", TlsCipherSuite.TLS_PSK_WITH_CAMELLIA_128_CBC_SHA256),
-        ("ECDHE-ECDSA-NULL-SHA", TlsCipherSuite.TLS_ECDHE_ECDSA_WITH_NULL_SHA),
-        ("ECDHE-RSA-NULL-SHA", TlsCipherSuite.TLS_ECDHE_RSA_WITH_NULL_SHA),
-        ("AECDH-NULL-SHA", TlsCipherSuite.TLS_ECDH_anon_WITH_NULL_SHA),
-        ("NULL-SHA256", TlsCipherSuite.TLS_RSA_WITH_NULL_SHA256),
         ("ECDHE-PSK-NULL-SHA384", TlsCipherSuite.TLS_ECDHE_PSK_WITH_NULL_SHA384),
         ("ECDHE-PSK-NULL-SHA256", TlsCipherSuite.TLS_ECDHE_PSK_WITH_NULL_SHA256),
         ("ECDHE-PSK-NULL-SHA", TlsCipherSuite.TLS_ECDHE_PSK_WITH_NULL_SHA),
@@ -175,12 +169,19 @@ internal static class OpenSslCipherSuites
         ("DHE-PSK-NULL-SHA256", TlsCipherSuite.TLS_DHE_PSK_WITH_NULL_SHA256),
         ("RSA-PSK-NULL-SHA", TlsCipherSuite.TLS_RSA_PSK_WITH_NULL_SHA),
         ("DHE-PSK-NULL-SHA", TlsCipherSuite.TLS_DHE_PSK_WITH_NULL_SHA),
-        ("NULL-SHA", TlsCipherSuite.TLS_RSA_WITH_NULL_SHA),
-        ("NULL-MD5", TlsCipherSuite.TLS_RSA_WITH_NULL_MD5),
         ("PSK-NULL-SHA384", TlsCipherSuite.TLS_PSK_WITH_NULL_SHA384),
         ("PSK-NULL-SHA256", TlsCipherSuite.TLS_PSK_WITH_NULL_SHA256),
         ("PSK-NULL-SHA", TlsCipherSuite.TLS_PSK_WITH_NULL_SHA),
     ];
+
+    // A suite no alias selects (3DES is disabled in OpenSSL 3.5), kept for its name.
+    private static readonly (string OpenSslName, TlsCipherSuite Suite)[] Tls12NamedOnlyNames =
+    [
+        ("DHE-DSS-DES-CBC3-SHA", TlsCipherSuite.TLS_DHE_DSS_WITH_3DES_EDE_CBC_SHA),
+    ];
+
+    // What OpenSSL's DEFAULT leaves out of the table, by a part of the name; PSK and SRP suites are never offered anyway.
+    private static readonly string[] NotDefaultNameParts = ["-DSS-", "CCM", "ARIA", "CAMELLIA", "NULL", "ADH-", "AECDH-", "PSK", "SRP-"];
 
     private static readonly FrozenDictionary<string, TlsCipherSuite> Tls12SuitesByOpenSslName =
         Tls12Names.Concat(Tls12NamedOnlyNames).ToFrozenDictionary(entry => entry.OpenSslName, entry => entry.Suite, StringComparer.Ordinal);
@@ -212,11 +213,11 @@ internal static class OpenSslCipherSuites
 
     /// <summary>
     /// Gets the TLS 1.2-and-below suites offered when <c>--ciphers</c> is absent or
-    /// starts with <c>DEFAULT</c>: OpenSSL's DEFAULT list, every suite in the OpenSSL name
-    /// table but the DHE-DSS ones, in its order.
+    /// starts with <c>DEFAULT</c>: OpenSSL's DEFAULT list, the suites in the OpenSSL name
+    /// table that curl 8.24.0 offers for it, in its order.
     /// </summary>
     public static IReadOnlyList<TlsCipherSuite> DefaultTls12Suites { get; } =
-        Tls12Names.Where(entry => !entry.OpenSslName.Contains("-DSS-", StringComparison.Ordinal)).Select(entry => entry.Suite).ToArray();
+        Tls12Names.Where(entry => !NotDefaultNameParts.Any(part => entry.OpenSslName.Contains(part, StringComparison.Ordinal))).Select(entry => entry.Suite).ToArray();
 
     /// <summary>
     /// Gets the suites OpenSSL's cipher-string aliases select from, with their OpenSSL
