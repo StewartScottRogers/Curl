@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7445 — Fix the format check failures in seven Engine unit test files
 
@@ -32,3 +32,4 @@ The format check passes for Curl.Engine.UnitTests.
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 2f8a3045.
+- 2026-12-27: Doing -> Done. CI run 52102725360 passed

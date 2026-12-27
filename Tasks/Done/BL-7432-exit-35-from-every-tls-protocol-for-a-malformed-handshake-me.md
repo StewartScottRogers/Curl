@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TransferTlsRefusal.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EndPointReportingProtocolHandler.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7432 — Exit 35 from every TLS protocol for a malformed handshake message once connected on Windows
 
@@ -40,3 +40,4 @@ Measured on 2026-12-27 with curl 8.24.0 on both builds, 60 cases over the seven 
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 2db1bf03 25ac970e c271975f.
+- 2026-12-27: Doing -> Done. CI run 52102725360 passed

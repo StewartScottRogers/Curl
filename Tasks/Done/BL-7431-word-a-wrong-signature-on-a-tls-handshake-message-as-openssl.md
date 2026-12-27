@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsRefusedSignature.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsHandshakeFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSignatureFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Pkcs12EcKeyCurve.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7431 — Word a wrong signature on a TLS handshake message as OpenSSL does
 
@@ -45,3 +45,4 @@ Measured on 2026-12-27 on Linux with curl 8.24.0: 211 wrong signatures with RSA,
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: a9fc223b b423458d c271975f.
+- 2026-12-27: Doing -> Done. CI run 52102725360 passed

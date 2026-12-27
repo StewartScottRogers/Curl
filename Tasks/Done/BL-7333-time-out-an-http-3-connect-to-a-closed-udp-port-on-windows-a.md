@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7333 — Time out an HTTP/3 connect to a closed UDP port on Windows as curl does
 
@@ -35,3 +35,4 @@ Measured by session lane 4 on 2026-12-24, once each, on a busy computer, with th
 
 - 2026-12-24: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: f5b69eb0 81880644 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52102725360 passed

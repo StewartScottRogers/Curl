@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7381 — Report a reset as Recv failure on Linux when a held-up write is told of it before the read
 
@@ -38,3 +38,4 @@ Linux tells one call only of the reset. When that is the held-up send, the read 
 
 - 2026-12-24: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 3012b5c2 47f88e4b c271975f.
+- 2026-12-27: Doing -> Done. CI run 52102725360 passed
