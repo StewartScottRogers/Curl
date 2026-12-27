@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Curl.Cryptography;
+using Curl.Tls;
 
 namespace Curl.Networking;
 
@@ -11,13 +12,17 @@ namespace Curl.Networking;
 /// The connect error curl 8.24.0's OpenSSL build gives for a chain holding a signature its issuer's key does not verify:
 /// OpenSSL 4.1.1 leaves its provider's error in the queue, so curl exits 35 with that error rather than 60 with the
 /// verify result (measured on Linux against <c>openssl s_server</c>, BL-7223, ADR-1817). An RSA key's error follows what the
-/// signature decrypts to, so another key gives any of them by chance (BL-7244).
+/// signature decrypts to, so another key gives any of them by chance (BL-7244). A server's wrong signature on a handshake
+/// message ends with the same errors (BL-7431, ADR-1994).
 /// </summary>
 internal static class OpenSslSignatureFailure
 {
     private const string Prefix = "TLS connect error: error:";
 
     private const string ProviderSignatureFailure = Prefix + "030000EA:digital envelope routines::provider signature failure";
+    private const string UnreadableSignature = Prefix + "0A00007B:SSL routines::bad signature";
+    private const string EllipticCurveBadSignature = Prefix + "0800009C:elliptic curve routines::bad signature";
+    private const string DataGreaterThanModulusLength = Prefix + "0200006C:rsa routines::data greater than mod len";
     private const string WrongSignatureLength = Prefix + "02000077:rsa routines::wrong signature length";
     private const string DataTooLargeForModulus = Prefix + "02000084:rsa routines::data too large for modulus";
     private const string InvalidPadding = Prefix + "0200008A:rsa routines::invalid padding";
@@ -32,10 +37,13 @@ internal static class OpenSslSignatureFailure
     private const string BadPadByteCount = Prefix + "02000067:rsa routines::bad pad byte count";
 
     private const string RsassaPssOid = "1.2.840.113549.1.1.10";
+    private const string RsaEncryptionOid = "1.2.840.113549.1.1.1";
+    private const string EcPublicKeyOid = "1.2.840.10045.2.1";
+    private const string DsaOid = "1.2.840.10040.4.1";
 
     private static readonly FrozenSet<string> Messages = new[]
     {
-        ProviderSignatureFailure, WrongSignatureLength, DataTooLargeForModulus, InvalidPadding, BadSignature, FirstOctetInvalid, LastOctetInvalid,
+        ProviderSignatureFailure, DataGreaterThanModulusLength, WrongSignatureLength, DataTooLargeForModulus, InvalidPadding, BadSignature, FirstOctetInvalid, LastOctetInvalid,
         SaltLengthRecoveryFailed, SaltLengthCheckFailed, BlockTypeIsNot01, BadFixedHeaderDecrypt, NullBeforeBlockMissing, BadPadByteCount,
     }.ToFrozenSet(StringComparer.Ordinal);
 
@@ -79,20 +87,87 @@ internal static class OpenSslSignatureFailure
         }
 
         var (algorithm, parameters, signature) = ReadSignature(certificate.RawData);
-        return RsaMessageOf(rsa.ExportParameters(false), algorithm, parameters, signature);
+        var isPss = algorithm == RsassaPssOid;
+        return RsaMessageOf(rsa.ExportParameters(false), isPss, isPss ? RsaPssSignatureParameters.Read(parameters) : null, signature);
+    }
+
+    /// <summary>
+    /// Gives the connect error for a server's signature on a handshake message, a CertificateVerify or a ServerKeyExchange, that
+    /// its certificate's key does not verify (measured with curl 8.24.0 on OpenSSL 3.5.10, BL-7431, ADR-1994).
+    /// </summary>
+    /// <param name="refused">The signature and the key.</param>
+    /// <returns>The message.</returns>
+    internal static string MessageOf(TlsRefusedSignature refused) => refused.Key.AlgorithmOid switch
+    {
+        RsaEncryptionOid or RsassaPssOid => RsaMessageOf(refused),
+        EcPublicKeyOid or DsaOid => refused.Signature.Length == 0 ? ProviderSignatureFailure : PairMessageOf(refused),
+        _ => ProviderSignatureFailure,
+    };
+
+    private static string RsaMessageOf(TlsRefusedSignature refused)
+    {
+        // A TLS scheme's salt is as long as its hash, and its mask is made with that hash.
+        var parameters = refused.PssHash is { } hash ? new RsaPssSignatureParameters(hash, hash, CryptographicOperations.HashData(hash, ReadOnlySpan<byte>.Empty).Length) : null;
+        using var rsa = RSA.Create();
+        try
+        {
+            rsa.ImportRSAPublicKey(refused.Key.KeyBits, out _);
+        }
+        catch (CryptographicException)
+        {
+            // A TLS 1.0 signature is checked without the platform, which may refuse the server's key here.
+            return ProviderSignatureFailure;
+        }
+
+        return RsaMessageOf(rsa.ExportParameters(false), parameters is not null, parameters, refused.Signature);
+    }
+
+    // OpenSSL's provider queues no error for a pair it cannot read, and its elliptic curves one for an r or s outside the group.
+    private static string PairMessageOf(TlsRefusedSignature refused)
+    {
+        if (ReadPair(refused.Signature) is not { } pair)
+        {
+            return UnreadableSignature;
+        }
+
+        if (refused.Key.AlgorithmOid == DsaOid)
+        {
+            return ProviderSignatureFailure;
+        }
+
+        var order = Pkcs12EcKeyCurve.OrderOf(refused.Key.CurveOid);
+        return IsInGroup(pair.R, order) && IsInGroup(pair.S, order) ? ProviderSignatureFailure : EllipticCurveBadSignature;
+    }
+
+    private static bool IsInGroup(BigInteger value, BigInteger? order) => value.Sign > 0 && !(value >= order);
+
+    // The DER of an ECDSA or DSA signature is a SEQUENCE of r and s, neither negative.
+    private static (BigInteger R, BigInteger S)? ReadPair(byte[] signature)
+    {
+        try
+        {
+            var reader = new AsnReader(signature, AsnEncodingRules.DER);
+            var values = reader.ReadSequence();
+            var (r, s) = (values.ReadInteger(), values.ReadInteger());
+            return values.HasData || reader.HasData || r.Sign < 0 || s.Sign < 0 ? null : (r, s);
+        }
+        catch (AsnContentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Gives the connect error for a signature an RSA key does not verify, checking in OpenSSL's order.</summary>
     /// <param name="key">The issuer's public key.</param>
-    /// <param name="algorithm">The object identifier of the signature's algorithm.</param>
-    /// <param name="parameters">The DER of the algorithm's parameters, empty when there are none.</param>
+    /// <param name="isPss">Whether the signature is RSASSA-PSS, else PKCS #1 v1.5.</param>
+    /// <param name="parameters">What the RSASSA-PSS signature states; <see langword="null" /> when that cannot be read.</param>
     /// <param name="signature">The signature.</param>
     /// <returns>The error for its length, else for its value against the modulus, else for the block it decrypts to.</returns>
-    internal static string RsaMessageOf(RSAParameters key, string algorithm, ReadOnlyMemory<byte> parameters, byte[] signature)
+    internal static string RsaMessageOf(RSAParameters key, bool isPss, RsaPssSignatureParameters? parameters, byte[] signature)
     {
-        if (signature.Length != key.Modulus!.Length)
+        if (LengthMessageOf(signature.Length, key.Modulus!.Length, isPss) is { } wrongLength)
         {
-            return WrongSignatureLength;
+            return wrongLength;
         }
 
         var modulus = new BigInteger(key.Modulus, isUnsigned: true, isBigEndian: true);
@@ -104,11 +179,20 @@ internal static class OpenSslSignatureFailure
 
         var exponent = new BigInteger(key.Exponent, isUnsigned: true, isBigEndian: true);
         var decrypted = BigInteger.ModPow(value, exponent, modulus).ToByteArray(isUnsigned: true, isBigEndian: true);
-        var encoded = new byte[signature.Length];
+        var encoded = new byte[key.Modulus.Length];
         decrypted.CopyTo(encoded, encoded.Length - decrypted.Length);
-        return algorithm == RsassaPssOid
-            ? PssMessageOf(encoded, (int)modulus.GetBitLength(), RsaPssSignatureParameters.Read(parameters))
-            : Pkcs1MessageOf(encoded);
+        return isPss ? PssMessageOf(encoded, (int)modulus.GetBitLength(), parameters) : Pkcs1MessageOf(encoded);
+    }
+
+    // PKCS #1 v1.5 needs the modulus's length. PSS is decrypted whatever it is, unless longer (measured, ADR-1994).
+    private static string? LengthMessageOf(int signatureLength, int modulusLength, bool isPss)
+    {
+        if (isPss)
+        {
+            return signatureLength > modulusLength ? DataGreaterThanModulusLength : null;
+        }
+
+        return signatureLength == modulusLength ? null : WrongSignatureLength;
     }
 
     // PKCS #1 v1.5 block type 1: 00 01, at least eight FF, 00, then the digest.

@@ -136,4 +136,7 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
 
     /// <summary>Gets what was wrong with the record or message that ended the handshake, where OpenSSL names it; otherwise <see langword="null" />.</summary>
     public TlsReadFault? ReadFault { get; init; }
+
+    /// <summary>Gets the server's signature that did not verify and so ended the handshake; <see langword="null" /> when that is not what ended it.</summary>
+    public TlsRefusedSignature? RefusedSignature { get; init; }
 }

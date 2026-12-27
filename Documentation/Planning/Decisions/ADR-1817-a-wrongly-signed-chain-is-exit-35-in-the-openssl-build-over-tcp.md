@@ -16,7 +16,8 @@ accepts the chain with verify result 20.
 | Issuer's key, and what is wrong | `<error>` |
 |---|---|
 | ECDSA (P-256, P-384) or Ed25519, another key, or a changed certificate | `error:030000EA:digital envelope routines::provider signature failure` |
-| RSA of another size | `error:02000077:rsa routines::wrong signature length` |
+| RSA of another size, PKCS #1 | `error:02000077:rsa routines::wrong signature length` |
+| RSA of another size, PSS (BL-7431, ADR-1994) | `error:0200006C:rsa routines::data greater than mod len` for a smaller key; for a larger one, the first check the decrypted block fails |
 | RSA, signature not below the modulus | `error:02000084:rsa routines::data too large for modulus` |
 | RSA, right key, changed certificate (PKCS #1 or PSS) | `error:02000068:rsa routines::bad signature` |
 | RSA, another key or a flipped signature bit | the first check the decrypted block fails, below |
