@@ -32,3 +32,4 @@ Measured by session lane 4 on 2026-12-25 beside BL-7331 (ADR-1934), with keys Op
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 1eac3484 35346712 8f1ccf10 c271975f.

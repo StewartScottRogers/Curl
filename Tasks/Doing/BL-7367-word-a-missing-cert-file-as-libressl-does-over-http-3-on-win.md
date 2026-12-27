@@ -37,3 +37,4 @@ a directory, a missing `--key`, and the DER and P12 types were not measured.
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 554fbad1 c271975f.

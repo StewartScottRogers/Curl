@@ -31,3 +31,4 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352: with files of `openssl 
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: becadbf8 5e797e25 c271975f.
