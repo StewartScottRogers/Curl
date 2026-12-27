@@ -36,6 +36,21 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
 
     private readonly TaskCompletionSource bodyFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    // Counts the interim heads the search for the status line has read whole and the upload has not yet had read.
+    private readonly SemaphoreSlim interimHeads = new(0);
+
+    private Task? nextInterimHead;
+
+    private volatile int interimHeadsEnd;
+
+    private bool servesInterimHeadsOnly;
+
+    /// <summary>
+    /// Gets or sets what reads and reports one interim head (such as <c>100 Continue</c>) that arrived while the upload is held
+    /// up, reading only the bytes this holds; by default nothing, which leaves the head to the response's reader.
+    /// </summary>
+    internal Func<CancellationToken, ValueTask> InterimHeadArrived { get; set; } = static _ => ValueTask.CompletedTask;
+
     /// <summary>Gets the turns the upload and the reading of the response take once a response that does not stop the upload has arrived.</summary>
     internal HttpUploadTurns Turns { get; } = new();
 
@@ -77,6 +92,39 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         statusLineRead ??= ReadStatusLineAsync(cancellationToken);
 
     /// <summary>
+    /// Waits, while a write or a read of the body is held up, until that ends or the response's status is known
+    /// (<see cref="ReadStatusCodeAsync" />), and has each interim head that arrives meanwhile read and reported at once, as
+    /// curl 8.24.0 writes it (<see cref="InterimHeadArrived" />; measured, BL-7418 Notes).
+    /// </summary>
+    /// <param name="held">The write or read held up.</param>
+    /// <param name="heldCancellation">Cancels <paramref name="held" />, when an interim head fails the transfer.</param>
+    /// <param name="cancellationToken">Cancels the read of the response.</param>
+    /// <returns>A task that completes once either has ended, however it did.</returns>
+    /// <exception cref="HttpTransferException">An interim head is refused, or could not be written.</exception>
+    internal async Task AwaitResponseWhileHeldAsync(Task held, CancellationTokenSource heldCancellation, CancellationToken cancellationToken)
+    {
+        Task<int?> statusCode = ReadStatusCodeAsync(cancellationToken);
+        while (!statusCode.IsCompleted && await Task.WhenAny(held, statusCode, nextInterimHead ??= interimHeads.WaitAsync(CancellationToken.None)).ConfigureAwait(false) == nextInterimHead)
+        {
+            nextInterimHead = null;
+            servesInterimHeadsOnly = true;
+            try
+            {
+                await InterimHeadArrived(cancellationToken).ConfigureAwait(false);
+            }
+            catch (HttpTransferException)
+            {
+                heldCancellation.Cancel();
+                throw;
+            }
+            finally
+            {
+                servesInterimHeadsOnly = false;
+            }
+        }
+    }
+
+    /// <summary>
     /// Writes one piece of the body. While the write is held up the response is read, and a status of 300 or
     /// above, a TLS failure or the connection's end cancels the write, as curl 8.24.0 stops sending there
     /// (measured, BL-7361 Notes). A write that fails after the server refused the request, ended the connection or reset it
@@ -101,7 +149,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         Task sent = StartWriteAsync(bytes, sending.Token);
         if (!sent.IsCompleted && !Turns.AreTaken)
         {
-            await Task.WhenAny(sent, ReadStatusCodeAsync(cancellationToken)).ConfigureAwait(false);
+            await AwaitResponseWhileHeldAsync(sent, sending, cancellationToken).ConfigureAwait(false);
             await CancelIfStoppedAsync(sent, sending, keepsSendingOnError).ConfigureAwait(false);
             HandOverIfAnswered(sent, keepsSendingOnError);
         }
@@ -197,6 +245,11 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
+        if (servesInterimHeadsOnly)
+        {
+            return Replay(buffer.Span, interimHeadsEnd);
+        }
+
         Task? lastReceive = TakeOverFromStatusLineRead(cancellationToken);
         if (replayed == receivedLength && lastReceive is not null)
         {
@@ -208,8 +261,14 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
             return await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
 
-        int length = Math.Min(buffer.Length, receivedLength - replayed);
-        received.AsSpan(replayed, length).CopyTo(buffer.Span);
+        return Replay(buffer.Span, receivedLength);
+    }
+
+    /// <summary>Gives the next bytes received, up to the offset <paramref name="end" />.</summary>
+    private int Replay(Span<byte> buffer, int end)
+    {
+        int length = Math.Min(buffer.Length, end - replayed);
+        received.AsSpan(replayed, length).CopyTo(buffer);
         replayed += length;
         return length;
     }
@@ -359,10 +418,24 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
             int lineEnd = await ReadLineEndAsync(from, cancellationToken).ConfigureAwait(false);
             if (received.AsSpan(from, lineEnd - from).TrimEnd("\r\n"u8).IsEmpty)
             {
+                NoteInterimHead(from, lineEnd);
                 return lineEnd;
             }
 
             from = lineEnd;
+        }
+    }
+
+    /// <summary>
+    /// Tells <see cref="AwaitResponseWhileHeldAsync" /> of an interim head that ends with the line from
+    /// <paramref name="lastLine" /> to <paramref name="end" />, unless that is no line: then the head was not read whole.
+    /// </summary>
+    private void NoteInterimHead(int lastLine, int end)
+    {
+        if (end > lastLine)
+        {
+            interimHeadsEnd = end;
+            interimHeads.Release();
         }
     }
 
