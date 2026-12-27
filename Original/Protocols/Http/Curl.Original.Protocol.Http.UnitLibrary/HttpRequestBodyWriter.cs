@@ -491,7 +491,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// Writes a body of bytes no faster than <paramref name="rate" /> bytes a second: pieces of at
     /// most <paramref name="rate" /> bytes, each after the wait on <see cref="TimeProvider" /> that
     /// keeps the bytes sent before it within the rate, as curl's <c>CURLOPT_MAX_SEND_SPEED_LARGE</c>
-    /// pauses the send (BL-2957). A piece that had to wait is written as one after a read the writer
+    /// pauses the send (BL-2957), reading the response meanwhile (BL-7435). A piece that had to wait is written as one after a read the writer
     /// waited for (<see cref="WriteAfterWaitAsync" />), since curl polls the socket for reading while
     /// the rate holds the send (BL-4874).
     /// </summary>
@@ -502,9 +502,10 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         {
             TimeSpan due = TimeSpan.FromSeconds((double)BytesWritten / rate) - TimeProvider.GetElapsedTime(start);
             bool waited = due > TimeSpan.Zero;
-            if (waited)
+            if (waited && !await DelayUnlessStoppedAsync(due, cancellationToken).ConfigureAwait(false))
             {
-                await AwaitOutOfTurnAsync(Task.Delay(due, TimeProvider, cancellationToken)).ConfigureAwait(false);
+                CutShort = true;
+                return;
             }
 
             int room = (int)Math.Min(NextReadRoom(isChunked), rate);
@@ -512,6 +513,19 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             ReportBufferRead(room, length, BytesWritten + length == content.Length, isChunked);
             await WriteAfterWaitAsync(content.Slice((int)BytesWritten, length), waited, isChunked, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Waits until the rate lets the next piece go out, reading the response meanwhile over HTTP/1.x.</summary>
+    /// <returns><see langword="false" /> when the response, or its absence, stopped the upload first.</returns>
+    private async ValueTask<bool> DelayUnlessStoppedAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        if (EarlyResponseRead is { } watch)
+        {
+            return await watch.DelayUnlessStoppedAsync(delay, TimeProvider, KeepsSendingOnError, cancellationToken).ConfigureAwait(false);
+        }
+
+        await AwaitOutOfTurnAsync(Task.Delay(delay, TimeProvider, cancellationToken)).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>
@@ -874,9 +888,9 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
     /// <summary>
     /// Gets the connection whose status line a pending read of the body is raced against, or <see langword="null" /> for a
-    /// read that is only waited for, as every one is after a wait for <c>100 Continue</c>.
+    /// read that is only waited for, as over HTTP/2 and HTTP/3.
     /// </summary>
-    private HttpEarlyResponseConnection? ResponseRacedAgainstReads => racesPendingReads && EarlyResponseWatch is null ? EarlyResponseRead : null;
+    private HttpEarlyResponseConnection? ResponseRacedAgainstReads => racesPendingReads ? EarlyResponseRead : null;
 
     /// <summary>Waits for a read of the body, letting the response be read meanwhile.</summary>
     private async ValueTask<int> ReadOutOfTurnAsync(Task<int> read)
@@ -892,16 +906,14 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// <see cref="KeepsSendingOnError" /> the read is kept in <see cref="pendingRead" /> for
     /// <see cref="WriteRestAfterResponseAsync" />, and otherwise it is cancelled and the body
     /// <see cref="CutShort" /> with nothing unsent kept, as libcurl 8.x stops sending on an early
-    /// error response (upstream case 1533, BL-2729). Any other status, or none, waits for the read.
+    /// error response (upstream case 1533, BL-2729). Any other response is delivered while the read goes on (BL-7435).
     /// </summary>
     private async ValueTask<int> RaceResponseAsync(HttpEarlyResponseConnection watch, Task<int> read, CancellationTokenSource reading, CancellationToken cancellationToken)
     {
         await WriteHeldHeadAsync(cancellationToken).ConfigureAwait(false);
         await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
         await HttpConnectionSend.FlushAsync(connection, cancellationToken).ConfigureAwait(false);
-        Task<int?> statusCode = watch.ReadStatusCodeAsync(cancellationToken);
-        await watch.AwaitResponseWhileHeldAsync(read, reading, cancellationToken).ConfigureAwait(false);
-        if (read.IsCompleted || !StopsSending(statusCode))
+        if (!await watch.IsRefusedWhileReadingAsync(read, reading, cancellationToken).ConfigureAwait(false))
         {
             using (reading)
             {
@@ -943,9 +955,6 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         reading.Dispose();
     }
 
-    /// <summary>Tells whether the status line read has a status of 300 or above.</summary>
-    private static bool StopsSending(Task<int?> statusCode) =>
-        statusCode.IsCompletedSuccessfully && statusCode.Result >= 300;
 
     private void ThrowIfShort(long? length)
     {
