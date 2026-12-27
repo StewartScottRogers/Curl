@@ -73,8 +73,9 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// The fewest unsent body bytes for which curl 8.23.0 writes <c>close instead of sending N more
-    /// bytes</c> when an authentication retry gives up a held body; below it, curl's
-    /// <c>little_upload_remains</c>, it writes the stop lines instead (measured, BL-6481 Notes).
+    /// bytes</c> when an authentication retry gives up a body; below it, curl's
+    /// <c>little_upload_remains</c>, it writes the stop lines instead for a held body (measured, BL-6481 Notes)
+    /// and leaves the line out for one being sent (measured, BL-7412 Notes).
     /// </summary>
     private const long LeastUnsentBytesClosedFor = 2000;
 
@@ -94,15 +95,49 @@ public sealed partial class HttpProtocolHandler
             return;
         }
 
-        // A chunked body's length is unknown to curl, even when Curl knows it (measured, BL-6481 Notes).
-        long? unsent = plan.Framing.IsChunked ? null : plan.Framing.KnownLength;
-        if (unsent is null or >= LeastUnsentBytesClosedFor)
+        if (!ReportClosedForAuthRetry(plan, head, upload))
         {
-            plan.Context.Events.ReportInfo(OngoingAuthPrefixOf(plan, head) + HttpConnectionInfoLines.CloseInsteadOfSending(unsent, upload.BytesSent));
+            ReportStopBeforeEndOfSend(plan.Context.Events, upload);
+        }
+    }
+
+    /// <summary>
+    /// Reports what curl 8.24.0 writes after <c>Need to rewind upload for next request</c> when the 401 or 407 that is answered
+    /// with a retry arrived while the body was being sent and cut it short (measured, BL-7412 Notes): <c>close instead of sending
+    /// N more bytes</c>, unless the response closes the connection itself or fewer than 2000 bytes are left, and then
+    /// <c>Keep sending data to get tossed away</c>.
+    /// </summary>
+    private static void ReportRunningUploadGivenUpForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload)
+    {
+        if (!upload.CutShort)
+        {
             return;
         }
 
-        ReportStopBeforeEndOfSend(plan.Context.Events, upload);
+        if (KeepsConnectionOpen(plan, head))
+        {
+            ReportClosedForAuthRetry(plan, head, upload);
+        }
+
+        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.KeepSendingToTossAway);
+    }
+
+    /// <summary>
+    /// Reports <c>close instead of sending N more bytes</c>, behind the ongoing authentication's prefix, or <c>unknown amount
+    /// of</c> for a chunked body; nothing when fewer than <see cref="LeastUnsentBytesClosedFor" /> are left.
+    /// </summary>
+    /// <returns>Whether the line was reported.</returns>
+    private static bool ReportClosedForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload)
+    {
+        // A chunked body's length is unknown to curl, even when Curl knows it (measured, BL-6481 and BL-7412 Notes).
+        long? knownLength = plan.Framing.IsChunked ? null : plan.Framing.KnownLength;
+        if (knownLength - upload.BytesSent < LeastUnsentBytesClosedFor)
+        {
+            return false;
+        }
+
+        plan.Context.Events.ReportInfo(OngoingAuthPrefixOf(plan, head) + HttpConnectionInfoLines.CloseInsteadOfSending(knownLength, upload.BytesSent));
+        return true;
     }
 
     /// <summary>
