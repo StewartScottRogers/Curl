@@ -175,8 +175,11 @@ public sealed class ReadAheadConnectionStreamTests
         await cancellation.CancelAsync();
         await Assert.ThrowsAsync<OperationCanceledException>(() => waiting);
 
+        // Wait before pushing, so this joins the read still pending: once the bytes are buffered the call would start a
+        // read for more, which only the push below answers (BL-7391).
+        Task joined = stream.ReadTowardsNextFrameAsync(CancellationToken.None);
         connection.Push(second[3..10]);
-        await stream.ReadTowardsNextFrameAsync(CancellationToken.None);
+        await joined;
         bool hadFrameShortOfOneByte = stream.HasFrameOrEnded;
         connection.Push(second[10..]);
         await stream.ReadTowardsNextFrameAsync(CancellationToken.None);
