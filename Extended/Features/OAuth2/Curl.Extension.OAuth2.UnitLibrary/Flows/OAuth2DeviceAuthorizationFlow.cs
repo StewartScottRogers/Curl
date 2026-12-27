@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Extension.OAuth2.Http;
 using Curl.Extension.OAuth2.Wire;
 using Curl.Protocol.Abstractions;
@@ -62,11 +63,14 @@ public sealed class OAuth2DeviceAuthorizationFlow(
     public static string DescribeInstructions(OAuth2DeviceAuthorization authorization)
     {
         ArgumentNullException.ThrowIfNull(authorization);
-        var instructions = $"To sign in, open {authorization.VerificationUri} and enter the code {authorization.UserCode}\n";
+        // The server's words reach a terminal, so their control characters are written as \xHH (BL-7462).
+        var instructions = $"To sign in, open {Printable(authorization.VerificationUri)} and enter the code {Printable(authorization.UserCode)}\n";
         return authorization.VerificationUriComplete is { } complete
-            ? instructions + $"or open {complete}, which carries the code.\n"
+            ? instructions + $"or open {Printable(complete)}, which carries the code.\n"
             : instructions;
     }
+
+    private static string Printable(string serverText) => ServerTextEscaping.EscapeControlCharacters(serverText);
 
     private async Task<OAuth2FlowResult> PollAsync(OAuth2DeviceAuthorization authorization, CancellationToken cancellationToken)
     {

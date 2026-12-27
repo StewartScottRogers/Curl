@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Curl.Extension.OAuth2.Wire;
+
 namespace Curl.Extension.OAuth2.Cache;
 
 /// <summary>
@@ -54,7 +56,12 @@ internal static class OAuth2TokenCacheFormat
             Dictionary<OAuth2TokenCacheKey, OAuth2CachedToken> entries = [];
             foreach (var entry in root.GetProperty("entries").EnumerateArray())
             {
-                entries[ReadKey(entry)] = ReadToken(entry);
+                // A file an older build wrote may hold a token no request may carry: it reads as not cached (BL-7462).
+                var (key, token) = (ReadKey(entry), ReadToken(entry));
+                if (IsSendable(token))
+                {
+                    entries[key] = token;
+                }
             }
 
             return entries;
@@ -65,6 +72,9 @@ internal static class OAuth2TokenCacheFormat
             return [];
         }
     }
+
+    private static bool IsSendable(OAuth2CachedToken token) =>
+        OAuth2TokenCharacters.AreAllVisible(token.AccessToken) && OAuth2TokenCharacters.AreAllVisible(token.RefreshToken ?? string.Empty);
 
     private static void WriteEntry(Utf8JsonWriter writer, OAuth2TokenCacheKey key, OAuth2CachedToken token)
     {
