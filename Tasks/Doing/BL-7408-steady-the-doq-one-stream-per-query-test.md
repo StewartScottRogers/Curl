@@ -22,9 +22,11 @@ Seen once by session lane 2 on 2026-12-26 in `Curl.Extension.EncryptedDns.UnitTe
 
 ## Acceptance criteria
 
-- [ ] The cause is named in Notes and the test no longer depends on the computer's load.
+- [x] The cause is named in Notes and the test no longer depends on the computer's load.
 
 ## Notes
+
+- 2026-12-27, session lane 7, commit "test(dns): BL-7408": most likely cause (the original failure text was not recorded): QUIC resends a query when the acknowledgement is later than the probe timeout, as on a loaded computer, so the test server saw the stream's FIN twice and the test channel recorded {0,4,0}. `DoqTestChannel` now answers a stream sent again and records it once; `ResolveAsync_EveryDatagramArrivingTwice_RecordsEachQueryOnce` delivers every datagram twice, so it needs no timer (without the fix it recorded 4 queries). EncryptedDns: 152 passed, format clean.
 
 ## Log
 
