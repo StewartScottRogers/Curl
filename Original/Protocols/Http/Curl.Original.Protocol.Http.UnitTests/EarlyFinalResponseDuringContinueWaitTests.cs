@@ -135,6 +135,14 @@ public sealed class EarlyFinalResponseDuringContinueWaitTests
     }
 
     [TestMethod]
+    public void IsBesideTheResponse_AWriterWithNothingReadingTheResponseBesideIt_IsFalse()
+    {
+        HttpRequestBodyWriter writer = new(new AnswerThenAbortConnection(Ok, 1));
+
+        Assert.IsFalse(writer.IsBesideTheResponse);
+    }
+
+    [TestMethod]
     public void AnsweredWithFinal2xx_BeforeAnyWait_IsFalse()
     {
         HttpContinueWaitConnection connection = new(new AnswerThenAbortConnection(Ok, 1));

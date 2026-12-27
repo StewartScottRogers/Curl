@@ -109,6 +109,20 @@ public sealed class Http2HeldUpUploadResponseTests
         Assert.AreEqual(CurlExitCode.ReadError, result.ExitCode, result.ErrorMessage);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_ASourceThatMakesTheUploadWaitAfterA200WasWritten_SendsTheWholeBody()
+    {
+        Answer("200", endsStream: true);
+
+        Task<TransferResult> transfer = StartAsync(new StreamBody(new YieldingSource(), BodyLength, "application/octet-stream"));
+        await output.HoldsAsync("ok\n").WaitAsync(NeverArrives);
+        OpenWindow();
+        TransferResult result = await transfer.WaitAsync(NeverArrives);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual((long)BodyLength, result.Report!.UploadSize);
+    }
+
     private void Answer(string status, bool endsStream)
     {
         peer.Push(Http2FrameCodec.Serialize(Http2FrameFactory.CreateHeaders(1, server.Encode([new(":status", status)]), isEndStream: false, isEndHeaders: true)));
@@ -155,6 +169,23 @@ public sealed class Http2HeldUpUploadResponseTests
         };
 
         return new HttpProtocolHandler(QueueConnector.For([peer]), new SilentAuthenticator()).ExecuteAsync(context).AsTask();
+    }
+
+    /// <summary>A source of <see cref="BodyLength" /> zero bytes no read of which ends at once.</summary>
+    private sealed class YieldingSource : MemoryStream
+    {
+        public YieldingSource()
+            : base(new byte[BodyLength])
+        {
+        }
+
+        public override bool CanSeek => false;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            return Read(buffer.Span);
+        }
     }
 
     /// <summary>A source that gives one window's worth of bytes and then fails.</summary>
