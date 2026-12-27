@@ -58,9 +58,8 @@ public sealed partial class TcpConnectorTests
             new[]
             {
                 "[SETUP] added",
-                "[DNS] created DNS filter for 127.0.0.1:47313, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host 127.0.0.1:47313",
+                "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47313, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47313",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47313",
                 "  Trying 127.0.0.1:47313...",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",

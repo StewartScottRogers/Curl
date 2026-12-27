@@ -33,27 +33,25 @@ public sealed class DnsFilterTraceEventsTests
 
         var expected = new[]
         {
-            "[DNS] created DNS filter for 127.0.0.1:47110, transport=3, queries=3",
-            "[DNS] added",
-            "[DNS] cf_dns_start host 127.0.0.1:47110",
+            "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3",
+            "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110",
         };
         AssertLines(expected, inner);
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for 127.0.0.1:47110, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host 127.0.0.1:47110",
+                "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110",
             },
             inner.Calls);
     }
 
     [TestMethod]
-    [DataRow(AddressFamily.InterNetwork, 1)]
-    [DataRow(AddressFamily.InterNetworkV6, 2)]
-    public void Start_UnderOneFamily_CountsOnlyItsQuery(AddressFamily family, int queries)
+    [DataRow(AddressFamily.InterNetwork, "A")]
+    [DataRow(AddressFamily.InterNetworkV6, "AAAA")]
+    public void Start_UnderOneFamily_NamesOnlyItsType(AddressFamily family, string type)
     {
-        // curl -s -v -4 --trace-config dns http://nonexistent.invalid:47114/ -> queries=1; -6 -> queries=2.
+        // curl -s -v -4 --trace-config dns http://nonexistent.invalid:47114/ -> [A]; -6 -> [AAAA].
         var inner = new CountingTransferEvents();
         Diagnostics.Arrange("host and port", "h:1");
         Diagnostics.Arrange("family", family);
@@ -61,8 +59,8 @@ public sealed class DnsFilterTraceEventsTests
         DnsFilterTraceEvents.Start(inner, "h", 1, family);
 
         WriteLines(inner);
-        Diagnostics.Diff("first line", $"[DNS] created DNS filter for h:1, transport=3, queries={queries}", inner.Calls[0]);
-        Assert.AreEqual($"[DNS] created DNS filter for h:1, transport=3, queries={queries}", inner.Calls[0]);
+        Diagnostics.Diff("first line", $"[DNS] [{type}] created DNS filter for h:1, transport=3", inner.Calls[0]);
+        Assert.AreEqual($"[DNS] [{type}] created DNS filter for h:1, transport=3", inner.Calls[0]);
     }
 
     [TestMethod]
@@ -84,7 +82,7 @@ public sealed class DnsFilterTraceEventsTests
         {
             $"[DNS] cache negative name resolve for nonexistent.invalid:47114 type={types}",
             "Could not resolve: nonexistent.invalid:47114",
-            "[DNS] error resolving: 6",
+            $"[DNS] [{types}] error resolving: 6",
             "[DNS] Curl_conn_connect(block=0) -> 6, done=0",
             "[DNS] Curl_conn_connect(), filter returned 6",
             "[DNS] [1] shutdown async",
@@ -95,7 +93,7 @@ public sealed class DnsFilterTraceEventsTests
             {
                 $"[DNS] cache negative name resolve for nonexistent.invalid:47114 type={types}",
                 "Could not resolve: nonexistent.invalid:47114",
-                "[DNS] error resolving: 6",
+                $"[DNS] [{types}] error resolving: 6",
                 "[DNS] Curl_conn_connect(block=0) -> 6, done=0",
                 "[DNS] Curl_conn_connect(), filter returned 6",
                 "[DNS] [1] shutdown async",
@@ -154,18 +152,18 @@ public sealed class DnsFilterTraceEventsTests
 
         var expected = new[]
         {
-            "[DNS] created DNS filter for /run/app.sock:0, transport=6, queries=3",
-            "[DNS] added",
-            "[DNS] cf_dns_start unix-domain-socket /run/app.sock:0",
+            "[DNS] [A+AAAA] created DNS filter for /run/app.sock:0, transport=6",
+            "[DNS] [A+AAAA] cf_dns_start unix-domain-socket /run/app.sock:0",
+            "[DNS] resolved unix:///run/app.sock",
             "  Trying /run/app.sock:0...",
         };
         AssertLines(expected, inner);
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for /run/app.sock:0, transport=6, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start unix-domain-socket /run/app.sock:0",
+                "[DNS] [A+AAAA] created DNS filter for /run/app.sock:0, transport=6",
+                "[DNS] [A+AAAA] cf_dns_start unix-domain-socket /run/app.sock:0",
+                "[DNS] resolved unix:///run/app.sock",
                 "  Trying /run/app.sock:0...",
             },
             inner.Calls);
@@ -191,7 +189,7 @@ public sealed class DnsFilterTraceEventsTests
             "Could not resolve host: foo",
             "Could not resolve: foo:47500",
             "Could not resolve: foo",
-            "[DNS] error resolving: 6",
+            "[DNS] [AAAA] error resolving: 6",
             "[DNS] Curl_conn_connect(block=0) -> 6, done=0",
             "[DNS] Curl_conn_connect(), filter returned 6",
         };
@@ -204,7 +202,7 @@ public sealed class DnsFilterTraceEventsTests
                 "Could not resolve host: foo",
                 "Could not resolve: foo:47500",
                 "Could not resolve: foo",
-                "[DNS] error resolving: 6",
+                "[DNS] [AAAA] error resolving: 6",
                 "[DNS] Curl_conn_connect(block=0) -> 6, done=0",
                 "[DNS] Curl_conn_connect(), filter returned 6",
             },
@@ -229,7 +227,7 @@ public sealed class DnsFilterTraceEventsTests
             $"Could not resolve {subject}: t.invalid",
             "[DNS] cache negative name resolve for t.invalid:3128 type=A+AAAA",
             "Could not resolve: t.invalid:3128",
-            $"[DNS] error resolving: {exitCode}",
+            $"[DNS] [A+AAAA] error resolving: {exitCode}",
             $"[DNS] Curl_conn_connect(block=0) -> {exitCode}, done=0",
             $"[DNS] Curl_conn_connect(), filter returned {exitCode}",
             "[DNS] [1] shutdown async",
@@ -261,7 +259,7 @@ public sealed class DnsFilterTraceEventsTests
             $"Could not resolve {subject}: t.invalid",
             "Could not resolve: t.invalid:3128",
             "Could not resolve: t.invalid",
-            $"[DNS] error resolving: {exitCode}",
+            $"[DNS] [A+AAAA] error resolving: {exitCode}",
             $"[DNS] Curl_conn_connect(block=0) -> {exitCode}, done=0",
             $"[DNS] Curl_conn_connect(), filter returned {exitCode}",
         };
@@ -281,7 +279,8 @@ public sealed class DnsFilterTraceEventsTests
 
         var expected = new[]
         {
-            "[DNS] resolve complete for example.test:47113",
+            "[DNS] [A+AAAA] resolve complete for example.test:47113",
+            "[DNS] cached entry for example.test:47113 queries=A+AAAA",
             "Host example.test:47113 was resolved.",
             "Failed to connect to example.test:47113 after 0 ms: Could not connect to server",
             "[DNS] Curl_conn_connect(block=0) -> 7, done=0",
@@ -292,7 +291,8 @@ public sealed class DnsFilterTraceEventsTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] resolve complete for example.test:47113",
+                "[DNS] [A+AAAA] resolve complete for example.test:47113",
+                "[DNS] cached entry for example.test:47113 queries=A+AAAA",
                 "Host example.test:47113 was resolved.",
                 "Failed to connect to example.test:47113 after 0 ms: Could not connect to server",
                 "[DNS] Curl_conn_connect(block=0) -> 7, done=0",

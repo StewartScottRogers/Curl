@@ -30,11 +30,10 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for 127.0.0.1:47115, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host 127.0.0.1:47115",
+                "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47115, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47115",
             },
-            events.Calls.Take(3).ToArray());
+            events.Calls.Take(2).ToArray());
         CollectionAssert.AreEqual(
             new[]
             {
@@ -63,9 +62,9 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for /tmp/s.sock:0, transport=6, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start unix-domain-socket /tmp/s.sock:0",
+                "[DNS] [A+AAAA] created DNS filter for /tmp/s.sock:0, transport=6",
+                "[DNS] [A+AAAA] cf_dns_start unix-domain-socket /tmp/s.sock:0",
+                "[DNS] resolved unix:///tmp/s.sock",
                 "  Trying /tmp/s.sock:0...",
                 "Immediate connect fail for /tmp/s.sock: Connection refused",
                 "connect to /tmp/s.sock port 0 from  port 0 failed: Connection refused",
@@ -97,15 +96,14 @@ public sealed partial class TcpConnectorTests
             new[]
             {
                 "[DNS] added foo:47500:127.0.0.1 to cache",
-                "[DNS] created DNS filter for foo:47500, transport=3, queries=2",
-                "[DNS] added",
-                "[DNS] cf_dns_start host foo:47500",
+                "[DNS] [AAAA] created DNS filter for foo:47500, transport=3",
+                "[DNS] [AAAA] cf_dns_start host foo:47500",
                 "[DNS] cache entry does not have type=AAAA addresses",
                 "Negative DNS entry",
                 "Could not resolve host: foo",
                 "Could not resolve: foo:47500",
                 "Could not resolve: foo",
-                "[DNS] error resolving: 6",
+                "[DNS] [AAAA] error resolving: 6",
                 "[DNS] Curl_conn_connect(block=0) -> 6, done=0",
                 "[DNS] Curl_conn_connect(), filter returned 6",
             },
@@ -122,15 +120,16 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 47199, UseTls: false) { Events = events });
 
-        Diagnostics.Assert("events.Calls.Skip(2).Take(3).ToArray()", string.Join(" | ", new[] { "[DNS] cf_dns_start host example.test:47199", "[DNS] resolve complete for example.test:47199", "Host example.test:47199 was resolved.", }), string.Join(" | ", events.Calls.Skip(2).Take(3).ToArray()));
+        Diagnostics.Assert("events.Calls.Skip(1).Take(4).ToArray()", string.Join(" | ", new[] { "[DNS] [A+AAAA] cf_dns_start host example.test:47199", "[DNS] [A+AAAA] resolve complete for example.test:47199", "Host example.test:47199 was resolved.", }), string.Join(" | ", events.Calls.Skip(1).Take(4).ToArray()));
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] cf_dns_start host example.test:47199",
-                "[DNS] resolve complete for example.test:47199",
+                "[DNS] [A+AAAA] cf_dns_start host example.test:47199",
+                "[DNS] [A+AAAA] resolve complete for example.test:47199",
+                "[DNS] cached entry for example.test:47199 queries=A+AAAA",
                 "Host example.test:47199 was resolved.",
             },
-            events.Calls.Skip(2).Take(3).ToArray());
+            events.Calls.Skip(1).Take(4).ToArray());
         CollectionAssert.AreEqual(
             new[]
             {

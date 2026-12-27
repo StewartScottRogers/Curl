@@ -25,7 +25,7 @@ public sealed class Cgr285Tests
     {
         string written = Write(writesDnsFilterLines: true, writesSubTransferLines: false);
 
-        Assert.IsTrue(written.Contains("* [DNS] created DNS filter for foo.test:80", StringComparison.Ordinal), written);
+        Assert.IsTrue(written.Contains("* [DNS] [A+AAAA] created DNS filter for foo.test:80", StringComparison.Ordinal), written);
         Assert.IsFalse(written.Contains("[DoH] connected", StringComparison.Ordinal), written);
         Assert.IsFalse(written.Contains("GET /dns-query", StringComparison.Ordinal), written);
         Assert.IsFalse(written.Contains("HTTP/1.1 200", StringComparison.Ordinal), written);
@@ -36,7 +36,7 @@ public sealed class Cgr285Tests
     {
         string written = Write(writesDnsFilterLines: true, writesSubTransferLines: true);
 
-        Assert.IsTrue(written.Contains("[DNS] created DNS filter", StringComparison.Ordinal), written);
+        Assert.IsTrue(written.Contains("[DNS] [A+AAAA] created DNS filter", StringComparison.Ordinal), written);
         Assert.IsTrue(written.Contains("[DoH] connected", StringComparison.Ordinal), written);
         Assert.IsTrue(written.Contains("HTTP/1.1 200", StringComparison.Ordinal), written);
     }
@@ -45,7 +45,7 @@ public sealed class Cgr285Tests
     {
         MemoryStream output = new();
         DohSubTransferEvents events = new(new VerboseTransferEventWriter(output, writesDataLines: true, TlsBackend.Schannel), TlsBackend.Schannel, writesDnsFilterLines, writesSubTransferLines);
-        events.ReportInfo("[DNS] created DNS filter for foo.test:80, transport=3, queries=3");
+        events.ReportInfo("[DNS] [A+AAAA] created DNS filter for foo.test:80, transport=3");
         events.ReportInfo("[DNS] added");
         events.ReportInfo("connected");
         events.ReportTlsData("tls"u8, sent: true);

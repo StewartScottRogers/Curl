@@ -126,8 +126,8 @@ public sealed class MultiStateTraceEventsTests
 
         foreach (string line in (string[])
         [
-            "[SETUP] added", "[DNS] created DNS filter for 127.0.0.1:47823, transport=3, queries=3", "[DNS] added",
-            "[DNS] cf_dns_start host 127.0.0.1:47823", "[SETUP] happy eyeballing to origin 127.0.0.1:47823",
+            "[SETUP] added", "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47823, transport=3", "[DNS] added",
+            "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47823", "[SETUP] happy eyeballing to origin 127.0.0.1:47823",
             "[HAPPY-EYEBALLS] init ip ballers for transport 3", "  Trying 127.0.0.1:47823...",
             "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks", "[TCP] connected on fd=436",
         ])
@@ -152,11 +152,11 @@ public sealed class MultiStateTraceEventsTests
                 "Info [MULTI] [CONNECT] [CPOOL] added connection 0. The cache now contains 1 members",
                 "Info [MULTI] [CONNECT] [PGRS-POSTQUEUE] set",
                 "Info [SETUP] added",
-                "Info [DNS] created DNS filter for 127.0.0.1:47823, transport=3, queries=3",
+                "Info [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47823, transport=3",
                 "Info [DNS] added",
                 "Info [MULTI] [CONNECT] Curl_conn_setup() -> 0",
                 "Info [MULTI] [CONNECT] -> [CONNECTING]",
-                "Info [DNS] cf_dns_start host 127.0.0.1:47823",
+                "Info [DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47823",
                 "Info [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 0ns",
                 "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP]",
                 "Info [SETUP] happy eyeballing to origin 127.0.0.1:47823",

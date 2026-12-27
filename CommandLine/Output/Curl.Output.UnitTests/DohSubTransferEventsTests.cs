@@ -59,14 +59,14 @@ public sealed class DohSubTransferEventsTests
     public void ReportInfo_TheFilterCreatedLine_KeepsItsOnePrefix()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("info lines", "[DNS] created DNS filter for 127.0.0.1:47112, transport=3, queries=3; [DNS] added");
+        diagnostics.Arrange("info lines", "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47112, transport=3; [DNS] added");
         MemoryStream output = new();
         DohSubTransferEvents events = new(new VerboseTransferEventWriter(output, writesDataLines: true, TlsBackend.Schannel), TlsBackend.Schannel);
 
-        events.ReportInfo("[DNS] created DNS filter for 127.0.0.1:47112, transport=3, queries=3");
+        events.ReportInfo("[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47112, transport=3");
         events.ReportInfo("[DNS] added");
 
-        string[] expected = ["* [DNS] created DNS filter for 127.0.0.1:47112, transport=3, queries=3", "* [DoH] [DNS] added"];
+        string[] expected = ["* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47112, transport=3", "* [DoH] [DNS] added"];
         string[] actual = Lines(output);
         diagnostics.Act("lines", string.Join(" | ", actual));
         diagnostics.Diff("lines", string.Join("\n", expected), string.Join("\n", actual));

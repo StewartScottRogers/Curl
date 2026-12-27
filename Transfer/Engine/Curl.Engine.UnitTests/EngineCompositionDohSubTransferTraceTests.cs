@@ -53,9 +53,8 @@ public sealed class EngineCompositionDohSubTransferTraceTests
 
         string[] expected =
         [
-            "* [DNS] created DNS filter for example.test:47113, transport=3, queries=3",
-            "* [DNS] added",
-            "* [DNS] cf_dns_start host example.test:47113",
+            "* [DNS] [A+AAAA] created DNS filter for example.test:47113, transport=3",
+            "* [DNS] [A+AAAA] cf_dns_start host example.test:47113",
             .. SubTransferLines(1, null, 3),
             "* [DoH] [DoH] [AAAA] error decoding response: Too small",
             .. SubTransferLines(2, null, 3),
@@ -77,12 +76,13 @@ public sealed class EngineCompositionDohSubTransferTraceTests
             .. SubTransferLines(1, null, 46),
             "* [DoH] [DoH] [AAAA] error decoding response: Unexpected TYPE",
             .. SubTransferLines(2, "0 to go", 46),
-            "* [DNS] resolve complete for example.test:47113",
+            "* [DNS] [A+AAAA] resolve complete for example.test:47113",
+            "* [DNS] cached entry for example.test:47113 queries=A+AAAA",
             "* Host example.test:47113 was resolved.",
         ];
         Diagnostics.Assert("result.Connection is not null", true, result.Connection is not null);
         Assert.IsNotNull(result.Connection);
-        Assert.AreEqual(string.Join('\n', expected), string.Join('\n', StandardErrorLines().Skip(3).Take(expected.Length)));
+        Assert.AreEqual(string.Join('\n', expected), string.Join('\n', StandardErrorLines().Skip(2).Take(expected.Length)));
     }
 
     [TestMethod]
@@ -102,9 +102,8 @@ public sealed class EngineCompositionDohSubTransferTraceTests
     {
         return
         [
-            "* [DNS] created DNS filter for 127.0.0.1:47112, transport=3, queries=3",
-            "* [DoH] [DNS] added",
-            "* [DoH] [DNS] cf_dns_start host 127.0.0.1:47112",
+            "* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47112, transport=3",
+            "* [DoH] [DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47112",
             .. connectionNumber > 1 ? ["* [DoH] Hostname 127.0.0.1 was found in DNS cache"] : Array.Empty<string>(),
             "* [DoH]   Trying 127.0.0.1:47112...",
             "* [DoH] [DNS] Curl_conn_connect(block=0) -> 0, done=0",
