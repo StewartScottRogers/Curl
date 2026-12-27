@@ -32,21 +32,31 @@ internal sealed class OpenSslHandshakeRecordRules
     /// <exception cref="TlsAlertException">The record is the 33rd empty one in a row.</exception>
     public bool PassesOver(TlsContentType type, bool isEmpty)
     {
-        if (type != TlsContentType.Alert && !isEmpty)
+        if (!isEmpty && type != TlsContentType.Alert)
         {
             warningAlerts = 0;
         }
 
-        if (!isEmpty || type is not (TlsContentType.Handshake or TlsContentType.ChangeCipherSpec))
+        if (!isEmpty || !MayComeEmpty(type))
         {
             emptyRecords = 0;
             return false;
         }
 
-        emptyRecords++;
-        return emptyRecords <= MaximumEmptyRecords ? true : throw Refusal(TlsAlertDescription.UnexpectedMessage, TlsReadFault.RecordTooSmall);
+        CountEmptyRecord();
+        return true;
     }
 
+    private static bool MayComeEmpty(TlsContentType type) => type is TlsContentType.Handshake or TlsContentType.ChangeCipherSpec;
+
+    private void CountEmptyRecord()
+    {
+        emptyRecords++;
+        if (emptyRecords > MaximumEmptyRecords)
+        {
+            throw Refusal(TlsAlertDescription.UnexpectedMessage, TlsReadFault.RecordTooSmall);
+        }
+    }
     /// <summary>Refuses an alert record that does not hold exactly one alert, which OpenSSL does before it traces the alert.</summary>
     /// <param name="content">The record's content.</param>
     /// <exception cref="TlsAlertException">The content is not two bytes long.</exception>

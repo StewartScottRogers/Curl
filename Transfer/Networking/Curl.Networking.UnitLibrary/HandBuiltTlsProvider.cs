@@ -62,8 +62,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private readonly TlsClientOptions _options;
 
-    // The options before the Schannel build's ceiling for a cipher list, which its -v warning is judged by (STD-495, ADR-1998).
-    private readonly TlsClientOptions _givenOptions;
+    // Judged by the options as given, before the Schannel build's ceiling for a cipher list is applied (STD-495, ADR-1998).
+    private readonly bool _givesUpTls13ForCipherList;
 
     // The last completed handshake with each host and port, or under ResumesOnlyFtpControlSession on
     // each connection, whose session an FTP data connection resumes.
@@ -139,7 +139,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         _sessions = sessions;
         _echConfigs = echConfigs;
-        _givenOptions = options ?? throw new ArgumentNullException(nameof(options));
+        ArgumentNullException.ThrowIfNull(options);
+        _givesUpTls13ForCipherList = SslStreamTlsProvider.GivesUpTls13ForCipherList(options);
         _options = WithSecurityLevelMinimum(
             SchannelAlgorithmList.WithLegacyCredentialRange(options, matchesSchannelBuild),
             matchesSchannelBuild);
@@ -412,9 +413,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return TlsFailureEcho.ReportSetupFailure(run.Events, trustAnchorFailure);
     }
 
+    private TlsTrustEvent DescribeTrust(string targetHost) =>
+        SslStreamTlsProvider.DescribeTrust(_options, targetHost) with { HasCipherList = _givesUpTls13ForCipherList };
+
     // The trust as far as it loaded: a --crlfile that fails follows the anchors, which are named; a --cacert that fails names nothing.
     private TlsTrustEvent TrustOfFailedAnchors(string targetHost, CurlExitCode exitCode) =>
-        SslStreamTlsProvider.DescribeTrust(_givenOptions, targetHost) with
+        DescribeTrust(targetHost) with
         {
             CertificateRevocationListFile = null,
             TrustAnchorsFailedToLoad = exitCode != CurlExitCode.SslCrlBadfile,
@@ -1270,11 +1274,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (clientCertificate, clientCertificateFailure) = LoadClientCertificate();
         if (clientCertificateFailure is not null)
         {
-            SslStreamTlsProvider.ReportTrustBeforeClientCertificateFailure(events, _givenOptions, targetHost, _matchesSchannelBuild);
+            SslStreamTlsProvider.ReportTrustBeforeClientCertificateFailure(events, DescribeTrust(targetHost), _matchesSchannelBuild);
             return (null, clientCertificateFailure, null);
         }
 
-        ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_givenOptions, targetHost));
+        ReportTrust(events, messageTrace, DescribeTrust(targetHost));
         return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
     }
 
@@ -1290,10 +1294,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var alertRecord = _matchesSchannelBuild ? null : InternalErrorAlertFor(failure);
         if (alertRecord is not null)
         {
-            ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_givenOptions, targetHost));
+            ReportTrust(events, messageTrace, DescribeTrust(targetHost));
         }
 
-        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, _givenOptions, targetHost, _matchesSchannelBuild);
+        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, DescribeTrust(targetHost), _matchesSchannelBuild);
 
         return (null, failure, alertRecord);
     }

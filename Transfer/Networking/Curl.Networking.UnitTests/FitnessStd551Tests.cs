@@ -62,6 +62,22 @@ public sealed class FitnessStd551Tests
         Assert.IsNull(failure);
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Judge_ListedIntermediateExcludingTheHostName_IsRefused(bool matchesSchannelBuild)
+    {
+        // A NameConstraints extension that excludes the DNS name localhost.
+        var excludesHost = new X509Extension("2.5.29.30", Convert.FromHexString("300FA10D300B8209" + "6C6F63616C686F7374"), critical: true);
+        using var root = Authority("CN=STD551 Root", null, -60, 60);
+        using var intermediate = Authority("CN=STD551 Intermediate", root, -30, 30, excludesHost);
+        using var leaf = Leaf(intermediate, -1, 1);
+
+        var (_, failure) = Judge([intermediate], [leaf, intermediate], SslPolicyErrors.RemoteCertificateChainErrors, matchesSchannelBuild: matchesSchannelBuild);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
+    }
+
     // A --capath certificate beside the system store is an anchor too, and its dates count as a --cacert one's do.
     [TestMethod]
     public void Judge_CaPathIntermediateExpired_IsRefused()
@@ -151,10 +167,11 @@ public sealed class FitnessStd551Tests
         SslPolicyErrors errors,
         X509Certificate2[]? caPath = null,
         X509Certificate2? listIssuer = null,
-        string host = Host)
+        string host = Host,
+        bool matchesSchannelBuild = false)
     {
         var options = new TlsClientOptions(CaCertificateFile: listed.Length == 0 ? null : "listed.pem");
-        var verification = new ServerCertificateVerification(options, matchesSchannelBuild: false, TimeProvider.System);
+        var verification = new ServerCertificateVerification(options, matchesSchannelBuild, TimeProvider.System);
         using var chain = new X509Chain();
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
@@ -180,13 +197,18 @@ public sealed class FitnessStd551Tests
         return CertificateRevocationListFile.Load(file);
     }
 
-    private static X509Certificate2 Authority(string subject, X509Certificate2? issuer, int notBeforeDays, int notAfterDays)
+    private static X509Certificate2 Authority(string subject, X509Certificate2? issuer, int notBeforeDays, int notAfterDays, X509Extension? nameConstraints = null)
     {
         var key = RSA.Create(2048);
         var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+        if (nameConstraints is not null)
+        {
+            request.CertificateExtensions.Add(nameConstraints);
+        }
+
         if (issuer is null)
         {
             return request.CreateSelfSigned(Now.AddDays(notBeforeDays), Now.AddDays(notAfterDays));
