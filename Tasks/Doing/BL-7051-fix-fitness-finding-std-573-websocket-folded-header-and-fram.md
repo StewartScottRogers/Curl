@@ -51,13 +51,15 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 ## Acceptance criteria
 
-- [ ] STD-573's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-573's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-27 (session lane 5): both halves still reproduced. Fixed: continuation lines are unfolded (not into a colon-less header), `decoded head`, `auto PONG` once the ping is whole, no `buffered` line for a pong, `seen CLOSE from server`. `-D` file, `-v` and `--trace-config ws` lines equal curl 8.24.0 through curl.exe (Windows) and the linux-x64 build (folded heads). ADR-0370 amended. Commit 'fix(ws): BL-7051 ...'. Still different and filed apart: `%header{}` of a refused upgrade is empty.
 
 ## Log
 

@@ -55,6 +55,8 @@ The finding, verbatim:
 - Next step: run case 2.11 where Autobahn is installed. If Curl still fails it, time Curl from the 101 response to its
   first and later reads; do not answer every ping, curl 8.24.0 answers only the last of pings that arrive together.
 
+- 2026-12-27 (session lane 5): ran Autobahn 25.10.1 case 2.11 (the local Docker image), 20 runs each, exit 0 every run. Windows: curl 8.24.0 passed 17 to 19 of 20 (it fails some runs itself), native AOT Curl 10 of 20; the non-AOT builds (Windows and linux-x64) 0 of 20, which measures JIT start-up, not the product. Curl still merges pongs more often than curl because more pings are in one read. No product change; criterion 1 not ticked.
+
 ## Log
 
 - 2026-12-23: Created.

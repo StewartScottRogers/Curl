@@ -25,13 +25,15 @@ a protocol library may not reference another, so the ws library needs its own. B
 
 ## Acceptance criteria
 
-- [ ] For `ws` and `wss`, the `-v` output of an upgrade refused with an HTTP/1.0 reply equals curl 8.24.0's, on Windows and Linux.
-- [ ] A focused unit test in `Curl.Original.Protocol.Ws.UnitTests` pins the line and its place.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] For `ws` and `wss`, the `-v` output of an upgrade refused with an HTTP/1.0 reply equals curl 8.24.0's, on Windows and Linux.
+- [x] A focused unit test in `Curl.Original.Protocol.Ws.UnitTests` pins the line and its place.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-27 (session lane 5): added `WsHttp10Lines`: the `assume close` line before each HTTP/1.0 status line, and `HTTP/1.0 connection set to keep alive` before such a header (the same gap). ws and wss equal curl 8.24.0 on Windows and Linux.
 
 ## Log
 

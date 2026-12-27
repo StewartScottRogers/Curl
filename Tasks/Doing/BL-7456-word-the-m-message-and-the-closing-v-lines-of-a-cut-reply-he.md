@@ -22,8 +22,10 @@ Found in BL-7447, measured against curl 8.24.0 on Windows and Linux; measure aga
 
 ## Acceptance criteria
 
-- [ ] Each case gives curl 8.24.0's `-v` lines through curl.exe.
+- [x] Each case gives curl 8.24.0's `-v` lines through curl.exe.
 ## Notes
+
+- 2026-12-27 (session lane 5): measured 62 heads (http and ws, held and closed) with curl 8.24.0: the size is the acted Content-Length, 0 for 204 and 304, none for 1xx and 101; an overflowing length acted on closes the connection. Also fixed on the way: ws shows its overflow line under -m and reads no Content-Length of a 204 or 304, and writes `no chunk, no close, no size` for any refused reply only the close ends. All cases equal through curl.exe.
 
 ## Log
 
