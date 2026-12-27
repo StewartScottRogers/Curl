@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7442 — Write curl 8.24.0's [DNS] line text under --trace-config dns and all
 
@@ -65,3 +65,4 @@ Networking 7804 and Console 4045 tests passed; gates 0 failing on Networking, Ou
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d474ff45.
+- 2026-12-27: Doing -> Done. CI run 52143921972 passed

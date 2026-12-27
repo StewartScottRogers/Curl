@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7454 — Write curl 8.24.0's [DNS] cache look-up, resolver and get-result lines
 
@@ -40,3 +40,4 @@ BL-7442 changed the wording of the lines Curl already wrote. Its Notes list the 
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 54191eb1.
+- 2026-12-27: Doing -> Done. CI run 52143921972 passed

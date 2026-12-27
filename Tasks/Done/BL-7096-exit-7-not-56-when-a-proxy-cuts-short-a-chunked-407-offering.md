@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyChallenge.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-27
 ---
 # BL-7096 — Exit 7, not 56, when a proxy cuts short a chunked 407 offering a scheme other than the Basic sent
 
@@ -33,3 +33,4 @@ Finished 2026-12-27 (session lane 3), measured with curl 8.24.0 on Windows and L
 
 - 2026-12-22: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 6fb52f45 aa16e487.
+- 2026-12-27: Doing -> Done. CI run 52143921972 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Client, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/CLAUDE.md, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Internals.md, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitTests/Client, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs, Documentation/Protocols.md, README.md, Hosts/Curl/Curl.Console.UnitTests/MemcachedCommandLineTests.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Memcached, Documentation/Conformance/Extended/CurlSurface-Transfer.md, Documentation/Conformance/Extended/CurlSurface-Transfer-Memcached.md, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7450 — Memcached: send one command for each memcached:// URL, registered
 
@@ -48,3 +48,4 @@ Login and TLS are the next task. Until then `-u` must not be ignored in silence:
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 23c14f0a 4beb3336 1c3d510f d3b01621 446f48c5 25c40c0b 5a947f67 162f8b9f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52143921972 passed

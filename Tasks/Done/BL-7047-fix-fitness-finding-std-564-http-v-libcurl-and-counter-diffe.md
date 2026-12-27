@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/LibcurlSourceCode.ProtocolOptions.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SetupFilterTraceEvents.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-27
 ---
 # BL-7047 — Fix fitness finding STD-564: HTTP -v, --libcurl and counter differences
 
@@ -91,3 +91,4 @@ Finished 2026-12-27 (session lane 3), every row measured again with curl 8.24.0 
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4a0ef8da be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Part of STD-564 fixed; --libcurl, netrc line, -vv SETUP lines and the Linux from address are open (see Notes)
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 4a0ef8da be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52143921972 passed

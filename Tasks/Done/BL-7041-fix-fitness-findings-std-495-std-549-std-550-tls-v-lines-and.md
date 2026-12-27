@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/PeerCertificateText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltHandshakeMessageTrace.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslTrustText.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapVerboseLines.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpApplicationProtocols.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SharedTrustAnchorNotingTransferEvents.cs, CommandLine/Output/Curl.Output.UnitLibrary/SchannelCertificateInfoText.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapStartTls.cs, Transfer/Engine/Curl.Engine.UnitLibrary/HttpVersionMapping.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-27
 ---
 # BL-7041 — Fix fitness findings STD-495, STD-549, STD-550: TLS -v lines and the --http1.0 ALPN offer differ from curl
 
@@ -109,7 +109,7 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 2026-12-27, session lane 6. Done in `7830fa69a7`, `5be9522c99` and `644bd3aa25`, ADR-1998. Measured again first, against loopback servers: on Linux with
@@ -125,3 +125,4 @@ the two curl 8.24.0 images BL-7040 names, on Windows with a Schannel build of cu
 
 - 2026-12-21: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: b4f16f79 a8439861 c20b0d08 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52143921972 passed

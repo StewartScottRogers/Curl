@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.ChainErrors.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslVerifyResult.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Security/Tls/Curl.Tls.UnitLibrary/OpenSslHandshakeRecordRules.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-27
 ---
 # BL-7040 — Fix fitness findings STD-497, STD-551: Linux TLS record-error texts and certificate-failure codes differ from curl
 
@@ -113,7 +113,7 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -164,3 +164,4 @@ and without `-v`.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: d5ef40a4 c777b69e be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Partly done: STD-497 (g) to (j), the close_notify lines and STD-551 remain; see Notes.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d5ef40a4 c777b69e be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52143921972 passed
