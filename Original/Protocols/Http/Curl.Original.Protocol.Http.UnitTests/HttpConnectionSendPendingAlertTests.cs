@@ -225,6 +225,8 @@ public sealed class HttpConnectionSendPendingAlertTests
 
         public HttpUploadTurns? Turns { get; set; }
 
+        public ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
         public void ThrowFailureAfterUpload()
         {
         }
