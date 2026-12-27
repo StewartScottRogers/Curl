@@ -27,7 +27,9 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   refused before the body arrives (`MessageRefusedByHeader`). `CertificateDer` finds bytes after a certificate's
   DER (`CertificateLengthMismatched`). Both as OpenSSL does (BL-7327, ADR-1898). For a message wrong inside,
   `TlsReadFault` says what OpenSSL names, beside the alert (`ReadFault`; BL-7346, ADR-1967), and so it does for a
-  record that does not decrypt, by cipher suite (BL-7360, ADR-1982).
+  record that does not decrypt, by cipher suite (BL-7360, ADR-1982). `OpenSslHandshakeRecordRules`, applied when
+  the settings' `AppliesOpenSslRecordRules` is on, passes over up to 4 warnings and 32 empty records in a row during a
+  handshake, as OpenSSL does, and refuses the next (BL-7040, ADR-1997); without it the first alert ends the handshake.
 - One record per message with `Encode()` (header included) and `Decode(body)`:
   `ClientHello`, `ServerHello` (`IsHelloRetryRequest`), `EncryptedExtensions`,
   `CertificateRequest`, `CertificateMessage`, `CertificateVerify`, `Finished`,

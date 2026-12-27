@@ -14,11 +14,11 @@ public sealed class NameConstraintVerifyResultTests
     [TestMethod]
     [DataRow(X509ChainStatusFlags.HasExcludedNameConstraint, OpenSslVerifyResult.ExcludedSubtreeViolation, "excluded subtree violation (48)")]
     [DataRow(X509ChainStatusFlags.HasNotPermittedNameConstraint, OpenSslVerifyResult.PermittedSubtreeViolation, "permitted subtree violation (47)")]
-    [DataRow(X509ChainStatusFlags.HasExcludedNameConstraint | X509ChainStatusFlags.NotSignatureValid, OpenSslVerifyResult.ExcludedSubtreeViolation, "excluded subtree violation (48)")]
+    [DataRow(X509ChainStatusFlags.HasExcludedNameConstraint | X509ChainStatusFlags.NotSignatureValid, OpenSslVerifyResult.CertificateSignatureFailure, "certificate signature failure (7)")]
     public void NameConstraintStatus_MapsToCodeAndMessage(X509ChainStatusFlags status, long expectedCode, string expectedText)
     {
         var code = OpenSslVerifyResult.OfChainStatus(status, 3, false);
-        var text = TlsFailureMessages.OpenSslExtensionOrSignatureError(status, []);
+        var text = TlsFailureMessages.OpenSslTrustedChainFaultError(status, [], DateTime.UtcNow);
 
         Assert.AreEqual(expectedCode, code);
         Assert.AreEqual(expectedText, text);
@@ -41,7 +41,7 @@ public sealed class NameConstraintVerifyResultTests
 
         var status = OpenSslVerifyResult.KeepFirstNameConstraintRefusal(flagged, chain);
 
-        Assert.AreEqual(expectedCode, OpenSslVerifyResult.OfChainStatus(status, 3, false));
+        Assert.AreEqual(expectedCode, OpenSslVerifyResult.OfChainStatus(status & ~X509ChainStatusFlags.NotTimeValid, 3, false));
         Assert.IsTrue(status.HasFlag(X509ChainStatusFlags.NotTimeValid));
     }
 
@@ -84,7 +84,7 @@ public sealed class NameConstraintVerifyResultTests
         var status = OpenSslVerifyResult.KeepFirstNameConstraintRefusal(X509ChainStatusFlags.HasNotSupportedNameConstraint, chain);
 
         Assert.AreEqual(OpenSslVerifyResult.UnsupportedConstraintType, OpenSslVerifyResult.OfChainStatus(status, 3, false));
-        Assert.AreEqual("unsupported name constraint type (51)", TlsFailureMessages.OpenSslExtensionOrSignatureError(status, []));
+        Assert.AreEqual("unsupported name constraint type (51)", TlsFailureMessages.OpenSslTrustedChainFaultError(status, [], DateTime.UtcNow));
     }
 
     [TestMethod]
@@ -212,6 +212,6 @@ public sealed class NameConstraintVerifyResultTests
     public void NoNameConstraintStatus_KeepsTrustMapping(X509ChainStatusFlags status, int chainLength, long expectedCode)
     {
         Assert.AreEqual(expectedCode, OpenSslVerifyResult.OfChainStatus(status, chainLength, false));
-        Assert.IsNull(TlsFailureMessages.OpenSslExtensionOrSignatureError(status, []));
+        Assert.IsNull(TlsFailureMessages.OpenSslTrustedChainFaultError(status, [], DateTime.UtcNow));
     }
 }

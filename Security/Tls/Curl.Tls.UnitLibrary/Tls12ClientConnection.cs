@@ -19,10 +19,14 @@ public sealed class Tls12ClientConnection
     private Action<byte[]>? applicationDataReceived;
     private ushort receivedRecordVersion;
 
+    // What OpenSSL makes of alerts and empty records; null to end the handshake at the first alert.
+    private readonly OpenSslHandshakeRecordRules? recordRules;
+
     private Tls12ClientConnection(Tls12ClientSettings settings, ITlsRandomSource random, Tls12ClientHandshake handshake, Stream transport)
     {
         this.settings = settings;
         this.random = random;
+        recordRules = settings.AppliesOpenSslRecordRules ? new OpenSslHandshakeRecordRules() : null;
         layer = new Tls12RecordLayer(transport, settings.ClientHelloRecordVersion);
         this.handshake = Observed(handshake);
     }
@@ -178,6 +182,11 @@ public sealed class Tls12ClientConnection
     private Tls12HandshakeOutput Receive(Tls12RecordContent record)
     {
         receivedRecordVersion = record.RecordVersion;
+        if (RecordRulesOfFirstHandshake is { } rules && PassesOver(rules, record))
+        {
+            return handshake.ReceiveHandshake([]);
+        }
+
         switch (record.Type)
         {
             case TlsContentType.Handshake:
@@ -191,6 +200,28 @@ public sealed class Tls12ClientConnection
             default:
                 return ReceiveApplicationData(record.Content);
         }
+    }
+
+    // A renegotiation ends at the first alert: what OpenSSL makes of a warning there was not measured.
+    private OpenSslHandshakeRecordRules? RecordRulesOfFirstHandshake => applicationDataReceived is null ? recordRules : null;
+
+    // Whether the record is an empty one, or an alert, the handshake goes on after.
+    private bool PassesOver(OpenSslHandshakeRecordRules rules, Tls12RecordContent record)
+    {
+        if (rules.PassesOver(record.Type, record.Content.Length == 0))
+        {
+            return true;
+        }
+
+        if (record.Type != TlsContentType.Alert)
+        {
+            return false;
+        }
+
+        OpenSslHandshakeRecordRules.CheckHoldsOneAlert(record.Content);
+        Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, record.Content);
+        rules.ThrowUnlessPassedOver(record.Content, isTls13Negotiated: false);
+        return true;
     }
 
     // An alert that ends a renegotiation fails a read of the stream, whose reader traces it as any other alert it reads.

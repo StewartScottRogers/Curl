@@ -135,6 +135,38 @@ public sealed class HandBuiltHandshakeMessageTraceSentAlertTests
         Assert.AreEqual(expectedAlertLine, reported[1]);
     }
 
+    // STD-497 (BL-7040, ADR-1997): an unexpected_message that refuses an alert, or one empty record too many, keeps the version.
+    [TestMethod]
+    [DataRow(TlsReadFault.InvalidAlert, "True 0304 Alert 020A")]
+    [DataRow(TlsReadFault.TooManyWarningAlerts, "True 0304 Alert 020A")]
+    [DataRow(TlsReadFault.RecordTooSmall, "True 0304 Alert 020A")]
+    [DataRow(TlsReadFault.WrongCurve, "True 0303 Alert 020A")]
+    public void HoldAlertOfItsOwn_UnexpectedMessage_IsCappedAtTls12UnlessTheFaultIsAnAlertsOrAnEmptyRecords(TlsReadFault fault, string expectedAlertLine)
+    {
+        var events = new RecordingTransferEvents();
+        var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304);
+
+        trace.HoldAlertOfItsOwn(TlsAlertDescription.UnexpectedMessage, fault);
+        trace.ReportHeld(SslProtocols.None);
+
+        CollectionAssert.AreEqual(new[] { expectedAlertLine }, Reported(events));
+    }
+
+    // STD-497: a warning ahead of the ServerHello leaves both with the version offered.
+    [TestMethod]
+    public void Observe_WarningAlertBeforeTheServerHello_BothCarryTheVersionOffered()
+    {
+        var events = new RecordingTransferEvents();
+        var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304);
+
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.Alert, [1, 112]);
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.Handshake, [2]);
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.Handshake, [11]);
+        trace.ReportHeld(SslProtocols.Tls12);
+
+        CollectionAssert.AreEqual(new[] { "False 0304 Alert 0170", "False 0304 Handshake 02", "False 0303 Handshake 0B" }, Reported(events));
+    }
+
     [TestMethod]
     public void DropRecordHeaderOfSentAlert_AfterTheHeaderOfTheRecordItWasWrittenIn_TracesOnlyTheReceivedHeader()
     {
