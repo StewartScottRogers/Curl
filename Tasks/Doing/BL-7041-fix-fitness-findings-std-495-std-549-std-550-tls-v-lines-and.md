@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [CommandLine/Output/Curl.Output.UnitLibrary/PeerCertificateText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltHandshakeMessageTrace.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslTrustText.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapVerboseLines.cs]
+touches: [CommandLine/Output/Curl.Output.UnitLibrary/PeerCertificateText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltHandshakeMessageTrace.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslTrustText.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapVerboseLines.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpApplicationProtocols.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SharedTrustAnchorNotingTransferEvents.cs, CommandLine/Output/Curl.Output.UnitLibrary/SchannelCertificateInfoText.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapStartTls.cs, Transfer/Engine/Curl.Engine.UnitLibrary/HttpVersionMapping.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -103,15 +103,23 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 ## Acceptance criteria
 
-- [ ] STD-495's acceptance check holds on the platforms it names.
-- [ ] STD-549's acceptance check holds on the platforms it names.
-- [ ] STD-550's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-495's acceptance check holds on the platforms it names.
+- [x] STD-549's acceptance check holds on the platforms it names.
+- [x] STD-550's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+2026-12-27, session lane 6. Done in `7830fa69a7`, `5be9522c99` and `644bd3aa25`, ADR-1998. Measured again first, against loopback servers: on Linux with
+the two curl 8.24.0 images BL-7040 names, on Windows with a Schannel build of curl 8.24.0 (Git for Windows) and System32 curl 8.23.0.
+
+- STD-495. Fixed: one certificate, `(N bits)`, and the warning for any `--ciphers` list, a refused one included.
+- STD-549. Already matched: 1 (no line after `left intact`) and 4 (the second connection resumes). Fixed: 2, 3, 5 and 6. For 5, curl
+  names the anchors once only when proxy and origin share them; 11 option pairs were compared.
+- STD-550. Fixed on both platforms; a server that takes `http/1.0` alone gets the request curl sends.
+- Left as they are: the Schannel build's `h2,http/1.1` offer (ADR-1274), and the image's own default CA paths.
 
 ## Log
 

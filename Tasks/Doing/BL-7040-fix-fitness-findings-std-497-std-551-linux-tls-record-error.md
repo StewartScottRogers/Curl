@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.ChainErrors.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.ChainErrors.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslVerifyResult.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Security/Tls/Curl.Tls.UnitLibrary/OpenSslHandshakeRecordRules.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -108,11 +108,11 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 ## Acceptance criteria
 
-- [ ] STD-497's acceptance check holds on the platforms it names.
-- [ ] STD-551's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-497's acceptance check holds on the platforms it names.
+- [x] STD-551's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -144,6 +144,19 @@ Next step: (g) to (j) need the record parsing in `Curl.Tls` (`TlsAlertRecord`, `
 `HandshakeMessageReader`) to count warning alerts and to carry OpenSSL's reason for a record it refuses, without moving
 the Schannel build's texts, which use the same client. The missing close_notify lines belong in
 `HandBuiltTlsConnection.ThrowWhenEndedWithoutCloseNotify`. STD-551 was not measured or read.
+
+2026-12-27, session lane 6. Done in `e17f0ba9b9`, `5be9522c99`, `644bd3aa25` and `fe519e309c`, ADR-1997. Measured again first, against loopback servers, with
+`curlimages/curl:8.24.0` (OpenSSL 3.5.10), `i81b4u/byo-curl:8.24.0-2026121601` and Curl on Linux; about 100 cases, each with
+and without `-v`.
+
+- STD-497. Already matched: (a), (b), (c), (e) and the TLS 1.0/1.1 server. Fixed: (g) to (j), a server that closes during the
+  handshake, a missing `close_notify` and the `SSL_ERROR_ZERO_RETURN` line. Cause: the hand-built client ended at the first
+  warning alert or empty record; it now applies OpenSSL's rules (`OpenSslHandshakeRecordRules`).
+- STD-551. Already matched: the damaged leaf signature. Fixed: every row with a `--crlfile`, and the partial chain. Cause: the
+  revocation lists were read after the signature, dates and names, where OpenSSL reads them before.
+- Found on the way: Curl accepted a `--cacert` intermediate that is out of date. It is refused now, exit 60, result 10.
+- The HTTPS-proxy row is a curl defect, in `Known-Upstream-Curl-Defects.md` since BL-7274. A second one is recorded there: a
+  warning ahead of a TLS 1.3 ServerHello makes curl end a complete response with exit 56.
 
 ## Log
 
