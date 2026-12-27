@@ -75,6 +75,7 @@ public sealed class Tls12ClientHandshake
     private bool messageRefusedByHeader;
     private bool certificateLengthMismatched;
     private TlsReadFault? readFault;
+    private TlsRefusedSignature? refusedSignature;
     private bool tls13Offered;
 
     /// <summary>Creates a handshake that has not started.</summary>
@@ -699,6 +700,7 @@ public sealed class Tls12ClientHandshake
             ? FindOfferedRule(message.SignatureAlgorithm!.Value)
             : TlsSignatureScheme.FindLegacyRule(serverKey!.AlgorithmOid);
         TlsAlertDescription? alert = serverKey!.VerifySignature(rule, message.BuildSignedContent(clientHello!.Random, serverRandom), message.Signature!);
+        refusedSignature = TlsRefusedSignature.Behind(alert, serverKey, rule, message.Signature!);
         if (alert is null)
         {
             PeerSignatureScheme = message.SignatureAlgorithm;
@@ -961,7 +963,7 @@ public sealed class Tls12ClientHandshake
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, ReadFault = readFault };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, ReadFault = readFault, RefusedSignature = refusedSignature };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>

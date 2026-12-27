@@ -93,6 +93,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private bool messageRefusedByHeader;
     private bool certificateLengthMismatched;
     private TlsReadFault? readFault;
+    private TlsRefusedSignature? refusedSignature;
 
     /// <summary>Creates a handshake that has not started.</summary>
     /// <param name="settings">What to offer and present.</param>
@@ -1099,9 +1100,11 @@ public sealed class Tls13ClientHandshake : IDisposable
         }
 
         byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(true, Transcript.GetCurrentHash());
-        TlsAlertDescription? alert = serverKey!.VerifySignature(decoded.Value.Algorithm, content, decoded.Value.Signature);
+        TlsSignatureRule? rule = TlsSignatureScheme.FindRule(decoded.Value.Algorithm);
+        TlsAlertDescription? alert = serverKey!.VerifySignature(rule, content, decoded.Value.Signature);
         if (alert is not null)
         {
+            refusedSignature = TlsRefusedSignature.Behind(alert, serverKey, rule, decoded.Value.Signature);
             readFault = alert == TlsAlertDescription.IllegalParameter ? TlsReadFault.WrongSignatureType : null;
             return alert;
         }
@@ -1401,6 +1404,6 @@ public sealed class Tls13ClientHandshake : IDisposable
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse, ExtensionMisplaced = extensionMisplaced, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, ReadFault = readFault };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, EchRetryConfigs = EncryptedClientHelloRetryConfigs, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, UndecodableOcspResponse = undecodableOcspResponse, ExtensionMisplaced = extensionMisplaced, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, ReadFault = readFault, RefusedSignature = refusedSignature };
     }
 }

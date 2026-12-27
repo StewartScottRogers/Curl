@@ -591,7 +591,8 @@ internal static class TlsFailureMessages
     /// <c>unsupported protocol</c>, a record naming a major version other than 3 (an HTTP reply on a TLS port) is
     /// <c>wrong version number</c>, an <c>unexpected_message</c> or <c>decode_error</c> alert the client sent is the local
     /// reason OpenSSL gave for it (<c>unexpected message</c>, <c>length mismatch</c>), as is one for a message or certificate of the wrong
-    /// length (<c>excessive message size</c>, <c>cert length mismatch</c>), and any other alert is OpenSSL's
+    /// length (<c>excessive message size</c>, <c>cert length mismatch</c>), a server's signature that does not verify is the
+    /// first error of <see cref="OpenSslSignatureFailure" />, and any other alert is OpenSSL's
     /// error string for it, reason code 1000 plus the alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL
     /// prints a reason it has no string for. A server's <c>certificate_expired</c> and <c>certificate_required</c> alerts
     /// have the lines <see cref="OpenSslSslConnectError" /> gives them.
@@ -600,6 +601,11 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string OpenSslHandBuiltHandshakeFailure(TlsHandshakeFailure failure)
     {
+        if (failure.RefusedSignature is { } signature)
+        {
+            return OpenSslSignatureFailure.MessageOf(signature);
+        }
+
         if (OpenSslLocalFailureError(failure) is { } localError)
         {
             return $"TLS connect error: {localError}";

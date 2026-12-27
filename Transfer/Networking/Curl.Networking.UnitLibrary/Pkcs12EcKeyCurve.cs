@@ -42,6 +42,22 @@ internal static class Pkcs12EcKeyCurve
         }
     }
 
+    /// <summary>Gives the order of a named curve's group.</summary>
+    /// <param name="curveOid">The curve's object identifier.</param>
+    /// <returns>The order, or <see langword="null" /> for a curve other than P-256, P-384 and P-521.</returns>
+    internal static BigInteger? OrderOf(string? curveOid)
+    {
+        foreach (var (order, curve) in NamedCurveByOrder)
+        {
+            if (curve == curveOid)
+            {
+                return order;
+            }
+        }
+
+        return null;
+    }
+
     private static BigInteger Order(string hex) => BigInteger.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
     // SpecifiedECDomain ::= SEQUENCE { version, fieldID, curve, base, order, ... } (SEC 1 appendix C.2). Null for a curve
