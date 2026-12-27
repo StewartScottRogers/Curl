@@ -22,12 +22,14 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352 with files .NET wrote un
 
 ## Acceptance criteria
 
-- [ ] The cause is found and named in Notes.
-- [ ] A unit test loads such a file where OpenSSL and Schannel are matched and refuses it where LibreSSL is.
-- [ ] The built Curl gives curl's exit code for it on Windows and Linux.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The cause is found and named in Notes.
+- [x] A unit test loads such a file where OpenSSL and Schannel are matched and refuses it where LibreSSL is.
+- [x] The built Curl gives curl's exit code for it on Windows and Linux.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `fix(networking): BL-7374`, ADR-1974. Cause: `X509CertificateLoader` rejects the MAC of a passphrase holding a surrogate pair, on Windows and Linux, for files written by .NET on Windows and by OpenSSL; RFC 7292's UTF-16BE derivation verifies them. `Pkcs12MacCheck` checks it by hand, except where LibreSSL is matched, which refuses as curl with LibreSSL does.
 
 ## Log
 

@@ -22,12 +22,14 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352 (ADR-1933), with files m
 
 ## Acceptance criteria
 
-- [ ] A unit test pins exit 58 and the message for the certificate alone, the key of another certificate and the nested bag on Windows.
-- [ ] A unit test loads the nested bag's key where OpenSSL and LibreSSL are matched, once curl 8.24.0 is measured for each.
-- [ ] The built Curl gives curl's exit code for the three files on Windows and Linux.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A unit test pins exit 58 and the message for the certificate alone, the key of another certificate and the nested bag on Windows.
+- [x] A unit test loads the nested bag's key where OpenSSL and LibreSSL are matched, once curl 8.24.0 is measured for each.
+- [x] The built Curl gives curl's exit code for the three files on Windows and Linux.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `fix(networking): BL-7372`, ADR-1974. Cause: Windows' path never checked that the loaded certificate has a key, and the hand-made decryption left bags inside a bag undecrypted. Measured again for OpenSSL and LibreSSL: both use a nested key and refuse the other two. Built Curl matches curl on Windows and Linux for all of them.
 
 ## Log
 

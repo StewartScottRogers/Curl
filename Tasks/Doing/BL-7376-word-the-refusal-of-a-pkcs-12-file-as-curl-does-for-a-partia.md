@@ -22,12 +22,14 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352. A ciphertext that is em
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin each message.
-- [ ] The built Curl prints curl's message for each file on Windows and Linux.
-- [ ] Notes or an ADR say what was decided for the files Curl loads and the `curl.exe` of Windows refuses.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin each message.
+- [x] The built Curl prints curl's message for each file on Windows and Linux.
+- [x] Notes or an ADR say what was decided for the files Curl loads and the `curl.exe` of Windows refuses.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `fix(networking): BL-7376`, ADR-1975. Decided: Curl refuses over TCP on Windows what the `curl.exe` of Windows refuses (PBES1, and PBES2 with anything but AES-CBC). Built Curl prints curl's message for each measured file on Windows and Linux.
 
 ## Log
 

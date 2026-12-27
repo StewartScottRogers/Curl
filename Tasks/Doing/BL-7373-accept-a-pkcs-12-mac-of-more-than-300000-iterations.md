@@ -22,11 +22,13 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352: a file of `openssl pkcs
 
 ## Acceptance criteria
 
-- [ ] A unit test loads such a file for each `ClientCertificateLibrary` and refuses a wrong passphrase.
-- [ ] The built Curl uses the file on Windows and Linux.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A unit test loads such a file for each `ClientCertificateLibrary` and refuses a wrong passphrase.
+- [x] The built Curl uses the file on Windows and Linux.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `fix(networking): BL-7373`. Cause: `Pkcs12LoaderLimits.MacIterationLimit` defaults to 300000. Built Curl uses a 400000-iteration file on Windows and Linux.
 
 ## Log
 

@@ -22,12 +22,14 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352: the `curl.exe` of Windo
 
 ## Acceptance criteria
 
-- [ ] The cause is found and named in Notes.
-- [ ] A unit test loads the file on Windows.
-- [ ] The built Curl loads the file on Windows without administrator rights.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The cause is found and named in Notes.
+- [x] A unit test loads the file on Windows.
+- [x] The built Curl loads the file on Windows without administrator rights.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `fix(networking): BL-7375`, ADR-1974. Cause: the attribute asks for the machine's key set, which a user without administrator rights cannot write; `UserKeySet` overrides it. Built Curl loads an EC `-LMK` file from a shell that is not elevated, as `curl.exe` does (both then exit 35).
 
 ## Log
 

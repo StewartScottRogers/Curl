@@ -22,11 +22,13 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352 with altered files made 
 
 ## Acceptance criteria
 
-- [ ] A unit test pins what happens for a key of another certificate and for an RSA key with a wrong part, once each is measured again.
+- [x] A unit test pins what happens for a key of another certificate and for an RSA key with a wrong part, once each is measured again.
 - [ ] The built Curl gives curl's exit code for each on Linux.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `fix(networking): BL-7378`, ADR-1974. Measured again with curl 8.24.0 on Linux: a key of another certificate is exit 58, with or without a shared `localKeyID` (Curl gave 56 with one; fixed); one wrong `d`, `dP`, `dQ` or `qInv` is exit 0 (fixed, `Pkcs12RsaKeyParts`). Open, so criterion 2 is unticked: a key whose `d` and CRT parts are all wrong is exit 56 in curl and 58 in Curl. Matching it needs a handshake that sends a bad signature, which the base class library's TLS will not do with a key it refuses to import.
 
 ## Log
 
