@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7367 — Word a missing --cert file as LibreSSL does over HTTP/3 on Windows
 
@@ -54,3 +54,4 @@ a directory, a missing `--key`, and the DER and P12 types were not measured.
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 554fbad1 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52074121370 passed

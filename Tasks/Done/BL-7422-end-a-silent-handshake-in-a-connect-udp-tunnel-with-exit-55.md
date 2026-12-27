@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferDeadline.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7422 — End a silent handshake in a CONNECT-UDP tunnel with exit 55 under --connect-timeout
 
@@ -37,3 +37,4 @@ loopback proxy with `--connect-timeout 3`: exit 55 and curl 8.24.0's line, 3 run
 
 - 2026-12-26: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: eeb3d91e 2bb1c55e 67871a54 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52074121370 passed

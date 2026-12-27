@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/Pbes2Cipher.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7386 — Use a --key encrypted under DES in CFB mode over HTTP/3 on Windows
 
@@ -39,3 +39,4 @@ Measured by session lane 4 on 2026-12-25 beside BL-7331 (ADR-1934), with keys Op
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 1eac3484 35346712 8f1ccf10 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52074121370 passed

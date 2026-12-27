@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7377 — Load a PKCS#12 client certificate whose EC key has explicit curve parameters on Linux
 
@@ -39,3 +39,4 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352: with files of `openssl 
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: becadbf8 5e797e25 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52074121370 passed

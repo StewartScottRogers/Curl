@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.AddressRace.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7392 — Make the QUIC test of two silent addresses independent of the computer's speed
 
@@ -46,3 +46,4 @@ same moment; the first criterion stays unticked for the coordinator to decide.
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 8698620c 514d1ac0 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52074121370 passed
