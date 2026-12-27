@@ -7,6 +7,7 @@ namespace Curl.Engine;
 /// Performs each transfer with <paramref name="handler" /> and puts on its report the end
 /// points of the first connection it opened through the recording connectors, so every
 /// scheme's handler reports them without copying them itself (ADR-0119).
+/// A transfer whose read TLS refused ends as curl's does, whatever its handler made of it: <see cref="TransferTlsRefusal" /> (ADR-1993).
 /// </summary>
 /// <param name="handler">The handler that performs the transfer.</param>
 /// <param name="recorder">The recorder the handler's connectors record into.</param>
@@ -49,10 +50,14 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
         recorder.TransferClock = context.TimeProvider;
         long started = context.TimeProvider.GetTimestamp();
         long uploadStart = UploadPosition(context);
+        TransferTlsRefusal tlsRefusal = TransferTlsRefusal.Watch();
         TransferResult result;
         try
         {
             result = await handler.ExecuteAsync(context).ConfigureAwait(false);
+
+            // HTTP words a refused read itself, and may have gone on over another connection since.
+            result = CountsItsConnections(context) ? result : tlsRefusal.NameIn(result);
         }
         catch (DatagramPortUnreachableException refused)
         {

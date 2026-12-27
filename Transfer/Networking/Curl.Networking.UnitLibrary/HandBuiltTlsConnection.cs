@@ -152,7 +152,7 @@ internal sealed class HandBuiltTlsConnection(
         {
             ReportAlertSentInOpenSslTrace(alert.Alert);
             TraceEvents?.ReportInfo(recordFailure);
-            throw new MissingCloseNotifyException(recordFailure);
+            throw TransferTlsRefusal.Note(new MissingCloseNotifyException(recordFailure));
         }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
