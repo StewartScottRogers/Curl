@@ -407,8 +407,22 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when any reset is written.</returns>
-    internal ValueTask ResetUnendedRequestAsync(CancellationToken cancellationToken) =>
-        isRequestEnded ? ValueTask.CompletedTask : ResetAsClosedAsync(cancellationToken);
+    internal async ValueTask ResetUnendedRequestAsync(CancellationToken cancellationToken)
+    {
+        if (isRequestEnded)
+        {
+            return;
+        }
+
+        try
+        {
+            await ResetAsClosedAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // A server that answered and closed takes no RST_STREAM; the answer stands (BL-7469).
+        }
+    }
 
     /// <summary>
     /// Resets a failed transfer's stream with STREAM_CLOSED when its response has ended and its
@@ -419,22 +433,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when any reset is written.</returns>
-    internal async ValueTask ResetUnendedRequestOfEndedResponseAsync(CancellationToken cancellationToken)
-    {
-        if (!isResponseEnded)
-        {
-            return;
-        }
-
-        try
-        {
-            await ResetUnendedRequestAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException)
-        {
-            // The transport is already gone; there is no stream left to reset.
-        }
-    }
+    internal ValueTask ResetUnendedRequestOfEndedResponseAsync(CancellationToken cancellationToken) =>
+        isResponseEnded ? ResetUnendedRequestAsync(cancellationToken) : ValueTask.CompletedTask;
 
     /// <summary>
     /// Resets the stream of a transfer that timed out, or that <c>-f</c> failed, with
@@ -712,12 +712,6 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                 return;
             }
 
-            // A send that failed after the whole response is the transfer's failure: nothing is left to read.
-            if (goneOut.IsFaulted && isResponseEnded)
-            {
-                await goneOut.ConfigureAwait(false);
-            }
-
             await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
 
             // The next piece finds out itself whether the window is still short; until then a frame is waited for as ever.
@@ -731,13 +725,19 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>Takes a frame, ending the wait for one when DATA in line has gone out or failed; once it has failed the frame is waited for alone.</summary>
     private async ValueTask ReceiveBesideSendAsync(Task goneOut, bool isRefusedAtOnce, int framesSeen, CancellationToken cancellationToken)
     {
+        // A send that failed after the whole response is the transfer's failure: nothing is left to read.
+        if (goneOut.IsFaulted && isResponseEnded)
+        {
+            throw goneOut.Exception!.GetBaseException();
+        }
+
         try
         {
             await ReceiveUnlessGoneOutAsync(goneOut, framesSeen, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is IOException or HttpTransferException && isRefusedAtOnce && !isAnyHeadReceived)
         {
-            await goneOut.ConfigureAwait(false);
+            throw goneOut.Exception!.GetBaseException();
         }
     }
 
@@ -807,15 +807,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>Resets the stream with STREAM_CLOSED, which ends it both ways.</summary>
     private async ValueTask ResetAsClosedAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await ResetAsync(Http2ErrorCode.StreamClosed, cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException) when (isResponseEnded)
-        {
-            // A server that answered and closed takes no RST_STREAM; the answer stands (BL-7469).
-        }
-
+        await ResetAsync(Http2ErrorCode.StreamClosed, cancellationToken).ConfigureAwait(false);
         isRequestEnded = true;
         isResponseEnded = true;
     }

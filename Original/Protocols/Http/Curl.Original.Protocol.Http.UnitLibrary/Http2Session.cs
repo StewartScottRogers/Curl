@@ -892,14 +892,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     {
         HttpTransferException failure = HandShutDownToTheFirstStream(Http2ErrorCode.ProtocolError, receiver);
         connectionFailure = ExceptionDispatchInfo.Capture(Http2StreamConnection.FailureOfAnotherStreamsConnectionError());
-        try
-        {
-            await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "DATA: stream not opened"u8.ToArray(), cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException)
-        {
-            // The transport is already gone; the protocol error is still what the transfer reports.
-        }
+        await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "DATA: stream not opened"u8.ToArray(), cancellationToken).ConfigureAwait(false);
 
         _ = connectionShutDown.TrySetResult();
         return failure;
@@ -925,14 +918,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         {
             HttpTransferException failure = HandShutDownToTheFirstStream(Http2ErrorCode.CompressionError, receiver);
             connectionFailure = ExceptionDispatchInfo.Capture(Http2StreamConnection.FailureOfAnotherStreamsConnectionError());
-            try
-            {
-                await Frames.SendGoAwayAsync(Http2ErrorCode.CompressionError, cancellationToken).ConfigureAwait(false);
-            }
-            catch (IOException)
-            {
-                // The transport is already gone; the compression error is still what the transfer reports.
-            }
+            await Frames.SendGoAwayAsync(Http2ErrorCode.CompressionError, cancellationToken).ConfigureAwait(false);
 
             throw failure;
         }
@@ -953,14 +939,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
 
         HttpTransferException notHttp2 = new(CurlExitCode.Http2, HttpTransferMessages.Http2SettingsExpected);
         connectionFailure = ExceptionDispatchInfo.Capture(notHttp2);
-        try
-        {
-            await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "SETTINGS expected"u8.ToArray(), cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException)
-        {
-            // The transport is already gone; the missing SETTINGS is still what the transfer reports.
-        }
+        await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "SETTINGS expected"u8.ToArray(), cancellationToken).ConfigureAwait(false);
 
         throw notHttp2;
     }
