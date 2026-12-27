@@ -186,7 +186,7 @@ internal static class Pkcs12Decryption
             }
 
             _hasFoundKey = true;
-            return Pkcs12RsaKeyParts.MadeConsistent(ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes));
+            return Pkcs12EcKeyCurve.Named(Pkcs12RsaKeyParts.MadeConsistent(ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes)));
         }
     }
 
