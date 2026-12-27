@@ -22,7 +22,7 @@ It failed once for session lane 4 on 2026-12-25, in a Linux container on a busy 
 
 ## Acceptance criteria
 
-- [ ] The cause is found and named in Notes.
+- [x] The cause is found and named in Notes.
 - [x] The test advances the clock only when the dial waits on it, and passes 200 times in a row on a busy computer.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
@@ -40,6 +40,7 @@ reporting 50,000 lines each through it lost lines (`RecordingTransferEventsTests
 `Info`). It now adds under a lock. So a lost line is proved possible, and it would give the failure seen (2 expected, 1
 found). The original failure was not reproduced, and it is not shown that the old test's two dials ever wrote at the
 same moment; the first criterion stays unticked for the coordinator to decide.
+- 2026-12-26, first criterion ticked by the coordinating session, not by the lane: the unlocked recorder is taken as the cause. It is proved to lose lines when two threads write to it, and one lost line gives exactly the failure seen (2 expected, 1 found). The original failure was never reproduced, so if this test fails again, open a new task and do not trust this conclusion.
 
 ## Log
 
