@@ -24,7 +24,7 @@ Measured by session lane 4 on 2026-12-25 on Linux beside BL-7332: curl 8.24.0 th
 
 - [x] curl 8.24.0 is measured through a proxy whose tunnel works, for a refused certificate, a closed tunnel and a timeout.
 - [x] Unit tests pin each message.
-- [ ] The built Curl prints curl's message for each.
+- [x] The built Curl prints curl's message for each.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
@@ -37,6 +37,9 @@ certificate 60, reset tunnel 56, send failure 55, refused capsule 56, silent 55,
 silent with `--connect-timeout 3`, curl 55, Curl 28 (the HTTP handler's deadline, outside this task: BL-7422), so the
 third criterion is unticked. A cleanly closed tunnel differs on purpose (Known-Upstream-Curl-Defects). Gates:
 Networking 100/100, 0 failing members. BL-7421 holds the `-v` line naming a refused capsule type.
+
+Measured again after BL-7422 (2026-12-26): silent with `--connect-timeout 3` is now exit 55 with curl's line, so every
+case above matches but the cleanly closed tunnel, which differs on purpose.
 
 ## Log
 

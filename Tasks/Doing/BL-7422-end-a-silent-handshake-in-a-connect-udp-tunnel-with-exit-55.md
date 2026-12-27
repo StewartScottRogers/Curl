@@ -22,12 +22,16 @@ Measured beside BL-7394 (ADR-1986), 2026-12-26, curl 8.24.0 on Windows against a
 
 ## Acceptance criteria
 
-- [ ] The built Curl prints curl's exit 55 message for the command above.
-- [ ] A unit test pins it.
-- [ ] A direct connect that `--connect-timeout` ends still exits 28 as before, pinned by a test.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The built Curl prints curl's exit 55 message for the command above.
+- [x] A unit test pins it.
+- [x] A direct connect that `--connect-timeout` ends still exits 28 as before, pinned by a test.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+The HTTP handler's connect deadline replaced every connector result but an exit 28 one. It now also keeps exit 55 with
+ngtcp2's handshake expiry, which a connector gives only inside a tunnel (ADR-1987). Built Curl against a silent
+loopback proxy with `--connect-timeout 3`: exit 55 and curl 8.24.0's line, 3 runs of 3. Gates:
+`Curl.Original.Protocol.Http.UnitLibrary` 100/100, 0 failing members, its consumer suites passed.
 
 ## Log
 
