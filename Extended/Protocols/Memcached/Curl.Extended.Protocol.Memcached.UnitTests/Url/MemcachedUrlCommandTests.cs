@@ -17,6 +17,8 @@ public sealed class MemcachedUrlCommandTests
     [DataRow("/incr/k/18446744073709551615", null, "incr", "k", 18446744073709551615UL, 0L, 0U)]
     [DataRow("/decr/k/0", null, "decr", "k", 0UL, 0L, 0U)]
     [DataRow("/touch/k", "exptime=%2D1", "touch", "k", 0UL, -1L, 0U)]
+    [DataRow("/set/k", "exptime=2147483647", "set", "k", 0UL, 2147483647L, 0U)]
+    [DataRow("/touch/k", "exptime=-2147483648", "touch", "k", 0UL, -2147483648L, 0U)]
     [DataRow("/flush_all", null, "flush_all", "", 0UL, 0L, 0U)]
     [DataRow("/version", null, "version", "", 0UL, 0L, 0U)]
     [DataRow("/st%61ts", null, "stats", "", 0UL, 0L, 0U)]
@@ -67,7 +69,11 @@ public sealed class MemcachedUrlCommandTests
     [DataRow("/set/k", "flags")]
     [DataRow("/set/k", "exptime=+1")]
     [DataRow("/set/k", "exptime=1.5")]
-    [DataRow("/set/k", "exptime=9223372036854775808")]
+    [DataRow("/set/k", "exptime=2147483648")]
+    [DataRow("/add/k", "exptime=2147483648")]
+    [DataRow("/replace/k", "exptime=-2147483649")]
+    [DataRow("/gat/k", "exptime=4294967296")]
+    [DataRow("/touch/k", "exptime=-2147483649")]
     public void Parse_refuses_a_malformed_URL(string path, string? query)
     {
         Assert.IsNull(MemcachedUrlCommand.Parse(path, query));

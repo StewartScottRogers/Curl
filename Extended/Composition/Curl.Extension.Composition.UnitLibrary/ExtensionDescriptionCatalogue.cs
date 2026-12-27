@@ -45,6 +45,7 @@ internal static class ExtensionDescriptionCatalogue
         PrivacyPass.Options.PrivacyPassOptions.Description,
         Curl.Extended.Protocol.Kafka.Client.KafkaExtension.Description,
         Curl.Extended.Protocol.Redis.Client.RedisExtension.Description,
+        Curl.Extended.Protocol.Memcached.Client.MemcachedExtension.Description,
         Curl.Extension.WebSocketRepl.WebSocketReplExtension.Description,
         Curl.Extended.Protocol.SignalR.SignalRExtension.Description,
         Curl.Extended.Protocol.Mqtt5.Mqtt5Extension.Description,
