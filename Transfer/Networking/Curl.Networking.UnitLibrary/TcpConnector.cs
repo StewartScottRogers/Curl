@@ -366,7 +366,7 @@ public sealed partial class TcpConnector(
     /// </summary>
     public FlowScopedTransferEvents? ResolverEvents { get; init; }
 
-    private readonly ConditionalWeakTable<ConnectTarget, object> _altSvcReported = new();
+    private readonly ConditionalWeakTable<AltSvcRoute, object> _altSvcReported = new();
     private int _resolveEntriesLoaded;
     private long _nextConnectionNumber;
 
