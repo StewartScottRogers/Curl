@@ -37,17 +37,18 @@ Only a hostile or broken server sends these.
 
 ## Acceptance criteria
 
-- [ ] Each row above ends with curl 8.24.0's text and exit code on the OpenSSL build.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected text (ADR-0482) and is platform-neutral.
+- [x] Each row above ends with curl 8.24.0's text and exit code on the OpenSSL build.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected text (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
-Begun by session lane 6 on 2026-12-25, then set aside for the syslog tasks. The draft is commit `c6700e577d` in the history of the branch `lane-work/lane-6`: code, tests and ADR-1967. It has never been built with its tests, measured or run against curl's results.
+Done by session lane 6 on 2026-12-26 in commit `5a2dbb2c3c`.
 
-- To go on: `git diff --name-only c6700e577d^1 c6700e577d` lists its files. Leave out `handoff/`, which belongs to other tasks. It was written on top of BL-7353.
-- `Tls12RecordTestServer.ReplaceFinalFlight` in the draft is used by no test: remove it.
-- curl 8.24.0 was measured for 37 malformed messages, and every row above was seen again; ADR-1967 in the draft sums them up.
+- Cause: the hand-built client knew only the alert a malformed message calls for. The decoder that finds the fault now reports it as a `TlsMessageFault` beside the alert, and `TlsFailureMessages` holds the words of OpenSSL for each. ADR-1967 has the rows and the decisions.
+- Measured again with curl 8.24.0 on OpenSSL 3.5.10 and 4.1.1, 41 malformed messages, the same on both. Curl, published for Linux, gives the same exit code and text for 39 of them with and without `-v`. The other two are BL-7415.
+- On Windows the messages go to Schannel through `SslStream`. The differences there, all but one after the handshake, are BL-7414.
+- Tests: `MalformedHandshakeMessageTests`, `StapledResponseRefusalTests` and `TlsMessageFaultWordingTests`.
 
 ## Log
 
