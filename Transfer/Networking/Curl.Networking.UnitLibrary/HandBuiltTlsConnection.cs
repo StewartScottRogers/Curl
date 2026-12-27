@@ -198,8 +198,18 @@ internal sealed class HandBuiltTlsConnection(
     {
         if (read == 0 && !bufferIsEmpty && !CloseNotifyReceived(tlsStream))
         {
+            ReportMissingCloseNotifyInOpenSslTrace();
             throw new MissingCloseNotifyException(missingCloseNotifyMessage);
         }
+    }
+
+    // OpenSSL answers the end with an alert, and curl writes SSL_read's error before its own text for it (measured with
+    // curl 8.24.0, STD-497, ADR-1997).
+    private void ReportMissingCloseNotifyInOpenSslTrace()
+    {
+        ReportAlertSentInOpenSslTrace(TlsAlertDescription.DecodeError);
+        TraceEvents?.ReportInfo(TlsFailureMessages.OpenSslUnexpectedEofReadFailure);
+        TraceEvents?.ReportInfo(missingCloseNotifyMessage);
     }
 
     // curl's OpenSSL build prints each alert its message callback sees, with the connection's version, on the read that

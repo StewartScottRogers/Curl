@@ -247,11 +247,12 @@ internal sealed partial class ServerCertificateVerification
 
     // OpenSSL curl sets X509_V_FLAG_PARTIAL_CHAIN, so a --capath directory holding only an
     // intermediate CA anchors a chain through it: .NET finds that chain partial for want of a
-    // self-signed root, and only a broken name constraint or the like makes it a failure (BL-5439).
+    // self-signed root, and only a broken name constraint, a date up to the anchor (STD-551) or the like makes it a failure (BL-5439).
     private static bool IsPartialChainAtListedAnchor(X509Chain anchoredChain) =>
         anchoredChain.ChainElements.Count > 0
         && HasOnlyMissingRootStatus(anchoredChain.ChainStatus)
         && ListsAnAnchorCandidate(anchoredChain)
+        && !OpenSslVerifyResult.IsOutOfDateUpToAnchor(anchoredChain)
         && CertificateNameConstraints.FindViolation(anchoredChain) == 0;
 
     // OpenSSL names the reason from the chain it built against the --capath roots, so an expired

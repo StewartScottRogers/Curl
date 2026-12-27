@@ -87,8 +87,7 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
 
     /// <summary>
     /// Gets a value indicating whether the server closed the transport (<see cref="TlsHandshakeFailureOrigin.TransportClosed" />)
-    /// inside a record or a handshake message, with only part of it received. The OpenSSL build answers that with a
-    /// <c>decode_error</c> alert before it fails with its unexpected-EOF text.
+    /// inside a record or a handshake message, with only part of it received.
     /// </summary>
     public bool ClosedInsideRecordOrMessage { get; init; }
 
