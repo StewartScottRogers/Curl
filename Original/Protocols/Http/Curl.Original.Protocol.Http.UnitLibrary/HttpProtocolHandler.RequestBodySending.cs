@@ -291,7 +291,7 @@ public sealed partial class HttpProtocolHandler
     /// down (<see cref="ReportUploadStopped" />); any other response leaves it held while it is
     /// read. A body left unsent on an HTTP/2 or HTTP/3 stream
     /// (<see cref="HttpContinueWaitConnection.StoppedStreamUpload" />) writes the same two stop
-    /// lines unless a resend answers it, and the connection stays open (measured, BL-5970 Notes).
+    /// lines unless a resend after a 417 answers it, and the connection stays open (measured, BL-5970 Notes).
     /// </summary>
     private static void SettleUnsentBodyAtHead(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, IConnection responseConnection)
     {
@@ -305,9 +305,9 @@ public sealed partial class HttpProtocolHandler
             LeaveEndedStreamsEmptyDataUnreported(waiting);
             StopOrKeepHolding(plan, head, retry, upload, waiting);
         }
-        else if (waiting.StoppedStreamUpload && retry is null)
+        else if (waiting.StoppedStreamUpload)
         {
-            ReportStopBeforeEndOfSend(plan.Context.Events, upload);
+            ReportStreamUploadLeftUnsent(plan, head, retry, upload);
         }
     }
 
@@ -414,8 +414,7 @@ public sealed partial class HttpProtocolHandler
             return;
         }
 
-        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.DoneReadingStopSending);
-        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(0));
+        ReportUploadGivenUpAtClose(plan, head, 0);
         waiting.Dispose();
     }
 
@@ -438,6 +437,10 @@ public sealed partial class HttpProtocolHandler
     /// <summary>Tells whether <paramref name="head" /> leaves its connection open.</summary>
     private static bool KeepsConnectionOpen(HttpRequestPlan plan, HttpResponseHead head) =>
         HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding, IsThroughHttpProxy(plan.Options));
+
+    /// <summary>Tells whether the body of <paramref name="head" /> runs until the server closes the connection.</summary>
+    private static bool BodyRunsToClose(HttpRequestPlan plan, HttpResponseHead head) =>
+        HttpConnectionPersistence.BodyRunsToClose(head, plan.Context.NoBody, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding);
 
     /// <summary>
     /// Reports <c>Done waiting for 100-continue</c> before the body when the wait for
