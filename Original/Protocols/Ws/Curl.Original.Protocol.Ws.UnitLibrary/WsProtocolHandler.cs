@@ -524,6 +524,7 @@ public sealed class WsProtocolHandler(
         TransferReport report = reportOfLinesReceived();
         if (stopped is WsTransferException refused)
         {
+            report = report with { HeaderSize = report.HeaderSize + refused.KeptStatusBytes.Length };
             EndSentAuthorization(authorization);
             TransferResult result = await EndInReplyHeadAsync(context, refused, received.ToArray(), connectionNumber).ConfigureAwait(false);
             return (null, result with { Report = report });
@@ -578,7 +579,7 @@ public sealed class WsProtocolHandler(
     private static async ValueTask<TransferResult> EndInReplyHeadAsync(ITransferContext context, WsTransferException failure, byte[] heads, long connectionNumber)
     {
         ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
-        await WriteHeadAsync(context.HeaderOutput, heads, context.CancellationToken).ConfigureAwait(false);
+        await WriteHeadAsync(context.HeaderOutput, [.. heads, .. failure.KeptStatusBytes], context.CancellationToken).ConfigureAwait(false);
         ReportUpgradeFailure(context.Events, failure);
         TransferResult result = TransferResult.Failure(failure.ExitCode, failure.Message);
         ReportTransferEnd(context.Events, result, connectionNumber);
@@ -734,6 +735,23 @@ public sealed class WsProtocolHandler(
         if (failure.Message == WsInfoLines.InvalidResponseHeader)
         {
             events.ReportInfo(WsUpgradeResponseReader.EmptyReply);
+        }
+
+        ReportRefusedStatusLine(events, failure);
+    }
+
+    // The refused bytes after an interim head, and "Invalid response header" for a whole line that is not blank (BL-7403).
+    private static void ReportRefusedStatusLine(ITransferEvents events, WsTransferException failure)
+    {
+        if (failure.RefusedStatusLine.Length == 0)
+        {
+            return;
+        }
+
+        events.ReportResponseHeader(failure.RefusedStatusLine);
+        if (failure.KeptStatusBytes.Length == 0 && failure.RefusedStatusLine[^1] == (byte)'\n')
+        {
+            events.ReportInfo(WsInfoLines.InvalidResponseHeader);
         }
     }
 
