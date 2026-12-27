@@ -35,6 +35,9 @@ internal static class ClientCertificateLoader
 
     private static readonly Pkcs12LoaderLimits CertificatesAlone = new() { IgnorePrivateKeys = true };
 
+    private const string OpenSslPkcs12WrongFinalBlockLength =
+        "could not parse PKCS12 file, check password, OpenSSL error error:1C80006B:Provider routines::wrong final block length";
+
     // Has the BCL check a PKCS#12 file's MAC and decrypt nothing. curl holds the MAC's iterations to no limit (BL-7373).
     private static readonly Pkcs12LoaderLimits MacAlone = new() { IgnorePrivateKeys = true, IgnoreEncryptedAuthSafes = true, MacIterationLimit = null };
 
@@ -170,8 +173,7 @@ internal static class ClientCertificateLoader
             return Failed(TlsFailureMessages.SchannelClientCertificateNotFound(path));
         }
 
-        return (SchannelPkcs12FormatRefusal(path, contents, certificateType)
-            ?? (OpensInWindows(contents, passphrase) ? null : TlsFailureMessages.SchannelClientCertificatePasswordBad(path))) is { } refusal
+        return (SchannelPkcs12FormatRefusal(path, contents, certificateType) ?? SchannelPkcs12ImportRefusal(path, contents, passphrase)) is { } refusal
             ? Failed(refusal)
             : LoadPkcs12WithEveryUsableKey(path, contents, passphrase);
     }
@@ -182,8 +184,11 @@ internal static class ClientCertificateLoader
         : IsPkcs12(contents) ? null
         : TlsFailureMessages.SchannelClientCertificateNotImported(path);
 
-    private static bool OpensInWindows(byte[] contents, string? passphrase) =>
-        OpenSslPkcs12MacRefusal(contents, passphrase) is null && !Pkcs12EncryptionSchemes.IncludeOneWindowsRefuses(contents);
+    // Curl decrypts ciphers Windows' import does not, so it refuses them itself, as the curl.exe of Windows does (ADR-1975).
+    private static string? SchannelPkcs12ImportRefusal(string path, byte[] contents, string? passphrase) =>
+        OpenSslPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.SchannelClientCertificatePasswordBad(path)
+        : Pkcs12EncryptionSchemes.ErrorOfWindowsImport(contents) is { } error ? $"schannel: Failed to import cert file {path}, last error is {error}"
+        : null;
 
     // Schannel curl imports the file and presents its certificate and key (ADR-1240, measured with curl 8.22.0 Schannel on 2026-11-11).
     private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12WithEveryUsableKey(string path, byte[] contents, string? passphrase)
@@ -578,6 +583,10 @@ internal static class ClientCertificateLoader
             decrypted = Pkcs12Decryption.WithFirstKeyAlone(contents, passphrase ?? string.Empty, withLegacySchemes);
             return LoadDecryptedPkcs12(decrypted, securityLevel);
         }
+        catch (CipherFinalBlockLengthException)
+        {
+            return Failed(OpenSslPkcs12WrongFinalBlockLength);
+        }
         catch (AsnContentException)
         {
             // A cipher without padding decrypts to anything, and only then is it found to be no safe or key.
@@ -616,9 +625,10 @@ internal static class ClientCertificateLoader
         byte[] contents,
         int securityLevel)
     {
-        // Without a certificate that has its private key in the file, the BCL gives one without a key.
+        // Without a certificate that has its private key in the file, the BCL gives one without a key. It pairs the two by their
+        // localKeyID alone, where OpenSSL takes a certificate only when the key is its own (BL-7378).
         var certificate = X509CertificateLoader.LoadPkcs12(contents, null, Pkcs12KeyStorage);
-        if (!certificate.HasPrivateKey)
+        if (!certificate.HasPrivateKey || !IsKeyOfItsCertificate(certificate))
         {
             certificate.Dispose();
             return Failed(TlsFailureMessages.OpenSslPkcs12ClientCertificateMissing);
@@ -631,6 +641,27 @@ internal static class ClientCertificateLoader
         }
 
         return (WithFurtherCertificates(certificate, CertificatesBeside(certificate, certificates), securityLevel), null);
+    }
+
+    // Whether what the RSA or EC private key signs verifies with the certificate's public key. Other algorithms are left unchecked.
+    private static bool IsKeyOfItsCertificate(X509Certificate2 certificate)
+    {
+        byte[] signed = [1];
+        using var rsa = certificate.GetRSAPrivateKey();
+        if (rsa is not null)
+        {
+            using var publicKey = certificate.GetRSAPublicKey()!;
+            return publicKey.VerifyData(signed, rsa.SignData(signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        }
+
+        using var ecdsa = certificate.GetECDsaPrivateKey();
+        if (ecdsa is null)
+        {
+            return true;
+        }
+
+        using var ecPublicKey = certificate.GetECDsaPublicKey()!;
+        return ecPublicKey.VerifyData(signed, ecdsa.SignData(signed, HashAlgorithmName.SHA256), HashAlgorithmName.SHA256);
     }
 
     // The PKCS#12 file's key when it is one HandBuiltPrivateKeyReader reads, which the BCL's loader refuses (BL-7257), or null.

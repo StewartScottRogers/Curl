@@ -11,18 +11,17 @@ internal static class Pkcs12EncryptionSchemes
 {
     private const string Sm4CtrOid = "1.2.156.10197.1.104.7";
 
+    private const string Pkcs12SchemeArc = "1.2.840.113549.1.12.1.";
+
     // PKCS#12's own triple DES schemes, which are all of its schemes OpenSSL's default provider has.
     private static readonly HashSet<string> Pkcs12TripleDes = ["1.2.840.113549.1.12.1.3", "1.2.840.113549.1.12.1.4"];
 
-    // PBES2's AES, triple DES, DES and RC2, all in CBC mode, which the base class library's loader or Windows' own import decrypts.
+    // PBES2's AES in CBC mode, all that Windows' own import decrypts of PBES2.
     private static readonly HashSet<string> Pbes2CiphersOfWindows =
     [
         "2.16.840.1.101.3.4.1.2",
         "2.16.840.1.101.3.4.1.22",
         "2.16.840.1.101.3.4.1.42",
-        "1.2.840.113549.3.7",
-        "1.3.14.3.2.7",
-        "1.2.840.113549.3.2",
     ];
 
     /// <summary>
@@ -32,19 +31,28 @@ internal static class Pkcs12EncryptionSchemes
     /// <param name="contents">The PKCS#12 file.</param>
     /// <returns><see langword="false" /> too for a malformed file.</returns>
     public static bool IncludeOneOpenSslRefuses(byte[] contents) =>
-        Of(contents).Any(scheme => !Pkcs12TripleDes.Contains(scheme) && !Pbes2Cipher.IsKnown(scheme));
+        Of(contents).Any(found => !Pkcs12TripleDes.Contains(found.Scheme) && !Pbes2Cipher.IsKnown(found.Scheme));
 
-    /// <summary>Tells whether the file is under a scheme neither Windows' own import nor the base class library's loader has, such as Camellia.</summary>
-    /// <param name="contents">The PKCS#12 file.</param>
-    /// <returns><see langword="false" /> too for a malformed file.</returns>
-    public static bool IncludeOneWindowsRefuses(byte[] contents) =>
-        !Of(contents).All(scheme => Pkcs12TripleDes.Contains(scheme) || LegacyPasswordEncryption.IsKnown(scheme) || Pbes2CiphersOfWindows.Contains(scheme));
+    /// <summary>
+    /// The error Windows' own import gives the file's ciphers, or <see langword="null" /> when it has them: it takes PKCS#12's own
+    /// schemes and PBES2 with AES-CBC, and says one thing of a certificate safe it cannot open and another of a key (BL-7376).
+    /// </summary>
+    public static string? ErrorOfWindowsImport(byte[] contents)
+    {
+        var refused = Of(contents).Where(found => !IsTakenByWindows(found.Scheme)).ToList();
+        return refused.Count == 0 ? null
+            : refused.Any(found => found.IsOfSafe) ? "0x80090020"
+            : "0x80090005";
+    }
+
+    private static bool IsTakenByWindows(string scheme) =>
+        scheme.StartsWith(Pkcs12SchemeArc, StringComparison.Ordinal) || Pbes2CiphersOfWindows.Contains(scheme);
 
     /// <summary>Finds what LibreSSL says of the first scheme it does not take.</summary>
     /// <param name="contents">The PKCS#12 file.</param>
     /// <returns>The message curl prints, or <see langword="null" /> when it takes them all or the file is malformed.</returns>
     public static string? RefusalByLibreSsl(byte[] contents) =>
-        Of(contents).Find(scheme => !IsTakenByLibreSsl(scheme)) switch
+        Of(contents).Find(found => !IsTakenByLibreSsl(found.Scheme)).Scheme switch
         {
             null => null,
             Sm4CtrOid => TlsFailureMessages.LibreSslPkcs12CipherParameterError,
@@ -72,9 +80,9 @@ internal static class Pkcs12EncryptionSchemes
     /// <summary>Lists the schemes by object identifier, a PBES2 scheme by its cipher's.</summary>
     /// <param name="contents">The PKCS#12 file.</param>
     /// <returns>Nothing for a malformed file, and for a key inside an encrypted safe nothing of the key, which is not looked into.</returns>
-    private static List<string> Of(byte[] contents)
+    private static List<(string Scheme, bool IsOfSafe)> Of(byte[] contents)
     {
-        List<string> schemes = [];
+        List<(string Scheme, bool IsOfSafe)> schemes = [];
         try
         {
             var safes = Pkcs12Structure.ReadSafes(contents);
@@ -87,7 +95,7 @@ internal static class Pkcs12EncryptionSchemes
                     : EncryptionOfFirstKey(content.ReadOctetString(), ref hasFoundKey);
                 if (encryption is not null)
                 {
-                    schemes.Add(NameOf(encryption));
+                    schemes.Add((NameOf(encryption), contentType == Pkcs12Structure.EncryptedDataOid));
                 }
             }
 

@@ -69,6 +69,24 @@ internal static class Pkcs12FileBuilder
             }
         }));
 
+    /// <summary>Gives a bag the <c>localKeyID</c> attribute that pairs a key with a certificate.</summary>
+    public static byte[] WithLocalKeyId(byte[] bag)
+    {
+        var values = new AsnReader(bag, AsnEncodingRules.BER).ReadSequence();
+        return Sequence(values.ReadEncodedValue().ToArray(), values.ReadEncodedValue().ToArray(), Encode(writer =>
+        {
+            using (writer.PushSetOf())
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier("1.2.840.113549.1.9.21");
+                using (writer.PushSetOf())
+                {
+                    writer.WriteOctetString([1, 2, 3, 4]);
+                }
+            }
+        }));
+    }
+
     /// <summary>Encodes a bag that says its key is encrypted by the algorithm, and holds nothing a passphrase would open.</summary>
     public static byte[] UnopenableKeyBag(byte[] algorithm) => EncryptedKeyBag(algorithm, new byte[16]);
 
