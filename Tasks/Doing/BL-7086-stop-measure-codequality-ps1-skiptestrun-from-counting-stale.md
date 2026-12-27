@@ -31,3 +31,4 @@ Reported by the lane that fixed BL-6994: it miscounts when a test output folder 
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 6ae0d2d6 c271975f efc6e1b7.
