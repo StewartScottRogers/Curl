@@ -28,6 +28,7 @@ Found in BL-7139. Server sends `HTTP/1.1 200 OK\r\nbad\r\n` and holds the connec
 ## Notes
 
 Commits: 8da31acf22 and follow-ups on work/dark-factory, then 'fix(http,engine): BL-7401 count no head byte shown after the -m timeout message'. Cause: the reply head readers judged a held colon-less line only when it ended. Cases h1-h8 give curl's exit, -v, -D and -w numbers over http and ws. ADR-1980. Measured with curl 8.24.0 on Windows only (no 8.24.0 on Linux: WSL has 8.18.0, Docker closed).
+- 2026-12-27, Linux: all 54 cases of BL-7401 to BL-7404 and their neighbours run over http and ws in a Debian 13 container with no network (curl 8.24.0 built from source; Curl published for linux-x64 from the head of work/dark-factory). curl gives the same output as on Windows in every case measured on both, and Curl differs from curl in the same cases as on Windows, all filed (BL-7443, BL-7444, BL-7447). Nothing differs on Linux only.
 
 ## Log
 
