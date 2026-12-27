@@ -110,6 +110,20 @@ public sealed class FitnessExt316And320Tests
     }
 
     [TestMethod]
+    [DataRow(HttpAuthSchemes.Negotiate)]
+    [DataRow(HttpAuthSchemes.Ntlm)]
+    [DataRow(HttpAuthSchemes.Any)]
+    public async Task ExecuteAsync_ALoginThatMayUseTheOperatingSystemsTicket_IsNotCached_Adr2002(HttpAuthSchemes schemes)
+    {
+        var origin = Origin();
+        var http = new Curl.Protocol.Abstractions.HttpRequestOptions { AuthSchemes = schemes };
+
+        await origin.RunAsync(Url, http, credentials: new(string.Empty, string.Empty));
+        await origin.RunAsync(Url, http, credentials: new(string.Empty, string.Empty));
+
+        Assert.HasCount(2, origin.Requests);
+    }
+    [TestMethod]
     public void RoutingOptionsOf_GivesALineForEachOptionGiven()
     {
         var lines = ExtensionConnectionOverrides.RoutingOptionsOf(("doh-url", "https://doh"), ("dns-servers", null));
