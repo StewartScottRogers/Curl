@@ -157,11 +157,12 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Reports <c>abort upload after having sent N bytes</c> once the response is over when an HTTP/2 or HTTP/3 upload was given up
-    /// for the request that answers its 401 or 407, as curl 8.24.0 does (measured, BL-7436 Notes).
+    /// for the request that answers its 401 or 407, as curl 8.24.0 does (measured, BL-7436 Notes), however little was left when
+    /// <c>--limit-rate</c> held it back (measured, BL-7441 Notes).
     /// </summary>
     private static void ReportStreamUploadAbortedForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload)
     {
-        if (IsAuthChallengeRetried(head, retry) && ClosesStreamUpload(plan, head, upload))
+        if (IsAuthChallengeRetried(head, retry) && (upload.StoppedAtStreamRateWait || ClosesStreamUpload(plan, head, upload)))
         {
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(upload.BytesSent));
         }

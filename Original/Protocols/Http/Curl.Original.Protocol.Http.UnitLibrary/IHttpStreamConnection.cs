@@ -59,6 +59,17 @@ internal interface IHttpStreamConnection : IConnection
     HttpUploadTurns? Turns { get; set; }
 
     /// <summary>
+    /// Takes the frames that arrive while <c>--limit-rate</c> or a read of the body's source, <paramref name="held" />, keeps
+    /// the upload waiting, until that is over, something stops the upload, or a final status under 300 hands the response to
+    /// its reader (<see cref="Turns" />), as curl 8.24.0 reads the response meanwhile (measured, BL-7441 Notes).
+    /// </summary>
+    /// <param name="held">What keeps the upload waiting; it is not awaited to its end when something stops the upload.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns><see langword="true" /> when nothing more of the body is sent.</returns>
+    /// <exception cref="HttpTransferException">The stream failed before any response head (exit 16, 18, 56 or 92).</exception>
+    ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Fails, once the upload beside the response has ended, with a failure the upload met after the response had ended,
     /// which no read of the response reports.
     /// </summary>
