@@ -81,3 +81,17 @@ Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Me
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with libcurl 8.24.0 on Linux and Windows (BL-7410 Notes): a `401`
 that is answered with a resend gives up the rest of the held-up upload and closes the connection, with and without `CURLOPT_KEEP_SENDING_ON_ERROR`. Curl
 does the same: what is still being sent, or read from the body's source, has ended before the body is rewound.
+
+## Amendment, 2026-12-27 (BL-7418, BL-7413): a 1xx head is written when it arrives, and when the response is read stays as it is
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 over plain HTTP/1.1 on Linux and Windows (the
+tasks' Notes).
+
+- A 1xx head that arrives while a write, or a read of the body that is raced against the response, is held up is read and written at once, by the upload in
+  its own turn. This replaces "interim replies are read past, and once the body is sent they reach the response's reader" of the first decision. One that
+  arrives while the socket takes every write waits for the next write held up or for the end of the body.
+- The reader of a `100 Continue` that ends the wait takes nothing of what follows it. A 413 in the same segment was lost to the search for a status, and the
+  upload then waited until `-m`, where curl delivers the 413.
+- The response is still read only once a write does not complete at once. Reading it from the second write on was tried for a server that answers and resets
+  at once on Windows (BL-7413) and rejected: the native build delivers such a response as often as curl does without it, and only a build that is compiled as
+  it runs loses the race more often.
