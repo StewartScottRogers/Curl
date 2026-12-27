@@ -22,9 +22,11 @@ Left out of BL-7359 (ADR-1954). Read, not reproduced in Curl: curl 8.24.0 (WinLD
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin both behaviours, measured with curl 8.24.0 against a loopback server, with an injected `TimeProvider` for the wait.
+- [x] Unit tests pin both behaviours, measured with curl 8.24.0 against a loopback server, with an injected `TimeProvider` for the wait.
 
 ## Notes
+
+Commit `fix(ldap): BL-7409 ...`, ADR-1984. Measured with curl 8.24.0 (Windows) against a server on this computer: over `ldap` a closed bind (simple, or the logon's reads and first bind) is made again on a new connection; `ldaps` does not reconnect; a silent simple bind is `Timeout` after 30 s (`ldap` from the start: 30 s for LDAPv3, 30 s for LDAPv2), a silent rebind for the search `Server Down`. The built Curl gave curl's exit and text in the five simple-bind cases run; the logon over a reconnect is unit-tested only, with a fake security package. Not matched and left: the rebind for the search numbers its BindRequest 1 where curl sends 3 (from BL-7359). OpenLDAP (Linux) is unchanged and was not measured for this task. Gates: all consuming test projects passed with one branch gap, closed and re-measured from the LDAP tests (0 failing). Also adds the missing final newline of `FitnessStd306Tests.cs`.
 
 ## Log
 
