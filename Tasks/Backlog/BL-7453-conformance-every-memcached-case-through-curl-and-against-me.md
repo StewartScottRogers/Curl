@@ -25,7 +25,7 @@ Run memcached in containers on this computer only, with a throwaway certificate 
 ## Acceptance criteria
 
 - [ ] M1 to M17 and L1 to L4 pass over TCP and TLS against the reference server, bytes sent, output and exit code compared.
-- [ ] C1 to C6 pass, with the exit code and, where the spec says so, that nothing was sent.
+- [ ] C1 to C7 pass (C7, the range of `exptime`, came with version 3 of the spec: https://github.com/StewartScottRogers/Surly/blob/19a82578c/Documentation/Planning/Protocols-In-Work/Memcached.md), with the exit code and, where the spec says so, that nothing was sent.
 - [ ] The built Curl passes the same M and L cases against memcached 1.6.39 with and without its login (`-Y`) and its TLS (`-Z`). The commands are in the Notes.
 - [ ] `-u` leaves no item `auth` on a memcached without a login, measured with a `get auth` afterwards.
 - [ ] The tests are platform-neutral, M5's `café` included.
