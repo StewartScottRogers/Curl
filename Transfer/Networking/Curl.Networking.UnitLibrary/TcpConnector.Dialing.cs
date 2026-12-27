@@ -70,7 +70,7 @@ public sealed partial class TcpConnector
     private static string HostWithoutZoneId(string host) =>
         host.IndexOf('%', StringComparison.Ordinal) is var zone and > 0 && host.Contains(':') ? host[..zone] : host;
 
-    private static string DialFailureText(LocalBindFailure? lastBindFailure) => lastBindFailure switch
+    internal static string DialFailureText(LocalBindFailure? lastBindFailure) => lastBindFailure switch
     {
         LocalBindFailure.InterfaceFailed => "Failed binding local connection end",
         LocalBindFailure.BadArgument => "A libcurl function was given a bad argument",
