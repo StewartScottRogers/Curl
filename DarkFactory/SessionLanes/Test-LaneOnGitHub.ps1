@@ -1,0 +1,35 @@
+# Has GitHub's computers run the full CI workflow on a lane's committed work before it is pushed to work/dark-factory: every fast test on
+# Windows and Linux and all four quality gates, the same jobs that a push to work/dark-factory runs. Use it when this computer's
+# build slots are taken. The files tested are exactly those of the worktree's HEAD, on the branch lane-check/lane-<n>; each check is
+# added on top of the last, so nothing is ever force-pushed. The repository is public, and so is what this sends.
+# Usage: pwsh -NoProfile -File Test-LaneOnGitHub.ps1 -Lane <n>
+# It prints the run's result and ends with exit code 0 only when the whole run passed.
+param([Parameter(Mandatory)][ValidateRange(1, 99)][int]$Lane)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'SessionLanePaths.ps1')
+$tree = "$(Get-MainCheckout).lanes/lane-$Lane"
+if (-not (Test-Path -LiteralPath $tree)) { throw "$tree does not exist." }
+if (@(git -C $tree status --porcelain).Count) { throw "$tree has uncommitted changes, which would not be tested. Commit them first." }
+$branch = "lane-check/lane-$Lane"
+$ErrorActionPreference = 'Continue'   # git reports progress on stderr, which Windows PowerShell takes for an error
+git -C $tree fetch -q origin work/dark-factory
+if ($LASTEXITCODE) { throw 'Fetching work/dark-factory failed.' }
+$base = "$(git -C $tree rev-parse FETCH_HEAD)".Trim()
+git -C $tree merge-base --is-ancestor $base HEAD
+if ($LASTEXITCODE) { throw 'The lane is behind work/dark-factory. Rebase first, so that what is tested is what will be pushed.' }
+$parents = @('-p', 'HEAD')
+if (@(git -C $tree ls-remote origin "refs/heads/$branch")) {
+    git -C $tree fetch -q origin $branch
+    if ($LASTEXITCODE) { throw 'Fetching the last check failed.' }
+    $parents += '-p', "$(git -C $tree rev-parse FETCH_HEAD)".Trim()
+}
+$commit = "$(git -C $tree commit-tree 'HEAD^{tree}' @parents -m "test(lane-$Lane): check $("$(git -C $tree rev-parse --short HEAD)".Trim()) before it is pushed, not for merging")".Trim()
+if ($commit -notmatch '^[0-9a-f]{40}$') { throw 'No commit was made.' }
+git -C $tree push -q origin "${commit}:refs/heads/$branch"
+if ($LASTEXITCODE) { throw 'Pushing the check failed.' }
+"checking lane ${Lane}: HEAD $("$(git -C $tree rev-parse --short HEAD)".Trim()) as $($commit.Substring(0, 10)) on $branch"
+$result = @(& (Get-FactoryPowerShellExe) -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Wait-CiRun.ps1') -Branch $branch -Commit $commit -Hours 2)
+$result
+if ($result -match '^RUN \d+ [0-9a-f]+ completed/success$') { "PASSED: the whole CI run passed for lane $Lane's HEAD."; exit 0 }
+'NOT PASSED: read the failed jobs above, or the run on GitHub.'
+exit 1
