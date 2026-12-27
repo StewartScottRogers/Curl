@@ -28,10 +28,10 @@ Run memcached in containers on this computer only, with a throwaway certificate 
 - [x] C1 to C7 pass (C7, the range of `exptime`, came with version 3 of the spec: https://github.com/StewartScottRogers/Surly/blob/19a82578c/Documentation/Planning/Protocols-In-Work/Memcached.md), with the exit code and, where the spec says so, that nothing was sent.
 - [x] The built Curl passes the same M and L cases against memcached 1.6.39 with and without its login (`-Y`) and its TLS (`-Z`). The commands are in the Notes.
 - [x] `-u` leaves no item `auth` on a memcached without a login, measured with a `get auth` afterwards.
-- [ ] The tests are platform-neutral, M5's `café` included.
+- [x] The tests are platform-neutral, M5's `café` included.
 - [x] Each fault found is fixed with a focused unit test or has a task.
 - [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -52,3 +52,4 @@ Not measured: Linux and macOS against real memcached; a client certificate (`--c
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 11964260 50a6d498 464ddda4 fa8d857c 06b7e36d 13854145 162f8b9f 5b435bc9.
