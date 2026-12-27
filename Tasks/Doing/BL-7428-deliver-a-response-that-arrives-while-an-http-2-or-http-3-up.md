@@ -41,3 +41,4 @@ and `FitnessStd459Tests` then fails. BL-7417 also changes how an HTTP/2 upload g
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: aca4b928 8e11bbdb 99ac6f5e 40307d67 c271975f.
