@@ -273,8 +273,10 @@ internal sealed class HttpResponseHeadReader
     // What came of a status line refused as not beginning HTTP/.
     private byte[] refusedStatusBytes = [];
 
-    // The whole colon-less header line held while the byte after it is awaited.
-    private byte[]? colonlessLineHeld;
+    // The whole header line held while the byte after it is awaited, and whether it has no colon.
+    private byte[]? lineHeld;
+
+    private bool heldLineIsColonless;
 
     private HttpTransferException? deferredCodeRefusal;
 
@@ -312,9 +314,9 @@ internal sealed class HttpResponseHeadReader
     internal void ReportLinesCutByTimeout()
     {
         byte[] unfinishedLine = lines.TakeRemaining();
-        if (colonlessLineHeld is { } colonless)
+        if (lineHeld is { } held)
         {
-            HoldColonlessCutOffLine(colonless, unfinishedLine);
+            HoldCutOffHeldLine(held, unfinishedLine);
         }
         else if (unfinishedLine.Length > 0 && !HttpLine.IsBlank((char)unfinishedLine[0]))
         {
@@ -949,20 +951,15 @@ internal sealed class HttpResponseHeadReader
             }
 
             bool folds = builder.FoldsIntoPendingHeader(line);
-            if (IsColonlessHeader(line, folds) && await ClosesAfterColonlessLineAsync(bytes, cancellationToken).ConfigureAwait(false))
+            if (IsJudgedByTheNextByte(line, folds) && await ClosesAfterHeldLineAsync(bytes, line, folds, cancellationToken).ConfigureAwait(false))
             {
-                DropColonlessLastLine(bytes);
+                EndHeadAtHeldLine(statusLine, bytes, line, folds);
                 return true;
             }
 
+            line.RefuseCarriageReturn();
             AddLineReleasingWholeHeaderBeforeColonlessLine(line, folds);
-            if (!folds)
-            {
-                ReleaseHeldHeader();
-                heldHeaderInfoLine = InfoLineBefore(statusLine, line.Content);
-            }
-
-            heldHeaderLines.Add(bytes);
+            HoldHeaderLine(statusLine, bytes, line, folds);
             if (HeadersStoredBefore + informationalHeaderCount == MaximumHeaderCount)
             {
                 throw TooManyHeaders();
@@ -973,17 +970,57 @@ internal sealed class HttpResponseHeadReader
         return true;
     }
 
-    // Holds the line while the next byte is awaited, so a timeout meanwhile finds it (BL-7401).
-    private async ValueTask<bool> ClosesAfterColonlessLineAsync(byte[] bytes, CancellationToken cancellationToken)
+    // A line curl would refuse, which it does only once the byte after it is in.
+    private bool IsJudgedByTheNextByte(HttpLine line, bool folds) => IsColonlessHeader(line, folds) || builder.Refuses(line);
+
+    // Holds the line while the next byte is awaited, so a timeout meanwhile finds it (BL-7401). A line with a colon is
+    // then part of the head; a colon-less one is not.
+    private async ValueTask<bool> ClosesAfterHeldLineAsync(byte[] bytes, HttpLine line, bool folds, CancellationToken cancellationToken)
     {
-        colonlessLineHeld = bytes;
-        bool closes = await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false);
-        colonlessLineHeld = null;
+        bool isColonless = IsColonlessHeader(line, folds);
+        lineHeld = bytes;
+        heldLineIsColonless = isColonless;
+        bool closes;
+        try
+        {
+            closes = await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!isColonless)
+        {
+            builder.AddCutLine(line);
+            throw;
+        }
+
+        lineHeld = null;
         return closes;
     }
 
-    private static bool IsColonlessHeader(HttpLine line, bool folds) =>
-        !folds && !line.Content.Contains(':', StringComparison.Ordinal) && !line.Content.Contains('\0', StringComparison.Ordinal);
+    // The close came before the byte that would have judged the line: a colon-less one is dropped, any other is kept (BL-7404).
+    private void EndHeadAtHeldLine(HttpStatusLine statusLine, byte[] bytes, HttpLine line, bool folds)
+    {
+        if (IsColonlessHeader(line, folds))
+        {
+            DropColonlessLastLine(bytes);
+            return;
+        }
+
+        builder.AddCutLine(line);
+        HoldHeaderLine(statusLine, bytes, line, folds);
+        EndHeadAtClose();
+    }
+
+    private void HoldHeaderLine(HttpStatusLine statusLine, byte[] bytes, HttpLine line, bool folds)
+    {
+        if (!folds)
+        {
+            ReleaseHeldHeader();
+            heldHeaderInfoLine = InfoLineBefore(statusLine, line.Content);
+        }
+
+        heldHeaderLines.Add(bytes);
+    }
+
+    private static bool IsColonlessHeader(HttpLine line, bool folds) => !folds && !line.Content.Contains(':', StringComparison.Ordinal);
 
     /// <summary>
     /// Drops the colon-less line the peer closed after, which curl 8.24.0 does not refuse (measured, BL-7139):
@@ -997,6 +1034,18 @@ internal sealed class HttpResponseHeadReader
         builder.EndHeadAtClose([]);
         ReleaseHeldHeader();
         HoldColonlessCutOffLine(bytes, unfinishedLine);
+    }
+
+    // A held line with a colon is part of the head, so only -v's showing of it is left.
+    private void HoldCutOffHeldLine(byte[] held, byte[] unfinishedLine)
+    {
+        if (heldLineIsColonless)
+        {
+            HoldColonlessCutOffLine(held, unfinishedLine);
+            return;
+        }
+
+        cutOffLines.Add(held);
     }
 
     // A colon-less line with a half-read continuation after it is shown without its line ending and draws no line of its own.
