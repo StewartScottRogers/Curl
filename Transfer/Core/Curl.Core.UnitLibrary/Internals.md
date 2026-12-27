@@ -69,7 +69,9 @@ hop's URL (ADR-0226); without one, only a hop to the first URL's origin keeps it
 user information or fragment, as its `Referer`, and the merged report's `Referer` is the last
 one sent, which `%{referer}` prints (ADR-0101, BL-361). Each target that parses with a scheme
 curl knows is reported as `Issue another request to this URL: '<target>'` before the HSTS
-switch and the `--proto-redir` check, never after a `--max-redirs` refusal (BL-907). Right
+switch and the `--proto-redir` check, never after a `--max-redirs` refusal (BL-907). An upload
+is rewound just before that line, so a failed rewind's `-v` lines come first, and it ends the
+chain (exit 65) ahead of any later refusal (BL-7245). Right
 after it comes curl's `http_switch_to_get` line when a redirect switches the method - a POST
 on a 301 or 302 without `--post301`/`--post302`, every 303 but a POST under `--post303`:
 `Switch to GET because of <code> response` under `--follow` for anything but a plain GET, or
