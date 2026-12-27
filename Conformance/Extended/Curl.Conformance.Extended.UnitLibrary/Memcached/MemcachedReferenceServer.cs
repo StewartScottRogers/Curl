@@ -74,6 +74,12 @@ public sealed class MemcachedReferenceServer(string? account = null, TimeProvide
 
     private static byte[] Latin1(string text) => Encoding.Latin1.GetBytes(text);
 
+    private static bool IsLogin(string[] words, out int length)
+    {
+        length = 0;
+        return words.Length >= 5 && words[0] == "set" && int.TryParse(words[4], NumberStyles.None, CultureInfo.InvariantCulture, out length);
+    }
+
     /// <summary>
     /// Before the login a <c>set</c> of any key is the login, its data the user name and the password; every other line is
     /// refused. memcached sends only the last reply to the lines that arrived together, so a refusal another line has
@@ -81,9 +87,9 @@ public sealed class MemcachedReferenceServer(string? account = null, TimeProvide
     /// </summary>
     private async ValueTask<(byte[]? Reply, bool LoggedIn)> AnswerBeforeLoginAsync(string[] words, MemcachedReferenceRequestReader reader, CancellationToken cancellationToken)
     {
-        if (words is not ["set", _, _, _, var size, ..] || !int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out int length))
+        if (!IsLogin(words, out int length))
         {
-            return (reader.HoldsAnotherLine ? [] : Latin1(Unauthenticated), false);
+            return (Refusal(reader, Unauthenticated), false);
         }
 
         (bool whole, byte[]? data) = await reader.ReadDataAsync(length, cancellationToken).ConfigureAwait(false);
@@ -92,17 +98,23 @@ public sealed class MemcachedReferenceServer(string? account = null, TimeProvide
             return (null, false);
         }
 
-        string[] offered = Encoding.Latin1.GetString(data ?? []).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (offered.Length < 2)
-        {
-            return (Latin1("CLIENT_ERROR bad authentication token format\r\n"), false);
-        }
-
-        // memcached looks at the first two words alone (measured).
-        bool right = $"{offered[0]} {offered[1]}" == account;
-        return (Latin1(right ? "STORED\r\n" : "CLIENT_ERROR authentication failure\r\n"), right);
+        string? refusal = data is null ? "CLIENT_ERROR bad command line termination\r\n" : RefusalOfLogin(Encoding.Latin1.GetString(data));
+        return refusal is null ? (Latin1("STORED\r\n"), true) : (Refusal(reader, refusal), false);
     }
 
+    private static byte[] Refusal(MemcachedReferenceRequestReader reader, string reply) => reader.HoldsAnotherLine ? [] : Latin1(reply);
+
+    // memcached looks at the first two words alone (measured).
+    private string? RefusalOfLogin(string data)
+    {
+        string[] offered = data.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (offered.Length < 2)
+        {
+            return "CLIENT_ERROR bad authentication token format\r\n";
+        }
+
+        return $"{offered[0]} {offered[1]}" == account ? null : "CLIENT_ERROR authentication failure\r\n";
+    }
     // The reply to one command, or null when the client closed inside its data.
     private async ValueTask<byte[]?> AnswerAsync(string[] words, MemcachedReferenceRequestReader reader, CancellationToken cancellationToken)
     {

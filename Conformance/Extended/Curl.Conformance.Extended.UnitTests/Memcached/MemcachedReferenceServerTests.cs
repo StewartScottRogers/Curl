@@ -153,6 +153,8 @@ public sealed class MemcachedReferenceServerTests
             ("set k 0 0 x\r\n", Unauthenticated),
             ("set auth 0 0 11\r\nalice wrong\r\n", "CLIENT_ERROR authentication failure\r\n"),
             ("quit\r\n", Unauthenticated),
+            ("set auth 0 0 12\r\nalice s3cretXX", "CLIENT_ERROR bad command line termination\r\n"),
+            ("set auth 0 0 5\r\nalice s3cret\r\n", Unauthenticated),
             ("set auth 0 0 14\r\nalice s3cret x\r\n", "STORED\r\n"),
         ]);
     }

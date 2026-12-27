@@ -33,6 +33,30 @@ Needs nothing from the client, so it is built at the same time. The Redis and Sy
 
 ## Notes
 
+Measured on 2026-12-27 (lane 2): the official `memcached:1.6.39` image, ports bound to 127.0.0.1 only:
+`docker run -d --rm --name lane2-mc -p 127.0.0.1:21211:11211 memcached:1.6.39`, and with `-v <authfile>:/auth:ro ... memcached -Y /auth`
+(the file holds `alice:s3cret`). A PowerShell script wrote each request's raw bytes to a `TcpClient` and read the reply until it
+paused. TLS was not measured against memcached: it changes no reply of the text protocol.
+
+- **M1 to M17 answer byte for byte as the spec's table says**, on one connection. M5 and M6 as UTF-8 bytes. After M11,
+  `get visits` gives `VALUE visits 0 2\r\n0 \r\nEND\r\n`.
+- **L1 to L4 answer as the spec says.** L4: without `-Y`, `version` is `VERSION 1.6.39\r\n`, and a `set auth` stores an item.
+- Before login, `get greeting` and `add k 0 0 5\r\nhello\r\n` sent as one write: each gets one `CLIENT_ERROR unauthenticated\r\n`.
+
+Where memcached differs from the spec (reported to the coordinating session, not settled here):
+
+1. Before login memcached sends only the last reply to the lines that arrive in one read. R11 (`add` before login) is
+   `CLIENT_ERROR unauthenticated\r\n` **once**, not twice; twice only when the data line arrives in a later read. The same rule
+   loses `version`'s reply when `version\r\nset auth 0 0 12\r\nalice s3cret\r\n` is one write: only `STORED\r\n` comes back.
+2. R6, `set greeting 0 0 5\r\nhelloXX\r\n`: `CLIENT_ERROR bad data chunk\r\nERROR\r\n`; the spec gives the first line alone.
+3. Not in the spec: a login whose data is not followed by `\r\n` is `CLIENT_ERROR bad command line termination\r\n`; the login
+   looks at the first two words alone (`alice s3cret x` is `STORED`); flags above 4294967295 are taken and keep their low 32 bits.
+
+R9 and R12 answer as the spec says.
+
+The server is `Memcached/MemcachedReferenceServer.cs`; it sends its `unauthenticated` reply only when no other whole line came with the
+refused one, which gives the measured one-reply-per-read answer. `stats` gives four of memcached's lines, not its ~90.
+
 ## Log
 
 - 2026-12-27: Created.

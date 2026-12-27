@@ -53,19 +53,28 @@ internal sealed class MemcachedReferenceItems(TimeProvider time)
         lock (gate)
         {
             Item? old = Find(key);
-            return command switch
+            Item given = new(data, flags, ExpiryOf(exptime));
+            if (command == "set")
             {
-                "set" => Put(key, new Item(data, flags, ExpiryOf(exptime))),
-                "add" => old is null ? Put(key, new Item(data, flags, ExpiryOf(exptime))) : NotStored,
-                "replace" => old is null ? NotStored : Put(key, new Item(data, flags, ExpiryOf(exptime))),
+                return Put(key, given);
+            }
 
-                // append and prepend keep the item's own flags and expiry.
-                "append" => old is null ? NotStored : Put(key, old with { Value = [.. old.Value, .. data] }),
-                _ => old is null ? NotStored : Put(key, old with { Value = [.. data, .. old.Value] }),
-            };
+            if (command == "add")
+            {
+                return old is null ? Put(key, given) : NotStored;
+            }
+
+            return old is null ? NotStored : Put(key, Combine(command, old, given));
         }
     }
 
+    // replace takes the new item; append and prepend keep the old item's flags and expiry.
+    private static Item Combine(string command, Item old, Item given) => command switch
+    {
+        "replace" => given,
+        "append" => old with { Value = [.. old.Value, .. given.Value] },
+        _ => old with { Value = [.. given.Value, .. old.Value] },
+    };
     /// <summary>Refuses a value over <see cref="LargestValue" />; after <c>set</c> alone the older value goes too (measured).</summary>
     internal string RefuseTooLarge(string command, string key)
     {
