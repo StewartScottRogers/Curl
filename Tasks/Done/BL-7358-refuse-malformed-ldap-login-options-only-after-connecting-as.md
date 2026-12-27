@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7358 — Refuse malformed LDAP --login-options only after connecting, as the OpenLDAP build of curl 8.24.0 does
 
@@ -33,3 +33,4 @@ Commit `fix(ldap): BL-7358 ...`. Cause: the OpenLDAP dialect checked `--login-op
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: e993ed80 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52068962962 passed

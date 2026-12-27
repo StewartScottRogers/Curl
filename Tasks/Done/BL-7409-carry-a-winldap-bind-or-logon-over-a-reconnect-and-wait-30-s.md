@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-26
 ---
 # BL-7409 — Carry a WinLDAP bind or logon over a reconnect and wait 30 seconds on a silent server, as curl 8.24.0 does
 
@@ -32,3 +32,4 @@ Commit `fix(ldap): BL-7409 ...`, ADR-1984. Measured with curl 8.24.0 (Windows) a
 
 - 2026-12-26: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 4343c235.
+- 2026-12-26: Doing -> Done. CI run 52068962962 passed
