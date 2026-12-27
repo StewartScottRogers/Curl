@@ -22,7 +22,6 @@ public sealed class EngineCompositionDnsTraceTests
 
     [TestMethod]
     [DataRow("dns")]
-    [DataRow("doh")]
     [DataRow("tls,DNS")]
     public async Task Connect_UnderTraceConfigDns_WritesTheDnsFilterLinesAroundTheConnect(string components)
     {
@@ -50,6 +49,7 @@ public sealed class EngineCompositionDnsTraceTests
     [DataRow("tls")]
     [DataRow("dns,-dns")]
     [DataRow("all,-all")]
+    [DataRow("doh")]
     public async Task Connect_WithoutTheDnsComponent_WritesNoDnsLine(string components)
     {
         List<string> lines = await ConnectAsync("-v", "--trace-config", components);

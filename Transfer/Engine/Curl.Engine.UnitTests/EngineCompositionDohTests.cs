@@ -117,12 +117,12 @@ public sealed class EngineCompositionDohTests
     }
 
     [TestMethod]
-    [DataRow("doh")]
     [DataRow("dns")]
     [DataRow("network")]
-    public async Task Connect_UnderTraceConfigDnsOrDoh_WritesTheDnsFilterAndDohLinesToTheTransfer(string component)
+    [DataRow("doh,dns")]
+    public async Task Connect_UnderTraceConfigDns_WritesTheDnsFilterAndDohLinesToTheTransfer(string component)
     {
-        // curl -v --trace-config doh (or dns, which writes the same) --doh-url ... http://example.test:P/:
+        // curl -v --trace-config dns --doh-url ... http://example.test:P/:
         // the filter's lines, each query's completed line or, for the AAAA answer that does not decode,
         // its error line, then the resolve and Trying (measured, BL-1102 Notes; the error line as
         // BL-2970 measured it with curl 8.22.0), each DoH sub-transfer's
@@ -159,6 +159,20 @@ public sealed class EngineCompositionDohTests
                 "[DNS] destroy",
             },
             events.Info.Where(line => !line.StartsWith("[HAPPY-EYEBALLS]", StringComparison.Ordinal) && !line.StartsWith("[TCP]", StringComparison.Ordinal) && !line.StartsWith("[TIMER]", StringComparison.Ordinal)).ToArray());
+    }
+
+    [TestMethod]
+    public async Task Connect_UnderTraceConfigDohAlone_WritesTheDohLinesAndNoDnsLine()
+    {
+        // curl 8.24.0 -v --trace-config doh: the [DoH] lines and no [DNS] line, on Windows and Linux (BL-7437).
+        ScriptedConnector dohServer = new([AAnswer, AAnswer]);
+        RecordingEvents events = new();
+
+        await ConnectAsync(DohUrl, dohServer, new ScriptedConnector([]), events, "--doh-insecure", "-v", "--trace-config", "doh");
+
+        Diagnostics.Act("lines", string.Join(" | ", events.Info));
+        Assert.Contains("[DoH] DoH request complete, 0 to go", events.Info);
+        Assert.IsFalse(events.Info.Any(line => line.Contains("[DNS]", StringComparison.Ordinal)));
     }
 
     [TestMethod]
@@ -392,7 +406,7 @@ public sealed class EngineCompositionDohTests
         params string[] arguments)
     {
         CommandLineOptions options = Parse([.. arguments, "--doh-url", dohUrl]);
-        FlowScopedTransferEvents? resolverEvents = EngineComposition.TracesDns(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new() : null;
+        FlowScopedTransferEvents? resolverEvents = EngineComposition.TracesResolver(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new() : null;
         TcpConnector connector = EngineComposition.CreateTcpConnector(
             EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.TraceComponentsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options),
             EngineComposition.CreateDohResolver(dohUrl, dohServer, EngineComposition.AddressFamilyOf(EasyOptionsFromCommandLine.NetworkOf(options)), resolverEvents),

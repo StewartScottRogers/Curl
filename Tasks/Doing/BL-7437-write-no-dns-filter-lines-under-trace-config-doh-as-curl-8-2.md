@@ -26,11 +26,20 @@ Seen beside BL-7365 on 2026-12-27: `-v --trace-config doh` with a loopback DoH s
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured under `--trace-config doh`, `dns` and `all`, and Curl writes `[DNS]` lines for the same ones.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl 8.24.0 is measured under `--trace-config doh`, `dns` and `all`, and Curl writes `[DNS]` lines for the same ones.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Measured 2026-12-27 against loopback servers, curl 8.24.0 on Windows and Linux, `-v --doh-url`: `doh` writes no `[DNS]`
+  line; `dns` and `all` do. Native Curl wrote them under all three.
+- Fix in `Curl.Engine.UnitLibrary`, not Networking: `TracesDns` no longer counts `doh`; the new `TracesResolver` still
+  gives the DoH resolver the transfer's events under it. ADR-0356 amended.
+- Engine tests 3733 passed, gates 0 failing with the consumer suites. `dotnet format` is clean for the library; on the
+  test project it names only files this task did not change.
+- Left as it is: the text of the `[DNS]` lines under `dns` and `all` still differs from 8.24.0 (`[A+AAAA]`, cache and
+  poll lines).
 
 ## Log
 
