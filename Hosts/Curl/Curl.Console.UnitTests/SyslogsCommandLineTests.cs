@@ -113,8 +113,10 @@ public sealed class SyslogsCommandLineTests
     }
 
     // Under TLS 1.3 the collector judges the client after curl's handshake has ended, so only reading finds the refusal.
+    // Windows only: on Linux this in-memory SslStream server refuses without an alert reaching curl (measured on CI, exit 0).
+    // The alert's path is pinned everywhere by SyslogTlsTransportTests.
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)]
+    [OSCondition(OperatingSystems.Windows)]
     public async Task RunAsync_CollectorRejectsTheClientUnderTls13_DoesNotEndWithExit0()
     {
         using X509Certificate2 certificate = Certificate();
