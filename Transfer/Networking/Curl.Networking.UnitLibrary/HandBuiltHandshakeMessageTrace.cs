@@ -267,10 +267,13 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     /// <param name="fault">What was wrong with the record or message refused, when that is known.</param>
     internal void HoldAlertOfItsOwn(TlsAlertDescription alert, TlsReadFault? fault = null)
     {
-        var isCapped = alert == TlsAlertDescription.UnexpectedMessage
-            && fault is not (TlsReadFault.InvalidAlert or TlsReadFault.TooManyWarningAlerts or TlsReadFault.RecordTooSmall);
+        var isCapped = alert == TlsAlertDescription.UnexpectedMessage && !FaultsKeepingTheVersion.Contains(fault);
         HoldSentAlertInPlaceOfItsRecordHeader(alert, isCapped ? Tls12WireVersion : 0);
     }
+
+    // The faults whose unexpected_message OpenSSL traces with the version in use, not as TLS 1.2 (STD-497, ADR-1997).
+    private static readonly TlsReadFault?[] FaultsKeepingTheVersion =
+        [TlsReadFault.InvalidAlert, TlsReadFault.TooManyWarningAlerts, TlsReadFault.RecordTooSmall];
 
     // The cipher lists curl's OpenSSL build applies when it sets the connection up, before its ALPN offer; the
     // trust anchors follow the ClientHello (measured with curl 8.24.0, STD-499, BL-6911). They are reported once,

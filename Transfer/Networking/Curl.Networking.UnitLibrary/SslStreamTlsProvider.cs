@@ -519,7 +519,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
         {
-            ReportTrustBeforeCipherListFailure(events, _options, targetHost, _matchesSchannelBuild);
+            ReportTrustBeforeCipherListFailure(events, DescribeTrust(_options, targetHost), _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             return FailSetup(events, cipherFailure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
@@ -527,7 +527,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (clientCertificates, clientCertificateFailure) = LoadClientCertificates();
         if (clientCertificateFailure is not null)
         {
-            ReportTrustBeforeClientCertificateFailure(events, _options, targetHost, _matchesSchannelBuild);
+            ReportTrustBeforeClientCertificateFailure(events, DescribeTrust(_options, targetHost), _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             return FailSetup(events, clientCertificateFailure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
@@ -1072,7 +1072,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     internal static TlsTrustEvent DescribeTrust(TlsClientOptions options, string targetHost) => new()
     {
         UsesAutomaticClientCertificate = options.AutoClientCertificate,
-        HasCipherList = options is { Ciphers: not null, MinimumVersion: not TlsVersion.Tls13, MaximumVersion: TlsVersion.SystemDefault or TlsVersion.Tls13 },
+        HasCipherList = GivesUpTls13ForCipherList(options),
         CipherSelection = options.MinimumVersion == TlsVersion.Tls13 ? null : options.Ciphers,
         Tls13CipherSelection = Tls13CipherSelectionOf(options),
         TargetsIpAddress = IPAddress.TryParse(targetHost.Trim('[', ']'), out _),
@@ -1082,6 +1082,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CertificateRevocationListFile = options.CertificateRevocationListFile,
         HasCaCertificateBlob = options.CaCertificateBlob is not null,
     };
+
+    /// <summary>Whether <c>--ciphers</c> makes curl's Schannel build offer TLS 1.2 at most, where it would offer TLS 1.3 beside an earlier version without it.</summary>
+    /// <param name="options">The handshake's settings, as given.</param>
+    /// <returns><see langword="true" /> when the Schannel build's <c>-v</c> warns of it.</returns>
+    internal static bool GivesUpTls13ForCipherList(TlsClientOptions options) =>
+        options.Ciphers is not null
+        && options.MinimumVersion != TlsVersion.Tls13
+        && options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13;
 
     private static string? Tls13CipherSelectionOf(TlsClientOptions options) =>
         options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13 ? options.Tls13Ciphers : null;
@@ -1157,14 +1165,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// (measured with curl 8.21.0, BL-1088, ADR-0305). The OpenSSL build reports nothing.
     /// </summary>
     /// <param name="events">Where the trust is reported.</param>
-    /// <param name="options">The handshake's settings.</param>
-    /// <param name="targetHost">The host the handshake connects to.</param>
+    /// <param name="trust">The trust the handshake would verify against.</param>
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
-    internal static void ReportTrustBeforeClientCertificateFailure(ITransferEvents events, TlsClientOptions options, string targetHost, bool matchesSchannelBuild)
+    internal static void ReportTrustBeforeClientCertificateFailure(ITransferEvents events, TlsTrustEvent trust, bool matchesSchannelBuild)
     {
         if (matchesSchannelBuild)
         {
-            events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false });
+            events.ReportTlsTrust(trust with { TargetsIpAddress = false });
         }
     }
 
@@ -1174,14 +1181,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// warning (STD-441, STD-495, measured with curl 8.24.0 and 8.23.0, ADR-1998).
     /// </summary>
     /// <param name="events">Where the trust is reported.</param>
-    /// <param name="options">The handshake's settings.</param>
-    /// <param name="targetHost">The host the handshake connects to.</param>
+    /// <param name="trust">The trust the handshake would verify against.</param>
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
-    internal static void ReportTrustBeforeCipherListFailure(ITransferEvents events, TlsClientOptions options, string targetHost, bool matchesSchannelBuild)
+    internal static void ReportTrustBeforeCipherListFailure(ITransferEvents events, TlsTrustEvent trust, bool matchesSchannelBuild)
     {
         if (matchesSchannelBuild)
         {
-            events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false });
+            events.ReportTlsTrust(trust with { TargetsIpAddress = false });
         }
     }
 
