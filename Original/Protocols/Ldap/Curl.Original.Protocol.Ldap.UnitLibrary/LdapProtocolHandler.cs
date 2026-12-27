@@ -161,19 +161,18 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             ? TransferResult.Failure(CurlExitCode.BadFunctionArgument, CredentialsHaveControlCode)
             : null;
 
-    // The refusals curl makes before it connects: control bytes in the credentials (exit 43) and, in the OpenLDAP build, malformed --login-options (exit 49, STD-184).
-    private TransferResult? RefuseBeforeConnecting(ITransferContext context) =>
-        RefuseControlBytes(context.Credentials)
-        ?? (dialect == LdapDialect.OpenLdap && !LdapOpenLdapSaslBind.AreWellFormed(context.Mail?.LoginOptions)
+    // The OpenLDAP build refuses malformed --login-options (exit 49, STD-184) once it has connected, having sent nothing (BL-7358).
+    private TransferResult? RefuseLoginOptions(ITransferContext context) =>
+        dialect == LdapDialect.OpenLdap && !LdapOpenLdapSaslBind.AreWellFormed(context.Mail?.LoginOptions)
             ? TransferResult.Failure(CurlExitCode.SetoptOptionSyntax, "Malformed option provided in a setopt")
-            : null);
+            : null;
 
     // Reads the URL, connects, binds and searches; ExecuteAsync logs how it ended.
     private async ValueTask<TransferResult> ConnectAndSearchAsync(ITransferContext context)
     {
-        if (RefuseBeforeConnecting(context) is { } optionsRefused)
+        if (RefuseControlBytes(context.Credentials) is { } controlBytesRefused)
         {
-            return optionsRefused;
+            return controlBytesRefused;
         }
 
         // The OpenLDAP build reads the URL before it connects and again to search; the Windows
@@ -189,6 +188,13 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         if (connect.Connection is not { } connection)
         {
             return WithPeerCertificates(connectFailure!, connect.PeerCertificates);
+        }
+
+        if (RefuseLoginOptions(context) is { } optionsRefused)
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            context.Events.ReportInfo(LdapVerboseLines.Closing(connect.ConnectionNumber));
+            return WithPeerCertificates(optionsRefused, connect.PeerCertificates);
         }
 
         context.Progress.ReportTransferStarted();

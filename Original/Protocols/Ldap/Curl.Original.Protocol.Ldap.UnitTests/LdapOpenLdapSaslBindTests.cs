@@ -144,9 +144,9 @@ public sealed class LdapOpenLdapSaslBindTests
     [DataRow(";AUTH=DIGEST-MD5")]
     [DataRow("AUTH=DIGEST-MD5;FOO=1")]
     [DataRow("AUTH=DIGEST-MD5;AUTH=BOGUS")]
-    public async Task ExecuteAsync_MalformedLoginOptions_FailsWith49BeforeSendingAnything(string loginOptions)
+    public async Task ExecuteAsync_MalformedLoginOptions_FailsWith49SendingNothing(string loginOptions)
     {
-        // Measured with curl 8.18.0 (OpenLDAP, Linux): "curl: (49) Malformed option provided in a setopt", no connection (STD-184).
+        // Measured with curl 8.24.0 (OpenLDAP, Linux): "curl: (49) Malformed option provided in a setopt" after connecting, no byte sent (STD-184, BL-7358).
         (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Basic, loginOptions);
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.SetoptOptionSyntax, "Malformed option provided in a setopt"), result);
