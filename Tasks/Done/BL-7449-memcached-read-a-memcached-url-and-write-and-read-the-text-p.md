@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Url, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Wire, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitLibrary/Curl.Extended.Protocol.Memcached.UnitLibrary.csproj, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitTests/Url, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitTests/Wire, Extended/Protocols/Memcached/Curl.Extended.Protocol.Memcached.UnitTests/Curl.Extended.Protocol.Memcached.UnitTests.csproj, Curl.slnx]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7449 — Memcached: read a memcached URL and write and read the text protocol
 
@@ -43,3 +43,4 @@ Adds the project pair and its one line in `Curl.slnx`. No network and no registr
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 5939c54d ce31b2e3 7bce1382 47e80aff 46845dac f509df82 162f8b9f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52124561240 passed
