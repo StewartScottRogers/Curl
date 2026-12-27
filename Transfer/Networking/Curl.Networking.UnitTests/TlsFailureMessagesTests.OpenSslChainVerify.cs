@@ -14,13 +14,12 @@ public sealed partial class TlsFailureMessagesTests
     [TestMethod]
     [DataRow(X509ChainStatusFlags.UntrustedRoot | X509ChainStatusFlags.NotSignatureValid)]
     [DataRow(X509ChainStatusFlags.PartialChain | X509ChainStatusFlags.InvalidBasicConstraints)]
-    [DataRow(X509ChainStatusFlags.NotTimeValid)]
     [DataRow(X509ChainStatusFlags.Revoked)]
-    public void OpenSslExtensionOrSignatureError_UntrustedOrOtherStatus_IsNull(X509ChainStatusFlags status)
+    public void OpenSslTrustedChainFaultError_UntrustedOrOtherStatus_IsNull(X509ChainStatusFlags status)
     {
         Diagnostics.Arrange("chain status", status);
 
-        var message = TlsFailureMessages.OpenSslExtensionOrSignatureError(status, []);
+        var message = TlsFailureMessages.OpenSslTrustedChainFaultError(status, [], DateTime.UtcNow);
 
         Diagnostics.Act("message", message ?? "null");
         Assert.IsNull(message);

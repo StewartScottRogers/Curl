@@ -11,7 +11,7 @@ namespace Curl.Networking;
 /// the OpenSSL build's <see cref="TlsMessageEvent" />s, which <c>-v</c> words as OpenSSL's
 /// message callback trace (ADR-0983, BL-4009). OpenSSL's callback carries the connection's
 /// version, not the record's: the highest version offered up to and with the server's first
-/// message, its ServerHello, and the negotiated one after it (BL-7319). That version is known only once the
+/// handshake message, its ServerHello, and the negotiated one after it (BL-7319), so an alert before that has the offered one (STD-497). That version is known only once the
 /// handshake ends, so the messages are held until <see cref="ReportHeld" />, and every message
 /// after it, such as a TLS 1.3 <c>NewSessionTicket</c>, is reported as it comes.
 /// </summary>
@@ -90,7 +90,7 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     {
         var sent = direction == TlsTrafficDirection.Write;
         var carriesOfferedVersion = !_serverAnswered;
-        _serverAnswered |= !sent;
+        _serverAnswered |= !sent && contentType != Tls.TlsContentType.Alert;
         var reported = new TlsMessageEvent
         {
             ProtocolVersion = _negotiatedVersion ?? 0,
@@ -260,11 +260,17 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     /// <summary>
     /// Holds a fatal alert the client sent because it found a failure itself (a record it cannot accept, a message or record
     /// the server cut short), with no line for the header of its record and the version the connection holds, which for an
-    /// <c>unexpected_message</c> is TLS 1.2 at most (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-434, BL-6911).
+    /// <c>unexpected_message</c> is TLS 1.2 at most (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-434, BL-6911), unless
+    /// what was refused is an alert or one empty record too many (STD-497, ADR-1997).
     /// </summary>
     /// <param name="alert">The alert sent, or that OpenSSL traces for what it found.</param>
-    internal void HoldAlertOfItsOwn(TlsAlertDescription alert) =>
-        HoldSentAlertInPlaceOfItsRecordHeader(alert, alert == TlsAlertDescription.UnexpectedMessage ? Tls12WireVersion : 0);
+    /// <param name="fault">What was wrong with the record or message refused, when that is known.</param>
+    internal void HoldAlertOfItsOwn(TlsAlertDescription alert, TlsReadFault? fault = null)
+    {
+        var isCapped = alert == TlsAlertDescription.UnexpectedMessage
+            && fault is not (TlsReadFault.InvalidAlert or TlsReadFault.TooManyWarningAlerts or TlsReadFault.RecordTooSmall);
+        HoldSentAlertInPlaceOfItsRecordHeader(alert, isCapped ? Tls12WireVersion : 0);
+    }
 
     // The cipher lists curl's OpenSSL build applies when it sets the connection up, before its ALPN offer; the
     // trust anchors follow the ClientHello (measured with curl 8.24.0, STD-499, BL-6911). They are reported once,

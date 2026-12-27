@@ -47,4 +47,19 @@ public enum TlsReadFault
 
     /// <summary>A CertificateVerify names a signature scheme the client did not offer, or one for another kind of key.</summary>
     WrongSignatureType,
+
+    /// <summary>An alert record does not hold exactly one alert.</summary>
+    InvalidAlert,
+
+    /// <summary>An alert is of a level that is neither warning nor fatal.</summary>
+    UnknownAlertType,
+
+    /// <summary>The server sent its fifth warning alert in a row.</summary>
+    TooManyWarningAlerts,
+
+    /// <summary>The server declined, with a warning alert, to renegotiate, in a handshake that renegotiates nothing.</summary>
+    NoRenegotiation,
+
+    /// <summary>The server sent one empty record more in a row than the client passes over.</summary>
+    RecordTooSmall,
 }
