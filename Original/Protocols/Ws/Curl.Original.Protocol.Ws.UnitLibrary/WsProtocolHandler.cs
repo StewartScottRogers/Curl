@@ -510,8 +510,14 @@ public sealed class WsProtocolHandler(
         {
             stopped = failure;
         }
-        catch (OperationCanceledException cancelled) when (received.Length > 0)
+        catch (OperationCanceledException cancelled)
         {
+            HoldLineCutByCancellation(cancelled, received.Unkept.Span);
+            if (received.Length == 0)
+            {
+                throw;
+            }
+
             stopped = cancelled;
         }
 
@@ -525,6 +531,28 @@ public sealed class WsProtocolHandler(
 
         await ReportCancelledInReplyHeadAsync(context, stopped, received.ToArray(), report).ConfigureAwait(false);
         throw stopped;
+    }
+
+    /// <summary>
+    /// Hands the engine, on the cancellation, the line <c>-m</c> or <c>-Y</c> found still held or unfinished, for
+    /// <c>-v</c> to show after the timeout message as curl 8.24.0 does (measured, BL-7401): a whole colon-less header
+    /// line with <c>Invalid response header</c>; it is no part of the head. A half-read continuation is not shown.
+    /// </summary>
+    private static void HoldLineCutByCancellation(OperationCanceledException cancelled, ReadOnlySpan<byte> unkept)
+    {
+        if (unkept.IsEmpty || unkept[0] is (byte)' ' or (byte)'\t')
+        {
+            return;
+        }
+
+        int lineLength = unkept.IndexOf((byte)'\n') + 1;
+        bool isWhole = lineLength == unkept.Length;
+        byte[] shown = lineLength > 0 && !isWhole ? unkept[..lineLength].TrimEnd("\r\n"u8).ToArray() : unkept.ToArray();
+        cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = shown;
+        if (isWhole)
+        {
+            cancelled.Data[HeadInfoLineAtTimeoutDataKey] = WsInfoLines.InvalidResponseHeader;
+        }
     }
 
     /// <summary>
@@ -1064,6 +1092,11 @@ public sealed class WsProtocolHandler(
             throw WsIoFailures.SendFailed(exception);
         }
     }
+
+    // The keys a cancellation carries them under, spelled as the engine's TransferPerformer spells them.
+    private const string HeadBytesHeldAtTimeoutDataKey = "Curl.Engine.HeadBytesHeldAtTimeout";
+
+    private const string HeadInfoLineAtTimeoutDataKey = "Curl.Engine.HeadInfoLineAtTimeout";
 
     private static async ValueTask WriteHeadAsync(Stream? headerOutput, byte[] head, CancellationToken cancellationToken)
     {

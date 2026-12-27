@@ -25,6 +25,15 @@ internal sealed class WsReceivedReplyHeads
     /// <summary>Gets the HTTP version the last status line is taken as, <c>%{http_version}</c>.</summary>
     internal Version HttpVersion { get; private set; } = System.Net.HttpVersion.Version11;
 
+    /// <summary>Gets a value indicating whether the head being read has a line after its status line.</summary>
+    internal bool HasHeaderLine => bytes.IndexOf((byte)'\n', lastHeadStart) < bytes.Count - 1;
+
+    /// <summary>
+    /// Gets or sets the bytes received and not yet kept: a line still arriving, or a whole colon-less header line whose
+    /// next byte has not said whether it is continued, with anything of that continuation.
+    /// </summary>
+    internal ReadOnlyMemory<byte> Unkept { get; set; }
+
     /// <summary>Takes a head's status line, without its line ending, before the line is added.</summary>
     /// <param name="statusLine">The status line.</param>
     /// <exception cref="WsTransferException">curl refuses the line, which is then not added.</exception>

@@ -214,9 +214,16 @@ public sealed partial class HttpProtocolHandler
         exchangeLog.Failed(CurlExitCode.OperationTimedOut, canceled);
         string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, body.ExpectedLength);
         plan.Context.Events.ReportInfo(message);
+        TransferReport report = exchange.ReportOfTimeout(body);
+        if (exchange.Head is null)
+        {
+            headReader.ReportLinesCutByTimeout();
+            report = report with { ResponseHeadersStored = headReader.HeadersStoredSoFar };
+        }
+
         TransferResult timedOut = TransferResult.Failure(CurlExitCode.OperationTimedOut, message, body.BytesArrived)
             with
-        { Report = exchange.ReportOfTimeout(body) };
+        { Report = report };
         return new HttpAttemptOutcome(timedOut, null, KeepsAlive: false);
     }
 }

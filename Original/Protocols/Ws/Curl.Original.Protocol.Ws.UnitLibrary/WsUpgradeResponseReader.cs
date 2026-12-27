@@ -111,10 +111,11 @@ internal static class WsUpgradeResponseReader
                 Array.Resize(ref buffer, buffer.Length * 2);
             }
 
+            heads.Unkept = buffer.AsMemory(lineStart, received - lineStart);
             int read = await ReceiveAsync(connection, buffer.AsMemory(received), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                return EndHeadCutByClose(buffer.AsSpan(lineStart, received - lineStart), headStart, heads);
+                return EndHeadCutByClose(KeepHeldLine(buffer.AsSpan(lineStart, received - lineStart), heads), headStart, heads);
             }
 
             received += read;
@@ -123,6 +124,15 @@ internal static class WsUpgradeResponseReader
                 RefuseWhatCannotBeginAStatusLine(buffer.AsSpan(0, received), afterInterimHead);
             }
         }
+    }
+
+    // Keeps the whole colon-less line unkept begins with, held until the close showed nothing continues it, and gives
+    // what never ended after it.
+    private static ReadOnlySpan<byte> KeepHeldLine(ReadOnlySpan<byte> unkept, WsReceivedReplyHeads heads)
+    {
+        int length = unkept.IndexOf((byte)'\n') + 1;
+        heads.Add(unkept[..length]);
+        return unkept[length..];
     }
 
     /// <summary>
@@ -257,6 +267,11 @@ internal static class WsUpgradeResponseReader
 
             bool isBlank = IsBlankLineAfterTheStatusLine(received, lineStart, lineFeed);
             ReadOnlySpan<byte> line = received.Slice(lineStart, lineLength);
+            if (lineStart > 0 && !isBlank && IsHeldColonlessLine(received[lineStart..], lineLength, heads))
+            {
+                return 0;
+            }
+
             if (lineStart == 0)
             {
                 heads.StartHead(Encoding.Latin1.GetString(line[..lineFeed]).TrimEnd('\r'));
@@ -270,6 +285,51 @@ internal static class WsUpgradeResponseReader
                 return lineStart;
             }
         }
+    }
+
+    /// <summary>
+    /// Holds a colon-less header line until the bytes after it show whether it is continued, and refuses it as soon as
+    /// they show it is not, without keeping it, as curl 8.24.0 does (measured, BL-7401). A line that continues a header
+    /// is not colon-less, and a NUL draws its own refusal.
+    /// </summary>
+    /// <param name="rest">The bytes received from the line on.</param>
+    /// <param name="lineLength">The line's length, its line feed included.</param>
+    /// <param name="heads">The lines kept so far.</param>
+    /// <returns><see langword="true" /> while the line is held; <see langword="false" /> for a line to keep now.</returns>
+    private static bool IsHeldColonlessLine(ReadOnlySpan<byte> rest, int lineLength, WsReceivedReplyHeads heads)
+    {
+        ReadOnlySpan<byte> line = rest[..lineLength];
+        if (line.Contains((byte)':') || line.Contains((byte)0) || (IsBlankStart(line) && heads.HasHeaderLine))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> following = rest[lineLength..];
+        if (following.IsEmpty)
+        {
+            return true;
+        }
+
+        if (!IsBlankStart(following))
+        {
+            RefuseHeldLine(line, heads);
+        }
+
+        if (following.Length >= MaximumLineLength)
+        {
+            throw new WsTransferException(CurlExitCode.TooLarge, LineTooLarge);
+        }
+
+        return !following.Contains((byte)'\n');
+    }
+
+    private static bool IsBlankStart(ReadOnlySpan<byte> bytes) => bytes[0] is (byte)' ' or (byte)'\t';
+
+    private static void RefuseHeldLine(ReadOnlySpan<byte> line, WsReceivedReplyHeads heads)
+    {
+        int headStart = heads.Length - heads.LastHead.Length;
+        heads.Add(line);
+        RefuseRefusedLine(headStart, heads);
     }
 
     private static bool IsBlankLineAfterTheStatusLine(ReadOnlySpan<byte> received, int lineStart, int lineFeed) =>

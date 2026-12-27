@@ -26,6 +26,9 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// <summary>The key a handler puts on a cancellation the reply head bytes it held unreported under.</summary>
     internal const string HeadBytesHeldAtTimeoutDataKey = "Curl.Engine.HeadBytesHeldAtTimeout";
 
+    /// <summary>The key a handler puts on a cancellation the <c>-v</c> line that follows those bytes under.</summary>
+    internal const string HeadInfoLineAtTimeoutDataKey = "Curl.Engine.HeadInfoLineAtTimeout";
+
     private static readonly string[] NeverSpeedCheckedPrefixes = ["telnet:", "mqtt:", "mqtts:"];
 
     private static readonly FrozenSet<string> SchemesReportingTransferStart = new[]
@@ -357,6 +360,7 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
         {
             events.ReportInfo(message);
             ReportHeldHeadBytes(events, cancelled);
+            ReportHeldHeadInfoLine(events, cancelled);
             events.ReportInfo(closingLine);
         }
     }
@@ -376,6 +380,14 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// <param name="context">The attempt's context.</param>
     /// <param name="attempt">The attempt's result.</param>
     /// <returns><see langword="true" /> when the attempt reused a connection.</returns>
+    private static void ReportHeldHeadInfoLine(ITransferEvents events, OperationCanceledException cancelled)
+    {
+        if (cancelled.Data[HeadInfoLineAtTimeoutDataKey] is string line)
+        {
+            events.ReportInfo(line);
+        }
+    }
+
     private static bool ReportsNoConnectionOpened(TransferContext context, TransferResult attempt) =>
         context.Url.Scheme is "http" or "https" && attempt.Report is { ConnectionCount: 0 };
 }
