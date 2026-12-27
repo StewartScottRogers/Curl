@@ -199,7 +199,7 @@ internal sealed class HandBuiltTlsConnection(
         if (read == 0 && !bufferIsEmpty && !CloseNotifyReceived(tlsStream))
         {
             ReportMissingCloseNotifyInOpenSslTrace();
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage);
+            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
         }
     }
 

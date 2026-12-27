@@ -160,7 +160,7 @@ internal sealed class SslStreamConnection(
         }
         catch (IOException) when (transport.TransportEnded)
         {
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage);
+            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
         }
         catch (IOException failure) when (HandshakeMessageReadFailure(failure) is { } text)
         {
@@ -191,7 +191,7 @@ internal sealed class SslStreamConnection(
     {
         if (read == 0 && !bufferIsEmpty && transport.TransportEnded)
         {
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage);
+            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
         }
     }
 

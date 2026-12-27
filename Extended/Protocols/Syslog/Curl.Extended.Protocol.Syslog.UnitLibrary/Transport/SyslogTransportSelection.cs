@@ -33,7 +33,7 @@ internal static class SyslogTransportSelection
     public static ISyslogTransport TransportFor(string name, ProtocolHandlerServices services, ITransferContext context) =>
         NameOf(name) switch
         {
-            _ when context.Url.Scheme == SyslogUrl.SecureScheme => new SyslogTlsTransport(services.Connector, services.TlsProvider),
+            _ when context.Url.Scheme == SyslogUrl.SecureScheme => new SyslogTlsTransport(services.Connector),
             Tcp => new SyslogTcpTransport(services.Connector),
             _ => UdpOverRouteOf(services, context),
         };
