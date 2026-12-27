@@ -22,11 +22,16 @@ Measured by session lane 4 on 2026-12-24 beside BL-7352: with files of `openssl 
 
 ## Acceptance criteria
 
-- [ ] A unit test loads such a file and signs with its key.
-- [ ] The built Curl sends the certificate on Linux.
+- [x] A unit test loads such a file and signs with its key.
+- [x] The built Curl sends the certificate on Linux.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Lane 2, 2026-12-26 (ADR-1988). curl 8.24.0 on Linux sends the certificate on prime256v1, secp384r1 and secp521r1 and none on
+  secp256k1; Curl sent none. .NET's `SslStream` does not sign with an explicit-parameter key; `Pkcs12EcKeyCurve` names the
+  curve on the OpenSSL and LibreSSL paths. The `curl.exe` of Windows fails all four with exit 35, so Schannel is unchanged.
+  Not measured: explicit-parameter keys in PEM or DER files.
 
 ## Log
 
