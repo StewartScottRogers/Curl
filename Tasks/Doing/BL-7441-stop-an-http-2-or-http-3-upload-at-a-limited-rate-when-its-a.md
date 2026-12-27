@@ -29,11 +29,23 @@ servers that answer after 1.5 s and then keep the stream's window open:
 
 ## Acceptance criteria
 
-- [ ] In the cases above Curl stops, or goes on, where curl does, with its `-v` lines, measured against curl 8.24.0 on Windows and Linux.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] In the cases above Curl stops, or goes on, where curl does, with its `-v` lines, measured against curl 8.24.0 on Windows and Linux.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Measured with curl 8.24.0 on Windows (LibreSSL) and in a Linux container, `-sSv -HExpect: --limit-rate 2000` and 12000 bytes, against loopback HTTP/2 and HTTP/3 servers that act 1.5 s after the request head:
+
+- 413, 200 and 401 with `--anyauth`, with `--data-binary` and `-T`: Curl now writes the same lines and gives the same exit code on both platforms. While the rate holds the body, `IHttpStreamConnection.IsStoppedWhileWaitingAsync` takes the frames that arrive.
+- A 401 with fewer than 2000 bytes left (5999 at 2000 a second): curl writes `Need to rewind`, `Keep sending data to get tossed away`, `Ignoring the response-body` and then `abort upload after having sent 4000 bytes`; Curl does too (`HttpRequestBodyWriter.StoppedAtStreamRateWait`).
+- The connection closed (exit 16) or reset (56), the stream reset (92), and a close after a whole 200 (18) end the transfer at once; a GOAWAY that spares the stream does not.
+- The same wait runs while the body's source is awaited: `-T .` over HTTP/2 stops at a 413 after the 3 bytes the pipe had given, as in curl.
+- HTTP/3, a 413 that ends its stream without STOP_SENDING: curl hangs until `-m`. Not copied; the row of BL-7382 in `Known-Upstream-Curl-Defects.md` now names `--limit-rate` too (ADR-1611).
+
+Left as it was, on Windows only: after a reset curl also writes `Failed receiving HTTP2 data: 56(...)` and `Send failure: Connection was reset`, and after a GOAWAY and a time-out `closing connection #0` for `left intact`. With `-T -` curl on Windows blocks in its own read of standard input, so it takes the answer only after the body, and reports the stop after all of it.
+
+Tests: `HttpLimitRateStreamResponseTests`. Its time-limit case found that a cancelled wait looped for ever over HTTP/2; the wait now ends with the cancellation.
 
 ## Log
 
