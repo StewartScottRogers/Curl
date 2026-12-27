@@ -71,7 +71,7 @@ public sealed partial class TcpConnector
             trace ?? target.Events,
             httpsOrigin,
             TracesSetupFilter,
-            below => DnsFilterTraceEvents.Start(below, destination.Host, destination.Port, addressFamily),
+            below => DnsFilterTraceEvents.Start(below, destination.Host, destination.Port, addressFamily, KindOfResolver is DohDnsResolver),
             below => new SetupFilterTraceEvents(below, destination.Host, destination.Port),
             firstAttempt: target.TcpFirstAttemptVersion is null ? TakeFirstHttpsConnectAttempt(target) : null,
             tcpFirstAttemptVersion: target.TcpFirstAttemptVersion);

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Sockets;
 
 using Curl.Protocol.Abstractions;
@@ -21,8 +22,9 @@ namespace Curl.Networking;
 /// the exit code alone;
 /// a name the resolver answered writes <c>[DNS] resolve complete for &lt;host&gt;:&lt;port&gt;</c>
 /// before <c>Host &lt;host&gt;:&lt;port&gt; was resolved.</c> and <c>[DNS] [1] shutdown async</c>
-/// after a refused dial's exit 7 (measured, BL-1181 Notes). curl 8.24.0's cache look-up, poll and
-/// <c>get Nth result</c> lines are not written.
+/// after a refused dial's exit 7 (measured, BL-1181 Notes). After <c>cf_dns_start</c> come curl 8.24.0's cache look-up,
+/// its resolver's start and, under DoH, its <c>probe done</c> lines, and around each attempt its address requests
+/// (<see cref="DnsAddressRequestTrace" />, BL-7454). The lines of curl's resolve polls are not written (ADR-2001).
 /// </summary>
 /// <param name="inner">The transfer's own events.</param>
 /// <param name="queriedTypes">
@@ -46,8 +48,12 @@ internal sealed class DnsFilterTraceEvents(
     private const string FailedToConnectPrefix = "Failed to connect to ";
     private const string CouldNotResolvePrefix = "Could not resolve: ";
     private const string CouldNotResolveProxyPrefix = "Could not resolve proxy: ";
+    private const string CouldNotResolveHostPrefix = "Could not resolve host: ";
     private const string NegativeEntryLine = "Negative DNS entry";
 
+    private bool _awaitingLookUp;
+    private int _dohProbes;
+    private DnsAddressRequestTrace? _addressRequests;
     private bool _foundInCache;
     private bool _negativeEntry;
     private bool _resolvedAsynchronously;
@@ -81,8 +87,9 @@ internal sealed class DnsFilterTraceEvents(
     /// <c>queries=1</c> and <c>type=A</c> under <c>-4</c>, <c>queries=2</c> and <c>type=AAAA</c> under
     /// <c>-6</c> (measured, BL-1157 Notes); any other value asks for both, <c>queries=3</c>.
     /// </param>
+    /// <param name="resolvesOverDoh">Whether the name is asked of a DoH server, which adds a <c>probe done</c> line per query.</param>
     /// <returns>The events to connect with.</returns>
-    public static DnsFilterTraceEvents Start(ITransferEvents inner, string host, int port, AddressFamily addressFamily = AddressFamily.Unspecified)
+    public static DnsFilterTraceEvents Start(ITransferEvents inner, string host, int port, AddressFamily addressFamily = AddressFamily.Unspecified, bool resolvesOverDoh = false)
     {
         var queriedTypes = addressFamily switch
         {
@@ -92,7 +99,13 @@ internal sealed class DnsFilterTraceEvents(
         };
         inner.ReportInfo($"[DNS] [{queriedTypes}] created DNS filter for {host}:{port}, transport=3");
         inner.ReportInfo($"[DNS] [{queriedTypes}] cf_dns_start host {host}:{port}");
-        return new DnsFilterTraceEvents(inner, queriedTypes, host, port);
+        var probes = addressFamily == AddressFamily.Unspecified ? 2 : 1;
+        return new DnsFilterTraceEvents(inner, queriedTypes, host, port)
+        {
+            _awaitingLookUp = true,
+            _dohProbes = resolvesOverDoh ? probes : 0,
+            _addressRequests = new DnsAddressRequestTrace(host, port, DnsAddressRequestTrace.Ipv6FamilyNumber(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS())),
+        };
     }
 
     /// <summary>
@@ -108,12 +121,14 @@ internal sealed class DnsFilterTraceEvents(
         inner.ReportInfo($"[DNS] [A+AAAA] created DNS filter for {path}:0, transport=6");
         inner.ReportInfo($"[DNS] [A+AAAA] cf_dns_start unix-domain-socket {path}:0");
         inner.ReportInfo($"[DNS] resolved unix://{path}");
-        return new DnsFilterTraceEvents(inner, writesDialProgress: false);
+        inner.ReportInfo($"[DNS] get 0th result for {path}:0, family=1, dns=1");
+        return new DnsFilterTraceEvents(inner, host: path, writesDialProgress: false);
     }
 
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
+        ReportLookUp(text);
         if (text.StartsWith(CouldNotResolvePrefix, StringComparison.Ordinal))
         {
             ReportCouldNotResolve(text);
@@ -121,8 +136,64 @@ internal sealed class DnsFilterTraceEvents(
         }
 
         ReportBefore(text);
+        WriteEach(_addressRequests?.Before(text));
         inner.ReportInfo(text);
+        WriteEach(_addressRequests?.After(text));
         ReportAfter(text);
+    }
+
+    // curl looks its cache up and starts its resolver as soon as the filter starts; whether the cache held the name
+    // shows only in the first line that follows, so both are written before it. A localhost name or an address literal
+    // is answered at once (0) and cached; any other name is in progress (81). Nothing is said of a negative entry.
+    private void ReportLookUp(string text)
+    {
+        if (!_awaitingLookUp)
+        {
+            return;
+        }
+
+        _awaitingLookUp = false;
+        if (text == NegativeEntryLine)
+        {
+            return;
+        }
+
+        if (text == $"Hostname {host} was found in DNS cache")
+        {
+            inner.ReportInfo($"[DNS] cache lookup {host}:{port} queries={queriedTypes} -> 0 found");
+            return;
+        }
+
+        inner.ReportInfo($"[DNS] cache lookup {host}:{port} queries={queriedTypes} -> 0 not found");
+        var answersAtOnce = TcpConnector.IsLocalhost(host) || IPAddress.TryParse(host.Trim('[', ']'), out _);
+        inner.ReportInfo($"[DNS] [{queriedTypes}] hostip_resolv started -> {(answersAtOnce ? 0 : 81)}");
+        if (answersAtOnce && !text.StartsWith(CouldNotResolvePrefix, StringComparison.Ordinal))
+        {
+            inner.ReportInfo(CachedEntryLine);
+        }
+    }
+
+    private string CachedEntryLine => $"[DNS] cached entry for {host}:{port} queries={queriedTypes}";
+
+    private void WriteEach(IReadOnlyList<string>? lines)
+    {
+        foreach (var line in lines ?? [])
+        {
+            inner.ReportInfo(line);
+        }
+    }
+
+    // curl's DoH resolver says each query finished; on an answer it stores the entry after the first.
+    private void ReportDohProbes(bool answered)
+    {
+        for (var probe = 1; probe <= _dohProbes; probe++)
+        {
+            inner.ReportInfo("[DNS] [DoH] probe done");
+            if (answered && probe == 1 && _dohProbes > 1)
+            {
+                inner.ReportInfo(CachedEntryLine);
+            }
+        }
     }
 
     // The lines curl writes before the given one: the cache entry's missing type before "Negative DNS
@@ -138,8 +209,14 @@ internal sealed class DnsFilterTraceEvents(
         else if (!_foundInCache && text == $"Host {host}:{port} was resolved." && !TcpConnector.IsLocalhost(host))
         {
             _resolvedAsynchronously = true;
+            ReportDohProbes(answered: true);
             inner.ReportInfo($"[DNS] [{queriedTypes}] resolve complete for {host}:{port}");
-            inner.ReportInfo($"[DNS] cached entry for {host}:{port} queries={queriedTypes}");
+            inner.ReportInfo(CachedEntryLine);
+        }
+        else if (!_negativeEntry && text.StartsWith(CouldNotResolveHostPrefix, StringComparison.Ordinal))
+        {
+            ReportDohProbes(answered: false);
+            _dohProbes = 0;
         }
     }
 
@@ -160,6 +237,10 @@ internal sealed class DnsFilterTraceEvents(
         else if (writesDialProgress && text.StartsWith(TryingPrefix, StringComparison.Ordinal))
         {
             inner.ReportInfo("[DNS] Curl_conn_connect(block=0) -> 0, done=0");
+        }
+        else if (!writesDialProgress && text.StartsWith("connect to ", StringComparison.Ordinal))
+        {
+            inner.ReportInfo($"[DNS] get 1th result for {host}:0, family=1, dns=1");
         }
         else if (text.StartsWith(FailedToConnectPrefix, StringComparison.Ordinal))
         {
@@ -218,6 +299,11 @@ internal sealed class DnsFilterTraceEvents(
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
         inner.ReportInfo("[DNS] connected filter chain below");
+        if (_resolvedAsynchronously)
+        {
+            inner.ReportInfo(AsyncResolveTeardownTraceEvents.DestroyLine);
+        }
+
         inner.ReportInfo("[DNS] Curl_conn_connect(block=0) -> 0, done=1");
         inner.ReportConnectionOpened(opened);
         inner.ReportInfo("[DNS] removing connected setup filter");

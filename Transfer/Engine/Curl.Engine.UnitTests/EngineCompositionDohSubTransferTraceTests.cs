@@ -24,6 +24,8 @@ namespace Curl.Engine;
 [TestClass]
 public sealed class EngineCompositionDohSubTransferTraceTests
 {
+    private static readonly int Ipv6Family = OperatingSystem.IsWindows() ? 23 : OperatingSystem.IsMacOS() ? 30 : 10;
+
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
@@ -55,10 +57,14 @@ public sealed class EngineCompositionDohSubTransferTraceTests
         [
             "* [DNS] [A+AAAA] created DNS filter for example.test:47113, transport=3",
             "* [DNS] [A+AAAA] cf_dns_start host example.test:47113",
+            "* [DNS] cache lookup example.test:47113 queries=A+AAAA -> 0 not found",
+            "* [DNS] [A+AAAA] hostip_resolv started -> 81",
             .. SubTransferLines(1, null, 3),
             "* [DoH] [DoH] [AAAA] error decoding response: Too small",
             .. SubTransferLines(2, null, 3),
             "* [DoH] [DoH] [A] error decoding response: Too small",
+            "* [DNS] [DoH] probe done",
+            "* [DNS] [DoH] probe done",
             "* Could not resolve host: example.test",
         ];
         Diagnostics.Assert("result.ExitCode", CurlExitCode.CouldntResolveHost, result.ExitCode);
@@ -76,6 +82,9 @@ public sealed class EngineCompositionDohSubTransferTraceTests
             .. SubTransferLines(1, null, 46),
             "* [DoH] [DoH] [AAAA] error decoding response: Unexpected TYPE",
             .. SubTransferLines(2, "0 to go", 46),
+            "* [DNS] [DoH] probe done",
+            "* [DNS] cached entry for example.test:47113 queries=A+AAAA",
+            "* [DNS] [DoH] probe done",
             "* [DNS] [A+AAAA] resolve complete for example.test:47113",
             "* [DNS] cached entry for example.test:47113 queries=A+AAAA",
             "* Host example.test:47113 was resolved.",
@@ -104,8 +113,14 @@ public sealed class EngineCompositionDohSubTransferTraceTests
         [
             "* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47112, transport=3",
             "* [DoH] [DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47112",
-            .. connectionNumber > 1 ? ["* [DoH] Hostname 127.0.0.1 was found in DNS cache"] : Array.Empty<string>(),
+            .. connectionNumber > 1
+                ? (string[])["* [DoH] [DNS] cache lookup 127.0.0.1:47112 queries=A+AAAA -> 0 found", "* [DoH] Hostname 127.0.0.1 was found in DNS cache"]
+                : ["* [DoH] [DNS] cache lookup 127.0.0.1:47112 queries=A+AAAA -> 0 not found", "* [DoH] [DNS] [A+AAAA] hostip_resolv started -> 0", "* [DoH] [DNS] cached entry for 127.0.0.1:47112 queries=A+AAAA"],
+            $"* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family={Ipv6Family}, dns=1",
+            "* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family=2, dns=1",
             "* [DoH]   Trying 127.0.0.1:47112...",
+            "* [DoH] [DNS] get 1th result for 127.0.0.1:47112, family=2, dns=1",
+            $"* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family={Ipv6Family}, dns=1",
             "* [DoH] [DNS] Curl_conn_connect(block=0) -> 0, done=0",
             "* [DoH] [DNS] connected filter chain below",
             "* [DoH] [DNS] Curl_conn_connect(block=0) -> 0, done=1",

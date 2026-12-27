@@ -44,6 +44,8 @@ public sealed class CurlCommandRunnerFailedResolveTraceTests
             {
                 "* [DNS] [A+AAAA] created DNS filter for nonexistent.invalid:47114, transport=3",
                 "* [DNS] [A+AAAA] cf_dns_start host nonexistent.invalid:47114",
+                "* [DNS] cache lookup nonexistent.invalid:47114 queries=A+AAAA -> 0 not found",
+                "* [DNS] [A+AAAA] hostip_resolv started -> 81",
                 "* Could not resolve host: nonexistent.invalid",
                 "* Could not resolve host: nonexistent.invalid",
                 "* [DNS] cache negative name resolve for nonexistent.invalid:47114 type=A+AAAA",

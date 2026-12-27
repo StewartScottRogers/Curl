@@ -29,6 +29,8 @@ namespace Curl.Engine;
 [TestClass]
 public sealed class EngineCompositionDohTests
 {
+    private static readonly int Ipv6Family = OperatingSystem.IsWindows() ? 23 : OperatingSystem.IsMacOS() ? 30 : 10;
+
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
@@ -139,6 +141,8 @@ public sealed class EngineCompositionDohTests
             {
                 "[DNS] [A+AAAA] created DNS filter for example.test:48712, transport=3",
                 "[DNS] [A+AAAA] cf_dns_start host example.test:48712",
+                "[DNS] cache lookup example.test:48712 queries=A+AAAA -> 0 not found",
+                "[DNS] [A+AAAA] hostip_resolv started -> 81",
                 "[DoH] upload completely sent off: 30 bytes",
                 "[DoH] Connection #1 to host 127.0.0.1:48711 left intact",
                 "[DoH] [DoH] [AAAA] error decoding response: Unexpected TYPE",
@@ -146,14 +150,22 @@ public sealed class EngineCompositionDohTests
                 "[DoH] upload completely sent off: 30 bytes",
                 "[DoH] Connection #1 to host 127.0.0.1:48711 left intact",
                 "[DoH] DoH request complete, 0 to go",
+                "[DNS] [DoH] probe done",
+                "[DNS] cached entry for example.test:48712 queries=A+AAAA",
+                "[DNS] [DoH] probe done",
                 "[DNS] [A+AAAA] resolve complete for example.test:48712",
                 "[DNS] cached entry for example.test:48712 queries=A+AAAA",
                 "Host example.test:48712 was resolved.",
                 "IPv6: (none)",
                 "IPv4: 127.0.0.1",
+                $"[DNS] get 0th result for example.test:48712, family={Ipv6Family}, dns=1",
+                "[DNS] get 0th result for example.test:48712, family=2, dns=1",
                 "  Trying 127.0.0.1:48712...",
+                "[DNS] get 1th result for example.test:48712, family=2, dns=1",
+                $"[DNS] get 0th result for example.test:48712, family={Ipv6Family}, dns=1",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "[DNS] connected filter chain below",
+                "[DNS] [1] destroy async",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=1",
                 "[DNS] removing connected setup filter",
                 "[DNS] destroy",
