@@ -68,6 +68,17 @@ public sealed class EarlyFinalResponseDuringContinueWaitTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_200ArrivesAsTheFirstBodyWriteFailsAfterTheWaitRanOut_DeliversItThenFailsWithSendError()
+    {
+        MemoryStream output = new();
+
+        TransferResult result = await RunPastTheWaitAsync(new AnswerAsTheSendFailsConnection(Ok), output);
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual("fast\n", Encoding.Latin1.GetString(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task WaitForContinueAsync_Final200ArrivesFirst_IsAnsweredWithFinal2xx()
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
@@ -173,6 +184,47 @@ public sealed class EarlyFinalResponseDuringContinueWaitTests
         }
 
         public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// A server whose answer to the request head arrives only as the first write of the body fails: that write completes the
+    /// pending read, then throws as Windows does for a send to a closed peer.
+    /// </summary>
+    private sealed class AnswerAsTheSendFailsConnection(string response) : IConnection
+    {
+        private readonly TaskCompletionSource<bool> answered = new();
+
+        private byte[] rest = Encoding.Latin1.GetBytes(response);
+
+        private int writes;
+
+        public bool IsSecure => false;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            await answered.Task.WaitAsync(cancellationToken);
+            int length = Math.Min(buffer.Length, rest.Length);
+            rest.AsSpan(0, length).CopyTo(buffer.Span);
+            rest = rest[length..];
+            return length;
+        }
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+        {
+            if (writes++ == 0)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            answered.TrySetResult(true);
+            throw new IOException("Connection was aborted", new SocketException((int)SocketError.ConnectionAborted));
+        }
 
         public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 

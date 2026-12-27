@@ -610,41 +610,41 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     private async ValueTask SendDataWithinWindowsAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         int offered = data.Length;
-        while (!data.IsEmpty && !StopsSendingData && !IsUploadStoppedForGood)
+        while (HasMoreToSend(data))
         {
             int framesSeen = framesTaken;
             await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
             Http2QueuedData queued = await QueueBodyDataAsync(data[..Math.Min(data.Length, ReadChunkLength)], cancellationToken).ConfigureAwait(false);
             data = data[queued.Length..];
             await ReceiveUntilGoneOutAsync(queued.GoneOut, cancellationToken).ConfigureAwait(false);
-            if (queued.Length == 0 && !StopsSendingData)
+            if (queued.Length == 0 && HasMoreToSend(data) && await WithholdOrWaitForWindowAsync(data, framesSeen, cancellationToken).ConfigureAwait(false))
             {
-                if (IsUploadStopped)
-                {
-                    if (WithholdsStoppedData)
-                    {
-                        withheldData = data.ToArray();
-                        return;
-                    }
-
-                    continue;
-                }
-
-                await WaitForWindowAsync(framesSeen, cancellationToken).ConfigureAwait(false);
+                return;
             }
         }
 
         CountBodyBytesNotSent(offered, data.Length);
     }
 
+    private bool HasMoreToSend(ReadOnlyMemory<byte> data) => !data.IsEmpty && !StopsSendingData && !IsUploadStoppedForGood;
+
     /// <summary>
-    /// Takes a frame while DATA waits for window: the upload is then held up, so a response already received is first handed
-    /// to its reader (<see cref="Turns" />).
+    /// Keeps <paramref name="data" /> back when an error status has stopped the upload, and else takes a frame while it waits
+    /// for window: the upload is then held up, so a response already received is first handed to its reader
+    /// (<see cref="Turns" />).
     /// </summary>
-    private async ValueTask WaitForWindowAsync(int framesSeen, CancellationToken cancellationToken)
+    /// <returns><see langword="true" /> when <paramref name="data" /> is kept back.</returns>
+    private async ValueTask<bool> WithholdOrWaitForWindowAsync(ReadOnlyMemory<byte> data, int framesSeen, CancellationToken cancellationToken)
     {
+        if (IsUploadStopped)
+        {
+            withheldData = data.ToArray();
+            return true;
+        }
+
         HandOverIfAnswered();
         await AwaitOutOfTurnAsync(ReceiveWhileSendingAsync(framesSeen, cancellationToken, cancellationToken).AsTask()).ConfigureAwait(false);
+        return false;
     }
 
     /// <summary>
