@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7414 — End a malformed TLS message after the handshake with curl's exit 35 on Windows
 
@@ -32,7 +32,7 @@ curl hands such a message back to `InitializeSecurityContext`, so its failure is
 
 - [x] Each row ends with curl's exit code and text on the Schannel build, measured again first, or an ADR says why not.
 - [x] A focused unit test in `Curl.Networking.UnitTests` pins each corrected text (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -49,3 +49,4 @@ Done by session lane 6 on 2026-12-27 in `98a60754a8`; ADR-1991.
 
 - 2026-12-26: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: e4fe6183 6a83c5ac c271975f.
+- 2026-12-27: Doing -> Done. CI run 52086442952 passed

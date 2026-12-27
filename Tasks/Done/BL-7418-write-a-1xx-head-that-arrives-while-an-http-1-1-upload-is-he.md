@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7418 — Write a 1xx head that arrives while an HTTP/1.1 upload is held up
 
@@ -47,3 +47,4 @@ The response is read beside the upload by `HttpEarlyResponseConnection` (ADR-192
 
 - 2026-12-26: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 82579316 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52086442952 passed

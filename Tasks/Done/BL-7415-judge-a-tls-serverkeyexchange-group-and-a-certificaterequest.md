@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls12EcdheParameters.cs, Security/Tls/Curl.Tls.UnitLibrary/CertificateRequest.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7415 — Judge a TLS ServerKeyExchange group and a CertificateRequest context in OpenSSL's order
 
@@ -48,3 +48,4 @@ Done by session lane 6 on 2026-12-27 in `33fc241843`; ADR-1990.
 
 - 2026-12-26: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: d2f39e33 a566c0c3 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52086442952 passed

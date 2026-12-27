@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7413 — Read the response before each write of an HTTP/1.1 upload, so a reset right after it loses it no more often than curl does
 
@@ -56,3 +56,4 @@ arrives while the socket still takes the body stays unread until the reset has t
 
 - 2026-12-26: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d617177d 60b953f4 f443c039 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52086442952 passed

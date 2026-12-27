@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsProviderTests.EarlyReset.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7427 — Make the early reset test of the Schannel read wait for the posted read
 
@@ -36,3 +36,4 @@ CI run 52071994868 failed on Linux on 2026-12-27 at 05ad8819c4: "a read is poste
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 76cc8ee2 f049f5f4 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52086442952 passed

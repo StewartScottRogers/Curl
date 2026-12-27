@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7430 — Keep the 200 of an HTTP/3 upload whose send fails right after it
 
@@ -42,3 +42,4 @@ write fails, no status line read) and fails for `200` without the fix. Gates:
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: ecc89827 fab50b66 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52086442952 passed

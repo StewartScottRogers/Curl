@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7417 — Send the rest of an HTTP/2 upload after a 200 that has ended, while the server still reads it
 
@@ -51,3 +51,4 @@ going on with the upload until it is sent, reset or timed out, is the one that l
 
 - 2026-12-26: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 1578bf03 39ff19b6 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52086442952 passed
