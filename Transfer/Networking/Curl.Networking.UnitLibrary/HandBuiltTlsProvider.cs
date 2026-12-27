@@ -1656,6 +1656,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             DefersCertificateStatusRejection = RequestOcspStatus,
             RefusesUndecodableOcspResponse = MatchesOpenSslBuild,
             RecognisedExtensions = MatchesOpenSslBuild ? RecognisedTlsExtensions.OpenSsl : null,
+            AcceptsCertificateRequestContextInHandshake = MatchesOpenSslBuild,
             TimeProvider = TimeProvider,
             ResumptionSession = ResumptionSession,
             OfferEarlyData = OfferEarlyData,
