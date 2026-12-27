@@ -507,7 +507,7 @@ internal static class ClientCertificateLoader
     private static string? LibreSslPkcs12Refusal(byte[] contents, string? passphrase) =>
         Pkcs12Structure.HasNoMac(contents) ? TlsFailureMessages.LibreSslPkcs12MacAbsent
         : Pkcs12Pbmac1.FindIn(contents) is not null ? TlsFailureMessages.LibreSslPkcs12MacUnknown
-        : OpenSslPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.LibreSslPkcs12PassphraseBad
+        : BaseClassLibraryPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.LibreSslPkcs12PassphraseBad
         : Pkcs12EncryptionSchemes.RefusalByLibreSsl(contents);
 
     // The BCL does not load every key that LibreSSL reads but has no certificate type for, such as a DSA one (ADR-1914).
@@ -541,8 +541,16 @@ internal static class ClientCertificateLoader
         Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses(contents) ? Failed(OpenSslPkcs12MacRefusal(contents, passphrase) ?? TlsFailureMessages.OpenSslPkcs12EncryptionUnsupported)
         : LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel);
 
-    // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893). A file without a MAC has none to refuse.
-    private static string? OpenSslPkcs12MacRefusal(byte[] contents, string? passphrase)
+    // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893). A file without a MAC has none to
+    // refuse. The BCL refuses the right passphrase when it holds a character outside the basic multilingual plane, so that MAC is checked
+    // by hand, as OpenSSL and Windows check it (BL-7374).
+    private static string? OpenSslPkcs12MacRefusal(byte[] contents, string? passphrase) =>
+        passphrase is not null && passphrase.Any(char.IsSurrogate) && Pkcs12MacCheck.Verifies(contents, passphrase)
+            ? null
+            : BaseClassLibraryPkcs12MacRefusal(contents, passphrase);
+
+    // LibreSSL refuses a passphrase outside the basic multilingual plane, as the BCL does, so it asks the BCL alone.
+    private static string? BaseClassLibraryPkcs12MacRefusal(byte[] contents, string? passphrase)
     {
         try
         {
