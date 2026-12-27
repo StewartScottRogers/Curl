@@ -27,13 +27,13 @@ Exit code 65, the `curl: (65)` line and the requests are the same. Start in `Tra
 
 ## Acceptance criteria
 
-- [ ] The command above gives curl 8.24.0's `-v` lines, in its order.
-- [ ] A focused unit test in `Curl.Core.UnitTests` pins the order.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The command above gives curl 8.24.0's `-v` lines, in its order.
+- [x] A focused unit test in `Curl.Core.UnitTests` pins the order.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
-Lane 7 wrote an unbuilt, untested draft on 2026-12-26 before Stewart put syslog first: the commit `wip: unverified drafts of BL-7385 and BL-7245` on branch `lane-work/lane-7` (that branch is overwritten by lane 7's next save).
+Commit `fix(core): BL-7245 ...`. Cause: the Issue line was reported before the upload was rewound. curl 8.24.0 (Windows, and Linux `curlimages/curl`) rewinds after the `--max-redirs` and URL-parse checks and before that line, and a failed rewind (65) wins over `--disallow-username-in-url` (67); Curl now does the same, compared live on Windows with `-H Expect:` (plain, `--max-redirs 0`, user-in-URL). Linux was measured for curl only. Core unit tests 2328 passed; Core gates passed over all consuming test projects, the refactored members re-checked from Core's own tests. No ADR.
 
 ## Log
 
