@@ -48,6 +48,18 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public ProxyEndpoint? Proxy { get; init; }
 
     /// <summary>
+    /// Gets the host and port <c>--connect-to</c> entries are matched against in place of
+    /// <see cref="Host" /> and <see cref="Port" />, or <see langword="null" />, the default, to match those.
+    /// </summary>
+    /// <remarks>
+    /// Set for FTP's passive data connection, which goes where its control connection went: to the peer
+    /// address <see cref="Host" /> names, or, when an entry matches the control connection's host and port
+    /// given here, to that entry's host. Either way the port stays <see cref="Port" />, the server's
+    /// passive reply's (measured with curl 8.24.0, STD-627).
+    /// </remarks>
+    public (string Host, int Port)? ConnectToMatch { get; init; }
+
+    /// <summary>
     /// Gets whether <see cref="Host" /> and <see cref="Port" /> name a forward proxy, one
     /// that is sent each request in absolute form rather than tunnelled through;
     /// <see langword="false" />, the default, when they name the origin (ADR-0050).
