@@ -270,6 +270,9 @@ internal sealed class HttpResponseHeadReader
     /// <summary>The <c>-v</c> line after <see cref="cutOffLines" />, or <see langword="null" /> for none.</summary>
     private string? cutOffInfoLine;
 
+    // The whole colon-less header line held while the byte after it is awaited.
+    private byte[]? colonlessLineHeld;
+
     private HttpTransferException? deferredCodeRefusal;
 
     /// <summary>
@@ -287,6 +290,32 @@ internal sealed class HttpResponseHeadReader
         {
             heldEmptyLine = null;
             ReportLine(bytes);
+        }
+
+        ReportCutOffLines();
+    }
+
+    /// <summary>
+    /// Gets the headers curl has stored of a head <c>-m</c> cut: the earlier heads' and this one's, a header still
+    /// awaiting a continuation included (<c>%{num_headers}</c>, measured against curl 8.24.0, BL-7401).
+    /// </summary>
+    internal int HeadersStoredSoFar => HeadersStoredBefore + informationalHeaderCount + builder.HeaderCountWithPending;
+
+    /// <summary>
+    /// Reports what <c>-v</c> shows, after the <c>-m</c> timeout message, of a header line that was still held when the
+    /// time passed, as curl 8.24.0 does (measured, BL-7401): a whole colon-less line with
+    /// <c>Invalid response header</c>, or a line that never ended. Does nothing when none was held.
+    /// </summary>
+    internal void ReportLinesCutByTimeout()
+    {
+        byte[] unfinishedLine = lines.TakeRemaining();
+        if (colonlessLineHeld is { } colonless)
+        {
+            HoldColonlessCutOffLine(colonless, unfinishedLine);
+        }
+        else if (unfinishedLine.Length > 0 && !HttpLine.IsBlank((char)unfinishedLine[0]))
+        {
+            cutOffLines.Add(unfinishedLine);
         }
 
         ReportCutOffLines();
@@ -847,10 +876,16 @@ internal sealed class HttpResponseHeadReader
             }
 
             bool folds = builder.FoldsIntoPendingHeader(line);
-            if (IsColonlessHeader(line, folds) && await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false))
+            if (IsColonlessHeader(line, folds))
             {
-                DropColonlessLastLine(bytes);
-                return true;
+                colonlessLineHeld = bytes;
+                bool closes = await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false);
+                colonlessLineHeld = null;
+                if (closes)
+                {
+                    DropColonlessLastLine(bytes);
+                    return true;
+                }
             }
 
             AddLineReleasingWholeHeaderBeforeColonlessLine(line, folds);
@@ -885,6 +920,12 @@ internal sealed class HttpResponseHeadReader
         lastHeaderShownWhole = true;
         builder.EndHeadAtClose([]);
         ReleaseHeldHeader();
+        HoldColonlessCutOffLine(bytes, unfinishedLine);
+    }
+
+    // A colon-less line with a half-read continuation after it is shown without its line ending and draws no line of its own.
+    private void HoldColonlessCutOffLine(byte[] bytes, byte[] unfinishedLine)
+    {
         cutOffLines.Add(unfinishedLine.Length == 0 ? bytes : bytes.AsSpan().TrimEnd("\r\n"u8).ToArray());
         cutOffInfoLine = unfinishedLine.Length == 0 ? HttpTransferMessages.InvalidResponseHeader : null;
     }
