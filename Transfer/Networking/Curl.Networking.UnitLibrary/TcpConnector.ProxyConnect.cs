@@ -141,7 +141,7 @@ public sealed partial class TcpConnector
             target.Events,
             IsHttpsOrigin(target),
             TracesSetupFilter,
-            below => DnsFilterTraceEvents.Start(below, firstHop.Host, firstHop.Port, addressFamily),
+            below => DnsFilterTraceEvents.Start(below, firstHop.Host, firstHop.Port, addressFamily, KindOfResolver is DohDnsResolver),
             below => new SetupFilterTraceEvents(below, firstHop.Host, firstHop.Port, peer),
             firstAttempt: TakeFirstHttpsConnectAttempt(target));
         return (target with { Events = events }, httpsConnect);
