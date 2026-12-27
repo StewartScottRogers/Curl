@@ -18,7 +18,7 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static void ReportIgnoredBody(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, bool discardsBody)
     {
-        if (!discardsBody || !LeavesConnectionOpen(plan, head) || (upload.CutShort && head.StatusLine.Version.Major < 2))
+        if (!discardsBody || !LeavesConnectionOpen(plan, head) || ClosesHttp1Upload(head, upload))
         {
             return;
         }
@@ -30,6 +30,10 @@ public sealed partial class HttpProtocolHandler
             events.ReportInfo(HttpConnectionInfoLines.SettingSizeWhileIgnoring);
         }
     }
+
+    /// <summary>Tells whether <paramref name="head" /> cut short a body sent over HTTP/1.x, which closes the connection.</summary>
+    private static bool ClosesHttp1Upload(HttpResponseHead head, HttpRequestBodyWriter upload) =>
+        upload.CutShort && head.StatusLine.Version.Major < 2;
 
     /// <summary>
     /// Tells whether the response's body is read and discarded: one <c>-L</c> or a retry
