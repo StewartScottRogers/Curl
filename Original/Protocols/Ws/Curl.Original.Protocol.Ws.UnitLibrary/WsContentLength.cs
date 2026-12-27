@@ -68,6 +68,30 @@ internal static class WsContentLength
     }
 
     /// <summary>Checks one header line; any line that is not <c>Content-Length</c> is accepted.</summary>
+    /// <summary>
+    /// Gives the size curl has of a head <c>-m</c> cut: 0 for a <c>204</c> or <c>304</c>, else the
+    /// <c>Content-Length</c> of the header lines it acted on; an interim or <c>101</c> head has none
+    /// (measured with curl 8.24.0, BL-7456).
+    /// </summary>
+    /// <param name="statusCode">The head's status code.</param>
+    /// <param name="actedHead">The head's status line and the header lines curl acted on.</param>
+    /// <param name="ignoresContentLength"><c>--ignore-content-length</c>.</param>
+    /// <returns>The size, or <see langword="null" /> for none.</returns>
+    internal static long? SizeOfCutHead(int statusCode, byte[] actedHead, bool ignoresContentLength)
+    {
+        if (statusCode < 200)
+        {
+            return null;
+        }
+
+        if (statusCode is 204 or 304)
+        {
+            return 0;
+        }
+
+        return ignoresContentLength ? null : Check(actedHead, null).DeclaredLength;
+    }
+
     private static ItemVerdict CheckLine(string line, ref long? length)
     {
         if (!line.StartsWith(HeaderName, StringComparison.OrdinalIgnoreCase))

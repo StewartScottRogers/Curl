@@ -260,7 +260,7 @@ public sealed class WsProtocolHandler(
     /// and <c>Overflow Content-Length: value</c> before each line <paramref name="overflowLineStarts" />
     /// names (<see cref="WsContentLength" />, BL-1404).
     /// </summary>
-    private static void ReportHead(ITransferEvents events, byte[] head, string? refusal, IReadOnlyList<string> challengeLines, string? problemScheme, IReadOnlyList<int> overflowLineStarts)
+    private static void ReportHead(ITransferEvents events, byte[] head, string? refusal, IReadOnlyList<string> challengeLines, string? problemScheme, IReadOnlyList<int> overflowLineStarts, bool lacksEndOfMessage = false)
     {
         bool challengeLinesPending = challengeLines.Count > 0;
         int lineStart = 0;
@@ -271,7 +271,7 @@ public sealed class WsProtocolHandler(
             challengeLinesPending = ReportAuthLinesBefore(events, line, challengeLinesPending ? challengeLines : [], problemScheme);
             if (lineEnd == head.Length && refusal is not null)
             {
-                events.ReportInfo(refusal);
+                ReportRefusal(events, refusal, lacksEndOfMessage);
             }
 
             if (overflowLineStarts.Contains(lineStart))
@@ -282,6 +282,16 @@ public sealed class WsProtocolHandler(
             events.ReportResponseHeader(line);
             lineStart = lineEnd;
         }
+    }
+
+    private static void ReportRefusal(ITransferEvents events, string refusal, bool lacksEndOfMessage)
+    {
+        if (lacksEndOfMessage)
+        {
+            events.ReportInfo(WsEndOfMessage.MissingLine);
+        }
+
+        events.ReportInfo(refusal);
     }
 
     /// <summary>Where the line from <paramref name="lineStart" /> ends: past its line feed, or at the end of a head the close cut.</summary>
@@ -578,6 +588,7 @@ public sealed class WsProtocolHandler(
             return (null, result with { Report = report });
         }
 
+        ReportSizeOfCutHead(context, received, shownLength);
         await ReportCancelledInReplyHeadAsync(context, stopped, received.ToArray(), shownLength, report).ConfigureAwait(false);
         throw stopped;
     }
@@ -661,6 +672,15 @@ public sealed class WsProtocolHandler(
         ReportHead(context.Events, heads[..shownLength], refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
         await WriteHeadAsync(context.HeaderOutput, heads, CancellationToken.None).ConfigureAwait(false);
         cancelled.Data[CancelledReportDataKey] = report with { Timings = report.Timings! with { Completed = context.TimeProvider.GetTimestamp() } };
+    }
+
+    // The engine words -m's message, "out of N bytes" once a header curl acted on told it the size (measured, BL-7456).
+    private static void ReportSizeOfCutHead(ITransferContext context, WsReceivedReplyHeads received, int shownLength)
+    {
+        if (WsContentLength.SizeOfCutHead(received.StatusCode, received.LastHeadBefore(shownLength), context.Http?.IgnoreContentLength == true) is { } size)
+        {
+            context.Progress.ReportDownloaded(0, size);
+        }
     }
 
     /// <summary>
@@ -815,7 +835,8 @@ public sealed class WsProtocolHandler(
 
         IReadOnlyList<string> challengeLines = await StepNegotiateForChallengeAsync(authRequest, authorization, response, context.CancellationToken).ConfigureAwait(false);
         string message = string.Create(CultureInfo.InvariantCulture, $"Refused WebSocket upgrade: {response.StatusCode}");
-        ReportHead(context.Events, response.Head, message, challengeLines, problemScheme, lengths.OverflowLineStarts);
+        bool lacksEnd = WsEndOfMessage.IsMissing(response.Head, response.StatusCode, lengths, context.NoBody);
+        ReportHead(context.Events, response.Head, message, challengeLines, problemScheme, lengths.OverflowLineStarts, lacksEnd);
         context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
         return TransferResult.Failure(CurlExitCode.HttpReturnedError, NegotiateErrorBufferLine.FirstOf(challengeLines) ?? message);
     }

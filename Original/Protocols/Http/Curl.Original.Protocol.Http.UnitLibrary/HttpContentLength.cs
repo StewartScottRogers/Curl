@@ -50,6 +50,43 @@ internal static class HttpContentLength
     }
 
     /// <summary>
+    /// Gives the size curl has of a head <c>-m</c> cut: 0 for a <c>204</c> or <c>304</c>, else the
+    /// <c>Content-Length</c> of the headers it acted on; an interim head has none (measured with
+    /// curl 8.24.0, BL-7456).
+    /// </summary>
+    /// <param name="statusCode">The head's status code.</param>
+    /// <param name="actedOn">The headers curl acted on.</param>
+    /// <param name="ignoresContentLength"><c>--ignore-content-length</c>.</param>
+    /// <returns>The size, or <see langword="null" /> for none.</returns>
+    internal static long? OfCutHead(int statusCode, IReadOnlyList<HttpResponseHeader> actedOn, bool ignoresContentLength)
+    {
+        if (statusCode < 200)
+        {
+            return null;
+        }
+
+        if (statusCode is 204 or 304)
+        {
+            return 0;
+        }
+
+        return ignoresContentLength ? null : FindUnlessInvalid(actedOn);
+    }
+
+    // An invalid value is refused elsewhere; a timeout's message has no size for it.
+    private static long? FindUnlessInvalid(IReadOnlyList<HttpResponseHeader> headers)
+    {
+        try
+        {
+            return Find(headers);
+        }
+        catch (HttpTransferException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Determines whether any Content-Length header holds a decimal number too large for a
     /// signed 64-bit integer, which curl 8.21.0 answers with
     /// <see cref="HttpConnectionInfoLines.OverflowContentLength" /> and a connection it shuts down,
