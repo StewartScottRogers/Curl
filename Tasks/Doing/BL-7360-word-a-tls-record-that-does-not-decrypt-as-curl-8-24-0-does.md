@@ -29,12 +29,20 @@ ADR-1664 pinned Curl's text from an OpenSSL 3.5.5 build. Only one cipher suite f
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0's text is measured for each kind of cipher suite Curl offers, over TLS 1.2 and TLS 1.3, once connected and during the handshake.
-- [ ] Curl gives that text, or an ADR says why it keeps the one of ADR-1664.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each corrected text (ADR-0482) and is platform-neutral.
+- [x] curl 8.24.0's text is measured for each kind of cipher suite Curl offers, over TLS 1.2 and TLS 1.3, once connected and during the handshake.
+- [x] Curl gives that text, or an ADR says why it keeps the one of ADR-1664.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected text (ADR-0482) and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Done by session lane 6 on 2026-12-26 in commit `b74c4e1e5d`.
+
+- Cause: Curl had one text for every record that does not decrypt, and during the handshake it named its own alert as if the server had sent it. OpenSSL words it by the cipher suite and by its version. The cipher now reports a `TlsReadFault` beside the alert (`TlsMessageFault` of BL-7346, renamed), and `TlsFailureMessages` words it.
+- Curl gives the text of OpenSSL 3.5.10, the one in curl's own 8.24.0 image. The table above is from OpenSSL 4.1.1, which differs for TLS 1.3 AES-GCM and ChaCha20-Poly1305. ADR-1982 has the table and why.
+- Measured with curl 8.24.0 for 20 pairs of suite and MAC order, 4 kinds of damage each, during the handshake and once connected: 160 rows. Curl, published for Linux, all 104 rows of the suites it takes, with and without `-v`.
+- The other rows use suites that Curl does not take by name (BL-7417); unit tests pin their text.
+- Tests: `UndecryptableRecordFaultTests` and `TlsReadFaultWordingTests`.
 
 ## Log
 
