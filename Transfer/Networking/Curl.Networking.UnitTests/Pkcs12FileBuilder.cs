@@ -47,6 +47,28 @@ internal static class Pkcs12FileBuilder
     /// <summary>Encodes a bag that holds an unencrypted private key.</summary>
     public static byte[] KeyBag(byte[] privateKeyInfo) => TypedValue(KeyBagOid, privateKeyInfo);
 
+    /// <summary>Encodes a bag that holds an unencrypted private key with the attribute <c>openssl pkcs12 -LMK</c> writes, the local machine key set.</summary>
+    public static byte[] LocalMachineKeyBag(byte[] privateKeyInfo) => Sequence(
+        ObjectIdentifier(KeyBagOid),
+        Encode(writer =>
+        {
+            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true)))
+            {
+                writer.WriteEncodedValue(privateKeyInfo);
+            }
+        }),
+        Encode(writer =>
+        {
+            using (writer.PushSetOf())
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier("1.3.6.1.4.1.311.17.2");
+                using (writer.PushSetOf())
+                {
+                }
+            }
+        }));
+
     /// <summary>Encodes a bag that says its key is encrypted by the algorithm, and holds nothing a passphrase would open.</summary>
     public static byte[] UnopenableKeyBag(byte[] algorithm) => EncryptedKeyBag(algorithm, new byte[16]);
 
@@ -75,18 +97,35 @@ internal static class Pkcs12FileBuilder
         Sequence(Encode(writer => writer.WriteInteger(3)), TypedValue(DataOid, OctetString(Sequence(safes))));
 
     /// <summary>Encodes a file that holds the safes and an HMAC-SHA-1 over them, its key derived with one iteration for the purpose 3 (RFC 7292 appendix B).</summary>
-    public static byte[] WithMac(string passphrase, params byte[][] safes)
+    public static byte[] WithMac(string passphrase, params byte[][] safes) => WithMac(passphrase, 1, safes);
+
+    /// <summary>Encodes a file that holds the safes and an HMAC-SHA-1 over them, its key derived with the iterations.</summary>
+    public static byte[] WithMac(string passphrase, int iterations, params byte[][] safes)
     {
         byte[] salt = [8, 7, 6, 5, 4, 3, 2, 1];
         var authenticatedSafe = Sequence(safes);
         var key = new byte[SHA1.HashSizeInBytes];
-        Pkcs12KeyDerivation.DeriveWithSha1(passphrase, salt, 1, 3, key);
+        Pkcs12KeyDerivation.DeriveWithSha1(passphrase, salt, iterations, 3, key);
+        byte[] macData =
+        [
+            .. Sequence(Sequence(ObjectIdentifier("1.3.14.3.2.26"), Encode(writer => writer.WriteNull())), OctetString(HMACSHA1.HashData(key, authenticatedSafe))),
+            .. OctetString(salt),
+            .. iterations == 1 ? [] : Encode(writer => writer.WriteInteger(iterations)),
+        ];
         return Sequence(
             Encode(writer => writer.WriteInteger(3)),
             TypedValue(DataOid, OctetString(authenticatedSafe)),
-            Sequence(
-                Sequence(Sequence(ObjectIdentifier("1.3.14.3.2.26"), Encode(writer => writer.WriteNull())), OctetString(HMACSHA1.HashData(key, authenticatedSafe))),
-                OctetString(salt)));
+            Encode(writer =>
+            {
+                using (writer.PushSequence())
+                {
+                    AsnReader values = new(macData, AsnEncodingRules.BER);
+                    while (values.HasData)
+                    {
+                        writer.WriteEncodedValue(values.ReadEncodedValue().Span);
+                    }
+                }
+            }));
     }
 
     /// <summary>Encodes <c>SEQUENCE { OBJECT IDENTIFIER, [0] EXPLICIT value }</c>: a ContentInfo, a SafeBag and a CertBag alike.</summary>
