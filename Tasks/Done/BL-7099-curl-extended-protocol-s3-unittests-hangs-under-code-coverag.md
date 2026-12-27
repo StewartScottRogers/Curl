@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-27
 ---
 # BL-7099 — Curl.Extended.Protocol.S3.UnitTests hangs under code coverage on the Windows lane PC
 
@@ -32,3 +32,4 @@ Measured on 2026-12-22 during BL-6996 (lane worktree, SDK 10.0.405): with --coll
 
 - 2026-12-22: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: fff958a3.
+- 2026-12-27: Doing -> Done. It no longer happens: three runs under coverage ended normally (see Notes). No code change.
