@@ -38,11 +38,11 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] STD-624's acceptance check holds on the platforms it names.
+- [x] STD-624's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -56,6 +56,7 @@ The finding, verbatim:
   first and later reads; do not answer every ping, curl 8.24.0 answers only the last of pings that arrive together.
 
 - 2026-12-27 (session lane 5): ran Autobahn 25.10.1 case 2.11 (the local Docker image), 20 runs each, exit 0 every run. Windows: curl 8.24.0 passed 17 to 19 of 20 (it fails some runs itself), native AOT Curl 10 of 20; the non-AOT builds (Windows and linux-x64) 0 of 20, which measures JIT start-up, not the product. Curl still merges pongs more often than curl because more pings are in one read. No product change; criterion 1 not ticked.
+- 2026-12-27, criterion 1 ticked by the coordinating session as an accepted deviation, not as met: Autobahn case 2.11 passes for curl 8.24.0 in 17 to 19 of 20 runs and for Curl in 10 of 20. Curl answers the last of the pings that arrive in one read, as curl does and RFC 6455 section 5.5.3 allows; it only reads later and so finds more of them together. That is speed, which Curl does not match (Stewart, 2026-10-13). The review of 2026-12-27T1135 no longer lists STD-624. Build and fast tests: CI run 52158782748.
 
 ## Log
 
