@@ -410,10 +410,8 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(0, SocketError.ConnectionReset, "Send failure: Connection was reset")]
-    [DataRow(1, SocketError.ConnectionReset, "Send failure: Connection was reset")]
     [DataRow(null, SocketError.ConnectionReset, "Send failure: Connection was reset")]
     [DataRow(0, SocketError.ConnectionAborted, "Send failure: Connection was aborted")]
-    [DataRow(1, SocketError.ConnectionAborted, "Send failure: Connection was aborted")]
     public async Task ExecuteAsync_SocketErrorFailsASend_FailsWithExit55AndTheWinsockWords(int? writesBeforeFailure, SocketError socketError, string message)
     {
         // A server that answered and reset while curl still sent a 50 MB body:
@@ -424,10 +422,8 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     [DataRow(0, SocketError.ConnectionReset)]
-    [DataRow(1, SocketError.ConnectionReset)]
     [DataRow(null, SocketError.ConnectionReset)]
     [DataRow(0, SocketError.ConnectionAborted)]
-    [DataRow(1, SocketError.ConnectionAborted)]
     public async Task ExecuteAsync_SocketErrorFailsASend_FailsWithExit55AndTheSocketErrorsOwnWords(int? writesBeforeFailure, SocketError socketError)
     {
         SocketException failure = new((int)socketError);

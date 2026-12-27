@@ -128,21 +128,38 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_HeldUpOverTlsAndTheReadMeetsASocketError_LeavesTheWriteToReportIt()
+    [DataRow(false, false, false, DisplayName = "At once, off Windows")]
+    [DataRow(false, true, false, DisplayName = "At once, on Windows")]
+    [DataRow(false, false, true, DisplayName = "At once over TLS, off Windows")]
+    [DataRow(false, true, true, DisplayName = "At once over TLS, on Windows")]
+    [DataRow(true, false, true, DisplayName = "Held up over TLS, off Windows")]
+    [DataRow(true, true, true, DisplayName = "Held up over TLS, on Windows")]
+    public async Task WriteAsync_ResetUnanswered_StopsTheUploadAndTheResponseReadTellsOfIt(bool isHeldUp, bool isWindows, bool isSecure)
     {
-        // A reset fails the write as well, whose exit 55 is kept (ADR-0040).
+        // Measured with curl 8.24.0: exit 56 over TLS and on Windows, 52 for a plain connection off Windows (BL-7384 Notes).
         IOException reset = Reset();
-        HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset, IsSecure = true };
-        (HttpRequestBodyWriter writer, _) = WriterOn(inner);
+        HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset, IsSecure = isSecure };
+        (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner, isWindows: isWindows);
+        if (!isHeldUp)
+        {
+            inner.FailWrites(Reset());
+        }
+
         Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
-
         inner.DeliverResponse();
-        Assert.IsFalse(written.IsCompleted, "Only the write's own failure ends it.");
-        inner.FailWrites(reset);
+        await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
 
-        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(async () => await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken));
-        Diagnostics.Assert("exit code", CurlExitCode.SendError, failure.ExitCode);
-        Assert.AreEqual(CurlExitCode.SendError, failure.ExitCode);
+        Diagnostics.Assert("cut short", true, writer.CutShort);
+        Assert.IsTrue(writer.CutShort);
+        if (isWindows || isSecure)
+        {
+            Assert.AreSame(reset, await Assert.ThrowsExactlyAsync<IOException>(async () => await watch.ReadAsync(new byte[1], CancellationToken.None)));
+        }
+        else
+        {
+            inner.EndReads();
+            Assert.AreEqual(0, await watch.ReadAsync(new byte[1], CancellationToken.None));
+        }
     }
 
     [TestMethod]
