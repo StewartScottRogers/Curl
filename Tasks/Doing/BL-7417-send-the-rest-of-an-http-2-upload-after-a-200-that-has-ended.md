@@ -33,9 +33,9 @@ going on with the upload until it is sent, reset or timed out, is the one that l
 
 ## Acceptance criteria
 
-- [ ] Both cases are measured again on Windows and Linux, and Curl sends all 67108864 bytes, as curl does.
-- [ ] ADR-1950's point 7 is amended, with what a server that never opens its window again now gives.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Both cases are measured again on Windows and Linux, and Curl sends all 67108864 bytes, as curl does.
+- [x] ADR-1950's point 7 is amended, with what a server that never opens its window again now gives.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
@@ -44,7 +44,7 @@ going on with the upload until it is sent, reset or timed out, is the one that l
   task, Curl also exited 0 with a cut upload after an early `200` when the server then closed or reset the connection (curl: 18,
   56) and against a server that never reopens its window (curl: 28). Fixed in `Http2StreamConnection`; tests in
   `Http2UploadAfterAnswerTests` (5 of 7 fail without the fix, the other two pin the 413 and RST_STREAM NO_ERROR cuts).
-- Left open: a `200` is written only after the upload ends (BL-7426), so against a server that stalls Curl gives 28 without the
+- Left open: on Linux a TCP reset after the early `200` gives 55 without the body (curl: 18 with it), and a `200` is written only after the upload ends (BL-7426), so against a server that stalls Curl gives 28 without the
   head and body curl writes.
 
 ## Log
