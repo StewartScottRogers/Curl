@@ -89,16 +89,16 @@ public sealed class StapledResponseRefusalTests
     // A status type other than ocsp(1), or none: the extension itself is wrong, not the response in it. Another type is decode_error to
     // OpenSSL (measured with curl 8.24.0, ADR-1967) and illegal_parameter to LibreSSL, as for a status not asked for.
     [TestMethod]
-    [DataRow("0200000100", true, TlsAlertDescription.DecodeError, TlsMessageFault.UnsupportedStatusType)]
+    [DataRow("0200000100", true, TlsAlertDescription.DecodeError, TlsReadFault.UnsupportedStatusType)]
     [DataRow("0200000100", false, TlsAlertDescription.IllegalParameter, null)]
-    [DataRow("", true, TlsAlertDescription.DecodeError, TlsMessageFault.UnsupportedStatusType)]
-    [DataRow("010000010000", true, TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    public void AMalformedStatusAskedFor_IsRefusedAsNoUndecodableResponse(string status, bool refuses, TlsAlertDescription alert, TlsMessageFault? fault)
+    [DataRow("", true, TlsAlertDescription.DecodeError, TlsReadFault.UnsupportedStatusType)]
+    [DataRow("010000010000", true, TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    public void AMalformedStatusAskedFor_IsRefusedAsNoUndecodableResponse(string status, bool refuses, TlsAlertDescription alert, TlsReadFault? fault)
     {
         (Tls13HandshakeOutput output, _) = Run(AskingForTheStatus(refuses), new TlsExtension(TlsExtensionType.StatusRequest, Convert.FromHexString(status)));
 
         Assert.AreEqual(alert, output.Failure!.Alert);
-        Assert.AreEqual(fault, output.Failure.MessageFault);
+        Assert.AreEqual(fault, output.Failure.ReadFault);
         Assert.IsNull(output.Failure.UndecodableOcspResponse);
     }
 

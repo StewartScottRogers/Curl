@@ -10,26 +10,26 @@ public sealed class MalformedHandshakeMessageTests
     private const string ServerHelloFields = "0303" + "0000000000000000000000000000000000000000000000000000000000000000" + "00" + "C02B" + "00";
 
     [TestMethod]
-    [DataRow(HandshakeType.ServerHello, 200, TlsAlertDescription.DecodeError, TlsMessageFault.BadLength)]
-    [DataRow(HandshakeType.ServerHello, 20, TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.CertificateStatus, 100, TlsAlertDescription.DecodeError, TlsMessageFault.UnsupportedStatusType)]
-    [DataRow(HandshakeType.CertificateStatus, 0, TlsAlertDescription.DecodeError, TlsMessageFault.UnsupportedStatusType)]
-    [DataRow(HandshakeType.ServerKeyExchange, 100, TlsAlertDescription.IllegalParameter, TlsMessageFault.WrongCurve)]
-    [DataRow(HandshakeType.CertificateRequest, 100, TlsAlertDescription.InternalError, TlsMessageFault.SignatureAlgorithmsError)]
-    public void Tls12Handshake_MessageOfZeros_NamesTheFault(HandshakeType type, int length, TlsAlertDescription alert, TlsMessageFault fault) =>
+    [DataRow(HandshakeType.ServerHello, 200, TlsAlertDescription.DecodeError, TlsReadFault.BadLength)]
+    [DataRow(HandshakeType.ServerHello, 20, TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.CertificateStatus, 100, TlsAlertDescription.DecodeError, TlsReadFault.UnsupportedStatusType)]
+    [DataRow(HandshakeType.CertificateStatus, 0, TlsAlertDescription.DecodeError, TlsReadFault.UnsupportedStatusType)]
+    [DataRow(HandshakeType.ServerKeyExchange, 100, TlsAlertDescription.IllegalParameter, TlsReadFault.WrongCurve)]
+    [DataRow(HandshakeType.CertificateRequest, 100, TlsAlertDescription.InternalError, TlsReadFault.SignatureAlgorithmsError)]
+    public void Tls12Handshake_MessageOfZeros_NamesTheFault(HandshakeType type, int length, TlsAlertDescription alert, TlsReadFault fault) =>
         AssertRefused(alert, fault, RunTls12(type, new byte[length]));
 
     [TestMethod]
-    [DataRow(HandshakeType.ServerHello, ServerHelloFields + "000900", TlsAlertDescription.DecodeError, TlsMessageFault.BadLength)]
-    [DataRow(HandshakeType.ServerHello, ServerHelloFields + "0003000000", TlsAlertDescription.DecodeError, TlsMessageFault.BadExtension)]
-    [DataRow(HandshakeType.ServerHello, ServerHelloFields, TlsAlertDescription.HandshakeFailure, TlsMessageFault.UnsafeLegacyRenegotiation)]
-    [DataRow(HandshakeType.ServerKeyExchange, "03", TlsAlertDescription.DecodeError, TlsMessageFault.LengthTooShort)]
-    [DataRow(HandshakeType.CertificateStatus, "010000010000", TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.CertificateRequest, "014000000000", TlsAlertDescription.InternalError, TlsMessageFault.SignatureAlgorithmsError)]
-    [DataRow(HandshakeType.CertificateRequest, "014000030403040000", TlsAlertDescription.InternalError, TlsMessageFault.SignatureAlgorithmsError)]
-    [DataRow(HandshakeType.CertificateRequest, "0140000904", TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.CertificateRequest, "014000020403000000", TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    public void Tls12Handshake_MalformedMessage_NamesTheFault(HandshakeType type, string body, TlsAlertDescription alert, TlsMessageFault fault) =>
+    [DataRow(HandshakeType.ServerHello, ServerHelloFields + "000900", TlsAlertDescription.DecodeError, TlsReadFault.BadLength)]
+    [DataRow(HandshakeType.ServerHello, ServerHelloFields + "0003000000", TlsAlertDescription.DecodeError, TlsReadFault.BadExtension)]
+    [DataRow(HandshakeType.ServerHello, ServerHelloFields, TlsAlertDescription.HandshakeFailure, TlsReadFault.UnsafeLegacyRenegotiation)]
+    [DataRow(HandshakeType.ServerKeyExchange, "03", TlsAlertDescription.DecodeError, TlsReadFault.LengthTooShort)]
+    [DataRow(HandshakeType.CertificateStatus, "010000010000", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.CertificateRequest, "014000000000", TlsAlertDescription.InternalError, TlsReadFault.SignatureAlgorithmsError)]
+    [DataRow(HandshakeType.CertificateRequest, "014000030403040000", TlsAlertDescription.InternalError, TlsReadFault.SignatureAlgorithmsError)]
+    [DataRow(HandshakeType.CertificateRequest, "0140000904", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.CertificateRequest, "014000020403000000", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    public void Tls12Handshake_MalformedMessage_NamesTheFault(HandshakeType type, string body, TlsAlertDescription alert, TlsReadFault fault) =>
         AssertRefused(alert, fault, RunTls12(type, Convert.FromHexString(body)));
 
     [TestMethod]
@@ -38,14 +38,14 @@ public sealed class MalformedHandshakeMessageTests
         Tls12ClientHandshake client = Tls12HandshakeDriver.Client(Tls12HandshakeDriver.DefaultSettings with { SupportedGroups = [TlsNamedGroup.X25519] });
         Tls12TestServer server = new(TestServerCredential.Ed25519()) { EcdheGroup = TlsNamedGroup.Secp256r1 };
 
-        AssertRefused(TlsAlertDescription.IllegalParameter, TlsMessageFault.WrongCurve, Tls12HandshakeDriver.Run(client, server).Failure);
+        AssertRefused(TlsAlertDescription.IllegalParameter, TlsReadFault.WrongCurve, Tls12HandshakeDriver.Run(client, server).Failure);
     }
 
     [TestMethod]
-    [DataRow(0, TlsAlertDescription.DecodeError, TlsMessageFault.BadDigestLength)]
-    [DataRow(11, TlsAlertDescription.DecodeError, TlsMessageFault.BadDigestLength)]
-    [DataRow(12, TlsAlertDescription.DecryptError, TlsMessageFault.DigestCheckFailed)]
-    public void Tls12Handshake_WrongFinished_NamesTheFault(int length, TlsAlertDescription alert, TlsMessageFault fault)
+    [DataRow(0, TlsAlertDescription.DecodeError, TlsReadFault.BadDigestLength)]
+    [DataRow(11, TlsAlertDescription.DecodeError, TlsReadFault.BadDigestLength)]
+    [DataRow(12, TlsAlertDescription.DecryptError, TlsReadFault.DigestCheckFailed)]
+    public void Tls12Handshake_WrongFinished_NamesTheFault(int length, TlsAlertDescription alert, TlsReadFault fault)
     {
         Tls12HandshakeOutput output = Tls12HandshakeDriver.Run(
             Tls12HandshakeDriver.Client(),
@@ -56,32 +56,32 @@ public sealed class MalformedHandshakeMessageTests
     }
 
     [TestMethod]
-    [DataRow(HandshakeType.CertificateRequest, 100, TlsAlertDescription.MissingExtension, TlsMessageFault.MissingSignatureAlgorithms)]
-    [DataRow(HandshakeType.CertificateRequest, 0, TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.CertificateVerify, 100, TlsAlertDescription.IllegalParameter, TlsMessageFault.WrongSignatureType)]
-    [DataRow(HandshakeType.CertificateVerify, 1, TlsAlertDescription.DecodeError, TlsMessageFault.BadPacket)]
-    [DataRow(HandshakeType.Finished, 31, TlsAlertDescription.DecodeError, TlsMessageFault.BadDigestLength)]
-    [DataRow(HandshakeType.Finished, 32, TlsAlertDescription.DecryptError, TlsMessageFault.DigestCheckFailed)]
-    public void Tls13Handshake_MessageOfZeros_NamesTheFault(HandshakeType type, int length, TlsAlertDescription alert, TlsMessageFault fault) =>
+    [DataRow(HandshakeType.CertificateRequest, 100, TlsAlertDescription.MissingExtension, TlsReadFault.MissingSignatureAlgorithms)]
+    [DataRow(HandshakeType.CertificateRequest, 0, TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.CertificateVerify, 100, TlsAlertDescription.IllegalParameter, TlsReadFault.WrongSignatureType)]
+    [DataRow(HandshakeType.CertificateVerify, 1, TlsAlertDescription.DecodeError, TlsReadFault.BadPacket)]
+    [DataRow(HandshakeType.Finished, 31, TlsAlertDescription.DecodeError, TlsReadFault.BadDigestLength)]
+    [DataRow(HandshakeType.Finished, 32, TlsAlertDescription.DecryptError, TlsReadFault.DigestCheckFailed)]
+    public void Tls13Handshake_MessageOfZeros_NamesTheFault(HandshakeType type, int length, TlsAlertDescription alert, TlsReadFault fault) =>
         AssertRefused(alert, fault, RunTls13(type, new byte[length]));
 
     [TestMethod]
-    [DataRow(HandshakeType.CertificateRequest, "000009", TlsAlertDescription.DecodeError, TlsMessageFault.BadLength)]
-    [DataRow(HandshakeType.CertificateRequest, "000008000D00040002080700", TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.CertificateRequest, "01010000", TlsAlertDescription.MissingExtension, TlsMessageFault.MissingSignatureAlgorithms)]
-    [DataRow(HandshakeType.CertificateRequest, "000003000D00", TlsAlertDescription.DecodeError, TlsMessageFault.BadExtension)]
-    [DataRow(HandshakeType.CertificateVerify, "080700010000", TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.CertificateVerify, "0403000100", TlsAlertDescription.IllegalParameter, TlsMessageFault.WrongSignatureType, DisplayName = "an offered scheme for another kind of key")]
+    [DataRow(HandshakeType.CertificateRequest, "000009", TlsAlertDescription.DecodeError, TlsReadFault.BadLength)]
+    [DataRow(HandshakeType.CertificateRequest, "000008000D00040002080700", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.CertificateRequest, "01010000", TlsAlertDescription.MissingExtension, TlsReadFault.MissingSignatureAlgorithms)]
+    [DataRow(HandshakeType.CertificateRequest, "000003000D00", TlsAlertDescription.DecodeError, TlsReadFault.BadExtension)]
+    [DataRow(HandshakeType.CertificateVerify, "080700010000", TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.CertificateVerify, "0403000100", TlsAlertDescription.IllegalParameter, TlsReadFault.WrongSignatureType, DisplayName = "an offered scheme for another kind of key")]
     [DataRow(HandshakeType.CertificateVerify, "0807000100", TlsAlertDescription.DecryptError, null, DisplayName = "a wrong signature")]
-    public void Tls13Handshake_MalformedMessage_NamesTheFault(HandshakeType type, string body, TlsAlertDescription alert, TlsMessageFault? fault) =>
+    public void Tls13Handshake_MalformedMessage_NamesTheFault(HandshakeType type, string body, TlsAlertDescription alert, TlsReadFault? fault) =>
         AssertRefused(alert, fault, RunTls13(type, Convert.FromHexString(body)));
 
     [TestMethod]
-    [DataRow(HandshakeType.NewSessionTicket, 100, TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.NewSessionTicket, 3, TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    [DataRow(HandshakeType.CertificateRequest, 100, TlsAlertDescription.MissingExtension, TlsMessageFault.MissingSignatureAlgorithms)]
-    [DataRow(HandshakeType.CertificateRequest, 0, TlsAlertDescription.DecodeError, TlsMessageFault.LengthMismatch)]
-    public async Task Tls13Stream_MessageOfZeros_FailsThisReadAndTheNextNamingTheFault(HandshakeType type, int length, TlsAlertDescription alert, TlsMessageFault fault)
+    [DataRow(HandshakeType.NewSessionTicket, 100, TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.NewSessionTicket, 3, TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    [DataRow(HandshakeType.CertificateRequest, 100, TlsAlertDescription.MissingExtension, TlsReadFault.MissingSignatureAlgorithms)]
+    [DataRow(HandshakeType.CertificateRequest, 0, TlsAlertDescription.DecodeError, TlsReadFault.LengthMismatch)]
+    public async Task Tls13Stream_MessageOfZeros_FailsThisReadAndTheNextNamingTheFault(HandshakeType type, int length, TlsAlertDescription alert, TlsReadFault fault)
     {
         (Tls13ClientStream client, Tls13RecordTestServer server, _) = await Tls13PipeDriver.ConnectAsync(settings: Tls13PipeDriver.DefaultSettings with
         {
@@ -104,7 +104,7 @@ public sealed class MalformedHandshakeMessageTests
         await server.SendAsync(TlsContentType.Handshake, [0, 0, 0, 0]);
         await server.SendAsync(TlsContentType.Handshake, Message(HandshakeType.ServerHello, new byte[200]));
 
-        await AssertReadsRefusedAsync(stream, TlsAlertDescription.DecodeError, TlsMessageFault.BadLength);
+        await AssertReadsRefusedAsync(stream, TlsAlertDescription.DecodeError, TlsReadFault.BadLength);
     }
 
     private static byte[] Message(HandshakeType type, byte[] body) => new HandshakeMessage(type, body).Encode();
@@ -123,20 +123,20 @@ public sealed class MalformedHandshakeMessageTests
         return HandshakeDriver.Run(client, server, replaceFlight: flight => HandshakeDriver.Replace(flight, type, Message(type, body))).Failure;
     }
 
-    private static void AssertRefused(TlsAlertDescription alert, TlsMessageFault? fault, TlsHandshakeFailure? failure)
+    private static void AssertRefused(TlsAlertDescription alert, TlsReadFault? fault, TlsHandshakeFailure? failure)
     {
         Assert.IsNotNull(failure);
         Assert.AreEqual(alert, failure.Alert);
-        Assert.AreEqual(fault, failure.MessageFault);
+        Assert.AreEqual(fault, failure.ReadFault);
     }
 
-    private static async Task AssertReadsRefusedAsync(Stream stream, TlsAlertDescription alert, TlsMessageFault fault)
+    private static async Task AssertReadsRefusedAsync(Stream stream, TlsAlertDescription alert, TlsReadFault fault)
     {
         for (int read = 0; read < 2; read++)
         {
             TlsAlertException failure = await Assert.ThrowsExactlyAsync<TlsAlertException>(async () => await stream.ReadAsync(new byte[1]).AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
             Assert.AreEqual(alert, failure.Alert);
-            Assert.AreEqual(fault, failure.MessageFault);
+            Assert.AreEqual(fault, failure.ReadFault);
         }
     }
 }

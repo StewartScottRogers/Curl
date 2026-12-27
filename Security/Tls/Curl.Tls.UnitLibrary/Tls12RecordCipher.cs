@@ -27,6 +27,7 @@ internal abstract class Tls12RecordCipher : IDisposable
                 CreateMac(parameters, keys)!,
                 keys.Iv,
                 parameters.EncryptThenMac,
+                MacThenEncryptFaultOf(parameters),
                 randomSource),
             Tls12CipherMode.Stream => new Tls12StreamRecordCipher(new Rc4(keys.Key), CreateMac(parameters, keys)!),
             _ => new Tls12AeadRecordCipher(
@@ -56,6 +57,12 @@ internal abstract class Tls12RecordCipher : IDisposable
 
     /// <inheritdoc />
     public abstract void Dispose();
+
+    // OpenSSL has joined code for AES-CBC with SHA-1 and SHA-256, which checks the MAC inside the cipher (ADR-1982).
+    private static TlsReadFault? MacThenEncryptFaultOf(Tls12RecordProtectionParameters parameters) =>
+        parameters is { BulkCipher: Tls12BulkCipher.Aes128Cbc or Tls12BulkCipher.Aes256Cbc, MacAlgorithm: Tls12MacAlgorithm.HmacSha1 or Tls12MacAlgorithm.HmacSha256 }
+            ? TlsReadFault.CipherOperationFailed
+            : null;
 
     private static Tls12RecordMac? CreateMac(Tls12RecordProtectionParameters parameters, Tls12WriteKeys keys) =>
         parameters.MacAlgorithm == Tls12MacAlgorithm.None ? null : new Tls12RecordMac(parameters.MacHash, keys.MacKey);

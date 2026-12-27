@@ -188,7 +188,7 @@ public sealed class Tls13ClientConnection
         catch (TlsAlertException alert)
         {
             await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
-            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, MalformedRecordContentType = alert.MalformedRecordContentType, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord, ReceivedRecordOfAnotherMajorVersion = alert.IsRecordOfAnotherMajorVersion };
+            return new TlsHandshakeFailure(alert.Alert, null) { ReadFault = alert.ReadFault, ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, MalformedRecordContentType = alert.MalformedRecordContentType, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord, ReceivedRecordOfAnotherMajorVersion = alert.IsRecordOfAnotherMajorVersion };
         }
     }
 

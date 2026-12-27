@@ -71,7 +71,7 @@ public static class StatusRequestExtension
         TlsReader reader = new(data);
         if (!reader.HasMore || reader.ReadUInt8() != OcspStatusType)
         {
-            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.UnsupportedStatusType);
+            reader.Fail(TlsAlertDescription.DecodeError, TlsReadFault.UnsupportedStatusType);
         }
 
         return reader.Finish(reader.ReadOpaque(3));

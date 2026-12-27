@@ -425,23 +425,24 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints, or <see langword="null" />.</returns>
     internal static string? OpenSslHandBuiltRecordReadFailure(TlsAlertDescription alert) => alert switch
     {
-        TlsAlertDescription.BadRecordMac => OpenSslReadFailureOf("error:0A000119:SSL routines::decryption failed or bad record mac"),
+        TlsAlertDescription.BadRecordMac => OpenSslReadFailureOf(OpenSslUndecryptableRecord),
         TlsAlertDescription.RecordOverflow => OpenSslReadFailureOf(OpenSslEncryptedLengthTooLong),
         _ => null,
     };
 
     /// <summary>
-    /// The OpenSSL build's exit 56 message for what the client itself refused after the handshake: a record, as
-    /// <see cref="OpenSslHandBuiltRecordReadFailure" /> words it, or a handshake message its header shows to be out of place
-    /// or too long, or one that is wrong inside (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7327, BL-7346).
+    /// The OpenSSL build's exit 56 message for what the client itself refused after the handshake: a record, as its
+    /// cipher suite has it (measured with curl 8.24.0 on OpenSSL 3.5.10, BL-7360) or <see cref="OpenSslHandBuiltRecordReadFailure" />
+    /// words it, or a handshake message its header shows to be out of place or too long, or one that is wrong inside (measured
+    /// with curl 8.24.0 on OpenSSL 4.1.1, BL-7327, BL-7346).
     /// </summary>
     /// <param name="refusal">The alert the client sent, and why.</param>
     /// <returns>The message curl prints, or <see langword="null" /> when it is unmeasured.</returns>
     internal static string? OpenSslHandBuiltRefusalReadFailure(TlsAlertException refusal)
     {
-        if (refusal.MessageFault is { } fault)
+        if (refusal.ReadFault is { } fault)
         {
-            return OpenSslReadFailureOf(OpenSslMessageFaults[fault]);
+            return OpenSslReadFailureOf(OpenSslReadFaults[fault]);
         }
 
         if (!refusal.IsMessageRefusedByHeader)
@@ -655,7 +656,8 @@ internal static class TlsFailureMessages
     }
 
     // The error for an extension in a message it does not belong in, for a certificate followed by other bytes, for a message wrong
-    // inside, or for one refused by the length its header names (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7282, BL-7327, BL-7346).
+    // inside, or for one refused by the length its header names (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7282, BL-7327, BL-7346),
+    // or for a record that does not decrypt (BL-7360).
     private static string? OpenSslRefusedMessageError(TlsHandshakeFailure failure)
     {
         if (failure.ExtensionMisplaced)
@@ -674,31 +676,35 @@ internal static class TlsFailureMessages
     // The error for a message wrong inside, or refused by the length its header names.
     private static string? OpenSslMessageContentError(TlsHandshakeFailure failure)
     {
-        if (failure.MessageFault is { } fault)
+        if (failure.ReadFault is { } fault)
         {
-            return OpenSslMessageFaults[fault];
+            return OpenSslReadFaults[fault];
         }
 
         return failure is { MessageRefusedByHeader: true, Alert: TlsAlertDescription.IllegalParameter } ? OpenSslExcessiveMessageSize : null;
     }
 
-    // What OpenSSL queues for a handshake message that is wrong inside (measured with curl 8.24.0 on OpenSSL 4.1.1, ADR-1967).
-    private static readonly FrozenDictionary<TlsMessageFault, string> OpenSslMessageFaults = new Dictionary<TlsMessageFault, string>
+    // What OpenSSL 3.5.10 queues for a handshake message that is wrong inside (ADR-1967) or a record that does not decrypt (ADR-1982),
+    // measured with curl 8.24.0.
+    private static readonly FrozenDictionary<TlsReadFault, string> OpenSslReadFaults = new Dictionary<TlsReadFault, string>
     {
-        [TlsMessageFault.BadLength] = "error:0A00010F:SSL routines::bad length",
-        [TlsMessageFault.BadExtension] = OpenSslBadExtension,
-        [TlsMessageFault.BadPacket] = OpenSslBadPacket,
-        [TlsMessageFault.LengthMismatch] = OpenSslLengthMismatch,
-        [TlsMessageFault.LengthTooShort] = "error:0A0000A0:SSL routines::length too short",
-        [TlsMessageFault.UnsafeLegacyRenegotiation] = "error:0A000152:SSL routines::unsafe legacy renegotiation disabled",
-        [TlsMessageFault.BadDigestLength] = "error:0A00006F:SSL routines::bad digest length",
-        [TlsMessageFault.DigestCheckFailed] = "error:0A000095:SSL routines::digest check failed",
-        [TlsMessageFault.MissingSignatureAlgorithms] = "error:0A000070:SSL routines::missing sigalgs extension",
-        [TlsMessageFault.SignatureAlgorithmsError] = "error:0A000168:SSL routines::signature algorithms error",
-        [TlsMessageFault.UnsupportedStatusType] = "error:0A000149:SSL routines::unsupported status type",
-        [TlsMessageFault.WrongCurve] = "error:0A00017A:SSL routines::wrong curve",
-        [TlsMessageFault.WrongSignatureType] = "error:0A000172:SSL routines::wrong signature type",
+        [TlsReadFault.BadLength] = "error:0A00010F:SSL routines::bad length",
+        [TlsReadFault.BadExtension] = OpenSslBadExtension,
+        [TlsReadFault.BadPacket] = OpenSslBadPacket,
+        [TlsReadFault.CipherOperationFailed] = "error:1C800066:Provider routines::cipher operation failed",
+        [TlsReadFault.LengthMismatch] = OpenSslLengthMismatch,
+        [TlsReadFault.LengthTooShort] = "error:0A0000A0:SSL routines::length too short",
+        [TlsReadFault.UnsafeLegacyRenegotiation] = "error:0A000152:SSL routines::unsafe legacy renegotiation disabled",
+        [TlsReadFault.BadDigestLength] = "error:0A00006F:SSL routines::bad digest length",
+        [TlsReadFault.DigestCheckFailed] = "error:0A000095:SSL routines::digest check failed",
+        [TlsReadFault.MissingSignatureAlgorithms] = "error:0A000070:SSL routines::missing sigalgs extension",
+        [TlsReadFault.SignatureAlgorithmsError] = "error:0A000168:SSL routines::signature algorithms error",
+        [TlsReadFault.UnsupportedStatusType] = "error:0A000149:SSL routines::unsupported status type",
+        [TlsReadFault.WrongCurve] = "error:0A00017A:SSL routines::wrong curve",
+        [TlsReadFault.WrongSignatureType] = "error:0A000172:SSL routines::wrong signature type",
     }.ToFrozenDictionary();
+
+    private const string OpenSslUndecryptableRecord = "error:0A000119:SSL routines::decryption failed or bad record mac";
 
     private const string OpenSslExcessiveMessageSize = "error:0A000098:SSL routines::excessive message size";
 
@@ -733,6 +739,7 @@ internal static class TlsFailureMessages
     {
         [TlsAlertDescription.ProtocolVersion] = OpenSslUnsupportedProtocol,
         [TlsAlertDescription.UnexpectedMessage] = OpenSslUnexpectedMessage,
+        [TlsAlertDescription.BadRecordMac] = OpenSslUndecryptableRecord,
         [TlsAlertDescription.RecordOverflow] = OpenSslDataLengthTooLong,
         [TlsAlertDescription.DecodeError] = OpenSslLengthMismatch,
         [TlsAlertDescription.UnsupportedExtension] = OpenSslUnsolicitedExtension,

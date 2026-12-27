@@ -71,7 +71,7 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     public Tls13RecordContent Open(byte[] record)
     {
         TlsDecodeResult<Tls13RecordContent> content = reader!.Unprotect(record);
-        return content.Succeeded ? content.Value : throw new TlsAlertException(content.Alert!.Value, false);
+        return content.Succeeded ? content.Value : throw new TlsAlertException(content.Alert!.Value, false) { ReadFault = content.ReadFault };
     }
 
     /// <summary>Sends <paramref name="content" /> at <paramref name="level" />: in plaintext records at the Initial level, protected above it.</summary>

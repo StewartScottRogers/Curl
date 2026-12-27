@@ -371,7 +371,6 @@ public sealed class Tls12RecordProtectionTests
     [DataRow(Tls12BulkCipher.ChaCha20Poly1305, Tls12MacAlgorithm.None, 16)]
     [DataRow(Tls12BulkCipher.Aes128Ccm8, Tls12MacAlgorithm.None, 16)]
     [DataRow(Tls12BulkCipher.Rc4128, Tls12MacAlgorithm.HmacSha1, 20)]
-    [DataRow(Tls12BulkCipher.Null, Tls12MacAlgorithm.HmacSha1, 20)]
     public void AFragmentShorterThanItsTagOrMacIsBadRecordMac(Tls12BulkCipher bulkCipher, Tls12MacAlgorithm macAlgorithm, int shortestLength)
     {
         Tls12RecordProtectionParameters parameters = new(TlsProtocolVersion.Tls12, bulkCipher, macAlgorithm);

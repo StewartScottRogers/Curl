@@ -25,7 +25,7 @@ internal static class TlsExtensionBlock
         {
             if (!block.HoldsVector(2, after: sizeof(ushort)))
             {
-                block.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.BadExtension);
+                block.Fail(TlsAlertDescription.DecodeError, TlsReadFault.BadExtension);
             }
 
             TlsExtensionType type = (TlsExtensionType)block.ReadUInt16();
