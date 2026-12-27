@@ -28,3 +28,4 @@ Found in BL-7447, measured against curl 8.24.0 on Windows and Linux; measure aga
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 7619efe8.
