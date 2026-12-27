@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-26
 ---
 # BL-7095 — Give the SslStream client curl 8.24.0's ssl/tls alert wording on a system OpenSSL that says sslv3 alert
 
@@ -38,3 +38,4 @@ Done by session lane 6 on 2026-12-26 in commit `485a249440`.
 
 - 2026-12-22: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 2aae86e0 d541463e.
+- 2026-12-26: Doing -> Done. CI run 52063939510 passed

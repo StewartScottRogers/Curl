@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7360 — Word a TLS record that does not decrypt as curl 8.24.0 does
 
@@ -48,3 +48,4 @@ Done by session lane 6 on 2026-12-26 in commit `3ecd69fafd`.
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: ee72e741 a14589f9 cbb2dc70 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52063939510 passed

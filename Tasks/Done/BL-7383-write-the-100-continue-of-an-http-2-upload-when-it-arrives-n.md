@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7383 — Write the 100 Continue of an HTTP/2 upload when it arrives, not with the final response
 
@@ -43,3 +43,4 @@ curl 8.24.0 has written `HTTP/2 100` when `-m` ends it; Curl has written nothing
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: cdc2b067 47f88e4b c271975f.
+- 2026-12-26: Doing -> Done. CI run 52063939510 passed

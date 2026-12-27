@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7376 — Word the refusal of a PKCS#12 file as curl does for a partial block and for a cipher Windows lacks
 
@@ -35,3 +35,4 @@ Commit `fix(networking): BL-7376`, ADR-1975. Decided: Curl refuses over TCP on W
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 1e413af4 0f5f9c04 9fde41d3 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52063939510 passed
