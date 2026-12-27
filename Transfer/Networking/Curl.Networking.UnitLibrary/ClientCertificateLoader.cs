@@ -275,9 +275,9 @@ internal static class ClientCertificateLoader
 
         var (certificatePem, failure) = certificateFileType switch
         {
-            ClientCertificateFileType.Pem => PemCertificate(path, ReadPemCertificates(path, securityLevel), library),
+            ClientCertificateFileType.Pem => PemCertificate(path, ReadPemCertificatesAs(library, path, securityLevel), library),
             ClientCertificateFileType.Der => DerCertificate(path, DerCertificateFile.Read(path), securityLevel, library),
-            _ => (null, OpenSslCertificateTypeRefused(certificateFileType, certificateType!, path)),
+            _ => (null, LibreSslFileTypeRefused(certificateFileType, "certificate", library) ?? OpenSslCertificateTypeRefused(certificateFileType, certificateType!, path)),
         };
 
         return certificatePem is null
@@ -311,13 +311,17 @@ internal static class ClientCertificateLoader
     // The certificates read from a PEM file or blob, or the exit 58 failure: they did not load, or one is too weak.
     // Signatures are not judged: curl 8.24.0 (OpenSSL 4.1.1) sends a SHA-1 or MD5 one (measured, ADR-1734).
     private static (string? CertificatePem, ConnectResult? Failure) PemCertificate(string name, (string? CertificatePem, string? OpenSslError) read, ClientCertificateLibrary library) =>
-        read.OpenSslError is { } openSslError ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(name, openSslError)))
+        read.OpenSslError is { } openSslError ? (null, SslCertProblem(LibreSslCertificateFileError.Of(library, openSslError) is { } fileError
+            ? TlsFailureMessages.LibreSslClientCertificateNotLoaded(name, fileError)
+            : TlsFailureMessages.OpenSslClientCertificateNotLoaded(name, openSslError)))
         : LibreSslKeyTypeError(read.CertificatePem!, library) is { } libreSslError ? (null, SslCertProblem(TlsFailureMessages.LibreSslClientCertificateNotLoaded(name, libreSslError)))
         : (read.CertificatePem, null);
 
     private static (string? CertificatePem, ConnectResult? Failure) DerCertificate(string name, (string? CertificatePem, string? OpenSslError) read, int securityLevel, ClientCertificateLibrary library) =>
         (read.OpenSslError ?? ClientKeyBelowSecurityLevelError(read.CertificatePem!, securityLevel)) is { } openSslError
-            ? (null, SslCertProblem(TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(name, openSslError)))
+            ? (null, SslCertProblem(LibreSslCertificateFileError.Of(library, openSslError) is { } fileError
+                ? TlsFailureMessages.LibreSslDerClientCertificateNotLoaded(name, fileError)
+                : TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(name, openSslError)))
         : LibreSslKeyTypeError(read.CertificatePem!, library) is { } libreSslError ? (null, SslCertProblem(TlsFailureMessages.LibreSslDerClientCertificateNotLoaded(name, libreSslError)))
         : (read.CertificatePem, null);
 
@@ -371,6 +375,18 @@ internal static class ClientCertificateLoader
     }
 
 
+    // LibreSSL has no engine or provider to hold a key outside a file, a pkcs11: URI included, and says so (BL-7367).
+    private static ConnectResult? LibreSslFileTypeRefused(ClientCertificateFileType type, string loaded, ClientCertificateLibrary library) =>
+        library == ClientCertificateLibrary.LibreSsl && type is ClientCertificateFileType.Engine or ClientCertificateFileType.Provider
+            ? SslCertProblem($"SSL_FILETYPE_{(type == ClientCertificateFileType.Engine ? "ENGINE" : "PROVIDER")} not supported for {loaded}")
+            : null;
+
+    // LibreSSL on Windows is refused a directory, where the OpenSSL build reads nothing from one (BL-7367).
+    private static (string? CertificatePem, string? OpenSslError) ReadPemCertificatesAs(ClientCertificateLibrary library, string path, int securityLevel) =>
+        library == ClientCertificateLibrary.LibreSsl && Directory.Exists(path)
+            ? (null, TlsFailureMessages.OpenSslPermissionDenied)
+            : ReadPemCertificates(path, securityLevel);
+
     // ENG and PROV name keys held outside a file, which this build has no engine or
     // provider for; any other unknown type is a bad argument. A pkcs11: URI of either type
     // makes OpenSSL 3 try the pkcs11 provider, which no system here has (BL-2349).
@@ -416,7 +432,7 @@ internal static class ClientCertificateLoader
         ClientCertificateLibrary library)
     {
         var keyFileType = ClientCertificateFileTypeName.Parse(privateKeyType);
-        var refusal = OpenSslPrivateKeyTypeRefused(keyFileType, keyPath);
+        var refusal = LibreSslFileTypeRefused(keyFileType, "private key", library) ?? OpenSslPrivateKeyTypeRefused(keyFileType, keyPath);
         if (refusal is not null)
         {
             return (null, refusal);
@@ -452,7 +468,8 @@ internal static class ClientCertificateLoader
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return Failed(Directory.Exists(path)
+            // LibreSSL on Windows cannot open a directory at all, where OpenSSL opens it and cannot read it.
+            return Failed(library != ClientCertificateLibrary.LibreSsl && Directory.Exists(path)
                 ? TlsFailureMessages.OpenSslPkcs12NotRead(path)
                 : TlsFailureMessages.OpenSslPkcs12NotOpened(path));
         }
