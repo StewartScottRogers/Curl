@@ -55,6 +55,18 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 - **Source:** the Kerberos credential-cache code in `Security/Authentication`.
 - **Acceptance:** texts equal.
 
+The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/5925683054e5d7a06298bad8788d767ca3562360/DockerServerTests/reports/Curl-Fitness-Review-2026-12-27T1135.md), run against `0de3079344`, found it again. Its newer wording, verbatim, wins where the two differ:
+
+### STD-552 [Low] (NOT FIXED): Negotiate error text for unusable credential caches
+
+- Confidence: Confirmed
+- Protocol/area: Negotiate, Linux
+- Repro: server answering 401 `WWW-Authenticate: Negotiate`; `KRB5CCNAME=/etc/hostname curl -v --negotiate -u : http://localhost:P/`; also `KRB5CCNAME=MEMORY:` and `KCM:`
+- Expected (8.24.0): `gss_acquire_cred() failed: ... No Kerberos credentials available: Bad format in credentials cache (filename: /etc/hostname)`; `(default cache: MEMORY:)`; `No KCM server found`
+- Actual: `gss_init_sec_context() failed: ... SPNEGO cannot find mechanisms to negotiate.` in all three.
+- Likely location: Kerberos credential-cache code in Security/Authentication.
+- Acceptance check: texts equal.
+
 ## Acceptance criteria
 
 - [ ] STD-552's acceptance check holds on the platforms it names.

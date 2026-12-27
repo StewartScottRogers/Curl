@@ -1,0 +1,51 @@
+---
+id: BL-7485
+title: Fix fitness finding EXT-341: --webdav-sync exits 0 when it refused members
+priority: Medium
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/Sync]
+requirement: none
+created: 2026-12-27
+completed:
+---
+# BL-7485 — Fix fitness finding EXT-341: --webdav-sync exits 0 when it refused members
+
+## Goal
+
+EXT-341 from the outside fitness review of 2026-12-27T1135 no longer reproduce: Curl behaves as each acceptance check states.
+
+## Context
+
+From the outside fitness review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/5925683054e5d7a06298bad8788d767ca3562360/DockerServerTests/reports/Curl-Fitness-Review-2026-12-27T1135.md), run against commit `0de3079344` (the `preview` release binaries, Windows x64 and Linux x64), targeting curl 8.24.0 (ADR-1641). Stewart asked for its findings to be filed and worked, as Surly's message of 2026-12-27 says. STD- findings compare with curl 8.24.0: the official Windows build (`curl-8.24.0_1-win64-mingw`, LibreSSL) and, on Linux, `curlimages/curl:8.24.0` and `i81b4u/byo-curl:8.24.0-2026121601`. Schannel-only text was judged against Windows' own curl 8.23.0. Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text. If curl's behaviour turns out to be a plain curl defect that Curl rightly does not copy, record it in `Documentation/Conformance/Known-Upstream-Curl-Defects.md` instead (ADR-1611). EXT- findings are judged against their specification, not against curl.
+
+Check first that it still reproduces on the current branch, which has fixes the reviewed build lacks. `P` and `U` stand for a free local port and a server's URL. Rebuild any mock you need in PowerShell or C#, never Python; Python shown below is the reviewer's evidence, not code to commit. Test only against servers on this computer.
+
+The findings, verbatim:
+
+### EXT-341 [Low] (new): `--webdav-sync` exits 0 when it refused members, so an incomplete copy looks like success
+
+- Confidence: Confirmed
+- Protocol/area: --webdav-sync
+- Repro: PROPFIND lists members `con.txt`, `aux.`, `x%3Ay`, `trail%20`, `dot`. `curl -sS --webdav-sync sy http://127.0.0.1:P/dav/names/`
+- Expected: a non-zero exit (as the case-collision refusal gives, exit 23) since not every member was copied.
+- Actual: `refused <href>` lines on stdout, only `dot` downloaded, exit 0, empty stderr. (ADR-1164 decides to refuse the names; it does not decide the exit status.)
+- Likely location: WebDavSync transfer flow / WebDavSyncPlanner.
+- Acceptance check: the command exits 23 and names the refused members.
+
+The `touches` above are the review's likely source files, or the nearest match where it named none; widen them if the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] EXT-341's acceptance check holds on the platforms it names.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+
+## Notes
+
+## Log
+
+- 2026-12-27: Created.

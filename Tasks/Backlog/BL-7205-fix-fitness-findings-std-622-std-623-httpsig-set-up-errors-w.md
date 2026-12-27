@@ -43,6 +43,28 @@ The findings, verbatim:
 - **Likely source:** not located.
 - **Acceptance check:** the repro prints `GET 43`.
 
+The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/5925683054e5d7a06298bad8788d767ca3562360/DockerServerTests/reports/Curl-Fitness-Review-2026-12-27T1135.md), run against `0de3079344`, found it again. Its newer wording, verbatim, wins where the two differ:
+
+### STD-622 [Low] (NOT FIXED): HTTPSIG set-up errors lack curl's final error line
+
+- Confidence: Confirmed (Windows)
+- Protocol/area: HTTP, --httpsig-*
+- Repro: `curl -sS --httpsig-algo ed25519 --httpsig-keyid k --httpsig-key @nofile http://127.0.0.1:P/` ; also `--httpsig-algo bogus --httpsig-keyid k --httpsig-key abcd`, and leaving out --httpsig-key or --httpsig-keyid.
+- Expected: after the specific message, a last line `curl: (26) Failed to open/read local data from file/application` (unreadable key, exit 26) or `curl: (2) Failed initialization` (others, exit 2).
+- Actual: the specific message and exit code only; the last line is missing.
+- Likely location: HTTPSIG set-up error reporting in the console host (not located).
+- Acceptance check: stderr equals curl's in all four cases.
+
+### STD-623 [Low] (NOT FIXED): `%{method}` is wrong after `-C 5 -d x`
+
+- Confidence: Confirmed
+- Protocol/area: HTTP, -w
+- Repro: any HTTP server on port P; `curl -sS -C 5 -d x -w "%{method} %{exitcode}" http://127.0.0.1:P/a`
+- Expected: `curl: (43) HTTP upload cannot be resumed`, stdout `GET 43`, exit 43.
+- Actual: same stderr and exit, stdout `POST 43`.
+- Likely location: the write-out method value for a transfer refused before the request is built (not located).
+- Acceptance check: the repro prints `GET 43`.
+
 ## Acceptance criteria
 
 - [ ] STD-622's acceptance check holds on the platforms it names.
