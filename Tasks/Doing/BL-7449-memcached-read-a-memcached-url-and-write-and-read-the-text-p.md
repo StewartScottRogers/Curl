@@ -24,16 +24,20 @@ Adds the project pair and its one line in `Curl.slnx`. No network and no registr
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin the request bytes of M1 to M17 and what Curl prints for each reply.
-- [ ] `exptime` and `flags` are read with the ranges, defaults and commands of the spec; `gat` and `touch` without `exptime` are refused.
-- [ ] Every malformed URL the spec names is exit 3: unknown command or query key, a key given twice, a missing or extra part, a value out of range, and a cache key that is empty, over 250 bytes, or holds a space or a control character after decoding.
-- [ ] Each reply maps to the spec's exit code (78, 25, 67, 8 with the server's text, 56 for a cut-off reply), and a reply that cannot be read is 8. Replies that arrive one byte at a time read the same.
-- [ ] A line or a length in a reply cannot make Curl use memory without limit; the limit is in the ADR.
-- [ ] An ADR marked "Decided by Claude under Stewart's delegation" records what the spec leaves open.
-- [ ] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Unit tests pin the request bytes of M1 to M17 and what Curl prints for each reply.
+- [x] `exptime` and `flags` are read with the ranges, defaults and commands of the spec; `gat` and `touch` without `exptime` are refused.
+- [x] Every malformed URL the spec names is exit 3: unknown command or query key, a key given twice, a missing or extra part, a value out of range, and a cache key that is empty, over 250 bytes, or holds a space or a control character after decoding.
+- [x] Each reply maps to the spec's exit code (78, 25, 67, 8 with the server's text, 56 for a cut-off reply), and a reply that cannot be read is 8. Replies that arrive one byte at a time read the same.
+- [x] A line or a length in a reply cannot make Curl use memory without limit; the limit is in the ADR.
+- [x] An ADR marked "Decided by Claude under Stewart's delegation" records what the spec leaves open.
+- [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Built in 0e2b9017ba: library Curl.Extended.Protocol.Memcached with `Url` and `Wire`, ADR-1999. Nothing is registered yet.
+- 100% line and branch, 39 members, 0 failing. The test projects that reach the library (71) built with `-warnaserror`
+  and passed, but for upstream case 1792 (an FTPS connect timeout) under three projects at once; it passed alone. Format clean.
 
 ## Log
 
