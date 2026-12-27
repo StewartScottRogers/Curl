@@ -29,3 +29,4 @@ Found in BL-7401 to BL-7404, measured against curl 8.24.0 on Windows. Measure ag
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: cd3ee7aa.
