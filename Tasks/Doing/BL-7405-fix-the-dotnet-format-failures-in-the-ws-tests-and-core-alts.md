@@ -22,9 +22,11 @@ Seen in BL-7139 and BL-7273: import order in WsProtocolHandlerStopsAtCloseTests.
 
 ## Acceptance criteria
 
-- [ ] `dotnet format --verify-no-changes` exits 0 for Curl.Original.Protocol.Ws.UnitTests and Curl.Core.UnitLibrary.
+- [x] `dotnet format --verify-no-changes` exits 0 for Curl.Original.Protocol.Ws.UnitTests and Curl.Core.UnitLibrary.
 
 ## Notes
+
+- 2026-12-26: layout only (import order, whitespace, final newlines), also in Cli.UnitTests (FitnessStd374Tests.cs, ProtoNamesExtendedSchemesTests.cs). Ws 539, Core 2324 and Cli 4726 fast tests pass.
 
 ## Log
 
