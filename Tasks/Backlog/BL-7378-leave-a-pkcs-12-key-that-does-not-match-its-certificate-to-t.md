@@ -34,3 +34,4 @@ Commit `fix(networking): BL-7378`, ADR-1974. Measured again with curl 8.24.0 on 
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: e760fb4d a81bde83 c271975f.
+- 2026-12-26: Doing -> Backlog. Session lane 2 fixed all but the all-parts-wrong key (curl 56, Curl 58); see Notes
