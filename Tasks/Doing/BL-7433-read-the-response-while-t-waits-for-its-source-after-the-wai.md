@@ -42,3 +42,4 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: c1df648a 40307d67 c271975f.

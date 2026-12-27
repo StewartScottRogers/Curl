@@ -38,3 +38,4 @@ The upload is stopped at the status line (`HttpEarlyResponseConnection.StopsSend
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 17648c72 40307d67 c271975f.
