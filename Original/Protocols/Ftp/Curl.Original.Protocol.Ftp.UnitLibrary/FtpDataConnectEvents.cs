@@ -19,7 +19,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// Writes the DO_MORE phase's <c>--trace-config ftp</c> poll line just before the connection
 /// opened, between the <c>Trying</c> and <c>Established</c> lines, as curl 8.21.0 writes it (BL-1162).
 /// </param>
-internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDataConnectFailure failure, string? urlHost, FtpStateTrace trace) : ITransferEvents
+internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDataConnectFailure failure, string? urlHost, FtpStateTrace trace) : IConnectReplyHeadWritingEvents
 {
     /// <summary>Gets whether the connection's <c>Established</c> line is left to the session, as under <c>PROT P</c>.</summary>
     public bool HoldsInfoLine { get; init; }
@@ -65,4 +65,8 @@ internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDa
 
     /// <inheritdoc />
     public void ReportDataReceived(ReadOnlySpan<byte> bytes) => transferEvents.ReportDataReceived(bytes);
+
+    /// <inheritdoc />
+    public ValueTask WriteConnectReplyHeadAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken) =>
+        IConnectReplyHeadWritingEvents.PassOnAsync(transferEvents, head, cancellationToken);
 }
