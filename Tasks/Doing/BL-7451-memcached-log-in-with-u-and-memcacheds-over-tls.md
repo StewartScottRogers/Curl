@@ -24,17 +24,29 @@ Curl asks first with `version`, because a server without a login would store the
 
 ## Acceptance criteria
 
-- [ ] L1 to L4 send exactly the bytes of the spec; a test proves that the password is never sent after a `VERSION` answer (L4), or after any answer other than `CLIENT_ERROR unauthenticated`.
-- [ ] The question is asked once on each new connection, and not again for the next URL on the same one.
-- [ ] A user name and password in the URL work as `-u` does. An empty one, or one with a space or a control character, is exit 67 before connecting.
-- [ ] The password appears in no `-v`, `--trace` or error text; a test looks for it.
-- [ ] `memcacheds://` uses TLS on port 11211. An untrusted certificate is exit 60 with nothing sent (C4); `-k` and `--cacert` make it work. `--ssl-reqd` with `memcached://` behaves as it does for `redis://`.
-- [ ] M1 to M17 give the same bytes inside TLS as over TCP.
-- [ ] Help, `--ai-help`, `Documentation/Protocols.md` and `README.md` name `memcacheds` and the login.
-- [ ] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] L1 to L4 send exactly the bytes of the spec; a test proves that the password is never sent after a `VERSION` answer (L4), or after any answer other than `CLIENT_ERROR unauthenticated`.
+- [x] The question is asked once on each new connection, and not again for the next URL on the same one.
+- [x] A user name and password in the URL work as `-u` does. An empty one, or one with a space or a control character, is exit 67 before connecting.
+- [x] The password appears in no `-v`, `--trace` or error text; a test looks for it.
+- [x] `memcacheds://` uses TLS on port 11211. An untrusted certificate is exit 60 with nothing sent (C4); `-k` and `--cacert` make it work. `--ssl-reqd` with `memcached://` behaves as it does for `redis://`.
+- [x] M1 to M17 give the same bytes inside TLS as over TCP.
+- [x] Help, `--ai-help`, `Documentation/Protocols.md` and `README.md` name `memcacheds` and the login.
+- [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Built in commit b726292a80 (ADR-2000, "Login and TLS"); its CI run passed. Proof of each criterion, by test:
+
+1. `MemcachedLoginTests` (`A_server_that_needs_no_login_never_gets_the_password`, `Any_other_answer_ends_the_transfer_with_the_password_unsent`), and cases L1 to L4 byte for byte in `MemcachedSpecificationCaseTests` (BL-7453).
+2. `MemcachedProtocolHandlerTests.The_login_is_asked_about_only_on_a_new_connection`, `MemcachedsCommandLineTests.RunAsync_SeveralUrls_AsksOnceForTheConnection`.
+3. `MemcachedsCommandLineTests.RunAsync_UserAndPasswordInTheUrl_LogInAsUDoes` and `RunAsync_CredentialsThatCannotBeSent_AreExit67BeforeConnecting`.
+4. `MemcachedsCommandLineTests.RunAsync_Tracing_NeverShowsThePassword` (`-v`, `--trace`, `--trace-ascii`, login accepted and refused; output and error).
+5. `MemcachedProtocolHandlerTests.Memcacheds_connects_with_TLS_on_port_11211` and `Ssl_reqd_is_refused` (the shared `SslRequiredRefusal`, as `redis://` uses); `MemcachedsTransferCases.UntrustedCertificate_IsExit60WithNothingSent` and `CertificateNamedByCacert_IsTrusted`; `-k` in `MemcachedSpecificationCaseTests`.
+6. `MemcachedsTransferCases.Command_InsideTls_SendsAndWritesWhatItDoesOverTcp`, `MemcachedSpecificationCaseTests.CommandCases_InOrderOnOneCache_SendAndWriteTheTablesBytes`.
+7. `MemcachedCommandLineTests.RunAsync_AiHelp_NamesTheSchemeAndItsCommands`; rows in `Documentation/Protocols.md` and `README.md`.
+8. `Measure-CodeQuality.ps1`: the memcached library 100% line and branch, 65 members, 0 failing, worst CRAP 10.
+9. The CI run of b726292a80 passed (macOS is left out while `SKIP_MACOS_TESTS` is true).
 
 ## Log
 
