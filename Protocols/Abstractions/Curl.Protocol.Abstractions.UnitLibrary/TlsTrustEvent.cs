@@ -48,6 +48,12 @@ public sealed record TlsTrustEvent
     public bool TrustAnchorsFailedToLoad { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the handshake with the HTTPS proxy the connection goes through was verified against the
+    /// same anchors, which curl's OpenSSL build then does not name again (ADR-1998).
+    /// </summary>
+    public bool TrustAnchorsAlreadyNamed { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether trust anchors come from Windows' ROOT and CA system
     /// stores, which curl's builds name as <c>Native: Windows System Stores ROOT+CA</c>.
     /// </summary>
@@ -88,8 +94,8 @@ public sealed record TlsTrustEvent
     public bool ReusesCredentialHandle { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether <c>--ciphers</c> gave a list, which in curl's Schannel
-    /// build is an ALG_ID list and makes it print its <c>schannel: WARNING:</c> line that the
+    /// Gets a value indicating whether <c>--ciphers</c> gave a list to a handshake that would offer TLS 1.3 beside an
+    /// earlier version, which in curl's Schannel build is an ALG_ID list and makes it print its <c>schannel: WARNING:</c> line that the
     /// version negotiated is less secure than TLS 1.3 (BL-4993).
     /// </summary>
     public bool HasCipherList { get; init; }

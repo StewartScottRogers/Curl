@@ -125,7 +125,7 @@ internal static class OpenSslCertificateText
                 RsaEncryption => RsaText("RSA", key),
                 RsassaPss => RsaText("RSA-PSS", key),
                 EcPublicKey => EcText(key),
-                Ed25519 => "ED25519 (253/128",
+                Ed25519 => "ED25519 (256/128",
                 Ed448 => "ED448 (456/224",
                 _ => null,
             };

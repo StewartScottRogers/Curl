@@ -35,8 +35,8 @@ internal static class HttpVersionMapping
     };
 
     /// <summary>
-    /// Returns what HTTP over TLS offers through ALPN, as curl 8.21.0 offers it: <c>http/1.1</c> alone under
-    /// <c>-0</c> and <c>--http1.1</c>, <c>h2,http/1.1</c> under <c>--http2</c> (and libcurl's
+    /// Returns what HTTP over TLS offers through ALPN, as curl 8.24.0 offers it: <c>http/1.0,http/1.1</c> under
+    /// <c>-0</c> (STD-550, ADR-1998), <c>http/1.1</c> alone under <c>--http1.1</c>, <c>h2,http/1.1</c> under <c>--http2</c> (and libcurl's
     /// <see cref="HttpVersion.Http2Tls" />), under <c>--http3</c> and <c>--http3-only</c> for the TCP connection they
     /// fall back to or take through a proxy (measured, ADR-0144), and with no version option
     /// (<see cref="HttpVersion.None" />) on every platform, because curl negotiates HTTP/2 in the TLS handshake by
@@ -66,6 +66,7 @@ internal static class HttpVersionMapping
     {
         HttpVersion.Http2 or HttpVersion.Http2Tls or HttpVersion.Http3 or HttpVersion.Http3Only => HttpApplicationProtocols.H2ThenHttp11,
         HttpVersion.Http2PriorKnowledge => HttpApplicationProtocols.H2Only,
+        HttpVersion.Http10 => HttpApplicationProtocols.Http10ThenHttp11,
         _ => HttpApplicationProtocols.Http11Only,
     };
 }

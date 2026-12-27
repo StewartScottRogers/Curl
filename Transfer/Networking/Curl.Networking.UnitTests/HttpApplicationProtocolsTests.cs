@@ -28,6 +28,7 @@ public sealed class HttpApplicationProtocolsTests
         Diagnostics.Assert("H2ThenHttp11", "h2, http/1.1", string.Join(", ", h2ThenHttp11));
         Diagnostics.Assert("H2Only", "h2", string.Join(", ", h2Only));
         CollectionAssert.AreEqual(new[] { "http/1.1" }, HttpApplicationProtocols.Http11Only.ToArray());
+        CollectionAssert.AreEqual(new[] { "http/1.0", "http/1.1" }, HttpApplicationProtocols.Http10ThenHttp11.ToArray());
         CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, HttpApplicationProtocols.H2ThenHttp11.ToArray());
         CollectionAssert.AreEqual(new[] { "h2" }, HttpApplicationProtocols.H2Only.ToArray());
     }
