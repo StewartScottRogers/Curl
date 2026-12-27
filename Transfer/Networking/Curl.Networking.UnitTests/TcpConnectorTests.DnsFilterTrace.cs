@@ -26,7 +26,7 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 47110, UseTls: false) { Events = events });
 
-        Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3", "[DNS] added", "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110", "[DNS] cache lookup 127.0.0.1:47110 queries=A+AAAA -> 0 not found", "[DNS] [A+AAAA] hostip_resolv started -> 0", "[DNS] cached entry for 127.0.0.1:47110 queries=A+AAAA", $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1", "[DNS] get 0th result for 127.0.0.1:47110, family=2, dns=1", "  Trying 127.0.0.1:47110...", "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1", $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", }), string.Join(" | ", events.Calls));
+        Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3", "[DNS] added", "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110", "[DNS] cache lookup 127.0.0.1:47110 queries=A+AAAA -> 0 not found", "[DNS] [A+AAAA] hostip_resolv started -> 0", "[DNS] cached entry for 127.0.0.1:47110 queries=A+AAAA", $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1", "[DNS] get 0th result for 127.0.0.1:47110, family=2, dns=1", "  Trying 127.0.0.1:47110...", "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1", $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1", "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1", $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", }), string.Join(" | ", events.Calls));
         CollectionAssert.AreEqual(
             new[]
             {
@@ -38,6 +38,8 @@ public sealed partial class TcpConnectorTests
                 $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
                 "[DNS] get 0th result for 127.0.0.1:47110, family=2, dns=1",
                 "  Trying 127.0.0.1:47110...",
+                "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1",
+                $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
                 "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1",
                 $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",

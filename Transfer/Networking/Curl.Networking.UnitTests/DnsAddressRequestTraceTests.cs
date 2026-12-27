@@ -38,9 +38,13 @@ public sealed class DnsAddressRequestTraceTests
                 "[DNS] get 0th result for localhost:9, family=10, dns=1",
                 "  Trying [::1]:9...",
                 "[DNS] get 0th result for localhost:9, family=2, dns=1",
+                "[DNS] get 0th result for localhost:9, family=2, dns=1",
                 "connect to ::1 port 9 failed",
                 "[DNS] get 0th result for localhost:9, family=2, dns=1",
+                "[DNS] get 0th result for localhost:9, family=2, dns=1",
                 "  Trying 127.0.0.1:9...",
+                "[DNS] get 1th result for localhost:9, family=2, dns=1",
+                "[DNS] get 1th result for localhost:9, family=10, dns=1",
                 "[DNS] get 1th result for localhost:9, family=2, dns=1",
                 "[DNS] get 1th result for localhost:9, family=10, dns=1",
                 "connect to 127.0.0.1 port 9 failed",
@@ -61,7 +65,9 @@ public sealed class DnsAddressRequestTraceTests
         CollectionAssert.AreEqual(
             new[] { "[DNS] get 0th result for h:9, family=10, dns=1", "[DNS] get 0th result for h:9, family=2, dns=1" },
             trace.Before("  Trying 192.0.2.1:9...").ToArray());
-        CollectionAssert.AreEqual(new[] { "[DNS] get 1th result for h:9, family=2, dns=1" }, trace.After("  Trying 192.0.2.1:9...").ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "[DNS] get 1th result for h:9, family=2, dns=1", "[DNS] get 1th result for h:9, family=2, dns=1" },
+            trace.After("  Trying 192.0.2.1:9...").ToArray());
     }
 
     [TestMethod]

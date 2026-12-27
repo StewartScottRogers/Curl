@@ -116,12 +116,13 @@ internal static partial class EngineComposition
             ? NewDohResolver(connector, url, proxy, addressFamily, dohTrace, easyErrorText, traces, takeConnectionId)
             : new UnusableDohUrlResolver();
 
-    // curl writes the [DNS] filter lines under the dns component and the sub-transfers' own lines under doh (BL-3814); no components given writes both.
+    // curl writes the sub-transfers' own lines under the doh component and their [DNS] filter lines under dns and doh both
+    // (curl 8.24.0, BL-7454); no components given, or neither of the two, writes both.
     internal static DohSubTransferEvents DohSubTransferEventsOf(ITransferEvents dohTrace, EngineTraceComponents? traces)
     {
         var doh = traces is not null && TraceComponentIsOn(traces, "doh");
         var dns = traces is not null && TraceComponentIsOn(traces, "dns");
-        return new DohSubTransferEvents(dohTrace, PlatformTlsBackend.ForProcess, writesDnsFilterLines: dns || !doh, writesSubTransferLines: doh || !dns);
+        return new DohSubTransferEvents(dohTrace, PlatformTlsBackend.ForProcess, writesDnsFilterLines: dns == doh, writesSubTransferLines: doh || !dns);
     }
 
     private static bool TraceComponentIsOn(EngineTraceComponents traces, string component) =>
@@ -226,8 +227,8 @@ internal static partial class EngineComposition
     /// loaded into the connector's cache when it is made, so no DoH sub-transfer writes their
     /// <c>Added ... to DNS cache</c> lines. No <c>--connect-to</c>, <c>-x</c> or <c>-4</c>/<c>-6</c>
     /// applies to it; the proxy environment variables do, through <see cref="DohProxyOf" /> (CGR-037).
-    /// Under <see cref="TracesDns" /> it writes the DNS filter's lines for each DoH sub-transfer too,
-    /// as curl 8.21.0 does (BL-1180).
+    /// Under <see cref="TracesDns" /> it reports the DNS filter's lines for each DoH sub-transfer too
+    /// (BL-1180); <see cref="DohSubTransferEventsOf" /> lets them through only under <c>doh</c> as well.
     /// </summary>
     /// <param name="traces">The run's <c>--trace-config</c> components, for the DNS filter lines.</param>
     /// <param name="tls">The option group's TLS options.</param>

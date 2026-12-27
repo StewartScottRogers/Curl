@@ -67,6 +67,8 @@ public sealed partial class TcpConnectorTests
                 "  Trying 127.0.0.1:47313...",
                 "[DNS] get 1th result for 127.0.0.1:47313, family=2, dns=1",
                 $"[DNS] get 0th result for 127.0.0.1:47313, family={Ipv6Family}, dns=1",
+                "[DNS] get 1th result for 127.0.0.1:47313, family=2, dns=1",
+                $"[DNS] get 0th result for 127.0.0.1:47313, family={Ipv6Family}, dns=1",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "[DNS] connected filter chain below",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=1",

@@ -14,7 +14,7 @@ namespace Curl.Output;
 /// </summary>
 /// <param name="inner">The transfer's own events.</param>
 /// <param name="tlsBackend">The curl build whose wording the TLS events get (ADR-0085).</param>
-/// <param name="writesDnsFilterLines">Whether the <c>[DNS]</c> filter lines are written: curl writes them under the <c>dns</c> component, not <c>doh</c> alone (BL-3814).</param>
+/// <param name="writesDnsFilterLines">Whether the <c>[DNS]</c> filter lines are written: curl writes them under the <c>dns</c> and <c>doh</c> components both, neither alone (curl 8.24.0, BL-7454).</param>
 /// <param name="writesSubTransferLines">Whether the sub-transfer's own lines, headers and TLS bytes are written: curl writes them under the <c>doh</c> component, not <c>dns</c> alone (BL-3814).</param>
 /// <remarks>
 /// The one exception is the DNS filter's creation line, <c>[DNS] [A+AAAA] created DNS filter for ...</c>,

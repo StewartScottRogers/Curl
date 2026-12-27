@@ -121,6 +121,8 @@ public sealed class EngineCompositionDohSubTransferTraceTests
             "* [DoH]   Trying 127.0.0.1:47112...",
             "* [DoH] [DNS] get 1th result for 127.0.0.1:47112, family=2, dns=1",
             $"* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family={Ipv6Family}, dns=1",
+            "* [DoH] [DNS] get 1th result for 127.0.0.1:47112, family=2, dns=1",
+            $"* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family={Ipv6Family}, dns=1",
             "* [DoH] [DNS] Curl_conn_connect(block=0) -> 0, done=0",
             "* [DoH] [DNS] connected filter chain below",
             "* [DoH] [DNS] Curl_conn_connect(block=0) -> 0, done=1",

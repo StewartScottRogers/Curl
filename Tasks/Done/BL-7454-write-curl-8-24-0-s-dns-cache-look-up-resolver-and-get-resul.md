@@ -40,4 +40,14 @@ BL-7442 changed the wording of the lines Curl already wrote. Its Notes list the 
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 54191eb1.
+<<<<<<< HEAD:Tasks/Done/BL-7454-write-curl-8-24-0-s-dns-cache-look-up-resolver-and-get-resul.md
 - 2026-12-27: Doing -> Done. CI run 52143921972 passed
+=======
+- 2026-12-27: native Curl (win-x64 and linux-x64) built and its `[DNS]` lines compared with curl 8.24.0's for a
+  resolved name, a `--resolve` entry, a failed look-up, `--doh-url` and `--unix-socket`. Two differences corrected:
+  curl asks whether more addresses are left twice after each `Trying` and writes the request that finds a further
+  attempt's address twice (the same in 12 runs), and a DoH sub-transfer's `[DoH] [DNS]` lines come only with both
+  `dns` and `doh` (`network`, `all`). The successful Unix socket connect matches. What is left different is the resolve
+  polls (ADR-2001). Seen beside it, not changed: under `--trace-config network` curl writes about 147 `[DoH]` lines for
+  a look-up and Curl 56 (the sub-transfer's other components).
+>>>>>>> 90756df999 (fix(trace): BL-7454 match curl 8.24.0's repeated address requests and DoH [DNS] gating):Tasks/Doing/BL-7454-write-curl-8-24-0-s-dns-cache-look-up-resolver-and-get-resul.md
