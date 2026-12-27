@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.UploadReports.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7438 — Send the last bytes of an upload whose 401 is answered with a resend
 
@@ -47,3 +47,4 @@ The upload is stopped at the status line (`HttpEarlyResponseConnection.StopsSend
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 17648c72 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52108094122 passed

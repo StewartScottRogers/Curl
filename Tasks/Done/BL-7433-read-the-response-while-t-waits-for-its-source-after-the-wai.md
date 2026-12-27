@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7433 — Read the response while -T . waits for its source after the wait for 100 Continue on Windows
 
@@ -52,3 +52,4 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: c1df648a 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52108094122 passed
