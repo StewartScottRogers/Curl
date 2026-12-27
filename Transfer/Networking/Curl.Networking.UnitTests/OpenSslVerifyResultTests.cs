@@ -155,6 +155,7 @@ public sealed class OpenSslVerifyResultTests
     [DataRow(X509ChainStatusFlags.InvalidBasicConstraints, false, OpenSslVerifyResult.InvalidCaCertificate, "invalid CA certificate (79)")]
     [DataRow(X509ChainStatusFlags.InvalidBasicConstraints, true, OpenSslVerifyResult.PathLengthExceeded, "path length constraint exceeded (25)")]
     [DataRow(X509ChainStatusFlags.HasNotPermittedNameConstraint, false, OpenSslVerifyResult.PermittedSubtreeViolation, "permitted subtree violation (47)")]
+    [DataRow(X509ChainStatusFlags.NotTimeValid, false, OpenSslVerifyResult.CertificateHasExpired, "certificate has expired (10)")]
     public void OfChainStatus_ChainCheckAfterTrustFailed_ReturnsOpenSslsCodeAndText(X509ChainStatusFlags status, bool pathLengthExceeded, long expected, string expectedText)
     {
         ArrangeChainStatus(status, 2, false);
@@ -162,7 +163,7 @@ public sealed class OpenSslVerifyResultTests
         using var pathLengthChain = new DisposableCertificates(pathLengthExceeded ? CreatePathLengthChain(0) : []);
 
         var code = OpenSslVerifyResult.OfChainStatus(status, 2, false, pathLengthExceeded);
-        var text = TlsFailureMessages.OpenSslExtensionOrSignatureError(status, pathLengthChain.Certificates);
+        var text = TlsFailureMessages.OpenSslTrustedChainFaultError(status, pathLengthChain.Certificates, DateTime.UtcNow);
 
         WriteCode(expected, code);
         Diagnostics.Assert("text", expectedText, text ?? "null");
@@ -174,7 +175,8 @@ public sealed class OpenSslVerifyResultTests
     [DataRow(X509ChainStatusFlags.UntrustedRoot | X509ChainStatusFlags.InvalidBasicConstraints | X509ChainStatusFlags.NotSignatureValid, OpenSslVerifyResult.SelfSignedCertificateInChain)]
     [DataRow(X509ChainStatusFlags.PartialChain | X509ChainStatusFlags.HasNotPermittedNameConstraint, OpenSslVerifyResult.UnableToGetIssuerCertificateLocally)]
     [DataRow(X509ChainStatusFlags.InvalidBasicConstraints | X509ChainStatusFlags.HasNotPermittedNameConstraint | X509ChainStatusFlags.NotSignatureValid, OpenSslVerifyResult.InvalidCaCertificate)]
-    [DataRow(X509ChainStatusFlags.HasNotPermittedNameConstraint | X509ChainStatusFlags.NotSignatureValid | X509ChainStatusFlags.NotTimeValid, OpenSslVerifyResult.PermittedSubtreeViolation)]
+    [DataRow(X509ChainStatusFlags.HasNotPermittedNameConstraint | X509ChainStatusFlags.NotSignatureValid | X509ChainStatusFlags.NotTimeValid, OpenSslVerifyResult.CertificateSignatureFailure)]
+    [DataRow(X509ChainStatusFlags.HasNotPermittedNameConstraint | X509ChainStatusFlags.NotTimeValid, OpenSslVerifyResult.CertificateHasExpired)]
     [DataRow(X509ChainStatusFlags.NotSignatureValid | X509ChainStatusFlags.NotTimeValid, OpenSslVerifyResult.CertificateSignatureFailure)]
     public void OfChainStatus_SeveralFlags_ReturnsWhatOpenSslReportsFirst(X509ChainStatusFlags status, long expected)
     {

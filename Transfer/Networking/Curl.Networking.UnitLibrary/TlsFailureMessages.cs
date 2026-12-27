@@ -276,6 +276,23 @@ internal static class TlsFailureMessages
 
     // How .NET on Linux words the handshake that ended on the server's close_notify.
     private const string OpenSslZeroReturnNamed = "SSL_ERROR_ZERO_RETURN";
+
+    /// <summary>
+    /// The <c>-v</c> line the OpenSSL build ends a handshake with that the server's <c>close_notify</c> ended (measured with
+    /// curl 8.24.0, STD-497).
+    /// </summary>
+    /// <param name="host">The server's host.</param>
+    /// <param name="port">The server's port.</param>
+    /// <returns>The line, which ends in a space.</returns>
+    internal static string OpenSslHandshakeEndedByCloseNotify(string host, int port) =>
+        string.Create(CultureInfo.InvariantCulture, $"OpenSSL SSL_connect: {OpenSslZeroReturnNamed} in connection to {host}:{port} ");
+
+    /// <summary>
+    /// The <c>-v</c> line the OpenSSL build writes for a read the server ended without <c>close_notify</c>, ahead of
+    /// <see cref="OpenSslMissingCloseNotify" /> (measured with curl 8.24.0, STD-497).
+    /// </summary>
+    internal const string OpenSslUnexpectedEofReadFailure =
+        "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000126:SSL routines::unexpected eof while reading";
     // The SEC_E_* and SEC_I_* names curl's Schannel build prints for a security status; any other is
     // "Unknown error", as curl's own table falls back to. A warning close_notify during the handshake
     // is SEC_I_CONTEXT_EXPIRED (STD-340, measured with curl 8.23.0).
@@ -336,6 +353,8 @@ internal static class TlsFailureMessages
     private static readonly FrozenDictionary<long, string> OpenSslChainCheckErrorTexts = new Dictionary<long, string>
     {
         [OpenSslVerifyResult.CertificateSignatureFailure] = "certificate signature failure",
+        [OpenSslVerifyResult.CertificateNotYetValid] = "certificate is not yet valid",
+        [OpenSslVerifyResult.CertificateHasExpired] = "certificate has expired",
         [OpenSslVerifyResult.PathLengthExceeded] = "path length constraint exceeded",
         [OpenSslVerifyResult.PermittedSubtreeViolation] = "permitted subtree violation",
         [OpenSslVerifyResult.ExcludedSubtreeViolation] = "excluded subtree violation",
@@ -705,10 +724,15 @@ internal static class TlsFailureMessages
         return failure is { MessageRefusedByHeader: true, Alert: TlsAlertDescription.IllegalParameter } ? OpenSslExcessiveMessageSize : null;
     }
 
-    // What OpenSSL 3.5.10 queues for a handshake message that is wrong inside (ADR-1967) or a record that does not decrypt (ADR-1982),
+    // What OpenSSL 3.5.10 queues for a handshake message that is wrong inside (ADR-1967), a record that does not decrypt (ADR-1982) or an alert or empty record it does not take (ADR-1997),
     // measured with curl 8.24.0.
     private static readonly FrozenDictionary<TlsReadFault, string> OpenSslReadFaults = new Dictionary<TlsReadFault, string>
     {
+        [TlsReadFault.InvalidAlert] = "error:0A0000CD:SSL routines::invalid alert",
+        [TlsReadFault.UnknownAlertType] = "error:0A0000F6:SSL routines::unknown alert type",
+        [TlsReadFault.TooManyWarningAlerts] = "error:0A000199:SSL routines::too many warn alerts",
+        [TlsReadFault.NoRenegotiation] = "error:0A000153:SSL routines::no renegotiation",
+        [TlsReadFault.RecordTooSmall] = "error:0A00012A:SSL routines::record too small",
         [TlsReadFault.BadLength] = "error:0A00010F:SSL routines::bad length",
         [TlsReadFault.BadExtension] = OpenSslBadExtension,
         [TlsReadFault.BadPacket] = OpenSslBadPacket,
@@ -1657,26 +1681,28 @@ internal static class TlsFailureMessages
             return "unsuitable certificate purpose (26)";
         }
 
-        return OpenSslExtensionOrSignatureError(status, OpenSslVerifyResult.CertificatesOf(chain))
-            ?? (status == X509ChainStatusFlags.NotTimeValid ? OpenSslValidityError(chain) : OpenSslTrustError(chain));
+        return OpenSslTrustedChainFaultError(status, OpenSslVerifyResult.CertificatesOf(chain), chain.ChainPolicy.VerificationTime.ToUniversalTime())
+            ?? OpenSslTrustError(chain);
     }
 
     /// <summary>
     /// The OpenSSL build's verify result for a chain it could build to a trusted root but whose
-    /// issuer may not act as a CA, whose path length is exceeded, which names a host outside a
-    /// permitted subtree or whose signature does not verify (BL-5104).
+    /// issuer may not act as a CA, whose path length is exceeded, whose signature does not verify, which is out of date
+    /// or which names a host outside a permitted subtree (BL-5104, ADR-1997).
     /// </summary>
     /// <param name="status">Every status flag of the chain, combined.</param>
     /// <param name="certificates">The chain's certificates, the server's own first.</param>
+    /// <param name="moment">The moment, in UTC, the chain was built for.</param>
     /// <returns>The verify result as <c>text (code)</c>, or <see langword="null" /> when none applies.</returns>
-    internal static string? OpenSslExtensionOrSignatureError(X509ChainStatusFlags status, IReadOnlyList<X509Certificate2> certificates)
+    internal static string? OpenSslTrustedChainFaultError(X509ChainStatusFlags status, IReadOnlyList<X509Certificate2> certificates, DateTime moment)
     {
         if ((status & (X509ChainStatusFlags.UntrustedRoot | X509ChainStatusFlags.PartialChain)) != X509ChainStatusFlags.NoError)
         {
             return null;
         }
 
-        return OpenSslVerifyResult.OfExtensionsOrSignature(status, OpenSslVerifyResult.ExceedsAPathLength(certificates)) is { } code
+        var pathLengthExceeded = OpenSslVerifyResult.ExceedsAPathLength(certificates);
+        return OpenSslVerifyResult.OfTrustedChainFault(status, pathLengthExceeded, OpenSslVerifyResult.IsAnyNotYetValid(certificates, moment)) is { } code
             ? string.Create(CultureInfo.InvariantCulture, $"{OpenSslChainCheckErrorTexts[code]} ({code})")
             : null;
     }
@@ -1749,16 +1775,6 @@ internal static class TlsFailureMessages
         }
 
         return elements.Count == 1 ? "self-signed certificate (18)" : "self-signed certificate in certificate chain (19)";
-    }
-
-    private static string OpenSslValidityError(X509Chain chain)
-    {
-        var outOfDate = chain.ChainElements
-            .First(element => element.ChainElementStatus.Any(status => status.Status == X509ChainStatusFlags.NotTimeValid))
-            .Certificate;
-        return outOfDate.NotBefore > chain.ChainPolicy.VerificationTime
-            ? "certificate is not yet valid (9)"
-            : "certificate has expired (10)";
     }
 
     // curl's OpenSSL build shows an IPv6 target in brackets except an IPv4-mapped one (CGR-227).

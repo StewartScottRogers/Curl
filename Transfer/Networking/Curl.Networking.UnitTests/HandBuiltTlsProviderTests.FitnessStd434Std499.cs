@@ -39,14 +39,14 @@ public sealed partial class HandBuiltTlsProviderTests
         CollectionAssert.AreEqual(new[] { (1L, false) }, events.VerifyResults);
     }
 
-    // curl 8.24.0 traces `TLSv1.3 (OUT), TLS alert, decode error (562)` for a server that closes inside a handshake message,
-    // inside a record or inside a record header, and none for one that closes between records.
+    // curl 8.24.0 traces `TLSv1.3 (OUT), TLS alert, decode error (562)` for a server that closes, wherever it does (STD-497, ADR-1997).
     [TestMethod]
     [DataRow(new byte[] { 0x16, 3, 3, 0, 4, 2, 0, 0, 0x40 }, DisplayName = "a complete record holding the start of a ServerHello")]
     [DataRow(new byte[] { 0x16, 3, 3, 0, 2, 2, 0 }, DisplayName = "a record holding two bytes of a message header")]
     [DataRow(new byte[] { 0x16, 3, 3, 0, 4, 2, 0 }, DisplayName = "a record cut short")]
     [DataRow(new byte[] { 0x16, 3, 3 }, DisplayName = "a record header cut short")]
-    public async Task AuthenticateAsClientAsync_OpenSslBuildServerClosesInsideAMessage_TracesTheDecodeErrorAlertItSends(byte[] answer)
+    [DataRow(null, DisplayName = "nothing")]
+    public async Task AuthenticateAsClientAsync_OpenSslBuildServerCloses_TracesTheDecodeErrorAlertItSends(byte[]? answer)
     {
         var events = new RecordingTransferEvents();
 
@@ -58,17 +58,6 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual(0x0304, alert.ProtocolVersion);
         CollectionAssert.AreEqual(new byte[] { 2, 50 }, alert.Bytes.ToArray());
         Assert.AreEqual(UnexpectedEof, events.Info[^1]);
-    }
-
-    [TestMethod]
-    public async Task AuthenticateAsClientAsync_OpenSslBuildServerClosesBetweenRecords_TracesNoAlert()
-    {
-        var events = new RecordingTransferEvents();
-
-        var (result, _) = await HandshakeWithServerAnsweringAsync(OpenSslBuild, null, DefaultRangeInsecure, events);
-
-        Assert.AreEqual(UnexpectedEof, result.ErrorMessage);
-        Assert.IsFalse(events.TlsMessages.Any(message => message.Sent && message.ContentType == Protocol.Abstractions.TlsContentType.Alert));
     }
 
     // A record the client cannot accept in a handshake is answered with unexpected_message, traced as TLS 1.2: an unknown
