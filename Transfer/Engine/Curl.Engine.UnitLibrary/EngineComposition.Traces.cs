@@ -40,14 +40,22 @@ internal static partial class EngineComposition
             : null;
 
     /// <summary>
-    /// Whether <c>--trace-config</c> turned on curl 8.21.0's <c>[DNS]</c> lines: <c>dns</c>, <c>doh</c>,
-    /// <c>network</c> (measured, BL-1103 Notes) and <c>all</c> each turn on the DNS filter's lines and the DoH resolver's alike (measured,
-    /// BL-1102 Notes).
+    /// Whether <c>--trace-config</c> turned on curl's <c>[DNS]</c> lines: <c>dns</c>, <c>network</c>
+    /// (measured, BL-1103 Notes) and <c>all</c> do; <c>doh</c> alone writes none (curl 8.24.0, BL-7437).
     /// </summary>
     /// <param name="traces">The run's <c>--trace-config</c> components.</param>
     /// <returns><see langword="true" /> when the lines are written.</returns>
     internal static bool TracesDns(EngineTraceComponents traces) =>
-        traces.Components.Contains("dns") || traces.Components.Contains("doh") || traces.Components.Contains("network") || traces.Components.Contains("all");
+        traces.Components.Contains("dns") || traces.Components.Contains("network") || traces.Components.Contains("all");
+
+    /// <summary>
+    /// Whether the resolver's lines have to reach the resolving transfer: under <see cref="TracesDns" />, and under
+    /// <c>doh</c> alone for the DoH resolver's own lines.
+    /// </summary>
+    /// <param name="traces">The run's <c>--trace-config</c> components.</param>
+    /// <returns><see langword="true" /> when the resolver is given the transfer's events.</returns>
+    internal static bool TracesResolver(EngineTraceComponents traces) =>
+        TracesDns(traces) || traces.Components.Contains("doh");
 
     /// <summary>
     /// Whether curl 8.21.0's <c>[SETUP]</c> lines are written: <c>setup</c> or <c>all</c> is among the

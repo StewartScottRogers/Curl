@@ -151,7 +151,7 @@ internal static partial class EngineComposition
     {
         traces ??= EngineTraceComponents.None;
         TcpDialer tcpDialer = new(TcpSocketOptionsOf(network));
-        FlowScopedTransferEvents? resolverEvents = TracesDns(traces) ? new() : null;
+        FlowScopedTransferEvents? resolverEvents = TracesResolver(traces) ? new() : null;
         Func<IDnsResolver> createResolver = () => dialing is null
             ? CreateDnsResolver(network, tls, http.HttpVersion, timeProvider, tcpDialer, resolverEvents, easyErrorText, traces, takeDohConnectionId: takeDohConnectionId, extensionCertificateConnector: extensionCertificateConnector)
             : DialingResolverOf(dialing, network, tls, http.HttpVersion, timeProvider, resolverEvents, easyErrorText, traces, extensionCertificateConnector);
