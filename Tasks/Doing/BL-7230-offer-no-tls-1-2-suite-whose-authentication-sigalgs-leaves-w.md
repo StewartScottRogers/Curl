@@ -38,3 +38,4 @@ A unit test of these cases must not wait for a server: while Curl still sends th
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 8f57d4ef b83a0326 c271975f.

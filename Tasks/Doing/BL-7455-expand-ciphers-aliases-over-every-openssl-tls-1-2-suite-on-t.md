@@ -31,3 +31,4 @@ BL-7420 (ADR-0817 amendment) made every suite name work, but the added CCM, ARIA
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: f891d43d 8348e09f cbbcb88d.
