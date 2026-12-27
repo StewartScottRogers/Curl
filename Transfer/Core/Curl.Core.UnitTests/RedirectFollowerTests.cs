@@ -1281,7 +1281,7 @@ public sealed class RedirectFollowerTests
         ScriptedHandler handler = new(Redirect(302, target), Ok(200, 0));
         RedirectFollower follower = new(
             new ProtocolDispatcher([handler]),
-            selectHopCredentials: url => url.Host == "localhost" ? new NetworkCredential("lu", "lp") : null);
+            selectHopCredentials: (url, _) => url.Host == "localhost" ? new NetworkCredential("lu", "lp") : null);
 
         await FollowLogged(follower, handler, Context(Location(), credentials: true), new RedirectPolicy { LocationTrusted = trusted });
 

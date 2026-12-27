@@ -1173,7 +1173,7 @@ public sealed class RedirectFollower(
         HopAltSvcSelector? selectHopAltSvc,
         HopCredentialSelector? selectHopCredentials)
     {
-        NetworkCredential? credentials = selectHopCredentials is null ? HopCredentials(first, url, sendCredentials) : selectHopCredentials(url);
+        NetworkCredential? credentials = selectHopCredentials is null ? HopCredentials(first, url, sendCredentials) : selectHopCredentials(url, first.Events.ReportInfo);
         return new()
         {
             Url = url,

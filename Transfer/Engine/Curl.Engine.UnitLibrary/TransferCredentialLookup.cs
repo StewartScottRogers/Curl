@@ -106,7 +106,7 @@ internal sealed class TransferCredentialLookup(
     /// </param>
     /// <param name="reportInfo">
     /// Gets curl 8.21.0's <c>-v</c> line <see cref="HostNotFoundLine" /> when the file was looked in
-    /// and gave the host nothing; <see langword="null" /> writes nothing, as for a redirect hop.
+    /// and gave the host nothing; <see langword="null" /> writes nothing.
     /// </param>
     /// <returns><see langword="false" /> when the transfer fails before it starts.</returns>
     internal bool TryLookUp(
@@ -307,7 +307,7 @@ internal sealed class TransferCredentialLookup(
 
         if (!UserOptionWins(authentication))
         {
-            return hopUrl => LookedUpHopCredentials(authentication, hopUrl);
+            return (hopUrl, reportInfo) => LookedUpHopCredentials(authentication, hopUrl, reportInfo);
         }
 
         return firstUrl is null ? null : UserOptionOrNetrcHopSelector(authentication, firstUrl);
@@ -324,14 +324,14 @@ internal sealed class TransferCredentialLookup(
     {
         EasyAuthenticationOptions withoutUserOption = authentication with { UserName = null, UserPassword = null, Password = null };
         NetworkCredential userOption = UserOptionCredentials(authentication);
-        return hopUrl => authentication.UnrestrictedAuthentication || IsSameOrigin(firstUrl, hopUrl)
+        return (hopUrl, reportInfo) => authentication.UnrestrictedAuthentication || IsSameOrigin(firstUrl, hopUrl)
             ? userOption
-            : LookedUpHopCredentials(withoutUserOption, hopUrl);
+            : LookedUpHopCredentials(withoutUserOption, hopUrl, reportInfo);
     }
 
-    private NetworkCredential? LookedUpHopCredentials(EasyAuthenticationOptions authentication, CurlUrl hopUrl)
+    private NetworkCredential? LookedUpHopCredentials(EasyAuthenticationOptions authentication, CurlUrl hopUrl, Action<string> reportInfo)
     {
-        _ = TryLookUp(authentication, hopUrl, out NetworkCredential? credentials, out _);
+        _ = TryLookUp(authentication, hopUrl, out NetworkCredential? credentials, out _, reportInfo);
         return credentials;
     }
 
