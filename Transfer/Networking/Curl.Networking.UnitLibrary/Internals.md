@@ -74,6 +74,10 @@ failed handshake reports nothing negotiated; a name or pin refusal is still held
 EdDSA, the first check the decrypted block fails for RSA), alerted as `decrypt_error`; QUIC (`IsOverQuic`) keeps the verify result's 60.
 Per ADR-1804 (BL-7213) `ReadTrustAnchors` gives both builds a chain policy without downloads or revocation checks under `-k`:
 Windows would otherwise fetch the issuer a certificate names on the handshake's own thread, up to about 15 seconds past `-m`.
+Per ADR-1997 (BL-7040, STD-551) the OpenSSL build refuses in OpenSSL's order: the chain's building, purpose and extensions, the
+revocation lists, then signature, dates and name constraints, the host name last. A listed intermediate that is the anchor must be
+in date, and with `--crlfile` it is no anchor (verify result 2). `SharedTrustAnchorNotingTransferEvents` marks the trust of an
+origin that shares its HTTPS proxy's anchors, which `-v` then names once (ADR-1998).
 Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's
 level 2, what the system's `openssl.cnf` sets instead, or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; no option changes it over HTTP/3):
 `CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the
@@ -121,7 +125,9 @@ another major version, `unexpected message`, `length mismatch`; `unsolicited ext
 ASN.1 error `DerFramingError` names for a staple that is no `OCSPResponse`, ADR-1895; `excessive message size` and
 `cert length mismatch`, ADR-1898; the reason for each `TlsReadFault`, ADR-1967 and ADR-1982), and its trace holds the alert the client sent of its own in
 place of its record header (`HoldAlertOfItsOwn`), reports the cipher selection ahead of the ALPN offer
-(`ReportAlpnOffer`) and traces the `decode_error` alert for a transport that closed inside a record or message.
+(`ReportAlpnOffer`) and traces the `decode_error` alert for a transport that closed, wherever it did, and for one that ends without `close_notify` after the
+handshake. It sets `AppliesOpenSslRecordRules` in the OpenSSL build, so that the client passes over a few warnings and empty
+records and names the fault of the one it refuses (ADR-1997).
 Its tests run it against a server-side `SslStream` over `Fakes/InMemoryDuplexStream`, TLS 1.3
 excluded on macOS, and compare each failure with `SslStreamTlsProvider`'s.
 Per ADR-1052 (BL-4249) both providers implement `ITlsProvider.VerifyServerCertificateChain` through
