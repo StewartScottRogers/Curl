@@ -99,6 +99,33 @@ public sealed class SyslogsCommandLineTests
         Assert.IsGreaterThan(Message.Length, encrypted[^2], collector.Records());
     }
 
+    // A collector that takes the connection and never answers the ClientHello: --connect-timeout covers the handshake.
+    [TestMethod]
+    public async Task RunAsync_HandshakeNeverAnswered_EndsWithExit28AtTheConnectTimeout()
+    {
+        using X509Certificate2 certificate = Certificate();
+        CollectorDialer collector = new(certificate, isSilent: true);
+
+        (int exitCode, string error, _) = await RunAsync(collector, "--connect-timeout", "1", "-m", "60", Url);
+
+        Assert.AreEqual(28, exitCode, error);
+        Assert.Contains("timed out after", error);
+    }
+
+    // Under TLS 1.3 the collector judges the client after curl's handshake has ended, so only reading finds the refusal.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)]
+    public async Task RunAsync_CollectorRejectsTheClientUnderTls13_DoesNotEndWithExit0()
+    {
+        using X509Certificate2 certificate = Certificate();
+
+        (int exitCode, string error, CollectorDialer collector) =
+            await RunAsync(new(certificate, asksForClientCertificate: true, rejectsTheClient: true), "-k", "--tlsv1.3", Url);
+
+        Assert.AreEqual(56, exitCode, error);
+        Assert.AreEqual(string.Empty, collector.Text);
+    }
+
     [TestMethod]
     public async Task RunAsync_CertificateTrustedByCacert_Sends()
     {
@@ -178,7 +205,7 @@ public sealed class SyslogsCommandLineTests
         return TestServerCertificateKeys.Persist(created);
     }
 
-    private sealed class CollectorDialer(X509Certificate2 certificate, bool asksForClientCertificate = false) : ITcpDialer, IDnsResolver
+    private sealed class CollectorDialer(X509Certificate2 certificate, bool asksForClientCertificate = false, bool rejectsTheClient = false, bool isSilent = false) : ITcpDialer, IDnsResolver
     {
         private readonly MemoryStream written = new();
 
@@ -217,7 +244,7 @@ public sealed class SyslogsCommandLineTests
         {
             Port = endPoint.Port;
             (InMemoryDuplexStream client, InMemoryDuplexStream server) = InMemoryDuplexStream.CreatePair();
-            Served = Task.Run(() => ServeAsync(server), CancellationToken.None);
+            Served = isSilent ? Task.CompletedTask : Task.Run(() => ServeAsync(server), CancellationToken.None);
             IPEndPoint localEndPoint = new(IPAddress.Loopback, 50000);
             return ValueTask.FromResult(new DialedTcpConnection(new StreamConnection(new CopyingStream(client, written), endPoint, localEndPoint), localEndPoint));
         }
@@ -230,7 +257,7 @@ public sealed class SyslogsCommandLineTests
 
         private async Task ServeAsync(InMemoryDuplexStream transport)
         {
-            await using SslStream tls = new(transport);
+            await using SslStream tls = new(new CopyingStream(transport, new MemoryStream()));
             using MemoryStream read = new();
             try
             {
@@ -241,7 +268,7 @@ public sealed class SyslogsCommandLineTests
                     RemoteCertificateValidationCallback = (_, client, _, _) =>
                     {
                         ClientSubject = client?.Subject;
-                        return true;
+                        return !rejectsTheClient;
                     },
                 });
                 await tls.CopyToAsync(read);
@@ -286,7 +313,8 @@ public sealed class SyslogsCommandLineTests
 
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        // SslStream sends the alert that refuses a client with a synchronous write; the pipe takes it at once.
+        public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
 
         public override void Flush() => throw new NotSupportedException();
 

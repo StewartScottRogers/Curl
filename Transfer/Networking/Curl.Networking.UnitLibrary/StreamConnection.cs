@@ -323,15 +323,21 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
 
     /// <summary>
     /// Gets the send-side shutdown <see cref="ShutDownSendingAsync" /> runs on the stream.
-    /// Production discards the bytes the socket under a <see cref="NetworkStream" /> has received
-    /// but not read, then shuts its send side down; tests set it (BL-3179).
+    /// Production shuts down the send side of the socket under a <see cref="NetworkStream" />; tests set it (BL-3179).
     /// </summary>
-    internal Action<Stream> ShutDownSendSide { get; init; } = DiscardUnreadAndShutDownSocketUnder;
+    internal Action<Stream> ShutDownSendSide { get; init; } = ShutDownSendSideOfSocketUnder;
+
+    /// <summary>
+    /// Gets what disposing runs first, once the send side has been shut down. Production discards the bytes the socket
+    /// under a <see cref="NetworkStream" /> has received but not read; tests set it.
+    /// </summary>
+    internal Action<Stream> DiscardUnreadInput { get; init; } = DiscardUnreadOfSocketUnder;
 
     /// <inheritdoc />
     /// <remarks>
-    /// Discarding what is already received before the FIN keeps the close that follows from
-    /// sending a reset over unread bytes (ADR-0770).
+    /// What the peer has sent stays readable: a TLS connection over this one reads its peer's answer after the FIN,
+    /// and bytes dropped from under it break its records (ADR-2006). <see cref="DisposeAsync" /> discards what is
+    /// still unread, so that the close that follows sends no reset (ADR-0770).
     /// </remarks>
     public ValueTask ShutDownSendingAsync(CancellationToken cancellationToken)
     {
@@ -341,7 +347,25 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     }
 
     [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
-    private static void DiscardUnreadAndShutDownSocketUnder(Stream stream)
+    private static void ShutDownSendSideOfSocketUnder(Stream stream)
+    {
+        if (stream is not NetworkStream network)
+        {
+            return;
+        }
+
+        try
+        {
+            network.Socket.Shutdown(SocketShutdown.Send);
+        }
+        catch (SocketException)
+        {
+            // The peer has already gone: there is no send side left to end.
+        }
+    }
+
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static void DiscardUnreadOfSocketUnder(Stream stream)
     {
         if (stream is not NetworkStream network)
         {
@@ -351,18 +375,29 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
         try
         {
             byte[] discard = new byte[4096];
-            while (network.Socket.Available > 0 && ReceiveWithoutWaiting(network.Socket, discard, SocketFlags.None, out _) > 0)
+            // At most 64 KiB, so that a peer that keeps sending cannot hold the close; it gets a reset instead.
+            for (int reads = 0; reads < 16 && network.Socket.Available > 0; reads++)
             {
+                if (ReceiveWithoutWaiting(network.Socket, discard, SocketFlags.None, out _) == 0)
+                {
+                    break;
+                }
             }
-
-            network.Socket.Shutdown(SocketShutdown.Send);
         }
-        catch (SocketException)
+        catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
         {
-            // The peer has already gone: there is no send side left to end.
+            // The connection has already gone: there is nothing left to discard.
         }
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => _stream.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        if (_hasShutDownSending)
+        {
+            DiscardUnreadInput(_stream);
+        }
+
+        return _stream.DisposeAsync();
+    }
 }
