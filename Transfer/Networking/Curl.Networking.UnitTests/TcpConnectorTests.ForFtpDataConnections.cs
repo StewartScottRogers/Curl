@@ -65,11 +65,46 @@ public sealed partial class TcpConnectorTests
             connectToMappings: new ConnectToMappings(["::127.0.0.1:8993"]));
 
         await ConnectLoggedAsync(connector, new ConnectTarget("ftp.example.com", 21, UseTls: false));
-        var data = await connector.ForFtpDataConnections().ConnectAsync(new ConnectTarget("ftp.example.com", 9005, UseTls: false), CancellationToken.None);
+        var data = await connector.ForFtpDataConnections().ConnectAsync(
+            new ConnectTarget("192.0.2.9", 9005, UseTls: false) { ConnectToMatch = ("ftp.example.com", 21) }, CancellationToken.None);
 
         Diagnostics.Assert("dialled end points", "127.0.0.1:8993 127.0.0.1:9005", string.Join(' ', dialer.DialedEndPoints));
         Assert.IsNotNull(data.Connection);
         CollectionAssert.AreEqual(new[] { new IPEndPoint(Loopback, 8993), new IPEndPoint(Loopback, 9005) }, dialer.DialedEndPoints);
+    }
+
+    [TestMethod]
+    [DataRow("ftp.example.com:21:mapped.example:8993", 21, "mapped.example", DisplayName = "the control connection's entry")]
+    [DataRow("ftp.example.com:9005:mapped.example:8993", 21, "192.0.2.9", DisplayName = "an entry for the data port")]
+    [DataRow("192.0.2.9:9005:mapped.example:8993", 21, "192.0.2.9", DisplayName = "an entry for the data address")]
+    public async Task ConnectAsync_WithAConnectToMatch_LooksEntriesUpByItAndKeepsTheTargetsPort(string entry, int controlPort, string resolved)
+    {
+        // STD-627: curl 8.24.0 matches --connect-to with the control connection's host and port alone.
+        var resolver = new FakeDnsResolver(Loopback);
+        var dialer = new FakeTcpDialer { DialOutcome = _ => new FakeConnection() };
+        var connector = new TcpConnector(
+            resolver, dialer, new FakeTlsProvider(), new ManualTimeProvider(), connectToMappings: new ConnectToMappings([entry]));
+
+        var data = await connector.ConnectAsync(
+            new ConnectTarget("192.0.2.9", 9005, UseTls: false) { ConnectToMatch = ("ftp.example.com", controlPort) }, CancellationToken.None);
+
+        Assert.IsNotNull(data.Connection);
+        IPAddress dialled = resolved == "mapped.example" ? Loopback : IPAddress.Parse(resolved);
+        CollectionAssert.AreEqual(new[] { new IPEndPoint(dialled, 9005) }, dialer.DialedEndPoints);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WithAConnectToMatchAndAnUnreadableEntry_FailsWithTheEntrysError()
+    {
+        var connector = new TcpConnector(
+            new FakeDnsResolver(Loopback), new FakeTcpDialer(), new FakeTlsProvider(), new ManualTimeProvider(),
+            connectToMappings: new ConnectToMappings(["::[::1:80"]));
+
+        var data = await connector.ConnectAsync(
+            new ConnectTarget("192.0.2.9", 9005, UseTls: false) { ConnectToMatch = ("ftp.example.com", 21) }, CancellationToken.None);
+
+        Assert.IsNull(data.Connection);
+        Assert.IsNotNull(data.ErrorMessage);
     }
 
     [TestMethod]

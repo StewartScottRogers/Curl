@@ -227,12 +227,12 @@ internal sealed class FtpSession(
     private readonly EndPoint? controlLocalEndPoint = control.Connection.LocalEndPoint;
 
     /// <summary>
-    /// The host <c>-v</c> names as where a passive data connection on the control connection's
-    /// host is dialled: the control connection's peer address, or the URL's host when that is
-    /// unknown or the connection goes through a proxy, whose address the peer's then is
-    /// (measured, BL-6088).
+    /// The host a passive data connection is dialled on, which <c>-v</c> names: the control
+    /// connection's peer address, so <c>--resolve</c> and a second look-up cannot send it to another
+    /// host, or the URL's host when that is unknown or the connection goes through a proxy, whose
+    /// address the peer's then is (measured, BL-6088, STD-627).
     /// </summary>
-    private readonly string controlPeerAddress = ShownControlHost(context.Proxy, control.Connection.RemoteEndPoint, context.Url.IdnHost);
+    private readonly string dataHost = DataHostOf(context.Proxy, control.Connection.RemoteEndPoint, context.Url.IdnHost);
 
     /// <summary>
     /// Whether the control connection's peer is an IPv6 address (not an IPv4-mapped one),
@@ -1926,15 +1926,13 @@ internal sealed class FtpSession(
 
         ConnectResult accepted = await pendingConnection.AcceptAsync(context.CancellationToken).ConfigureAwait(false);
         acceptedEarly = accepted.Connection;
-        if (protectData && acceptedEarly is not null)
+        if (acceptedEarly is null)
         {
-            BeginDataConnectLimit();
-            dataHandshake = StartDataHandshake(acceptedEarly);
+            return TransferResult.Failure(accepted.ExitCode, accepted.ErrorMessage!, bytesTransferred);
         }
 
-        return acceptedEarly is null
-            ? TransferResult.Failure(accepted.ExitCode, accepted.ErrorMessage!, bytesTransferred)
-            : null;
+        StartDataHandshakeWhenProtected(acceptedEarly);
+        return null;
     }
 
     /// <summary>
@@ -2022,7 +2020,7 @@ internal sealed class FtpSession(
 
     // The field initializers' branches live in these four, so the primary constructor
     // stays under complexity 10 in the coverage report (BL-2024).
-    private static string ShownControlHost(ProxyEndpoint? proxy, EndPoint? peer, string urlHost) =>
+    private static string DataHostOf(ProxyEndpoint? proxy, EndPoint? peer, string urlHost) =>
         proxy is null ? Unmapped((peer as IPEndPoint)?.Address)?.ToString() ?? urlHost : urlHost;
 
     private static long? MaxFileSizeOf(ITransferContext context) =>
@@ -2121,6 +2119,11 @@ internal sealed class FtpSession(
             // The connection was accepted, and its lines written, while the reply was awaited.
             dataConnection = acceptedEarly;
             acceptedEarly = null;
+            if (dataHandshake is { IsCompleted: false })
+            {
+                context.Events.ReportInfo(FtpTransferMessages.DataConnectionNotAvailable);
+            }
+
             return null;
         }
 
@@ -2161,6 +2164,7 @@ internal sealed class FtpSession(
         context.Events.ReportInfo(FtpTransferMessages.ReadyToAccept);
         ReportAccepted(dataConnection.RemoteEndPoint, (IPEndPoint)pending.LocalEndPoint);
         log.ActiveDataAccepted();
+        StartDataHandshakeWhenProtected(dataConnection);
         return null;
     }
 
@@ -2265,14 +2269,25 @@ internal sealed class FtpSession(
         context.Events.ReportInfo(FtpTransferMessages.ConnectionAccepted);
         if (remoteEndPoint is IPEndPoint remote)
         {
-            context.Events.ReportInfo(FtpTransferMessages.SecondConnectionEstablished(context.Url.IdnHost, remote, listening));
+            heldAcceptedConnection = FtpTransferMessages.SecondConnectionEstablished(ConnectedControlHost, remote, listening);
+        }
+
+        if (!protectData)
+        {
+            ReportHeldAcceptedConnection();
         }
     }
 
     /// <summary>
+    /// The host the control connection connected to, as its own <c>Established connection</c> line names it: a
+    /// <c>--connect-to</c> entry's, or the URL's. A reused connection keeps the name its first transfer gave it.
+    /// </summary>
+    private string ConnectedControlHost => connections.ControlOpened?.HostName ?? reused?.ConnectedHost ?? controlName.Host;
+
+    /// <summary>
     /// Runs the TLS handshake over the data connection after an accepted <c>PROT P</c>, once
-    /// the transfer command is answered, reporting it to the transfer's events, which writes curl's <c>schannel:</c> lines and no
-    /// second <c>Established</c> line (measured, BL-1084); a failed one ends the transfer with
+    /// the transfer command is answered, reporting it to the transfer's events, which writes curl's <c>schannel:</c> lines,
+    /// then the connection's held <c>Established 2nd connection</c> line; a failed one ends the transfer with
     /// its exit code and no <c>QUIT</c>, as a failed passive connect does.
     /// </summary>
     private async ValueTask<TransferResult?> SecureDataConnectionAsync()
@@ -2293,8 +2308,7 @@ internal sealed class FtpSession(
         catch (OperationCanceledException) when (limit.Expired)
         {
             dataHandshake = handshake;
-            TransferResult timedOut = limit.Failure();
-            return FailShuttingDown(timedOut.ExitCode, timedOut.ErrorMessage!);
+            return FailDataHandshakeTimedOut(limit);
         }
 
         dataConnection = secured.Connection;
@@ -2308,9 +2322,44 @@ internal sealed class FtpSession(
             context.Events.ReportInfo(FtpTransferMessages.SecondConnectionEstablished(opened.HostName, opened.RemoteEndPoint, opened.LocalEndPoint));
         }
 
+        ReportHeldAcceptedConnection();
         log.DataSecured();
         return null;
     }
+
+    /// <summary>
+    /// Ends a transfer whose data connection's TLS handshake outlasted <paramref name="limit" />. For a passive one it is
+    /// curl's <c>connect timeout</c>; an active one, which the server connected, is already transferring to curl 8.24.0, so
+    /// the text is <c>Operation timed out after N milliseconds with 0 out of S bytes received</c>, the size left out when
+    /// unknown, and the control connection is closed (measured, STD-626).
+    /// </summary>
+    private TransferResult FailDataHandshakeTimedOut(FtpDataConnectLimit limit)
+    {
+        if (pendingConnection is null)
+        {
+            TransferResult timedOut = limit.Failure();
+            return FailShuttingDown(timedOut.ExitCode, timedOut.ErrorMessage!);
+        }
+
+        TimeSpan elapsed = context.TimeProvider.GetElapsedTime(context.OperationStarted ?? TransferStarted);
+        return FailClosing(CurlExitCode.OperationTimedOut, FtpTransferMessages.OperationTimedOutBeforeData((long)elapsed.TotalMilliseconds, expectedSize));
+    }
+
+    /// <summary>Writes the <c>Established 2nd connection</c> line held while an accepted connection's TLS handshake ran.</summary>
+    private void ReportHeldAcceptedConnection()
+    {
+        if (heldAcceptedConnection is { } line)
+        {
+            context.Events.ReportInfo(line);
+            heldAcceptedConnection = null;
+        }
+    }
+
+    /// <summary>
+    /// The <c>Established 2nd connection</c> line of an accepted connection whose TLS handshake is not finished, which curl
+    /// 8.24.0 writes after the handshake's lines (measured, STD-626).
+    /// </summary>
+    private string? heldAcceptedConnection;
 
     /// <summary>
     /// Starts the count of <c>--connect-timeout</c> for a new data connection, replacing the
@@ -2360,7 +2409,7 @@ internal sealed class FtpSession(
             return EndAndFailReportingDirectory(CurlExitCode.FtpWeirdPasvReply, unreadable);
         }
 
-        TransferResult? dialFailure = await DialDataAsync(context.Url.IdnHost, controlPeerAddress, epsvPort).ConfigureAwait(false);
+        TransferResult? dialFailure = await DialDataAsync(dataHost, epsvPort).ConfigureAwait(false);
         return dialFailure is null
             ? null
             : await AnswerFailedEpsvDialAsync(dialFailure).ConfigureAwait(false);
@@ -2443,25 +2492,25 @@ internal sealed class FtpSession(
     {
         if (!context.FtpSkipPasvIp)
         {
-            return await ConnectDataAsync(address, address, port).ConfigureAwait(false);
+            return await ConnectDataAsync(address, port).ConfigureAwait(false);
         }
 
         context.Events.ReportInfo(FtpTransferMessages.SkipPassiveAddress(address, context.Url.IdnHost));
         log.PassiveAddressSkipped(address, context.Url.IdnHost);
-        return await ConnectDataAsync(context.Url.IdnHost, controlPeerAddress, port).ConfigureAwait(false);
+        return await ConnectDataAsync(dataHost, port).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Dials the passive data connection, after curl 8.21.0's <c>-v</c> line naming
-    /// <paramref name="shownHost" /> and the port. A dial that fails names the control
-    /// connection and then <paramref name="shownHost" /> after <c>via</c>, as curl 8.21.0's does (BL-904).
+    /// <paramref name="host" /> and the port. A dial that fails names the control
+    /// connection and then <paramref name="host" /> after <c>via</c>, as curl 8.21.0's does (BL-904).
     /// After an accepted <c>PROT P</c> the TLS handshake waits for the transfer command
     /// (<see cref="ReadyDataConnectionAsync" />, CGR-005). This is the last dial a transfer has,
     /// so a failure is followed by curl 8.22.0's <c>shutting down connection #N</c> (BL-6088).
     /// </summary>
-    private async ValueTask<TransferResult?> ConnectDataAsync(string host, string shownHost, int port)
+    private async ValueTask<TransferResult?> ConnectDataAsync(string host, int port)
     {
-        TransferResult? failed = await DialDataAsync(host, shownHost, port).ConfigureAwait(false);
+        TransferResult? failed = await DialDataAsync(host, port).ConfigureAwait(false);
         if (failed is not null)
         {
             ReportConnectionEnd(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
@@ -2474,12 +2523,12 @@ internal sealed class FtpSession(
     /// Dials the passive data connection without its TLS handshake: <see langword="null" />
     /// once it is open, otherwise the failure, its message rewritten as curl 8.21.0 names it.
     /// </summary>
-    private async ValueTask<TransferResult?> DialDataAsync(string host, string shownHost, int port)
+    private async ValueTask<TransferResult?> DialDataAsync(string host, int port)
     {
-        context.Events.ReportInfo(FtpTransferMessages.ConnectingTo(shownHost, port));
+        context.Events.ReportInfo(FtpTransferMessages.ConnectingTo(host, port));
         trace.DoPhaseComplete();
         BeginDataConnectLimitWhenProtected();
-        var failure = new FtpDataConnectFailure(host, shownHost, port, controlName);
+        var failure = new FtpDataConnectFailure(host, port, controlName);
         if (port == 0)
         {
             // A ConnectTarget carries ports 1 to 65535; curl 8.21.0 dials a 229 or 227 reply's port 0 and
@@ -2491,8 +2540,9 @@ internal sealed class FtpSession(
 
         var target = new ConnectTarget(host, port, false)
         {
+            ConnectToMatch = (controlName.Host, controlName.Port),
             Proxy = context.Proxy,
-            Events = dataConnectEvents = new FtpDataConnectEvents(context.Events, failure, context.Proxy is null ? controlName.Host : null, trace) { HoldsInfoLine = protectData },
+            Events = dataConnectEvents = new FtpDataConnectEvents(context.Events, failure, context.Proxy is null ? ConnectedControlHost : null, trace) { HoldsInfoLine = protectData },
             DiagnosticLog = context.DiagnosticLog,
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,
             FailsOnHttpErrorStatus = FtpProtocolHandler.FailsOnProxyStatus(context),
@@ -3531,6 +3581,7 @@ internal sealed class FtpSession(
         securedControl = null;
         // A reused connection keeps the entry path its first transfer found.
         kept.Remember(kept.EntryPath ?? entryPath, protectData, transferType, rememberedPath, control.TakeUnreadBytesAsync());
+        kept.ConnectedHost = ConnectedControlHost;
         kept.EpsvRefused = epsvRefused;
         kept.EprtRefused = eprtRefused;
         originalControl.MarkReusable();
@@ -3756,6 +3807,12 @@ internal sealed class FtpSession(
         await ((Task)exchange).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         await stopAccepting.CancelAsync().ConfigureAwait(false);
         await acceptingEarly.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (dataHandshake is { IsCompletedSuccessfully: true, Result.Connection: not null })
+        {
+            // The handshake finished before the reply came, and so did curl's lines about it.
+            ReportHeldAcceptedConnection();
+        }
+
         return await exchange.ConfigureAwait(false);
     }
 
@@ -3763,23 +3820,25 @@ internal sealed class FtpSession(
     /// Accepts the server's data connection while the transfer command's reply is awaited and
     /// starts the TLS handshake over it at once, as curl does, so a server that finishes its
     /// handshake before it sends <c>150</c> is served (STD-175). A failed or cancelled accept
-    /// is left to <see cref="AcceptDataConnectionAsync" />.
+    /// is left to <see cref="AcceptDataConnectionAsync" />, and so is the handshake of one accepted just as the reply came.
     /// </summary>
     private async Task AcceptAndStartDataHandshakeAsync(IPendingConnection pending, CancellationToken cancellationToken)
     {
-
         ConnectResult accepted = await pending.AcceptAsync(cancellationToken).ConfigureAwait(false);
         if (accepted.Connection is { } connection)
         {
             acceptedEarly = connection;
-            StartDataHandshakeWhenProtected(connection);
             ReportAcceptedBeforeTransferReply(connection, (IPEndPoint)pending.LocalEndPoint);
         }
     }
 
+    /// <summary>
+    /// Starts the TLS handshake over an accepted data connection after an accepted <c>PROT P</c>, unless it is
+    /// under way already, as for one the server opened right after <c>EPRT</c> or <c>PORT</c>.
+    /// </summary>
     private void StartDataHandshakeWhenProtected(IConnection connection)
     {
-        if (protectData)
+        if (protectData && dataHandshake is null)
         {
             BeginDataConnectLimit();
             dataHandshake = StartDataHandshake(connection);
@@ -3804,6 +3863,7 @@ internal sealed class FtpSession(
         ReportAccepted(accepted.RemoteEndPoint, listening);
         log.ActiveDataAccepted();
         acceptReportedBeforeTransferReply = true;
+        StartDataHandshakeWhenProtected(accepted);
     }
 
     private async ValueTask<FtpReply> ExchangeWhileAcceptingAsync()
