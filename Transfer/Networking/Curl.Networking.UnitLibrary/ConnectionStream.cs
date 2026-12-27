@@ -313,6 +313,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     // Reads the connection, after sending the writes held back, and shows what arrived to everything watching the records.
     private async ValueTask<int> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
+        PostReadBeforeSendingHeldWrites();
         await SendHeldWritesAsync(cancellationToken).ConfigureAwait(false);
         _hasRead = true;
         var read = await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -322,6 +323,18 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         TicketRecords?.ObserveReceived(buffer.Span[..read]);
         HandshakeRecords?.Append(buffer.Span[..read]);
         return EndAtRecordEnd(buffer.Span[..read]);
+    }
+
+    // One read, posted before the writes held back go out. A server that resets as soon as it has answered them, as after
+    // its TLS 1.2 Finished, has that answer delivered into a read already waiting, where a read posted afterwards finds
+    // the reset has discarded it and the handshake fails (exit 35); curl has the answer, so its request fails instead,
+    // exit 55 (BL-7425, ADR-1992). Read into a buffer of its own, since SslStream first asks with an empty one.
+    private void PostReadBeforeSendingHeldWrites()
+    {
+        if (_heldWrites is not null && !HasReadAheadBytes)
+        {
+            _readAhead = ReadAheadAsync(room: 0);
+        }
     }
 
     // The first five bytes the connection delivered: the first record's header, its content type, version and length.
