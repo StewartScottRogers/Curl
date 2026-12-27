@@ -37,10 +37,11 @@ public sealed class WsProtocolHandlerFrameTraceTests
             [
                 .. SwitchLines,
                 "{ 6",
-                "* [WS] decoded decoded [TEXT payload=0/2]",
+                "* [WS] decoded head [TEXT payload=0/2]",
                 "* [WS] passed 2 bytes payload, 0 remain",
                 "* [WS] decoded passing [TEXT payload=2/2]",
-                "* [WS] decoded decoded [CLOSE payload=0/0]",
+                "* [WS] decoded head [CLOSE payload=0/0]",
+                "* [WS] seen CLOSE from server, stop receiving",
                 "* [WS] websocket established, callback mode",
                 "* shutting down connection #0",
             ];
@@ -59,12 +60,13 @@ public sealed class WsProtocolHandlerFrameTraceTests
             [
                 .. SwitchLines,
                 "{ 9",
-                "* [WS] decoded decoded [BIN payload=0/3]",
+                "* [WS] decoded head [BIN payload=0/3]",
                 "* [WS] passed 3 bytes payload, 0 remain",
                 "* [WS] decoded passing [BIN payload=3/3]",
-                "* [WS] decoded decoded [CLOSE payload=0/2]",
+                "* [WS] decoded head [CLOSE payload=0/2]",
                 "* [WS] passed 2 bytes payload, 0 remain",
                 "* [WS] decoded passing [CLOSE payload=2/2]",
+                "* [WS] seen CLOSE from server, stop receiving",
                 "* [WS] websocket established, callback mode",
                 "* shutting down connection #0",
             ];
@@ -83,10 +85,10 @@ public sealed class WsProtocolHandlerFrameTraceTests
             [
                 .. SwitchLines,
                 "{ 6",
-                "* [WS] decoded decoded [TEXT NON-FINAL payload=0/1]",
+                "* [WS] decoded head [TEXT NON-FINAL payload=0/1]",
                 "* [WS] passed 1 bytes payload, 0 remain",
                 "* [WS] decoded passing [TEXT NON-FINAL payload=1/1]",
-                "* [WS] decoded decoded [CONT payload=0/1]",
+                "* [WS] decoded head [CONT payload=0/1]",
                 "* [WS] passed 1 bytes payload, 0 remain",
                 "* [WS] decoded passing [CONT payload=1/1]",
                 "* [WS] websocket established, callback mode",
@@ -108,16 +110,15 @@ public sealed class WsProtocolHandlerFrameTraceTests
             [
                 .. SwitchLines,
                 "{ 7",
-                "* [WS] decoded decoded [PING payload=0/1]",
-                "* [WS] auto PONG to [PING payload=0/1]",
+                "* [WS] decoded head [PING payload=0/1]",
+                "* [WS] auto PONG to [PING payload=1]",
                 "* [WS] passed 1 bytes payload, 0 remain",
                 "* [WS] decoded passing [PING payload=1/1]",
-                "* [WS] decoded decoded [PING payload=0/2]",
-                "* [WS] auto PONG to [PING payload=0/2]",
+                "* [WS] decoded head [PING payload=0/2]",
+                "* [WS] auto PONG to [PING payload=2]",
                 "* [WS] passed 2 bytes payload, 0 remain",
                 "* [WS] decoded passing [PING payload=2/2]",
                 "* [WS] WS-ENC: sending [PONG payload=0/2]",
-                "* [WS] WS-ENC: buffered [PONG payload=2/2]",
                 "* [WS] flushed 8 bytes",
                 "* [WS] websocket established, callback mode",
                 "{ 0",
@@ -138,13 +139,12 @@ public sealed class WsProtocolHandlerFrameTraceTests
             [
                 .. SwitchLines,
                 "{ 5",
-                "* [WS] decoded decoded [PING payload=0/0]",
-                "* [WS] auto PONG to [PING payload=0/0]",
-                "* [WS] decoded decoded [TEXT payload=0/1]",
+                "* [WS] decoded head [PING payload=0/0]",
+                "* [WS] auto PONG to [PING payload=0]",
+                "* [WS] decoded head [TEXT payload=0/1]",
                 "* [WS] passed 1 bytes payload, 0 remain",
                 "* [WS] decoded passing [TEXT payload=1/1]",
                 "* [WS] WS-ENC: sending [PONG payload=0/0]",
-                "* [WS] WS-ENC: buffered [PONG payload=0/0]",
                 "* [WS] flushed 6 bytes",
                 "* [WS] websocket established, callback mode",
                 "{ 0",
@@ -194,7 +194,7 @@ public sealed class WsProtocolHandlerFrameTraceTests
                 .. SwitchLines,
                 "* [WS] UPLOAD set, add ws-encode reader",
                 "{ 4",
-                "* [WS] decoded decoded [TEXT payload=0/2]",
+                "* [WS] decoded head [TEXT payload=0/2]",
                 "* [WS] passed 2 bytes payload, 0 remain",
                 "* [WS] decoded passing [TEXT payload=2/2]",
                 "* [WS] websocket established, callback mode",
@@ -254,7 +254,7 @@ public sealed class WsProtocolHandlerFrameTraceTests
                 .. SwitchLines,
                 "* [WS] websocket established, callback mode",
                 "{ 2",
-                "* [WS] decoded decoded [TEXT payload=0/3]",
+                "* [WS] decoded head [TEXT payload=0/3]",
                 "* [WS] decoded passing [TEXT payload=0/3]",
                 "{ 1",
                 "* [WS] passed 1 bytes payload, 2 remain",
@@ -262,6 +262,34 @@ public sealed class WsProtocolHandlerFrameTraceTests
                 "{ 2",
                 "* [WS] passed 2 bytes payload, 0 remain",
                 "* [WS] decoded passing [TEXT payload=3/3]",
+                "{ 0",
+                "* shutting down connection #0",
+            ];
+        string[] actual = AfterTheHead(events);
+        Report(diagnostics, expected, actual);
+        CollectionAssert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_PingPayloadSplitAcrossReads_AnswersOnlyOnceItIsWhole()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        RecordingTransferEvents events = await RunAsync(diagnostics, Bytes(Head101), Bytes("\x89\u0004ab"), Bytes("cd"));
+
+        string[] expected =
+            [
+                .. SwitchLines,
+                "* [WS] websocket established, callback mode",
+                "{ 4",
+                "* [WS] decoded head [PING payload=0/4]",
+                "* [WS] passed 2 bytes payload, 2 remain",
+                "* [WS] decoded passing [PING payload=2/4]",
+                "{ 2",
+                "* [WS] auto PONG to [PING payload=4]",
+                "* [WS] passed 2 bytes payload, 0 remain",
+                "* [WS] decoded passing [PING payload=4/4]",
+                "* [WS] WS-ENC: sending [PONG payload=0/4]",
+                "* [WS] flushed 10 bytes",
                 "{ 0",
                 "* shutting down connection #0",
             ];
@@ -282,7 +310,7 @@ public sealed class WsProtocolHandlerFrameTraceTests
                 "* [WS] websocket established, callback mode",
                 "{ 1",
                 "{ 2",
-                "* [WS] decoded decoded [TEXT payload=0/1]",
+                "* [WS] decoded head [TEXT payload=0/1]",
                 "* [WS] passed 1 bytes payload, 0 remain",
                 "* [WS] decoded passing [TEXT payload=1/1]",
                 "{ 0",

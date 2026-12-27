@@ -22,7 +22,7 @@ internal sealed class WsFrameDecodeReporter(IDiagnosticLog? diagnosticLog, WsFra
     {
         log.Frame("received", opcode, isFinal, payloadLength);
         trace.FrameDecoded(opcode, isFinal, payloadLength);
-        if (opcode == WsOpcode.Ping)
+        if (opcode == WsOpcode.Ping && payloadLength == 0)
         {
             trace.AutoPong(payloadLength);
         }
@@ -33,8 +33,16 @@ internal sealed class WsFrameDecodeReporter(IDiagnosticLog? diagnosticLog, WsFra
         trace.Passing(opcode, isFinal, 0, payloadLength);
 
     /// <inheritdoc />
-    public void PayloadPassed(WsOpcode opcode, bool isFinal, long passed, long payloadOffset, long payloadLength) =>
+    // curl answers a ping once its whole payload is in, before it writes that the last of it was passed.
+    public void PayloadPassed(WsOpcode opcode, bool isFinal, long passed, long payloadOffset, long payloadLength)
+    {
+        if (opcode == WsOpcode.Ping && payloadOffset == payloadLength)
+        {
+            trace.AutoPong(payloadLength);
+        }
+
         trace.PayloadPassed(opcode, isFinal, passed, payloadOffset, payloadLength);
+    }
 
     /// <inheritdoc />
     public void CloseReceived(ReadOnlySpan<byte> payload) => log.CloseReceived(payload);

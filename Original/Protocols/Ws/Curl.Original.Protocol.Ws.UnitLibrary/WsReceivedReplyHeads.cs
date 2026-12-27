@@ -63,7 +63,33 @@ internal sealed class WsReceivedReplyHeads
 
     /// <summary>Adds one line, its line ending included, or the lone carriage return a close left.</summary>
     /// <param name="line">The line.</param>
-    internal void Add(ReadOnlySpan<byte> line) => bytes.AddRange(line);
+    internal void Add(ReadOnlySpan<byte> line)
+    {
+        if (HasHeaderLine && !line.IsEmpty && WsUpgradeResponseReader.IsBlankStart(line) && LastHeaderHasColon)
+        {
+            Unfold(line);
+            return;
+        }
+
+        bytes.AddRange(line);
+    }
+
+    // curl refuses a colon-less header line as it stands, whatever continues it.
+    private bool LastHeaderHasColon => LastHead.AsSpan(LastHeaderLineStart - lastHeadStart).Contains((byte)':');
+
+    /// <summary>Gives the last head's bytes before <paramref name="length" /> bytes read.</summary>
+    /// <param name="length">How many of all the bytes read.</param>
+    /// <returns>A copy of them.</returns>
+    internal byte[] LastHeadBefore(int length) => [.. LastHead.Take(length - lastHeadStart)];
+
+    // As curl unfolds a continuation line: it joins the header before it, that header's line ending and trailing blanks
+    // and the line's leading blanks becoming one space (measured, BL-7051).
+    private void Unfold(ReadOnlySpan<byte> line)
+    {
+        CutTo(lastHeadStart + LastHead.AsSpan().TrimEnd(" \t\r\n"u8).Length);
+        bytes.Add((byte)' ');
+        bytes.AddRange(line.TrimStart(" \t"u8));
+    }
 
     /// <summary>
     /// Adds an unfinished header line ending in a carriage return to the current head, as curl 8.24.0 takes it
@@ -105,8 +131,7 @@ internal sealed class WsReceivedReplyHeads
         }
 
         start = lastLineStart;
-        CutTo(lastHeadStart + LastHead.AsSpan().TrimEnd("\r\n"u8).Length);
-        Add([(byte)' ', .. line.TrimStart(" \t"u8)]);
+        Add(line);
         return true;
     }
 

@@ -229,10 +229,15 @@ internal sealed class WsFrameReceiver(IConnection connection, IWebSocketRandomSo
         if (decoded.LastPing is { } ping)
         {
             byte[] pong = WsFrameEncoder.Encode(WsOpcode.Pong, ping, randomSource);
-            trace.FrameEncoded(WsOpcode.Pong, ping.Length);
+            trace.PongEncoded(ping.Length);
             await WsProtocolHandler.SendAsync(connection, pong, cancellationToken).ConfigureAwait(false);
             trace.Flushed(pong.Length);
             BytesSent += pong.Length;
+        }
+
+        if (decoder.HasSeenClose)
+        {
+            trace.CloseSeen();
         }
     }
 
