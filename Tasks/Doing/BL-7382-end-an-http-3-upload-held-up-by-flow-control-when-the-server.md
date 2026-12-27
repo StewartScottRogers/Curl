@@ -31,3 +31,4 @@ The HTTP/3 counterpart of BL-7362, found by session lane 6 on 2026-12-24 by read
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 8d502c5f 47f88e4b c271975f.

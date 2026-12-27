@@ -33,3 +33,4 @@ curl 8.24.0 has written `HTTP/2 100` when `-m` ends it; Curl has written nothing
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: cdc2b067 47f88e4b c271975f.
