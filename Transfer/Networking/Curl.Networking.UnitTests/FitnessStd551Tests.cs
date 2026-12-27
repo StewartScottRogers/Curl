@@ -78,6 +78,20 @@ public sealed class FitnessStd551Tests
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
     }
 
+    // .NET on Linux flags no date of the listed certificate a chain ends at, which this chain, built while it was in date, shows everywhere.
+    [TestMethod]
+    public void Judge_ListedIntermediateExpiredThoughTheChainFlagsNoDate_IsRefused()
+    {
+        using var root = Authority("CN=STD551 Root", null, -60, 60);
+        using var intermediate = Authority("CN=STD551 Intermediate", root, -30, -2);
+        using var leaf = Leaf(intermediate, -20, 1);
+
+        var (observed, failure) = Judge([intermediate], [leaf, intermediate], SslPolicyErrors.RemoteCertificateChainErrors, builtDaysAgo: 10);
+
+        Assert.AreEqual(10L, observed.VerifyResult);
+        Assert.AreEqual((CurlExitCode.PeerFailedVerification, "SSL certificate problem: certificate has expired"), failure);
+    }
+
     // A --capath certificate beside the system store is an anchor too, and its dates count as a --cacert one's do.
     [TestMethod]
     public void Judge_CaPathIntermediateExpired_IsRefused()
@@ -168,7 +182,8 @@ public sealed class FitnessStd551Tests
         X509Certificate2[]? caPath = null,
         X509Certificate2? listIssuer = null,
         string host = Host,
-        bool matchesSchannelBuild = false)
+        bool matchesSchannelBuild = false,
+        int builtDaysAgo = 0)
     {
         var options = new TlsClientOptions(CaCertificateFile: listed.Length == 0 ? null : "listed.pem");
         var verification = new ServerCertificateVerification(options, matchesSchannelBuild, TimeProvider.System);
@@ -179,7 +194,9 @@ public sealed class FitnessStd551Tests
         chain.ChainPolicy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1"));
         chain.ChainPolicy.CustomTrustStore.AddRange(listed);
         chain.ChainPolicy.ExtraStore.AddRange(sent[1..]);
+        chain.ChainPolicy.VerificationTime = Now.AddDays(-builtDaysAgo).LocalDateTime;
         chain.Build(sent[0]);
+        chain.ChainPolicy.VerificationTime = Now.LocalDateTime;
         return verification.Judge(
             errors,
             chain,
