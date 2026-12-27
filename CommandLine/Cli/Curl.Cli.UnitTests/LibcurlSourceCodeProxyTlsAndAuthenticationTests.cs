@@ -65,7 +65,7 @@ public sealed class LibcurlSourceCodeProxyTlsAndAuthenticationTests
     [DataRow("--cert|1:/x", Start + Agent + "  curl_easy_setopt(curl, CURLOPT_KEYPASSWD, \"/x\");\n" + MaxRedirs + "  curl_easy_setopt(curl, CURLOPT_SSLCERT, \"1\");\n" + Tls + KeepAlive)]
     [DataRow("--cert|a\\b", Start + Agent + MaxRedirs + "  curl_easy_setopt(curl, CURLOPT_SSLCERT, \"a\\\\b\");\n" + Tls + KeepAlive)]
     [DataRow("--cert|a\\", Start + Agent + MaxRedirs + "  curl_easy_setopt(curl, CURLOPT_SSLCERT, \"a\\\\\");\n" + Tls + KeepAlive)]
-    [DataRow("--key|k.pem", Start + Agent + MaxRedirs + "  curl_easy_setopt(curl, CURLOPT_SSLKEY, \"k.pem\");\n" + Tls + KeepAlive)]
+    [DataRow("--key|k.pem", Start + Agent + MaxRedirs + "  curl_easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, \"k.pem\");\n  curl_easy_setopt(curl, CURLOPT_SSLKEY, \"k.pem\");\n" + Tls + KeepAlive)]
     [DataRow("--cert-type|DER", Start + Agent + MaxRedirs + "  curl_easy_setopt(curl, CURLOPT_SSLCERTTYPE, \"DER\");\n" + Tls + KeepAlive)]
     [DataRow("--key-type|DER", Start + Agent + MaxRedirs + "  curl_easy_setopt(curl, CURLOPT_SSLKEYTYPE, \"DER\");\n" + Tls + KeepAlive)]
     [DataRow("--pass|pw", Start + Agent + "  curl_easy_setopt(curl, CURLOPT_KEYPASSWD, \"pw\");\n" + MaxRedirs + Tls + KeepAlive)]
@@ -217,6 +217,7 @@ public sealed class LibcurlSourceCodeProxyTlsAndAuthenticationTests
             + "  curl_easy_setopt(curl, CURLOPT_PROXYHEADER, slist1);\n"
             + MaxRedirs
             + HeaderOpt
+            + "  curl_easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, \"k.pem\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_CAINFO, \"ca.pem\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_PROXY_CAINFO, \"ca.pem\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_PINNEDPUBLICKEY, \"sha256//a\");\n"

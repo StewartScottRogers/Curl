@@ -70,9 +70,9 @@ public sealed class CurlCommandRunnerLibcurlTests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Diagnostics.Assert("out.c CR LF count", 0, CountCrLf(WrittenSource()));
-        Diagnostics.Diff("out.c", ExpectedSource(), WrittenSource());
+        Diagnostics.Diff("out.c", ExpectedSource(runsOnWindows: false), WrittenSource());
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual(ExpectedSource(), WrittenSource());
+        Assert.AreEqual(ExpectedSource(runsOnWindows: false), WrittenSource());
     }
 
     [TestMethod]
@@ -451,10 +451,10 @@ public sealed class CurlCommandRunnerLibcurlTests
 
     private static int CountCrLf(string text) => text.Split("\r\n").Length - 1;
 
-    private static string ExpectedSource()
+    private static string ExpectedSource(bool runsOnWindows = true)
     {
         CommandLineOptions options = CommandLineParser.Parse(["-s", Url]).Options!;
-        return LibcurlSourceCode.Generate([(options, Url)]);
+        return LibcurlSourceCode.Generate([new LibcurlTransfer(options, Url) { SshKnownHostsFile = runsOnWindows ? @"\.ssh\known_hosts" : "/.ssh/known_hosts" }]);
     }
 
     private string WrittenSource() => Encoding.UTF8.GetString(files.Written[SourceFile].ToArray());

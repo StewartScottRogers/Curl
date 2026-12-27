@@ -34,3 +34,13 @@ contents, the output file's size, the known-hosts file found). curl 8.21.0 (ming
 - Stopping the file mid-`main`, as BL-1177's Context guessed: the measurement shows curl writes the end.
 - Probing the files inside `Curl.Cli`: the library has no file system, and the console already opens each
   file at the point curl does.
+
+## Amendment, 2026-12-27 (BL-7047, STD-564): the SSH and HSTS lines for every scheme
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windows and Linux.
+
+- The SSH lines are written for every scheme, not only `scp` and `sftp`.
+- `CURLOPT_SSH_KNOWNHOSTS` is left out under `-k`, and when `--hostpubmd5` or `--hostpubsha256` is given.
+- `CURLOPT_HSTS` is written for every scheme, directly after `CURLOPT_CUSTOMREQUEST`.
+- A `-z` value that is neither a date nor a file writes `CURLOPT_TIMEVALUE_LARGE` as `-1` and no
+  `CURLOPT_TIMECONDITION`.
