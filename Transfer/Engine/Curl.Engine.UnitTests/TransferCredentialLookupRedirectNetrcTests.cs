@@ -29,7 +29,7 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         EasyAuthenticationOptions options = UserOptionWithNetrc("user:pass");
         Diagnostics.Arrange("options", options);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://b.test:42002/echo"));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://b.test:42002/echo"), _ => { });
         Diagnostics.Act("hop", $"{hop?.UserName}:{hop?.Password}");
 
         Assert.AreEqual("buser", hop!.UserName);
@@ -42,7 +42,7 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         EasyAuthenticationOptions options = UserOptionWithNetrc("user:pass");
         Diagnostics.Arrange("options", options);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://A.TEST:42001/next"));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://A.TEST:42001/next"), _ => { });
         Diagnostics.Act("hop", $"{hop?.UserName}:{hop?.Password}");
 
         Assert.AreEqual("user", hop!.UserName);
@@ -57,7 +57,7 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         EasyAuthenticationOptions options = UserOptionWithNetrc("user:pass");
         Diagnostics.Arrange("hop URL", hopUrl);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse(hopUrl));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse(hopUrl), _ => { });
         Diagnostics.Act("hop user", hop?.UserName);
 
         Assert.AreEqual(expectedUser, hop!.UserName);
@@ -69,7 +69,7 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         EasyAuthenticationOptions options = UserOptionWithNetrc("user:pass");
         Diagnostics.Arrange("options", options);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://c.test/echo"));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://c.test/echo"), _ => { });
         Diagnostics.Act("hop", hop);
 
         Assert.IsNull(hop);
@@ -81,7 +81,7 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         EasyAuthenticationOptions options = UserOptionWithNetrc("user:pass");
         Diagnostics.Arrange("options", options);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://c:d@c.test/echo"));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://c:d@c.test/echo"), _ => { });
         Diagnostics.Act("hop", $"{hop?.UserName}:{hop?.Password}");
 
         Assert.AreEqual("c", hop!.UserName);
@@ -94,7 +94,7 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         EasyAuthenticationOptions options = UserOptionWithNetrc("user:pass") with { UnrestrictedAuthentication = true };
         Diagnostics.Arrange("options", options);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://b.test:42002/echo"));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://b.test:42002/echo"), _ => { });
         Diagnostics.Act("hop", $"{hop?.UserName}:{hop?.Password}");
 
         Assert.AreEqual("user", hop!.UserName);
@@ -119,7 +119,7 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         };
         Diagnostics.Arrange("options", options);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://a.test:42001/next"));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options, FirstUrl)!(CurlUrl.Parse("http://a.test:42001/next"), _ => { });
         Diagnostics.Act("hop", $"{hop?.UserName}:{hop?.Password}");
 
         Assert.AreEqual(expectedUser, hop!.UserName);
@@ -157,12 +157,26 @@ public sealed class TransferCredentialLookupRedirectNetrcTests
         Diagnostics.Arrange("options", options);
 
         HopCredentialSelector selector = Lookup().ForRedirectHops(options, FirstUrl)!;
-        NetworkCredential? sameHost = selector(CurlUrl.Parse("http://a.test:42001/next"));
-        NetworkCredential? otherHost = selector(CurlUrl.Parse("http://b.test:42002/echo"));
+        NetworkCredential? sameHost = selector(CurlUrl.Parse("http://a.test:42001/next"), _ => { });
+        NetworkCredential? otherHost = selector(CurlUrl.Parse("http://b.test:42002/echo"), _ => { });
         Diagnostics.Act("same / other", $"{sameHost?.UserName} / {otherHost?.UserName}");
 
         Assert.AreEqual("nuser", sameHost!.UserName);
         Assert.AreEqual("buser", otherHost!.UserName);
+    }
+
+    [TestMethod]
+    public void ForRedirectHops_NoEntryForTheHopHost_ReportsCurlsLineForThatHop()
+    {
+        // curl 8.24.0 writes it after "Issue another request to this URL" (measured, STD-564).
+        EasyAuthenticationOptions options = new() { Netrc = NetrcUsage.Optional, NetrcFile = NetrcPath };
+        List<string> lines = [];
+
+        HopCredentialSelector selector = Lookup().ForRedirectHops(options, FirstUrl)!;
+        _ = selector(CurlUrl.Parse("http://b.test/"), lines.Add);
+        _ = selector(CurlUrl.Parse("http://bob@c.test/"), lines.Add);
+
+        CollectionAssert.AreEqual(new[] { "Could not find host c.test in the netrc file; using defaults" }, lines);
     }
 
     private static EasyAuthenticationOptions UserOptionWithNetrc(string userPassword) =>
