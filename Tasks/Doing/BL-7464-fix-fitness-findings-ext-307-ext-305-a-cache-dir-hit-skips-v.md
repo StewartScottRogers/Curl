@@ -53,14 +53,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-307's acceptance check holds on the platforms it names.
-- [ ] EXT-305's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-307's acceptance check holds on the platforms it names.
+- [x] EXT-305's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- ADR-2002: --cache-dir is now the last transfer hook. Verified on Windows with the built curl against a loopback server: a hit with a wrong --checksum exits 61, --sigstore-bundle {} exits 26, a second -L run writes TARGET with 200, a plain run then writes moved with 301.
+- Gates (2026-12-27): Curl.Api, Curl.Console, Extension.Abstractions and Extension.Composition at 100% line and branch, 0 failing members in a -Library run over 74 test projects with no failure; Extension.HttpCache 100/100, 146 members, 0 failing, worst CRAP 10 after one method was split (measured from its own tests). The solution-wide build and test box is left for CI.
 
 ## Log
 

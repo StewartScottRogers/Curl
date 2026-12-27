@@ -53,14 +53,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-320's acceptance check holds on the platforms it names.
-- [ ] EXT-316's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-320's acceptance check holds on the platforms it names.
+- [x] EXT-316's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- ADR-2002: verified on Windows with the built curl: --request-target and --path-as-is requests are not served as the plain URL or the other way; --npipe daemon b answers b, the plain TCP URL goes to TCP (exit 7, nothing listening), daemon a still hits. --unix-socket is pinned by unit test only.
+- Gates (2026-12-27): Curl.Api, Curl.Console, Extension.Abstractions and Extension.Composition at 100% line and branch, 0 failing members in a -Library run over 74 test projects with no failure; Extension.HttpCache 100/100, 146 members, 0 failing, worst CRAP 10 after one method was split (measured from its own tests). The solution-wide build and test box is left for CI.
 
 ## Log
 
