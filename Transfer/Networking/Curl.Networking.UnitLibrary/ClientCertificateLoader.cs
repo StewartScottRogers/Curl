@@ -29,8 +29,9 @@ internal static class ClientCertificateLoader
     private const string EncryptedPrivateKeyLabel = "ENCRYPTED PRIVATE KEY";
 
     // A PKCS#12 key is loaded exportable: on Windows the default refuses to export its private
-    // parameters, and TLS 1.0 and 1.1 sign their MD5 and SHA-1 block with them (BL-946).
-    private const X509KeyStorageFlags Pkcs12KeyStorage = X509KeyStorageFlags.Exportable;
+    // parameters, and TLS 1.0 and 1.1 sign their MD5 and SHA-1 block with them (BL-946). The key goes in the user's key set even
+    // when the file asks for the local machine's, which a user without administrator rights cannot write (BL-7375).
+    private const X509KeyStorageFlags Pkcs12KeyStorage = X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet;
 
     private static readonly Pkcs12LoaderLimits CertificatesAlone = new() { IgnorePrivateKeys = true };
 
