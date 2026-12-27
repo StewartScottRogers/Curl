@@ -8,7 +8,7 @@ depends-on: [BL-7398]
 touches: [Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Syslog, Conformance/Extended/Curl.Conformance.Extended.UnitTests/Syslog, Documentation/Conformance/Extended/Syslog.md, Documentation/Protocols.md]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7399 — Conformance: syslog and syslogs against a reference receiver
 
@@ -29,7 +29,7 @@ The Coap folders of the same two projects are the model: a small reference recei
 - [x] Cases C1 to C4 pass, with the exit code checked and, for C1 and C2, that nothing was sent.
 - [x] The tests are platform-neutral, S4's `café` included.
 - [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -40,3 +40,4 @@ The Coap folders of the same two projects are the model: a small reference recei
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 0e0fd599 4695551f ab707b77 4ed3427b 162f8b9f 5b435bc9.
+- 2026-12-26: Doing -> Done. CI run 52037803900 passed
