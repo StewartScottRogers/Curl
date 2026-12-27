@@ -23,13 +23,16 @@ internal sealed class SyslogTlsChannel(IConnection connection, TimeProvider time
     private readonly SyslogOctetCountingChannel frames = new(connection);
 
     /// <inheritdoc />
-    public async ValueTask SendAsync(byte[] message, CancellationToken cancellationToken)
+    public async ValueTask<byte[]> SendAsync(byte[] message, CancellationToken cancellationToken)
     {
-        if (await FailureOfAsync(frames.SendAsync(message, cancellationToken)).ConfigureAwait(false) is { } failure)
+        Task<byte[]> send = frames.SendAsync(message, cancellationToken).AsTask();
+        if (await FailureOfAsync(new ValueTask(send)).ConfigureAwait(false) is { } failure)
         {
             await ThrowAnyRefusalAsync(cancellationToken).ConfigureAwait(false);
             throw failure;
         }
+
+        return await send.ConfigureAwait(false);
     }
 
     /// <inheritdoc />
