@@ -39,3 +39,4 @@ Login and TLS are the next task. Until then `-u` must not be ignored in silence:
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 23c14f0a 4beb3336 1c3d510f d3b01621 446f48c5 25c40c0b 5a947f67 162f8b9f 5b435bc9.
