@@ -35,6 +35,9 @@ A unit test of these cases must not wait for a server: while Curl still sends th
 
 ## Notes
 
+- Measured with curl 8.24.0 and OpenSSL 3.5.10: the TLS 1.2 suites keep an authentication only when a scheme signs for it (RSA covers static-RSA suites, Ed25519 and Ed448 count as ECDSA, anonymous suites stay); the same holds when TLS 1.3 is offered too. `--sigalgs DSA+SHA256` and `DSA+SHA1` with `DEFAULT@SECLEVEL=0`, under `--tls-max 1.2`, send no hello and are `no ciphers available`.
+- `HandBuiltTlsProvider.cs` changed besides the task's `touches`: it is where the suites and the schemes meet.
+
 ## Log
 
 - 2026-12-23: Created.

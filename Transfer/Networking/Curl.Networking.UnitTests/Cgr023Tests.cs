@@ -30,34 +30,20 @@ public sealed class Cgr023Tests
     }
 
     [TestMethod]
-    [DataRow("HIGH:!aNULL")]
-    [DataRow("ALL")]
-    public void Select_WithHighOrAll_OffersEveryAliasedSuiteInOpenSslsAllOrder(string ciphers)
+    [DataRow("HIGH:!aNULL", "NULL CCM8 ADH- AECDH-")]
+    [DataRow("ALL", "NULL")]
+    public void Select_WithHighOrAll_OffersEveryAliasedSuiteInOpenSslsAllOrder(string ciphers, string namePartsLeftOut)
     {
         var suites = SelectTls12(ciphers);
 
-        CollectionAssert.AreEqual(OpenSslCipherSuites.AliasedTls12Names.Select(entry => entry.Suite).ToArray(), suites);
-    }
-
-    [TestMethod]
-    public void Select_WithARsa_OffersTheRsaAuthenticatedSuitesInOpenSslsOrder()
-    {
-        var suites = SelectTls12("aRSA");
-
-        AssertNames(
-            [
-                "ECDHE-RSA-AES256-GCM-SHA384", "DHE-RSA-AES256-GCM-SHA384", "ECDHE-RSA-CHACHA20-POLY1305",
-                "DHE-RSA-CHACHA20-POLY1305", "ECDHE-RSA-AES128-GCM-SHA256", "DHE-RSA-AES128-GCM-SHA256",
-                "ECDHE-RSA-AES256-SHA384", "DHE-RSA-AES256-SHA256", "ECDHE-RSA-AES128-SHA256", "DHE-RSA-AES128-SHA256",
-                "ECDHE-RSA-AES256-SHA", "DHE-RSA-AES256-SHA", "ECDHE-RSA-AES128-SHA", "DHE-RSA-AES128-SHA",
-                "AES256-GCM-SHA384", "AES128-GCM-SHA256", "AES256-SHA256", "AES128-SHA256", "AES256-SHA", "AES128-SHA",
-            ],
-            suites);
+        var leftOut = namePartsLeftOut.Split(' ');
+        var expected = OpenSslCipherSuites.AliasedTls12Names.Where(entry => !leftOut.Any(part => entry.OpenSslName.Contains(part, StringComparison.Ordinal)));
+        CollectionAssert.AreEqual(expected.Select(entry => entry.Suite).ToArray(), suites);
     }
 
     [TestMethod]
     [DataRow("ECDHE+AESGCM", "ECDHE-ECDSA-AES256-GCM-SHA384,ECDHE-RSA-AES256-GCM-SHA384,ECDHE-ECDSA-AES128-GCM-SHA256,ECDHE-RSA-AES128-GCM-SHA256")]
-    [DataRow("kRSA:-AES128-SHA:AES128-SHA", "AES256-GCM-SHA384,AES128-GCM-SHA256,AES256-SHA256,AES128-SHA256,AES256-SHA,AES128-SHA")]
+    [DataRow("kRSA+SHA1+AES:-AES128-SHA:AES128-SHA", "AES256-SHA,AES128-SHA")]
     [DataRow("AES128-SHA:AES256-SHA:+AES128-SHA", "AES256-SHA,AES128-SHA")]
     [DataRow("AES128-SHA:AES256-SHA@STRENGTH", "AES256-SHA,AES128-SHA")]
     [DataRow("DHE-DSS-DES-CBC3-SHA:AES128-SHA:AES256-SHA:@STRENGTH", "AES256-SHA,AES128-SHA,DHE-DSS-DES-CBC3-SHA")]

@@ -22,36 +22,51 @@ internal sealed class OpenSslCipherString
 
     private static readonly Rule[] PrefixedRules = [Rule.Delete, Rule.MoveToEnd, Rule.Kill, Rule.Command];
 
-    // Each alias and the suites (by OpenSSL name) it selects, as OpenSSL 3.5.5's
-    // `openssl ciphers` lists them for the suites the table has.
+    // Each alias and the suites (by OpenSSL name) it selects, as curl 8.24.0 on OpenSSL 3.5.10 offers them (BL-7455).
+    // PSK and SRP suites are selected too, and never offered: a list of them alone is exit 35, not 59.
     private static readonly (string Alias, Func<string, bool> Selects)[] AliasRules =
     [
-        ("ALL", _ => true),
-        ("HIGH", _ => true),
-        ("COMPLEMENTOFDEFAULT", IsDss),
-        ("kECDHE", IsEcdhe), ("kEECDH", IsEcdhe), ("ECDHE", IsEcdhe), ("EECDH", IsEcdhe),
-        ("kDHE", IsDhe), ("kEDH", IsDhe), ("DHE", IsDhe), ("EDH", IsDhe),
+        ("ALL", name => !IsNull(name)),
+        ("COMPLEMENTOFALL", IsNull), ("eNULL", IsNull), ("NULL", IsNull),
+        ("COMPLEMENTOFDEFAULT", name => !IsNull(name) && !IsDefault(name)),
+        ("HIGH", name => !IsNull(name) && !IsCcm8(name)),
+        ("MEDIUM", IsCcm8),
+        ("aNULL", IsAnonymous),
+        ("kECDHE", IsAnyEcdhe), ("kEECDH", IsAnyEcdhe), ("ECDH", IsAnyEcdhe), ("ECDHE", IsEcdhe), ("EECDH", IsEcdhe),
+        ("AECDH", name => name.StartsWith("AECDH-", StringComparison.Ordinal)),
+        ("kDHE", IsAnyDhe), ("kEDH", IsAnyDhe), ("DH", IsAnyDhe), ("DHE", IsDhe), ("EDH", IsDhe),
+        ("ADH", name => name.StartsWith("ADH-", StringComparison.Ordinal)),
         ("kRSA", IsRsaKeyExchange), ("RSA", IsRsaKeyExchange),
-        ("aRSA", name => !IsEcdsa(name) && !IsDss(name)),
+        ("aRSA", name => !IsEcdsa(name) && !IsDss(name) && !IsAnonymous(name) && !IsPreShared(name)),
         ("aECDSA", IsEcdsa), ("ECDSA", IsEcdsa),
         ("aDSS", IsDss), ("DSS", IsDss),
-        ("AES", name => name.Contains("AES", StringComparison.Ordinal)),
-        ("AES128", name => name.Contains("AES128", StringComparison.Ordinal)),
-        ("AES256", name => name.Contains("AES256", StringComparison.Ordinal)),
-        ("AESGCM", name => name.Contains("AES", StringComparison.Ordinal) && IsGcm(name)),
-        ("CHACHA20", name => name.Contains("CHACHA20", StringComparison.Ordinal)),
-        ("ARIA", name => name.Contains("ARIA", StringComparison.Ordinal)),
-        ("ARIA128", name => name.Contains("ARIA128", StringComparison.Ordinal)),
-        ("ARIA256", name => name.Contains("ARIA256", StringComparison.Ordinal)),
-        ("ARIAGCM", name => name.Contains("ARIA", StringComparison.Ordinal)),
-        ("CAMELLIA", name => name.Contains("CAMELLIA", StringComparison.Ordinal)),
-        ("CAMELLIA128", name => name.Contains("CAMELLIA128", StringComparison.Ordinal)),
-        ("CAMELLIA256", name => name.Contains("CAMELLIA256", StringComparison.Ordinal)),
+        ("AES", Holds("AES")), ("AES128", Holds("AES128")), ("AES256", Holds("AES256")),
+        ("AESGCM", name => Holds("AES")(name) && IsGcm(name)),
+        ("AESCCM", name => Holds("AES")(name) && Holds("CCM")(name)),
+        ("AESCCM8", IsCcm8),
+        ("CHACHA20", Holds("CHACHA20")),
+        ("ARIA", Holds("ARIA")), ("ARIA128", Holds("ARIA128")), ("ARIA256", Holds("ARIA256")), ("ARIAGCM", Holds("ARIA")),
+        ("CAMELLIA", Holds("CAMELLIA")), ("CAMELLIA128", Holds("CAMELLIA128")), ("CAMELLIA256", Holds("CAMELLIA256")),
+        ("CBC", name => !IsNull(name) && !IsGcm(name) && !Holds("CCM")(name) && !Holds("CHACHA20")(name)),
         ("SHA1", HasSha1Mac), ("SHA", HasSha1Mac),
+        ("MD5", HasMd5Mac),
         ("SHA256", name => !IsGcm(name) && name.EndsWith("SHA256", StringComparison.Ordinal)),
         ("SHA384", name => !IsGcm(name) && name.EndsWith("SHA384", StringComparison.Ordinal)),
-        ("SSLv3", HasSha1Mac), ("TLSv1", HasSha1Mac), ("TLSv1.0", HasSha1Mac),
-        ("TLSv1.2", name => !HasSha1Mac(name)),
+        ("SSLv3", name => (HasSha1Mac(name) || HasMd5Mac(name)) && !IsAnyEcdhe(name)),
+        ("TLSv1", IsTls10Ecdhe), ("TLSv1.0", IsTls10Ecdhe),
+        ("TLSv1.2", name => !HasSha1Mac(name) && !HasMd5Mac(name)),
+        ("PSK", Holds("PSK")), ("kPSK", Holds("PSK")), ("aPSK", Holds("PSK")),
+        ("kRSAPSK", Holds("PSK")), ("kECDHEPSK", Holds("PSK")), ("kDHEPSK", Holds("PSK")),
+        ("SRP", Holds("SRP-")), ("kSRP", Holds("SRP-")), ("aSRP", Holds("SRP-")),
+    ];
+
+    // Suite B's aliases, in their own order rather than the table's. Only their suites are taken: Curl does not narrow
+    // the groups and signature schemes as OpenSSL's Suite B mode does.
+    private static readonly (string Alias, string[] Names)[] SuiteBAliases =
+    [
+        ("SUITEB128", ["ECDHE-ECDSA-AES128-GCM-SHA256", "ECDHE-ECDSA-AES256-GCM-SHA384"]),
+        ("SUITEB128ONLY", ["ECDHE-ECDSA-AES128-GCM-SHA256"]),
+        ("SUITEB192", ["ECDHE-ECDSA-AES256-GCM-SHA384"]),
     ];
 
     private static readonly FrozenDictionary<string, TlsCipherSuite[]> SuitesByAlias = BuildSuitesByAlias();
@@ -102,11 +117,22 @@ internal sealed class OpenSslCipherString
         return expansion._securityLevel;
     }
 
+    private static Func<string, bool> Holds(string part) => name => name.Contains(part, StringComparison.Ordinal);
+
     private static bool IsEcdhe(string name) => name.StartsWith("ECDHE-", StringComparison.Ordinal);
+
+    private static bool IsAnyEcdhe(string name) => IsEcdhe(name) || name.StartsWith("AECDH-", StringComparison.Ordinal);
 
     private static bool IsDhe(string name) => name.StartsWith("DHE-", StringComparison.Ordinal);
 
-    private static bool IsRsaKeyExchange(string name) => !name.Contains("DHE-", StringComparison.Ordinal);
+    private static bool IsAnyDhe(string name) => IsDhe(name) || name.StartsWith("ADH-", StringComparison.Ordinal);
+
+    private static bool IsAnonymous(string name) => name.StartsWith("ADH-", StringComparison.Ordinal) || name.StartsWith("AECDH-", StringComparison.Ordinal);
+
+    // PSK and SRP suites are left out of the RSA aliases, as OpenSSL leaves the key exchanges out; none is ever offered.
+    private static bool IsPreShared(string name) => name.Contains("PSK", StringComparison.Ordinal) || name.StartsWith("SRP-", StringComparison.Ordinal);
+
+    private static bool IsRsaKeyExchange(string name) => !IsAnyEcdhe(name) && !IsAnyDhe(name) && !IsPreShared(name);
 
     private static bool IsEcdsa(string name) => name.Contains("ECDSA", StringComparison.Ordinal);
 
@@ -114,7 +140,18 @@ internal sealed class OpenSslCipherString
 
     private static bool IsGcm(string name) => name.Contains("GCM", StringComparison.Ordinal);
 
+    private static bool IsNull(string name) => name.Contains("NULL", StringComparison.Ordinal);
+
+    private static bool IsCcm8(string name) => name.Contains("CCM8", StringComparison.Ordinal);
+
+    private static bool IsDefault(string name) =>
+        OpenSslCipherSuites.DefaultTls12Suites.Contains(OpenSslCipherSuites.Find(name)!.Value);
+
     private static bool HasSha1Mac(string name) => name.EndsWith("-SHA", StringComparison.Ordinal);
+
+    private static bool HasMd5Mac(string name) => name.EndsWith("-MD5", StringComparison.Ordinal);
+
+    private static bool IsTls10Ecdhe(string name) => HasSha1Mac(name) && IsAnyEcdhe(name);
 
     private static FrozenDictionary<string, TlsCipherSuite[]> BuildSuitesByAlias()
     {
@@ -126,6 +163,11 @@ internal sealed class OpenSslCipherString
         foreach (var (openSslName, suite) in OpenSslCipherSuites.NamedTls12Suites)
         {
             byAlias[openSslName] = [suite];
+        }
+
+        foreach (var (alias, suiteNames) in SuiteBAliases)
+        {
+            byAlias[alias] = [.. suiteNames.Select(name => OpenSslCipherSuites.Find(name)!.Value)];
         }
 
         return byAlias.ToFrozenDictionary(StringComparer.Ordinal);
@@ -142,15 +184,24 @@ internal sealed class OpenSslCipherString
         return index < 0 ? Rule.Add : PrefixedRules[index];
     }
 
+    // A TLS 1.2 CCM_8 suite's IANA name ends _CCM_8; TLS_AES_128_CCM_8_SHA256 goes on.
+    private static bool IsCcm8Suite(string name) => name.EndsWith("_CCM_8", StringComparison.Ordinal) || name.Contains("_CCM_8_", StringComparison.Ordinal);
+
     /// <summary>Returns the strength bits OpenSSL sorts <c>@STRENGTH</c> by and holds to the security level.</summary>
     /// <param name="suite">The suite.</param>
-    /// <returns>0 for no encryption, 112, 128 or 256.</returns>
+    /// <returns>0 for no encryption, 64 for CCM_8, 112, 128 or 256.</returns>
     internal static int StrengthBitsOf(TlsCipherSuite suite)
     {
         var name = suite.ToString();
         if (name.Contains("_NULL_", StringComparison.Ordinal))
         {
             return 0;
+        }
+
+        // OpenSSL counts a CCM_8 suite as 64 bits, below HIGH.
+        if (IsCcm8Suite(name))
+        {
+            return 64;
         }
 
         if (name.Contains("_256_", StringComparison.Ordinal) || name.Contains("CHACHA20", StringComparison.Ordinal))
