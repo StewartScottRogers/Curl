@@ -83,3 +83,6 @@ Decided:
 
 Curl writes a `200` only once its upload has ended, so not at all when `-m` or a failure to write ends the transfer first; curl
 writes it at once. BL-7426 has that.
+
+On Linux a TCP reset after the early `200` is Curl's exit 55 (`Send failure: Broken pipe`) with nothing of the response, where curl
+gives 18 with the body: a write finds the reset before a read does. It was exit 0 with a cut upload before this amendment.
