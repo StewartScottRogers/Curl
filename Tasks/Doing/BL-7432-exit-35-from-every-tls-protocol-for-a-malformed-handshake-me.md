@@ -28,7 +28,7 @@ Left over from BL-7414 (ADR-1991). Measured by session lane 6 on 2026-12-26 on W
 
 - [x] Each protocol above ends with curl's exit code and text for both messages, or an ADR says why not.
 - [x] A focused unit test in each changed library's own `.UnitTests` project pins it and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 

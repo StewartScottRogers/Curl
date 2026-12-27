@@ -33,7 +33,7 @@ Only this one case was measured. Measure the other kinds of key, and the signatu
 
 - [x] A wrong CertificateVerify signature and a wrong ServerKeyExchange signature end with curl 8.24.0's text for each kind of key, or an ADR says why not.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each text and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
