@@ -187,8 +187,8 @@ public sealed class WsProtocolHandler(
             }
             catch (WsTransferException failure)
             {
-                context.Events.ReportInfo(failure.Message);
-                context.Events.ReportInfo(WsInfoLines.Closing(connect.ConnectionNumber));
+                ReportUpgradeFailure(context.Events, failure);
+                context.Events.ReportInfo(failure.CutStatusLine.Length > 0 ? WsInfoLines.ShuttingDown(connect.ConnectionNumber) : WsInfoLines.Closing(connect.ConnectionNumber));
                 outcome = WithoutConnection(TransferResult.Failure(failure.ExitCode, failure.Message));
             }
             catch (OperationCanceledException cancelled)
@@ -506,7 +506,7 @@ public sealed class WsProtocolHandler(
         {
             return (await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, transferStarted, received).ConfigureAwait(false), null);
         }
-        catch (WsTransferException failure) when (received.Length > 0)
+        catch (WsTransferException failure) when (received.Length > 0 || failure.CutStatusLine.Length > 0)
         {
             stopped = failure;
         }
@@ -549,7 +549,7 @@ public sealed class WsProtocolHandler(
         bool isWhole = lineLength == unkept.Length;
         byte[] shown = lineLength > 0 && !isWhole ? unkept[..lineLength].TrimEnd("\r\n"u8).ToArray() : unkept.ToArray();
         cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = shown;
-        if (isWhole)
+        if (isWhole || WsUpgradeResponseReader.IsStatusLineCutAfterCarriageReturn(unkept))
         {
             cancelled.Data[HeadInfoLineAtTimeoutDataKey] = WsInfoLines.InvalidResponseHeader;
         }
@@ -574,7 +574,7 @@ public sealed class WsProtocolHandler(
     {
         ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
         await WriteHeadAsync(context.HeaderOutput, heads, context.CancellationToken).ConfigureAwait(false);
-        context.Events.ReportInfo(failure.Message);
+        ReportUpgradeFailure(context.Events, failure);
         TransferResult result = TransferResult.Failure(failure.ExitCode, failure.Message);
         ReportTransferEnd(context.Events, result, connectionNumber);
         return result;
@@ -716,6 +716,22 @@ public sealed class WsProtocolHandler(
     /// <c>shutting down connection #N</c> after the server closed the connection or for
     /// <c>Empty reply from server</c>, and <c>closing connection #N</c> for any other failure.
     /// </summary>
+    // What -v shows of a failed upgrade: a cut status line, then the failure; a cut one after its carriage return keeps
+    // curl's empty-reply line under its "Invalid response header" message.
+    private static void ReportUpgradeFailure(ITransferEvents events, WsTransferException failure)
+    {
+        if (failure.CutStatusLine.Length > 0)
+        {
+            events.ReportResponseHeader(failure.CutStatusLine);
+        }
+
+        events.ReportInfo(failure.Message);
+        if (failure.Message == WsInfoLines.InvalidResponseHeader)
+        {
+            events.ReportInfo(WsUpgradeResponseReader.EmptyReply);
+        }
+    }
+
     private static void ReportTransferEnd(ITransferEvents events, TransferResult result, long connectionNumber) =>
         events.ReportInfo(result.ExitCode is CurlExitCode.Ok or CurlExitCode.GotNothing
             ? WsInfoLines.ShuttingDown(connectionNumber)

@@ -103,9 +103,9 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static void ReportEmptyReply(ITransferEvents events, HttpTransferException failure, HttpAttemptOutcome outcome)
     {
-        if (failure.Message == HttpTransferMessages.EmptyReply && outcome.Retry is null)
+        if (failure.Message is HttpTransferMessages.EmptyReply or HttpTransferMessages.InvalidResponseHeader && outcome.Retry is null)
         {
-            events.ReportInfo(failure.Message);
+            events.ReportInfo(HttpTransferMessages.EmptyReply);
         }
     }
 

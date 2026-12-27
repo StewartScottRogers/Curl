@@ -19,4 +19,7 @@ internal sealed class WsTransferException(CurlExitCode exitCode, string message)
     /// error</c> lines (BL-813).
     /// </summary>
     internal bool IsFrameViolation { get; init; }
+
+    /// <summary>Gets what came of a status line the close cut, which <c>-v</c> shows before the failure.</summary>
+    internal byte[] CutStatusLine { get; init; } = [];
 }

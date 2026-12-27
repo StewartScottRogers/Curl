@@ -316,6 +316,7 @@ internal sealed class HttpResponseHeadReader
         else if (unfinishedLine.Length > 0 && !HttpLine.IsBlank((char)unfinishedLine[0]))
         {
             cutOffLines.Add(unfinishedLine);
+            cutOffInfoLine = IsStatusLineCutAfterCarriageReturn(unfinishedLine) ? HttpTransferMessages.InvalidResponseHeader : null;
         }
 
         ReportCutOffLines();
@@ -638,6 +639,29 @@ internal sealed class HttpResponseHeadReader
     /// unless it is a single line or less: then exit 52 and <c>Empty reply from server</c> (CGR-203, BL-3732).
     /// </summary>
     /// <exception cref="HttpTransferException">The answer is HTTP/0.9 and <see cref="IsHeadRequest" /> is set (exit 8).</exception>
+    // The close came before a whole status line: what came of it is shown, and one cut after its carriage return is
+    // curl's "Invalid response header" rather than its empty reply (measured, BL-7402).
+    private HttpTransferException EndedInStatusLine()
+    {
+        byte[] cutLine = lines.TakeRemaining();
+        if (cutLine.Length == 0)
+        {
+            return EmptyReply();
+        }
+
+        Events.ReportResponseHeader(cutLine);
+        if (!IsStatusLineCutAfterCarriageReturn(cutLine))
+        {
+            return EmptyReply();
+        }
+
+        Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+        return new(CurlExitCode.GotNothing, HttpTransferMessages.InvalidResponseHeader) { HeadBytesBeforeFailure = builder.HeadBytesSoFar(), StatusLineBeforeFailure = headStatusLine };
+    }
+
+    private static bool IsStatusLineCutAfterCarriageReturn(ReadOnlySpan<byte> cutLine) =>
+        cutLine.StartsWith("HTTP/"u8) && cutLine[^1] == (byte)'\r';
+
     private async ValueTask<HttpResponseHead?> ReadHttp09HeadAsync(CancellationToken cancellationToken)
     {
         if (!AcceptsHttp09 || IsHttp2OrHttp3 || !await lines.BeginsOtherThanHttpAsync(cancellationToken).ConfigureAwait(false))
@@ -780,7 +804,7 @@ internal sealed class HttpResponseHeadReader
 
     private async ValueTask<HttpStatusLine> ReadStatusLineAsync(bool afterInterimHead, CancellationToken cancellationToken)
     {
-        byte[] bytes = await ReadStatusLineBytesReportingCutOffRefusalAsync(afterInterimHead, cancellationToken).ConfigureAwait(false) ?? throw EmptyReply();
+        byte[] bytes = await ReadStatusLineBytesReportingCutOffRefusalAsync(afterInterimHead, cancellationToken).ConfigureAwait(false) ?? throw EndedInStatusLine();
         HttpLine line = HttpLine.SplitKeepingCarriageReturns(bytes);
         HttpStatusLine statusLine = ParseStatusLineReportingHttp09Refusal(bytes, line.Content, afterInterimHead);
         RefuseCarriageReturnAfter(statusLine, line);
