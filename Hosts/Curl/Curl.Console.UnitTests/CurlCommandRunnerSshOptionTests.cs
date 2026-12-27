@@ -230,6 +230,17 @@ public sealed class CurlCommandRunnerSshOptionTests
     }
 
     [TestMethod]
+    [DataRow("http://h/f")]
+    [DataRow("dict://h/d:x")]
+    public async Task RunAsync_LibcurlForAnotherScheme_WritesTheKnownHostsFileToo(string url)
+    {
+        // curl 8.24.0's tool sets it for every scheme (measured, STD-564).
+        await RunAsync(["-s", "--libcurl", "-", url]);
+
+        Assert.Contains("  curl_easy_setopt(curl, CURLOPT_SSH_KNOWNHOSTS, \"/.ssh/known_hosts\");\n", Encoding.UTF8.GetString(standardOutput.ToArray()));
+    }
+
+    [TestMethod]
     public async Task RunAsync_LibcurlUnderInsecure_WritesNoKnownHostsLine()
     {
         environment["HOME"] = "home";

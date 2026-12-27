@@ -196,18 +196,57 @@ public sealed class LibcurlSourceCodeTransferFileTests
     }
 
     [TestMethod]
+    [DataRow("http://h/")]
+    [DataRow("ftp://h/f")]
+    [DataRow("dict://h/d:x")]
+    public void Generate_SshAndHstsOptionsOnAnotherScheme_AreWrittenAsOnSftp(string url)
+    {
+        // curl 8.24.0 writes them whatever the scheme (measured, STD-564).
+        LibcurlTransfer transfer = new(Parse("--hsts|h.txt|-X|M|--pubkey|p|--compressed-ssh|" + url), url) { SshKnownHostsFile = "kh" };
+
+        string actual = SetoptLinesFor(transfer);
+
+        Diagnostics.Act("lines", actual);
+        Assert.Contains("  curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, \"M\");\n  curl_easy_setopt(curl, CURLOPT_HSTS, \"h.txt\");\n", actual);
+        Assert.Contains(
+            "  curl_easy_setopt(curl, CURLOPT_SSH_PUBLIC_KEYFILE, \"p\");\n  curl_easy_setopt(curl, CURLOPT_SSH_COMPRESSION, 1L);\n  curl_easy_setopt(curl, CURLOPT_SSH_KNOWNHOSTS, \"kh\");\n",
+            actual);
+    }
+
+    [TestMethod]
+    [DataRow("--hostpubmd5|0123456789abcdef0123456789abcdef|")]
+    [DataRow("--hostpubsha256|abc=|")]
+    public void Generate_HostKeyHash_WritesNoKnownHostsLine(string option)
+    {
+        LibcurlTransfer transfer = new(Parse(option + SftpUrl), SftpUrl) { SshKnownHostsFile = "kh" };
+
+        Assert.DoesNotContain("KNOWNHOSTS", SetoptLinesFor(transfer));
+    }
+
+    [TestMethod]
+    [DataRow("-z|nodate|", "  curl_easy_setopt(curl, CURLOPT_TIMEVALUE_LARGE, (curl_off_t)-1);\n")]
+    [DataRow("-z|20200101|-z|-nodate|", "  curl_easy_setopt(curl, CURLOPT_TIMEVALUE_LARGE, (curl_off_t)-1);\n")]
+    [DataRow("-z|nodate|-z|20200101|", "  curl_easy_setopt(curl, CURLOPT_TIMECONDITION, (long)CURL_TIMECOND_IFMODSINCE);\n  curl_easy_setopt(curl, CURLOPT_TIMEVALUE_LARGE, (curl_off_t)1577836800);\n")]
+    public void Generate_TimeConditionThatIsNoDate_WritesTheTimeMinusOneAndNoCondition(string options, string expected)
+    {
+        string actual = SetoptLinesFor(new LibcurlTransfer(Parse(options + HttpUrl), HttpUrl));
+
+        string lines = string.Concat(actual.Split('\n').Where(line => line.Contains("CURLOPT_TIMECOND", StringComparison.Ordinal) || line.Contains("CURLOPT_TIMEVALUE", StringComparison.Ordinal)).Select(line => line + "\n"));
+        Assert.AreEqual(expected, lines);
+    }
+
+    [TestMethod]
     public void Generate_SshKnownHostsFile_FollowsTheSshLinesAndPrecedesTheKey()
     {
         string expected =
             Buffer + "  curl_easy_setopt(curl, CURLOPT_URL, \"sftp://127.0.0.1:1/f\");\n" + NoProgress + Agent
             + "  curl_easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, \"k\");\n"
-            + "  curl_easy_setopt(curl, CURLOPT_SSH_HOST_PUBLIC_KEY_MD5, \"0123456789abcdef0123456789abcdef\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_SSH_COMPRESSION, 1L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_SSH_KNOWNHOSTS, \"C:\\\\h\\\\.ssh/known_hosts\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_SSLKEY, \"k\");\n"
             + After;
         Diagnostics.Arrange("known hosts file", "C:\\h\\.ssh/known_hosts");
-        LibcurlTransfer transfer = new(Parse("--key|k|--hostpubmd5|0123456789abcdef0123456789abcdef|--compressed-ssh|" + SftpUrl), SftpUrl)
+        LibcurlTransfer transfer = new(Parse("--key|k|--compressed-ssh|" + SftpUrl), SftpUrl)
         {
             SshKnownHostsFile = "C:\\h\\.ssh/known_hosts",
         };

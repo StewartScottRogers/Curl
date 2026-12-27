@@ -1802,6 +1802,7 @@ public static partial class CommandLineOptionTable
         if (TryReadTimeConditionDate(date, dataFileReader, out long unixSeconds, out string? failureReason))
         {
             options.TimeCondition = TimeCondition.FromUnixSeconds(unixSeconds, kind) with { SentAsLastModified = value.StartsWith('=') };
+            options.TimeConditionIsNotADate = false;
             return null;
         }
 
@@ -1817,6 +1818,7 @@ public static partial class CommandLineOptionTable
     private static void DisableTimeCondition(CommandLineOptions options, string? failureReason)
     {
         options.TimeCondition = null;
+        options.TimeConditionIsNotADate = true;
         if (failureReason is not null)
         {
             options.AddWarningLinesUnlessSilent([CommandLineWarning.FailedToGetFileTime(failureReason)]);

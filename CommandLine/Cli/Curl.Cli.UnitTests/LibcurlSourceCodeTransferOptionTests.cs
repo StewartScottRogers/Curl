@@ -43,7 +43,7 @@ public sealed class LibcurlSourceCodeTransferOptionTests
     [DataRow("--form-escape", Start + Agent + "  curl_easy_setopt(curl, CURLOPT_MIME_OPTIONS, 1L);\n" + MaxRedirs + After)]
     [DataRow("--disallow-username-in-url", Before + After + "  curl_easy_setopt(curl, CURLOPT_DISALLOW_USERNAME_IN_URL, 1L);\n")]
     [DataRow("--alt-svc|a.txt", Before + "  curl_easy_setopt(curl, CURLOPT_ALTSVC, \"a.txt\");\n" + After)]
-    [DataRow("--hsts|h.txt", Before + "  curl_easy_setopt(curl, CURLOPT_HSTS, \"h.txt\");\n" + After)]
+    [DataRow("--hsts|h.txt", Start + Agent + "  curl_easy_setopt(curl, CURLOPT_HSTS, \"h.txt\");\n" + MaxRedirs + After)]
     [DataRow("--interface|lo", Before + Tls + "  curl_easy_setopt(curl, CURLOPT_INTERFACE, \"lo\");\n" + KeepAlive)]
     [DataRow("--interface|if!lo", Before + Tls + "  curl_easy_setopt(curl, CURLOPT_INTERFACE, \"if!lo\");\n" + KeepAlive)]
     [DataRow("--interface|host!1.2.3.4", Before + Tls + "  curl_easy_setopt(curl, CURLOPT_INTERFACE, \"host!1.2.3.4\");\n" + KeepAlive)]
@@ -200,6 +200,7 @@ public sealed class LibcurlSourceCodeTransferOptionTests
             + "  curl_easy_setopt(curl, CURLOPT_CRLF, 1L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_TIMECONDITION, (long)CURL_TIMECOND_IFMODSINCE);\n"
             + "  curl_easy_setopt(curl, CURLOPT_TIMEVALUE_LARGE, (curl_off_t)1577836800);\n"
+            + "  curl_easy_setopt(curl, CURLOPT_HSTS, \"h.txt\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 2L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, (long)CURL_HTTP_VERSION_1_1);\n"
@@ -207,7 +208,6 @@ public sealed class LibcurlSourceCodeTransferOptionTests
             + "  curl_easy_setopt(curl, CURLOPT_TRANSFER_ENCODING, 1L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_HTTP09_ALLOWED, 1L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_ALTSVC, \"a.txt\");\n"
-            + "  curl_easy_setopt(curl, CURLOPT_HSTS, \"h.txt\");\n"
             + "  curl_easy_setopt(curl, CURLOPT_EXPECT_100_TIMEOUT_MS, 2000L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_COOKIESESSION, 1L);\n"
             + "  curl_easy_setopt(curl, CURLOPT_CERTINFO, 1L);\n"

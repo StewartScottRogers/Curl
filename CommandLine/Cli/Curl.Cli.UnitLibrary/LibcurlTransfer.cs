@@ -20,7 +20,7 @@ public sealed record LibcurlTransfer(CommandLineOptions Options, string Url)
     /// <summary>For <c>-C -</c>, the size of the output file the download resumes; <see langword="null" /> when it cannot be opened.</summary>
     public long? OutputFileSize { get; init; }
 
-    /// <summary>The known-hosts file an <c>scp</c> or <c>sftp</c> transfer checks the host key against; <see langword="null" /> under <c>-k</c>; when none exists, the default path curl's tool still sets.</summary>
+    /// <summary>The known-hosts file curl's tool sets whatever the URL's scheme: the <c>--knownhosts</c> file, one it found, or when none exists the default path; <see langword="null" /> under <c>-k</c>.</summary>
     public string? SshKnownHostsFile { get; init; }
 
     /// <summary>Where setting the transfer up failed, if it did.</summary>

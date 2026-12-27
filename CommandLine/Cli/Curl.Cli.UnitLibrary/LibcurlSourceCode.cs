@@ -23,8 +23,7 @@ namespace Curl.Cli;
 /// <c>--resolve</c>, <c>--connect-to</c>, <c>-4</c>, <c>-6</c>). A number curl's default already has, such
 /// as a zero timeout, is not written, as curl does not write it. The proxy, TLS and authentication options'
 /// lines (BL-654) are in <c>LibcurlSourceCode.ProxyTlsAndAuthentication.cs</c>, the transfer, redirect, speed and socket options' lines (BL-1106) in <c>LibcurlSourceCode.TransferOptions.cs</c>, the FTP, SSH, TFTP, telnet, mail, verbose, rate-limit and protocol options' lines (BL-1174) in <c>LibcurlSourceCode.ProtocolOptions.cs</c>, and
-/// the lines that need the transfer's files - <c>-T</c>, <c>--etag-compare</c>, <c>-C -</c> and the SSH
-/// known-hosts file (BL-1177) - in <c>LibcurlSourceCode.TransferFiles.cs</c>. A transfer's lines come in
+/// the lines that need the transfer's files - <c>-T</c>, <c>--etag-compare</c> and <c>-C -</c> (BL-1177) - in <c>LibcurlSourceCode.TransferFiles.cs</c>. A transfer's lines come in
 /// the order of curl 8.22.0's <c>src/config2setopts.c</c> (BL-2966, measured 2026-10-21): the URL, the
 /// proxy, the credentials and headers, the transfer settings, the scheme's lines, SSH and TLS, DNS and
 /// network, mail and SASL, then the rest.
@@ -262,7 +261,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(CredentialAndHeaderLines(transfer, variables));
         lines.AddRange(TransferSettingLines(transfer, variables));
         lines.AddRange(SchemeLines(options, scheme, variables));
-        lines.AddRange(SshLines(transfer, scheme, variables));
+        lines.AddRange(SshLines(transfer));
         lines.AddRange(TlsLines(options, isWindows, afterReset));
         lines.AddRange(DnsAndNetworkLines(options, variables));
         lines.AddRange(MailAndSaslLines(options, variables));
@@ -294,7 +293,8 @@ public static partial class LibcurlSourceCode
     /// <summary>
     /// The lines of curl 8.22.0's <c>transfer_setopts</c>, after the headers: <c>-I</c>, <c>-f</c>, the
     /// transfer mode, <c>-r</c>, <c>-m</c>, the request body, the speed and resume options, the path, file
-    /// time, quote and condition options, then <c>-X</c>.
+    /// time, quote and condition options, then <c>-X</c> and <c>--hsts</c>, which curl 8.24.0 writes here for every
+    /// scheme (STD-564).
     /// </summary>
     private static List<string> TransferSettingLines(LibcurlTransfer transfer, LibcurlSourceVariables variables)
     {
@@ -310,6 +310,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(SpeedAndResumeLines(options, ResumeOffsetOf(transfer)));
         lines.AddRange(PathFileTimeAndConditionLines(options, variables));
         AddStringIf(lines, "CURLOPT_CUSTOMREQUEST", options.RequestMethod);
+        AddStringIf(lines, "CURLOPT_HSTS", options.HstsFile);
         return lines;
     }
 
