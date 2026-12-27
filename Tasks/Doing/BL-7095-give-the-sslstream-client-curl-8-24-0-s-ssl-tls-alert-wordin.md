@@ -22,10 +22,17 @@ Measured 2026-12-22 while working BL-6997: in `mcr.microsoft.com/dotnet/sdk:10.0
 
 ## Acceptance criteria
 
-- [ ] An ADR records which wording Curl prints and why.
-- [ ] Unit tests in `Curl.Networking.UnitTests` pin it for both TLS clients.
+- [x] An ADR records which wording Curl prints and why.
+- [x] Unit tests in `Curl.Networking.UnitTests` pin it for both TLS clients.
 
 ## Notes
+
+Done by session lane 6 on 2026-12-26 in commit `ba0e298c52`.
+
+- What this task saw was already gone: since BL-7274 (ADR-1878) every connection off Windows runs on the hand-built client, which says `ssl/tls alert`. Checked in `mcr.microsoft.com/dotnet/sdk:10.0` (OpenSSL 3.0.13) against an `openssl s_server` that answers `handshake_failure`: the same text with and without `-v`, before and after this commit.
+- The commit makes the texts `TlsFailureMessages` keeps for `SslStream` in the OpenSSL build agree, during the handshake and once connected. No connection uses them today.
+- ADR-1982 has the decision: one text on every computer, and not the one curl would have if it were built with that computer's OpenSSL.
+- Tests: `OpenSslAlertWordingTests`, for both TLS clients.
 
 ## Log
 
