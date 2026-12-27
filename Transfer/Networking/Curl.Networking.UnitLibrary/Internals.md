@@ -132,7 +132,8 @@ Per ADR-1052 (BL-4249) both providers implement `ITlsProvider.VerifyServerCertif
 This is the one project allowed to construct a `Socket`, and only inside a transport
 type: `TcpDialer` (behind `ITcpDialer`) and `TcpConnectionListener` with its
 `TcpPendingConnection` (behind `IConnectionListener`) are the only types that construct a TCP
-`Socket` or a `NetworkStream` (`TcpDialer` also connects the Unix domain socket, BL-507), and `UdpDatagramChannel` (opened by
+`Socket` or a `NetworkStream` (`TcpDialer` also connects the Unix domain socket, BL-507; off Windows it binds a TCP socket to any
+address and port before connecting, so a failed connect has a local end for its `-v` line, BL-7355, ADR-1985), and `UdpDatagramChannel` (opened by
 `UdpDatagramConnector`, behind `IDatagramConnector`, and by `DnsSocketOpener`) the only one that constructs a
 UDP `Socket`; `DnsSocketOpener` (behind `IDnsSocketOpener`) also constructs the TCP `Socket` and
 `NetworkStream` a truncated DNS reply is asked again over. `SslStreamTlsProvider` (behind `ITlsProvider`, configured by
