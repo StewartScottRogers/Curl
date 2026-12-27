@@ -16,7 +16,7 @@ internal static class CacheableRequest
         IsHttpScheme(context.Url) && context.Http is { } http && IsCacheable(context, http) ? TargetUri(context.Url) : null;
 
     private static bool IsCacheable(ITransferContext context, HttpRequestOptions http) =>
-        IsPlainGetWithoutStoredCookies(http) && KeepsWhatItReceives(http) && SendsNoBody(context) && AsksForTheWholeResource(context);
+        IsPlainGetWithoutStoredCookies(http) && KeepsWhatItReceives(http) && !MayLogInAsTheOperatingSystem(context, http) && SendsNoBody(context) && AsksForTheWholeResource(context);
 
     /// <summary>The request header fields curl's options and the other hooks give, as name and value pairs.</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> HeaderFieldsOf(HttpRequestOptions http) =>
@@ -114,6 +114,10 @@ internal static class CacheableRequest
     // A content-coded body tap (--content-digest with --compressed) reads the bytes as received, which the cache does not
     // keep, so a hit could not be verified (ADR-2002).
     private static bool KeepsWhatItReceives(HttpRequestOptions http) => http.ContentCodedBodyTap is null;
+
+    // --negotiate and --ntlm may log in with the operating system's ticket (-u :), which no key can name (ADR-2002).
+    private static bool MayLogInAsTheOperatingSystem(ITransferContext context, HttpRequestOptions http) =>
+        context.Credentials is not null && (http.AuthSchemes & (HttpAuthSchemes.Negotiate | HttpAuthSchemes.Ntlm)) != 0;
 
     private static bool SendsNoBody(ITransferContext context) =>
         context is { PostData: null, PostWithoutData: false, Upload: null };

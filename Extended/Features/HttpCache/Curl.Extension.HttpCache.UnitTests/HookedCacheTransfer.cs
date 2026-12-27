@@ -25,7 +25,7 @@ internal sealed class HookedCacheTransfer(string cacheDirectory) : IProtocolHand
 
     public IReadOnlyCollection<string> SupportedSchemes => ["http"];
 
-    public async Task<(TransferResult Result, string Body)> RunAsync(string url, Curl.Protocol.Abstractions.HttpRequestOptions? http = null, ProxyEndpoint? proxy = null, bool pathAsIs = false)
+    public async Task<(TransferResult Result, string Body)> RunAsync(string url, Curl.Protocol.Abstractions.HttpRequestOptions? http = null, ProxyEndpoint? proxy = null, bool pathAsIs = false, System.Net.NetworkCredential? credentials = null)
     {
         var values = new ExtensionOptionValues(Options, connectionOverrides: Overrides);
         var hooks = TransferHooks.ActivatedBy(values, ExtensionTransferHookCatalogue.Entries);
@@ -37,6 +37,7 @@ internal sealed class HookedCacheTransfer(string cacheDirectory) : IProtocolHand
             HeaderOutput = new MemoryStream(),
             Http = http ?? new Curl.Protocol.Abstractions.HttpRequestOptions(),
             Proxy = proxy,
+            Credentials = credentials,
             PathAsIs = pathAsIs,
             TimeProvider = new FixedTimeProvider(Noon),
         };
