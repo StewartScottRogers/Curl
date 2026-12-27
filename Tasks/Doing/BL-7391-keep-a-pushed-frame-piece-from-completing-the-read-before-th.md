@@ -24,11 +24,18 @@ Seen by session lane 6 on 2026-12-25 on Windows in the full check of BL-7362, on
 
 ## Acceptance criteria
 
-- [ ] The test passes when the pushed bytes are buffered before the next call and when they are not.
-- [ ] The other tests in the class that push to a pending read are read for the same fault.
+- [x] The test passes when the pushed bytes are buffered before the next call and when they are not.
+- [x] The other tests in the class that push to a pending read are read for the same fault.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Cause proved (2026-12-27) with a throwaway test forcing both orders: the old order with the 7 bytes buffered before the
+  call times out, the old order with the call first passes; with the wait taken before the push, both pass.
+- Fix: the test joins the pending read, then pushes. The class's other pushes to a pending read were read: the two-waiter
+  and the cancelled-wait tests either take their waits before the push or wait for one byte, which buffered bytes already
+  answer, so neither has the fault. 3670 HTTP tests passed, the class 20 more times, format clean.
+- Only a test changed, so the four gates are left to CI.
 
 ## Log
 
