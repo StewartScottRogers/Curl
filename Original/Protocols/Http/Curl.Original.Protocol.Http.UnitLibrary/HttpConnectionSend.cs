@@ -106,6 +106,7 @@ internal static class HttpConnectionSend
     {
         DeferredTlsHandshakeFailedException handshake => new(handshake.ExitCode, handshake.Message),
         HttpProxyTunnelEndedException => HttpTransferException.OfReceiveFailure(exception),
-        _ => new(CurlExitCode.SendError, HttpTransferMessages.SendFailure(exception)),
+        _ when CurlSocketErrorText.SendFailure(exception) is { } message => HttpTransferException.Failf(CurlExitCode.SendError, message),
+        _ => new(CurlExitCode.SendError, HttpTransferMessages.SendFailed),
     };
 }

@@ -324,8 +324,20 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         if (pendingRead is null)
         {
             await FinishWriteAsync(isChunked, cancellationToken).ConfigureAwait(false);
+            isSent = !CutShort;
         }
     }
+
+    private bool isSent;
+
+    /// <summary>
+    /// Gets a value indicating whether the server ended the connection before the whole of a body sent over HTTP/1.x
+    /// without waiting, or after waiting, for <c>100 Continue</c> had gone out.
+    /// </summary>
+    internal bool IsEndedByServer => !isSent && EarlyResponseRead is { EndedByServer: true };
+
+    /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
+    internal bool IsBesideTheResponse => EarlyResponseRead is { Turns.AreTaken: true };
 
     /// <summary>
     /// Sends the rest of a stream body whose read was left pending when a status of 300 or above
@@ -622,10 +634,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// stays a send failure, exit 55, as curl 8.22.0 reports it after delivering that response
     /// (measured, BL-4909), and the connection is not read for a failure of its own.
     /// </summary>
-    private bool AnsweredWithFinal2xx => EarlyResponseWatch is { AnsweredWithFinal2xx: true } || IsSentBesideTheResponse;
-
-    /// <summary>Whether the response is read while the body is sent, so its reader meets what the connection fails with.</summary>
-    private bool IsSentBesideTheResponse => EarlyResponseRead is { Turns.AreTaken: true };
+    private bool AnsweredWithFinal2xx => EarlyResponseWatch is { AnsweredWithFinal2xx: true } || IsBesideTheResponse;
 
     /// <summary>Cuts the body short because its response is over and closes the connection.</summary>
     internal void StopAtResponse() => CutShort = true;
@@ -914,7 +923,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             string message = IsUpload || IsReadFunctionBody
                 ? HttpTransferMessages.UploadEndedEarly(BytesWritten, needed)
                 : HttpTransferMessages.BodyStreamEndedEarly(BytesWritten, needed);
-            throw new HttpTransferException(CurlExitCode.ReadError, message);
+            throw HttpTransferException.Failf(CurlExitCode.ReadError, message);
         }
     }
 

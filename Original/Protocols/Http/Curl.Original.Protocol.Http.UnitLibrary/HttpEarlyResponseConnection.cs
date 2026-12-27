@@ -79,8 +79,8 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <summary>
     /// Writes one piece of the body. While the write is held up the response is read, and a status of 300 or
     /// above, a TLS failure or the connection's end cancels the write, as curl 8.24.0 stops sending there
-    /// (measured, BL-7361 Notes). A write that fails after the server refused the request, or that was held up when it reset a connection
-    /// without TLS, stops the same way: curl reads before it writes, so the read of the response says what happened (BL-7363).
+    /// (measured, BL-7361 Notes). A write that fails after the server refused the request, ended the connection or reset it
+    /// stops the same way: curl reads before it writes, so the read of the response says what happened (BL-7363, BL-7384).
     /// A write that goes out at once starts no read. Any other response is handed over to its reader while the write
     /// goes on (<see cref="Turns" />, BL-7363).
     /// </summary>
@@ -99,8 +99,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
 
         using CancellationTokenSource sending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task sent = StartWriteAsync(bytes, sending.Token);
-        bool isHeldUp = !sent.IsCompleted;
-        if (isHeldUp && !Turns.AreTaken)
+        if (!sent.IsCompleted && !Turns.AreTaken)
         {
             await Task.WhenAny(sent, ReadStatusCodeAsync(cancellationToken)).ConfigureAwait(false);
             await CancelIfStoppedAsync(sent, sending, keepsSendingOnError).ConfigureAwait(false);
@@ -122,24 +121,23 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         }
         catch (IOException failure)
         {
-            return await IsStoppedAfterFailedWriteAsync(isHeldUp, keepsSendingOnError, cancellationToken).ConfigureAwait(false)
+            return await IsStoppedAfterFailedWriteAsync(keepsSendingOnError, cancellationToken).ConfigureAwait(false)
                 ? false
-                : throw await FailedWriteAsync(isHeldUp, failure, cancellationToken).ConfigureAwait(false);
+                : throw FailedWrite(failure);
         }
     }
 
     /// <summary>
-    /// Gives what a failed write that no refusal explains ends with. After a held-up one, a response that has arrived is still read
+    /// Gives what a failed write that the response does not explain ends with. A response that has arrived is still read
     /// and delivered before the failure, as when it arrives before the write fails.
     /// </summary>
-    private async ValueTask<HttpTransferException> FailedWriteAsync(bool isHeldUp, IOException failure, CancellationToken cancellationToken)
+    private HttpTransferException FailedWrite(IOException failure)
     {
-        if (!isHeldUp || !HasAnswer)
+        if (HasAnswer)
         {
-            return await HttpConnectionSend.SendFailedOrPendingAlertAsync(this, failure, cancellationToken).ConfigureAwait(false);
+            Turns.HandOver();
         }
 
-        Turns.HandOver();
         return HttpConnectionSend.SendFailed(failure);
     }
 
@@ -174,14 +172,13 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <summary>
     /// Tells, once a write has failed, whether the response, or its absence, is what the transfer ends with: curl reads
     /// before it writes, so it delivers a refusal, or reports the read that met the reset, rather than the write that
-    /// failed after it (measured, BL-7361 and BL-7363 Notes). Without a refusal, a write that fails at once and one over TLS
-    /// report their own failure.
+    /// failed after it, also when that write fails at once and over TLS (measured, BL-7361, BL-7363 and BL-7384 Notes).
     /// </summary>
-    private async ValueTask<bool> IsStoppedAfterFailedWriteAsync(bool isHeldUp, bool keepsSendingOnError, CancellationToken cancellationToken)
+    private async ValueTask<bool> IsStoppedAfterFailedWriteAsync(bool keepsSendingOnError, CancellationToken cancellationToken)
     {
         await Task.WhenAny(ReadStatusCodeAsync(cancellationToken)).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return isHeldUp && !IsSecure ? StopsSending(keepsSendingOnError) : IsRefused && !keepsSendingOnError;
+        return StopsSending(keepsSendingOnError);
     }
 
     /// <summary>
@@ -194,11 +191,8 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <summary>Whether a status of 300 or above has arrived.</summary>
     private bool IsRefused => statusLineRead is { IsCompletedSuccessfully: true, Result: >= 300 };
 
-    /// <summary>
-    /// Whether the read of the response failed, which the response's reader then reports. Under TLS only TLS's own failure
-    /// counts; a socket's is left for the write to report (ADR-0040).
-    /// </summary>
-    private bool IsReadFailed => statusLineRead?.Exception?.InnerException is IOException failure && (!IsSecure || failure is MissingCloseNotifyException);
+    /// <summary>Whether the read of the response failed, which the response's reader then reports.</summary>
+    private bool IsReadFailed => statusLineRead?.Exception?.InnerException is IOException;
 
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
