@@ -234,12 +234,15 @@ internal static class TlsFailureMessages
         {
             if (current.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal))
             {
-                return current.Message;
+                return InCurlsAlertWords(current.Message);
             }
         }
 
         return null;
     }
+
+    // An OpenSSL before the 3.5.10 of curl 8.24.0 says "sslv3 alert ..." for the alerts it calls "ssl/tls alert ..." (BL-7095, ADR-1982).
+    private static string InCurlsAlertWords(string openSslError) => openSslError.Replace("::sslv3 alert ", "::ssl/tls alert ", StringComparison.Ordinal);
 
     // .NET's OpenSSL refuses an oversized record with "packet length too long"; curl's OpenSSL refuses an encrypted one,
     // which every record is once the handshake is over, with "encrypted length too long" (STD-497, measured).
@@ -1087,7 +1090,7 @@ internal static class TlsFailureMessages
     // and so is a proxy that closed the HTTP/2 tunnel under the handshake (STD-523, measured with curl 8.24.0).
     private static string? OpenSslNamedError(Exception exception) =>
         exception.Message.StartsWith(OpenSslPacketLengthTooLongCode, StringComparison.Ordinal) ? OpenSslDataLengthTooLong
-        : exception.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal) ? exception.Message
+        : exception.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal) ? InCurlsAlertWords(exception.Message)
         : exception is HttpProxyTunnelEndedException || exception.Message.Contains(OpenSslZeroReturnNamed, StringComparison.Ordinal) ? OpenSslEmptyErrorQueue
         : null;
 
