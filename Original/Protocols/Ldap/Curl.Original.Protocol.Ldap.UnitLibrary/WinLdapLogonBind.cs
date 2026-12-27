@@ -27,8 +27,9 @@ namespace Curl.Original.Protocol.Ldap;
 /// UnbindRequest and fails with exit 38 and WinLDAP's text for the second attempt's result
 /// code. A server that closes, or answers a bind with something that is not a BindResponse,
 /// fails at once without an UnbindRequest: <c>Timeout</c>, except while the second attempt
-/// reads the rootDSE, which is <c>Server Down</c>, and a close during an <c>ldaps</c> bind, which
-/// is <c>Unavailable</c> (measured by BL-4044). A package that cannot produce a token,
+/// reads the rootDSE, which is <c>Server Down</c>, and a close during a bind, which
+/// is <c>Unavailable</c> (measured by BL-4044). Over <c>ldap</c> a close in the first attempt
+/// instead makes it start that attempt again on a new connection, once (BL-7409). A package that cannot produce a token,
 /// or a <c>success</c> before the authentication is complete, fails the attempt with
 /// <c>Local Error</c>.
 /// </para>
@@ -73,7 +74,7 @@ internal static class WinLdapLogonBind
     /// <param name="host">The URL's host, for the service principal name <c>ldap/</c><paramref name="host" />.</param>
     /// <param name="overTls">Whether the session is <c>ldaps</c>: the authentication then asks for no signing or sealing and
     /// the session gets no security layer, as WinLDAP does (NTLM flags <c>07 b2 08 a2</c>, measured by BL-4044).</param>
-    /// <param name="canConnectAgain">Says whether a new connection to the server still opens.</param>
+
     /// <param name="cancellationToken">Cancels the bind.</param>
     /// <returns><see langword="null" /> once bound; otherwise the failed transfer's result.</returns>
     public static async ValueTask<TransferResult?> BindAsync(
@@ -81,7 +82,6 @@ internal static class WinLdapLogonBind
         ILdapLogonTokenSource tokenSource,
         string host,
         bool overTls,
-        Func<CancellationToken, ValueTask<bool>> canConnectAgain,
         CancellationToken cancellationToken)
     {
         ProtectionLevel protection = overTls ? ProtectionLevel.None : ProtectionLevel.EncryptAndSign;
@@ -91,13 +91,25 @@ internal static class WinLdapLogonBind
         {
             if (await ReadOfferAsync(exchange, offersSpnego, cancellationToken).ConfigureAwait(false) is not { } offer)
             {
-                return LdapBind.WinLdapBindFailed(await LostOfferResultCodeAsync(exchange, attempt, overTls, canConnectAgain, cancellationToken).ConfigureAwait(false));
+                if (await StartsAttemptAgainAsync(exchange, attempt, cancellationToken).ConfigureAwait(false))
+                {
+                    attempt--;
+                    continue;
+                }
+
+                return LdapBind.WinLdapBindFailed(LostOfferResultCode(exchange, attempt, overTls));
             }
 
             offersSpnego = offer.Spnego;
             LdapBindReply reply = await BindOnceAsync(exchange, tokenSource, offer, "ldap/" + host, protection, cancellationToken).ConfigureAwait(false);
             if (reply.Status != LdapBindReplyStatus.Answered)
             {
+                if (await StartsAttemptAgainAsync(exchange, attempt, cancellationToken).ConfigureAwait(false))
+                {
+                    attempt--;
+                    continue;
+                }
+
                 return LdapBind.WinLdapBindFailed(LostBindResultCode(reply.Status));
             }
 
@@ -119,21 +131,18 @@ internal static class WinLdapLogonBind
     private static int LostBindResultCode(LdapBindReplyStatus status) =>
         status == LdapBindReplyStatus.Closed ? WinLdapResultText.Unavailable : WinLdapResultText.Timeout;
 
+    /// <summary>Whether a lost attempt starts again: the first one, whose connection the server closed, on a new connection.</summary>
+    private static async ValueTask<bool> StartsAttemptAgainAsync(LdapExchange exchange, int attempt, CancellationToken cancellationToken) =>
+        attempt == 1 && exchange.ServerClosed && await exchange.TryContinueOnNewConnectionAsync(cancellationToken).ConfigureAwait(false);
+
     /// <summary>
-    /// WinLDAP's result code for a rootDSE read that brought no answer (measured, BL-7359). A server that closed is
-    /// <c>Server Down</c> over <c>ldaps</c> and in the second attempt. Over <c>ldap</c>, in the first attempt, WinLDAP
-    /// connects again, and reports <c>Server Down</c> when the server still accepts a connection, <c>Unavailable</c>
-    /// when it does not. Bytes that are not an LDAPMessage are <c>Timeout</c> in the first attempt and
-    /// <c>Server Down</c> in the second.
+    /// WinLDAP's result code for a rootDSE read that brought no answer and is not made again (measured, BL-7359, BL-7409). It is
+    /// <c>Server Down</c> in the second attempt. In the first, bytes that are not an LDAPMessage are <c>Timeout</c>, and a close is
+    /// <c>Server Down</c> over <c>ldaps</c> or on the new connection, <c>Unavailable</c> when no new one opens.
     /// </summary>
-    private static async ValueTask<int> LostOfferResultCodeAsync(
-        LdapExchange exchange,
-        int attempt,
-        bool overTls,
-        Func<CancellationToken, ValueTask<bool>> canConnectAgain,
-        CancellationToken cancellationToken)
+    private static int LostOfferResultCode(LdapExchange exchange, int attempt, bool overTls)
     {
-        if (attempt > 1 || (overTls && exchange.ServerClosed))
+        if (attempt > 1)
         {
             return WinLdapResultText.ServerDown;
         }
@@ -143,11 +152,8 @@ internal static class WinLdapLogonBind
             return WinLdapResultText.Timeout;
         }
 
-        return await canConnectAgain(cancellationToken).ConfigureAwait(false)
-            ? WinLdapResultText.ServerDown
-            : WinLdapResultText.Unavailable;
+        return overTls || exchange.ContinuedOnNewConnection ? WinLdapResultText.ServerDown : WinLdapResultText.Unavailable;
     }
-
     /// <summary>
     /// Reads the rootDSE as one attempt does and says which SASL mechanisms the bind may use;
     /// <see langword="null" /> when the server closed or sent bytes that are not an LDAPMessage.

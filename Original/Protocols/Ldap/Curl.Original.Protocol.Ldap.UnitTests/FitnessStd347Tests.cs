@@ -15,7 +15,7 @@ public sealed class FitnessStd347Tests
     [TestMethod]
     public async Task ExecuteAsync_WinLdapSearchWithCredentials_OpensCurlsConnectionAndWinLdapsOwnForTheEngineToCountOnce()
     {
-        var connector = new Queue<ConnectResult>([ConnectResult.Connected(new ScriptedConnection()), ConnectResult.Connected(new ScriptedConnection())]);
+        var connector = new Queue<ConnectResult>([ConnectResult.Connected(new ScriptedConnection()), ConnectResult.Connected(new ScriptedConnection(Hex.Bytes("30 0c 02 01 01 61 07 0a 01 00 04 00 04 00"), Hex.Bytes("30 0c 02 01 02 65 07 0a 01 00 04 00 04 00")))]);
         var targets = new List<ConnectTarget>();
         var handler = new LdapProtocolHandler(new ScriptedConnector(targets, connector), LdapDialect.WinLdap);
         var context = new TransferContext { Url = CurlUrl.Parse("ldap://127.0.0.1:21001/dc=bench?ou?base"), Output = new MemoryStream(), Credentials = new NetworkCredential("cn=admin", "admin") };
