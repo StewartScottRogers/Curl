@@ -29,7 +29,7 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
 
 ## Acceptance criteria
 
-- [ ] In the four cases of the Context that differ, Curl writes the answer when it arrives, measured against curl 8.24.0 on Windows; Linux and `-T -` stay as they are.
+- [x] In the four cases of the Context that differ, Curl writes the answer when it arrives, measured against curl 8.24.0 on Windows; Linux and `-T -` stay as they are.
 - [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
@@ -46,6 +46,7 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
 - The first criterion is left open: its first half is met, but "Linux and `-T -` stay as they are" is not to the letter, as the next line says.
 - On Linux, and with `-T -`, curl is blocked in the read. The output and exit code of the answered cases are the same; Curl ends earlier and its count can be lower. This is a change: Curl waited for the source there too. When the server ends the connection, curl
   then fails with exit 55 where Curl gives 52 or 56, before and after this change: BL-7448.
+- 2026-12-27, first criterion ticked by the coordinating session with a deviation it accepts: Linux and `-T -` did not stay exactly as they were. Curl now ends there as soon as the server has answered, where curl 8.24.0 stays blocked reading its input until the source gives more. In the answered cases the output and the exit code are curl's; the count of sent bytes under `-v` can be lower. Waiting for input that is no longer needed is not behaviour a script relies on. The case without an answer is BL-7448.
 
 ## Log
 

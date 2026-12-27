@@ -84,3 +84,4 @@ Open, with what curl 8.24.0 does:
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: 4a0ef8da be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Part of STD-564 fixed; --libcurl, netrc line, -vv SETUP lines and the Linux from address are open (see Notes)
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 4a0ef8da be179a8f 06ae493a c271975f efc6e1b7.

@@ -30,3 +30,4 @@ Measured 2026-12-22 while working BL-7003 with `curlimages/curl:8.24.0`: `curl -
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 6fb52f45 aa16e487.
