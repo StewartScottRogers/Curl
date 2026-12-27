@@ -72,7 +72,9 @@ on:
   schedule:
     - cron: '17 * * * *'
   push:
-    branches-ignore: [gource, board]
+    # lane-check/* holds a session lane's work before it is accepted (Test-LaneOnGitHub.ps1): never
+    # publish a video or a coverage page from it.
+    branches-ignore: [gource, board, 'lane-check/**']
   workflow_dispatch:
 
 permissions:
