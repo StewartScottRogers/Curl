@@ -35,3 +35,5 @@ other than a lone `NotTimeValid` was reported as a trust error. .NET folds both
 
 The exit code (60) is unchanged; only the text and the reported verify result change. An
 excluded-subtree violation (48) and other OpenSSL codes are still not mapped.
+
+Amended by ADR-1997 (BL-7040): signature and dates come before name constraints, and the revocation lists before all three.
