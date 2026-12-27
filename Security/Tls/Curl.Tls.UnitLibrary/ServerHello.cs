@@ -54,6 +54,11 @@ public sealed record ServerHello(
         byte[] legacySessionIdEcho = reader.ReadOpaque(1);
         ushort cipherSuite = reader.ReadUInt16();
         byte compressionMethod = reader.ReadUInt8();
+        if (!reader.EndsWithVector(2))
+        {
+            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.BadLength);
+        }
+
         IReadOnlyList<TlsExtension> extensions = TlsExtensionBlock.Read(reader);
         return reader.Finish(new ServerHello(legacyVersion, random, legacySessionIdEcho, cipherSuite, compressionMethod, extensions));
     }

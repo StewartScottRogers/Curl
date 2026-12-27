@@ -433,12 +433,17 @@ internal static class TlsFailureMessages
     /// <summary>
     /// The OpenSSL build's exit 56 message for what the client itself refused after the handshake: a record, as
     /// <see cref="OpenSslHandBuiltRecordReadFailure" /> words it, or a handshake message its header shows to be out of place
-    /// or too long (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7327).
+    /// or too long, or one that is wrong inside (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7327, BL-7346).
     /// </summary>
     /// <param name="refusal">The alert the client sent, and why.</param>
     /// <returns>The message curl prints, or <see langword="null" /> when it is unmeasured.</returns>
     internal static string? OpenSslHandBuiltRefusalReadFailure(TlsAlertException refusal)
     {
+        if (refusal.MessageFault is { } fault)
+        {
+            return OpenSslReadFailureOf(OpenSslMessageFaults[fault]);
+        }
+
         if (!refusal.IsMessageRefusedByHeader)
         {
             return OpenSslHandBuiltRecordReadFailure(refusal.Alert);
@@ -649,8 +654,8 @@ internal static class TlsFailureMessages
         return OpenSslRefusedMessageError(failure) ?? OpenSslUnusableKeyError(failure) ?? OpenSslErrorOfAlert(failure);
     }
 
-    // The error for an extension in a message it does not belong in, for a certificate followed by other bytes, or for a message
-    // refused by the length its header names (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7282, BL-7327).
+    // The error for an extension in a message it does not belong in, for a certificate followed by other bytes, for a message wrong
+    // inside, or for one refused by the length its header names (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7282, BL-7327, BL-7346).
     private static string? OpenSslRefusedMessageError(TlsHandshakeFailure failure)
     {
         if (failure.ExtensionMisplaced)
@@ -663,8 +668,27 @@ internal static class TlsFailureMessages
             return OpenSslCertificateLengthMismatch;
         }
 
+        if (failure.MessageFault is { } fault)
+        {
+            return OpenSslMessageFaults[fault];
+        }
+
         return failure is { MessageRefusedByHeader: true, Alert: TlsAlertDescription.IllegalParameter } ? OpenSslExcessiveMessageSize : null;
     }
+
+    // What OpenSSL queues for a handshake message that is wrong inside (measured with curl 8.24.0 on OpenSSL 4.1.1, ADR-1967).
+    private static readonly FrozenDictionary<TlsMessageFault, string> OpenSslMessageFaults = new Dictionary<TlsMessageFault, string>
+    {
+        [TlsMessageFault.BadLength] = "error:0A00010F:SSL routines::bad length",
+        [TlsMessageFault.LengthMismatch] = OpenSslLengthMismatch,
+        [TlsMessageFault.BadDigestLength] = "error:0A00006F:SSL routines::bad digest length",
+        [TlsMessageFault.DigestCheckFailed] = "error:0A000095:SSL routines::digest check failed",
+        [TlsMessageFault.MissingSignatureAlgorithms] = "error:0A000070:SSL routines::missing sigalgs extension",
+        [TlsMessageFault.SignatureAlgorithmsError] = "error:0A000168:SSL routines::signature algorithms error",
+        [TlsMessageFault.UnsupportedStatusType] = "error:0A000149:SSL routines::unsupported status type",
+        [TlsMessageFault.WrongCurve] = "error:0A00017A:SSL routines::wrong curve",
+        [TlsMessageFault.WrongSignatureType] = "error:0A000172:SSL routines::wrong signature type",
+    }.ToFrozenDictionary();
 
     private const string OpenSslExcessiveMessageSize = "error:0A000098:SSL routines::excessive message size";
 

@@ -74,6 +74,7 @@ public sealed class Tls12ClientHandshake
     private bool dhePrimeTooSmall;
     private bool messageRefusedByHeader;
     private bool certificateLengthMismatched;
+    private TlsMessageFault? messageFault;
     private bool tls13Offered;
 
     /// <summary>Creates a handshake that has not started.</summary>
@@ -399,7 +400,7 @@ public sealed class Tls12ClientHandshake
         TlsDecodeResult<ServerHello> decoded = ServerHello.Decode(body);
         if (!decoded.Succeeded)
         {
-            return decoded.Alert;
+            return Refuse(decoded);
         }
 
         ServerHello hello = decoded.Value;
@@ -669,7 +670,7 @@ public sealed class Tls12ClientHandshake
     {
         TlsDecodeResult<byte[]> decoded = StatusRequestExtension.DecodeOcspResponse(body);
         OcspResponse = decoded.Succeeded ? decoded.Value : null;
-        return decoded.Alert;
+        return Refuse(decoded);
     }
 
     private TlsAlertDescription? ReceiveServerKeyExchange(byte[] body)
@@ -679,7 +680,7 @@ public sealed class Tls12ClientHandshake
             Tls12ServerKeyExchange.Decode(body, CipherSuite.KeyExchange, signed, Version == TlsProtocolVersion.Tls12);
         if (!decoded.Succeeded)
         {
-            return decoded.Alert;
+            return Refuse(decoded);
         }
 
         Tls12ServerKeyExchange message = decoded.Value;
@@ -713,6 +714,7 @@ public sealed class Tls12ClientHandshake
     {
         if (!settings.SupportedGroups.Contains(parameters.NamedGroup))
         {
+            messageFault = TlsMessageFault.WrongCurve;
             return TlsAlertDescription.IllegalParameter;
         }
 
@@ -767,7 +769,7 @@ public sealed class Tls12ClientHandshake
     {
         TlsDecodeResult<Tls12CertificateRequest> decoded = Tls12CertificateRequest.Decode(body, Version == TlsProtocolVersion.Tls12);
         certificateRequest = decoded.Succeeded ? decoded.Value : null;
-        return decoded.Alert;
+        return Refuse(decoded);
     }
 
     private TlsAlertDescription? ReceiveServerHelloDone(List<Tls12OutgoingMessage> output)
@@ -909,8 +911,15 @@ public sealed class Tls12ClientHandshake
     private TlsAlertDescription? ReceiveFinished(byte[] body, byte[] encoded, List<Tls12OutgoingMessage> output)
     {
         byte[] expected = Prf.ComputeServerVerifyData(masterSecret, Prf.HashHandshake(CollectionsMarshal.AsSpan(transcript)));
+        if (body.Length != expected.Length)
+        {
+            messageFault = TlsMessageFault.BadDigestLength;
+            return TlsAlertDescription.DecodeError;
+        }
+
         if (!CryptographicOperations.FixedTimeEquals(expected, body))
         {
+            messageFault = TlsMessageFault.DigestCheckFailed;
             return TlsAlertDescription.DecryptError;
         }
 
@@ -947,10 +956,17 @@ public sealed class Tls12ClientHandshake
 
     private Tls12HandshakeOutput Build(List<Tls12OutgoingMessage> output) => new(output, IsComplete, Failure);
 
+    // OpenSSL calls fields that do not add up to the message a length mismatch, unless it names something closer.
+    private TlsAlertDescription? Refuse<T>(TlsDecodeResult<T> decoded)
+    {
+        messageFault = decoded.MessageFault ?? (decoded.Alert == TlsAlertDescription.DecodeError ? TlsMessageFault.LengthMismatch : null);
+        return decoded.Alert;
+    }
+
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, MessageFault = messageFault };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>
