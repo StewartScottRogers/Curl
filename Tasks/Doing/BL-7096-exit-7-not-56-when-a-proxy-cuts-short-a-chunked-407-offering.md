@@ -22,10 +22,12 @@ Measured 2026-12-22 while working BL-7003 with `curlimages/curl:8.24.0`: `curl -
 
 ## Acceptance criteria
 
-- [ ] A unit test in `Curl.Networking.UnitTests` pins exit 7 for that reply and exit 56 for the same with `Foo`.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] A unit test in `Curl.Networking.UnitTests` pins exit 7 for that reply and exit 56 for the same with `Foo`.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Finished 2026-12-27 (session lane 3), measured with curl 8.24.0 on Windows and Linux. Exit 7 or 56 depends on what the 407 offers: `ProxyConnectClosure.Judge` decides it. The exit code matches for a chunked and a counted body, cut short or whole, offering Basic, Digest, `Foo` or nothing. Unit tests are in `TcpConnectorTests.ProxyConnectClosure.cs`.
 
 ## Log
 
