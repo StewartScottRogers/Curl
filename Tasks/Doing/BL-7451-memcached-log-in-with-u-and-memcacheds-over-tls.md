@@ -39,3 +39,4 @@ Curl asks first with `version`, because a server without a login would store the
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 91f3a87d d267058b 78d7ddd8 97c134ae 2c0c7c00 f2fcf954 20ba3a75 162f8b9f 5b435bc9.
