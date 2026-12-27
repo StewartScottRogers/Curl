@@ -105,6 +105,23 @@ public sealed class Http3HeldUpUploadTests
     }
 
     [TestMethod]
+    [DataRow("", DisplayName = "before any head")]
+    [DataRow("200", DisplayName = "part way through a 200's body")]
+    public async Task ExecuteAsync_TheServerClosesTheConnectionWhileItIsHeldUp_WritesTheFailureAsAVerboseLineOnce(string status)
+    {
+        const string Draining = "ngtcp2_conn_writev_stream returned error: ERR_DRAINING";
+        Task<TransferResult> transfer = StartAsync(ZeroBytes());
+        await request.WriteHeld.WaitAsync(NeverArrives);
+        PushResponse(status, "part");
+        server.Fail(new MultiplexedConnectionFailedException(CurlExitCode.RecvError, Draining));
+        TransferResult result = await transfer.WaitAsync(NeverArrives);
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(Draining, result.ErrorMessage);
+        Assert.AreEqual(1, events.Events.Count(line => line == "* " + Draining));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_AWriteFindsTheConnectionLostBehindA200ThatEnded_DeliversIt()
     {
         Task<TransferResult> transfer = StartAsync(ZeroBytes(), stream: LostAtTheSecondWrite());

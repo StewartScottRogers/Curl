@@ -23,11 +23,19 @@ Measured by session lane 3 on 2026-12-26 on Windows and Linux during BL-7382: a 
 
 ## Acceptance criteria
 
-- [ ] `-v` is measured with curl 8.24.0 for a server that closes during an upload, before a response head and part way through a body, and Curl writes the same lines.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `-v` is measured with curl 8.24.0 for a server that closes during an upload, before a response head and part way through a body, and Curl writes the same lines.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Measured with curl 8.24.0 on Windows and on Linux (docker), against a `System.Net.Quic` server on this computer that
+closes the connection: before a response head, after a 413 or 200 head and part of its body, each with a `-T` upload
+(with and without `Expect`) and with none. Every exit 56 writes `* ngtcp2_conn_writev_stream returned error:
+ERR_DRAINING` before the `curl: (56)` line, and the built Curl writes the same on both. `Http3StreamConnection.Lost`
+now uses `HttpTransferException.Failf`, so every loss of the QUIC connection it reports is a `-v` line too, as curl's
+`failf` writes all of them; only the draining one was measured. One difference seen beside it, in the exit code after
+a complete 413, is filed as its own task. Gates: `Curl.Original.Protocol.Http.UnitLibrary` 100/100, 0 failing members.
 
 ## Log
 
