@@ -63,7 +63,8 @@ public static class PeerCertificateText
 
     /// <summary>
     /// Prints one certificate as curl's Schannel build echoes it to <c>-v</c> when certificate info is on:
-    /// each record as <c>   label: value</c>, the PEM record spanning lines (BL-6912, STD-495).
+    /// each record as <c>   label: value</c>, the PEM record spanning lines (BL-6912, STD-495). An RSA or EC key's size is
+    /// <c>   RSA Public Key (2048 bits)</c> there, not the <c>RSA Public Key:2048</c> of <c>%{certs}</c> (ADR-1998).
     /// </summary>
     /// <param name="certificate">The certificate's DER encoding.</param>
     /// <returns>One info line per record; empty when curl could not read the certificate.</returns>
@@ -81,12 +82,15 @@ public static class PeerCertificateText
         foreach (var record in text[..pemStart].Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var colon = record.IndexOf(':', StringComparison.Ordinal);
-            lines.Add($"   {record[..colon]}: {record[(colon + 1)..]}");
+            lines.Add(FormatInfoLine(record[..colon], record[(colon + 1)..]));
         }
 
         lines.Add("   Cert: " + text[pemStart..]);
         return lines;
     }
+
+    private static string FormatInfoLine(string label, string value) =>
+        label is "RSA Public Key" or "ECC Public Key" ? $"   {label} ({value} bits)" : $"   {label}: {value}";
 
     private static string Format(byte[] der, X509CertificateFields fields)
     {

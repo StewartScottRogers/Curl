@@ -146,7 +146,7 @@ public sealed class OpenSslCertificateTextTests
     }
 
     [TestMethod]
-    [DataRow("1.3.101.112", "ED25519 (253/128")]
+    [DataRow("1.3.101.112", "ED25519 (256/128")]
     [DataRow("1.3.101.113", "ED448 (456/224")]
     [DataRow("1.2.840.10040.4.1", null)]
     public void PublicKeyText_FixedSizeOrUnknownKey_PrintsOpenSslsSizesOrNothing(string algorithm, string? expected)

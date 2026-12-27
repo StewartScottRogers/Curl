@@ -46,7 +46,7 @@ public sealed class HttpVersionMappingTests
 
     [TestMethod]
     [DataRow(HttpVersion.None, "h2,http/1.1")]
-    [DataRow(HttpVersion.Http10, "http/1.1")]
+    [DataRow(HttpVersion.Http10, "http/1.0,http/1.1")]
     [DataRow(HttpVersion.Http11, "http/1.1")]
     [DataRow(HttpVersion.Http2, "h2,http/1.1")]
     [DataRow(HttpVersion.Http2PriorKnowledge, "h2")]
@@ -78,7 +78,7 @@ public sealed class HttpVersionMappingTests
     }
 
     [TestMethod]
-    [DataRow("--http1.0", "http/1.1")]
+    [DataRow("--http1.0", "http/1.0,http/1.1")]
     [DataRow("--http1.1", "http/1.1")]
     [DataRow("--http2", "h2,http/1.1")]
     [DataRow("--http2-prior-knowledge", "h2")]

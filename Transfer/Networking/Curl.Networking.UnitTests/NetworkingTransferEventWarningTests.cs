@@ -41,6 +41,10 @@ public sealed class NetworkingTransferEventWarningTests
         AssertForwards(inner => new SetupFilterTraceEvents(inner, "example.com", 443));
 
     [TestMethod]
+    public void ReportWarning_SharedTrustAnchorNotingTransferEvents_GoesToTheInnerEvents() =>
+        AssertForwards(inner => new SharedTrustAnchorNotingTransferEvents(inner));
+
+    [TestMethod]
     public void ReportWarning_SspiFailureRecordingTransferEvents_GoesToTheInnerEvents() =>
         AssertForwards(inner => new SspiFailureRecordingTransferEvents(inner));
 
