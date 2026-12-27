@@ -25,7 +25,7 @@ public sealed partial class TcpConnector
         ProxyNegotiateStep? negotiate,
         CancellationToken cancellationToken)
     {
-        if (reply.StatusCode != 407 || reply.FailureMessage is not null)
+        if (!IsReadable407(reply))
         {
             EndProxyAuthorization(sentAuthorization);
             return (null, false, null);
@@ -39,12 +39,24 @@ public sealed partial class TcpConnector
 
         if (sentAuthorization is { Length: 0 })
         {
-            // curl steps the context once more for this 407, so -v shows its failure again, and sends nothing.
-            await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, tunnel.AuthenticatorEvents, cancellationToken).ConfigureAwait(false);
-            return await GiveUpOnUnanswered407Async(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false);
+            return await GiveUpAfterEmptyAnswerAsync(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false);
         }
 
         return await AnswerUnfailed407Async(connection, reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, negotiate, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsReadable407(HttpProxyTunnelReply reply) => reply.StatusCode == 407 && reply.FailureMessage is null;
+
+    // curl steps the context once more for the 407 to an empty answer, so -v shows its failure again, and sends nothing.
+    private async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> GiveUpAfterEmptyAnswerAsync(
+        IConnection connection,
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string sentAuthorization,
+        CancellationToken cancellationToken)
+    {
+        await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, tunnel.AuthenticatorEvents, cancellationToken).ConfigureAwait(false);
+        return await GiveUpOnUnanswered407Async(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false);
     }
 
     // Answers a 407 that Negotiate did not fail on: with the step Negotiate already took, else with what the authenticator says now.
