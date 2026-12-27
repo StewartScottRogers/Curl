@@ -1338,8 +1338,13 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return;
         }
 
-        isResponseEnded = frame.IsEndStream;
-        isAnsweredInSuccess = isResponseEnded && !isErrorStatusReceived;
+        TakeEndOfStream(frame.IsEndStream);
+    }
+
+    private void TakeEndOfStream(bool isEndStream)
+    {
+        isResponseEnded = isEndStream;
+        isAnsweredInSuccess = isEndStream && !isErrorStatusReceived;
     }
 
     /// <summary>Gives how curl 8.23.0 prints <paramref name="frame" /> in its invalid-frame line.</summary>
