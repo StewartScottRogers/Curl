@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ConnectEntry.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7393 — Write the Alt-svc connecting line once when --http3 tries QUIC and TCP
 
@@ -39,3 +39,4 @@ after its connect limit instead, also writing it once. Gates: both libraries 100
 
 - 2026-12-25: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d00f895f 3fe28275 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52096414118 passed

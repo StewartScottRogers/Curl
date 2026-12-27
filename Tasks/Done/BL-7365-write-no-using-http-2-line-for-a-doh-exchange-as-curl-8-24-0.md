@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7365 — Write no using HTTP/2 line for a DoH exchange, as curl 8.24.0 writes none
 
@@ -38,3 +38,4 @@ filed as its own task. Gates: `Curl.Networking.UnitLibrary` 100/100, 0 failing m
 
 - 2026-12-24: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 81038e77.
+- 2026-12-27: Doing -> Done. CI run 52096414118 passed
