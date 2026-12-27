@@ -32,12 +32,16 @@ internal static class LdapStartTls
     /// <param name="plaintext">The session's connection, which <paramref name="tlsProvider" /> performs the handshake over.</param>
     /// <param name="tlsProvider">Performs the handshake; <see langword="null" /> when the handler has none.</param>
     /// <param name="context">The transfer: its TLS level, host, events and cancellation.</param>
+    /// <param name="opened">
+    /// The connect the session runs on, which curl reports once more when the handshake is done (measured with curl 8.24.0,
+    /// STD-549, ADR-1998), or <see langword="null" /> when none was reported.
+    /// </param>
     /// <returns>
     /// The failure that ends the transfer, or <see langword="null" /> to go on; the protocol
     /// version a simple bind starts with; and whether the session moved onto TLS, after which
     /// curl sends no simple bind without <c>-u</c>.
     /// </returns>
-    public static async ValueTask<(TransferResult? Failure, int BindVersion, bool Secured)> UpgradeAsync(LdapExchange exchange, IConnection plaintext, ITlsProvider? tlsProvider, ITransferContext context)
+    public static async ValueTask<(TransferResult? Failure, int BindVersion, bool Secured)> UpgradeAsync(LdapExchange exchange, IConnection plaintext, ITlsProvider? tlsProvider, ITransferContext context, ConnectionOpenedEvent? opened)
     {
         LdapBindReply reply = await exchange.StartTlsAsync(context.CancellationToken).ConfigureAwait(false);
         if (reply.Status == LdapBindReplyStatus.Closed)
@@ -47,7 +51,7 @@ internal static class LdapStartTls
 
         if (reply.IsSuccess)
         {
-            TransferResult? handshakeFailure = await HandshakeAsync(exchange, plaintext, tlsProvider, context).ConfigureAwait(false);
+            TransferResult? handshakeFailure = await HandshakeAsync(exchange, plaintext, tlsProvider, context, opened).ConfigureAwait(false);
             return (handshakeFailure, LdapBind.LdapVersion3, handshakeFailure is null);
         }
 
@@ -61,7 +65,7 @@ internal static class LdapStartTls
     /// handshake failure, a certificate verification one included, as exit 64 with no sslcerts help,
     /// and then unbinds in plaintext, so the provider is given a connection its disposal leaves open.
     /// </summary>
-    private static async ValueTask<TransferResult?> HandshakeAsync(LdapExchange exchange, IConnection plaintext, ITlsProvider? tlsProvider, ITransferContext context)
+    private static async ValueTask<TransferResult?> HandshakeAsync(LdapExchange exchange, IConnection plaintext, ITlsProvider? tlsProvider, ITransferContext context, ConnectionOpenedEvent? opened)
     {
         if (tlsProvider is null)
         {
@@ -72,8 +76,13 @@ internal static class LdapStartTls
         exchange.PeerCertificates = secured.PeerCertificates;
         if (secured.Connection is not { } connection)
         {
-            var failure = new TransferResult(CurlExitCode.UseSslFailed, 0, secured.ErrorMessage);
+            var failure = new TransferResult(CurlExitCode.UseSslFailed, 0, secured.ErrorMessage) { IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
             return await LdapBind.UnbindAndFailAsync(exchange, failure, context.CancellationToken).ConfigureAwait(false);
+        }
+
+        if (opened is not null)
+        {
+            context.Events.ReportConnectionOpened(opened);
         }
 
         exchange.UseSecuredConnection(connection);

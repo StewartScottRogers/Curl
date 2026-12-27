@@ -57,6 +57,15 @@ public sealed class OpenSslTrustTextTests
         CollectionAssert.AreEqual(expected, actual);
     }
 
+    // STD-549 (ADR-1998): an origin that shares its HTTPS proxy's anchors prints them no second time, but its cipher lines still.
+    [TestMethod]
+    public void Lines_AnchorsAlreadyNamed_AreTheCipherLinesAlone()
+    {
+        var trust = new TlsTrustEvent { VerifiesPeer = true, CaCertificateFile = "/f.pem", CipherSelection = "A", TrustAnchorsAlreadyNamed = true };
+
+        CollectionAssert.AreEqual(new[] { "Cipher selection: A" }, OpenSslTrustText.Lines(trust).ToArray());
+    }
+
     // STD-372: curl's ossl_init_ssl words --ciphers and --tls13-ciphers before the trust lines.
     [TestMethod]
     public void Lines_CipherSelections_PrecedeTheTrustLines()

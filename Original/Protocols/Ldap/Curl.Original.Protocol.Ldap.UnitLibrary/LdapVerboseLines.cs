@@ -42,12 +42,12 @@ internal static class LdapVerboseLines
     internal static string Establishing(bool encrypted) =>
         "LDAP local: trying to establish " + (encrypted ? "encrypted" : "cleartext") + " connection";
 
-    /// <summary>Reports a failed transfer's message, unless it is curl's text for the exit code, which curl does not write.</summary>
+    /// <summary>Reports a failed transfer's message, unless it is curl's text for the exit code, which curl does not write, or the TLS handshake already reported it.</summary>
     /// <param name="events">Where the line goes.</param>
     /// <param name="result">The transfer's result.</param>
     internal static void ReportFailure(ITransferEvents events, TransferResult result)
     {
-        if (result.ExitCode != CurlExitCode.Ok && !UnwrittenMessages.Contains(result.ErrorMessage!))
+        if (result.ExitCode != CurlExitCode.Ok && !result.IsErrorMessageEchoed && !UnwrittenMessages.Contains(result.ErrorMessage!))
         {
             events.ReportInfo(result.ErrorMessage!);
         }
