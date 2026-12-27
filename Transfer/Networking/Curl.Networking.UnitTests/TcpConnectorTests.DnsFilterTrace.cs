@@ -26,13 +26,12 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 47110, UseTls: false) { Events = events });
 
-        Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[DNS] created DNS filter for 127.0.0.1:47110, transport=3, queries=3", "[DNS] added", "[DNS] cf_dns_start host 127.0.0.1:47110", "  Trying 127.0.0.1:47110...", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", }), string.Join(" | ", events.Calls));
+        Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3", "[DNS] added", "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110", "  Trying 127.0.0.1:47110...", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", }), string.Join(" | ", events.Calls));
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for 127.0.0.1:47110, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host 127.0.0.1:47110",
+                "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "[DNS] connected filter chain below",
@@ -62,14 +61,13 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for nonexistent.invalid:47114, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host nonexistent.invalid:47114",
+                "[DNS] [A+AAAA] created DNS filter for nonexistent.invalid:47114, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host nonexistent.invalid:47114",
                 "Could not resolve host: nonexistent.invalid",
                 "Could not resolve host: nonexistent.invalid",
                 "[DNS] cache negative name resolve for nonexistent.invalid:47114 type=A+AAAA",
                 "Could not resolve: nonexistent.invalid:47114",
-                "[DNS] error resolving: 6",
+                "[DNS] [A+AAAA] error resolving: 6",
                 "[DNS] Curl_conn_connect(block=0) -> 6, done=0",
                 "[DNS] Curl_conn_connect(), filter returned 6",
                 "[DNS] [1] shutdown async",

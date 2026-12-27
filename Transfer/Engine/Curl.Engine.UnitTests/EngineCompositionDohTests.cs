@@ -137,9 +137,8 @@ public sealed class EngineCompositionDohTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for example.test:48712, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host example.test:48712",
+                "[DNS] [A+AAAA] created DNS filter for example.test:48712, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host example.test:48712",
                 "[DoH] upload completely sent off: 30 bytes",
                 "[DoH] Connection #1 to host 127.0.0.1:48711 left intact",
                 "[DoH] [DoH] [AAAA] error decoding response: Unexpected TYPE",
@@ -147,7 +146,8 @@ public sealed class EngineCompositionDohTests
                 "[DoH] upload completely sent off: 30 bytes",
                 "[DoH] Connection #1 to host 127.0.0.1:48711 left intact",
                 "[DoH] DoH request complete, 0 to go",
-                "[DNS] resolve complete for example.test:48712",
+                "[DNS] [A+AAAA] resolve complete for example.test:48712",
+                "[DNS] cached entry for example.test:48712 queries=A+AAAA",
                 "Host example.test:48712 was resolved.",
                 "IPv6: (none)",
                 "IPv4: 127.0.0.1",
