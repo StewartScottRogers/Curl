@@ -144,6 +144,19 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
+    /// Reports how much of the body was sent when the server ended the connection of a failed exchange before all of it was,
+    /// as curl 8.24.0 does (measured, BL-7384 Notes); nothing after a status that stopped the upload, whose own lines
+    /// (<see cref="ReportUploadStopped" />) say it.
+    /// </summary>
+    private static void ReportUploadEndedByServer(ITransferEvents events, HttpExchange exchange, HttpRequestBodyWriter upload)
+    {
+        if (upload.IsEndedByServer && (exchange.Head is null || upload.IsBesideTheResponse))
+        {
+            events.ReportInfo(HttpConnectionInfoLines.AbortUpload(upload.BytesSent));
+        }
+    }
+
+    /// <summary>
     /// Reports that the request went out, as curl 8.21.0 does (measured, BL-407 Notes):
     /// <c>Request completely sent off</c> for a request without a body or whose body put no
     /// bytes on the wire (an empty <c>-d ''</c> or <c>-T</c> file, BL-1216 Notes), and

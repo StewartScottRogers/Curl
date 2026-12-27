@@ -1,0 +1,2 @@
+cd /w
+openssl s_server -accept 5101 -www -quiet -cert srvrootA.pem -key srvrootA.key & openssl s_server -accept 5102 -www -quiet -cert srvrootB.pem -key srvrootB.key & openssl s_server -accept 5103 -www -quiet -cert srvrootC.pem -key srvrootC.key & wait
