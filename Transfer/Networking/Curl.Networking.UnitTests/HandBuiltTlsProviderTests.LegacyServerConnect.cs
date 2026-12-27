@@ -36,7 +36,8 @@ public sealed partial class HandBuiltTlsProviderTests
 
         var result = await Provider(Tls12Only(options), OpenSslBuild)
             .AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, CancellationToken.None);
-        await IgnoreFailureAsync(serverTask);
+        // A refused client hangs up, which the server meets as a short or missing record.
+        await serverTask.ContinueWith(_ => { }, TaskScheduler.Default);
         return result;
     }
 }
