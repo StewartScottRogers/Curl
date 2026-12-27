@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport/Tcp/SyslogOctetCountingChannel.cs, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport/Tls/SyslogTlsTransport.cs]
+touches: [Extended/Protocols/Syslog, Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Transfer/Networking/Curl.Networking.IntegrationTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests, Hosts/Curl/Curl.Console.UnitTests, Documentation/Protocols.md]
 requirement: none
 created: 2026-12-27
 completed:
@@ -48,14 +48,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-302's acceptance check holds on the platforms it names.
-- [ ] EXT-308's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] EXT-302's acceptance check holds on the platforms it names.
+- [x] EXT-308's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- 2026-12-27, session lane 7, commit "fix(syslog): BL-7466", ADR-2006. Causes: (1) `syslogs://` sent and closed without reading, so a TLS 1.3 refusal was never seen; it now waits 1 s (half of `-m` if smaller) for the collector's alert or close. Silence or a plain close is exit 0, an alert or reset exit 56. (2) The handshake ran outside the connector, so `--connect-timeout` did not apply. (3) Found on Linux: `ShutDownSendingAsync` discarded received bytes under TLS (false `bad record mac`, or a lost alert); the discard is now at dispose, at most 64 KiB.
+- Measured with 50 ms delay, syslog-ng and rsyslog, ports with required and optional client certificate, with and without `--cert`: Windows native 24/24 and Linux 72/72 correct (exit 56 naming the alert only where the certificate was required and missing). Silent listener with `--connect-timeout 2`: exit 28 at 2 s, Windows and Linux. FTPS upload, late close, never close and flooding data connection: exit 0, as curl 8.24.0.
+- Memcached TLS login is not affected: every command reads a reply (measured on Linux: exit 56 without `--cert`). No other extended scheme only sends and never reads.
+- The in-memory refusing-collector test in Curl.Console is Windows only (on Linux that server refused without an alert, CI run 52173851811); `SyslogTlsTransportTests` pins the alert path everywhere.
 
 ## Log
 

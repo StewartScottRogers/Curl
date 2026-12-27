@@ -40,3 +40,8 @@ that reads afterwards, that drops whole records: on Linux, with 50 ms of delay, 
 and the next record failed with `bad record mac`, or the alert itself was lost and the transfer exited 0.
 `StreamConnection` now only shuts the send side down, and discards what is still unread when it is disposed, which keeps
 ADR-0770's purpose (no reset over unread bytes) with the same effect for FTP, which disposes at once.
+The discard at dispose takes at most 64 KiB, so a peer that keeps sending cannot hold the close (it gets a reset, as
+curl's own close over unread bytes does), and the wait above ends at its limit however much a collector keeps sending.
+
+FTPS uploads, which share the shutdown, were compared with curl 8.24.0 against a loopback server that closes the data
+connection 3 seconds after the upload, never closes it, or keeps sending on it: both exit 0 in all three.
