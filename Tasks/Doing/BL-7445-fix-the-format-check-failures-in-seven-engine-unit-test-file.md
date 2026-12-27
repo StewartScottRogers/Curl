@@ -22,9 +22,11 @@ The format check passes for Curl.Engine.UnitTests.
 
 ## Acceptance criteria
 
-- [ ] ``dotnet format --verify-no-changes`` exits 0 for the project and its fast tests pass.
+- [x] ``dotnet format --verify-no-changes`` exits 0 for the project and its fast tests pass.
 
 ## Notes
+
+- 2026-12-27: `dotnet format` applied (blank space, final newlines, one import order); it then verifies clean, and 3734 fast tests passed.
 
 ## Log
 
