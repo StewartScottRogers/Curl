@@ -71,7 +71,7 @@ internal readonly struct HttpLine
             throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidHeaderTermination);
         }
 
-        return Split(line);
+        return SplitKeepingCarriageReturns(line);
     }
 
     /// <summary>

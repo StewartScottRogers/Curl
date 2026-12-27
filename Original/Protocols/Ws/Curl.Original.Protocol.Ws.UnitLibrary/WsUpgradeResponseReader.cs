@@ -229,7 +229,9 @@ internal static class WsUpgradeResponseReader
             heads.CutTo(headStart + lastLineStart);
         }
 
-        RefuseRefusedLine(headStart, heads);
+        // curl judges a line by the byte after it, so a last line the close followed is kept unjudged (BL-7404).
+        bool lastLineIsUnjudged = unfinishedLine.IsEmpty && droppedLine.Length == 0 && lastLineStart > 0;
+        RefuseRefusedLine(headStart, heads, lastLineIsUnjudged ? head[..lastLineStart] : heads.LastHead);
         return droppedLine;
     }
 
@@ -239,13 +241,15 @@ internal static class WsUpgradeResponseReader
     /// </summary>
     private static bool IsNeverShownWhole(ReadOnlySpan<byte> unfinishedLine, byte[] head, int lastLineStart) =>
         unfinishedLine.IsEmpty
-            ? WsHeaderLines.FindRefusedLine(head, out _) == lastLineStart
+            ? WsHeaderLines.FindRefusedLine(head, out _) == lastLineStart && !head.AsSpan(lastLineStart).Contains((byte)':')
             : unfinishedLine[0] is (byte)' ' or (byte)'\t';
 
     /// <summary>Refuses the first header line of the head from <paramref name="headStart" /> that curl refuses, keeping the lines before it.</summary>
-    private static void RefuseRefusedLine(int headStart, WsReceivedReplyHeads heads)
+    private static void RefuseRefusedLine(int headStart, WsReceivedReplyHeads heads) => RefuseRefusedLine(headStart, heads, heads.LastHead);
+
+    private static void RefuseRefusedLine(int headStart, WsReceivedReplyHeads heads, byte[] judged)
     {
-        int acceptedLength = WsHeaderLines.FindRefusedLine(heads.LastHead, out string? refusal);
+        int acceptedLength = WsHeaderLines.FindRefusedLine(judged, out string? refusal);
         if (refusal is not null)
         {
             heads.CutTo(headStart + acceptedLength);
@@ -361,7 +365,7 @@ internal static class WsUpgradeResponseReader
     }
 
     private static bool IsColonlessHeader(ReadOnlySpan<byte> line, WsReceivedReplyHeads heads) =>
-        !line.Contains((byte)':') && !line.Contains((byte)0) && !(IsBlankStart(line) && heads.HasHeaderLine);
+        !line.Contains((byte)':') && !(IsBlankStart(line) && heads.HasHeaderLine);
 
     /// <summary>Tells whether <paramref name="bytes" /> begin with a blank, as a continuation line does.</summary>
     internal static bool IsBlankStart(ReadOnlySpan<byte> bytes) => bytes[0] is (byte)' ' or (byte)'\t';
