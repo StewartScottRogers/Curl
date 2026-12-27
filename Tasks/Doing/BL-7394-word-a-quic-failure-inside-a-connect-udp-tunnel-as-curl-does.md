@@ -32,3 +32,4 @@ Measured by session lane 4 on 2026-12-25 on Linux beside BL-7332: curl 8.24.0 th
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 87064a92 1e413af4 6dbe281c c271975f.

@@ -33,3 +33,4 @@ Read in the code, not reproduced: the test ends attempt 1 and then attempt 0 as 
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 904fedd8 e650cb02 c271975f.

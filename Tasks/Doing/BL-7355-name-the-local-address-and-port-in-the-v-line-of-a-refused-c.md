@@ -31,3 +31,4 @@ Measured in WSL, 2026-12-24 (session lane 5): curl 8.21.0 writes `connect to 127
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 7881dbe1 c1c60e77 c271975f.
