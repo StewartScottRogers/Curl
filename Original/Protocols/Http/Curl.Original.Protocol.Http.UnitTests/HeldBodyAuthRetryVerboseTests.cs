@@ -118,6 +118,17 @@ public sealed class HeldBodyAuthRetryVerboseTests
         Assert.AreEqual("* close instead of sending 2000000 more bytes", lines[1]);
     }
 
+    /// <summary>The body is no longer held once <c>100 Continue</c> has come, so curl has read some of it and says it must rewind.</summary>
+    [TestMethod]
+    public async Task ExecuteAsync_Basic401AfterThe100Continue_WritesTheRewindLine()
+    {
+        string challenge = "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\n\r\n";
+
+        string[] lines = await VerboseLinesAfterChallengeAsync(challenge, 4);
+
+        CollectionAssert.Contains(lines, "* Need to rewind upload for next request", string.Join(" | ", lines));
+    }
+
     private async Task<string[]> VerboseLinesAfterChallengeAsync(string challenge, int count, bool proxyChallenged = false)
     {
         HttpRequestOptions options = new()
