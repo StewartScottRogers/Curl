@@ -92,6 +92,23 @@ public sealed class CertificateCheckHooks
         return this;
     }
 
+    /// <summary>
+    /// Hands the checks what chooses the proxy for the lookups they make themselves (ADR-2004), before any connection is
+    /// checked. A tunnel handed to them comes first.
+    /// </summary>
+    /// <param name="selectProxy">Chooses the proxy for an endpoint by the option group's proxy options and the environment.</param>
+    /// <returns>These hooks.</returns>
+    public CertificateCheckHooks LookingUpThroughProxyOf(EndpointProxySelector selectProxy)
+    {
+        ArgumentNullException.ThrowIfNull(selectProxy);
+        foreach (ICertificateCheckHook hook in Hooks)
+        {
+            hook.LookUpThroughProxyOf(selectProxy);
+        }
+
+        return this;
+    }
+
     private void LookUpThrough(CertificateCheckTunnel tunnel)
     {
         foreach (ICertificateCheckHook hook in Hooks)

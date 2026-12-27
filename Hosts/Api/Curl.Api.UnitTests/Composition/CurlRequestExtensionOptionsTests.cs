@@ -142,6 +142,32 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.IsNull(exempt);
     }
 
+    // EXT-313 (ADR-2004): the handle's proxy reaches the lookups of a certificate check, also by the scheme of its own URL.
+    [TestMethod]
+    [DataRow(null, "socks5://127.0.0.1:1080", null, 1080)]
+    [DataRow("https://target.example/", "socks5://127.0.0.1:1080", "192.0.2.53", null)]
+    [DataRow("ftps://target.example/", null, null, 1090)]
+    [DataRow("https://target.example/", null, null, null)]
+    public void HooksFor_ProxyOptionOrVariable_LendsTheCertificateCheckTheProxyForTheServerItAsks(string? url, string? proxyOption, string? noProxy, int? expectedPort)
+    {
+        List<SelectorTakingCheck> checks = [];
+        ExtensionHookActivation activation = new([], [], [], [_ =>
+        {
+            checks.Add(new());
+            return checks[^1];
+        }]);
+        EasyOptions options = new() { Network = new() { Url = url }, Proxy = new() { Proxy = proxyOption, NoProxy = noProxy } };
+
+        _ = activation.HooksFor(new EngineExtensionTransfer(options, new RefusingConnector(), new UnusedListener()) { ProxySelector = new(name => name == "ftps_proxy" ? "http://127.0.0.1:1090" : null) });
+
+        Assert.HasCount(2, checks);
+        foreach (SelectorTakingCheck check in checks)
+        {
+            Assert.IsTrue(check.GivenSelector!(new Uri("https://192.0.2.53:53/"), out ProxyEndpoint? proxy, out _));
+            Assert.AreEqual(expectedPort, proxy?.Port);
+        }
+    }
+
     [TestMethod]
     public void HooksFor_Npipe_SelectsTheNamedPipeConnectionHook()
     {
@@ -413,6 +439,18 @@ public sealed class CurlRequestExtensionOptionsTests
             Attempts++;
             return ValueTask.FromResult(ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused by the test"));
         }
+    }
+
+    private sealed class SelectorTakingCheck : ICertificateCheckHook
+    {
+        public ExtensionOption Option { get; } = new("test-check", ExtensionOptionArgument.None, "Test check");
+
+        public EndpointProxySelector? GivenSelector { get; private set; }
+
+        public void LookUpThroughProxyOf(EndpointProxySelector selectProxy) => GivenSelector = selectProxy;
+
+        public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("Nothing is checked.");
     }
 
     private sealed class ConnectorReplacingHook(IConnector connector) : IConnectionHook
