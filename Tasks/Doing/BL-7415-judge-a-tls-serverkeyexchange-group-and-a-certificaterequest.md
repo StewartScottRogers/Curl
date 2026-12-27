@@ -31,7 +31,7 @@ Both exit 35 against the measuring server. The first is right in Curl when the m
 
 - [x] Both rows match curl 8.24.0 on the OpenSSL build, measured again first, or an ADR says why not.
 - [x] A focused unit test in `Curl.Tls.UnitTests` pins each (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -41,7 +41,7 @@ Done by session lane 6 on 2026-12-27 in `33fc241843`; ADR-1990.
 - **Measured** with `curlimages/curl:8.24.0`: the first row matches with and without `-v`. For the second, eight cases with a context during or after the handshake, with and without a client certificate, all match: exit 0, and the server checked that the Certificate echoes the context.
 - **By build.** Only the OpenSSL build accepts the context during the handshake (`Tls13ClientSettings.AcceptsCertificateRequestContextInHandshake`). curl 8.24.0's Schannel build refuses it with exit 35. QUIC still refuses it: not measured.
 - **Tests.** `MalformedHandshakeMessageTests` and `CertificateRequestContextTests` in `Curl.Tls.UnitTests`; `CertificateRequestContextByBuildTests` in `Curl.Networking.UnitTests`.
-- **Gates.** `Curl.Tls` is at 100% lines and branches with no failing member, three times alike. In `Curl.Networking` no member changed here fails; CI's quality job has the last word.
+- **Gates.** `Curl.Tls` is at 100% lines and branches with no failing member, three times alike. In `Curl.Networking` no member changed here fails. CI's quality job passed on `e714816ebc` (run 52081967008).
 - **Follow-up.** BL-7431, the text for a wrong handshake signature.
 
 ## Log
