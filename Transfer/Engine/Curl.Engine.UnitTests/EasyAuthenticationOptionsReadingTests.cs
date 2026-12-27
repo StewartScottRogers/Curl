@@ -163,7 +163,7 @@ public sealed class EasyAuthenticationOptionsReadingTests
         EasyAuthenticationOptions options = new() { Netrc = NetrcUsage.Optional, NetrcFile = NetrcPath };
         Diagnostics.Arrange("options", options);
 
-        NetworkCredential? hop = Lookup().ForRedirectHops(options)!(CurlUrl.Parse("http://h/next"));
+        NetworkCredential? hop = Lookup().ForRedirectHops(options)!(CurlUrl.Parse("http://h/next"), _ => { });
         Diagnostics.Act("hop user", hop?.UserName);
 
         Assert.AreEqual("netrc-user", hop!.UserName);
