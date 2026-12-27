@@ -169,12 +169,50 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
         {
             int read = await _stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             _hasReadBytes |= read > 0;
+            ThrowWhenTheEndIsAResetAHeldUpWriteWasToldOf(read, buffer.Length);
             return read;
         }
         catch (IOException failure) when (ReportsAbortedReadAsReset && !_hadUnreadBytesOrEndAtLastWrite && IsConnectionAborted(failure))
         {
             throw new IOException(failure.Message, new SocketException((int)SocketError.ConnectionReset));
         }
+    }
+
+    // Linux tells one call only of a reset. When that is a send the socket was holding up, the read finds a bare end,
+    // and curl's answer, Recv failure (exit 56), would be lost; the socket itself still says it was reset (BL-7381,
+    // ADR-1995). A connection whose send side this end has shut down closes without any reset, so it is not asked.
+    private void ThrowWhenTheEndIsAResetAHeldUpWriteWasToldOf(int read, int room)
+    {
+        if (read == 0 && room > 0 && _lastWriteWasHeldUp && !_hasShutDownSending && WasReset(_stream))
+        {
+            SocketException reset = new((int)SocketError.ConnectionReset);
+            throw new IOException(reset.Message, reset);
+        }
+    }
+
+    private bool _lastWriteWasHeldUp;
+
+    private bool _hasShutDownSending;
+
+    /// <summary>
+    /// Gets the check run when a read finds the end after a write was held up: whether the connection was reset rather
+    /// than closed. Production asks the TCP state of the socket under a <see cref="NetworkStream" /> on Linux, and
+    /// answers no elsewhere; tests set it (BL-7381).
+    /// </summary>
+    internal Func<Stream, bool> WasReset { get; init; } = WasSocketUnderResetOnLinux;
+
+    // TCP_INFO (11) of IPPROTO_TCP (6): its first byte is the state, TCP_CLOSE (7) after a reset and CLOSE_WAIT (8) after
+    // the peer's FIN.
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static bool WasSocketUnderResetOnLinux(Stream stream)
+    {
+        if (!OperatingSystem.IsLinux() || stream is not NetworkStream network)
+        {
+            return false;
+        }
+
+        Span<byte> state = stackalloc byte[1];
+        return network.Socket.GetRawSocketOption(6, 11, state) == 1 && state[0] == 7;
     }
 
     private static bool IsConnectionAborted(IOException failure) =>
@@ -194,7 +232,9 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
             _hadUnreadBytesOrEndAtLastWrite = _hasReadBytes ? HasUnreadBytesOrEndBeforeWrite(_stream) : HasUnreadBytesBeforeFirstRead(_stream);
         }
 
-        return SendsAsSpaceFrees ? WriteAsSpaceFreesAsync(buffer, cancellationToken) : _stream.WriteAsync(buffer, cancellationToken);
+        ValueTask write = SendsAsSpaceFrees ? WriteAsSpaceFreesAsync(buffer, cancellationToken) : _stream.WriteAsync(buffer, cancellationToken);
+        _lastWriteWasHeldUp = !write.IsCompletedSuccessfully;
+        return write;
     }
 
     /// <summary>
@@ -272,6 +312,7 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     {
         if (SendWithoutBlocking(_stream, buffer) is { } taken)
         {
+            _lastWriteWasHeldUp = taken < buffer.Length;
             return taken;
         }
 
@@ -294,6 +335,7 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     /// </remarks>
     public ValueTask ShutDownSendingAsync(CancellationToken cancellationToken)
     {
+        _hasShutDownSending = true;
         ShutDownSendSide(_stream);
         return ValueTask.CompletedTask;
     }
