@@ -230,7 +230,7 @@ public sealed class QuicDialer
         IPEndPoint proxyEndPoint,
         CancellationToken cancellationToken)
     {
-        request = WithoutDefaultConnectTimeout(request);
+        request = WithoutDefaultConnectTimeout(request) with { IsThroughTunnel = true };
         var result = await AttemptWithinTheConnectLimitAsync(request, proxyEndPoint, tunnel, cancellationToken).ConfigureAwait(false);
         if (result.Connection is null)
         {
@@ -754,7 +754,7 @@ public sealed class QuicDialer
         }
         catch (SocketException exception)
         {
-            return (ReceiveFailure(exception, endPoint), null);
+            return (request.IsThroughTunnel ? TunnelReceiveFailure(exception) : ReceiveFailure(exception, endPoint), null);
         }
         catch (OperationCanceledException) when (IsAtConnectLimit(request))
         {
@@ -776,6 +776,11 @@ public sealed class QuicDialer
         exception.SocketErrorCode == SocketError.ConnectionRefused
             ? new QuicHandshakeFailure(CurlExitCode.CouldntConnect, $"QUIC: connection to {server.Address} port {server.Port} refused") { EndsWithFailedToConnect = true, IsReceiveFailure = true }
             : new QuicHandshakeFailure(CurlExitCode.RecvError, $"QUIC: recvfrom() unexpectedly returned -1 (errno={exception.ErrorCode}; {SocketFailureReason(exception)})") { EndsWithFailedToConnect = true, IsReceiveFailure = true };
+
+    // Inside a CONNECT-UDP tunnel the tunnel channel fails the receive: a tunnel closed or reset is curl's "Recv
+    // failure:" line, a capsule curl does not take its words for exit 56 (curl 8.24.0, BL-7394, ADR-1986).
+    private QuicHandshakeFailure TunnelReceiveFailure(SocketException exception) =>
+        new(CurlExitCode.RecvError, exception.SocketErrorCode == SocketError.ConnectionReset ? $"Recv failure: {SocketFailureReason(exception)}" : WordsOf(CurlExitCode.RecvError));
 
     private bool IsAtConnectLimit(QuicDialRequest request) =>
         request.ConnectTimeout is { } limit && TcpConnector.IsAtConnectLimit(_timeProvider.GetElapsedTime(request.Started), limit);
@@ -883,9 +888,36 @@ public sealed class QuicDialer
             ? Failed(request, endPoint, RefusedCipherSetting(curvesFailure.ErrorMessage!))
             : MultiplexedConnectResult.Failed(curvesFailure.ExitCode, curvesFailure.ErrorMessage!);
 
-    // curl's lines for a failed QUIC connect (measured, ADR-0144): the failure, "QUIC connect
+    private MultiplexedConnectResult Failed(QuicDialRequest request, IPEndPoint endPoint, QuicHandshakeFailure failure) =>
+        request.IsThroughTunnel ? FailedInTunnel(request, failure) : FailedDialled(request, endPoint, failure);
+
+    // Inside a CONNECT-UDP tunnel curl writes no "QUIC connect to" or "Failed to connect to" line: the failure's own words
+    // are the error, and the exit code's where it has none. Only -m times the handshake out with exit 28; its own limit,
+    // --connect-timeout's too, is ngtcp2's handshake expiry, exit 55 (curl 8.24.0, BL-7394, ADR-1986).
+    private MultiplexedConnectResult FailedInTunnel(QuicDialRequest request, QuicHandshakeFailure failure)
+    {
+        if (failure.ExitCode == CurlExitCode.OperationTimedOut)
+        {
+            if (request.IsConnectLimitMaxTime)
+            {
+                return TimedOut(request, handshakeExpiry: null);
+            }
+
+            failure = new QuicHandshakeFailure(CurlExitCode.SendError, HandshakeExpiredReason);
+        }
+
+        if (failure.Message.Length == 0)
+        {
+            return MultiplexedConnectResult.Failed(failure.ExitCode, WordsOf(failure.ExitCode));
+        }
+
+        request.Target.Events.ReportInfo(failure.Message);
+        return MultiplexedConnectResult.Failed(failure.ExitCode, failure.Message);
+    }
+
+    // curl's lines for a failed QUIC connect to an address (measured, ADR-0144): the failure, "QUIC connect
     // to" unless it was the handshake timeout, and "Failed to connect to".
-    private MultiplexedConnectResult Failed(QuicDialRequest request, IPEndPoint endPoint, QuicHandshakeFailure failure)
+    private MultiplexedConnectResult FailedDialled(QuicDialRequest request, IPEndPoint endPoint, QuicHandshakeFailure failure)
     {
         if (failure.ExitCode == CurlExitCode.OperationTimedOut)
         {
