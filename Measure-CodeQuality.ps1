@@ -97,6 +97,13 @@
     Without -ResultsDirectory these are the reports this checkout's last run left in
     its own default directory (see ResultsDirectory).
 
+    Stops, naming each file, when a report cannot describe the code as it is built now
+    (BL-7086): the test project that wrote it holds, under its bin/Debug, a copy of a
+    reported library that differs from the library's own build (left by dotnet test
+    --no-build), or the library was built again after the report was written. A report's
+    test project is the nearest folder above it named after one; a report under no such
+    folder is checked for the second case only.
+
 .PARAMETER ResultsDirectory
     Where the Cobertura reports are written and read. Unless -SkipTestRun is given,
     this directory is deleted and recreated before the tests run, and every
@@ -659,7 +666,16 @@ namespace CurlCoverage
 
 $methods = New-Object 'System.Collections.Generic.Dictionary[string,CurlCoverage.MergedMethod]'
 $reportedAssemblyName = [Func[string, string]] { param($name) Get-ReportedAssemblyName $name }
-$isProductionAssembly = [Func[string, bool]] { param($name) Test-IsProductionAssembly $name }
+
+# The production assemblies each report file lists, for Find-StaleCoverage.
+$assembliesByReport = @{}
+$assembliesOfReport = New-Object 'System.Collections.Generic.HashSet[string]'
+$isProductionAssembly = [Func[string, bool]] {
+    param($name)
+    $isProduction = Test-IsProductionAssembly $name
+    if ($isProduction) { [void] $assembliesOfReport.Add($name) }
+    return $isProduction
+}
 
 function Add-CoberturaReports {
     # Merges each Cobertura file into $methods, keeping the best hit and condition counts
@@ -667,11 +683,60 @@ function Add-CoberturaReports {
     param([System.IO.FileInfo[]] $Files)
 
     foreach ($file in $Files) {
+        $assembliesOfReport.Clear()
         [CurlCoverage.CoberturaMerge]::AddReport($file.FullName, $methods, $reportedAssemblyName, $isProductionAssembly)
+        $assembliesByReport[$file.FullName] = @($assembliesOfReport)
     }
 }
 
+function Find-StaleCoverage {
+    # For -SkipTestRun: one line for each file that shows a report was measured on other
+    # code than the library is built from now (BL-7086). Looks only at the libraries
+    # -Library reports, and only at Debug builds, which is what dotnet test makes.
+    param([System.IO.FileInfo[]] $Reports)
+
+    $directories = @{}
+    foreach ($file in Get-ChildItem -Path $repositoryRoot -Filter '*.csproj' -Recurse -Depth 4 -File | Where-Object { $_.BaseName -eq $_.Directory.Name -and $_.FullName -notmatch '[\\/](Audit|Gap|bin|obj)[\\/]' }) {
+        $directories[$file.BaseName] = $file.DirectoryName
+    }
+    $stale = New-Object System.Collections.Generic.SortedSet[string]
+    foreach ($report in $Reports) {
+        $folder = $report.Directory
+        while ($folder -and -not ($folder.Name -like '*Tests' -and $directories.ContainsKey($folder.Name))) { $folder = $folder.Parent }
+        foreach ($assembly in $assembliesByReport[$report.FullName]) {
+            if (-not $directories.ContainsKey($assembly)) { continue }
+            if ($Library -and @($Library | Where-Object { $assembly -like $_ }).Count -eq 0) { continue }
+            $fileName = $(if ($assembly -eq 'Curl.Console') { 'curl.dll' } else { "$assembly.dll" })
+            $libraryOutput = Join-Path (Join-Path $directories[$assembly] 'bin') 'Debug'
+            if (-not (Test-Path -LiteralPath $libraryOutput)) { continue }
+            $builds = @(Get-ChildItem -LiteralPath $libraryOutput -Filter $fileName -Recurse -File)
+            foreach ($build in $builds) {
+                if ($build.LastWriteTimeUtc -gt $report.LastWriteTimeUtc) {
+                    [void] $stale.Add("$($report.FullName) is older than $($build.FullName)")
+                }
+            }
+            if (-not $folder) { continue }
+            $testOutput = Join-Path (Join-Path $directories[$folder.Name] 'bin') 'Debug'
+            if (-not (Test-Path -LiteralPath $testOutput)) { continue }
+            foreach ($copy in Get-ChildItem -LiteralPath $testOutput -Filter $fileName -Recurse -File) {
+                $source = Join-Path $libraryOutput $copy.FullName.Substring((Get-Item -LiteralPath $testOutput).FullName.Length).TrimStart('\', '/')
+                if ((Test-Path -LiteralPath $source) -and (Get-FileHash -LiteralPath $copy.FullName).Hash -ne (Get-FileHash -LiteralPath $source).Hash) {
+                    [void] $stale.Add("$($copy.FullName) differs from $source")
+                }
+            }
+        }
+    }
+    return @($stale)
+}
+
 Add-CoberturaReports -Files $coverageFiles
+
+if ($SkipTestRun) {
+    $staleFiles = @(Find-StaleCoverage -Reports $coverageFiles)
+    if ($staleFiles.Count) {
+        throw "Stale coverage, so the numbers would be wrong. Build the test projects, then measure again without -SkipTestRun:`n  $($staleFiles -join "`n  ")"
+    }
+}
 
 # --- 3. Score each method ---------------------------------------------------------
 
