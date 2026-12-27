@@ -22,10 +22,12 @@ BL-7455 made these aliases select their suites only (ADR-0817, amendment of 2026
 
 ## Acceptance criteria
 
-- [ ] For each of the three aliases, the suites, groups and signature schemes in Curl's ClientHello match those measured from curl 8.24.0, pinned by unit tests.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] For each of the three aliases, the suites, groups and signature schemes in Curl's ClientHello match those measured from curl 8.24.0, pinned by unit tests.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Commit `feat(tls): BL-7378, BL-7310, BL-7460`, amendment to ADR-0817 (`OpenSslSuiteB`). Over TCP only; OpenSSL's Suite B checks of the server's certificate chain are not done.
 
 ## Log
 
