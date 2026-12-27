@@ -25,8 +25,9 @@ public sealed partial class TcpConnector
     public const string HttpsProxySslFilterAddedLine = "[SETUP] added SSL filter for HTTP proxy";
 
     /// <summary>
-    /// The line curl 8.21.0's setup filter writes, under <see cref="TracesSetupFilter" />, as it adds
-    /// the SSL filter for a direct <c>https://</c> origin once the socket connected (BL-1192 Notes).
+    /// The line curl's setup filter writes, under <see cref="TracesSetupFilter" />, as it adds
+    /// the SSL filter for an origin, or an HTTPS forward proxy, of any scheme that speaks TLS once the socket
+    /// connected (BL-1192 Notes; curl 8.24.0, STD-564).
     /// </summary>
     public const string SslFilterAddedLine = "[SETUP] added SSL filter for origin";
 
@@ -83,11 +84,8 @@ public sealed partial class TcpConnector
 
     private bool TracesHttpsConnectFor(bool httpsOrigin) => TracesHttpsConnectFilter && httpsOrigin;
 
-    private bool WritesSslFilterAddedFor(ConnectTarget target) => TracesSetupFilter && IsHttpsOrigin(target);
-
     // An https:// origin, not a forward proxy: curl 8.21.0 connects it through its ALPN connect
-    // filter, which adds the setup filter itself, so no "[SETUP] added" line is written for it, and
-    // the setup filter reports adding the SSL filter once the socket connected (measured, BL-1192 Notes).
+    // filter, which adds the setup filter itself (measured, BL-1192 Notes).
     private static bool IsHttpsOrigin(ConnectTarget target) =>
         target.UseTls && !target.IsForwardProxy && string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase);
 
@@ -97,7 +95,7 @@ public sealed partial class TcpConnector
             : null;
 
     // The [SETUP] filter's events over the [DNS] filter's over the given ones, each when traced; the
-    // setup filter's first line (the ALPN connect filter's for an https:// origin) is written before
+    // ALPN connect filter's first line for an https:// origin is written before
     // the DNS filter's, and the ALPN connect filter's events sit between the two. A direct connect, a
     // proxy's and a Unix socket's each start their own DNS and setup filters (measured, BL-1254 Notes).
     // A QUIC connect names the attempt after it; the TCP attempt after a QUIC one adds no filter but
@@ -114,9 +112,9 @@ public sealed partial class TcpConnector
         string? tcpFirstAttemptVersion = null)
     {
         var tracesHttpsConnect = TracesHttpsConnectFor(httpsOrigin);
-        if (firstAttempt is null)
+        if (firstAttempt is null && tracesHttpsConnect)
         {
-            WriteFirstFilterAddedLine(events, httpsOrigin, tracesHttpsConnect, tracesSetup);
+            events.ReportInfo(HttpsConnectFilterTraceEvents.AddedLine);
         }
 
         events = TracesDnsFilter ? startDnsFilter(events) : events;
@@ -125,17 +123,36 @@ public sealed partial class TcpConnector
         return (tracesSetup ? startSetupFilter(events) : events, httpsConnect);
     }
 
-    private static void WriteFirstFilterAddedLine(ITransferEvents events, bool httpsOrigin, bool tracesHttpsConnect, bool tracesSetup)
+    // curl 8.24.0's setup filter picks the HTTP version of a new connection just before Established connection, for
+    // the schemes that speak HTTP and for rtsp; any other scheme writes nothing (measured, STD-564).
+    private void ReportHttpVersionPicked(ConnectTarget target, string? applicationProtocol)
     {
-        if (tracesHttpsConnect)
+        if (!TracesSetupFilter || !PicksHttpVersion(target))
         {
-            events.ReportInfo(HttpsConnectFilterTraceEvents.AddedLine);
+            return;
         }
-        else if (tracesSetup && !httpsOrigin)
+
+        target.Events.ReportInfo("[SETUP] query ALPN");
+        if (Http2PickedBy(target, applicationProtocol) is not { } reason)
         {
-            events.ReportInfo(SetupFilterTraceEvents.AddedLine);
+            target.Events.ReportInfo("[SETUP] using HTTP/1.x");
+            return;
         }
+
+        target.Events.ReportInfo("[SETUP] adding HTTP/2 filter");
+        target.Events.ReportInfo($"[SETUP] using HTTP/2 ({reason})");
     }
+
+    private static bool PicksHttpVersion(ConnectTarget target) => target.SpeaksHttp || target.PoolScheme == "rtsp";
+
+    // How curl words why it picked HTTP/2, or null for HTTP/1.x: prior knowledge counts only to an http or https
+    // origin, never to a forward proxy (measured, STD-564).
+    private string? Http2PickedBy(ConnectTarget target, string? applicationProtocol) =>
+        applicationProtocol == Http2ApplicationProtocol ? "via ALPN"
+            : applicationProtocol is null && UsesHttp2PriorKnowledge && IsHttpOrigin(target) ? "over clean TCP"
+            : null;
+
+    private static bool IsHttpOrigin(ConnectTarget target) => !target.IsForwardProxy && target.PoolScheme is ("http" or "https");
 
     // The HTTP handler asks the topmost filter, the origin's SSL filter, which protocol ALPN
     // agreed, before using HTTP/1.x (measured, BL-1287 Notes).

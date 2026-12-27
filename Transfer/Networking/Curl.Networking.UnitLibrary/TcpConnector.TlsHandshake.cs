@@ -9,8 +9,7 @@ public sealed partial class TcpConnector
         ConnectTarget target,
         ConnectTimings timings,
         int proxyConnectResponseCode,
-        CancellationToken cancellationToken,
-        bool writesSslFilterAdded = false)
+        CancellationToken cancellationToken)
     {
         if (haproxyProtocol is { } header)
         {
@@ -26,7 +25,7 @@ public sealed partial class TcpConnector
         ConnectResult secured;
         try
         {
-            secured = await AuthenticateTracingRecordsAsync(dialed, target, sessionPeer, writesSslFilterAdded, cancellationToken).ConfigureAwait(false);
+            secured = await AuthenticateTracingRecordsAsync(dialed, target, sessionPeer, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException canceled)
         {
@@ -47,6 +46,7 @@ public sealed partial class TcpConnector
         // A provider that measured its handshake is trusted for the moment it completed; for
         // one that did not, the moment it returned is that moment.
         var handshakeCompleted = secured.Timings?.TlsHandshakeCompleted ?? timeProvider.GetTimestamp();
+        ReportHttpVersionPicked(target, secured.ApplicationProtocol);
         var opened = WithSetupFiltersRemoved(
             Opened(
                 dialed,
@@ -64,10 +64,10 @@ public sealed partial class TcpConnector
 
     // Runs the target's handshake over the dialled connection, traced as TLS records when
     // TlsRecordTraceFor says so, the trace moving to the application data's lines once it succeeds.
-    private async ValueTask<ConnectResult> AuthenticateTracingRecordsAsync(DialedSocket dialed, ConnectTarget target, TlsSessionPeer sessionPeer, bool writesSslFilterAdded, CancellationToken cancellationToken)
+    private async ValueTask<ConnectResult> AuthenticateTracingRecordsAsync(DialedSocket dialed, ConnectTarget target, TlsSessionPeer sessionPeer, CancellationToken cancellationToken)
     {
         var recordTrace = TlsRecordTraceFor(dialed.Connection, dialed.TracesTcpFilter, target);
-        var secured = await AuthenticateTargetAsync(recordTrace ?? dialed.Connection, target, sessionPeer, writesSslFilterAdded, cancellationToken).ConfigureAwait(false);
+        var secured = await AuthenticateTargetTracingFiltersAsync(recordTrace ?? dialed.Connection, target, sessionPeer, cancellationToken).ConfigureAwait(false);
         if (secured.Connection is not null)
         {
             recordTrace?.Lines = TcpIoTraceConnection.HttpsApplicationDataLines;
@@ -88,20 +88,16 @@ public sealed partial class TcpConnector
     // provider, as curl 8.21.0 verifies it with --proxy-insecure and not -k (measured, BL-441),
     // and is reported as a proxy's, as curl's OpenSSL build says Proxy certificate: for it
     // (measured, BL-405).
-    // Under writesSslFilterAdded the setup filter first reports adding the SSL filter, after any
+    // Under TracesSetupFilter the setup filter first reports adding the SSL filter, after any
     // HAPROXY filter and before the handshake's own lines (measured for a direct https:// connect,
     // BL-1192 Notes). The SSL filter's own lines go around the handshake (measured, BL-1287 Notes).
-    private async ValueTask<ConnectResult> AuthenticateTargetAsync(
+    private async ValueTask<ConnectResult> AuthenticateTargetTracingFiltersAsync(
         IConnection plaintext,
         ConnectTarget target,
         TlsSessionPeer sessionPeer,
-        bool writesSslFilterAdded,
         CancellationToken cancellationToken)
     {
-        if (writesSslFilterAdded)
-        {
-            target.Events.ReportInfo(SslFilterAddedLine);
-        }
+        ReportSetupFilterAdded(target.Events, SslFilterAddedLine);
 
         var sslTrace = SslTraceFor(target);
         sslTrace.ReportConnecting(target.Events);

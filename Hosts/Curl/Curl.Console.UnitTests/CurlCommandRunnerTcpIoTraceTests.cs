@@ -225,7 +225,7 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         ];
         string[] actualLines = StandardErrorLines()
             .Select(line => line.Contains("[TCP] ", StringComparison.Ordinal) ? line[line.IndexOf("[TCP] ", StringComparison.Ordinal)..] : Regex.Replace(line, @"^.*] (?=[<>] )", ""))
-            .Where(line => (line.StartsWith("[TCP] ", StringComparison.Ordinal) && line.Contains("(len=", StringComparison.Ordinal)) || (line.Contains("ALPN", StringComparison.Ordinal) && !line.Contains("[SSL] ", StringComparison.Ordinal))
+            .Where(line => (line.StartsWith("[TCP] ", StringComparison.Ordinal) && line.Contains("(len=", StringComparison.Ordinal)) || (line.Contains("ALPN", StringComparison.Ordinal) && !line.Contains("[SSL] ", StringComparison.Ordinal) && !line.Contains("[SETUP] ", StringComparison.Ordinal))
                 || line is "> GET / HTTP/1.1" or "> Accept: */*" or "< HTTP/1.1 200 OK" or "< ")
             .ToArray();
 
