@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Memcached, Conformance/Extended/Curl.Conformance.Extended.UnitTests/Memcached/MemcachedReferenceServerTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7452 — Conformance: a memcached reference server, checked against memcached 1.6.39
 
@@ -72,3 +72,4 @@ exptime argument\r\n` and the key is unchanged. A stored 10: `incr` replies `11\
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 3c9bd8a3 53005065 0645f917 bf9af975 162f8b9f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52127477722 passed
