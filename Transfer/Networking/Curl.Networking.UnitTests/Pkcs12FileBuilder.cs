@@ -47,6 +47,28 @@ internal static class Pkcs12FileBuilder
     /// <summary>Encodes a bag that holds an unencrypted private key.</summary>
     public static byte[] KeyBag(byte[] privateKeyInfo) => TypedValue(KeyBagOid, privateKeyInfo);
 
+    /// <summary>Encodes a bag that holds an unencrypted private key with the attribute <c>openssl pkcs12 -LMK</c> writes, the local machine key set.</summary>
+    public static byte[] LocalMachineKeyBag(byte[] privateKeyInfo) => Sequence(
+        ObjectIdentifier(KeyBagOid),
+        Encode(writer =>
+        {
+            using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, 0, isConstructed: true)))
+            {
+                writer.WriteEncodedValue(privateKeyInfo);
+            }
+        }),
+        Encode(writer =>
+        {
+            using (writer.PushSetOf())
+            using (writer.PushSequence())
+            {
+                writer.WriteObjectIdentifier("1.3.6.1.4.1.311.17.2");
+                using (writer.PushSetOf())
+                {
+                }
+            }
+        }));
+
     /// <summary>Encodes a bag that says its key is encrypted by the algorithm, and holds nothing a passphrase would open.</summary>
     public static byte[] UnopenableKeyBag(byte[] algorithm) => EncryptedKeyBag(algorithm, new byte[16]);
 
