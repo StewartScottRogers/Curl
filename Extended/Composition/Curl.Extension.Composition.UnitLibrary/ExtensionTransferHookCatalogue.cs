@@ -25,7 +25,6 @@ public static class ExtensionTransferHookCatalogue
         Curl.Extension.WebSocketSubprotocols.WebSocketSubprotocolsExtension.HookFor,
         Curl.Extended.Protocol.Coap.Observe.CoapObserveTransferHook.ActivatedBy,
         Curl.Extension.ServerSentEvents.ServerSentEventsExtension.HookFor,
-        Curl.Extension.HttpCache.HttpCacheExtension.HookFor,
         Curl.Extension.SegmentedDownload.SegmentedDownloadExtension.HookFor,
         OAuth2.Options.OAuth2Options.ActivatedBy,
         Curl.Extension.ResumableUpload.ResumableUploadExtension.HookFor,
@@ -52,5 +51,8 @@ public static class ExtensionTransferHookCatalogue
         Curl.Extension.CompressionDictionary.CompressionDictionaryExtension.HookFor,
         Curl.Extension.ObliviousHttp.ObliviousHttpExtension.HookFor,
         Curl.Extended.Protocol.Syslog.Client.SyslogExtension.HookFor,
+        // --cache-dir stays last: it stands in for curl's handler, so every hook above sees a cache hit as it sees a download (ADR-2002).
+        // Add a new hook above it.
+        Curl.Extension.HttpCache.HttpCacheExtension.HookFor,
     ];
 }

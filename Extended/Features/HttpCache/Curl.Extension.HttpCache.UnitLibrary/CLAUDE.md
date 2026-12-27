@@ -13,6 +13,8 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
   that gets a 2xx or 3xx status removes the entries for its target URI and its same-origin `Location` and
   `Content-Location` (§4.4, BL-6382).
 
+- The hook is the catalogue's last, so every other hook sees a hit as it sees a download; under `-L` a redirect with a `Location` is neither stored nor served; an entry that cannot be read is a miss (ADR-2002).
+- `RequestRouteIdentity` and `ConnectionRouteIdentity` key the request target sent, the proxy and the options choosing the server (`--resolve`, `--connect-to`, `--unix-socket`, `--npipe`, DNS), so one server's answer is not served as another's (ADR-2002).
 - `ResponseStorability` decides whether a response may be stored (§3, §3.5).
 - `FreshnessCalculator` computes the freshness lifetime (§4.2.1, §4.2.2), the current age (§4.2.3)
   and `CacheEntryUsability` against an injected `TimeProvider`.

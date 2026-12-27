@@ -34,7 +34,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
 
         var key = CacheKey.For("GET", target, KeyMaterialOf(context));
         var requestHeaders = CacheableRequest.HeaderFieldsOf(context.Http!);
-        var stored = await directory.ReadAsync(key, context.CancellationToken);
+        var stored = UsableFor(context.Http!, await directory.ReadAsync(key, context.CancellationToken));
         var asked = RequestedReuse.DirectivesOf(requestHeaders);
         var freshness = new FreshnessCalculator(context.TimeProvider, isSharedCache: false);
         if (stored is not null && RequestedReuse.Allows(asked, freshness, stored))
@@ -51,8 +51,9 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
     }
 
     /// <summary>
-    /// What the key holds besides the target URI: the request's credentials and how its body is decoded
-    /// (<see cref="ContentDecodingIdentity"/>); <see langword="null" /> for neither.
+    /// What the key holds besides the target URI: the request's credentials, how its body is decoded
+    /// (<see cref="ContentDecodingIdentity"/>) and what it is sent as and through (<see cref="RequestRouteIdentity"/>);
+    /// <see langword="null" /> for none.
     /// </summary>
     private string? KeyMaterialOf(ITransferContext context)
     {
@@ -60,6 +61,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         [
             CacheableRequest.CredentialMaterialOf(context, context.Http!, optionCredentialMaterial),
             ContentDecodingIdentity.MaterialOf(context.Http!),
+            RequestRouteIdentity.MaterialOf(context),
         ];
         var present = material.OfType<string>().ToArray();
         return present.Length == 0 ? null : string.Join('\n', present);
@@ -90,7 +92,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
                 directory.RemoveEntries(CacheKey.UriPrefix("GET", uri));
             }
         }
-        catch (IOException)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
             // A cache that cannot be written leaves the transfer as it was.
         }
@@ -112,6 +114,17 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
 
     private static bool IsSameOrigin(Uri target, Uri other) =>
         other.GetLeftPart(UriPartial.Authority) == target.GetLeftPart(UriPartial.Authority);
+
+    /// <summary>
+    /// The stored response the request may use: none when <c>-L</c> follows it, so the redirect is asked for again
+    /// and followed (EXT-305).
+    /// </summary>
+    private static StoredResponse? UsableFor(HttpRequestOptions http, StoredResponse? stored) =>
+        stored is not null && IsRedirectToFollow(http, stored.StatusCode, stored.Headers) ? null : stored;
+
+    /// <summary>Whether <c>-L</c> follows the response; its body is discarded, so it is neither stored nor written from the cache.</summary>
+    private static bool IsRedirectToFollow(HttpRequestOptions http, int statusCode, IReadOnlyList<KeyValuePair<string, string>> headers) =>
+        http.FollowRedirects && statusCode is >= 300 and < 400 && HttpHeaderValues.FindFirst(headers, "Location") is not null;
 
     /// <summary>What <c>only-if-cached</c> gets when nothing stored may be reused (RFC 9111 §5.2.1.7).</summary>
     private static StoredResponse GatewayTimeout(DateTimeOffset now) =>
@@ -166,7 +179,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         await StoredResponseOutput.WriteIfGivenAsync(context.HeaderOutput, received.Headers, context.CancellationToken);
         await StoredResponseOutput.WriteIfGivenAsync(context.DumpHeaderOutput, received.DumpedHeaders, context.CancellationToken);
         await context.Output.WriteAsync(received.Body, context.CancellationToken);
-        if (IsStorable(lookup.RequestHeaders, received.Result))
+        if (IsStorable(lookup.RequestHeaders, received.Result) && !IsRedirectToFollow(context.Http!, received.Result.Report!.ResponseCode, received.Result.Report.ResponseHeaders))
         {
             await TryStoreAsync(lookup.Key, received.ToStoredResponse(), context.CancellationToken);
         }
@@ -218,7 +231,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         {
             await directory.WriteAsync(key, response, cancellationToken);
         }
-        catch (IOException)
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
             // A cache that cannot be written leaves the transfer as it was.
         }
