@@ -54,6 +54,12 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// </summary>
     internal Func<CancellationToken, ValueTask> InterimHeadArrived { get; set; } = static _ => ValueTask.CompletedTask;
 
+    /// <summary>
+    /// Gets or sets what tells whether so little of the body is left that a 401 or 407 does not stop it: the last bytes go on
+    /// beside the response's reading, whose head decides whether they are sent (measured, BL-7438 Notes). By default never.
+    /// </summary>
+    internal Func<bool> HasLittleLeftToSend { get; set; } = static () => false;
+
     /// <summary>Gets the turns the upload and the reading of the response take once a response that does not stop the upload has arrived.</summary>
     internal HttpUploadTurns Turns { get; } = new();
 
@@ -130,7 +136,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <summary>
     /// Writes one piece of the body. While the write is held up the response is read, and a status of 300 or
     /// above, a TLS failure or the connection's end cancels the write, as curl 8.24.0 stops sending there
-    /// (measured, BL-7361 Notes). A write that fails after the server refused the request, ended the connection or reset it
+    /// (measured, BL-7361 Notes), except a 401 or 407 with <see cref="HasLittleLeftToSend" />. A write that fails after the server refused the request, ended the connection or reset it
     /// stops the same way: curl reads before it writes, so the read of the response says what happened (BL-7363, BL-7384).
     /// A write that goes out at once starts no read. Any other response is handed over to its reader while the write
     /// goes on (<see cref="Turns" />, BL-7363).
@@ -207,15 +213,15 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     }
 
     /// <summary>
-    /// Waits for a read of the body's source that is not over yet, until it ends or the response arrives. One that neither
-    /// refuses the request nor is a <c>101</c> is handed over to its reader while the read goes on, as curl 8.24.0 delivers it
-    /// before the source gives more (measured, BL-7435 Notes).
+    /// Waits for a read of the body's source that is not over yet, until it ends, the response arrives or the server ends the
+    /// connection. A response that neither refuses the request nor is a <c>101</c> is handed over to its reader while the read
+    /// goes on, as curl 8.24.0 delivers it before the source gives more (measured, BL-7435 Notes).
     /// </summary>
     /// <param name="read">The read of the source.</param>
     /// <param name="reading">Cancels <paramref name="read" />, when an interim head fails the transfer.</param>
     /// <param name="cancellationToken">Cancels the read of the response.</param>
-    /// <returns><see langword="true" /> when a status of 300 or above arrived before the read ended.</returns>
-    internal async ValueTask<bool> IsRefusedWhileReadingAsync(Task read, CancellationTokenSource reading, CancellationToken cancellationToken)
+    /// <returns><see langword="true" /> when a status of 300 or above, or the connection's end, came before the read ended.</returns>
+    internal async ValueTask<bool> IsStoppedWhileReadingAsync(Task read, CancellationTokenSource reading, CancellationToken cancellationToken)
     {
         if (Turns.AreTaken)
         {
@@ -223,7 +229,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         }
 
         await AwaitResponseWhileHeldAsync(read, reading, cancellationToken).ConfigureAwait(false);
-        if (read.IsCompleted || IsRefused)
+        if (IsRefused || StopsSending(keepsSendingOnError: true))
         {
             return !read.IsCompleted;
         }
@@ -309,8 +315,11 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     private bool StopsSending(bool keepsSendingOnError) =>
         endedByServer || IsReadFailed || (!keepsSendingOnError && IsRefused);
 
-    /// <summary>Whether a status of 300 or above has arrived.</summary>
-    private bool IsRefused => statusLineRead is { IsCompletedSuccessfully: true, Result: >= 300 };
+    /// <summary>Whether a status of 300 or above that stops the upload has arrived.</summary>
+    private bool IsRefused => statusLineRead is { IsCompletedSuccessfully: true, Result: >= 300 } && !IsChallengedNearTheEnd;
+
+    /// <summary>Whether a 401 or 407 has arrived with <see cref="HasLittleLeftToSend" />.</summary>
+    private bool IsChallengedNearTheEnd => statusLineRead is { IsCompletedSuccessfully: true, Result: 401 or 407 } && HasLittleLeftToSend();
 
     /// <summary>Whether the read of the response failed, which the response's reader then reports.</summary>
     private bool IsReadFailed => statusLineRead?.Exception?.InnerException is IOException;

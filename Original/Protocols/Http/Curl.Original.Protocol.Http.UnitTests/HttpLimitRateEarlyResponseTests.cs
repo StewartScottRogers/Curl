@@ -138,6 +138,52 @@ public sealed class HttpLimitRateEarlyResponseTests
     }
 
     [TestMethod]
+    public async Task WriteAsync_ServerClosesWhileTheSourceIsAwaited_Stops()
+    {
+        HttpRequestBodyWriter writer = CreateWriter();
+        using HeldSource source = new();
+        Task writing = writer.WriteAsync(new StreamBody(source, 3, "a/b"), false, CancellationToken.None).AsTask();
+
+        server.Close();
+        await writing.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.IsTrue(writer.CutShort);
+        Assert.IsEmpty(server.Written);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_ChunkedSourceIsAwaitedAfterTheContinueWait_SendsWhatItGaveBefore()
+    {
+        using HttpContinueWaitConnection waited = new(server);
+        HttpRequestBodyWriter writer = new(server) { EarlyResponseWatch = waited, EarlyResponseRead = watch };
+        using HeldSource source = new() { ReadyBytes = 3 };
+
+        Task writing = writer.WriteAsync(new StreamBody(source, null, "a/b"), true, CancellationToken.None).AsTask();
+        await server.ReadsAskedAsync(1).WaitAsync(TimeSpan.FromSeconds(30));
+        int sentWhileTheSourceIsAwaited = server.Written.Length;
+        source.Give(0);
+        await writing.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.AreEqual("3\r\n...\r\n".Length, sentWhileTheSourceIsAwaited);
+        Assert.HasCount("3\r\n...\r\n0\r\n\r\n".Length, server.Written);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_CancelledWhileASourceThatCannotCancelIsAwaited_DoesNotWaitForTheSource()
+    {
+        using CancellationTokenSource cancellation = new();
+        using HeldSource source = new() { IgnoresCancellation = true };
+        Task writing = CreateWriter().WriteAsync(new StreamBody(source, 3, "a/b"), false, cancellation.Token).AsTask();
+        server.Push(Encoding.ASCII.GetBytes(Success));
+        await watch.Turns.HandedOver.WaitAsync(TimeSpan.FromSeconds(30));
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => writing.WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.IsEmpty(server.Written);
+    }
+
+    [TestMethod]
     public async Task WriteRestAfterResponseAsync_SourceGoesOnAfterTheRefusal_SendsEveryLaterRead()
     {
         HttpRequestBodyWriter writer = CreateWriter(keepsSendingOnError: true);
@@ -163,7 +209,7 @@ public sealed class HttpLimitRateEarlyResponseTests
         return writing;
     }
 
-    /// <summary>A body source whose reads wait until <see cref="Give" />, and then each give that many bytes.</summary>
+    /// <summary>A body source whose reads, after one that gives <see cref="ReadyBytes" />, wait until <see cref="Give" /> and then each give that many bytes.</summary>
     private sealed class HeldSource : Stream
     {
         private readonly TaskCompletionSource<int> read = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -178,9 +224,18 @@ public sealed class HttpLimitRateEarlyResponseTests
 
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
+        public int ReadyBytes { get; set; }
+
+        public bool IgnoresCancellation { get; init; }
+
         public void Give(int count) => read.SetResult(count);
 
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => await read.Task.WaitAsync(cancellationToken);
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int ready = ReadyBytes;
+            ReadyBytes = 0;
+            return ready > 0 ? ready : await read.Task.WaitAsync(IgnoresCancellation ? CancellationToken.None : cancellationToken);
+        }
 
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 

@@ -88,6 +88,7 @@ public sealed partial class HttpProtocolHandler
             try
             {
                 retry = await RetryOfAsync(plan, actedOn, bodyLeftUnsent, upload, sending, cancellationToken).ConfigureAwait(false);
+                await GiveUpLastBytesUnlessRetriedAsync(plan, actedOn, retry, sending).ConfigureAwait(false);
             }
             finally
             {
@@ -99,7 +100,7 @@ public sealed partial class HttpProtocolHandler
             fail = FailModeOf(plan, retry, actedOn);
             ThrowIfFailingBeforeBody(fail, actedOn, headReader.EndedAtEmptyLine);
             bool discardsBody = DiscardsBody(options, retry, actedOn, exchange.RedirectUrl);
-            ReportAuthRetryRewind(plan, actedOn, retry, upload, responseConnection);
+            ReportAuthRetryRewind(plan, actedOn, retry, upload, sending, responseConnection);
             SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection);
             ReportUploadStopped(context.Events, upload, retry, discardsBody);
             ReportIgnoredBody(plan, actedOn, upload, discardsBody);
@@ -109,6 +110,7 @@ public sealed partial class HttpProtocolHandler
             headReader.ReportHeldLines();
             await ReadBodyAsync(plan, actedOn, body, TrailerStreamOf(requestStream, connection), delivery, ignoresBody, cancellationToken).ConfigureAwait(false);
             await FinishSendingBodyAsync(plan, actedOn, upload, watch, sending, responseConnection, sendFailedAfter2xx, cancellationToken).ConfigureAwait(false);
+            retry = RewindAfterLastBytes(plan, retry, upload, sending);
             ReportStreamUploadAbortedForAuthRetry(plan, actedOn, retry, upload);
         }
         catch (HttpTransferException failure)
