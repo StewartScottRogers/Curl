@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Amended by [ADR-1828](ADR-1828-a-certificate-checks-own-lookups-go-through-the-tunnel-or-are-refused.md) (2026-12-23, BL-7238): with a tunnel option, the lookups go through the tunnel or are refused.
+- Amended by [ADR-2004](ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md) (2026-12-27, BL-7470): with a proxy, the lookups go through it over TCP or are refused.
 - Date: 2026-10-30
 - Task: BL-4151
 - Decided by Claude under Stewart's delegation
