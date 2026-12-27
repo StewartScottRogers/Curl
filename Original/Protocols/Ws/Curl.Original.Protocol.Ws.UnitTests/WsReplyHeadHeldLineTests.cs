@@ -41,6 +41,35 @@ public sealed class WsReplyHeadHeldLineTests
     }
 
     [TestMethod]
+    [DataRow(Status101 + "A: 1\r\n b\r\n\r\n", CurlExitCode.GotNothing, null)]
+    [DataRow(Status200 + "bad\0\r\n\r\n", CurlExitCode.WeirdServerReply, "NUL byte in header")]
+    [DataRow(Status200 + "bad\r\n x:\r\n\r\n", CurlExitCode.WeirdServerReply, "Header without colon")]
+    public async Task ExecuteAsync_WholeHead_IsJudgedAsOneWithNoLineHeld(string reply, CurlExitCode exitCode, string? message)
+    {
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+        var handler = new WsProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection, null)), new RecordingAuthenticator(), new FixedRandomSource());
+
+        TransferResult result = await handler.ExecuteAsync(new TransferContext { Url = CurlUrl.Parse("ws://h/"), Output = new MemoryStream() });
+
+        Assert.AreEqual(exitCode, result.ExitCode);
+        if (message is not null)
+        {
+            Assert.AreEqual(message, result.ErrorMessage);
+        }
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_HeldLineFollowedByAnEndlessContinuation_IsTooLarge()
+    {
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(Status200 + "bad\r\n" + new string(' ', 102400)));
+        var handler = new WsProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection, null)), new RecordingAuthenticator(), new FixedRandomSource());
+
+        TransferResult result = await handler.ExecuteAsync(new TransferContext { Url = CurlUrl.Parse("ws://h/"), Output = new MemoryStream() });
+
+        Assert.AreEqual(CurlExitCode.TooLarge, result.ExitCode);
+    }
+
+    [TestMethod]
     [DataRow(Status200 + "bad\r\nZ", Status200)]
     [DataRow(Interim + "bad\r\nZ", Interim)]
     public async Task ExecuteAsync_ColonlessLineFollowedByAByteThatDoesNotContinueIt_IsRefusedAtOnce(string reply, string written)

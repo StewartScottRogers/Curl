@@ -42,4 +42,33 @@ public sealed class HttpCutStatusLineTests
         Assert.AreEqual(message, result.ErrorMessage);
         CollectionAssert.AreEqual(expected, shown);
     }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r", "< HTTP/1.1 200 OK\r|* Invalid response header")]
+    [DataRow("HTTP/1.1 200 OK", "< HTTP/1.1 200 OK")]
+    public async Task ExecuteAsync_MaxTimePassesInTheStatusLine_ShowsWhatCameAfterTheTimeoutMessage(string reply, string shownAfter)
+    {
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        StalledConnection connection = new(Encoding.Latin1.GetBytes(reply), 65536);
+        RecordingTransferEvents events = new();
+        Task<TransferResult> transfer = new HttpProtocolHandler(QueueConnector.For(connection), new SilentAuthenticator())
+            .ExecuteAsync(new TransferContext
+            {
+                Url = CurlUrl.Parse("http://127.0.0.1:27402/"),
+                Output = new MemoryStream(),
+                Events = events,
+                TimeProvider = time,
+                MaxTime = TimeSpan.FromSeconds(1),
+                Http = new HttpRequestOptions { Version = HttpVersionPreference.Http11 },
+            }).AsTask();
+        await connection.Stalled;
+        time.Advance(TimeSpan.FromMilliseconds(1000));
+
+        TransferResult result = await transfer;
+
+        string[] expected = ["* Operation timed out after 1000 milliseconds with 0 bytes received", .. shownAfter.Split('|')];
+        string[] shown = [.. events.Events.SkipWhile(line => line != expected[0]).Take(expected.Length)];
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        CollectionAssert.AreEqual(expected, shown);
+    }
 }

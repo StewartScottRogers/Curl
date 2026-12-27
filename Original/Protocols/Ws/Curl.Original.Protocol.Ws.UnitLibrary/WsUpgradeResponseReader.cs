@@ -267,14 +267,8 @@ internal static class WsUpgradeResponseReader
     {
         while (true)
         {
-            int lineFeed = received[lineStart..].IndexOf((byte)'\n');
-            int lineLength = lineFeed < 0 ? received.Length - lineStart : lineFeed + 1;
-            if (lineLength >= MaximumLineLength)
-            {
-                throw new WsTransferException(CurlExitCode.TooLarge, LineTooLarge);
-            }
-
-            if (lineFeed < 0)
+            int lineLength = WholeLineLength(received[lineStart..]);
+            if (lineLength == 0)
             {
                 return 0;
             }
@@ -286,12 +280,7 @@ internal static class WsUpgradeResponseReader
                 return 0;
             }
 
-            if (lineStart == 0)
-            {
-                heads.StartHead(Encoding.Latin1.GetString(line[..lineFeed]).TrimEnd('\r'));
-            }
-
-            heads.Add(line);
+            KeepLine(line, lineStart, heads);
             lineStart += lineLength;
             HoldHeadsToLimit(heads.Length);
             if (read == LineRead.EndsHead)
@@ -299,6 +288,29 @@ internal static class WsUpgradeResponseReader
                 return lineStart;
             }
         }
+    }
+
+    // The length of the line bytes begin with, its line feed included; 0 while it has none.
+    private static int WholeLineLength(ReadOnlySpan<byte> bytes)
+    {
+        int lineFeed = bytes.IndexOf((byte)'\n');
+        int length = lineFeed < 0 ? bytes.Length : lineFeed + 1;
+        if (length >= MaximumLineLength)
+        {
+            throw new WsTransferException(CurlExitCode.TooLarge, LineTooLarge);
+        }
+
+        return lineFeed < 0 ? 0 : length;
+    }
+
+    private static void KeepLine(ReadOnlySpan<byte> line, int lineStart, WsReceivedReplyHeads heads)
+    {
+        if (lineStart == 0)
+        {
+            heads.StartHead(Encoding.Latin1.GetString(line[..^1]).TrimEnd('\r'));
+        }
+
+        heads.Add(line);
     }
 
     /// <summary>
@@ -325,7 +337,11 @@ internal static class WsUpgradeResponseReader
             return LineRead.Kept;
         }
 
-        ReadOnlySpan<byte> following = received[(lineStart + lineLength)..];
+        return ReadAfterColonlessLine(received[(lineStart + lineLength)..]);
+    }
+
+    private static LineRead ReadAfterColonlessLine(ReadOnlySpan<byte> following)
+    {
         if (following.IsEmpty)
         {
             return LineRead.Held;
@@ -347,7 +363,8 @@ internal static class WsUpgradeResponseReader
     private static bool IsColonlessHeader(ReadOnlySpan<byte> line, WsReceivedReplyHeads heads) =>
         !line.Contains((byte)':') && !line.Contains((byte)0) && !(IsBlankStart(line) && heads.HasHeaderLine);
 
-    private static bool IsBlankStart(ReadOnlySpan<byte> bytes) => bytes[0] is (byte)' ' or (byte)'\t';
+    /// <summary>Tells whether <paramref name="bytes" /> begin with a blank, as a continuation line does.</summary>
+    internal static bool IsBlankStart(ReadOnlySpan<byte> bytes) => bytes[0] is (byte)' ' or (byte)'\t';
 
     private enum LineRead
     {

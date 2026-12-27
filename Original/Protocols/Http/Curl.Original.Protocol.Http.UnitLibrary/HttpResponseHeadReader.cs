@@ -936,16 +936,10 @@ internal sealed class HttpResponseHeadReader
             }
 
             bool folds = builder.FoldsIntoPendingHeader(line);
-            if (IsColonlessHeader(line, folds))
+            if (IsColonlessHeader(line, folds) && await ClosesAfterColonlessLineAsync(bytes, cancellationToken).ConfigureAwait(false))
             {
-                colonlessLineHeld = bytes;
-                bool closes = await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false);
-                colonlessLineHeld = null;
-                if (closes)
-                {
-                    DropColonlessLastLine(bytes);
-                    return true;
-                }
+                DropColonlessLastLine(bytes);
+                return true;
             }
 
             AddLineReleasingWholeHeaderBeforeColonlessLine(line, folds);
@@ -964,6 +958,15 @@ internal sealed class HttpResponseHeadReader
 
         EndHeadAtClose();
         return true;
+    }
+
+    // Holds the line while the next byte is awaited, so a timeout meanwhile finds it (BL-7401).
+    private async ValueTask<bool> ClosesAfterColonlessLineAsync(byte[] bytes, CancellationToken cancellationToken)
+    {
+        colonlessLineHeld = bytes;
+        bool closes = await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false);
+        colonlessLineHeld = null;
+        return closes;
     }
 
     private static bool IsColonlessHeader(HttpLine line, bool folds) =>

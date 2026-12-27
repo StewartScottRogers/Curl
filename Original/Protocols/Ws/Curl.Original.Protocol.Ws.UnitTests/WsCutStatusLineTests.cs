@@ -36,4 +36,20 @@ public sealed class WsCutStatusLineTests
         string[] expected = message == Invalid ? [Invalid, Empty, "shutting down connection #0"] : [Empty, "shutting down connection #0"];
         CollectionAssert.AreEqual(expected, events.Info.TakeLast(expected.Length).ToArray());
     }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r", "Invalid response header")]
+    [DataRow("HTTP/1.1 200 OK", null)]
+    public async Task ExecuteAsync_CancelledInTheStatusLine_HandsWhatCameToTheEngine(string reply, string? info)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var connection = new CancelledAfterReplyConnection(Encoding.Latin1.GetBytes(reply), cancellation);
+        var handler = new WsProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection, null)), new RecordingAuthenticator(), new FixedRandomSource());
+        var context = new TransferContext { Url = CurlUrl.Parse("ws://h/"), Output = new MemoryStream(), CancellationToken = cancellation.Token };
+
+        OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await handler.ExecuteAsync(context));
+
+        Assert.AreEqual(reply, Encoding.Latin1.GetString((byte[])cancelled.Data["Curl.Engine.HeadBytesHeldAtTimeout"]!));
+        Assert.AreEqual(info, (string?)cancelled.Data["Curl.Engine.HeadInfoLineAtTimeout"]);
+    }
 }

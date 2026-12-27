@@ -29,6 +29,7 @@ public sealed class HttpReplyHeadCutByTimeoutTests
     [DataRow(Interim + "bad\r\n", Interim, "", "< bad\r\n" + Invalid, 0)]
     [DataRow(Status200 + "bad", Status200, "", "< bad", 0)]
     [DataRow(Status200 + "bad\r\n ", Status200, "", "< bad", 0)]
+    [DataRow(Status200 + "A: 1\r\n ", Status200 + "A: 1\r\n", "< A: 1\r\n", "", 1)]
     public async Task ExecuteAsync_HeadHeldOpenPastMaxTime_ShowsTheHeldLineAfterTheTimeoutMessage(string reply, string written, string shownBefore, string shownAfter, int headers)
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
@@ -52,7 +53,7 @@ public sealed class HttpReplyHeadCutByTimeoutTests
         TransferResult result = await transfer;
 
         string statusLine = "< " + reply[..(reply.IndexOf('\n') + 1)];
-        string[] expected = [statusLine, .. shownBefore.Split('|', StringSplitOptions.RemoveEmptyEntries), TimedOut, .. shownAfter.Split('|')];
+        string[] expected = [statusLine, .. shownBefore.Split('|', StringSplitOptions.RemoveEmptyEntries), TimedOut, .. shownAfter.Split('|', StringSplitOptions.RemoveEmptyEntries)];
         string[] shown = [.. events.Events.Where(line => line.StartsWith("< ", StringComparison.Ordinal) || line == TimedOut || line == Invalid[1..])];
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(written, Encoding.Latin1.GetString(headerOutput.ToArray()));

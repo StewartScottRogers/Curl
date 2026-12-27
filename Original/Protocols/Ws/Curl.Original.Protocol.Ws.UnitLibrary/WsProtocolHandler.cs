@@ -187,8 +187,8 @@ public sealed class WsProtocolHandler(
             }
             catch (WsTransferException failure)
             {
-                ReportUpgradeFailure(context.Events, failure);
-                context.Events.ReportInfo(failure.CutStatusLine.Length > 0 ? WsInfoLines.ShuttingDown(connect.ConnectionNumber) : WsInfoLines.Closing(connect.ConnectionNumber));
+                context.Events.ReportInfo(failure.Message);
+                context.Events.ReportInfo(WsInfoLines.Closing(connect.ConnectionNumber));
                 outcome = WithoutConnection(TransferResult.Failure(failure.ExitCode, failure.Message));
             }
             catch (OperationCanceledException cancelled)
@@ -540,20 +540,25 @@ public sealed class WsProtocolHandler(
     /// </summary>
     private static void HoldLineCutByCancellation(OperationCanceledException cancelled, ReadOnlySpan<byte> unkept)
     {
-        if (unkept.IsEmpty || unkept[0] is (byte)' ' or (byte)'\t')
+        if (unkept.IsEmpty || WsUpgradeResponseReader.IsBlankStart(unkept))
         {
             return;
         }
 
         int lineLength = unkept.IndexOf((byte)'\n') + 1;
-        bool isWhole = lineLength == unkept.Length;
-        byte[] shown = lineLength > 0 && !isWhole ? unkept[..lineLength].TrimEnd("\r\n"u8).ToArray() : unkept.ToArray();
-        cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = shown;
-        if (isWhole || WsUpgradeResponseReader.IsStatusLineCutAfterCarriageReturn(unkept))
+        cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = ShownOfHeldLine(unkept, lineLength);
+        if (DrawsInvalidResponseHeader(unkept, lineLength))
         {
             cancelled.Data[HeadInfoLineAtTimeoutDataKey] = WsInfoLines.InvalidResponseHeader;
         }
     }
+
+    private static bool DrawsInvalidResponseHeader(ReadOnlySpan<byte> unkept, int lineLength) =>
+        lineLength == unkept.Length || WsUpgradeResponseReader.IsStatusLineCutAfterCarriageReturn(unkept);
+
+    // A colon-less line with a half-read continuation after it is shown without its line ending.
+    private static byte[] ShownOfHeldLine(ReadOnlySpan<byte> unkept, int lineLength) =>
+        lineLength > 0 && lineLength < unkept.Length ? unkept[..lineLength].TrimEnd("\r\n"u8).ToArray() : unkept.ToArray();
 
     /// <summary>
     /// Keeps what curl has of a reply <c>-m</c> cut inside its heads (STD-540): the lines read are reported and written,
