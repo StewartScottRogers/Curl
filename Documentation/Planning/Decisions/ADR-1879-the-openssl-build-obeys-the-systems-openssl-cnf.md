@@ -45,3 +45,13 @@ Measured with curl 8.24.0 on OpenSSL 3.5.10, `OPENSSL_CONF` naming about 60 smal
 
 - **Hand the file to `SslStream`.** No Linux connection runs on it (ADR-1878), and .NET replaces the cipher list anyway. Rejected.
 - **Read `CipherString` only.** The other lists were ignored just as silently. Rejected.
+
+## Amendment (BL-7310, 2026-12-27)
+
+Decided by Claude under Stewart's delegation. `Options` is read too, for the two names that let a connection's first TLS 1.2
+handshake go on with a server that sends no `renegotiation_info`: `UnsafeLegacyServerConnect` and `UnsafeLegacyRenegotiation`.
+Measured with curl 8.24.0 on OpenSSL 3.5.10 against `gnutls-serv` with `%DISABLE_SAFE_RENEGOTIATION`: without them exit 35
+`unsafe legacy renegotiation disabled`, with either exit 0. The value is a comma-separated list, each name in any case with `+`,
+`-` or nothing before it; the first name a client does not take (unknown, empty, or one of a server's such as `ServerPreference`)
+ends the list, and those before it stand. A renegotiation without the extension is still refused: that was not measured. The two
+are part of the TLS session key.

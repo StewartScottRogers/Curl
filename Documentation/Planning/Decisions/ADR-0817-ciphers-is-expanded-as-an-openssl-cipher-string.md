@@ -79,3 +79,14 @@ ClientHello it sends to `openssl s_server`, each alias as `ALIAS:@SECLEVEL=0` an
   schemes can sign for: an RSA-only list drops the ECDSA and DSS suites, an ECDSA-only one (Ed25519 and
   Ed448 included) also the static-RSA ones. Anonymous suites stay. With nothing left and no TLS 1.3 it is
   exit 35 `no ciphers available` before the ClientHello.
+
+## Amendment (BL-7460, 2026-12-27)
+
+Decided by Claude under Stewart's delegation. This replaces what the amendment above says of `SUITEB*`. A `--ciphers` or
+`CipherString` value that starts `SUITEB128ONLY`, `SUITEB128C2`, `SUITEB128` or `SUITEB192` turns OpenSSL's Suite B mode on
+and the rest of the value is ignored; the word anywhere else selects nothing. The mode's suites, groups and signature schemes
+replace every other list, `--curves` and `--sigalgs` included (still read, and still refused when unusable). Key shares stay
+the default ones, though the hello does not list their groups; when `--curves` or `openssl.cnf` names groups, one share is
+sent, for the mode's first group. Turned on by `openssl.cnf` it stays on whatever `--ciphers` names, unless that names another
+mode. Under `--tlsv1.3` curl hands OpenSSL no cipher list, so `--ciphers` turns nothing on. Measured with curl 8.24.0 on
+OpenSSL 3.5.10 by its ClientHello, over TCP; HTTP/3 is unchanged. OpenSSL's Suite B checks of the server's chain are not done.

@@ -285,7 +285,12 @@ public sealed class Tls12ClientHandshake
     private TlsAlertDescription? CheckRenegotiationInfo(byte[]? data)
     {
         // RFC 5746 section 3.4: without the extension the server may be open to renegotiation
-        // attacks, and OpenSSL, like this client, refuses it (no SSL_OP_LEGACY_SERVER_CONNECT).
+        // attacks, and OpenSSL, like this client, refuses it unless told SSL_OP_LEGACY_SERVER_CONNECT.
+        if (data is null && settings is { AcceptsServerWithoutRenegotiationInfo: true, Renegotiated: null })
+        {
+            return null;
+        }
+
         if (data is null)
         {
             readFault = TlsReadFault.UnsafeLegacyRenegotiation;
