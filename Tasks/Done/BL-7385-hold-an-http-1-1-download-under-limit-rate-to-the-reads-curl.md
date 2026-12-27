@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseBodyReader.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7385 — Hold an HTTP/1.1 download under --limit-rate to the reads curl 8.24.0 makes, so a timeout counts and writes 3072 bytes at 1K
 
@@ -33,3 +33,4 @@ Commit `fix(http): BL-7385 ...`, ADR-1983. Cause: HTTP/1.1 handed the limiter a 
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 052b874a 8df8d56d.
+- 2026-12-26: Doing -> Done. CI run 52054087591 passed

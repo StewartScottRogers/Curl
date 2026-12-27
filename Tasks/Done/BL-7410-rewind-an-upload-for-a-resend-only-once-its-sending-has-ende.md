@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.Retry.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-26
 ---
 # BL-7410 — Rewind an upload for a resend only once its sending has ended, under CURLOPT_KEEP_SENDING_ON_ERROR
 
@@ -40,3 +40,4 @@ Read in the code by session lane 3 on 2026-12-26 during BL-7363, not measured. W
 
 - 2026-12-26: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: c5b745f7 10c005a2 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52054087591 passed

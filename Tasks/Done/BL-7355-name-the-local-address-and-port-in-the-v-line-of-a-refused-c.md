@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7355 — Name the local address and port in the -v line of a refused connect on Linux
 
@@ -38,3 +38,4 @@ failing members; the consumer suites passed.
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 7881dbe1 c1c60e77 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52054087591 passed
