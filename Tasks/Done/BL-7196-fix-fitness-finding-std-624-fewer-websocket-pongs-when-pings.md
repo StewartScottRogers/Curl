@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsFrameReceiver.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-27
 ---
 # BL-7196 — Fix fitness finding STD-624: Fewer WebSocket pongs when pings arrive one byte at a time
 
@@ -64,3 +64,4 @@ The finding, verbatim:
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 03eefad5 be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-24: Doing -> Backlog. Autobahn case 2.11 cannot be run here; unit test and measurements pushed, see Notes.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 03eefad5 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. No product change was needed; the difference left is speed (see Notes). CI run 52158782748 passed.
