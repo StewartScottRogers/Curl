@@ -169,6 +169,32 @@ public sealed class OpenSslSystemPolicyTests
         return OpenSslSystemPolicy.Read(name => name == "OPENSSL_CONF" ? path : null, []);
     }
 
+    // Each value measured with curl 8.24.0 on OpenSSL 3.5.10 against a TLS 1.2 server without renegotiation_info:
+    // exit 0 where this is true, exit 35 where it is false.
+    [TestMethod]
+    [DataRow("Options = UnsafeLegacyServerConnect", true)]
+    [DataRow("Options = +UnsafeLegacyServerConnect", true)]
+    [DataRow("Options = unsafelegacyserverconnect", true)]
+    [DataRow("Options = -UnsafeLegacyServerConnect", false)]
+    [DataRow("Options = UnsafeLegacyRenegotiation", true)]
+    [DataRow("Options = UnsafeLegacyServerConnect,-UnsafeLegacyServerConnect", false)]
+    [DataRow("Options = Bugs, UnsafeLegacyServerConnect", true)]
+    [DataRow("Options = NoSuch,UnsafeLegacyServerConnect", false)]
+    [DataRow("Options = UnsafeLegacyServerConnect,NoSuch", true)]
+    [DataRow("Options = ServerPreference,UnsafeLegacyServerConnect", false)]
+    [DataRow("Options = ,,UnsafeLegacyServerConnect", false)]
+    [DataRow("Options = UnsafeLegacyServerConnect UnsafeLegacyRenegotiation", false)]
+    [DataRow("Options = SessionTicket,-Compression,EmptyFragments,EncryptThenMac,NoRenegotiation,UnsafeLegacyServerConnect", true)]
+    [DataRow("1.Options = UnsafeLegacyServerConnect\n2.Options = Bugs", true)]
+    [DataRow("Options = Bugs", false)]
+    public void Read_Options_SaysWhetherAServerWithoutRenegotiationInfoIsAccepted(string command, bool accepted)
+    {
+        var policy = PolicyOf(command);
+
+        Assert.AreEqual(accepted, policy.AcceptsServerWithoutRenegotiationInfo);
+        Assert.AreEqual(accepted, policy.Text is not null);
+    }
+
     private static string? Joined(IReadOnlyList<TlsCipherSuite>? suites) => suites is null ? null : string.Join(':', suites);
 
     private OpenSslSystemPolicy PolicyOf(string commands) => PolicyIn(_directory, commands);

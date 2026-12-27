@@ -13,18 +13,21 @@ internal static class Pkcs12RsaKeyParts
     private const string RsaOid = "1.2.840.113549.1.1.1";
 
     /// <summary>
-    /// The <c>PrivateKeyInfo</c> with its parts made to agree, when it is an RSA key with a wrong one that the others give; else the
-    /// bytes unchanged.
+    /// The <c>PrivateKeyInfo</c> with its parts made to agree, when it is an RSA key with a wrong one that the primes give; else the
+    /// bytes unchanged. <c>SignsWrongly</c> says that neither the private exponent nor the CRT parts were right: curl's OpenSSL
+    /// build then sends a signature the server refuses, so the key repaired here must not sign rightly either.
     /// </summary>
-    public static byte[] MadeConsistent(byte[] privateKeyInfo)
+    public static (byte[] PrivateKeyInfo, bool SignsWrongly) MadeConsistent(byte[] privateKeyInfo)
     {
         try
         {
-            return ReadRsaKey(privateKeyInfo) is { } key && Repaired(key) is { } repaired ? Encode(repaired) : privateKeyInfo;
+            return ReadRsaKey(privateKeyInfo) is { } key && WithBothPrimes(key) is { } primes && Repaired(key, primes) is { } repaired
+                ? (Encode(repaired), !HasRightCrtParts(primes) && !HasRightPrivateExponent(primes))
+                : (privateKeyInfo, false);
         }
         catch (AsnContentException)
         {
-            return privateKeyInfo;
+            return (privateKeyInfo, false);
         }
     }
 
@@ -44,14 +47,9 @@ internal static class Pkcs12RsaKeyParts
         return new(key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger());
     }
 
-    // Null when the parts already agree, or too many are wrong to tell the key: curl's handshake then fails, which is not matched.
-    private static RsaKey? Repaired(RsaKey key)
+    // Null when the parts already agree.
+    private static RsaKey? Repaired(RsaKey key, RsaKey primes)
     {
-        if (WithBothPrimes(key) is not { } primes || !(HasRightCrtParts(primes) || HasRightPrivateExponent(primes)))
-        {
-            return null;
-        }
-
         var p = primes.P - 1;
         var q = primes.Q - 1;
         var d = InverseOf(primes.E, p * q / BigInteger.GreatestCommonDivisor(p, q));

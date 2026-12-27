@@ -266,6 +266,17 @@ public sealed class Tls12ClientHandshakeFailureTests
     }
 
     [TestMethod]
+    public void AServerWithoutSecureRenegotiationIsAcceptedWhereLegacyServersAre()
+    {
+        Tls12ClientHandshake client = Client(DefaultSettings with { AcceptsServerWithoutRenegotiationInfo = true });
+
+        Tls12HandshakeOutput output = Run(client, new Tls12TestServer(Ecdsa()) { SendRenegotiationInfo = false });
+
+        Assert.IsNull(output.Failure);
+        Assert.IsTrue(client.IsComplete);
+    }
+
+    [TestMethod]
     [DataRow(new byte[] { 1 }, TlsAlertDescription.DecodeError)]
     [DataRow(new byte[] { 1, 7 }, TlsAlertDescription.HandshakeFailure)]
     public void ARenegotiationInfoThatIsMalformedOrNotEmptyFails(byte[] data, TlsAlertDescription alert)
