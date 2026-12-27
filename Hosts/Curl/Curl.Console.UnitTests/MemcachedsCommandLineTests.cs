@@ -49,6 +49,15 @@ public sealed class MemcachedsCommandLineTests
     }
 
     [TestMethod]
+    public async Task RunAsync_UserAndPasswordInTheUrl_LogInAsUDoes()
+    {
+        var run = await RunAsync([Wanted, "STORED\r\n", Value], "memcached://alice:s3cret@cache/get/k");
+
+        Assert.AreEqual(0, run.ExitCode, run.Error);
+        Assert.AreEqual(Login + "get k\r\n", run.Server.SentText);
+    }
+
+    [TestMethod]
     public async Task RunAsync_SeveralUrls_AsksOnceForTheConnection()
     {
         var run = await RunAsync([Wanted, "STORED\r\n", Value, Value], "-u", "alice:s3cret", "memcached://cache/get/k", "memcached://cache/get/k");
@@ -79,9 +88,10 @@ public sealed class MemcachedsCommandLineTests
     [DataRow(":s3cret", "memcached://cache/get/k")]
     [DataRow("alice:two words", "memcached://cache/get/k")]
     [DataRow("al\tice:s3cret", "memcacheds://cache/get/k")]
+    [DataRow("unused", "memcached://al%20ice:s3cret@cache/get/k")]
     public async Task RunAsync_CredentialsThatCannotBeSent_AreExit67BeforeConnecting(string user, string url)
     {
-        var run = await RunAsync([], "-sS", "-u", user, url);
+        var run = await RunAsync([], user == "unused" ? ["-sS", url] : ["-sS", "-u", user, url]);
 
         Assert.AreEqual(67, run.ExitCode, run.Error);
         Assert.AreEqual(0, run.Server.Connections);
