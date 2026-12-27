@@ -128,6 +128,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     internal bool IsUploadStopped => StopsUploadAtErrorStatus && isErrorStatusReceived;
 
+    /// <summary>Gets a value indicating whether a final 2xx head has been received.</summary>
+    internal bool HasReceivedFinal2xx => isFinalHeadReceived && !isErrorStatusReceived;
+
     /// <summary>The body length the final head promises (RFC 9113 section 8.1.1), or <see langword="null" /> when it promises none.</summary>
     private long? promisedBodyLength;
 

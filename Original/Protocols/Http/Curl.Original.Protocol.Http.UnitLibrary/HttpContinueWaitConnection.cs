@@ -278,9 +278,14 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// Gets a value indicating whether the first status line received is a final 2xx, which lets
     /// the body go on: a send that then fails still delivers that response first, as curl 8.22.0
     /// does (BL-4909). Its bytes stay in this connection's replay buffer, so a reset the send
-    /// causes does not lose them.
+    /// causes does not lose them. An HTTP/2 stream that has received the head answers for it at once, since the body write
+    /// that takes the head's frame can fail before the wait's own read of the status line has run (BL-7426).
     /// </summary>
-    internal bool AnsweredWithFinal2xx => statusLineRead is { IsCompletedSuccessfully: true } && firstStatusCode is >= 200 and < 300;
+    internal bool AnsweredWithFinal2xx => StreamReceivedFinal2xx || StatusLineReadFinal2xx;
+
+    private bool StreamReceivedFinal2xx => Http2Stream is { HasReceivedFinal2xx: true };
+
+    private bool StatusLineReadFinal2xx => statusLineRead is { IsCompletedSuccessfully: true } && firstStatusCode is >= 200 and < 300;
 
     /// <summary>Gets a value indicating whether the server ended the connection while the wait read it.</summary>
     internal bool EndedByServer { get; private set; }
