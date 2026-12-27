@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests, Transfer/Core/Curl.Core.UnitLibrary/AltSvc]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7405 — Fix the dotnet format failures in the Ws tests and Core AltSvc sources
 
@@ -32,3 +32,4 @@ Seen in BL-7139 and BL-7273: import order in WsProtocolHandlerStopsAtCloseTests.
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: ffc75135.
+- 2026-12-26: Doing -> Done. CI run 52043488552 passed
