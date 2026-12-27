@@ -47,10 +47,10 @@ public sealed class HttpReplyHeadCutByTimeoutTests
                 MaxTime = TimeSpan.FromSeconds(1),
                 Http = new HttpRequestOptions { Version = HttpVersionPreference.Http11 },
             }).AsTask();
-        await connection.Stalled;
+        await connection.Stalled.WaitAsync(TimeSpan.FromSeconds(30));
         time.Advance(TimeSpan.FromMilliseconds(1000));
 
-        TransferResult result = await transfer;
+        TransferResult result = await transfer.WaitAsync(TimeSpan.FromSeconds(30));
 
         string statusLine = "< " + reply[..(reply.IndexOf('\n') + 1)];
         string[] expected = [statusLine, .. shownBefore.Split('|', StringSplitOptions.RemoveEmptyEntries), TimedOut, .. shownAfter.Split('|', StringSplitOptions.RemoveEmptyEntries)];
@@ -58,6 +58,8 @@ public sealed class HttpReplyHeadCutByTimeoutTests
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(written, Encoding.Latin1.GetString(headerOutput.ToArray()));
         Assert.AreEqual(headers, result.Report!.ResponseHeadersStored);
+        Assert.AreEqual(headers, result.Report.HeaderCount);
+        Assert.AreEqual(written.Length, result.Report.HeaderSize);
         CollectionAssert.AreEqual(expected, shown);
     }
 }

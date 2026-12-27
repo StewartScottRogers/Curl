@@ -306,6 +306,9 @@ internal sealed class HttpResponseHeadReader
     /// </summary>
     internal int HeadersStoredSoFar => HeadersStoredBefore + informationalHeaderCount + builder.HeaderCountWithPending;
 
+    /// <summary>Gets the headers of a head <c>-m</c> cut, as <c>%{num_headers}</c> and <c>%header{}</c> read them.</summary>
+    internal IReadOnlyList<KeyValuePair<string, string>> HeadersSoFar => [.. builder.HeadersWithPending.Select(header => KeyValuePair.Create(header.Name, header.Value))];
+
     /// <summary>
     /// Reports what <c>-v</c> shows, after the <c>-m</c> timeout message, of a header line that was still held when the
     /// time passed, as curl 8.24.0 does (measured, BL-7401): a whole colon-less line with

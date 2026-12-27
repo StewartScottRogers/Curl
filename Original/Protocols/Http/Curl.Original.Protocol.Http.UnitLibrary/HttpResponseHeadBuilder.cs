@@ -52,6 +52,9 @@ internal sealed class HttpResponseHeadBuilder
     /// </summary>
     internal int HeaderCountWithPending => headers.Count + (hasPendingHeader ? 1 : 0);
 
+    /// <summary>Gets the head's headers, one still awaiting a continuation included.</summary>
+    internal IReadOnlyList<HttpResponseHeader> HeadersWithPending => hasPendingHeader ? [.. headers, PendingHeader] : [.. headers];
+
     /// <summary>
     /// Starts the next response's head with its status line, dropping the previous head's
     /// headers but keeping its bytes.

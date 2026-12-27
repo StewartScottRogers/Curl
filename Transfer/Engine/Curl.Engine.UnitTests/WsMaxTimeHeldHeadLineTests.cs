@@ -33,9 +33,9 @@ public sealed class WsMaxTimeHeldHeadLineTests
         easy.ToolEvents = new EngineToolTransferEvents(events, new EngineTransferState(), () => 0);
 
         Task<CurlCode> perform = easy.PerformAsync(CancellationToken.None).AsTask();
-        await server.Waiting.Task;
+        await server.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(30));
         clock.Advance(TimeSpan.FromSeconds(8));
-        CurlCode code = await perform;
+        CurlCode code = await perform.WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.AreEqual(CurlCode.OperationTimedOut, code);
         string[] lastLines = [.. events.Lines.TakeLast(4)];
