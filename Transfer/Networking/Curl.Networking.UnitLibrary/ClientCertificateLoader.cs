@@ -605,8 +605,9 @@ internal static class ClientCertificateLoader
         byte[] decrypted = [];
         try
         {
-            decrypted = Pkcs12Decryption.WithFirstKeyAlone(contents, passphrase ?? string.Empty, withLegacySchemes);
-            return LoadDecryptedPkcs12(decrypted, securityLevel);
+            decrypted = Pkcs12Decryption.WithFirstKeyAlone(contents, passphrase ?? string.Empty, withLegacySchemes, out var signsWrongly);
+            var loaded = LoadDecryptedPkcs12(decrypted, securityLevel);
+            return signsWrongly && loaded.Certificate is { } certificate ? (WithSpoiledSignatures(certificate), null) : loaded;
         }
         catch (CipherFinalBlockLengthException)
         {
@@ -624,6 +625,21 @@ internal static class ClientCertificateLoader
         finally
         {
             CryptographicOperations.ZeroMemory(decrypted);
+        }
+    }
+
+    // The certificate with a key that signs what the server refuses, as curl's OpenSSL build signs with a key whose private
+    // exponent and CRT parts are all wrong (BL-7378). The loaded key is the one recomputed from the primes, which only RSA has.
+    private static HandBuiltKeyCertificate WithSpoiledSignatures(X509Certificate2 certificate)
+    {
+        using (certificate)
+        {
+            var withChain = certificate as ClientCertificateWithChain;
+            SpoiledSignatureTlsSigningKey signingKey = new(new RsaTlsSigningKey(certificate.GetRSAPrivateKey()!));
+            return new(certificate, withChain?.FurtherCertificates ?? [], signingKey)
+            {
+                HasFurtherKeyBelowSecurityLevel = withChain?.HasFurtherKeyBelowSecurityLevel ?? false,
+            };
         }
     }
 

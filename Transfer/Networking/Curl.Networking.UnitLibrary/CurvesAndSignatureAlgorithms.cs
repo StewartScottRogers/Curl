@@ -36,11 +36,12 @@ internal static class CurvesAndSignatureAlgorithms
     /// <param name="options">The connection's TLS options.</param>
     /// <param name="matchesSchannelBuild">Whether to ignore both options, as curl's Schannel build does.</param>
     /// <param name="securityLevel">The OpenSSL security level a group or scheme must reach; 0 offers every one.</param>
+    /// <param name="suiteB">The Suite B mode whose groups and schemes replace the ones the options name, once those are read.</param>
     /// <returns>The profile to offer, or the failure that stops the handshake before it starts.</returns>
-    public static (ClientHelloProfile? Profile, ConnectResult? Failure) Apply(ClientHelloProfile profile, TlsClientOptions options, bool matchesSchannelBuild, int securityLevel) =>
-        matchesSchannelBuild ? (profile, null) : ApplyAsOpenSslBuild(profile, options, securityLevel);
+    public static (ClientHelloProfile? Profile, ConnectResult? Failure) Apply(ClientHelloProfile profile, TlsClientOptions options, bool matchesSchannelBuild, int securityLevel, OpenSslSuiteB? suiteB = null) =>
+        matchesSchannelBuild ? (profile, null) : ApplyAsOpenSslBuild(profile, options, securityLevel, suiteB);
 
-    private static (ClientHelloProfile? Profile, ConnectResult? Failure) ApplyAsOpenSslBuild(ClientHelloProfile profile, TlsClientOptions options, int securityLevel)
+    private static (ClientHelloProfile? Profile, ConnectResult? Failure) ApplyAsOpenSslBuild(ClientHelloProfile profile, TlsClientOptions options, int securityLevel, OpenSslSuiteB? suiteB)
     {
         var groups = ReadCurves(profile, options.Curves ?? options.SystemPolicy.Groups, securityLevel);
         if (groups is null)
@@ -54,7 +55,8 @@ internal static class CurvesAndSignatureAlgorithms
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.SignatureAlgorithmsRefused(options.SignatureAlgorithms!)));
         }
 
-        return Offer(profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = [.. schemes.Where(scheme => OfferedSecurityLevel.OfSignatureScheme(scheme) >= securityLevel)] }, ReachesTls13(options));
+        var applied = profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = [.. schemes.Where(scheme => OfferedSecurityLevel.OfSignatureScheme(scheme) >= securityLevel)] };
+        return Offer(suiteB?.Narrow(applied, (options.Curves ?? options.SystemPolicy.Groups) is not null) ?? applied, ReachesTls13(options));
     }
 
     /// <summary>

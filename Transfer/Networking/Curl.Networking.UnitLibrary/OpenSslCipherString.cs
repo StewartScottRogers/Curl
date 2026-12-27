@@ -62,13 +62,6 @@ internal sealed class OpenSslCipherString
 
     // Suite B's aliases, in their own order rather than the table's. Only their suites are taken: Curl does not narrow
     // the groups and signature schemes as OpenSSL's Suite B mode does.
-    private static readonly (string Alias, string[] Names)[] SuiteBAliases =
-    [
-        ("SUITEB128", ["ECDHE-ECDSA-AES128-GCM-SHA256", "ECDHE-ECDSA-AES256-GCM-SHA384"]),
-        ("SUITEB128ONLY", ["ECDHE-ECDSA-AES128-GCM-SHA256"]),
-        ("SUITEB192", ["ECDHE-ECDSA-AES256-GCM-SHA384"]),
-    ];
-
     private static readonly FrozenDictionary<string, TlsCipherSuite[]> SuitesByAlias = BuildSuitesByAlias();
 
     private readonly string _value;
@@ -99,6 +92,11 @@ internal sealed class OpenSslCipherString
     /// </returns>
     public static IReadOnlyList<TlsCipherSuite>? Expand(string value)
     {
+        if (OpenSslSuiteB.NamedBy(value) is { } suiteB)
+        {
+            return suiteB.Suites;
+        }
+
         var expansion = new OpenSslCipherString(value);
         return expansion.ApplyAllRules() ? expansion._active : null;
     }
@@ -112,6 +110,12 @@ internal sealed class OpenSslCipherString
     /// <returns>The level, 0 to 5, or <see langword="null" /> when no command sets one.</returns>
     public static int? SecurityLevelIn(string value)
     {
+        // Suite B replaces the whole value, commands and all.
+        if (OpenSslSuiteB.NamedBy(value) is not null)
+        {
+            return null;
+        }
+
         var expansion = new OpenSslCipherString(value);
         expansion.ApplyAllRules();
         return expansion._securityLevel;
@@ -163,11 +167,6 @@ internal sealed class OpenSslCipherString
         foreach (var (openSslName, suite) in OpenSslCipherSuites.NamedTls12Suites)
         {
             byAlias[openSslName] = [suite];
-        }
-
-        foreach (var (alias, suiteNames) in SuiteBAliases)
-        {
-            byAlias[alias] = [.. suiteNames.Select(name => OpenSslCipherSuites.Find(name)!.Value)];
         }
 
         return byAlias.ToFrozenDictionary(StringComparer.Ordinal);
