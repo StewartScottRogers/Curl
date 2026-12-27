@@ -29,3 +29,4 @@ Seen once by session lane 2 on 2026-12-26 in `Curl.Extension.EncryptedDns.UnitTe
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 6e02aa52.

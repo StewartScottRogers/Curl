@@ -29,3 +29,4 @@ Measured on 2026-12-22 during BL-6996 (lane worktree, SDK 10.0.405): with --coll
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: fff958a3.
