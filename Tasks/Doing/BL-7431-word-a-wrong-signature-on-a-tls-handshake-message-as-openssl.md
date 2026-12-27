@@ -40,3 +40,4 @@ Only this one case was measured. Measure the other kinds of key, and the signatu
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: a9fc223b b423458d c271975f.

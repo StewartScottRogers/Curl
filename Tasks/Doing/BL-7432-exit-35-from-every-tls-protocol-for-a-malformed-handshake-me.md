@@ -35,3 +35,4 @@ Left over from BL-7414 (ADR-1991). Measured by session lane 6 on 2026-12-26 on W
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 2db1bf03 25ac970e c271975f.
