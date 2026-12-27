@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: [BL-7398]
-touches: [Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Syslog, Conformance/Extended/Curl.Conformance.Extended.UnitTests/Syslog]
+touches: [Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Syslog, Conformance/Extended/Curl.Conformance.Extended.UnitTests/Syslog, Documentation/Conformance/Extended/Syslog.md, Documentation/Protocols.md]
 requirement: none
 created: 2026-12-25
 completed:
@@ -24,14 +24,17 @@ The Coap folders of the same two projects are the model: a small reference recei
 
 ## Acceptance criteria
 
-- [ ] A reference receiver reads RFC 5424 messages from UDP, TCP and TLS, written without using the syslog library.
-- [ ] Cases S1 to S6 pass over UDP, TCP and TLS, compared byte for byte.
-- [ ] Cases C1 to C4 pass, with the exit code checked and, for C1 and C2, that nothing was sent.
-- [ ] The tests are platform-neutral, S4's `café` included.
-- [ ] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] A reference receiver reads RFC 5424 messages from UDP, TCP and TLS, written without using the syslog library.
+- [x] Cases S1 to S6 pass over UDP, TCP and TLS, compared byte for byte.
+- [x] Cases C1 to C4 pass, with the exit code checked and, for C1 and C2, that nothing was sent.
+- [x] The tests are platform-neutral, S4's `café` included.
+- [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- `SyslogReferenceReceiver` in the conformance library reads and checks every message; `Documentation/Conformance/Extended/Syslog.md` lists S1-S6 and C1-C4. No case found a fault in curl.
+- The Syslog and requirement-matrix tests also pass in Ubuntu WSL.
 
 ## Log
 
