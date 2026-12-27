@@ -1,6 +1,7 @@
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.OAuth2.Cache;
 using Curl.Extension.OAuth2.Flows;
+using Curl.Extension.OAuth2.Http;
 using Curl.Extension.OAuth2.Options;
 using Curl.Protocol.Abstractions;
 
@@ -99,7 +100,7 @@ public sealed class FitnessExt304Tests
             ("oauth2-client-credentials", "https://server.example.com/token"), ("oauth2-client-id", "cid"), ("oauth2-client-secret", "s"), ("oauth2-token-cache", cacheDirectory ?? string.Empty)))!;
         List<string> sent = [];
         var result = await hook.ExecuteAsync(
-            new TransferContext { Url = CurlUrl.Parse("https://api.example.com/resource"), Output = new MemoryStream(), Http = new HttpRequestOptions() },
+            new TransferContext { Url = CurlUrl.Parse("https://api.example.com/resource"), Output = new MemoryStream(), Http = new Curl.Protocol.Abstractions.HttpRequestOptions() },
             new TransferHookServices(connector, new RecordedListener(ListenResult.Failed(CurlExitCode.CouldntConnect, "no"))),
             context =>
             {

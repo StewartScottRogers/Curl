@@ -13,7 +13,7 @@ public sealed class Tls13UnlistedKeyShareTests
 
         if (allowed)
         {
-            Assert.IsNotEmpty(client.Start().MessagesToSend);
+            Assert.IsNotEmpty(client.Start().BytesToSend);
         }
         else
         {

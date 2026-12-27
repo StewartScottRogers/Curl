@@ -1,3 +1,5 @@
+using Curl.Tls;
+
 namespace Curl.Networking;
 
 /// <summary>
