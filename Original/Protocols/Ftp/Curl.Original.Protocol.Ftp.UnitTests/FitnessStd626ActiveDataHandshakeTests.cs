@@ -59,13 +59,13 @@ public sealed class FitnessStd626ActiveDataHandshakeTests
 
         TransferResult result = await RunAsync(
             "200 EPRT ok\r\n200 Type set\r\n150 go\r\n226 done\r\n",
-            Handshake(ConnectResult.Connected(ScriptedConnection.FromReplies("a.txt\r\n"))),
+            Handshake(ConnectResult.Connected(ScriptedConnection.FromReplies("a.txt\n"))),
             new LatePendingConnection(ConnectResult.Connected(plaintext)),
             url: "ftps://h/",
             output: output);
 
         Assert.IsTrue(result.IsSuccess, result.ErrorMessage);
-        Assert.AreEqual("a.txt\r\n", Encoding.Latin1.GetString(output.ToArray()));
+        Assert.AreEqual("a.txt\n", Encoding.Latin1.GetString(output.ToArray()));
     }
 
     [TestMethod]
