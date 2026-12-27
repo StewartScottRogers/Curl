@@ -78,6 +78,7 @@ public sealed partial class HttpProtocolHandler
             return false;
         }
 
+        ReadInterimHeadsDuringUpload(upload.ServerStoppableStream as Http2StreamConnection, headReader);
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
             await upload.WriteHeadBeforeContinueAsync(requestBody, cancellationToken).ConfigureAwait(false);
@@ -107,6 +108,26 @@ public sealed partial class HttpProtocolHandler
         upload.EarlyResponseRead = watch;
         await sending.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
         return false;
+    }
+
+    /// <summary>
+    /// Has <paramref name="stream" /> read each 1xx head that arrives while it sends the body, which reports and writes it
+    /// at once, as curl 8.24.0 does (measured, BL-7383).
+    /// </summary>
+    private static void ReadInterimHeadsDuringUpload(Http2StreamConnection? stream, HttpResponseHeadReader headReader)
+    {
+        if (stream is null)
+        {
+            return;
+        }
+
+        stream.FrameTakenWhileSending = async cancellationToken =>
+        {
+            while (headReader.InterimHeadsRead < stream.InterimHeadsReceived)
+            {
+                await headReader.ReadInterimHeadAsync(cancellationToken).ConfigureAwait(false);
+            }
+        };
     }
 
     /// <summary>Reports the request sent, unless its body is still being sent while the response is read, which reports it itself.</summary>

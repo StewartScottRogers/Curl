@@ -411,7 +411,43 @@ internal sealed class HttpResponseHeadReader
             throw EmptyReply();
         }
 
+        await WriteInterimHeadAsync(statusLine, cancellationToken).ConfigureAwait(false);
         return null;
+    }
+
+    /// <summary>
+    /// Gets what writes the heads' next bytes to the header output each time a 1xx head has been read, so that it is
+    /// written when it arrives and not with the final head, as curl 8.24.0 writes it (measured, BL-7383); by default nothing.
+    /// </summary>
+    internal Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> WriteInterimHead { get; init; } = WriteNothing;
+
+    private static readonly Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> WriteNothing = static (_, _) => ValueTask.CompletedTask;
+
+    /// <summary>Gets how many 1xx heads have been read.</summary>
+    internal int InterimHeadsRead { get; private set; }
+
+    /// <summary>Gets how many of the heads' bytes <see cref="WriteInterimHead" /> was given, which no later write of the heads repeats.</summary>
+    internal int InterimBytesWritten { get; private set; }
+
+    /// <summary>Gives <see cref="WriteInterimHead" /> the 1xx head just read; a write that fails fails the transfer with that head's status.</summary>
+    /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
+    private async ValueTask WriteInterimHeadAsync(HttpStatusLine statusLine, CancellationToken cancellationToken)
+    {
+        InterimHeadsRead++;
+        byte[] heads = builder.HeadBytesSoFar();
+        ReadOnlyMemory<byte> next = heads.AsMemory(InterimBytesWritten);
+        InterimBytesWritten = heads.Length;
+        try
+        {
+            await WriteInterimHead(next, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpTransferException failure)
+        {
+            failure.HeadBytesBeforeFailure = heads;
+            failure.StatusLineBeforeFailure = statusLine;
+            failure.HeadersStoredBeforeFailure = HeadersStoredBefore + informationalHeaderCount;
+            throw;
+        }
     }
 
     /// <summary>
@@ -1098,7 +1134,8 @@ internal sealed class HttpResponseHeadReader
 
     /// <summary>
     /// Writes the final head to the header output as curl does, each header reported to <see cref="Events" /> just
-    /// before its lines are written: the bytes before a header go out, then that header is released. A write that
+    /// before its lines are written: the bytes before a header go out, then that header is released. The 1xx heads
+    /// <see cref="WriteInterimHead" /> has written are left out. A write that
     /// fails therefore leaves the headers after the failed line unreported and untold to <see cref="HeaderReceived" />,
     /// and the empty line unreported unless it is the line that failed (curl 8.24.0, measured 2026-12-23, BL-7229).
     /// Headers <see cref="ReadAsync" /> did not hold (<see cref="LeavesFinalHeadHeld" />) are already reported.
@@ -1109,7 +1146,7 @@ internal sealed class HttpResponseHeadReader
     /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
     internal async ValueTask WriteHeadReportingEachHeaderFirstAsync(ReadOnlyMemory<byte> headBytes, Func<ReadOnlyMemory<byte>, ValueTask> write)
     {
-        int written = 0;
+        int written = InterimBytesWritten;
         try
         {
             while (heldHeaders is [{ IsActedOn: true } held, ..])
