@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitTests/MqttProtocolHandlerTransferEventsTests.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-26
 ---
 # BL-7411 — Keep the MQTT stalled-payload test from advancing its clock twice
 
@@ -26,7 +26,7 @@ It failed once, on Linux, in CI run 52049946516 (commit c6d1175632, which change
 - [x] The test advances the clock only as far as the case needs, and passes 500 runs in a row under load.
 - [x] It still fails if the line is not written after a second, or is written before.
 - [x] Other tests that advance a manual clock in a loop until a transfer ends are checked for the same race; any that has it is fixed here or has a task.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -39,3 +39,4 @@ It failed once, on Linux, in CI run 52049946516 (commit c6d1175632, which change
 
 - 2026-12-26: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: b295beb2 e4438a68 05663de7 99412523 5b435bc9.
+- 2026-12-26: Doing -> Done. CI run 52055358676 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/TlsHandshakeFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7346 — Word a malformed TLS handshake message as curl does
 
@@ -39,7 +39,7 @@ Only a hostile or broken server sends these.
 
 - [x] Each row above ends with curl 8.24.0's text and exit code on the OpenSSL build.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected text (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -54,3 +54,4 @@ Done by session lane 6 on 2026-12-26 in commit `5a2dbb2c3c`.
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: cdd1a964 cbb2dc70 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52055358676 passed

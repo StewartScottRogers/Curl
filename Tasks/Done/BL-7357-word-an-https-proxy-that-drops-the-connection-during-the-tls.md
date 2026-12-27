@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7357 — Word an HTTPS proxy that drops the connection during the TLS handshake as curl does
 
@@ -47,3 +47,4 @@ The first is .NET's own text, with two full stops, which curl never prints. The 
 
 - 2026-12-24: Created.
 - 2026-12-25: Backlog -> Doing. Criteria at claim: 20ef5612 f9f45ffa 47f88e4b c271975f.
+- 2026-12-26: Doing -> Done. CI run 52055358676 passed
