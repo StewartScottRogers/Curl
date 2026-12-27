@@ -146,6 +146,7 @@ public sealed partial class HttpProtocolHandler
         {
             Events = context.Events,
             LeavesFinalHeadHeld = context.HeaderOutput is not null,
+            WriteInterimHead = (bytes, cancellationToken) => WriteHeadersAsync(context.HeaderOutput, bytes, cancellationToken),
             HeadersStoredBefore = body.HeadersStoredBefore,
             LineReporting = line => (requestStream as Http3StreamConnection)?.EchoResponseLineBefore(line),
             LineReported = line => EchoResponseLineAfter(requestStream, connection, line),

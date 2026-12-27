@@ -582,6 +582,15 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
     }
 
+    /// <summary>Gets how many 1xx heads have been received.</summary>
+    internal int InterimHeadsReceived { get; private set; }
+
+    /// <summary>
+    /// Gets or sets what is called while the body is sent, before each wait for the peer, whichever read took the frames that
+    /// have arrived by then; it may read this stream as far as they go. By default nothing.
+    /// </summary>
+    internal Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
+
     /// <summary>
     /// Sends <paramref name="data" />, taking a frame whenever the windows are used up, until it
     /// has gone, the response's end stops it, or a stopped upload withholds the rest. What the response's end
@@ -595,6 +604,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         while (!data.IsEmpty && !StopsSendingData)
         {
             int framesSeen = framesTaken;
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
             Http2QueuedData queued = await QueueBodyDataAsync(data[..Math.Min(data.Length, ReadChunkLength)], cancellationToken).ConfigureAwait(false);
             data = data[queued.Length..];
             await ReceiveUntilGoneOutAsync(queued.GoneOut, cancellationToken).ConfigureAwait(false);
@@ -643,6 +653,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                 session.LeaveUploadUnfinished();
                 return;
             }
+
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
 
             // The next piece finds out itself whether the window is still short; until then a frame is waited for as ever.
             DataRefusedAtFrame = null;
@@ -1177,6 +1189,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields)));
         isAnyHeadReceived = true;
         isFinalHeadReceived = statusCode >= 200;
+        InterimHeadsReceived += isFinalHeadReceived ? 0 : 1;
         isErrorStatusReceived = statusCode >= 300;
         promisedBodyLength = PromisedBodyLengthOf(statusCode, fields);
         forbidsTrailerContentLength = statusCode == 204 || fields.Any(field => field.Name == "content-length");
