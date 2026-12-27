@@ -150,7 +150,7 @@ public sealed class FtpProtocolHandlerDataConnectFailureTests
             "ftp://localhost:47709/f.txt",
             "227 Entering Passive Mode (127,0,0,2,0,1)",
             skipPasvIp: true,
-            ConnectResult.Refused("Failed to connect to localhost:1 after 2263 ms: Could not connect to server"),
+            ConnectResult.Refused("Failed to connect to 127.0.0.1:1 after 2263 ms: Could not connect to server"),
             new RecordingTransferEvents(),
             reports: null,
             new IPEndPoint(IPAddress.Loopback, 47709));
