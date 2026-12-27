@@ -107,3 +107,17 @@ task's Notes).
   is handed over to its reader then, not once the source gives more.
 - A reset met during either wait is the read's failure, exit 56, on every platform. The exit 52 off Windows of the amendments above is for a reset met while a
   piece is written.
+
+## Amendment, 2026-12-27 (BL-7438, BL-7433): the last bytes of a challenged upload are sent, and an ended response waits for no source
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 over plain HTTP/1.1 on Linux and Windows (the
+tasks' Notes).
+
+- A 401 or 407 that arrives with fewer than 2000 bytes of a body of known length left does not stop the upload at its status line: its head is read beside the
+  upload, as a 200's is. If a second request answers it and the connection stays open, the rest is sent, the body is rewound after that, and the
+  connection is used again. If not, the rest is given up as soon as the head is read. This narrows the amendment for BL-7410.
+- What is left is counted in whole writes: one still held up counts as unsent, where curl counts the bytes the socket took.
+- What a chunked source gave after the wait for `100 Continue` is sent before the source is waited for again. It was held back for the next read, so the server
+  did not see it.
+- A read of the source that cannot be cancelled, as standard input's, is left behind when the response ends the upload or the server ends the connection. curl does this for
+  `-T .` on Windows. Elsewhere, and for `-T -`, curl is blocked in that read; Curl ends without waiting for input it would not send.

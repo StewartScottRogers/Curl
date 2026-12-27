@@ -38,6 +38,13 @@ On Linux, and with `-T -` on both, curl blocks in the read of standard input and
 - Session lane 3, 2026-12-27, after BL-7435, which changed both places the Context names. Measured again on Windows with `-T .`: the four cases, and a 200 that keeps its connection, are now written when they arrive, as curl does. Left are `-v` lines only: with a closing 200
   Curl lacks `we are done reading and this is set to close, stop send` and counts what the source gave later (`abort upload after having sent 14 bytes` for curl's 7); after the wait it lacks `Done waiting for 100-continue` and, for an answer that stops
   the upload, the count in `abort upload`; a closing 413 is BL-7439. Not measured on Linux.
+- Session lane 3, 2026-12-27, second measurement. The missing `Done waiting for 100-continue` was a fault of the measuring script: the line shared its line with the progress meter. The other two were more than `-v` lines, and are fixed:
+  - After the wait for `100 Continue`, the first chunk was shown as sent but held back until the source gave more, so the server did not get it. That was the missing count.
+  - After a closing 200, Curl ended only when the source gave more, so never for a source that stays silent; that was the count of 14 bytes. curl ends at once.
+  - The same wait was found, and fixed, when the server closes or resets the connection: exit 52 or 56 now comes at once, as curl's on Windows with `-T .`.
+- Now on Windows with `-T .` every case agrees in time, output, exit code and `-v` lines, except the wording for a closing 413 (BL-7439).
+- On Linux, and with `-T -`, curl is blocked in the read. The output and exit code of the answered cases are the same; Curl ends earlier and its count can be lower. This is a change: Curl waited for the source there too. When the server ends the connection, curl
+  then fails with exit 55 where Curl gives 52 or 56, before and after this change: BL-7448.
 
 ## Log
 

@@ -35,6 +35,13 @@ The upload is stopped at the status line (`HttpEarlyResponseConnection.StopsSend
 
 ## Notes
 
+- Session lane 3, 2026-12-27. Measured over HTTP/1.1 with curl 8.24.0 and Curl on Windows and Linux, 20 cases at `--limit-rate 1000`: 401 and 407, open and closing, `--data-binary`, `-T`, `-F`, chunked, after an `Expect` wait that ran out, 1999 and 2000 bytes left.
+  - curl sends the rest and reuses the connection for a 401 or 407 with up to 1999 bytes left. It closes the connection at 2000, and for a chunked body, a closing response, and a 401 with no second request.
+  - Curl now does the same in all 20, in output, exit code, `-v` lines and what the server receives. The one difference left is the `-v` wording of a closing 401 with no second request (BL-7439).
+- A held-up write, forced on Windows with a body 1000 bytes longer than what curl gets out before the socket is full: curl sends the rest. If the server closes without reading, curl ends with exit 55, `Send failure: Connection was reset`; Curl does too,
+  where it used to repeat the request on a new connection. If the server reads on, both reuse the connection; Curl leaves out `Keep sending data to get tossed away` when the rest has gone out before it reads the 401.
+- Curl counts what is left in whole writes of at most 64 KiB, so a held-up last write that curl has almost finished can still close the connection.
+
 ## Log
 
 - 2026-12-27: Created.
