@@ -8,7 +8,7 @@ namespace Curl.Protocol.Abstractions;
 /// <c>Established connection</c> line a second time after the upgrade (measured, BL-1058).
 /// </summary>
 /// <param name="inner">The transfer's own events.</param>
-public sealed class ConnectionOpenedCapturingTransferEvents(ITransferEvents inner) : ITransferEvents
+public sealed class ConnectionOpenedCapturingTransferEvents(ITransferEvents inner) : IConnectReplyHeadWritingEvents
 {
     /// <summary>
     /// Gets the last first-connection <see cref="ConnectionOpenedEvent" /> reported, or
@@ -70,4 +70,8 @@ public sealed class ConnectionOpenedCapturingTransferEvents(ITransferEvents inne
 
     /// <inheritdoc />
     public void ReportDataReceived(ReadOnlySpan<byte> bytes) => inner.ReportDataReceived(bytes);
+
+    /// <inheritdoc />
+    public ValueTask WriteConnectReplyHeadAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken) =>
+        IConnectReplyHeadWritingEvents.PassOnAsync(inner, head, cancellationToken);
 }

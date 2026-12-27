@@ -631,6 +631,8 @@ proxy's tunnel writes the same lines, with `HttpsProxySslFilterAddedLine` before
 (`HttpProxyTunnelTrace.ReportProxyHandshakePolled`) before `CONNECT: ... negotiated`; no `[SSL-PROXY]`
 line is written. CONNECT reply heads go to the
 `IConnectReplyHeadWritingEvents` the target's events were before any trace filter wrapped them.
+The interface is in `Curl.Protocol.Abstractions`, because the protocol handlers' event wrappers implement it too and pass
+each head on with its `PassOnAsync` (BL-7458).
 Per ADR-0357's BL-1254 amendment the `[HTTPS-CONNECT]` filter goes around a connect through any
 proxy and over a Unix socket too (`SetupAndDnsFilterEvents` builds it for every route), with a
 poll-round pair after each CONNECT request head and two before `Opened SOCKS connection`; the setup
