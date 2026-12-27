@@ -98,6 +98,12 @@ internal sealed class SslStreamConnection(
         return failureText;
     }
 
+    // A socket error before any plaintext, with a read posted since the handshake as curl's Schannel build has one under
+    // -k, is that read's: curl ends with the failed receive even where its request met the reset too, exit 56 (BL-7416;
+    // measured, curl 8.24.0). As a MissingCloseNotifyException it is what a failed send reports in its place.
+    private string? MetByTheReadAhead(IOException failure) =>
+        transport.HasReadAheadBytes && !_plaintextReceived ? CurlSocketErrorText.ReceiveFailure(failure, MatchesSchannelBuild) : null;
+
     /// <summary>
     /// Gets the detector that tells, at the first read returning plaintext, how many session
     /// ticket records came before it; <see langword="null" /> when none is watching (BL-1089).
@@ -153,6 +159,10 @@ internal sealed class SslStreamConnection(
         {
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
             throw new MissingCloseNotifyException(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
+        }
+        catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
+        {
+            throw new MissingCloseNotifyException(received);
         }
 
         if (read == 0 && !buffer.IsEmpty && transport.TransportEnded)

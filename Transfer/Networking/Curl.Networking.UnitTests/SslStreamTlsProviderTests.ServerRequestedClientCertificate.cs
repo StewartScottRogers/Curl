@@ -9,8 +9,8 @@ namespace Curl.Networking;
 /// <summary>
 /// Whether a connection of <see cref="SslStreamTlsProvider" /> says the server asked for a client
 /// certificate (BL-7389). .NET calls its certificate selection callback before the handshake too,
-/// which is not such a request; the Schannel build words a reset as an aborted receive, and under
-/// <c>-k</c> reads ahead, only after a real one.
+/// which is not such a request; the Schannel build words a reset as an aborted receive only after a
+/// real one.
 /// </summary>
 public sealed partial class SslStreamTlsProviderTests
 {
