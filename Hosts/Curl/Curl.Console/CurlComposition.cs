@@ -843,6 +843,7 @@ internal static class CurlComposition
             {
                 StandardInput = standardInput ?? Stream.Null,
                 StandardError = standardError ?? TextWriter.Null,
+                ContentDecoding = HttpRecordedContent.DecodeAsync,
                 EndpointProxySelector = proxySelector is null ? null : EndpointProxySelectorOf(options, proxySelector),
             };
             TransferHooks hooks = TransferHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators, services);

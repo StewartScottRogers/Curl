@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Curl.Extension.Abstractions.Transfer;
@@ -17,6 +18,8 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
 {
     /// <summary>What a recorded URL puts in place of a user and password (ADR-1134 uses the same text for <c>url.full</c>).</summary>
     internal const string RedactedUserInfo = "REDACTED:REDACTED";
+
+    private static readonly Regex CodingFieldLine = new(@"^Content-(Encoding|Length):[^\n]*\n", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />.</summary>
     /// <param name="url">The URL as given.</param>
@@ -45,7 +48,14 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         var redacted = UrlFieldLine.Replace(text, line => UserInfo.Replace(line.Value, RedactedUserInfo + "@"));
         return redacted == text ? head : Encoding.Latin1.GetBytes(redacted);
     }
-    public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+
+    public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next) =>
+        RunAsync(context, null, next);
+
+    public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, TransferHookServices services, Func<ITransferContext, ValueTask<TransferResult>> next) =>
+        RunAsync(context, services.ContentDecoding, next);
+
+    private async ValueTask<TransferResult> RunAsync(ITransferContext context, RecordedContentDecoding? decoding, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
         if (context.Http is null)
         {
@@ -61,7 +71,7 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         {
             if (await replay.ReadAsync(key, context.CancellationToken) is { } exchange)
             {
-                return await ReplayAsync(WithUnredactedUrl(exchange, url), context);
+                return await ReplayAsync(WithUnredactedUrl(exchange, url), context, decoding);
             }
 
             if (record is null)
@@ -77,24 +87,21 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
     private static RecordedExchange WithUnredactedUrl(RecordedExchange exchange, string url) =>
         exchange.Url == CredentialQueryRedactor.Redacted(url) ? exchange with { Url = url } : exchange;
 
-    private static async Task<TransferResult> ReplayAsync(RecordedExchange exchange, ITransferContext context)
+    private static async Task<TransferResult> ReplayAsync(RecordedExchange exchange, ITransferContext context, RecordedContentDecoding? decoding)
     {
+        var headers = RecordedHead.FieldsOfLastResponse(exchange.Head);
+        if (IsPartOfAResponse(exchange, headers, context))
+        {
+            return TransferResult.Failure(CurlExitCode.PartialFile, $"The recorded exchange for {exchange.Method} {CredentialQueryRedactor.Redacted(exchange.Url)} holds only part of the response");
+        }
+
         var failMode = exchange.StatusCode >= 400 ? context.Http!.Fail : HttpFailMode.None;
-        var outcome = OutcomeOf(exchange, failMode);
-        var written = exchange.Body.Length;
+        BodyWritten written = new(exchange.Body.Length, null, null);
         if (failMode != HttpFailMode.Fail)
         {
             // HeaderOutput already is the -D stream, or a tee of it and -i's: the head goes there once (ADR-1135).
             await WriteIfGivenAsync(context.HeaderOutput, exchange.Head, context.CancellationToken);
-            if (ExceedsMaxFileSize(exchange, context))
-            {
-                outcome = TransferResult.Failure(CurlExitCode.FilesizeExceeded, WholeResultTransfer.MaxFileSizeExceeded);
-                written = 0;
-            }
-            else
-            {
-                await context.Output.WriteAsync(exchange.Body, context.CancellationToken);
-            }
+            written = await WriteBodyAsync(exchange, headers, context, decoding);
         }
         else
         {
@@ -102,22 +109,65 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
             await WriteIfGivenAsync(context.DumpHeaderOutput, exchange.Head, context.CancellationToken);
         }
 
-        var headers = RecordedHead.FieldsOfLastResponse(exchange.Head);
+        var outcome = written.Failure ?? OutcomeOf(exchange, failMode, written.Delivered ?? written.Downloaded);
         return outcome with
         {
             Report = new TransferReport
             {
                 ResponseCode = exchange.StatusCode,
                 ResponseHeaders = headers,
-                DownloadSize = written,
+                DownloadSize = written.Downloaded,
+                DeliveredSize = written.Delivered,
                 HeaderSize = exchange.Head.Length,
                 Method = exchange.Method,
                 EffectiveUrl = exchange.Url,
-                ContentType = headers.FirstOrDefault(field => field.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)).Value,
+                ContentType = ValueOf(headers, "Content-Type"),
                 RedirectUrl = RedirectTarget(exchange, headers),
             },
         };
     }
+
+    // The bytes of the recorded body that went to the output, decoded under --compressed as a live transfer decodes them.
+    private static async Task<BodyWritten> WriteBodyAsync(RecordedExchange exchange, IReadOnlyList<KeyValuePair<string, string>> headers, ITransferContext context, RecordedContentDecoding? decoding)
+    {
+        if (ExceedsMaxFileSize(exchange, context))
+        {
+            return new(0, null, TransferResult.Failure(CurlExitCode.FilesizeExceeded, WholeResultTransfer.MaxFileSizeExceeded));
+        }
+
+        if (decoding is null || !IsDecoded(context.Http!, headers))
+        {
+            await context.Output.WriteAsync(exchange.Body, context.CancellationToken);
+            return new(exchange.Body.Length, null, null);
+        }
+
+        await WriteIfGivenAsync(context.Http!.ContentCodedBodyTap, exchange.Body, context.CancellationToken);
+        var limit = context.MaxFileSize is > 0 ? context.MaxFileSize : null;
+        var decoded = await decoding(headers, exchange.Body, context.Output, limit, context.CancellationToken);
+        return new(exchange.Body.Length, decoded.BytesTransferred, decoded.IsSuccess ? null : decoded);
+    }
+
+    private static bool IsDecoded(HttpRequestOptions http, IReadOnlyList<KeyValuePair<string, string>> headers) =>
+        http.Compressed && ValueOf(headers, "Content-Encoding") is not null;
+
+    // A recording that holds less than the response is never replayed as the whole of it (EXT-306): a 206 for a request
+    // with a Content-Range for a request that asked no range, or a body shorter or longer than its Content-Length.
+    private static bool IsPartOfAResponse(RecordedExchange exchange, IReadOnlyList<KeyValuePair<string, string>> headers, ITransferContext context) =>
+        exchange.StatusCode == 206 && ValueOf(headers, "Content-Range") is not null && ExchangeKey.RangeOf(context) is null || MissesContentLength(exchange, headers);
+
+    private static bool MissesContentLength(RecordedExchange exchange, IReadOnlyList<KeyValuePair<string, string>> headers) =>
+        HasBody(exchange)
+        && ValueOf(headers, "Transfer-Encoding") is null
+        && long.TryParse(ValueOf(headers, "Content-Length"), NumberStyles.None, CultureInfo.InvariantCulture, out var length)
+        && length != exchange.Body.Length;
+
+    private static bool HasBody(RecordedExchange exchange) =>
+        exchange.Method != "HEAD" && exchange.StatusCode is >= 200 and not 204 and not 304;
+
+    private static string? ValueOf(IReadOnlyList<KeyValuePair<string, string>> headers, string name) =>
+        headers.FirstOrDefault(field => field.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+
+    private sealed record BodyWritten(long Downloaded, long? Delivered, TransferResult? Failure);
 
     private static bool ExceedsMaxFileSize(RecordedExchange exchange, ITransferContext context) =>
         context.MaxFileSize is > 0 and long limit && exchange.Body.Length > limit;
@@ -137,10 +187,10 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
     }
 
     /// <summary>The result <paramref name="failMode" /> makes of the recorded status: a failure for -f and --fail-with-body.</summary>
-    private static TransferResult OutcomeOf(RecordedExchange exchange, HttpFailMode failMode) =>
+    private static TransferResult OutcomeOf(RecordedExchange exchange, HttpFailMode failMode, long written) =>
         failMode == HttpFailMode.None
-            ? TransferResult.Success(exchange.Body.Length)
-            : TransferResult.Failure(CurlExitCode.HttpReturnedError, $"The requested URL returned error: {exchange.StatusCode}", failMode == HttpFailMode.FailWithBody ? exchange.Body.Length : 0);
+            ? TransferResult.Success(written)
+            : TransferResult.Failure(CurlExitCode.HttpReturnedError, $"The requested URL returned error: {exchange.StatusCode}", failMode == HttpFailMode.FailWithBody ? written : 0);
 
     /// <summary>The recorded 3xx's <c>Location</c> resolved against the request URL, or <see langword="null" /> when there is none.</summary>
     private static string? RedirectTarget(RecordedExchange exchange, IReadOnlyList<KeyValuePair<string, string>> headers)
@@ -158,7 +208,7 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
 
     private static async Task<TransferResult> RecordAsync(
         ExchangeDirectory directory,
-        RecordedExchange request,
+        RecordedExchange recorded,
         string key,
         ITransferContext context,
         Func<ITransferContext, ValueTask<TransferResult>> next)
@@ -166,13 +216,17 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         using MemoryStream body = new();
         using MemoryStream head = new();
         using MemoryStream dumpedHead = new();
-        var result = await next(context.WithOutputs(body, head, context.DumpHeaderOutput is null ? null : dumpedHead));
+        using MemoryStream coded = new();
+        var request = context.WithOutputs(body, head, context.DumpHeaderOutput is null ? null : dumpedHead);
+        var keepsCodedBody = context.Http!.Compressed;
+        var result = await next(keepsCodedBody ? request.WithContentCodedBodyTap(coded) : request);
+        await WriteIfGivenAsync(context.Http.ContentCodedBodyTap, coded.ToArray(), context.CancellationToken);
         await WriteIfGivenAsync(context.HeaderOutput, head.ToArray(), context.CancellationToken);
         await WriteIfGivenAsync(context.DumpHeaderOutput, dumpedHead.ToArray(), context.CancellationToken);
         await context.Output.WriteAsync(body.ToArray(), context.CancellationToken);
         if (result is { IsSuccess: true, Report: { } report })
         {
-            var failure = await TryRecordAsync(directory, key, request with { Url = CredentialQueryRedactor.Redacted(request.Url), StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, context.CancellationToken);
+            var failure = await TryRecordAsync(directory, key, AsReceived(recorded with { Url = CredentialQueryRedactor.Redacted(recorded.Url), StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, coded.ToArray(), keepsCodedBody), context.CancellationToken);
             if (failure is not null)
             {
                 return failure;
@@ -181,6 +235,25 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
 
         return result;
     }
+
+    // A recording holds the body as the server sent it, so a replay decodes it, or not, as a live transfer would
+    // (EXT-337). Where the coded bytes were not had (a coding under Transfer-Encoding), the decoded body is kept and
+    // the head's Content-Encoding and Content-Length, which describe other bytes, are left out.
+    private static RecordedExchange AsReceived(RecordedExchange decoded, byte[] coded, bool keepsCodedBody)
+    {
+        if (coded.Length > 0)
+        {
+            return decoded with { Body = coded };
+        }
+
+        var headers = RecordedHead.FieldsOfLastResponse(decoded.Head);
+        return keepsCodedBody && decoded.Body.Length > 0 && ValueOf(headers, "Content-Encoding") is not null
+            ? decoded with { Head = WithoutCodingFields(decoded.Head) }
+            : decoded;
+    }
+
+    private static byte[] WithoutCodingFields(byte[] head) =>
+        Encoding.Latin1.GetBytes(CodingFieldLine.Replace(Encoding.Latin1.GetString(head), string.Empty));
 
     /// <summary>Writes the exchange; a failure is exit 23 naming <c>--record</c> and the directory, as --har names its file.</summary>
     private static async Task<TransferResult?> TryRecordAsync(ExchangeDirectory directory, string key, RecordedExchange exchange, CancellationToken cancellationToken)

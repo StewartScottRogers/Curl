@@ -75,6 +75,7 @@ internal sealed class ExtensionHookActivation(
                 StandardInput = transfer.Options.ExtensionStandardInput ?? Stream.Null,
                 StandardError = transfer.Options.ExtensionStandardError ?? TextWriter.Null,
                 EndpointProxySelector = transfer.TrySelectEndpointProxy,
+                ContentDecoding = Curl.Original.Protocol.Http.HttpRecordedContent.DecodeAsync,
             },
             transfer.TrySelectEndpointProxy);
 
