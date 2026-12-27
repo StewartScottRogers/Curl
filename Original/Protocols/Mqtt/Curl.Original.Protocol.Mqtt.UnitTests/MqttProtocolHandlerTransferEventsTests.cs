@@ -203,14 +203,16 @@ public sealed class MqttProtocolHandlerTransferEventsTests
         };
 
         Task<TransferResult> transfer = ExecuteAsync(connection, context, 0);
-        CollectionAssert.DoesNotContain(events.Transcript, "* EEEE AAAAGAIN");
-        while (!transfer.IsCompleted)
-        {
-            clock.Advance(TimeSpan.FromSeconds(1));
-            await Task.Yield();
-        }
 
-        await transfer;
+        // Every read before the held one completed at once, so the handler is now waiting on its
+        // one-second timer. The clock is moved to that second and no further: moved again while the
+        // transfer had yet to go on from the released read, it would write the lines twice (BL-7411).
+        Assert.AreEqual(TimeSpan.FromSeconds(1), clock.NextTimerDueAt);
+        clock.Advance(TimeSpan.FromMilliseconds(999));
+        CollectionAssert.DoesNotContain(events.Transcript, "* EEEE AAAAGAIN");
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        await transfer.WaitAsync(TimeSpan.FromSeconds(60));
         CollectionAssert.AreEqual(
             DiffTranscript(ConnectedAndSubscribed()
                 .Concat(

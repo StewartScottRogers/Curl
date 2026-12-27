@@ -21,6 +21,7 @@ public sealed partial class HttpProtocolHandler
     {
         ReportReturnedError(plan.Context.Events, failure);
         headReader.ReportHeldLines();
+        ReportUploadEndedByServer(plan.Context.Events, exchange, upload);
         ReportReceiveFailure(plan.Context.Events, failure);
         ReportBodyFailure(plan.Context.Events, failure);
         exchangeLog.Failed(failure.ExitCode, failure);

@@ -195,7 +195,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// stays pending, as a paused libcurl read callback keeps it, or while a write of the body is held up,
     /// or <see langword="null" /> when every read and write is simply awaited (upstream case 1533, BL-2729, BL-7361).
     /// </summary>
-    internal HttpEarlyResponseConnection? EarlyResponseRead { get; init; }
+    internal HttpEarlyResponseConnection? EarlyResponseRead { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether a read left pending by a status of 300 or above is kept and
@@ -218,6 +218,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
     /// <summary>The read of a stream body left pending for <see cref="WriteRestAfterResponseAsync" />; <see langword="null" /> when none is.</summary>
     private Task<int>? pendingRead;
+
+    private CancellationTokenSource? pendingReading;
 
     /// <summary>Whether a pending read is raced against the response; cleared once the rest of the body is sent after it.</summary>
     private bool racesPendingReads = true;
@@ -324,8 +326,20 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         if (pendingRead is null)
         {
             await FinishWriteAsync(isChunked, cancellationToken).ConfigureAwait(false);
+            isSent = !CutShort;
         }
     }
+
+    private bool isSent;
+
+    /// <summary>
+    /// Gets a value indicating whether the server ended the connection before the whole of a body sent over HTTP/1.x
+    /// without waiting, or after waiting, for <c>100 Continue</c> had gone out.
+    /// </summary>
+    internal bool IsEndedByServer => !isSent && (EarlyResponseRead is { EndedByServer: true } || EarlyResponseWatch is { IsMultiplexedStream: false, EndedByServer: true });
+
+    /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
+    internal bool IsBesideTheResponse => EarlyResponseRead is { Turns.AreTaken: true };
 
     /// <summary>
     /// Sends the rest of a stream body whose read was left pending when a status of 300 or above
@@ -490,7 +504,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             bool waited = due > TimeSpan.Zero;
             if (waited)
             {
-                await Task.Delay(due, TimeProvider, cancellationToken).ConfigureAwait(false);
+                await AwaitOutOfTurnAsync(Task.Delay(due, TimeProvider, cancellationToken)).ConfigureAwait(false);
             }
 
             int room = (int)Math.Min(NextReadRoom(isChunked), rate);
@@ -622,7 +636,13 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// stays a send failure, exit 55, as curl 8.22.0 reports it after delivering that response
     /// (measured, BL-4909), and the connection is not read for a failure of its own.
     /// </summary>
-    private bool AnsweredWithFinal2xx => EarlyResponseWatch is { AnsweredWithFinal2xx: true };
+    private bool AnsweredWithFinal2xx => EarlyResponseWatch is { AnsweredWithFinal2xx: true } || IsBesideTheResponse;
+
+    /// <summary>Cuts the body short because its response is over and closes the connection.</summary>
+    internal void StopAtResponse() => CutShort = true;
+
+    /// <summary>Waits for <paramref name="task" />, letting the response be read meanwhile when the body is sent beside it.</summary>
+    private ValueTask AwaitOutOfTurnAsync(Task task) => EarlyResponseRead?.Turns.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
 
     /// <summary>
     /// Reads the connection after a write that failed once the writer had waited on its upload
@@ -825,15 +845,15 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return new ValueTask<int>(pending);
         }
 
-        if (EarlyResponseRead is not { } watch || !racesPendingReads)
+        if (ResponseRacedAgainstReads is not { } watch)
         {
-            ValueTask<int> plainRead = stream.ReadAsync(buffer, cancellationToken);
+            ValueTask<int> plainRead = StartRead(stream, buffer, cancellationToken);
             waitedOnSource = !plainRead.IsCompleted;
-            return plainRead;
+            return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask()) : plainRead;
         }
 
         CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        ValueTask<int> read = stream.ReadAsync(buffer, reading.Token);
+        ValueTask<int> read = StartRead(stream, buffer, reading.Token);
         waitedOnSource = !read.IsCompleted;
         if (read.IsCompleted)
         {
@@ -842,6 +862,27 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         }
 
         return RaceResponseAsync(watch, read.AsTask(), reading, cancellationToken);
+    }
+
+    /// <summary>
+    /// Starts a read of the body stream. A file is read before this returns, as curl's <c>fread</c> of it is, so its first
+    /// piece goes out with the request head and not after it (measured, BL-7384 Notes); an asynchronous read of a file opened
+    /// for synchronous use would only move to another thread.
+    /// </summary>
+    private static ValueTask<int> StartRead(Stream stream, Memory<byte> buffer, CancellationToken cancellationToken) =>
+        stream is FileStream { IsAsync: false, CanSeek: true } file ? new(file.Read(buffer.Span)) : stream.ReadAsync(buffer, cancellationToken);
+
+    /// <summary>
+    /// Gets the connection whose status line a pending read of the body is raced against, or <see langword="null" /> for a
+    /// read that is only waited for, as every one is after a wait for <c>100 Continue</c>.
+    /// </summary>
+    private HttpEarlyResponseConnection? ResponseRacedAgainstReads => racesPendingReads && EarlyResponseWatch is null ? EarlyResponseRead : null;
+
+    /// <summary>Waits for a read of the body, letting the response be read meanwhile.</summary>
+    private async ValueTask<int> ReadOutOfTurnAsync(Task<int> read)
+    {
+        await AwaitOutOfTurnAsync(read).ConfigureAwait(false);
+        return await read.ConfigureAwait(false);
     }
 
     /// <summary>
@@ -864,21 +905,42 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         {
             using (reading)
             {
-                return await read.ConfigureAwait(false);
+                return await ReadOutOfTurnAsync(read).ConfigureAwait(false);
             }
         }
 
         if (KeepsSendingOnError)
         {
             pendingRead = read;
+            pendingReading = reading;
             return ReadLeftPending;
         }
 
+        await StopAtPendingReadAsync(reading).ConfigureAwait(false);
+        return ReadLeftPending;
+    }
+
+    /// <summary>
+    /// Gives up the rest of the body whose read was left pending under <see cref="KeepsSendingOnError" />, because the request
+    /// is sent again; nothing when no read was left pending.
+    /// </summary>
+    /// <returns>A task that completes when the read has been cancelled.</returns>
+    internal async ValueTask GiveUpPendingReadAsync()
+    {
+        if (pendingRead is not null)
+        {
+            pendingRead = null;
+            await StopAtPendingReadAsync(pendingReading!).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Cuts the body short at a read that is still pending, and cancels the read.</summary>
+    private async ValueTask StopAtPendingReadAsync(CancellationTokenSource reading)
+    {
         CutShort = true;
         unsent = ReadOnlyMemory<byte>.Empty;
         await reading.CancelAsync().ConfigureAwait(false);
         reading.Dispose();
-        return ReadLeftPending;
     }
 
     /// <summary>Tells whether the status line read has a status of 300 or above.</summary>
@@ -892,7 +954,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             string message = IsUpload || IsReadFunctionBody
                 ? HttpTransferMessages.UploadEndedEarly(BytesWritten, needed)
                 : HttpTransferMessages.BodyStreamEndedEarly(BytesWritten, needed);
-            throw new HttpTransferException(CurlExitCode.ReadError, message);
+            throw HttpTransferException.Failf(CurlExitCode.ReadError, message);
         }
     }
 
@@ -977,7 +1039,10 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     private async ValueTask<bool> SendUnlessStoppedAsync(HttpContinueWaitConnection watch, ReadOnlyMemory<byte> piece, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
     {
-        if (await watch.SendUnlessStoppedAsync(bytes, cancellationToken).ConfigureAwait(false))
+        ValueTask<bool> sending = EarlyResponseRead is { } reader
+            ? reader.SendUnlessStoppedAsync(bytes, KeepsSendingOnError, cancellationToken)
+            : watch.SendUnlessStoppedAsync(bytes, cancellationToken);
+        if (await sending.ConfigureAwait(false))
         {
             return true;
         }

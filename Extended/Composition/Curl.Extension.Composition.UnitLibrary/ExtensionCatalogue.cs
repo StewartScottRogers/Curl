@@ -35,5 +35,6 @@ internal static class ExtensionCatalogue
         services => Curl.Extended.Protocol.Plugin.PluginProtocolExtension.CreateHandler(services, ExtensionDescriptionCatalogue.Entries.SelectMany(description => description.Schemes)),
         Curl.Extended.Protocol.Grpc.Client.GrpcExtension.CreateHandler,
         Curl.Extended.Protocol.Smb.SmbExtension.CreateHandler,
+        Curl.Extended.Protocol.Syslog.Client.SyslogExtension.CreateHandler,
     ];
 }

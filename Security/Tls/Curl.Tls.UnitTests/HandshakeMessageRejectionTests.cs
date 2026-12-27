@@ -38,15 +38,19 @@ public sealed class HandshakeMessageRejectionTests
 
         Diagnostics.Act("whole body alert", Describe(Decode(type, body).Alert));
         Assert.IsTrue(Decode(type, body).Succeeded);
+        // A ServerHello may end before its extensions (RFC 5246 section 7.4.1.2): after 35 bytes, the session id and three more.
+        int lengthWithoutExtensions = type == HandshakeType.ServerHello ? 38 + body[34] : body.Length;
+        Assert.AreEqual(type == HandshakeType.ServerHello, Decode(type, body[..lengthWithoutExtensions]).Succeeded && lengthWithoutExtensions < body.Length);
+        int[] truncations = [.. Enumerable.Range(0, body.Length).Where(length => length != lengthWithoutExtensions)];
         int decodeErrors = 0;
-        for (int length = 0; length < body.Length; length++)
+        foreach (int length in truncations)
         {
             TlsAlertDescription? alert = Decode(type, body[..length]).Alert;
             decodeErrors += alert == TlsAlertDescription.DecodeError ? 1 : 0;
             Assert.AreEqual(TlsAlertDescription.DecodeError, alert, $"length {length}");
         }
 
-        Diagnostics.Assert("truncations answered with decode_error", body.Length, decodeErrors);
+        Diagnostics.Assert("truncations answered with decode_error", truncations.Length, decodeErrors);
     }
 
     [TestMethod]

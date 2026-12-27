@@ -90,7 +90,30 @@ internal sealed class TlsReader
     }
 
     /// <summary>Records <paramref name="alert" /> unless a failure is already recorded.</summary>
-    public void Fail(TlsAlertDescription alert) => failure.Alert ??= alert;
+    /// <param name="alert">The alert the bytes call for.</param>
+    /// <param name="fault">What OpenSSL names as wrong with them, when it is more than the alert says.</param>
+    public void Fail(TlsAlertDescription alert, TlsMessageFault? fault = null)
+    {
+        if (failure.Alert is null)
+        {
+            failure.Alert = alert;
+            failure.Fault = fault;
+        }
+    }
+
+    /// <summary>Returns whether at least <paramref name="count" /> bytes are left.</summary>
+    public bool Holds(int count) => end - position >= count;
+
+    /// <summary>Returns whether a variable-length vector, preceded by a length of <paramref name="lengthBytes" /> bytes, comes <paramref name="after" /> bytes from here and is whole.</summary>
+    public bool HoldsVector(int lengthBytes, int after = 0) => LookPastVector(lengthBytes, after).failure.Alert is null;
+
+    /// <summary>Returns whether the bytes left are one variable-length vector, preceded by a length of <paramref name="lengthBytes" /> bytes, and nothing more.</summary>
+    public bool EndsWithVector(int lengthBytes)
+    {
+        TlsReader after = LookPastVector(lengthBytes, 0);
+        after.ExpectEnd();
+        return after.failure.Alert is null;
+    }
 
     /// <summary>Records <see cref="TlsAlertDescription.DecodeError" /> if bytes remain.</summary>
     public void ExpectEnd()
@@ -105,7 +128,15 @@ internal sealed class TlsReader
     public TlsDecodeResult<T> Finish<T>(T value)
     {
         ExpectEnd();
-        return failure.Alert is { } alert ? TlsDecodeResult<T>.Failure(alert) : TlsDecodeResult<T>.Success(value);
+        return failure.Alert is { } alert ? TlsDecodeResult<T>.Failure(alert, failure.Fault) : TlsDecodeResult<T>.Success(value);
+    }
+
+    private TlsReader LookPastVector(int lengthBytes, int after)
+    {
+        TlsReader ahead = new(buffer, position, end, new TlsReadFailure());
+        ahead.ReadBytes(after);
+        ahead.ReadVector(lengthBytes);
+        return ahead;
     }
 
     private uint ReadUnsigned(int byteCount)
@@ -138,5 +169,7 @@ internal sealed class TlsReader
     private sealed class TlsReadFailure
     {
         public TlsAlertDescription? Alert { get; set; }
+
+        public TlsMessageFault? Fault { get; set; }
     }
 }

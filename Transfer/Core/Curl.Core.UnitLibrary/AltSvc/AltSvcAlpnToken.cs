@@ -52,7 +52,7 @@ public static class AltSvcAlpnToken
         bool escaped = index + 2 < text.Length
             && text[index] == '%'
             && byte.TryParse(text.Slice(index + 1, 2), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out value);
-        character = (char)value;        return escaped;
+        character = (char)value; return escaped;
     }
     /// <summary>Gives the token curl writes for <paramref name="alpn" />.</summary>
     /// <param name="alpn">The version.</param>

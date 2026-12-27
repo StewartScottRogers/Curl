@@ -50,7 +50,7 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
         writer = state;
     }
 
-    /// <summary>Gives the next <see cref="ReceiveAsync" /> a receive already started, whose record nobody has taken.</summary>
+    /// <summary>Gives the next <see cref="ReceiveAsync" /> a receive already started, whose record nobody has taken; one that is cancelled is started again.</summary>
     public void PutBack(Task<Tls12RecordContent?> receive) => putBack = receive;
 
     /// <summary>
@@ -61,11 +61,19 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     /// The record carries the wrong version (<c>protocol_version</c>), or fails its checks
     /// (<c>bad_record_mac</c>, <c>record_overflow</c>); the exception carries the alert to send.
     /// </exception>
-    public Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
+    public async Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
     {
-        Task<Tls12RecordContent?> receive = putBack ?? ReceiveFromTransportAsync(cancellationToken);
-        putBack = null;
-        return receive;
+        if (putBack is { } started)
+        {
+            putBack = null;
+            await ((Task)started).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (!started.IsCanceled)
+            {
+                return await started.ConfigureAwait(false);
+            }
+        }
+
+        return await ReceiveFromTransportAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Tls12RecordContent?> ReceiveFromTransportAsync(CancellationToken cancellationToken)

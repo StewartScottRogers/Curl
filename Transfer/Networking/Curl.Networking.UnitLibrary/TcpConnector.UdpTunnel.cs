@@ -99,7 +99,8 @@ public sealed partial class TcpConnector
             tunnel.NameResolved,
             QuicConnectTimeout,
             TakeConnectionNumber(),
-            IsConnectLimitMaxTime: IsConnectLimitMaxTime);
+            IsConnectLimitMaxTime: IsConnectLimitMaxTime)
+        { GivenConnectTimeout = GivenConnectTimeout };
         return await dialer.DialThroughTunnelAsync(request, tunnel.Channel, tunnel.ProxyEndPoint, cancellationToken).ConfigureAwait(false);
     }
 

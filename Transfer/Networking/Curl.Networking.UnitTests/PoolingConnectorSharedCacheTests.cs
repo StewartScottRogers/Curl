@@ -134,7 +134,7 @@ public sealed class PoolingConnectorSharedCacheTests
     }
 
     [TestMethod]
-    public async Task Over_OpensThroughTheGivenConnectorNumberedInTheSamePool()
+    public async Task Over_OpensThroughTheGivenConnectorWithoutTakingAConnectionNumber()
     {
         var diagnostics = Diagnostics;
         diagnostics.Arrange("waits for multiplexing", true);
@@ -143,19 +143,24 @@ public sealed class PoolingConnectorSharedCacheTests
         await using var pool = new PoolingConnector(inner, _time) { WaitsForMultiplexing = true };
         var other = pool.Over(otherInner);
 
-        ConnectResult first, second;
+        ConnectResult first, second, third;
         using (diagnostics.Phase("connect through both"))
         {
             first = await pool.ConnectAsync(new ConnectTarget("origin.example", 21, false), CancellationToken.None);
             second = await other.ConnectAsync(new ConnectTarget("192.0.2.1", 1025, false), CancellationToken.None);
+            third = await pool.ConnectAsync(new ConnectTarget("other.example", 21, false), CancellationToken.None);
         }
 
         diagnostics.Act("first connection number", first.ConnectionNumber);
         diagnostics.Act("second connection number", second.ConnectionNumber);
-        diagnostics.Assert("second connection number", 1L, second.ConnectionNumber);
+        diagnostics.Act("third connection number", third.ConnectionNumber);
+        diagnostics.Assert("numbers", (0L, -1L, 1L), (first.ConnectionNumber, second.ConnectionNumber, third.ConnectionNumber));
         Assert.AreEqual(0L, first.ConnectionNumber);
-        Assert.AreEqual(1L, second.ConnectionNumber);
-        Assert.HasCount(1, inner.Targets);
+        Assert.AreEqual(-1L, second.ConnectionNumber);
+
+        // curl 8.24.0 numbers a second FTP control connection 1: the data connection before it took none (BL-7312).
+        Assert.AreEqual(1L, third.ConnectionNumber);
+        Assert.HasCount(2, inner.Targets);
         Assert.HasCount(1, otherInner.Targets);
         Assert.IsTrue(other.WaitsForMultiplexing);
     }

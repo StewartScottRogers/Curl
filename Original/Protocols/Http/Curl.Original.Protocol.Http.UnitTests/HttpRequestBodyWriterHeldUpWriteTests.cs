@@ -94,21 +94,91 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_HeldUpAndTheReadMeetsASocketError_LeavesTheWriteToReportIt()
+    [DataRow(false, false, DisplayName = "The read fails first, off Windows")]
+    [DataRow(true, false, DisplayName = "The write fails first, off Windows")]
+    [DataRow(false, true, DisplayName = "The read fails first, on Windows")]
+    [DataRow(true, true, DisplayName = "The write fails first, on Windows")]
+    public async Task WriteAsync_HeldUpAndReset_StopsTheUploadAndTheResponseReadTellsOfIt(bool writeFailsFirst, bool isWindows)
     {
-        // A reset fails the write as well, whose exit 55 is kept (ADR-0040).
+        // Measured with curl 8.24.0: exit 52 off Windows, as at the connection's end, and exit 56 on Windows (BL-7363).
         IOException reset = Reset();
         HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset };
-        (HttpRequestBodyWriter writer, _) = WriterOn(inner);
+        (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner, isWindows: isWindows);
         Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
 
+        if (writeFailsFirst)
+        {
+            inner.FailWrites(Reset());
+        }
+
         inner.DeliverResponse();
-        Assert.IsFalse(written.IsCompleted, "Only the write's own failure ends it.");
-        inner.FailWrites(reset);
+        await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+        Diagnostics.Assert("cut short", true, writer.CutShort);
+        Assert.IsTrue(writer.CutShort);
+        if (isWindows)
+        {
+            Assert.AreSame(reset, await Assert.ThrowsExactlyAsync<IOException>(async () => await watch.ReadAsync(new byte[1], CancellationToken.None)));
+        }
+        else
+        {
+            inner.EndReads();
+            Assert.AreEqual(0, await watch.ReadAsync(new byte[1], CancellationToken.None));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false, false, false, DisplayName = "At once, off Windows")]
+    [DataRow(false, true, false, DisplayName = "At once, on Windows")]
+    [DataRow(false, false, true, DisplayName = "At once over TLS, off Windows")]
+    [DataRow(false, true, true, DisplayName = "At once over TLS, on Windows")]
+    [DataRow(true, false, true, DisplayName = "Held up over TLS, off Windows")]
+    [DataRow(true, true, true, DisplayName = "Held up over TLS, on Windows")]
+    public async Task WriteAsync_ResetUnanswered_StopsTheUploadAndTheResponseReadTellsOfIt(bool isHeldUp, bool isWindows, bool isSecure)
+    {
+        // Measured with curl 8.24.0: exit 56 over TLS and on Windows, 52 for a plain connection off Windows (BL-7384 Notes).
+        IOException reset = Reset();
+        HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset, IsSecure = isSecure };
+        (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner, isWindows: isWindows);
+        if (!isHeldUp)
+        {
+            inner.FailWrites(Reset());
+        }
+
+        Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
+        inner.DeliverResponse();
+        await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+        Diagnostics.Assert("cut short", true, writer.CutShort);
+        Assert.IsTrue(writer.CutShort);
+        if (isWindows || isSecure)
+        {
+            Assert.AreSame(reset, await Assert.ThrowsExactlyAsync<IOException>(async () => await watch.ReadAsync(new byte[1], CancellationToken.None)));
+        }
+        else
+        {
+            inner.EndReads();
+            Assert.AreEqual(0, await watch.ReadAsync(new byte[1], CancellationToken.None));
+        }
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_HeldUpWriteFailsBeforeA200IsRead_FailsWithTheResponseLeftToRead()
+    {
+        const string Accepted = "HTTP/1.1 200 OK\r\n\r\n";
+        HeldAfterHeadConnection inner = new(Accepted);
+        (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner);
+        Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
+
+        inner.FailWrites(Reset());
+        inner.DeliverResponse();
 
         HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(async () => await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken));
-        Diagnostics.Assert("exit code", CurlExitCode.SendError, failure.ExitCode);
+        Diagnostics.Assert("exit code, response to be read", $"{CurlExitCode.SendError}, True", $"{failure.ExitCode}, {watch.Turns.HandedOver.IsCompleted}");
         Assert.AreEqual(CurlExitCode.SendError, failure.ExitCode);
+        Assert.IsTrue(watch.Turns.HandedOver.IsCompleted);
+        byte[] buffer = new byte[100];
+        Assert.AreEqual(Accepted, Encoding.Latin1.GetString(buffer, 0, await watch.ReadAsync(buffer, CancellationToken.None)));
     }
 
     [TestMethod]
@@ -236,12 +306,30 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
         Assert.IsFalse(writer.CutShort);
     }
 
+    [TestMethod]
+    public async Task WriteAsync_BodySourceGivesItsBytesBeforeTheServerAnswers_SendsTheWholeBody()
+    {
+        HeldAfterHeadConnection inner = new(Refusal);
+        inner.FinishWrites();
+        (HttpRequestBodyWriter writer, _) = WriterOn(inner);
+        WaitingStream source = new(Content);
+
+        Task written = writer.WriteAsync(new StreamBody(source, Content.Length, "a/b"), false, CancellationToken.None).AsTask();
+        Assert.IsFalse(written.IsCompleted, "The source has given nothing yet.");
+        source.GiveBytes();
+        await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+        Diagnostics.Assert("cut short, sent", $"False, {Content.Length}", $"{writer.CutShort}, {writer.BytesSent}");
+        Assert.IsFalse(writer.CutShort);
+        Assert.AreEqual(Content.Length, writer.BytesSent);
+    }
+
     private static HttpRequestBody BodyOf(bool isStream) =>
         isStream ? new StreamBody(new MemoryStream(Content), Content.Length, "a/b") : new BytesBody(Content, "a/b");
 
-    private static (HttpRequestBodyWriter Writer, HttpEarlyResponseConnection Watch) WriterOn(IConnection inner, bool keepsSendingOnError = false)
+    private static (HttpRequestBodyWriter Writer, HttpEarlyResponseConnection Watch) WriterOn(IConnection inner, bool keepsSendingOnError = false, bool isWindows = false)
     {
-        HttpEarlyResponseConnection watch = new(inner);
+        HttpEarlyResponseConnection watch = new(inner) { IsWindows = isWindows };
         HttpRequestBodyWriter writer = new(inner) { HeldHead = Head, SharedHeadLength = Head.Length, EarlyResponseRead = watch, KeepsSendingOnError = keepsSendingOnError };
         return (writer, watch);
     }
@@ -311,6 +399,20 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
+    /// <summary>A body stream whose reads wait until the test has it give its bytes.</summary>
+    private sealed class WaitingStream(byte[] content) : MemoryStream(content)
+    {
+        private readonly TaskCompletionSource given = new();
+
+        public void GiveBytes() => given.SetResult();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await given.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return Read(buffer.Span);
+        }
+    }
+
     /// <summary>A body stream that cannot seek, as a pipe cannot.</summary>
     private sealed class UnseekableStream(byte[] content) : MemoryStream(content)
     {
@@ -329,9 +431,9 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
 
         private bool headWritten;
 
-        public Exception? ReadFailure { get; init; }
+        public Exception? ReadFailure { get; set; }
 
-        public bool IsSecure => false;
+        public bool IsSecure { get; init; }
 
         public EndPoint? RemoteEndPoint => null;
 
@@ -340,6 +442,8 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
         public void FinishWrites() => held.FinishWrites();
 
         public void FailWrites(IOException failure) => writesFailed.SetException(failure);
+
+        public void EndReads() => ReadFailure = null;
 
         public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
         {

@@ -202,17 +202,17 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(null)]
-    [DataRow(NotABindResponse)]
-    [DataRow(NotASequence)]
-    public async Task ExecuteAsync_WinLdapFirstBindUnanswered_FailsWith38TimeoutWithoutRetrying(string? reply)
+    [DataRow(null, "Unavailable")]
+    [DataRow(NotABindResponse, "Timeout")]
+    [DataRow(NotASequence, "Timeout")]
+    public async Task ExecuteAsync_WinLdapFirstBindUnanswered_FailsWith38WithoutRetrying(string? reply, string text)
     {
         (TransferResult result, byte[] sent) = reply is null
             ? await RunAsync(LdapDialect.WinLdap, User)
             : await RunAsync(LdapDialect.WinLdap, User, reply);
 
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind " + text), result);
         CollectionAssert.AreEqual(Hex.Bytes(WinLdapBindV3), sent);
     }
 

@@ -145,8 +145,9 @@ internal static class WsUpgradeResponseReader
             throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
         }
 
-        DropHeaderNeverShownWhole(unfinishedLine, headStart, heads);
-        bool emptiesInformationalHead = EmptiesInformationalHead(unfinishedLine, heads);
+        byte[] droppedLine = DropHeaderNeverShownWhole(unfinishedLine, headStart, heads);
+        bool colonlessLineDropped = IsColonless(droppedLine);
+        bool emptiesInformationalHead = !colonlessLineDropped && EmptiesInformationalHead(unfinishedLine, heads);
         if (unfinishedLine is [(byte)'\r'])
         {
             heads.Add(unfinishedLine);
@@ -157,7 +158,27 @@ internal static class WsUpgradeResponseReader
             throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
         }
 
-        return new WsUpgradeResponse(heads.StatusCode, heads.LastHead, []) { IsCutByClose = true };
+        return CutHead(heads, CutOffLineOf(unfinishedLine, droppedLine), unfinishedLine.IsEmpty && colonlessLineDropped);
+    }
+
+    private static WsUpgradeResponse CutHead(WsReceivedReplyHeads heads, byte[] cutOffLine, bool cutOffLineIsInvalid) =>
+        new(heads.StatusCode, heads.LastHead, []) { IsCutByClose = true, CutOffLine = cutOffLine, CutOffLineIsInvalid = cutOffLineIsInvalid };
+
+    private static bool IsColonless(byte[] droppedLine) => droppedLine.Length > 0 && !droppedLine.Contains((byte)':');
+
+    /// <summary>
+    /// What <c>-v</c> shows besides the head (measured, BL-7139): the dropped header, whole when nothing followed it
+    /// and without its line ending when an unfinished line folded into it; else the unfinished line, unless it is the
+    /// lone carriage return already in the head.
+    /// </summary>
+    private static byte[] CutOffLineOf(ReadOnlySpan<byte> unfinishedLine, byte[] droppedLine)
+    {
+        if (droppedLine.Length == 0)
+        {
+            return unfinishedLine is [(byte)'\r'] ? [] : unfinishedLine.ToArray();
+        }
+
+        return unfinishedLine.IsEmpty ? droppedLine : droppedLine.AsSpan().TrimEnd("\r\n"u8).ToArray();
     }
 
     private static bool IsInformational(int statusCode) => statusCode / 100 == 1;
@@ -173,16 +194,19 @@ internal static class WsUpgradeResponseReader
     /// Cuts from <paramref name="heads" /> the header line of a head cut by the close that curl never takes, and
     /// refuses any other line it would have refused (<see cref="WsHeaderLines" />).
     /// </summary>
-    private static void DropHeaderNeverShownWhole(ReadOnlySpan<byte> unfinishedLine, int headStart, WsReceivedReplyHeads heads)
+    private static byte[] DropHeaderNeverShownWhole(ReadOnlySpan<byte> unfinishedLine, int headStart, WsReceivedReplyHeads heads)
     {
         byte[] head = heads.LastHead;
         int lastLineStart = head.AsSpan(0, head.Length - 1).LastIndexOf((byte)'\n') + 1;
+        byte[] droppedLine = [];
         if (lastLineStart > 0 && IsNeverShownWhole(unfinishedLine, head, lastLineStart))
         {
+            droppedLine = head[lastLineStart..];
             heads.CutTo(headStart + lastLineStart);
         }
 
         RefuseRefusedLine(headStart, heads);
+        return droppedLine;
     }
 
     /// <summary>

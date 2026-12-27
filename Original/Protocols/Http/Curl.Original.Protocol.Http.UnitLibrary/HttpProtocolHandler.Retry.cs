@@ -21,25 +21,25 @@ public sealed partial class HttpProtocolHandler
     /// <paramref name="upload" /> has not begun reading, as one still held for <c>100 Continue</c>
     /// is, needs no rewind, so even stdin may be sent again (<see cref="MayRetry" />).
     /// </summary>
-    private async ValueTask<HttpRequestPlan?> RetryOfAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyLeftUnsent, HttpRequestBodyWriter upload, CancellationToken cancellationToken)
+    private async ValueTask<HttpRequestPlan?> RetryOfAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyLeftUnsent, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending, CancellationToken cancellationToken)
     {
         EndUnchallengedAuthorizations(plan, head.StatusLine.StatusCode);
         bool bodyUnread = !upload.StreamReadBegun;
         if (NtlmType1SentAgain(plan, head, bodyUnread) is { } restarted)
         {
-            string? rewindFailure = RewindForResend(plan, upload);
+            string? rewindFailure = await RewindForResendAsync(plan, upload, sending).ConfigureAwait(false);
             return restarted.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryWithProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorized)
         {
-            string? rewindFailure = RewindForResend(plan, upload);
+            string? rewindFailure = await RewindForResendAsync(plan, upload, sending).ConfigureAwait(false);
             return proxyAuthorized.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryWithAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } authorized)
         {
-            string? rewindFailure = RewindForResend(plan, upload);
+            string? rewindFailure = await RewindForResendAsync(plan, upload, sending).ConfigureAwait(false);
             return authorized.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
@@ -69,7 +69,9 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Seeks a stream body that <paramref name="upload" /> began reading back to where it
+    /// Gives up what is still being sent of the body, as libcurl 8.24.0 does also under <c>CURLOPT_KEEP_SENDING_ON_ERROR</c>
+    /// (measured, BL-7410 Notes), so nothing reads the body while it is rewound.
+    /// Then seeks a stream body that <paramref name="upload" /> began reading back to where it
     /// began, so an authentication retry sends it again whole, as curl 8.21.0 rewinds a
     /// <c>-T</c> file or a <c>-F</c> form before it answers a 401 or 407 (upstream test1030,
     /// test259), or one that implements <see cref="IUploadRewinder" /> through it, which keeps a
@@ -82,8 +84,13 @@ public sealed partial class HttpProtocolHandler
     /// stdin through a pipe off Windows), so the retry fails with exit 65 before it connects
     /// (ADR-1579); <see langword="null" /> otherwise.
     /// </summary>
-    private static string? RewindForResend(HttpRequestPlan plan, HttpRequestBodyWriter upload)
+    private static async ValueTask<string?> RewindForResendAsync(HttpRequestPlan plan, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending)
     {
+        if (sending is not null)
+        {
+            await sending.GiveUpForResendAsync().ConfigureAwait(false);
+        }
+
         if (plan.Framing.Body is StreamBody stream)
         {
             upload.Rewound(stream);

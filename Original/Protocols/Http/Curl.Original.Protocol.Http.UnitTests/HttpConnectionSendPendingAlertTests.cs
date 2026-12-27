@@ -74,7 +74,7 @@ public sealed class HttpConnectionSendPendingAlertTests
             async () => await HttpConnectionSend.WriteAsync(connection, Request, CancellationToken.None));
 
         Assert.AreEqual(CurlExitCode.SendError, failure.ExitCode);
-        Assert.AreEqual(HttpTransferMessages.SendFailure(reset), failure.Message);
+        Assert.AreEqual(CurlSocketErrorText.SendFailure(reset), failure.Message);
         StringAssert.StartsWith(failure.Message, "Send failure: ");
     }
 

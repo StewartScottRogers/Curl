@@ -95,6 +95,8 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
 
     private bool sendsHeldBody;
 
+    private HttpEarlyResponseConnection? afterWait;
+
     private readonly byte[] received = new byte[HttpLineReader.MaximumLineLength];
 
     private int receivedLength;
@@ -149,7 +151,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// <see cref="SendBody" />; a status of 300 or above no longer stops it.
     /// </summary>
     /// <param name="cancellationToken">Cancels the send.</param>
-    /// <returns>A task that completes once the body has been sent.</returns>
+    /// <returns>A task that completes once the body has been sent, or goes on beside the response.</returns>
     /// <exception cref="OperationCanceledException">The wait or the send was cancelled.</exception>
     internal async ValueTask SendHeldBodyAsync(CancellationToken cancellationToken)
     {
@@ -280,6 +282,9 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// </summary>
     internal bool AnsweredWithFinal2xx => statusLineRead is { IsCompletedSuccessfully: true } && firstStatusCode is >= 200 and < 300;
 
+    /// <summary>Gets a value indicating whether the server ended the connection while the wait read it.</summary>
+    internal bool EndedByServer { get; private set; }
+
     /// <summary>
     /// Whether the server ended the connection, or TLS failed on it, before any byte of a response: nothing sent from
     /// here on can be answered, and the read of the response reports why, as curl 8.24.0 does (measured, BL-7325 Notes).
@@ -334,6 +339,11 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
+        if (afterWait is not null && !servesBufferedBytesOnly)
+        {
+            return await afterWait.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+
         if (statusLineRead is not null && !servesBufferedBytesOnly)
         {
             await statusLineRead.ConfigureAwait(false);
@@ -350,6 +360,35 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
         return length;
     }
 
+    /// <summary>
+    /// Has <paramref name="connectionAfterWait" /> read the response from here on, now that the wait is over and the body is
+    /// about to be sent, and gives it what the wait has read or is reading. It goes on looking for the final status, which a
+    /// <c>100 Continue</c> leaves still to come (BL-7363).
+    /// </summary>
+    /// <param name="connectionAfterWait">The connection that reads the response while the body is sent.</param>
+    internal void ReadOnThrough(HttpEarlyResponseConnection connectionAfterWait)
+    {
+        connectionAfterWait.ReadOnAfter(ReadsOfWaitAsync);
+        afterWait = connectionAfterWait;
+    }
+
+    /// <summary>
+    /// Has <paramref name="connectionBesideUpload" /> read the rest of a response whose status arrived during the wait, now that a held
+    /// body is sent beside it (BL-7363). What the wait read has been replayed by then.
+    /// </summary>
+    /// <param name="connectionBesideUpload">The connection that reads the response while the body is sent.</param>
+    internal void ReadRestThrough(HttpEarlyResponseConnection connectionBesideUpload) => afterWait = connectionBesideUpload;
+
+    /// <summary>
+    /// Gives the bytes the wait read and has not replayed, once its last read has ended. Interim heads are replayed whole
+    /// before the body is sent, so what is left begins with a status line.
+    /// </summary>
+    private async Task<ReadOnlyMemory<byte>> ReadsOfWaitAsync()
+    {
+        await statusLineRead!.ConfigureAwait(false);
+        return received.AsMemory(replayed, receivedLength - replayed);
+    }
+
     /// <summary>Reads the connection, sending a held body when its wait runs out first.</summary>
     private async ValueTask<int> ReadConnectionAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
@@ -364,7 +403,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
             await SendHeldBodyAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return await read.ConfigureAwait(false);
+        return await (afterWait?.EndReadOutOfTurnAsync(read) ?? new ValueTask<int>(read)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -472,6 +511,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
             int read = await connection.ReadAsync(received.AsMemory(receivedLength), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
+                EndedByServer = true;
                 return -1;
             }
 

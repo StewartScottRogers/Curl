@@ -462,6 +462,24 @@ public sealed class LowSpeedWatchdogTests
     }
 
     [TestMethod]
+    public void WatchProgress_TransferStartedAfterAPause_StartsMeasuringFromThere()
+    {
+        using LowSpeedWatchdog watchdog = new(100, TimeSpan.FromSeconds(2), clock);
+        RecordingProgress recorded = new();
+        ITransferProgress progress = watchdog.WatchProgress(recorded);
+        watchdog.PauseForControlPhase();
+        TickSeconds(10);
+        bool tooSlowBeforeTheStart = watchdog.IsTooSlow;
+
+        progress.ReportTransferStarted();
+        TickSeconds(2);
+
+        Assert.IsFalse(tooSlowBeforeTheStart);
+        Assert.AreEqual("started", recorded.Last);
+        Assert.IsTrue(watchdog.IsTooSlow);
+    }
+
+    [TestMethod]
     public void PauseForControlPhase_NothingMovesForLongerThanTheSpeedTime_IsNeverTooSlow()
     {
         using LowSpeedWatchdog watchdog = new(100, TimeSpan.FromSeconds(2), clock);

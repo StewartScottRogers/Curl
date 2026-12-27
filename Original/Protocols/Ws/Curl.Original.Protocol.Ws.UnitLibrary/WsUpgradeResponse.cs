@@ -17,4 +17,13 @@ internal sealed record WsUpgradeResponse(int StatusCode, byte[] Head, byte[] Rem
     /// there, neither upgraded nor refused (BL-7127).
     /// </summary>
     public bool IsCutByClose { get; init; }
+
+    /// <summary>
+    /// What <c>-v</c> shows of a line the close cut off that is no part of the head: the unfinished line, or the
+    /// header curl dropped; empty when there is neither (BL-7139).
+    /// </summary>
+    public byte[] CutOffLine { get; init; } = [];
+
+    /// <summary>Whether <see cref="CutOffLine" /> is a whole header line with no colon, which <c>-v</c> calls invalid.</summary>
+    public bool CutOffLineIsInvalid { get; init; }
 }

@@ -54,7 +54,13 @@ public sealed record ServerHello(
         byte[] legacySessionIdEcho = reader.ReadOpaque(1);
         ushort cipherSuite = reader.ReadUInt16();
         byte compressionMethod = reader.ReadUInt8();
-        IReadOnlyList<TlsExtension> extensions = TlsExtensionBlock.Read(reader);
+        if (reader.HasMore && !reader.EndsWithVector(2))
+        {
+            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.BadLength);
+        }
+
+        // A server older than extensions sends none (RFC 5246 section 7.4.1.2).
+        IReadOnlyList<TlsExtension> extensions = reader.HasMore ? TlsExtensionBlock.Read(reader) : [];
         return reader.Finish(new ServerHello(legacyVersion, random, legacySessionIdEcho, cipherSuite, compressionMethod, extensions));
     }
 }

@@ -91,7 +91,7 @@ public sealed partial class ManagedEasyTransferTests
     public async Task PerformAsync_ToolProgressSetAndStalledBelowSpeedLimit_EndsTooSlow()
     {
         SteppingTimeProvider clock = new();
-        StallingProtocolHandler handler = new();
+        StallingProtocolHandler handler = new(reportsStart: true);
         await using ManagedEasyTransfer easy = EasyOn(clock, handler);
         easy.Options = new EasyOptions
         {
@@ -117,6 +117,7 @@ public sealed partial class ManagedEasyTransferTests
         RecordingProtocolHandler handler = new("http", async context =>
         {
             await context.HeaderOutput!.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n"));
+            context.Progress.ReportTransferStarted();
             stalled.TrySetResult();
             await Task.Delay(Timeout.Infinite, context.CancellationToken);
             return TransferResult.Success(0);
@@ -168,6 +169,7 @@ public sealed partial class ManagedEasyTransferTests
         TaskCompletionSource stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         RecordingProtocolHandler handler = new("http", async context =>
         {
+            context.Progress.ReportTransferStarted();
             stalled.TrySetResult();
             await Task.Delay(Timeout.Infinite, context.CancellationToken);
             return TransferResult.Success(0);
@@ -260,7 +262,7 @@ public sealed partial class ManagedEasyTransferTests
     }
 
     // Waits until the transfer is cancelled, as a server that never answers.
-    private sealed class StallingProtocolHandler : IProtocolHandler
+    private sealed class StallingProtocolHandler(bool reportsStart = false) : IProtocolHandler
     {
         private readonly TaskCompletionSource stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -270,6 +272,11 @@ public sealed partial class ManagedEasyTransferTests
 
         public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
         {
+            if (reportsStart)
+            {
+                context.Progress.ReportTransferStarted();
+            }
+
             stalled.TrySetResult();
             await Task.Delay(Timeout.Infinite, context.CancellationToken);
             return TransferResult.Success(0);

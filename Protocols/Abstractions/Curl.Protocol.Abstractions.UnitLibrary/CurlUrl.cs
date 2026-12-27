@@ -160,6 +160,16 @@ public sealed record CurlUrl
     public string? Fragment { get; }
 
     /// <summary>
+    /// Whether curl refuses a host or proxy name that is not ASCII on this platform and locale: off Windows without a
+    /// UTF-8 locale libidn2 cannot convert it, and curl exits 3 (CGR-238, BL-7387).
+    /// </summary>
+    /// <param name="isWindows">Whether the platform is Windows, whose curl converts such a name in any locale.</param>
+    /// <param name="getEnvironmentVariable">Reads <c>LC_ALL</c>, <c>LC_CTYPE</c> and <c>LANG</c>; <see langword="null" /> for one not set.</param>
+    /// <returns><see langword="true" /> when curl refuses such a name.</returns>
+    public static bool LocaleRefusesUnicodeHostName(bool isWindows, Func<string, string?> getEnvironmentVariable) =>
+        CurlUrlHost.LocaleRejectsNonAsciiNameOn(isWindows, getEnvironmentVariable);
+
+    /// <summary>
     /// Parses <paramref name="text" /> as curl 8.21.0 parses the URL of a transfer.
     /// </summary>
     /// <param name="text">The URL as typed.</param>

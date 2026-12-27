@@ -37,3 +37,47 @@ from the moment the head is out.
 - HTTP/2 and HTTP/3 streams are unchanged; BL-7362 has the HTTP/2 case.
 - A held-up upload keeps one read of the connection pending while it writes, as ADR-0730 avoided. TLS streams allow
   one read beside one write, and BL-7302 and BL-7325 made the hand-built ones answer while a write is held up.
+
+## Amendment, 2026-12-25 (BL-7363): the response is delivered while the upload goes on
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 over plain HTTP/1.1 on Linux and
+Windows (BL-7363 Notes): curl reads and writes in one loop. A response that does not stop the upload is delivered while the body is held up. One
+that closes its connection then ends the transfer and gives the rest of the body up; after any other the rest is still sent. A server that
+sends the body back as it reads it works with curl, where Curl and the server waited for each other.
+
+- A `100 Continue` no longer ends the search for a status. Once the wait for it is over, `HttpContinueWaitConnection` hands what it has read, and
+  every further read, to an `HttpEarlyResponseConnection`, so a body with `Expect` and one without are sent the same way.
+- When a line arrives that is neither a refusal nor a `101` while a write is held up, the handler reads and delivers the response, and the upload goes
+  on as a task beside it (`HttpUploadDuringResponse`).
+- A body still held for `100 Continue` when a 2xx arrives is sent beside that response from the start, once the wait runs out.
+- The two take turns (`HttpUploadTurns`): only one runs at a time, and it gives the turn up only while it waits for the network, the body's source or the
+  clock. Neither the event sinks nor the writer's counts are then used by two threads at once, and the lines come out in an order one loop could give.
+- The upload has ended, sent or cancelled, before the exchange gives its outcome, also when the exchange fails or its time runs out.
+- A body that cannot be read any further, as a file that shrinks, ends the transfer at once with exit 26, also while more of the response is awaited (measured).
+- A write that fails after such a response, or while it is still to be read, delivers it and is then exit 55, unless the response closes the connection, as after an early 2xx (BL-4909).
+- A reset that ends a held-up upload with no response is reported by the read, not the write: exit 56 on Windows, and off Windows exit 52, as the end of the connection. This
+  replaces the exit 55 above for connections without TLS. Over TLS it is not measured, and the exit 55 stays there (BL-7384). A write that fails at once
+  keeps its exit 55 too (ADR-0040).
+
+Rejected: running both sides at once with locks around what they share. The order of their lines would then depend on the scheduler.
+
+## Amendment, 2026-12-26 (BL-7384): the read tells of every reset, and what was sent is reported
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 on Linux and Windows, over plain HTTP/1.1 and TLS
+1.2 and 1.3 (BL-7384 Notes).
+
+- After any failed write past the first, held up or not and with TLS or without, the response is read first, as curl reads before it writes. A reset that
+  no response precedes is therefore the read's: exit 56 over TLS and on Windows, exit 52 for a plain connection off Windows. This replaces the exit 55 the
+  last point above kept for TLS and for a write that fails at once, and the one the first decision kept when there is no refusal.
+- A write that fails at once after a 2xx that keeps the connection delivers that response and is then exit 55, as a held-up one does.
+- When the server ends the connection before the whole body has gone out, `abort upload after having sent N bytes` comes before the failure's own line,
+  also when the connection ends during the wait for `100 Continue`. A reset that is exit 56 has no such line.
+- A send failure with a socket's error, and a body shorter than it said, are `-v` lines too, as curl's `failf` makes them.
+- A file is read synchronously, as curl's `fread` is. .NET otherwise moves the read to another thread, the read counts as pending, and the
+  head goes out alone (ADR-0688), which let a close right after the head arrive before any of the body was sent.
+
+## Amendment, 2026-12-26 (BL-7410): a resend ends the upload before the body is rewound
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with libcurl 8.24.0 on Linux and Windows (BL-7410 Notes): a `401`
+that is answered with a resend gives up the rest of the held-up upload and closes the connection, with and without `CURLOPT_KEEP_SENDING_ON_ERROR`. Curl
+does the same: what is still being sent, or read from the body's source, has ended before the body is rewound.

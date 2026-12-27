@@ -51,5 +51,6 @@ public static class ExtensionTransferHookCatalogue
         Curl.Extended.Protocol.Grpc.Client.GrpcExtension.HookFor,
         Curl.Extension.CompressionDictionary.CompressionDictionaryExtension.HookFor,
         Curl.Extension.ObliviousHttp.ObliviousHttpExtension.HookFor,
+        Curl.Extended.Protocol.Syslog.Client.SyslogExtension.HookFor,
     ];
 }

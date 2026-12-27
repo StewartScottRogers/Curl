@@ -25,5 +25,4 @@ depend on the exit code.
 ## Consequences
 
 - A `ws` transfer whose head is cut ends without upgrade or refusal and writes `shutting down connection`.
-- Not matched, filed as a task: HTTP still refuses a colon-less last line at the close with exit 8, and `ws` `-v` does not show
-  the header a blank dropped.
+- What this left unmatched (a colon-less last line over HTTP, and the lines `-v` shows of a cut head) is decided in ADR-1965.

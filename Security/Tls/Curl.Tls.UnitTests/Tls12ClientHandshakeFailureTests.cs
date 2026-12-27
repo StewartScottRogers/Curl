@@ -477,7 +477,7 @@ public sealed class Tls12ClientHandshakeFailureTests
 
         Tls12HandshakeOutput output = Run(client, new Tls12TestServer(Ecdsa()) { OcspResponse = [1] }, flight => Replace(flight, HandshakeType.CertificateStatus, new HandshakeMessage(HandshakeType.CertificateStatus, [2, 0, 0, 1, 1]).Encode()));
 
-        AssertFails(TlsAlertDescription.IllegalParameter, output);
+        AssertFails(TlsAlertDescription.DecodeError, output);
         Diagnostics.Assert("stapled response kept", null, client.OcspResponse);
         Assert.IsNull(client.OcspResponse);
     }

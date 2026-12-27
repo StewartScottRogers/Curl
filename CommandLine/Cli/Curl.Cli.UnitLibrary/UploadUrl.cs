@@ -40,7 +40,8 @@ public static class UploadUrl
     /// <paramref name="uploadFile"/> (the text after its last <c>/</c> or <c>\</c>),
     /// percent-encoded as UTF-8 on every platform (BL-4928, ADR-1542), appended to the path; an absent path becomes <c>/</c>,
     /// an empty <c>?</c> is dropped, and a fragment is kept after the appended name.
-    /// Returns <paramref name="url"/> unchanged when the upload is from standard input,
+    /// Returns <paramref name="url"/> unchanged when the upload is from standard input, for a <c>syslog:</c> or
+    /// <c>syslogs:</c> URL (ADR-1972),
     /// when the query is non-empty, or when the path already names a file. The URL is
     /// split textually and not validated. A scheme is a letter followed by letters, digits,
     /// <c>+</c>, <c>.</c> or <c>-</c>, then <c>:</c> and one to three slashes, which are
@@ -57,7 +58,7 @@ public static class UploadUrl
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(uploadFile);
 
-        if (IsStandardInput(uploadFile))
+        if (NamesNoFileToAppend(url, uploadFile))
         {
             return url;
         }
@@ -77,6 +78,11 @@ public static class UploadUrl
             EscapeBaseName(BaseName(uploadFile)),
             url[parts.FragmentStart..]);
     }
+
+    // Standard input has no name, and a syslog URL names a collector and no resource: a path on it is refused (ADR-1972).
+    private static bool NamesNoFileToAppend(string url, string uploadFile) =>
+        IsStandardInput(uploadFile) ||
+        url.StartsWith("syslog:", StringComparison.OrdinalIgnoreCase) || url.StartsWith("syslogs:", StringComparison.OrdinalIgnoreCase);
 
     private static string BaseName(string uploadFile) =>
         uploadFile[(uploadFile.LastIndexOfAny(['/', '\\']) + 1)..];

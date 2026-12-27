@@ -292,9 +292,9 @@ public sealed class TlsExtensionCodecTests
         Diagnostics.Act("alerts", $"{requestAlert}, {responseAlert}");
 
         Diagnostics.Assert("request alert", TlsAlertDescription.IllegalParameter, requestAlert);
-        Diagnostics.Assert("response alert", TlsAlertDescription.IllegalParameter, responseAlert);
+        Diagnostics.Assert("response alert", TlsAlertDescription.DecodeError, responseAlert);
         Assert.AreEqual(TlsAlertDescription.IllegalParameter, requestAlert);
-        Assert.AreEqual(TlsAlertDescription.IllegalParameter, responseAlert);
+        Assert.AreEqual(TlsAlertDescription.DecodeError, responseAlert);
     }
 
     [TestMethod]

@@ -119,7 +119,7 @@ one issuer the valid one with the newest `thisUpdate` is used. The hand-built pa
 the OpenSSL one words a failure the client found itself by OpenSSL's own error (`wrong version number` for a record of
 another major version, `unexpected message`, `length mismatch`; `unsolicited extension` for a staple or extension not asked for, and the
 ASN.1 error `DerFramingError` names for a staple that is no `OCSPResponse`, ADR-1895; `excessive message size` and
-`cert length mismatch`, ADR-1898), and its trace holds the alert the client sent of its own in
+`cert length mismatch`, ADR-1898; the reason for each `TlsMessageFault`, ADR-1967), and its trace holds the alert the client sent of its own in
 place of its record header (`HoldAlertOfItsOwn`), reports the cipher selection ahead of the ALPN offer
 (`ReportAlpnOffer`) and traces the `decode_error` alert for a transport that closed inside a record or message.
 Its tests run it against a server-side `SslStream` over `Fakes/InMemoryDuplexStream`, TLS 1.3
@@ -132,7 +132,8 @@ Per ADR-1052 (BL-4249) both providers implement `ITlsProvider.VerifyServerCertif
 This is the one project allowed to construct a `Socket`, and only inside a transport
 type: `TcpDialer` (behind `ITcpDialer`) and `TcpConnectionListener` with its
 `TcpPendingConnection` (behind `IConnectionListener`) are the only types that construct a TCP
-`Socket` or a `NetworkStream` (`TcpDialer` also connects the Unix domain socket, BL-507), and `UdpDatagramChannel` (opened by
+`Socket` or a `NetworkStream` (`TcpDialer` also connects the Unix domain socket, BL-507; off Windows it binds a TCP socket to any
+address and port before connecting, so a failed connect has a local end for its `-v` line, BL-7355, ADR-1985), and `UdpDatagramChannel` (opened by
 `UdpDatagramConnector`, behind `IDatagramConnector`, and by `DnsSocketOpener`) the only one that constructs a
 UDP `Socket`; `DnsSocketOpener` (behind `IDnsSocketOpener`) also constructs the TCP `Socket` and
 `NetworkStream` a truncated DNS reply is asked again over. `SslStreamTlsProvider` (behind `ITlsProvider`, configured by
@@ -221,6 +222,9 @@ returned as the attempt's connection with no dial and local end point `0.0.0.0:0
 When the opener has a `CreatedSocketTaker`, `TcpConnector` dials through `ITcpDialer.GivingSocketsTo`: `TcpDialer` then
 hands each connected socket's handle over and reads and writes it through an `UnownedSocketStream`, which neither shuts
 it down nor closes it (ADR-1836).
+Every attempt is dialled through `ResetOnAcceptTcpDialer` (BL-7388, ADR-1978): a connect that ends with `ConnectionReset`
+(Linux, a server that accepts and resets at once) gives a `ResetOnAcceptConnection`, whose reads fail with the reset, as does
+the write that opens a TLS handshake; other writes are taken. A refused connect stays a failed one.
 
 `TcpConnector` fills `ConnectResult.Timings` and `LocalEndPoint` per ADR-0030: it takes
 `Started`, `NameResolved` and `Connected` from its `TimeProvider`, the local end point from
@@ -306,7 +310,7 @@ the clock read the limit (ADR-1457, BL-6039); an earlier cancellation escapes. A
 QUIC handshake (`QuicDialer`, under its connect timeout) end by the same rule (BL-6072). Per ADR-0286 (BL-797) `ForFtpDataConnections()` gives a view of
 the same connector (DNS cache, numbering, every setting) whose connects run under the longest
 timer delay instead (the FTP handler applies `--connect-timeout` by cancelling, ADR-1738) and that takes a `--connect-to` mapping's host but keeps the target's port (BL-1976, BL-2042), FTP's passive data connector; `PoolingConnector.Over(inner)` gives a pooling
-connector over the same cache, configuration and numbering that opens through `inner`. A dial whose
+connector over the same cache and configuration that opens through `inner` and takes no connection number: what it opens carries `-1`, as curl numbers no FTP data connection (BL-7312). A dial whose
 last attempt failed with `SocketError.TimedOut` is exit 28 with the usual `Failed to connect to`
 message, as curl 8.21.0 ends a dial the system gave up on. Tests stall through `Fakes/StallingTcpDialer`,
 `StallingTlsProvider` and `StallingConnection` and fire the limit with `ManualTimeProvider.Advance`.
@@ -589,7 +593,7 @@ writes `[SETUP] added SOCKS filter to H:P` first. Per BL-1186
 `ConnectAttemptTraceEvents` write `[TIMER] [HAPPY_EYEBALLS] set for <us>ns` and `gives multi timeout in
 <ms>ms` as a second family's delay starts, and `cleared` once an attempt connects, before `Connected to`.
 Per ADR-0390 and ADR-0401 (BL-1210, BL-1258) it also writes the `[TIMER] [TIMEOUT]` lines of
-`TracedTransferTimeout` (`-m`) and the `[TIMER] [CONNECTTIMEOUT]` lines of `TracedConnectTimeout`: both
+`TracedTransferTimeout` (`-m`) and the `[TIMER] [CONNECTTIMEOUT]` lines of `GivenConnectTimeout`: both
 `set` lines first, then after the first attempt every pending timer's `expires in` (under
 `TracesTimerExpiry`, nearest first) and the nearest's `gives multi timeout`, from the configured delays.
 Per ADR-0357's BL-1195 amendment a plain HTTP connection (`PoolScheme` `http`) dialled under
@@ -661,7 +665,7 @@ once the connect's limit has passed ends the connect with exit 28 (ADR-1761). A 
 timeout line alone (ADR-1851). A limit spent before the first address is dialled gives its `Trying` line, the timeout line and
 `Failed to connect to` (BL-7279). The first address is dialled at once, the next beside it `--happy-eyeballs-timeout-ms` (200 ms)
 after the last start, or at once when no attempt is left running; the first handshake to complete wins and the rest are
-cancelled. Each attempt has its own 10 s handshake timeout, a connect limit writes its lines once (`QuicRaceReport`), and
+cancelled. Each attempt has its own 10 s handshake timeout, which `--connect-timeout` replaces and `-m` does not (BL-7354), a connect limit writes its lines once (`QuicRaceReport`), and
 `--masque` and CONNECT-UDP tunnels dial one channel (measured with curl 8.24.0, BL-7298). `Failed to connect to` is written
 once, when the last has failed (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason

@@ -17,6 +17,9 @@ public sealed class QuicAddressRaceTests
     private readonly List<TaskCompletionSource<MultiplexedConnectResult>> _attempts = [];
     private readonly List<CancellationToken> _tokens = [];
 
+    // Released as each attempt is made, after it is in the lists, so a test on another thread reads them whole.
+    private readonly SemaphoreSlim _dialled = new(0);
+
     [TestMethod]
     public async Task RunAsync_SilentFirstAddress_StartsTheNextAfterTheDelayAndNotBefore()
     {
@@ -25,7 +28,7 @@ public sealed class QuicAddressRaceTests
         _time.Advance(999);
         Assert.HasCount(1, _attempts);
         _time.Advance(1);
-        await UntilAsync(() => _attempts.Count == 2);
+        await DialledAsync(2);
         var winner = new ClosableConnection();
         _attempts[1].SetResult(Connected(winner));
         var result = await running;
@@ -40,7 +43,7 @@ public sealed class QuicAddressRaceTests
     {
         var running = Race(2, 200).RunAsync(CancellationToken.None).AsTask();
         _time.Advance(200);
-        await UntilAsync(() => _attempts.Count == 2);
+        await DialledAsync(2);
         var winner = new ClosableConnection();
         var late = new ClosableConnection();
 
@@ -58,7 +61,7 @@ public sealed class QuicAddressRaceTests
         var running = Race(2, 200).RunAsync(CancellationToken.None).AsTask();
 
         _attempts[0].SetResult(Failed(CurlExitCode.CouldntConnect));
-        await UntilAsync(() => _attempts.Count == 2);
+        await DialledAsync(2);
         _attempts[1].SetResult(Failed(CurlExitCode.PeerFailedVerification));
         var result = await running;
 
@@ -70,11 +73,13 @@ public sealed class QuicAddressRaceTests
     {
         var running = Race(2, 200).RunAsync(CancellationToken.None).AsTask();
         _time.Advance(200);
-        await UntilAsync(() => _attempts.Count == 2);
+        await DialledAsync(2);
 
-        _attempts[1].SetResult(Failed(CurlExitCode.SslPinnedPubKeyNotMatch));
+        // The first started fails first: the race may not be waiting yet, and then looks at ended attempts in the
+        // order they started, so only this order gives the same last failure however the threads run (BL-7390).
+        _attempts[0].SetResult(Failed(CurlExitCode.SslPinnedPubKeyNotMatch));
         Assert.IsFalse(running.IsCompleted);
-        _attempts[0].SetResult(Failed(CurlExitCode.SendError));
+        _attempts[1].SetResult(Failed(CurlExitCode.SendError));
         var result = await running;
 
         Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
@@ -85,7 +90,7 @@ public sealed class QuicAddressRaceTests
     {
         var running = Race(3, 200).RunAsync(CancellationToken.None).AsTask();
         _time.Advance(200);
-        await UntilAsync(() => _attempts.Count == 2);
+        await DialledAsync(2);
 
         _attempts[1].SetResult(Failed(CurlExitCode.OperationTimedOut));
         var result = await running;
@@ -111,11 +116,11 @@ public sealed class QuicAddressRaceTests
 
     private static MultiplexedConnectResult Failed(CurlExitCode exitCode) => MultiplexedConnectResult.Failed(exitCode, "failed");
 
-    private static async Task UntilAsync(Func<bool> condition)
+    private async Task DialledAsync(int attempts)
     {
-        while (!condition())
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
-            await Task.Yield();
+            await _dialled.WaitAsync();
         }
     }
 
@@ -127,6 +132,7 @@ public sealed class QuicAddressRaceTests
             token.Register(() => attempt.TrySetCanceled(token));
             _tokens.Add(token);
             _attempts.Add(attempt);
+            _dialled.Release();
             return new ValueTask<MultiplexedConnectResult>(attempt.Task);
         });
 

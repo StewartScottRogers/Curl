@@ -809,16 +809,6 @@ internal static class HttpTransferMessages
     internal const string SendFailed = "Failed sending data to the peer";
 
     /// <summary>
-    /// Chooses the exit 55 message for a failed write: <c>Send failure: &lt;words&gt;</c> from
-    /// <see cref="CurlSocketErrorText" /> when a socket error failed it (curl 8.21.0,
-    /// <c>lib/cf-socket.c</c> line 1562), and <see cref="SendFailed" /> for anything else.
-    /// </summary>
-    /// <param name="exception">The failure the write threw.</param>
-    /// <returns>The message.</returns>
-    internal static string SendFailure(IOException exception) =>
-        CurlSocketErrorText.SendFailure(exception) ?? SendFailed;
-
-    /// <summary>
     /// Formats the exit 28 message for a connect that the connect timeout or <c>-m</c> ended
     /// (measured, BL-174 Notes).
     /// </summary>

@@ -16,10 +16,11 @@ public sealed partial class TcpConnector
         ? tcpDialer.GivingSocketsTo(take)
         : tcpDialer;
 
-    // The race's dialer: BindingDialer's, asking the target's socket opener before each attempt when it has one (ADR-0903).
-    private ITcpDialer AttemptDialer(ConnectTarget target) => target.SocketOpener is { } opener
+    // The race's dialer: BindingDialer's, asking the target's socket opener before each attempt when it has one (ADR-0903), a connect
+    // the server reset on accepting it counted as made (ADR-1978).
+    private ITcpDialer AttemptDialer(ConnectTarget target) => new ResetOnAcceptTcpDialer(target.SocketOpener is { } opener
         ? new SocketOpenerTcpDialer(BindingDialer(target), opener)
-        : BindingDialer(target);
+        : BindingDialer(target));
 
     // A race waiting on the server's first byte hears of it from the dialled connection (BL-7297).
     private static IConnection WatchedForData(IConnection connection, ConnectTarget target) => target.TcpConnectProgress is { } progress
