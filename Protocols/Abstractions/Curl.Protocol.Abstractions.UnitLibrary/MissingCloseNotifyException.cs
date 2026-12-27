@@ -22,4 +22,10 @@ public sealed class MissingCloseNotifyException(string message) : IOException(me
     /// for a malformed handshake message that the Schannel build met once connected (BL-7414, ADR-1991).
     /// </summary>
     public CurlExitCode ExitCode { get; init; } = CurlExitCode.RecvError;
+
+    /// <summary>
+    /// Gets whether the read met the end of the connection with no <c>close_notify</c> and nothing else: no alert and no
+    /// failed read. A protocol that only waits for the peer to close takes such an end as the close (ADR-2006).
+    /// </summary>
+    public bool IsEndWithoutCloseNotify { get; init; }
 }

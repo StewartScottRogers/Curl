@@ -19,6 +19,9 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
     /// <summary>Gets the frames the server answers a finished query stream with.</summary>
     public Func<ulong, byte[], QuicFrame[]> Answer { get; init; } = (_, _) => [];
 
+    /// <summary>Gets whether the server is given every datagram twice, as when the network duplicates one.</summary>
+    public bool DeliversEachDatagramTwice { get; init; }
+
     /// <summary>Gets the bytes the client sent on each stream, by stream ID, in the order the streams finished.</summary>
     public List<(ulong StreamId, byte[] Query)> Queries { get; } = [];
 
@@ -31,12 +34,15 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
     {
         lock (gate)
         {
-            foreach (byte[] answer in server.Receive(datagram.ToArray()))
+            for (int copy = 0; copy < (DeliversEachDatagramTwice ? 2 : 1); copy++)
             {
-                inbound.Writer.TryWrite(answer);
-            }
+                foreach (byte[] answer in server.Receive(datagram.ToArray()))
+                {
+                    inbound.Writer.TryWrite(answer);
+                }
 
-            AnswerFinishedStreams();
+                AnswerFinishedStreams();
+            }
         }
 
         return ValueTask.CompletedTask;
