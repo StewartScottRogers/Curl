@@ -61,10 +61,10 @@ public sealed class HttpCutStatusLineTests
                 MaxTime = TimeSpan.FromSeconds(1),
                 Http = new HttpRequestOptions { Version = HttpVersionPreference.Http11 },
             }).AsTask();
-        await connection.Stalled;
+        await connection.Stalled.WaitAsync(TimeSpan.FromSeconds(30));
         time.Advance(TimeSpan.FromMilliseconds(1000));
 
-        TransferResult result = await transfer;
+        TransferResult result = await transfer.WaitAsync(TimeSpan.FromSeconds(30));
 
         string[] expected = ["* Operation timed out after 1000 milliseconds with 0 bytes received", .. shownAfter.Split('|')];
         string[] shown = [.. events.Events.SkipWhile(line => line != expected[0]).Take(expected.Length)];

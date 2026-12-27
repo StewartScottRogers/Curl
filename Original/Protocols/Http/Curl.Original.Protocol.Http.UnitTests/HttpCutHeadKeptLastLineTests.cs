@@ -25,7 +25,7 @@ public sealed class HttpCutHeadKeptLastLineTests
     {
         MemoryStream headerOutput = new();
 
-        TransferResult result = await RunAsync(new ScriptedConnection(Encoding.Latin1.GetBytes(reply), 65536), headerOutput, new RecordingTransferEvents(), null).AsTask();
+        TransferResult result = await RunAsync(new ScriptedConnection(Encoding.Latin1.GetBytes(reply), 65536), headerOutput, new RecordingTransferEvents(), null).AsTask().WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(reply.Length - shortenedByFolding, result.Report!.HeaderSize);
@@ -52,10 +52,10 @@ public sealed class HttpCutHeadKeptLastLineTests
         RecordingTransferEvents events = new();
         MemoryStream headerOutput = new();
         Task<TransferResult> transfer = RunAsync(connection, headerOutput, events, time).AsTask();
-        await connection.Stalled;
+        await connection.Stalled.WaitAsync(TimeSpan.FromSeconds(30));
         time.Advance(TimeSpan.FromMilliseconds(1000));
 
-        TransferResult result = await transfer;
+        TransferResult result = await transfer.WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(Status200 + TwoLocations, Encoding.Latin1.GetString(headerOutput.ToArray()));

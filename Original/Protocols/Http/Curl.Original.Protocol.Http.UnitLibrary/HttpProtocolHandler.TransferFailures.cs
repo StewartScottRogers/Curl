@@ -219,7 +219,12 @@ public sealed partial class HttpProtocolHandler
         if (exchange.Head is null)
         {
             headReader.ReportLinesCutByTimeout();
-            report = report with { ResponseHeadersStored = headReader.HeadersStoredSoFar };
+            report = report with
+            {
+                ResponseHeaders = headReader.HeadersSoFar,
+                ResponseHeadersStored = headReader.HeadersStoredSoFar,
+                HeaderSize = report.HeaderSize + headReader.HeadBytesReceived.Length,
+            };
         }
 
         TransferResult timedOut = TransferResult.Failure(CurlExitCode.OperationTimedOut, message, body.BytesArrived)

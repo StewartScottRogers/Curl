@@ -18,6 +18,9 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
 
     // Whether a status line has started a response head on the latest connection: only those bytes are libcurl's header size.
     private bool countsHeaderBytes;
+    // Set by the timeout's message: a head line shown after it was still held when the time passed, and curl counts
+    // none of those here; the handler's report holds the ones it kept (BL-7401).
+    private bool hasTimedOut;
     private int responseCode;
     private Version? httpVersion;
     private long headerSize;
@@ -63,7 +66,11 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     };
 
     /// <inheritdoc />
-    public void ReportInfo(string text) => inner.ReportInfo(text);
+    public void ReportInfo(string text)
+    {
+        hasTimedOut |= text.StartsWith("Operation timed out after ", StringComparison.Ordinal);
+        inner.ReportInfo(text);
+    }
 
     /// <summary>
     /// Counts the connection and keeps the first one's end points, and forgets the status of any head reported before
@@ -136,6 +143,16 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     /// <inheritdoc />
     public void ReportResponseHeader(ReadOnlySpan<byte> bytes)
     {
+        if (!hasTimedOut)
+        {
+            CountResponseHeader(bytes);
+        }
+
+        inner.ReportResponseHeader(bytes);
+    }
+
+    private void CountResponseHeader(ReadOnlySpan<byte> bytes)
+    {
         countsHeaderBytes |= StartsAResponseHead(bytes);
         headerSize += countsHeaderBytes ? bytes.Length : 0;
         if (StatusOf(bytes) is (int code, var version))
@@ -143,8 +160,6 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
             responseCode = code;
             httpVersion = version;
         }
-
-        inner.ReportResponseHeader(bytes);
     }
 
     // An FTP, IMAP, POP3 or SMTP reply line starts no head, and curl 8.22.0 counts none of them in %{size_header} (BL-6053).

@@ -26,5 +26,7 @@ handler's cancellation is worded by the engine, so it hands the line to the engi
 
 ## Consequences
 
+- The engine counts no head byte shown after the `Operation timed out` message in `%{size_header}` or `%{response_code}`;
+  the handler's report holds the lines that are part of the head.
 - The `ws` reader keeps a colon-less header line only once the next byte is in, and judges it then.
 - A whole header line with a colon held at the timeout is not moved after the message by this decision.
