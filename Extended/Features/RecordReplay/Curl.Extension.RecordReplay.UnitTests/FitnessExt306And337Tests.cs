@@ -29,6 +29,24 @@ public sealed class FitnessExt306And337Tests
     }
 
     [TestMethod]
+    [DataRow("HEAD", 200)]
+    [DataRow("GET", 101)]
+    [DataRow("GET", 204)]
+    [DataRow("GET", 304)]
+    public async Task ExecuteAsync_ReplayingAResponseWithNoBodyThatNamesALength_IsNotPartOfOne_Ext306(string method, int status)
+    {
+        await RunAsync(RecordReplayExtension.RecordOption.Name, Context(method: method), Server($"HTTP/1.1 {status} X\r\nContent-Length: 16\r\n\r\n", string.Empty));
+
+        var result = await RunAsync(RecordReplayExtension.ReplayOption.Name, Context(method: method), _ => throw new AssertFailedException("The server was contacted."));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+    }
+
+    [TestMethod]
+    public void RangeOf_ATransferThatIsNotHttp_IsNone_Ext306() =>
+        Assert.IsNull(ExchangeKey.RangeOf(new TransferContext { Url = CurlUrl.Parse("ftp://example.com/r"), Output = Stream.Null }));
+
+    [TestMethod]
     public async Task ExecuteAsync_ARangeHeader_IsRecordedApartFromTheWholeResource_Ext306()
     {
         await RunAsync(RecordReplayExtension.RecordOption.Name, Context("Range: bytes=0-3"), Server("HTTP/1.1 206 Partial Content\r\n\r\n", "abcd"));
@@ -85,6 +103,30 @@ public sealed class FitnessExt306And337Tests
     }
 
     [TestMethod]
+    [DataRow(null, null)]
+    [DataRow(0L, null)]
+    [DataRow(1000L, 1000L)]
+    public async Task ExecuteAsync_ReplayingCompressed_LimitsTheDecodedBytesByMaxFileSize_Ext337(long? maxFileSize, long? limit)
+    {
+        await RunAsync(RecordReplayExtension.RecordOption.Name, Context(), Server("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n", "coded"));
+        long? given = -1;
+        var replay = Context(compressed: true);
+        var limited = new TransferContext { Url = replay.Url, Output = replay.Output, Http = replay.Http, MaxFileSize = maxFileSize };
+
+        await RunAsync(
+            RecordReplayExtension.ReplayOption.Name,
+            limited,
+            _ => throw new AssertFailedException("The server was contacted."),
+            (_, _, _, maximum, _) =>
+            {
+                given = maximum;
+                return Task.FromResult(TransferResult.Success(0));
+            });
+
+        Assert.AreEqual(limit, given);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ReplayingABodyThatDoesNotDecode_FailsAsTheDecodingSays_Ext337()
     {
         await RunAsync(RecordReplayExtension.RecordOption.Name, Context(), Server("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n", "coded"));
@@ -120,12 +162,12 @@ public sealed class FitnessExt306And337Tests
         return hook.ExecuteAsync(context, new TransferHookServices(new Unused(), new Unused()) { ContentDecoding = decoding }, next);
     }
 
-    private static TransferContext Context(string? header = null, bool compressed = false, Stream? tap = null) => new()
+    private static TransferContext Context(string? header = null, bool compressed = false, Stream? tap = null, string? method = null) => new()
     {
         Url = CurlUrl.Parse("http://example.com/r"),
         Output = new MemoryStream(),
         HeaderOutput = new MemoryStream(),
-        Http = new HttpRequestOptions { Headers = header is null ? [] : [header], Compressed = compressed, ContentCodedBodyTap = tap },
+        Http = new HttpRequestOptions { Headers = header is null ? [] : [header], Compressed = compressed, ContentCodedBodyTap = tap, CustomMethod = method },
     };
 
     private static Func<ITransferContext, ValueTask<TransferResult>> Server(string head, string body) => async context =>

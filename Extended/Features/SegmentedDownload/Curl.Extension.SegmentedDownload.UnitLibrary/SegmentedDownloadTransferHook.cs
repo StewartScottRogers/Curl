@@ -35,7 +35,7 @@ internal sealed class SegmentedDownloadTransferHook(int count) : ITransferHook
             return await probe.WriteAsync(context);
         }
 
-        if (FirstRangeOf(probe) is not { } first || WouldLoseAContentDigest(probe, context))
+        if (FirstRangeOf(probe, context) is not { } first)
         {
             return await next(context);
         }
@@ -45,8 +45,8 @@ internal sealed class SegmentedDownloadTransferHook(int count) : ITransferHook
             : await DownloadSegmentsAsync(probe, first.CompleteLength, context, next);
     }
 
-    private static ContentRange? FirstRangeOf(CapturedResponse probe) =>
-        probe.Code == PartialContent && probe.HasStrongETag ? ContentRange.Parse(probe.Field("Content-Range")) : null;
+    private static ContentRange? FirstRangeOf(CapturedResponse probe, ITransferContext context) =>
+        probe.Code == PartialContent && probe.HasStrongETag && !WouldLoseAContentDigest(probe, context) ? ContentRange.Parse(probe.Field("Content-Range")) : null;
 
     private async Task<TransferResult> DownloadSegmentsAsync(CapturedResponse probe, long completeLength, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
     {

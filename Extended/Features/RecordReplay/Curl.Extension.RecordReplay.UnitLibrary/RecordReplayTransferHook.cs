@@ -141,11 +141,17 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
             return new(exchange.Body.Length, null, null);
         }
 
+        return await DecodeBodyAsync(exchange, headers, context, decoding);
+    }
+
+    private static async Task<BodyWritten> DecodeBodyAsync(RecordedExchange exchange, IReadOnlyList<KeyValuePair<string, string>> headers, ITransferContext context, RecordedContentDecoding decoding)
+    {
         await WriteIfGivenAsync(context.Http!.ContentCodedBodyTap, exchange.Body, context.CancellationToken);
-        var limit = context.MaxFileSize is > 0 ? context.MaxFileSize : null;
-        var decoded = await decoding(headers, exchange.Body, context.Output, limit, context.CancellationToken);
+        var decoded = await decoding(headers, exchange.Body, context.Output, DecodedLimitOf(context), context.CancellationToken);
         return new(exchange.Body.Length, decoded.BytesTransferred, decoded.IsSuccess ? null : decoded);
     }
+
+    private static long? DecodedLimitOf(ITransferContext context) => context.MaxFileSize is > 0 ? context.MaxFileSize : null;
 
     private static bool IsDecoded(HttpRequestOptions http, IReadOnlyList<KeyValuePair<string, string>> headers) =>
         http.Compressed && ValueOf(headers, "Content-Encoding") is not null;
@@ -217,16 +223,14 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         using MemoryStream head = new();
         using MemoryStream dumpedHead = new();
         using MemoryStream coded = new();
-        var request = context.WithOutputs(body, head, context.DumpHeaderOutput is null ? null : dumpedHead);
-        var keepsCodedBody = context.Http!.Compressed;
-        var result = await next(keepsCodedBody ? request.WithContentCodedBodyTap(coded) : request);
-        await WriteIfGivenAsync(context.Http.ContentCodedBodyTap, coded.ToArray(), context.CancellationToken);
+        var result = await next(Buffered(context, body, head, dumpedHead, coded));
+        await WriteIfGivenAsync(context.Http!.ContentCodedBodyTap, coded.ToArray(), context.CancellationToken);
         await WriteIfGivenAsync(context.HeaderOutput, head.ToArray(), context.CancellationToken);
         await WriteIfGivenAsync(context.DumpHeaderOutput, dumpedHead.ToArray(), context.CancellationToken);
         await context.Output.WriteAsync(body.ToArray(), context.CancellationToken);
         if (result is { IsSuccess: true, Report: { } report })
         {
-            var failure = await TryRecordAsync(directory, key, AsReceived(recorded with { Url = CredentialQueryRedactor.Redacted(recorded.Url), StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, coded.ToArray(), keepsCodedBody), context.CancellationToken);
+            var failure = await TryRecordAsync(directory, key, AsReceived(recorded with { Url = CredentialQueryRedactor.Redacted(recorded.Url), StatusCode = report.ResponseCode, Head = RedactedHead(head.ToArray()), Body = body.ToArray() }, coded.ToArray(), context.Http.Compressed), context.CancellationToken);
             if (failure is not null)
             {
                 return failure;
@@ -234,6 +238,13 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         }
 
         return result;
+    }
+
+    // The transfer with its outputs held back, and under --compressed its coded bytes kept.
+    private static ITransferContext Buffered(ITransferContext context, Stream body, Stream head, Stream dumpedHead, Stream coded)
+    {
+        var held = context.WithOutputs(body, head, context.DumpHeaderOutput is null ? null : dumpedHead);
+        return context.Http!.Compressed ? held.WithContentCodedBodyTap(coded) : held;
     }
 
     // A recording holds the body as the server sent it, so a replay decodes it, or not, as a live transfer would
