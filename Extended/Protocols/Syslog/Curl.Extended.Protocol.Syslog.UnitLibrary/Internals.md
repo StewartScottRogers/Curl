@@ -1,6 +1,6 @@
 # Internals: Curl.Extended.Protocol.Syslog.UnitLibrary
 
-`curl` serves `syslog://`; `syslogs://` (TLS) is read by `Url/` and served by nothing yet.
+`curl` serves `syslog://` and `syslogs://` (TLS).
 
 ## `Url/`
 
@@ -28,8 +28,10 @@ no connection until a line with text is read, and with none sends nothing and su
 
 ## `Transport/`
 
-`SyslogTransportSelection` gives the transport a name names. `Udp/SyslogUdpTransport` sends one datagram a message to the
-host's first address on an unconnected socket, so a closed port is never reported; through an HTTP or SOCKS5 proxy it
+`SyslogTransportSelection` gives TLS for `syslogs:`, else the transport `--syslog-transport` names.
+`Udp/SyslogUdpTransport` sends one datagram a message to the host's first address on an unconnected socket, so a closed port is never reported; through an HTTP or SOCKS5 proxy it
 goes in the proxy's datagram tunnel, and through a SOCKS4 proxy it is exit 97. `Tcp/SyslogTcpTransport` connects
 through `IConnector` (and the transfer's proxy); `Tcp/SyslogOctetCountingChannel` writes each message as its length, a
-space and its bytes, and shuts down sending after the last. A failed send or close is exit 55 (`SyslogSendFailure`).
+space and its bytes, and shuts down sending after the last. `Tls/SyslogTlsTransport` runs the shared TLS provider's
+handshake on that connection, offering no application protocol, and uses the same channel: on TLS, shutting down
+sending sends `close_notify` first. A failed send or close is exit 55 (`SyslogSendFailure`).

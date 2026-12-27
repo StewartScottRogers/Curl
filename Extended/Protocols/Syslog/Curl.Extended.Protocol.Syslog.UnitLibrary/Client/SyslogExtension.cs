@@ -20,8 +20,8 @@ public static class SyslogExtension
     /// <summary>Gets what <c>curl --extended-help</c> and <c>curl --ai-help extensions</c> say of it.</summary>
     public static ExtensionDescription Description { get; } = new(
         "syslog",
-        "Sends RFC 5424 syslog messages with a syslog://host[:port]/ URL, port 514: -d <text> sends one message, -T <file> one for each line that is not empty, over UDP (RFC 5426) or with --syslog-transport tcp over one TCP connection with octet counting (RFC 6587). The query sets facility, severity, host, app, procid, msgid, time and sd. Nothing is written to stdout, and exit 0 means sent, not received: syslog has no reply, and a UDP message can be lost unnoticed. A user name or password is refused with exit 4.",
-        [SyslogUrl.Scheme],
+        "Sends RFC 5424 syslog messages with a syslog://host[:port]/ URL, port 514, or over TLS with syslogs://, port 6514: -d <text> sends one message, -T <file> one for each line that is not empty, over UDP (RFC 5426) or with --syslog-transport tcp over one TCP connection with octet counting (RFC 6587). syslogs:// sends the same framed messages over TLS (RFC 5425) with curl's TLS options (-k, --cacert, --cert, --key), whatever --syslog-transport says. The query sets facility, severity, host, app, procid, msgid, time and sd. Nothing is written to stdout, and exit 0 means sent, not received: syslog has no reply, and a UDP message can be lost unnoticed. A user name or password is refused with exit 4.",
+        [SyslogUrl.Scheme, SyslogUrl.SecureScheme],
         [TransportOption],
         new Uri("https://www.rfc-editor.org/rfc/rfc5424"));
 
