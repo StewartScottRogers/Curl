@@ -109,7 +109,10 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>Tells whether <paramref name="head" /> is a 401 or 407 that is answered with <paramref name="retry" />.</summary>
     private static bool IsAuthChallengeRetried(HttpResponseHead head, HttpRequestPlan? retry) =>
-        retry is not null && head.StatusLine.StatusCode is 401 or 407;
+        retry is not null && IsAuthChallengeResponse(head);
+
+    /// <summary>Tells whether <paramref name="head" /> is a 401 or 407.</summary>
+    private static bool IsAuthChallengeResponse(HttpResponseHead head) => head.StatusLine.StatusCode is 401 or 407;
 
     /// <summary>
     /// Tells whether the retry gives up a body <paramref name="responseConnection" /> still holds for
