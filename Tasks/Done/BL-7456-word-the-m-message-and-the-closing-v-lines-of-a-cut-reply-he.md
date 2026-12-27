@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7456 — Word the -m message and the closing -v lines of a cut reply head as curl 8.24.0 does
 
@@ -31,3 +31,4 @@ Found in BL-7447, measured against curl 8.24.0 on Windows and Linux; measure aga
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 7619efe8.
+- 2026-12-27: Doing -> Done. CI run 52158782748 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsUpgradeResponseReader.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7459 — Write the -v line HTTP 1.0 assume close after body for a refused wss upgrade
 
@@ -29,7 +29,7 @@ a protocol library may not reference another, so the ws library needs its own. B
 - [x] A focused unit test in `Curl.Original.Protocol.Ws.UnitTests` pins the line and its place.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -39,3 +39,4 @@ a protocol library may not reference another, so the ws library needs its own. B
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 917b7105 0196d528 722cb6df c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52158782748 passed
