@@ -137,6 +137,22 @@ public sealed class HttpLimitRateEarlyResponseTests
         Assert.IsEmpty(server.Written);
     }
 
+    [TestMethod]
+    public async Task WriteRestAfterResponseAsync_SourceGoesOnAfterTheRefusal_SendsEveryLaterRead()
+    {
+        HttpRequestBodyWriter writer = CreateWriter(keepsSendingOnError: true);
+        using HeldSource source = new();
+
+        Task writing = writer.WriteAsync(new StreamBody(source, 6, "a/b"), false, CancellationToken.None).AsTask();
+        server.Push(Encoding.ASCII.GetBytes(Refusal));
+        await writing.WaitAsync(TimeSpan.FromSeconds(30));
+        source.Give(3);
+        await writer.WriteRestAfterResponseAsync(CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.IsFalse(writer.CutShort);
+        Assert.HasCount(6, server.Written);
+    }
+
     private HttpRequestBodyWriter CreateWriter(bool keepsSendingOnError = false) =>
         new(server) { EarlyResponseRead = watch, SendBytesPerSecond = 10, TimeProvider = clock, KeepsSendingOnError = keepsSendingOnError };
 
@@ -147,7 +163,7 @@ public sealed class HttpLimitRateEarlyResponseTests
         return writing;
     }
 
-    /// <summary>A body source whose one read waits until <see cref="Give" />, and is then at its end.</summary>
+    /// <summary>A body source whose reads wait until <see cref="Give" />, and then each give that many bytes.</summary>
     private sealed class HeldSource : Stream
     {
         private readonly TaskCompletionSource<int> read = new(TaskCreationOptions.RunContinuationsAsynchronously);
