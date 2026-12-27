@@ -34,8 +34,8 @@ internal static class ClientCertificateLoader
 
     private static readonly Pkcs12LoaderLimits CertificatesAlone = new() { IgnorePrivateKeys = true };
 
-    // Has the BCL check a PKCS#12 file's MAC and decrypt nothing.
-    private static readonly Pkcs12LoaderLimits MacAlone = new() { IgnorePrivateKeys = true, IgnoreEncryptedAuthSafes = true };
+    // Has the BCL check a PKCS#12 file's MAC and decrypt nothing. curl holds the MAC's iterations to no limit (BL-7373).
+    private static readonly Pkcs12LoaderLimits MacAlone = new() { IgnorePrivateKeys = true, IgnoreEncryptedAuthSafes = true, MacIterationLimit = null };
 
     private static readonly string[] DerPrivateKeyLabels = ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY"];
 
