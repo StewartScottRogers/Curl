@@ -313,6 +313,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     // Reads the connection, after sending the writes held back, and shows what arrived to everything watching the records.
     private async ValueTask<int> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
+        PostReadBeforeSending(finalFlight: _heldWrites is not null);
         await SendHeldWritesAsync(cancellationToken).ConfigureAwait(false);
         _hasRead = true;
         var read = await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -322,6 +323,25 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         TicketRecords?.ObserveReceived(buffer.Span[..read]);
         HandshakeRecords?.Append(buffer.Span[..read]);
         return EndAtRecordEnd(buffer.Span[..read]);
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a <see cref="FlushAsync" /> made once something has been read posts a read
+    /// before it sends. The Schannel build's hand-built handshake sets it, so its final flight is met as
+    /// <see cref="HoldsWritesAfterFirstRead" /> meets <c>SslStream</c>'s (BL-7425, ADR-1992).
+    /// </summary>
+    public bool PostsReadBeforeFlush { get; set; }
+
+    // One read, posted before the handshake's final flight goes out. A server that resets as soon as it has answered it, as
+    // after its TLS 1.2 Finished, has that answer delivered into a read already waiting, where a read posted afterwards
+    // finds the reset has discarded it and the handshake fails (exit 35); curl has the answer, so its request fails
+    // instead, exit 55 (BL-7425, ADR-1992). Read into a buffer of its own, since SslStream first asks with an empty one.
+    private void PostReadBeforeSending(bool finalFlight)
+    {
+        if (finalFlight && !HasReadAheadBytes)
+        {
+            _readAhead = ReadAheadAsync(room: 0);
+        }
     }
 
     // The first five bytes the connection delivered: the first record's header, its content type, version and length.
@@ -433,6 +453,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         {
             ReadOnlyMemory<byte> unflushed = _unflushedWrites.ToArray();
             _unflushedWrites.SetLength(0);
+            PostReadBeforeSending(finalFlight: PostsReadBeforeFlush && _hasRead);
             await WriteConnectionAsync(unflushed, cancellationToken).ConfigureAwait(false);
         }
 
