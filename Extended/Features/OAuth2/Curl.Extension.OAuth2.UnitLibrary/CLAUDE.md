@@ -22,7 +22,8 @@ device authorization flows:
   read the token (§5.1), error (§5.2, RFC 8628 §3.5) and device authorization (RFC 8628 §3.2,
   `interval` defaulting to 5) bodies with `JsonDocument`. Each returns an `OAuth2ParseResult<T>`: a
   body that is not a JSON object, lacks a required member or has a member of the wrong type is a
-  failure with its reason, never an exception. `OAuth2JsonBody` holds the shared reading.
+  failure with its reason, never an exception. `OAuth2JsonBody` holds the shared reading. An `access_token` or
+  `refresh_token` outside RFC 6749 appendix A's `VSCHAR` is refused, unquoted, by it and by the cache (ADR-1996).
 
 `Http/` sends those requests (ADR-1030): `OAuth2HttpClient.PostFormAsync` opens a connection through
 the injected `IConnector` (TLS for `https`, checking the server certificate even under the
