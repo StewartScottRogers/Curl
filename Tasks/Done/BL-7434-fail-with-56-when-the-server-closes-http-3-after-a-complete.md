@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7434 — Fail with 56 when the server closes HTTP/3 after a complete 413 stopped the upload, as curl does
 
@@ -45,3 +45,4 @@ and stays so; the row in `Documentation/Known-Upstream-Curl-Defects.md` now says
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 2d082ddd 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52146331262 passed

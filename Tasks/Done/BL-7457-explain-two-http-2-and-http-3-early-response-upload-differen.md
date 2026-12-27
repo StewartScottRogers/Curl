@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7457 — Explain two HTTP/2 and HTTP/3 early-response upload differences left after BL-7428
 
@@ -55,3 +55,4 @@ second criterion stays open for the coordinator to decide.
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 139da76c 0621b005 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52146331262 passed
