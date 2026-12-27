@@ -30,7 +30,7 @@ public static class ExchangeKey
         ArgumentNullException.ThrowIfNull(context);
         return context.ResumeFrom > 0 ? "bytes=" + context.ResumeFrom.Value.ToString(CultureInfo.InvariantCulture) + "-"
             : context.RangeText is { } range ? "bytes=" + range
-            : null;
+            : RangeFieldOf(context);
     }
 
     /// <summary>Gives the key of the request <paramref name="method" /> sends to <paramref name="url" /> with <paramref name="body" />, asking for <paramref name="range" /> when one is given.</summary>
@@ -70,6 +70,12 @@ public static class ExchangeKey
 
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
+
+    // A -H "Range: ..." asks for a part too, so its recording is not the whole resource's (EXT-306).
+    private static string? RangeFieldOf(ITransferContext context) =>
+        context.Http?.Headers.FirstOrDefault(header => header.StartsWith("Range:", StringComparison.OrdinalIgnoreCase)) is { } field
+            ? field["Range:".Length..].Trim()
+            : null;
 
     private static byte[] LineOf(string method, string url, string? range) =>
         Encoding.Latin1.GetBytes(method + " " + url + (range is null ? string.Empty : " " + range) + "\n");

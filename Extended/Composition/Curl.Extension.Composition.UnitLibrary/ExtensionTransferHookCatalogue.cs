@@ -35,6 +35,8 @@ public static class ExtensionTransferHookCatalogue
         Curl.Extension.WebDavTools.WebDavToolsExtension.HookFor,
         Curl.Extension.DeltaDownload.DeltaDownloadExtension.HookFor,
         PrivacyPass.Options.PrivacyPassOptions.ActivatedBy,
+        Curl.Extension.Checksum.ChecksumExtension.HookFor,
+        Curl.Extension.Sigstore.SigstoreExtension.HookFor,
         Curl.Extension.WebSocketRepl.WebSocketReplExtension.HookFor,
         Curl.Extension.ContentDigest.ContentDigestExtension.HookFor,
         Curl.Extension.StructuredFields.StructuredFieldsExtension.HookFor,
@@ -46,6 +48,10 @@ public static class ExtensionTransferHookCatalogue
         Curl.Extension.WebSocketExtendedConnect.Option.WebSocketExtendedConnectExtension.HookFor,
         Curl.Extension.GrpcWeb.GrpcWebExtension.HookFor,
         Curl.Extension.RecordReplay.RecordReplayExtension.HookFor,
+        // --segments is inside every hook that reads the response, so each sees the joined download as one, and outside
+        // the hooks that answer for one request, so each segment is authorised on its own (ADR-2002, ADR-1439).
+        Curl.Extension.SegmentedDownload.SegmentedDownloadExtension.HookFor,
+        PrivacyPass.Options.PrivacyPassOptions.ActivatedBy,
         Curl.Extension.Dpop.DpopExtension.HookFor,
         Curl.Extended.Protocol.DnsQuery.Client.DnsQueryExtension.HookFor,
         Curl.Extension.OsCredentialStore.OsCredentialStoreExtension.HookFor,

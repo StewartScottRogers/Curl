@@ -25,11 +25,50 @@ public sealed class SegmentedDownloadTransferHookTests
             requests.Skip(1).Select(request => RangeOrigin.Field(request, "Range")).ToArray());
         Assert.IsTrue(requests.Skip(1).All(request => RangeOrigin.Field(request, "If-Range") == "\"v1\""));
         Assert.AreEqual(Alphabet, Text(context.Output));
-        Assert.AreEqual("HTTP/1.1 206 X\r\nETag: \"v1\"\r\nContent-Range: bytes 0-8/26\r\n\r\n", Text(context.HeaderOutput!));
+        Assert.AreEqual("HTTP/1.1 200 X\r\nETag: \"v1\"\r\n\r\n", Text(context.HeaderOutput!));
         Assert.AreEqual(Text(context.HeaderOutput!), Text(context.DumpHeaderOutput!));
         Assert.AreEqual(26, result.BytesTransferred);
         Assert.AreEqual(26, result.Report!.DownloadSize);
-        Assert.AreEqual(206, result.Report!.ResponseCode);
+        Assert.AreEqual(200, result.Report!.ResponseCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AJoinedDownload_ShowsAndReportsA200WithTheCompleteLength_Ext335()
+    {
+        var origin = new RangeOrigin(Alphabet)
+        {
+            Rewrite = (range, response) => range is null ? response : response with { Fields = [.. response.Fields, new("Content-Length", response.Body.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)), new("Content-Digest", "sha-256=:part:")] },
+        };
+        var context = Context();
+
+        var result = await new SegmentedDownloadTransferHook(3).ExecuteAsync(context, origin.Invoke);
+
+        Assert.AreEqual("HTTP/1.1 200 X\r\nETag: \"v1\"\r\nContent-Length: 26\r\n\r\n", Text(context.HeaderOutput!));
+        Assert.AreEqual("26", result.Report!.ResponseHeaders.Single(field => field.Key == "Content-Length").Value);
+        Assert.IsFalse(result.Report.ResponseHeaders.Any(field => field.Key is "Content-Range" or "Content-Digest"));
+    }
+
+    [TestMethod]
+    [DataRow(true, 4)]
+    [DataRow(false, 2)]
+    public async Task ExecuteAsync_AWantedContentDigestTheServerGivesPerPartOnly_FetchesTheResourceWhole_Adr2002(bool reprDigest, int requests)
+    {
+        var origin = new RangeOrigin(Alphabet)
+        {
+            Rewrite = (_, response) => response with { Fields = [.. response.Fields, new("Content-Digest", "sha-256=:part:"), .. reprDigest ? new KeyValuePair<string, string>[] { new("Repr-Digest", "sha-256=:whole:") } : []] },
+        };
+        var context = new TransferContext
+        {
+            Url = Url,
+            Output = new MemoryStream(),
+            HeaderOutput = new MemoryStream(),
+            Http = new HttpRequestOptions { Headers = ["Want-Content-Digest: sha-256=1"] },
+        };
+
+        await new SegmentedDownloadTransferHook(3).ExecuteAsync(context, origin.Invoke);
+
+        Assert.HasCount(requests, origin.Requests);
+        Assert.AreEqual(Alphabet, Text(context.Output));
     }
 
     [TestMethod]
