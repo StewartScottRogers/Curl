@@ -29,3 +29,4 @@ Left out of BL-7359 (ADR-1954). Read, not reproduced in Curl: curl 8.24.0 (WinLD
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 4343c235.
