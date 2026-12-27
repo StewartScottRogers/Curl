@@ -28,12 +28,16 @@ ADR-0817 left them out because the `TlsCipherSuite` list and `SslStream` lack th
 
 ## Acceptance criteria
 
-- [ ] Each command above gives what curl 8.24.0 gives on the OpenSSL build, and an amendment of ADR-0817 says which suites are taken.
-- [ ] The names of the other suites `curl:8.24.0` takes (`openssl ciphers -v ALL:COMPLEMENTOFALL:@SECLEVEL=0` in its image) are checked the same way.
-- [ ] Focused unit tests in `Curl.Networking.UnitTests` pin them and are platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Each command above gives what curl 8.24.0 gives on the OpenSSL build, and an amendment of ADR-0817 says which suites are taken.
+- [x] The names of the other suites `curl:8.24.0` takes (`openssl ciphers -v ALL:COMPLEMENTOFALL:@SECLEVEL=0` in its image) are checked the same way.
+- [x] Focused unit tests in `Curl.Networking.UnitTests` pin them and are platform-neutral.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Taken from the OpenSSL builds themselves: `openssl ciphers -v ALL:COMPLEMENTOFALL:@SECLEVEL=0` (`curlreview/openssl-tls:1`, OpenSSL 3.5.9; curl is `curlimages/curl:8.24.0`, OpenSSL 3.5.10) lists 155 TLS 1.2 names. Against `openssl s_server`, curl connects 89 of them at `@SECLEVEL=0` and is exit 35 `no ciphers available` for the 65 PSK and SRP ones (the other line of the run is the TLS 1.3 CCM_8 command). A Linux build of Curl gives the same exit code and message for every name at `@SECLEVEL=0` (156 rows), with no level and at `@SECLEVEL=1` (89 rows each), and for the TLS 1.3 CCM_8 and PSK-mixed commands (8 rows).
+- Anonymous, NULL and CCM_8 suites are offered only at level 0; `TLS_AES_128_CCM_8_SHA256` is now offered there too. ADR-0817 is amended.
+- The added names are selected by name only; what `ALL`, `HIGH` and `DEFAULT` expand to is unchanged, so no new ADR number was used.
 
 ## Log
 
