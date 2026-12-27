@@ -20,6 +20,11 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
 
     private IConnection? securedConnection;
 
+    private IConnection? replacementConnection;
+
+    /// <summary>How long the WinLDAP build waits for a BindResponse (measured, BL-7409).</summary>
+    private static readonly TimeSpan WinLdapBindWait = TimeSpan.FromSeconds(30);
+
     private int nextMessageId = 1;
 
     /// <summary>
@@ -39,6 +44,18 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
 
     /// <summary>Gets whether a read has found that the server closed the connection.</summary>
     public bool ServerClosed { get; private set; }
+
+    /// <summary>
+    /// Gets what opens another connection to the server when it closes the session's before the bind is done, or gives
+    /// <see langword="null" /> when none opens; <see langword="null" /> for a build and scheme that does not reconnect.
+    /// </summary>
+    public Func<CancellationToken, ValueTask<IConnection?>>? ConnectAgain { get; init; }
+
+    /// <summary>Gets the clock a bind's wait is timed with.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    /// <summary>Gets whether the session has moved to a connection <see cref="ConnectAgain" /> opened.</summary>
+    public bool ContinuedOnNewConnection => replacementConnection is not null;
 
 
     /// <summary>Gets or sets the certificates of the handshake StartTLS made, or refused once made, for <c>%{certs}</c>.</summary>
@@ -74,6 +91,27 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     }
 
     /// <summary>
+    /// Moves the session, once, onto a connection <see cref="ConnectAgain" /> opens, which the session then owns; messageIDs
+    /// carry on. <see langword="false" /> when it does not reconnect, has done so already, or no connection opens.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the connect.</param>
+    /// <returns>Whether the session is now on a new connection.</returns>
+    public async ValueTask<bool> TryContinueOnNewConnectionAsync(CancellationToken cancellationToken)
+    {
+        if (ConnectAgain is null || ContinuedOnNewConnection || await ConnectAgain(cancellationToken).ConfigureAwait(false) is not { } replacement)
+        {
+            return false;
+        }
+
+        replacementConnection = replacement;
+        connection = replacement;
+        reader = new LdapMessageReader(replacement);
+        ServerClosed = false;
+        sendFailed = false;
+        return true;
+    }
+
+    /// <summary>
     /// Sends the StartTLS ExtendedRequest and reads the server's answer; the result code is
     /// that of its ExtendedResponse.
     /// </summary>
@@ -83,8 +121,8 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
         ExchangeAsync("StartTLS ExtendedRequest", messageId => LdapRequests.StartTls(writer, messageId), LdapExtendedResponse.Decode, cancellationToken);
 
     /// <summary>
-    /// Disposes the security layer's keys and the TLS connection StartTLS moved the session onto,
-    /// if the session has them; the plaintext connection stays open.
+    /// Disposes the security layer's keys, the TLS connection StartTLS moved the session onto and the
+    /// connection the session reconnected on, if it has them; the connection it was given stays open.
     /// </summary>
     /// <returns>A task that completes when they have been disposed.</returns>
     public async ValueTask DisposeAsync()
@@ -98,6 +136,11 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
         {
             await securedConnection.DisposeAsync().ConfigureAwait(false);
         }
+
+        if (replacementConnection is not null)
+        {
+            await replacementConnection.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>Sends a simple BindRequest and reads the server's answer.</summary>
@@ -108,6 +151,29 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     /// <returns>The server's answer.</returns>
     public ValueTask<LdapBindReply> BindAsync(int version, string name, string password, CancellationToken cancellationToken) =>
         BindWithAsync("BindRequest", messageId => LdapRequests.Bind(writer, messageId, version, name, password), cancellationToken);
+
+    /// <summary>
+    /// <see cref="BindAsync" />, waiting for the answer as long as the WinLDAP build does;
+    /// <see cref="LdapBindReplyStatus.TimedOut" /> when none has come by then.
+    /// </summary>
+    /// <param name="version">The protocol version, 3, or 2 for WinLDAP's retry.</param>
+    /// <param name="name">The DN to bind as; empty for the anonymous bind.</param>
+    /// <param name="password">The password; empty for the anonymous bind.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The server's answer.</returns>
+    public async ValueTask<LdapBindReply> BindWithinWinLdapWaitAsync(int version, string name, string password, CancellationToken cancellationToken)
+    {
+        using var wait = new CancellationTokenSource(WinLdapBindWait, TimeProvider);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, wait.Token);
+        try
+        {
+            return await BindAsync(version, name, password, either.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new LdapBindReply(LdapBindReplyStatus.TimedOut, 0);
+        }
+    }
 
     /// <summary>Sends a BindRequest with SASL authentication and reads the server's answer.</summary>
     /// <param name="mechanism">The SASL mechanism's name.</param>

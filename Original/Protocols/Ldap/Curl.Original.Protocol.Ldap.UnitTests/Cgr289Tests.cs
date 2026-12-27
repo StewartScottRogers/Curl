@@ -120,7 +120,11 @@ public sealed class Cgr289Tests
     [TestMethod]
     public async Task ExecuteAsync_LdapServerClosesAfterSicilyNegotiate_FailsWithUnavailable()
     {
-        (TransferResult result, _) = await RunAsync("ldap://127.0.0.1:21900/dc=test", new FakeLogonTokenSource(2, "4e", "4e"), Done(1), Done(2), Done(3));
+        // A server that stopped listening: curl's and WinLDAP's connections open, the reconnect does not (BL-7409).
+        var connector = new ThirdConnectFails(new ScriptedConnection([.. new[] { Done(1), Done(2), Done(3) }.Select(Hex.Bytes)]));
+        var handler = new LdapProtocolHandler(connector, LdapDialect.WinLdap, new FakeLogonTokenSource(2, "4e", "4e"));
+
+        TransferResult result = await handler.ExecuteAsync(new TransferContext { Url = CurlUrl.Parse("ldap://127.0.0.1:21900/dc=test"), Output = new MemoryStream() });
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Unavailable"), result);
     }
@@ -155,6 +159,14 @@ public sealed class Cgr289Tests
 
         public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
             ValueTask.FromResult(++connects == 1 ? ConnectResult.Connected(connection) : ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused"));
+    }
+
+    private sealed class ThirdConnectFails(ScriptedConnection connection) : IConnector
+    {
+        private int connects;
+
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(++connects < 3 ? ConnectResult.Connected(connection) : ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused"));
     }
 
     private sealed class RecordingTargets(ScriptedConnection connection) : IConnector
