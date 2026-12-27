@@ -30,3 +30,4 @@ Found in BL-7457, whose Notes have the measurements: at 100% CPU, 8 requests at 
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: edcfd0a2 983484a7.

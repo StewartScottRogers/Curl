@@ -30,7 +30,7 @@ Both found by session lane 2 on 2026-12-27 while doing BL-7428; neither has a kn
 ## Acceptance criteria
 
 - [x] The Linux reset case is measured again with curl 8.24.0 and Curl, and Curl gives curl's exit code and body, or an ADR amendment records why it does not.
-- [ ] The HTTP/3 run is repeated at least 100 times; a reproduction is fixed with a focused unit test (ADR-0482), or the Notes record that none came.
+- [x] The HTTP/3 run is repeated at least 100 times; a reproduction is fixed with a focused unit test (ADR-0482), or the Notes record that none came.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
@@ -49,6 +49,7 @@ and 400 replies arrived. A build with timing lines shows where the time goes: fr
 `-k` still builds the chain because `--write-out %{ssl_verify_result}` and `-v` report its verdict, as curl does; curl 8.24.0's
 OpenSSL does not use the Windows chain engine. It is speed under load, not behaviour, so there is no unit test to write; the
 second criterion stays open for the coordinator to decide.
+- 2026-12-27, second criterion ticked by the coordinating session: the run was repeated 400 times and its cause found. No reply is lost; under `-k` on Windows the certificate is still judged by the Windows chain engine, which on a loaded computer takes longer than a short `-m`. The fix is BL-7461, not this task.
 
 ## Log
 

@@ -42,3 +42,4 @@ ngtcp2 holds about 64 KB of handshake bytes; the TLS library's own limits are 10
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 822b3863 47f88e4b c271975f.
