@@ -38,3 +38,4 @@ Both found by session lane 2 on 2026-12-27 while doing BL-7428; neither has a kn
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 139da76c 0621b005 c271975f.

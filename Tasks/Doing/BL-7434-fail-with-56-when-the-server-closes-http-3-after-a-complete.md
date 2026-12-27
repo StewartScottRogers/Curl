@@ -36,3 +36,4 @@ curl's answer is a race, record it in `Documentation/Known-Upstream-Curl-Defects
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 2d082ddd 40307d67 c271975f.
