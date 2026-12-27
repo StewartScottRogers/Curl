@@ -37,3 +37,5 @@ A certificate signed with RSA PSS under a key of another size gave the same two 
 - The order is known for P-256, P-384 and P-521. For a brainpool curve only 0 is outside the group; a larger integer is worded as any
   other wrong signature. Brainpool keys were not measured.
 - An RSA key that the platform cannot import is worded as a failure of the provider.
+- An ML-DSA signature is pinned by a unit test only. Curl ran on OpenSSL 3.0.13, which cannot read an ML-DSA certificate, so it refused that
+  server, valid signature included, with `error:0580006C:x509 certificate routines::unable to get certs public key`.
