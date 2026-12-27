@@ -48,15 +48,27 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-626's acceptance check holds on the platforms it names.
-- [ ] STD-627's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] STD-626's acceptance check holds on the platforms it names.
+- [x] STD-627's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
+Both findings reproduced on this branch before the fix and no longer do, on Windows and Linux, against a loopback FTP and FTPS server in C#.
+
+**STD-626.** `-P` crashed only when the server connected back after its `150`: the connection was then accepted by the wait after the reply, which started no TLS handshake. `AcceptDataConnectionAsync` starts it now, once the accept lines are written. curl 8.24.0 was measured for a download, a listing, an upload, `--disable-eprt`, a refused `EPRT`, `--ftp-ssl-control`, `--ssl`, `ftps://`, two URLs, a server that sends no TLS (exit 35), and a stalled handshake:
+
+- `Established 2nd connection` comes after the handshake's lines, and before the `150` when the handshake ends first.
+- A stalled handshake ended by `-m` or `--connect-timeout` is exit 28, `Operation timed out after N milliseconds with 0 out of 6 bytes received` (no size for a listing or an upload), then `closing connection #0`. A passive one stays `connect timeout`.
+- A failed data handshake, active or passive, is followed by `shutting down connection #0`.
+- `Data conn was not available immediately` is also written when the server connected first but the handshake still runs as the `150` arrives.
+
+**STD-627.** curl dials the data connection on the control connection's peer address and looks no name up. `--resolve` is not consulted again. A `--connect-to` entry is matched with the control connection's host and port; its host is then dialled, for `EPSV`, `PASV` and `--no-ftp-skip-pasv-ip` alike, on the port the server named (`ConnectTarget.ConnectToMatch`). When that host is itself a name given by `--resolve` for the control port only, curl looks it up again and fails with exit 6, and so does Curl. Through a proxy the proxy is asked for the URL's host, or the `--connect-to` host. In `-v`, the second connection is named by the host the control connection connected to (also in active mode and on a reused connection), and a SOCKS tunnel's line is `Opened 2nd SOCKS connection`.
+
+58 passive and connect-to rows and 28 active rows were compared with curl 8.24.0 on both platforms. What still differs is the TLS library's own lines, the reference build's user agent and c-ares text, and where a line falls when the server's connect and its `150` arrive together. Two `-v` differences that are older than this task are filed separately: curl writes no `> USER` line after `AUTH`, and writes `Hostname 127.0.0.1 was found in DNS cache` before `EPRT` on a reused connection.
 ## Log
 
 - 2026-12-27: Created.
