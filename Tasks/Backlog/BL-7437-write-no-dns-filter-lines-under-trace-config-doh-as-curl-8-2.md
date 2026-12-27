@@ -1,0 +1,37 @@
+---
+id: BL-7437
+title: Write no DNS filter lines under --trace-config doh, as curl 8.24.0 writes none
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
+requirement: none
+created: 2026-12-27
+completed:
+---
+# BL-7437 — Write no DNS filter lines under --trace-config doh, as curl 8.24.0 writes none
+
+## Goal
+
+Under `--trace-config doh` alone, `-v` holds no `[DNS]` line curl 8.24.0 does not write.
+
+## Context
+
+Seen beside BL-7365 on 2026-12-27: `-v --trace-config doh` with a loopback DoH server. The native Curl writes
+`[DNS] created DNS filter for ...`, `[DNS] added`, `[DNS] cf_dns_start ...`, `[DNS] resolve complete ...`,
+`[DNS] Curl_conn_connect ...` and `[DNS] [1] shutdown async` / `destroy async` lines; curl 8.24.0, on Linux
+(`i81b4u/byo-curl:8.24.0`) and on Windows, writes none of them. BL-1180 turned the DoH lines on under `dns`, `doh` or
+`all`; measure which of those turns the `[DNS]` lines on in curl 8.24.0 before changing anything.
+
+## Acceptance criteria
+
+- [ ] curl 8.24.0 is measured under `--trace-config doh`, `dns` and `all`, and Curl writes `[DNS]` lines for the same ones.
+- [ ] A focused unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-27: Created.

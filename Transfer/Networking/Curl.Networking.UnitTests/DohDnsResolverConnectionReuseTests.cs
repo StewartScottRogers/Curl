@@ -274,8 +274,7 @@ public sealed class DohDnsResolverConnectionReuseTests
             || line.StartsWith("* Reusing", StringComparison.Ordinal)
             || line.Contains("OPENED stream", StringComparison.Ordinal)
             || (line.StartsWith("* Connection #", StringComparison.Ordinal) && line.EndsWith("left intact", StringComparison.Ordinal))
-            || line.StartsWith("* DoH request complete", StringComparison.Ordinal))
-            .Where(line => line != "* using HTTP/2"),
+            || line.StartsWith("* DoH request complete", StringComparison.Ordinal)),
     ];
 
     private static int Occurrences(byte[] bytes, byte[] sought) =>

@@ -22,9 +22,17 @@ BL-7335 (ADR-1938) measured curl 8.24.0 on Windows: no using HTTP/2 or HTTP/3 li
 
 ## Acceptance criteria
 
-- [ ] Notes hold curl 8.24.0's -v lines for a DoH request over HTTP/2, Curl's match them, and a unit test pins it, inside the quality gates.
+- [x] Notes hold curl 8.24.0's -v lines for a DoH request over HTTP/2, Curl's match them, and a unit test pins it, inside the quality gates.
 
 ## Notes
+
+Measured with curl 8.24.0 on Windows and Linux, `-v --trace-config doh --doh-insecure --doh-url` a loopback Kestrel
+server over HTTP/2: after `[DoH] ALPN: server accepted h2`, the certificate lines and `[DoH] Established connection`
+comes `[DoH] [HTTP/2] [1] OPENED stream for ...` with no `using HTTP/2` line, then the header lines, `upload completely
+sent off`, `Reusing existing https: connection`, stream 3, both responses, `Connection #1 ... left intact` and
+`DoH request complete`. Curl wrote one extra line, `[DoH] using HTTP/2`; both places that wrote it are gone and the
+native Curl writes none on either platform. A difference seen beside it, `[DNS]` lines under `--trace-config doh`, is
+filed as its own task. Gates: `Curl.Networking.UnitLibrary` 100/100, 0 failing members.
 
 ## Log
 

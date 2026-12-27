@@ -89,7 +89,8 @@ public sealed class DohDnsResolverHttp2Tests
 
         var transcript = string.Join('\n', events.Transcript);
         Diagnostics.Act("transcript", transcript);
-        StringAssert.Contains(transcript, "* using HTTP/2\n* [HTTP/2] [1] OPENED stream for https://127.0.0.1:29953/dns-query\n* [HTTP/2] [1] [:method: POST]\n");
+        StringAssert.Contains(transcript, "* [HTTP/2] [1] OPENED stream for https://127.0.0.1:29953/dns-query\n* [HTTP/2] [1] [:method: POST]\n");
+        Assert.DoesNotContain("using HTTP/", transcript);
         StringAssert.Contains(transcript, "> POST /dns-query HTTP/2");
         StringAssert.Contains(transcript, "< HTTP/2 200 ");
         StringAssert.Contains(transcript, "< content-type: application/dns-message");
@@ -233,7 +234,6 @@ public sealed class DohDnsResolverHttp2Tests
             "* Connection #1 is not open enough, cannot reuse",
             "* Found pending candidate for reuse and CURLOPT_PIPEWAIT is set",
             "* Waiting on connection to negotiate possible multiplexing.",
-            "* using HTTP/2",
             .. RequestLines(1, Query(DnsRecordType.A).Length),
             "* Multiplexed connection found",
             "* Reusing existing https: connection with host 127.0.0.1",
