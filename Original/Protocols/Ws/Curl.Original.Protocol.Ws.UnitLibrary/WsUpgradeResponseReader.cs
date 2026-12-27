@@ -103,7 +103,7 @@ internal static class WsUpgradeResponseReader
             int headLength = FindHeadEnd(buffer.AsSpan(0, received), ref lineStart, heads);
             if (headLength > 0)
             {
-                return new WsUpgradeResponse(heads.StatusCode, buffer[..headLength], buffer[headLength..received]);
+                return new WsUpgradeResponse(heads.StatusCode, heads.LastHead, buffer[headLength..received]);
             }
 
             if (received == buffer.Length)

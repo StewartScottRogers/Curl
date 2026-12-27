@@ -4,7 +4,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Ws;
 
 /// <summary>
-/// Writes curl 8.21.0's <c>--trace-config ws</c> lines, <c>[WS] ...</c>, as the WebSocket
+/// Writes curl 8.24.0's <c>--trace-config ws</c> lines, <c>[WS] ...</c>, as the WebSocket
 /// transfer steps (BL-1164): the chunk size and the upload reader after the <c>101</c>, each
 /// frame decoded and each run of its payload passed on, the pong answering a ping, the upload
 /// frame encoded, and the connection established, through the transfer's
@@ -39,12 +39,12 @@ internal sealed class WsFrameTrace(ITransferEvents events, bool enabled)
     /// <param name="isFinal">Whether the frame's FIN bit is set.</param>
     /// <param name="payloadLength">The frame's payload length.</param>
     public void FrameDecoded(WsOpcode opcode, bool isFinal, long payloadLength) =>
-        Write("decoded decoded " + Frame(opcode, isFinal, 0, payloadLength));
+        Write("decoded head " + Frame(opcode, isFinal, 0, payloadLength));
 
     /// <summary>Writes the line for a ping that is to be answered with a pong.</summary>
     /// <param name="payloadLength">The ping's payload length.</param>
     public void AutoPong(long payloadLength) =>
-        Write("auto PONG to " + Frame(WsOpcode.Ping, isFinal: true, 0, payloadLength));
+        Write(string.Create(CultureInfo.InvariantCulture, $"auto PONG to [PING payload={payloadLength}]"));
 
     /// <summary>Writes the lines for a run of a frame's payload passed on.</summary>
     /// <param name="opcode">The frame's opcode.</param>
@@ -65,6 +65,14 @@ internal sealed class WsFrameTrace(ITransferEvents events, bool enabled)
     /// <param name="payloadLength">The frame's payload length.</param>
     public void Passing(WsOpcode opcode, bool isFinal, long payloadOffset, long payloadLength) =>
         Write("decoded passing " + Frame(opcode, isFinal, payloadOffset, payloadLength));
+
+    /// <summary>Writes the line curl writes once it has passed on a whole close frame and sent what it owed.</summary>
+    public void CloseSeen() => Write("seen CLOSE from server, stop receiving");
+
+    /// <summary>Writes the one line for a pong curl encodes to send: it has no <c>buffered</c> line.</summary>
+    /// <param name="payloadLength">The pong's payload length.</param>
+    public void PongEncoded(long payloadLength) =>
+        Write("WS-ENC: sending " + Frame(WsOpcode.Pong, isFinal: true, 0, payloadLength));
 
     /// <summary>Writes the two lines for a frame curl encodes to send, before it is sent.</summary>
     /// <param name="opcode">The frame's opcode.</param>
