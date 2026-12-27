@@ -32,5 +32,19 @@ if ($LASTEXITCODE) { throw 'Pushing the check failed.' }
 $result = @(& (Get-FactoryPowerShellExe) -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Wait-CiRun.ps1') -Branch $branch -Commit $commit -Hours 2)
 $result
 if ($result -match '^RUN \d+ [0-9a-f]+ completed/success$') { "PASSED: the whole CI run passed for lane $Lane's HEAD."; exit 0 }
-'NOT PASSED: read the failed jobs above, or the run on GitHub.'
+# A new check cancels this one, so wait for the jobs still running: all faults can then be fixed at once.
+$run = [regex]::Match("$result", 'RUN (\d+)').Groups[1].Value
+if ($run) {
+    'NOT PASSED so far; waiting for the jobs that still run.'
+    $end = [DateTime]::UtcNow.AddHours(2)
+    while ([DateTime]::UtcNow -lt $end) {
+        $view = gh run view $run -R (Get-RepositorySlug) --json status,jobs | ConvertFrom-Json
+        if ($view -and $view.status -eq 'completed') {
+            $view.jobs | Where-Object { $_.conclusion -in 'failure', 'timed_out' } | ForEach-Object { "  $($_.name): $($_.conclusion), job $($_.databaseId)" }
+            break
+        }
+        Start-Sleep -Seconds 60
+    }
+}
+'NOT PASSED: read the jobs above with gh api repos/<owner>/<repository>/actions/jobs/<job>/logs.'
 exit 1
