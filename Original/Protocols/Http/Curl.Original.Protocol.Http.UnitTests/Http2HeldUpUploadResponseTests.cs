@@ -95,6 +95,27 @@ public sealed class Http2HeldUpUploadResponseTests
         Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
     }
 
+    // curl 8.24.0 on Linux, against a server that answers and then resets the connection: exit 18, Send failure: Broken pipe
+    // (BL-7457). A write gets SocketError.Shutdown for that pipe; any other failed write stays exit 55.
+    [TestMethod]
+    [DataRow(SocketError.Shutdown, CurlExitCode.PartialFile, DisplayName = "a broken pipe")]
+    [DataRow(SocketError.ConnectionAborted, CurlExitCode.SendError, DisplayName = "an aborted connection")]
+    public async Task ExecuteAsync_AWriteFailsAfterTheWholeAnswerWasWritten_FailsWithTheSendsWords(SocketError error, CurlExitCode expected)
+    {
+        IOException failure = new("write", new SocketException((int)error));
+        Answer("200", endsStream: true);
+
+        Task<TransferResult> transfer = StartAsync();
+        await output.HoldsAsync("ok\n").WaitAsync(NeverArrives);
+        peer.WriteFailure = failure;
+        OpenWindow();
+        TransferResult result = await transfer.WaitAsync(NeverArrives);
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(CurlSocketErrorText.SendFailure(failure), result.ErrorMessage);
+        Assert.AreEqual("ok\n", output.Text);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_TheSourceFailsAfterA200WasWritten_FailsWith26()
     {

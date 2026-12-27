@@ -117,9 +117,17 @@ public sealed class PushedBytesConnection : IConnection
         return TakeRest(buffer);
     }
 
+    /// <summary>Gets or sets what every later write fails with, or <see langword="null" /> while writes go out.</summary>
+    public Exception? WriteFailure { get; set; }
+
     /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
+        if (WriteFailure is { } failure)
+        {
+            return ValueTask.FromException(failure);
+        }
+
         lock (gate)
         {
             written.Write(buffer.Span);

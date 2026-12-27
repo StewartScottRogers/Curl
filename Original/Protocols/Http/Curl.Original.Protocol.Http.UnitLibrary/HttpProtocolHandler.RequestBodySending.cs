@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Http;
@@ -187,8 +188,21 @@ public sealed partial class HttpProtocolHandler
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(upload.BytesSent));
         }
 
-        return failure;
+        return AsCurlEndsIt(failure, upload.ServerStoppableStream);
     }
+
+    /// <summary>
+    /// Gives the failure of a body sent beside its response as curl ends the transfer: over HTTP/2 a broken pipe, which Linux
+    /// gives a write after the server has reset the connection, is exit 18 with the send's words, not 55 (curl 8.24.0,
+    /// measured, BL-7457).
+    /// </summary>
+    private static HttpTransferException? AsCurlEndsIt(HttpTransferException? failure, IHttpStreamConnection? stream) =>
+        stream is Http2StreamConnection && failure is { ExitCode: CurlExitCode.SendError } && failure.Message == BrokenPipe
+            ? HttpTransferException.Failf(CurlExitCode.PartialFile, failure.Message)
+            : failure;
+
+    // The words of a broken pipe, EPIPE, on the platform this runs on.
+    private static readonly string BrokenPipe = CurlSocketErrorText.SendFailure(new IOException(null, new SocketException((int)SocketError.Shutdown)))!;
 
     /// <summary>
     /// Resets an HTTP/2 or HTTP/3 stream whose upload was cut short beside its response, and fails with what that upload met

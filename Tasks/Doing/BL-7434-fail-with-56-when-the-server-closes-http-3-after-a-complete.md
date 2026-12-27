@@ -27,11 +27,19 @@ curl's answer is a race, record it in `Documentation/Known-Upstream-Curl-Defects
 
 ## Acceptance criteria
 
-- [ ] The case is measured again on Windows and Linux, and Curl ends with curl's exit code and lines, or a recorded reason says why not.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The case is measured again on Windows and Linux, and Curl ends with curl's exit code and lines, or a recorded reason says why not.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Measured on 2026-12-27 with curl 8.24.0, Windows (official build) and Linux (ngtcp2), which agree: a loopback `System.Net.Quic`
+server with a 64 KB window answers a 64 MB `-T` upload after 1 s with a whole 413 and closes the connection 0, 1, 10, 100, 1000 or
+4000 ms later. curl writes the response and exits 56 `ngtcp2_conn_writev_stream returned error: ERR_DRAINING` at every delay, with
+and without `Expect`; with no close it exits 28 at `-m 7`. So the 56 is not a race: curl never ends this transfer by itself, which
+is the hang already recorded for BL-7382, and the close is only what ends the wait. Curl exits 0 with the response at every delay
+and stays so; the row in `Documentation/Known-Upstream-Curl-Defects.md` now says this (ADR-1611).
+`Http3HeldUpUploadTests` pins the exit 0 when the connection is lost behind a whole 413.
 
 ## Log
 

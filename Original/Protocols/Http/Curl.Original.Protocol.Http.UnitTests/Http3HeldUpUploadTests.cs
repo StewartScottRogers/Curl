@@ -121,12 +121,16 @@ public sealed class Http3HeldUpUploadTests
         Assert.AreEqual(1, events.Events.Count(line => line == "* " + Draining));
     }
 
+    // curl 8.24.0 is still waiting after the whole 413 when the close reaches it, at any delay, and exits 56; without a close it
+    // waits for -m, so its 56 is that hang and is not copied (BL-7434, Known-Upstream-Curl-Defects.md).
     [TestMethod]
-    public async Task ExecuteAsync_AWriteFindsTheConnectionLostBehindA200ThatEnded_DeliversIt()
+    [DataRow("200", DisplayName = "a 200")]
+    [DataRow("413", DisplayName = "a 413, which stopped the upload")]
+    public async Task ExecuteAsync_AWriteFindsTheConnectionLostBehindAResponseThatEnded_DeliversIt(string status)
     {
         Task<TransferResult> transfer = StartAsync(ZeroBytes(), stream: LostAtTheSecondWrite());
 
-        PushResponse("200", "one ");
+        PushResponse(status, "one ");
         server.Push(Data("two\n"));
         server.Close();
         TransferResult result = await transfer.WaitAsync(NeverArrives);
