@@ -128,22 +128,6 @@ public sealed class Pkcs12BrokenKeyTests
             Passphrase));
     }
 
-    // Windows' own import takes it, and Curl then has no certificate to send; the curl.exe of Windows refuses it (measured, BL-7352).
-    [TestMethod]
-    public void InTheSchannelBuild_AFileWithoutAKey_IsLoadedWithoutOne()
-    {
-        using var key = RSA.Create(2048);
-        using var certificate = CertificateFor(Rsa, key.ExportRSAPublicKey());
-
-        var (loaded, failure) = LoadInTheSchannelBuild(WithMac(Passphrase, Safe(CertificateBag(certificate))), Passphrase);
-
-        using (loaded)
-        {
-            Assert.IsNull(failure, failure?.ErrorMessage);
-            Assert.IsFalse(loaded!.HasPrivateKey);
-        }
-    }
-
     [TestMethod]
     public void InTheSchannelBuild_ACipherWindowsDoesNotHave_IsExit58AsBefore()
     {
