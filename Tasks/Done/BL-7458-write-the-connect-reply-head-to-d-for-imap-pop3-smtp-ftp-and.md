@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectionOpenedCapturingTransferEvents.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnectReplyHeadWritingEvents.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/IConnectReplyHeadWritingEventsTests.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpDataConnectEvents.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/Bl7458ConnectReplyHeadTests.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/Bl7458ConnectReplyHeadTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/IConnectReplyHeadWritingEvents.cs, Transfer/Networking/Curl.Networking.UnitLibrary/RedialedConnectTransferEvents.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7458 — Write the CONNECT reply head to -D for IMAP, POP3, SMTP, FTP and LDAP StartTLS
 
@@ -32,7 +32,7 @@ the same wrapper since BL-7041, so it is probably affected as well: measure curl
 - [x] A focused unit test shows that wrapped events still receive the CONNECT reply head.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -51,3 +51,4 @@ the same wrapper since BL-7041, so it is probably affected as well: measure curl
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 41cd3b83 3ac641fe 36887931 722cb6df c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52159915533 passed

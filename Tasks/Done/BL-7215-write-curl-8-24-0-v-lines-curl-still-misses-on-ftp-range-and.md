@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ITransferProgress.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/TransferProgressCountersResetTests.cs, Transfer/Core/Curl.Core.UnitLibrary/LowSpeedWatchdog.cs, Transfer/Core/Curl.Core.UnitLibrary/MaxTimeWatchdog.cs, Transfer/Core/Curl.Core.UnitTests/WatchdogCountersResetTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/CallbackTransferProgress.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferProgressRecorder.cs, Transfer/Engine/Curl.Engine.UnitTests]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-27
 ---
 # BL-7215 — Write curl 8.24.0 -v lines Curl still misses on FTP range and TLS failures
 
@@ -28,7 +28,7 @@ lacks: `* Excess found writing body: excess = 21, size = -1, maxdownload = 5, by
 
 - [x] Each case above is re-measured with curl 8.24.0 and Curl writes the same lines, pinned by a unit test each.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -47,3 +47,4 @@ lacks: `* Excess found writing body: excess = 21, size = -1, maxdownload = 5, by
 
 - 2026-12-23: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 9f15d717 c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52159915533 passed
