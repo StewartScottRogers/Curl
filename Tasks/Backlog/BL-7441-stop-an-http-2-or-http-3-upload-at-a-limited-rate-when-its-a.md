@@ -1,5 +1,5 @@
 ---
-id: BL-7437
+id: BL-7441
 title: Stop an HTTP/2 or HTTP/3 upload at a limited rate when its answer arrives
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-27
 completed:
 ---
-# BL-7437 — Stop an HTTP/2 or HTTP/3 upload at a limited rate when its answer arrives
+# BL-7441 — Stop an HTTP/2 or HTTP/3 upload at a limited rate when its answer arrives
 
 ## Goal
 

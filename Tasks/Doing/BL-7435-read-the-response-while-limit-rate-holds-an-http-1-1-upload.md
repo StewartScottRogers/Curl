@@ -43,7 +43,7 @@ An upload at a limited rate can so go on long after it was refused. Curl reads t
   one read of the connection.
 - Off Windows a reset counted as the connection's end (exit 52) whenever the response was read during the upload. That is right only while a write is held up; during the wait for the rate or for the source it is exit 56, as curl's.
 - Changed by this: a 401 answered with a second request while fewer than 2000 bytes are left now closes the connection at `--limit-rate`, as it does for a write held up, where curl sends the rest (BL-7438).
-- HTTP/2 and HTTP/3 have the same fault: BL-7437, after BL-7428.
+- HTTP/2 and HTTP/3 have the same fault: BL-7441, after BL-7428.
 
 ## Log
 
