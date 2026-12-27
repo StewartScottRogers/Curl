@@ -256,7 +256,7 @@ public sealed class QuicDialer
     // curl's ngtcp2 handshake timeout is --connect-timeout, else its own 10 s, never -m (curl 8.24.0, BL-7354): a -m
     // longer than that leaves the 10 s in place, which null stands for.
     private static TimeSpan? HandshakeLimitWithin(QuicDialRequest request, TimeSpan? remaining) =>
-        request.IsConnectLimitMaxTime && request.GivenConnectTimeout is null && remaining > QuicClientConnector.DefaultHandshakeTimeout
+        request.IsConnectLimitMaxTime && request.GivenConnectTimeout is null && remaining.GetValueOrDefault() > QuicClientConnector.DefaultHandshakeTimeout
             ? null
             : remaining;
 
