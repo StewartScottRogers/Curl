@@ -701,6 +701,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask ReceiveUntilGoneOutAsync(Task goneOut, CancellationToken cancellationToken)
     {
+        // Only a send the connection refused outright is the transfer's failure over a failed receive (BL-7469).
+        bool isRefusedAtOnce = goneOut.IsFaulted;
         while (!goneOut.IsCompletedSuccessfully)
         {
             int framesSeen = framesTaken;
@@ -710,27 +712,30 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                 return;
             }
 
+            // A send that failed after the whole response is the transfer's failure: nothing is left to read.
+            if (goneOut.IsFaulted && isResponseEnded)
+            {
+                await goneOut.ConfigureAwait(false);
+            }
+
             await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
 
             // The next piece finds out itself whether the window is still short; until then a frame is waited for as ever.
             DataRefusedAtFrame = null;
-            await ReceiveBesideSendAsync(goneOut, framesSeen, cancellationToken).ConfigureAwait(false);
+            await ReceiveBesideSendAsync(goneOut, isRefusedAtOnce, framesSeen, cancellationToken).ConfigureAwait(false);
             bool isGivenUp = cancellationToken.IsCancellationRequested || goneOut.IsCanceled;
             await AwaitOutOfTurnAsync(isGivenUp ? session.WaitForWriteAsync(goneOut, cancellationToken) : Task.CompletedTask).ConfigureAwait(false);
         }
     }
 
     /// <summary>Takes a frame, ending the wait for one when DATA in line has gone out or failed; once it has failed the frame is waited for alone.</summary>
-    private async ValueTask ReceiveBesideSendAsync(Task goneOut, int framesSeen, CancellationToken cancellationToken)
+    private async ValueTask ReceiveBesideSendAsync(Task goneOut, bool isRefusedAtOnce, int framesSeen, CancellationToken cancellationToken)
     {
-        // A send that had failed before this read, with no head of an answer read, is the transfer's failure and not the
-        // receive's (BL-7469).
-        bool isFailedAlready = goneOut.IsFaulted;
         try
         {
             await ReceiveUnlessGoneOutAsync(goneOut, framesSeen, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception failure) when (failure is IOException or HttpTransferException && isFailedAlready && !isAnyHeadReceived)
+        catch (Exception failure) when (failure is IOException or HttpTransferException && isRefusedAtOnce && !isAnyHeadReceived)
         {
             await goneOut.ConfigureAwait(false);
         }
