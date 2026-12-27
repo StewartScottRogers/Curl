@@ -29,3 +29,4 @@ BL-7442 changed the wording of the lines Curl already wrote. Its Notes list the 
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 54191eb1.
