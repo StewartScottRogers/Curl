@@ -235,8 +235,12 @@ public sealed class Tls12ClientHandshake
             received.AddRange(bytes);
             while (state != State.Failed && TryReadMessage(out HandshakeMessage? message, out byte[] encoded))
             {
-                MessageReceived?.Invoke(encoded);
-                ReceiveMessage(message!, encoded, output);
+                VerifyServerCertificatesBefore(message!.Type);
+                if (state != State.Failed)
+                {
+                    MessageReceived?.Invoke(encoded);
+                    ReceiveMessage(message, encoded, output);
+                }
             }
         }
 
@@ -533,10 +537,7 @@ public sealed class Tls12ClientHandshake
     {
         Step step = StepOf(type);
         lastStep = step;
-
-        // The chain goes to the verifier once any CertificateStatus has had its chance to arrive.
-        TlsAlertDescription? alert = step > Step.CertificateStatus && certificateAwaitsVerification ? VerifyServerCertificates() : null;
-        return alert ?? step switch
+        return step switch
         {
             Step.Certificate => ReceiveCertificate(body),
             Step.CertificateStatus => ReceiveCertificateStatus(body),
@@ -544,6 +545,16 @@ public sealed class Tls12ClientHandshake
             Step.CertificateRequest => ReceiveCertificateRequest(body),
             _ => ReceiveServerHelloDone(output),
         };
+    }
+
+    // The chain goes to the verifier once any CertificateStatus has had its chance to arrive, before the observer is told of the
+    // message after it: OpenSSL refuses a chain without tracing that message (measured with curl 8.24.0, STD-549, ADR-1998).
+    private void VerifyServerCertificatesBefore(HandshakeType type)
+    {
+        if (certificateAwaitsVerification && StepOf(type) > Step.CertificateStatus && VerifyServerCertificates() is { } alert)
+        {
+            Fail(alert);
+        }
     }
 
     private static Step StepOf(HandshakeType type) => type switch

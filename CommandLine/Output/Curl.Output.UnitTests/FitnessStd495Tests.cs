@@ -115,6 +115,40 @@ public sealed class FitnessStd495Tests
         StringAssert.Contains(Encoding.UTF8.GetString(output.ToArray()), "*    Subject: CN=localhost\n");
     }
 
+    // Measured with curl 8.24.0 and 8.23.0: the key size is in brackets here, where %{certs} has `RSA Public Key:2048`.
+    [TestMethod]
+    public void FormatInfoLines_RsaOrEcKey_PutsItsBitsInBrackets()
+    {
+        CollectionAssert.Contains(PeerCertificateText.FormatInfoLines(Certificate).ToArray(), "   ECC Public Key (256 bits)");
+        CollectionAssert.Contains(PeerCertificateText.FormatInfoLines(NewRsaCertificate("CN=rsa")).ToArray(), "   RSA Public Key (2048 bits)");
+    }
+
+    [TestMethod]
+    public void TlsHandshake_SchannelWithCertificateInfoOfAChain_EchoesTheServersOwnCertificateAlone()
+    {
+        var handshake = Handshake() with { SentCertificates = [Certificate, NewRsaCertificate("CN=issuer")] };
+
+        var lines = TransferEventInfoText.TlsHandshake(handshake, TlsBackend.Schannel, echoesCertificateInfo: true);
+
+        CollectionAssert.AreEqual(PeerCertificateText.FormatInfoLines(Certificate).ToArray(), lines.Skip(2).ToArray());
+    }
+
+    [TestMethod]
+    public void TlsHandshake_SchannelWithCertificateInfoOfNoCertificate_EchoesNothing()
+    {
+        var lines = TransferEventInfoText.TlsHandshake(Handshake() with { SentCertificates = [] }, TlsBackend.Schannel, echoesCertificateInfo: true);
+
+        Assert.HasCount(2, lines);
+    }
+
+    private static byte[] NewRsaCertificate(string subject)
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        return certificate.RawData;
+    }
+
     private static TlsHandshakeEvent Handshake() => new()
     {
         ProtocolVersion = SslProtocols.Tls12,

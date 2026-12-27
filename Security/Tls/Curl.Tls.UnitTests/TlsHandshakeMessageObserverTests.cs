@@ -68,6 +68,22 @@ public sealed class TlsHandshakeMessageObserverTests
         AssertObserved(expected, observed);
     }
 
+    // STD-549 (BL-7041, ADR-1998): OpenSSL refuses the chain without tracing the ServerKeyExchange after it.
+    [TestMethod]
+    public async Task Tls12ConnectAsync_ChainRefused_ReportsNoMessageAfterTheCertificate()
+    {
+        List<ObservedMessage> observed = [];
+        Tls12ClientSettings settings = Tls12PipeDriver.DefaultSettings with { HandshakeMessageObserver = Record(observed) };
+        Diagnostics.Arrange("verifier", "refuses the chain");
+        (Task<Tls12ConnectResult> pending, Tls12RecordTestServer server, _) = Tls12PipeDriver.Start(settings: settings, verifier: new RecordingCertificateVerifier(ServerCertificateVerdict.Rejected("refused")));
+        await server.SendFlightAsync(await server.AnswerClientHelloAsync());
+
+        Tls12ConnectResult result = await pending;
+
+        Assert.AreEqual("refused", result.Failure!.CertificateRejection);
+        AssertObserved(["Write Handshake 1 0x0301", "Read Handshake 2 0x0303", "Read Handshake 11 0x0303"], observed);
+    }
+
     // STD-401 (d): the client's Certificate, CertificateVerify and Finished leave as one flight, and OpenSSL's callback names each.
     [TestMethod]
     public async Task Tls13ConnectAsync_ClientCertificateSent_ReportsCertificateCertificateVerifyAndFinishedApart()
