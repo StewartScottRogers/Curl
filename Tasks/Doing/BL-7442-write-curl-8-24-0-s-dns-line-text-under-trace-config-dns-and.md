@@ -25,9 +25,12 @@ Seen in BL-7437 with curl 8.24.0 on Windows and Linux, `-v --doh-url` against a 
 
 ## Acceptance criteria
 
-- [ ] Notes hold curl 8.24.0's lines, Curl's match them apart from times and poll repeats, and unit tests pin them, inside the quality gates.
+- [x] Notes hold curl 8.24.0's lines, Curl's match them apart from times and poll repeats, and unit tests pin them, inside the quality gates.
 
 ## Notes
+
+- 2026-12-27 (BL-7454): the lines listed below as still missing are now written, apart from curl's resolve polls
+  (ADR-2001) and poll repeats; see BL-7454's Notes for the evidence. The criterion is ticked on that.
 
 Partly done 2026-12-27; the criterion is not met and stays unticked.
 

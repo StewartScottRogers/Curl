@@ -574,7 +574,7 @@ drive it through `Fakes/FakeConnector`'s `BytesToRead` and through a `TcpConnect
 Per ADR-0356 (BL-1102) its `--trace-config doh` lines go to a `FlowScopedTransferEvents`, an
 `AsyncLocal` view that `TcpConnector.ResolverEvents` points at the resolving target's events before
 each look-up; and `TcpConnector.TracesDnsFilter` wraps a direct connect's events in
-`DnsFilterTraceEvents`, which writes curl 8.21.0's `[DNS]` filter lines, the filter's own in curl 8.24.0's wording (`[DNS] [A+AAAA] ...`, BL-7442), around `Trying`,
+`DnsFilterTraceEvents`, which writes curl 8.21.0's `[DNS]` filter lines, the filter's own in curl 8.24.0's wording (`[DNS] [A+AAAA] ...`, BL-7442), with its cache look-up, resolver start and DoH `probe done` lines and, through `DnsAddressRequestTrace`, the `get Nth result` requests (BL-7454; the resolve polls are not written, ADR-2001), around `Trying`,
 `Established connection` and `Failed to connect to`. Per ADR-0366 (BL-1157) a direct connect whose
 resolver answered nothing writes `Could not resolve host:` (twice, once under DoH) and
 `Could not resolve: H:P`, which `DnsFilterTraceEvents` brackets with the negative cache entry and the

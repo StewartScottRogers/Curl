@@ -80,6 +80,8 @@ public sealed class DnsFilterTraceEventsTests
 
         var expected = new[]
         {
+            $"[DNS] cache lookup nonexistent.invalid:47114 queries={types} -> 0 not found",
+            $"[DNS] [{types}] hostip_resolv started -> 81",
             $"[DNS] cache negative name resolve for nonexistent.invalid:47114 type={types}",
             "Could not resolve: nonexistent.invalid:47114",
             $"[DNS] [{types}] error resolving: 6",
@@ -91,6 +93,8 @@ public sealed class DnsFilterTraceEventsTests
         CollectionAssert.AreEqual(
             new[]
             {
+                $"[DNS] cache lookup nonexistent.invalid:47114 queries={types} -> 0 not found",
+                $"[DNS] [{types}] hostip_resolv started -> 81",
                 $"[DNS] cache negative name resolve for nonexistent.invalid:47114 type={types}",
                 "Could not resolve: nonexistent.invalid:47114",
                 $"[DNS] [{types}] error resolving: 6",
@@ -155,6 +159,7 @@ public sealed class DnsFilterTraceEventsTests
             "[DNS] [A+AAAA] created DNS filter for /run/app.sock:0, transport=6",
             "[DNS] [A+AAAA] cf_dns_start unix-domain-socket /run/app.sock:0",
             "[DNS] resolved unix:///run/app.sock",
+            "[DNS] get 0th result for /run/app.sock:0, family=1, dns=1",
             "  Trying /run/app.sock:0...",
         };
         AssertLines(expected, inner);
@@ -164,6 +169,7 @@ public sealed class DnsFilterTraceEventsTests
                 "[DNS] [A+AAAA] created DNS filter for /run/app.sock:0, transport=6",
                 "[DNS] [A+AAAA] cf_dns_start unix-domain-socket /run/app.sock:0",
                 "[DNS] resolved unix:///run/app.sock",
+                "[DNS] get 0th result for /run/app.sock:0, family=1, dns=1",
                 "  Trying /run/app.sock:0...",
             },
             inner.Calls);
