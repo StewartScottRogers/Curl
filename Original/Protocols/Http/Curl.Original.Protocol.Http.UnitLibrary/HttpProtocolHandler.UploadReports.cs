@@ -105,11 +105,11 @@ public sealed partial class HttpProtocolHandler
     /// Reports what curl 8.24.0 writes after <c>Need to rewind upload for next request</c> when the 401 or 407 that is answered
     /// with a retry arrived while the body was being sent and cut it short (measured, BL-7412 Notes): <c>close instead of sending
     /// N more bytes</c>, unless the response closes the connection itself or fewer than 2000 bytes are left, and then
-    /// <c>Keep sending data to get tossed away</c>.
+    /// <c>Keep sending data to get tossed away</c>. The last bytes that are really sent get that line alone (measured, BL-7438 Notes).
     /// </summary>
-    private static void ReportRunningUploadGivenUpForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload)
+    private static void ReportRunningUploadAtAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending)
     {
-        if (!upload.CutShort)
+        if (!upload.CutShort && sending is not { SendsRestBeforeResend: true })
         {
             return;
         }

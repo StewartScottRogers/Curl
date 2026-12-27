@@ -46,19 +46,20 @@ public sealed class HttpRequestBodyWriterWaitingPieceResetTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_ResetWhileARaceAgainstTheResponseWaitsOnTheUploadSource_FailsWithExit56()
+    public async Task WriteAsync_ResetWhileARaceAgainstTheResponseWaitsOnTheUploadSource_LeavesTheResetToTheResponsesReader()
     {
         // The -F POST of AF-0300 races each late body read against the response's status line
-        // (HttpEarlyResponseConnection); a wait there is a wait on the source all the same (BL-2938).
-        ResetConnection connection = new(Reset(), readFails: true);
-        HttpRequestBodyWriter writer = new(connection) { EarlyResponseRead = new HttpEarlyResponseConnection(connection) };
+        // (HttpEarlyResponseConnection), whose reader reports the reset with exit 56, whether or not the source gives more (BL-7433).
+        IOException reset = Reset();
+        ResetConnection connection = new(reset, readFails: true);
+        HttpEarlyResponseConnection watch = new(connection);
+        HttpRequestBodyWriter writer = new(connection) { EarlyResponseRead = watch };
 
-        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(
-            async () => await writer.WriteAsync(new StreamBody(new LateReadStream("abc"u8.ToArray()), 3, "a/b"), false, CancellationToken.None));
+        await writer.WriteAsync(new StreamBody(new NeverReadStream(), 3, "a/b"), false, CancellationToken.None);
 
-        Diagnostics.Act("exit code", failure.ExitCode);
-        Assert.AreEqual(CurlExitCode.RecvError, failure.ExitCode);
-        StringAssert.StartsWith(failure.Message, "Recv failure: ");
+        Diagnostics.Act("cut short", writer.CutShort);
+        Assert.IsTrue(writer.CutShort);
+        Assert.AreSame(reset, await Assert.ThrowsExactlyAsync<IOException>(async () => await watch.ReadAsync(new byte[1], CancellationToken.None)));
     }
 
     [TestMethod]
@@ -112,6 +113,16 @@ public sealed class HttpRequestBodyWriterWaitingPieceResetTests
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             new(new CompletesWhenAwaited(Read(buffer.Span)), 0);
+    }
+
+    /// <summary>A source whose reads end only when they are cancelled.</summary>
+    private sealed class NeverReadStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
     }
 
     /// <summary>A read result that reports pending until a continuation is registered, then completes with <paramref name="result" />.</summary>

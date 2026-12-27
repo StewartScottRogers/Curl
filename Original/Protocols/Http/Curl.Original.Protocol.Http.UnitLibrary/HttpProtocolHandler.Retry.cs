@@ -27,19 +27,19 @@ public sealed partial class HttpProtocolHandler
         bool bodyUnread = !upload.StreamReadBegun;
         if (NtlmType1SentAgain(plan, head, bodyUnread) is { } restarted)
         {
-            string? rewindFailure = await RewindForResendAsync(plan, upload, sending).ConfigureAwait(false);
+            string? rewindFailure = await RewindForResendAsync(plan, head, upload, sending).ConfigureAwait(false);
             return restarted.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryWithProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorized)
         {
-            string? rewindFailure = await RewindForResendAsync(plan, upload, sending).ConfigureAwait(false);
+            string? rewindFailure = await RewindForResendAsync(plan, head, upload, sending).ConfigureAwait(false);
             return proxyAuthorized.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryWithAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } authorized)
         {
-            string? rewindFailure = await RewindForResendAsync(plan, upload, sending).ConfigureAwait(false);
+            string? rewindFailure = await RewindForResendAsync(plan, head, upload, sending).ConfigureAwait(false);
             return authorized.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
@@ -82,15 +82,53 @@ public sealed partial class HttpProtocolHandler
     /// message the rewind failed with: the rewinder's own, or <see cref="HttpTransferMessages.UploadSeekFailed" />
     /// for a stream that was read and says curl could not rewind it (<see cref="IRewindableUpload" />,
     /// stdin through a pipe off Windows), so the retry fails with exit 65 before it connects
-    /// (ADR-1579); <see langword="null" /> otherwise.
+    /// (ADR-1579); <see langword="null" /> otherwise. The last bytes of a body whose <paramref name="head" /> leaves the
+    /// connection open are sent instead (<see cref="SendsLastBytes" />), and the body is rewound after them
+    /// (<see cref="RewindAfterLastBytes" />).
     /// </summary>
-    private static async ValueTask<string?> RewindForResendAsync(HttpRequestPlan plan, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending)
+    private static async ValueTask<string?> RewindForResendAsync(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending)
     {
         if (sending is not null)
         {
-            await sending.GiveUpForResendAsync().ConfigureAwait(false);
+            if (SendsLastBytes(plan, head, upload, sending))
+            {
+                sending.SendRestBeforeResend();
+                return null;
+            }
+
+            await sending.GiveUpAsync().ConfigureAwait(false);
         }
 
+        return RewindBody(plan, upload);
+    }
+
+    /// <summary>
+    /// Tells whether what is left of the body is sent although a second request answers <paramref name="head" />: fewer than
+    /// <see cref="LeastUnsentBytesClosedFor" /> bytes on a connection the response leaves open, which curl 8.24.0 sends to keep
+    /// that connection (measured, BL-7438 Notes).
+    /// </summary>
+    private static bool SendsLastBytes(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpUploadDuringResponse sending) =>
+        sending.IsUnderWay && HasLittleLeftToSend(plan, upload) && LeavesConnectionOpen(plan, head);
+
+    /// <summary>
+    /// Gives <paramref name="retry" /> once the exchange is over, with the body rewound for it when its last bytes were sent first
+    /// (<see cref="SendsLastBytes" />).
+    /// </summary>
+    private static HttpRequestPlan? RewindAfterLastBytes(HttpRequestPlan plan, HttpRequestPlan? retry, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending) =>
+        sending is { SendsRestBeforeResend: true } ? retry!.FailingUploadRewind(RewindBody(plan, upload)) : retry;
+
+    /// <summary>
+    /// Gives up the last bytes of a body, sent beside the response since a 401 or 407 arrived near its end, when no second request
+    /// answers <paramref name="head" />: curl 8.24.0 then stops the upload as for any other refusal (measured, BL-7438 Notes).
+    /// </summary>
+    private static ValueTask GiveUpLastBytesUnlessRetriedAsync(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpUploadDuringResponse? sending) =>
+        retry is null && !plan.Options.KeepSendingOnError && head.StatusLine.StatusCode is 401 or 407 && sending is not null
+            ? sending.GiveUpAsync()
+            : ValueTask.CompletedTask;
+
+    /// <summary>Rewinds the body as <see cref="RewindForResendAsync" /> says, and gives the message a failed rewind ends the retry with.</summary>
+    private static string? RewindBody(HttpRequestPlan plan, HttpRequestBodyWriter upload)
+    {
         if (plan.Framing.Body is StreamBody stream)
         {
             upload.Rewound(stream);
