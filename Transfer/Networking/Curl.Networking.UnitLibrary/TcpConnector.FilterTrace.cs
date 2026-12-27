@@ -124,7 +124,7 @@ public sealed partial class TcpConnector
     }
 
     // curl 8.24.0's setup filter picks the HTTP version of a new connection just before Established connection, for
-    // the schemes that speak HTTP and for rtsp; any other scheme writes nothing (measured, STD-564).
+    // the schemes that speak HTTP, for a forward proxy and for rtsp; any other scheme writes nothing (measured, STD-564).
     private void ReportHttpVersionPicked(ConnectTarget target, string? applicationProtocol)
     {
         if (!TracesSetupFilter || !PicksHttpVersion(target))
@@ -143,7 +143,7 @@ public sealed partial class TcpConnector
         target.Events.ReportInfo($"[SETUP] using HTTP/2 ({reason})");
     }
 
-    private static bool PicksHttpVersion(ConnectTarget target) => target.SpeaksHttp || target.PoolScheme == "rtsp";
+    private static bool PicksHttpVersion(ConnectTarget target) => target.SpeaksHttp || target.IsForwardProxy || target.PoolScheme == "rtsp";
 
     // How curl words why it picked HTTP/2, or null for HTTP/1.x: prior knowledge counts only to an http or https
     // origin, never to a forward proxy (measured, STD-564).

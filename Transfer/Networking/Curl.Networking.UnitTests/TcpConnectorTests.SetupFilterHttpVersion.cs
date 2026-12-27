@@ -46,7 +46,7 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     public async Task ConnectAsync_TracingTheSetupFilterWithPriorKnowledgeForWsOrAForwardProxy_SaysItUsesHttp1()
     {
-        await AssertVersionLinesAsync(HttpTarget("http", useTls: false) with { IsForwardProxy = true }, null, priorKnowledge: true, _http1Picked);
+        await AssertVersionLinesAsync(new ConnectTarget("h.test", 8080, UseTls: false) { PoolScheme = "http", IsForwardProxy = true }, null, priorKnowledge: true, _http1Picked);
         await AssertVersionLinesAsync(new ConnectTarget("h.test", 80, UseTls: false) { SpeaksHttp = true }, null, priorKnowledge: true, _http1Picked);
     }
 
