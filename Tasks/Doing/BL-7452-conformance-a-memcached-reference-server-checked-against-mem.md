@@ -24,12 +24,12 @@ Needs nothing from the client, so it is built at the same time. The Redis and Sy
 
 ## Acceptance criteria
 
-- [ ] The Notes hold what memcached 1.6.39 itself answers to the requests of M1 to M17 and L1 to L4, and the commands that measured it. Any case that differs from the spec is listed there and reported to the coordinating session, not settled here.
-- [ ] The reference server gives the measured answers to all of them, over TCP and TLS, with and without a login, and records every byte it receives.
-- [ ] It uses nothing of the memcached library.
-- [ ] Its own tests are platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] The Notes hold what memcached 1.6.39 itself answers to the requests of M1 to M17 and L1 to L4, and the commands that measured it. Any case that differs from the spec is listed there and reported to the coordinating session, not settled here.
+- [x] The reference server gives the measured answers to all of them, over TCP and TLS, with and without a login, and records every byte it receives.
+- [x] It uses nothing of the memcached library.
+- [x] Its own tests are platform-neutral.
+- [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -56,6 +56,10 @@ R9 and R12 answer as the spec says.
 
 The server is `Memcached/MemcachedReferenceServer.cs`; it sends its `unauthenticated` reply only when no other whole line came with the
 refused one, which gives the measured one-reply-per-read answer. `stats` gives four of memcached's lines, not its ~90.
+
+Proof: `dotnet build -warnaserror` of the solution (0 warnings, 0 errors) and its fast tests pass; `Measure-CodeQuality.ps1 -Library
+Curl.Conformance.Extended.UnitLibrary` gives 100% line and branch, 0 failing members; format check clean. The measured replies are
+pinned over fixed client bytes, and one curl run each over TCP and TLS logs in and reads the recorded bytes.
 
 ## Log
 
