@@ -22,10 +22,12 @@ Measured 2026-12-24 by lane 7 with `i81b4u/byo-curl:8.24.0-2026121601`: with a l
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin the connect-then-exit-49 order, the `-v` lines and exit 7 for a refused connection, measured with curl 8.24.0.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin the connect-then-exit-49 order, the `-v` lines and exit 7 for a refused connection, measured with curl 8.24.0.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Commit `fix(ldap): BL-7358 ...`. Cause: the OpenLDAP dialect checked `--login-options` before connecting. Measured again with curl 8.24.0 (Linux, `i81b4u/byo-curl:8.24.0-2026121601`, listener in the same container): connect (`ldaps` handshake included), `* closing connection #0`, no byte sent, exit 49; a refused connection is exit 7; a URL libldap refuses before connecting stays exit 3. Unit tests pin the order; gates passed. Built Curl was not run on Linux. No ADR.
 
 ## Log
 
