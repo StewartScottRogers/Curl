@@ -35,3 +35,4 @@ refuses. That is the safe answer, so this is no security fault. Start by measuri
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 7a9fcd9c 3a83b823 47f88e4b c271975f.
