@@ -8,7 +8,7 @@ depends-on: [BL-7397]
 touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Client, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport/Tls, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Transport/Tls, Documentation/Protocols.md, README.md, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Internals.md, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Client, Hosts/Curl/Curl.Console.UnitTests/SyslogsCommandLineTests.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Syslog, Documentation/Conformance/Extended/CurlSurface-Transfer.md, Documentation/Conformance/Extended/CurlSurface-Transfer-Syslog.md, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-26
 ---
 # BL-7398 — Syslog: send syslogs:// messages over TLS
 
@@ -30,7 +30,7 @@ RFC 5425. The TLS options (`-k`, `--cacert`, `--cert`, `--key`) come from the sh
 - [x] Cases S1 to S6 give the same bytes inside TLS as over TCP.
 - [x] Help, `--ai-help`, `Documentation/Protocols.md` and `README.md` name `syslogs`.
 - [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -44,3 +44,4 @@ RFC 5425. The TLS options (`-k`, `--cacert`, `--cert`, `--key`) come from the sh
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 9a3da5fb 921f6a2f 74f8f332 9acd59e5 b1823af2 162f8b9f 5b435bc9.
+- 2026-12-26: Doing -> Done. CI run 52033612409 passed
