@@ -655,6 +655,18 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             return (WithRefusalVerifyResult(observed, first.Message), first);
         }
 
+        return RefusalOfPeerOrRevocationLists(observed, anchoredErrors, chain, targetHost, revocationLists, anchorsBesideSystemStore, reasonChain);
+    }
+
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) RefusalOfPeerOrRevocationLists(
+        PeerVerification observed,
+        SslPolicyErrors anchoredErrors,
+        X509Chain? chain,
+        string targetHost,
+        CertificateRevocationListFile? revocationLists,
+        X509Certificate2Collection anchorsBesideSystemStore,
+        X509Chain? reasonChain)
+    {
         var refusal = VerifyPeer(anchoredErrors, chain, targetHost, [], reasonChain);
         if (refusal is null || ReadsRevocationListsBefore(refusal.Value.Message, anchoredErrors, reasonChain ?? chain))
         {
@@ -688,8 +700,11 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         !matchesSchannelBuild
         && refusalMessage != OpenSslUnsuitablePurposeRefusal
         && chain is { ChainElements.Count: > 0 }
-        && (EndsAtAListedIntermediate(chain)
-            || VerifyResultsAfterRevocationLists.Contains(OpenSslVerifyResult.Of(errors & SslPolicyErrors.RemoteCertificateChainErrors, chain, timeProvider.GetUtcNow())));
+        && IsRefusedAfterRevocationLists(errors, chain);
+
+    private bool IsRefusedAfterRevocationLists(SslPolicyErrors errors, X509Chain chain) =>
+        EndsAtAListedIntermediate(chain)
+        || VerifyResultsAfterRevocationLists.Contains(OpenSslVerifyResult.Of(errors & SslPolicyErrors.RemoteCertificateChainErrors, chain, timeProvider.GetUtcNow()));
 
     private static bool EndsAtAListedIntermediate(X509Chain chain) =>
         !IsSelfSigned(chain.ChainElements[^1].Certificate) && ListsAnAnchorCandidate(chain);

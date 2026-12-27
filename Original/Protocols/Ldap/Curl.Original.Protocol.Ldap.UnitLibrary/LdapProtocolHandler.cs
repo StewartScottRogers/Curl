@@ -167,39 +167,50 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             ? TransferResult.Failure(CurlExitCode.SetoptOptionSyntax, "Malformed option provided in a setopt")
             : null;
 
+    // The OpenLDAP build reads the URL before it connects and again to search; the Windows build reads it only once connected.
+    private TransferResult? RefuseUrlBeforeConnecting(ITransferContext context)
+    {
+        if (dialect != LdapDialect.OpenLdap || OpenLdapUrlReader.Read(context.Url, context.UserNameGivenEmpty).Failure is not { } refused)
+        {
+            return null;
+        }
+
+        LdapVerboseLines.ReportFailure(context.Events, refused);
+        return refused;
+    }
+
     // Reads the URL, connects, binds and searches; ExecuteAsync logs how it ended.
     private async ValueTask<TransferResult> ConnectAndSearchAsync(ITransferContext context)
     {
-        if (RefuseControlBytes(context.Credentials) is { } controlBytesRefused)
+        if ((RefuseControlBytes(context.Credentials) ?? RefuseUrlBeforeConnecting(context)) is { } refused)
         {
-            return controlBytesRefused;
-        }
-
-        // The OpenLDAP build reads the URL before it connects and again to search; the Windows
-        // build reads it only once connected.
-        if (dialect == LdapDialect.OpenLdap && OpenLdapUrlReader.Read(context.Url, context.UserNameGivenEmpty).Failure is { } refused)
-        {
-            LdapVerboseLines.ReportFailure(context.Events, refused);
             return refused;
         }
 
-        ConnectionOpenedCapturingTransferEvents? connectEvents = StartsTls(context) ? new(context.Events) : null;
-        ConnectTarget target = connectEvents is null ? TargetOf(context) : TargetOf(context) with { Events = connectEvents };
+        var connectEvents = new ConnectionOpenedCapturingTransferEvents(context.Events);
+        ConnectTarget target = StartsTls(context) ? TargetOf(context) with { Events = connectEvents } : TargetOf(context);
         (ConnectResult connect, TransferResult? connectFailure) = await ConnectAsync(target, context).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
             return WithPeerCertificates(connectFailure!, connect.PeerCertificates);
         }
 
-        if (RefuseLoginOptions(context) is { } optionsRefused)
-        {
-            await connection.DisposeAsync().ConfigureAwait(false);
-            context.Events.ReportInfo(LdapVerboseLines.Closing(connect.ConnectionNumber));
-            return WithPeerCertificates(optionsRefused, connect.PeerCertificates);
-        }
+        return RefuseLoginOptions(context) is { } optionsRefused
+            ? await CloseRefusedAsync(connect, connection, context, optionsRefused).ConfigureAwait(false)
+            : await SearchOnceConnectedAsync(connect, connection, target, context, connectEvents.Opened).ConfigureAwait(false);
+    }
 
+    private static async ValueTask<TransferResult> CloseRefusedAsync(ConnectResult connect, IConnection connection, ITransferContext context, TransferResult refused)
+    {
+        await connection.DisposeAsync().ConfigureAwait(false);
+        context.Events.ReportInfo(LdapVerboseLines.Closing(connect.ConnectionNumber));
+        return WithPeerCertificates(refused, connect.PeerCertificates);
+    }
+
+    private async ValueTask<TransferResult> SearchOnceConnectedAsync(ConnectResult connect, IConnection connection, ConnectTarget target, ITransferContext context, ConnectionOpenedEvent? opened)
+    {
         context.Progress.ReportTransferStarted();
-        LdapSearchOutcome outcome = await SearchAsync(connection, target, context, connectEvents?.Opened).ConfigureAwait(false);
+        LdapSearchOutcome outcome = await SearchAsync(connection, target, context, opened).ConfigureAwait(false);
         ReportConnectionEnd(context.Events, outcome, connect.ConnectionNumber);
         return WithPeerCertificates(outcome.PrintedResult, connect.PeerCertificates);
     }

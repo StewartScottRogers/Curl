@@ -146,7 +146,10 @@ internal sealed partial class ServerCertificateVerification
         && chain.ChainElements.Count > 0
         && HasOnlyMissingRootOrAnchorRevocationStatus(chain)
         && ListsAnAnchorCandidate(chain)
-        && (matchesSchannelBuild || !OpenSslVerifyResult.IsOutOfDateUpToAnchor(chain))
+        && IsFreeOfFaultsBelowAnchor(chain);
+
+    private bool IsFreeOfFaultsBelowAnchor(X509Chain chain) =>
+        (matchesSchannelBuild || !OpenSslVerifyResult.IsOutOfDateUpToAnchor(chain))
         && CertificateNameConstraints.FindViolation(chain, matchesSchannelBuild) == 0;
 
     // With revocation checking on, a chain ending at a non-self-signed anchor also carries

@@ -151,8 +151,7 @@ public static class TlsClientConnection
         byte[] header = new byte[Tls13RecordProtection.RecordHeaderLength];
         int headerRead = await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false);
         int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
-        bool isRead = header[0] == (byte)TlsContentType.Handshake || (readsAlerts && IsAlertOrChangeCipherSpec(header));
-        if (headerRead < header.Length || !isRead || length > Tls13RecordProtection.MaximumPlaintextLength)
+        if (headerRead < header.Length || !IsReadBeforeServerHello(header, readsAlerts) || length > Tls13RecordProtection.MaximumPlaintextLength)
         {
             return null;
         }
@@ -161,6 +160,9 @@ public static class TlsClientConnection
         int read = await transport.ReadAtLeastAsync(fragment, length, false, cancellationToken).ConfigureAwait(false);
         return read < length ? null : ((TlsContentType)header[0], fragment);
     }
+
+    private static bool IsReadBeforeServerHello(byte[] header, bool readsAlerts) =>
+        header[0] == (byte)TlsContentType.Handshake || (readsAlerts && IsAlertOrChangeCipherSpec(header));
 
     private static bool IsAlertOrChangeCipherSpec(byte[] header) =>
         (TlsContentType)header[0] is TlsContentType.Alert or TlsContentType.ChangeCipherSpec && header[1] == 3;

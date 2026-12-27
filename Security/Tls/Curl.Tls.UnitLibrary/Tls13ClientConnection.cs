@@ -236,7 +236,7 @@ public sealed class Tls13ClientConnection
         TlsContentType type = (TlsContentType)record[0];
         ReadOnlySpan<byte> fragment = record.AsSpan(Tls13RecordProtection.RecordHeaderLength);
         receivedRecordVersion = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(1));
-        if (!layer.IsReadProtected && recordRules is not null && recordRules.PassesOver(type, fragment.IsEmpty))
+        if (PassesOverPlaintextRecord(type, fragment.IsEmpty))
         {
             return null;
         }
@@ -255,11 +255,16 @@ public sealed class Tls13ClientConnection
                 : throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false);
         }
 
-        return fragment.Length > Tls13RecordProtection.MaximumPlaintextLength
-            ? throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false) { IsUnacceptableRecord = true }
-            : ReceiveContent(new Tls13RecordContent(type, fragment.ToArray()));
+        return ReceivePlaintext(type, fragment);
     }
 
+    private bool PassesOverPlaintextRecord(TlsContentType type, bool isEmpty) =>
+        !layer.IsReadProtected && recordRules is not null && recordRules.PassesOver(type, isEmpty);
+
+    private Tls13HandshakeOutput? ReceivePlaintext(TlsContentType type, ReadOnlySpan<byte> fragment) =>
+        fragment.Length > Tls13RecordProtection.MaximumPlaintextLength
+            ? throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false) { IsUnacceptableRecord = true }
+            : ReceiveContent(new Tls13RecordContent(type, fragment.ToArray()));
     private Tls13HandshakeOutput? ReceiveContent(Tls13RecordContent content)
     {
         switch (content.Type)
