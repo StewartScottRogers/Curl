@@ -28,6 +28,9 @@ CI run 52071994868 failed on Linux on 2026-12-27 at 05ad8819c4: "a read is poste
 
 ## Notes
 
+- Linux half, test at fault: `HasPendingRead` looked at one moment, which can fall between a posted read completing and the next one being posted. Reproduced on Windows by looking 300 ms later (expected True, actual False). The check is gone; the assertion that the read after the failed send is the failed receive still fails without either half of BL-7416 (the catch, or the early read). The server stream now stays open to the end, so only the reset ends the read.
+- Windows half, still open (CI run 52076637893, quality shard 3): the read was posted, and the caller then got an IOException that was not MissingCloseNotifyException. Cause not yet known.
+
 ## Log
 
 - 2026-12-27: Created.
