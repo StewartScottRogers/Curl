@@ -23,7 +23,7 @@ public sealed class WsReplyHeadHeldLineTests
     [DataRow(Interim + "bad\r\n", Interim, "bad\r\n", "Invalid response header")]
     [DataRow(Status200 + "bad", Status200, "bad", null)]
     [DataRow(Status200 + "bad\r\n ", Status200, "bad", null)]
-    [DataRow(Status200 + "A: 1\r\n ", Status200 + "A: 1\r\n", null, null)]
+    [DataRow(Status200 + "A: 1\r\n ", Status200, "A: 1", null)]
     public async Task ExecuteAsync_CancelledWhileALineIsHeld_HandsItToTheEngineAndLeavesItOutOfTheHead(string reply, string written, string? held, string? info)
     {
         using var cancellation = new CancellationTokenSource();

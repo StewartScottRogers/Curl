@@ -112,6 +112,11 @@ internal static class WsUpgradeResponseReader
             }
 
             heads.Unkept = buffer.AsMemory(lineStart, received - lineStart);
+            if (IsRefusedBeforeTheNextRead(heads))
+            {
+                return new WsUpgradeResponse(heads.StatusCode, heads.LastHead, buffer[lineStart..received]);
+            }
+
             int read = await ReceiveAsync(connection, buffer.AsMemory(received), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
@@ -125,6 +130,10 @@ internal static class WsUpgradeResponseReader
             }
         }
     }
+
+    // curl refuses a line as soon as a byte of the next one, not a blank, shows it whole (BL-7447).
+    private static bool IsRefusedBeforeTheNextRead(WsReceivedReplyHeads heads) =>
+        !heads.Unkept.IsEmpty && !IsBlankStart(heads.Unkept.Span) && heads.HasHeaderLine && heads.RefusesHead(heads.StatusCode, heads.LastHead);
 
     // Keeps the whole colon-less line unkept begins with, held until the close showed nothing continues it, and gives
     // what never ended after it.
@@ -169,7 +178,14 @@ internal static class WsUpgradeResponseReader
             throw EndedInStatusLine(unfinishedLine);
         }
 
+        if (heads.TryAddHeaderCutAfterCarriageReturn(unfinishedLine, out int cutHeaderStart))
+        {
+            return EndHeadAtHeaderCutAfterCarriageReturn(headStart, cutHeaderStart, heads);
+        }
+
         byte[] droppedLine = DropHeaderNeverShownWhole(unfinishedLine, headStart, heads);
+        // The last line of a head nothing followed is one curl never acts on (BL-7447).
+        int actedLength = (unfinishedLine.IsEmpty && droppedLine.Length == 0 ? heads.LastHeaderLineStart : heads.Length) - headStart;
         bool colonlessLineDropped = IsColonless(droppedLine);
         bool emptiesInformationalHead = !colonlessLineDropped && EmptiesInformationalHead(unfinishedLine, heads);
         if (unfinishedLine is [(byte)'\r'])
@@ -182,11 +198,28 @@ internal static class WsUpgradeResponseReader
             throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
         }
 
-        return CutHead(heads, CutOffLineOf(unfinishedLine, droppedLine), unfinishedLine.IsEmpty && colonlessLineDropped);
+        bool isInvalid = unfinishedLine.IsEmpty ? colonlessLineDropped : IsCutAfterCarriageReturn(unfinishedLine);
+        return CutHead(heads, CutOffLineOf(unfinishedLine, droppedLine), isInvalid, actedLength);
     }
 
-    private static WsUpgradeResponse CutHead(WsReceivedReplyHeads heads, byte[] cutOffLine, bool cutOffLineIsInvalid) =>
-        new(heads.StatusCode, heads.LastHead, []) { IsCutByClose = true, CutOffLine = cutOffLine, CutOffLineIsInvalid = cutOffLineIsInvalid };
+    // The lines before the cut one are all shown whole by it, so curl refuses any of them it would refuse.
+    private static WsUpgradeResponse EndHeadAtHeaderCutAfterCarriageReturn(int headStart, int cutHeaderStart, WsReceivedReplyHeads heads)
+    {
+        int actedLength = cutHeaderStart - headStart;
+        RefuseRefusedLine(headStart, heads, heads.LastHead[..actedLength]);
+        if (IsInformational(heads.StatusCode))
+        {
+            throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
+        }
+
+        return CutHead(heads, [], false, actedLength);
+    }
+
+    // A colon-less line cut after its carriage return is curl's "Invalid response header" (BL-7443).
+    private static bool IsCutAfterCarriageReturn(ReadOnlySpan<byte> line) => line.Length > 1 && line[^1] == (byte)'\r' && !IsBlankStart(line);
+
+    private static WsUpgradeResponse CutHead(WsReceivedReplyHeads heads, byte[] cutOffLine, bool cutOffLineIsInvalid, int actedLength) =>
+        new(heads.StatusCode, heads.LastHead, []) { IsCutByClose = true, CutOffLine = cutOffLine, CutOffLineIsInvalid = cutOffLineIsInvalid, ActedHeadLength = actedLength };
 
     private static bool IsColonless(byte[] droppedLine) => droppedLine.Length > 0 && !droppedLine.Contains((byte)':');
 

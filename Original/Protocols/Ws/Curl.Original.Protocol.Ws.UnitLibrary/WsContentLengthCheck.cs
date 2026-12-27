@@ -15,6 +15,9 @@ internal sealed record WsContentLengthCheck(
     CurlExitCode FailureExitCode,
     string? FailureMessage)
 {
+    /// <summary>Gets the accepted <c>Content-Length</c>, or <see langword="null" /> for none.</summary>
+    internal long? DeclaredLength { get; init; }
+
     /// <summary>A head accepted whole, with no overflow lines: a <c>101</c>, or <c>--ignore-content-length</c>.</summary>
     /// <param name="headLength">The head's length.</param>
     /// <returns>The check.</returns>

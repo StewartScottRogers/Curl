@@ -18,6 +18,9 @@ internal sealed record WsUpgradeResponse(int StatusCode, byte[] Head, byte[] Rem
     /// </summary>
     public bool IsCutByClose { get; init; }
 
+    /// <summary>Gets how much of a head the close cut curl acts on: all but a last line nothing followed (BL-7447).</summary>
+    public int ActedHeadLength { get; init; }
+
     /// <summary>
     /// What <c>-v</c> shows of a line the close cut off that is no part of the head: the unfinished line, or the
     /// header curl dropped; empty when there is neither (BL-7139).

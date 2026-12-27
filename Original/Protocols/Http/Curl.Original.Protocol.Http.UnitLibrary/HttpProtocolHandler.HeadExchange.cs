@@ -25,6 +25,7 @@ public sealed partial class HttpProtocolHandler
         catch (OperationCanceledException cancelled)
         {
             // curl writes each head line as it arrives, so -m leaves -D with the lines read (STD-540).
+            headReader.CutHeadByTimeout();
             (stopped, linesRead, writing) = (cancelled, headReader.HeadBytesReceived, CancellationToken.None);
         }
         catch (HttpTransferException failure) when (!newConnection && failure.Message == HttpTransferMessages.Http09NotAllowed)

@@ -173,8 +173,12 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static KeyValuePair<string, string>[] HeadersBeforeFailure(byte[] headBytes)
     {
-        List<string> lines = [.. System.Text.Encoding.Latin1.GetString(headBytes).Split('\n').SkipLast(1).Select(line => line.TrimEnd('\r'))];
-        if (lines.LastOrDefault() == string.Empty)
+        string[] pieces = System.Text.Encoding.Latin1.GetString(headBytes).Split('\n');
+        // A header line cut after its carriage return is one curl took (BL-7443).
+        IEnumerable<string> whole = pieces[^1] is [not '\r', .., '\r'] ? pieces : pieces.SkipLast(1);
+        List<string> lines = [.. whole.Select(line => line.TrimEnd('\r'))];
+        // curl counts no header of a head whose empty line a line ending was begun after (measured, BL-7447).
+        if (lines.LastOrDefault() == string.Empty && !pieces[^1].StartsWith('\r'))
         {
             lines.RemoveAt(lines.Count - 1);
         }
@@ -211,6 +215,7 @@ public sealed partial class HttpProtocolHandler
         HttpResponseHeadReader headReader,
         OperationCanceledException canceled)
     {
+        headReader.CutHeadByTimeout();
         headReader.ReportHeldLines();
         exchangeLog.Failed(CurlExitCode.OperationTimedOut, canceled);
         string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, body.ExpectedLength);
