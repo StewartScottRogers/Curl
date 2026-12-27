@@ -6,9 +6,9 @@ internal interface ISyslogChannel : IAsyncDisposable
     /// <summary>Sends one message, framed as the carrier frames it.</summary>
     /// <param name="message">The message.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
-    /// <returns>A task that ends when the message is sent.</returns>
+    /// <returns>The bytes sent: the message in the carrier's framing.</returns>
     /// <exception cref="Message.SyslogException">The send failed (exit 55).</exception>
-    ValueTask SendAsync(byte[] message, CancellationToken cancellationToken);
+    ValueTask<byte[]> SendAsync(byte[] message, CancellationToken cancellationToken);
 
     /// <summary>Says that the last message has been sent.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>

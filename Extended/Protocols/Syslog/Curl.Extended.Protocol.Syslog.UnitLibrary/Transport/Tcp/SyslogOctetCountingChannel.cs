@@ -12,7 +12,7 @@ namespace Curl.Extended.Protocol.Syslog.Transport.Tcp;
 internal sealed class SyslogOctetCountingChannel(IConnection connection) : ISyslogChannel
 {
     /// <inheritdoc />
-    public async ValueTask SendAsync(byte[] message, CancellationToken cancellationToken)
+    public async ValueTask<byte[]> SendAsync(byte[] message, CancellationToken cancellationToken)
     {
         byte[] length = Encoding.ASCII.GetBytes(message.Length.ToString(CultureInfo.InvariantCulture) + " ");
         byte[] frame = [.. length, .. message];
@@ -25,6 +25,8 @@ internal sealed class SyslogOctetCountingChannel(IConnection connection) : ISysl
         {
             throw SyslogSendFailure.Of(failure);
         }
+
+        return frame;
     }
 
     /// <inheritdoc />
