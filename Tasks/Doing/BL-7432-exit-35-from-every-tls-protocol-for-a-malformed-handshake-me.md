@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpTransferMessages.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSession.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3Session.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSession.cs, Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitLibrary/GopherProtocolHandler.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsIoFailures.cs, Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitLibrary/MqttPacketReader.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TransferTlsRefusal.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EndPointReportingProtocolHandler.cs]
 requirement: none
 created: 2026-12-27
 completed:
@@ -26,11 +26,15 @@ Left over from BL-7414 (ADR-1991). Measured by session lane 6 on 2026-12-26 on W
 
 ## Acceptance criteria
 
-- [ ] Each protocol above ends with curl's exit code and text for both messages, or an ADR says why not.
-- [ ] A focused unit test in each changed library's own `.UnitTests` project pins it and is platform-neutral.
+- [x] Each protocol above ends with curl's exit code and text for both messages, or an ADR says why not.
+- [x] A focused unit test in each changed library's own `.UnitTests` project pins it and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Fixed in 546b25edfb (ADR-1993). Cause: each protocol named a failed read itself, so that the exit code in `MissingCloseNotifyException` was lost. The engine now names what TLS refused for every scheme but `http` and `https`, so that no protocol library changed.
+
+Measured on 2026-12-27 with curl 8.24.0 on both builds, 60 cases over the seven schemes. Windows: Curl ends with exit 35 and curl's text, or exit 55 when a send meets the message. curl does the same, and which of the two a case gives varies from run to run. Linux: exit 56 as before, and the `ftps` control connection now has curl's text. With `-v`, `ftps` still writes one line more than curl, `response reading failed`.
 
 ## Log
 

@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSignatureFailure.cs]
+touches: [Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsRefusedSignature.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsHandshakeFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSignatureFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Pkcs12EcKeyCurve.cs]
 requirement: none
 created: 2026-12-27
 completed:
@@ -31,11 +31,15 @@ Only this one case was measured. Measure the other kinds of key, and the signatu
 
 ## Acceptance criteria
 
-- [ ] A wrong CertificateVerify signature and a wrong ServerKeyExchange signature end with curl 8.24.0's text for each kind of key, or an ADR says why not.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins each text and is platform-neutral.
+- [x] A wrong CertificateVerify signature and a wrong ServerKeyExchange signature end with curl 8.24.0's text for each kind of key, or an ADR says why not.
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins each text and is platform-neutral.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Fixed in 5e68f45064 (ADR-1994). Cause: the handshake's failure did not carry the refused signature, so that the text came from the alert alone.
+
+Measured on 2026-12-27 on Linux with curl 8.24.0: 211 wrong signatures with RSA, RSA-PSS, ECDSA, DSA, Ed25519, Ed448 and ML-DSA keys over TLS 1.3, 1.2 and 1.0. Curl gives curl's texts, except where a random signature differs between two runs. ML-DSA is pinned by a unit test only: the OpenSSL 3.0.13 that Curl ran on cannot read such a certificate.
 
 ## Log
 
