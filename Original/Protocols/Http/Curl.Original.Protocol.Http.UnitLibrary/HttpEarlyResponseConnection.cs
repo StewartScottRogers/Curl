@@ -316,10 +316,13 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
         endedByServer || IsReadFailed || (!keepsSendingOnError && IsRefused);
 
     /// <summary>Whether a status of 300 or above that stops the upload has arrived.</summary>
-    private bool IsRefused => statusLineRead is { IsCompletedSuccessfully: true, Result: >= 300 } && !IsChallengedNearTheEnd;
+    private bool IsRefused => StatusReceived >= 300 && !IsChallengedNearTheEnd;
 
     /// <summary>Whether a 401 or 407 has arrived with <see cref="HasLittleLeftToSend" />.</summary>
-    private bool IsChallengedNearTheEnd => statusLineRead is { IsCompletedSuccessfully: true, Result: 401 or 407 } && HasLittleLeftToSend();
+    private bool IsChallengedNearTheEnd => StatusReceived is 401 or 407 && HasLittleLeftToSend();
+
+    /// <summary>Gets the status that has arrived, or <see langword="null" /> while there is none.</summary>
+    private int? StatusReceived => statusLineRead is { IsCompletedSuccessfully: true } read ? read.Result : null;
 
     /// <summary>Whether the read of the response failed, which the response's reader then reports.</summary>
     private bool IsReadFailed => statusLineRead?.Exception?.InnerException is IOException;

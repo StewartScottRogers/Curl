@@ -138,6 +138,20 @@ public sealed class HttpLimitRateEarlyResponseTests
     }
 
     [TestMethod]
+    [DataRow("413 X", DisplayName = "a 413")]
+    [DataRow("401 X", DisplayName = "a 401, with nothing known of what is left")]
+    public async Task SendUnlessStoppedAsync_RefusedBeforeTheWrite_SendsNothing(string status)
+    {
+        server.Push(Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Length: 0\r\n\r\n"));
+        await watch.ReadStatusCodeAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        bool isSent = await watch.SendUnlessStoppedAsync(Body, keepsSendingOnError: false, CancellationToken.None);
+
+        Assert.IsFalse(isSent);
+        Assert.IsEmpty(server.Written);
+    }
+
+    [TestMethod]
     public async Task WriteAsync_ServerClosesWhileTheSourceIsAwaited_Stops()
     {
         HttpRequestBodyWriter writer = CreateWriter();

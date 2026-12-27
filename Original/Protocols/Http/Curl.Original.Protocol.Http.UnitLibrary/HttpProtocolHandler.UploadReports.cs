@@ -109,7 +109,7 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static void ReportRunningUploadAtAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending)
     {
-        if (!upload.CutShort && sending is not { SendsRestBeforeResend: true })
+        if (!upload.CutShort && !IsRestSentBeforeResend(sending))
         {
             return;
         }

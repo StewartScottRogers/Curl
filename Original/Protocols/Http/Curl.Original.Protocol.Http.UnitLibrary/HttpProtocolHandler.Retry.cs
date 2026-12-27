@@ -115,16 +115,24 @@ public sealed partial class HttpProtocolHandler
     /// (<see cref="SendsLastBytes" />).
     /// </summary>
     private static HttpRequestPlan? RewindAfterLastBytes(HttpRequestPlan plan, HttpRequestPlan? retry, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending) =>
-        sending is { SendsRestBeforeResend: true } ? retry!.FailingUploadRewind(RewindBody(plan, upload)) : retry;
+        IsRestSentBeforeResend(sending) ? retry!.FailingUploadRewind(RewindBody(plan, upload)) : retry;
+
+    /// <summary>Tells whether the last bytes of the body are sent before the request is sent again (<see cref="SendsLastBytes" />).</summary>
+    private static bool IsRestSentBeforeResend(HttpUploadDuringResponse? sending) => sending is { SendsRestBeforeResend: true };
 
     /// <summary>
     /// Gives up the last bytes of a body, sent beside the response since a 401 or 407 arrived near its end, when no second request
     /// answers <paramref name="head" />: curl 8.24.0 then stops the upload as for any other refusal (measured, BL-7438 Notes).
     /// </summary>
-    private static ValueTask GiveUpLastBytesUnlessRetriedAsync(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpUploadDuringResponse? sending) =>
-        retry is null && !plan.Options.KeepSendingOnError && head.StatusLine.StatusCode is 401 or 407 && sending is not null
-            ? sending.GiveUpAsync()
-            : ValueTask.CompletedTask;
+    private static ValueTask GiveUpLastBytesUnlessRetriedAsync(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpUploadDuringResponse? sending)
+    {
+        if (retry is not null || plan.Options.KeepSendingOnError || !IsAuthChallengeResponse(head))
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        return sending is null ? ValueTask.CompletedTask : sending.GiveUpAsync();
+    }
 
     /// <summary>Rewinds the body as <see cref="RewindForResendAsync" /> says, and gives the message a failed rewind ends the retry with.</summary>
     private static string? RewindBody(HttpRequestPlan plan, HttpRequestBodyWriter upload)
