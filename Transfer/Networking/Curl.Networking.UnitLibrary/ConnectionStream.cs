@@ -141,6 +141,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// Schannel build under <c>-k</c> is reading by the time a TLS 1.3 server that refuses its client
     /// certificate sends its alert, so it reads the alert even when the server resets the socket at once;
     /// without a read waiting, the reset discards the alert and only the socket error is left (STD-253, BL-6440).
+    /// It reads just as early where no certificate was asked for, so a reset at once is its failed receive (BL-7416).
     /// </summary>
     public void StartReadAhead() => _readAhead = ReadAheadAsync(ReadAheadLimit);
 

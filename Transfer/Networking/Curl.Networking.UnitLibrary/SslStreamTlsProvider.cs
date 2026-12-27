@@ -605,7 +605,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
             // Where the certificate was chosen before the handshake, .NET on Linux calls no second time: sending it shows the request.
             clientCertificateRequested |= sslStream.IsMutuallyAuthenticated;
-            ReadAheadForRefusalAlert(transport, clientCertificateRequested, plaintext.IsSecure, sslStream.SslProtocol);
+            ReadAheadUnderInsecure(transport, plaintext.IsSecure, sslStream.SslProtocol);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
             {
@@ -653,20 +653,20 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     /// <summary>
-    /// Starts <paramref name="transport" />'s read-ahead for the Schannel build under <c>-k</c> when a TLS 1.3
-    /// server asked for a client certificate outside a TLS tunnel: curl is reading by the time such a server
-    /// sends the alert that refuses the certificate, so it reads that alert's status even when the server
-    /// resets the socket at once (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
-    /// later and the reset has discarded the alert, so no read is posted early then.
+    /// Starts <paramref name="transport" />'s read-ahead for the Schannel build under <c>-k</c> after a TLS 1.3
+    /// handshake outside a TLS tunnel, whether or not the server asked for a client certificate: curl is reading
+    /// by the time such a server resets the socket at once, so it ends with the failed receive rather than a
+    /// failed send (BL-7416; measured, curl 8.24.0), and it reads the alert that refuses a client certificate
+    /// before the reset discards it (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
+    /// later, so no read is posted early then.
     /// </summary>
     /// <param name="transport">The stream the TLS runs over.</param>
-    /// <param name="clientCertificateRequested">Whether the handshake carried a client-certificate request.</param>
     /// <param name="insideTlsTunnel">Whether the transport is itself TLS, an HTTPS proxy's tunnel.</param>
     /// <param name="protocol">The negotiated protocol.</param>
     /// <returns><see langword="true" /> when the read-ahead was started.</returns>
-    internal bool ReadAheadForRefusalAlert(ConnectionStream transport, bool clientCertificateRequested, bool insideTlsTunnel, SslProtocols protocol)
+    internal bool ReadAheadUnderInsecure(ConnectionStream transport, bool insideTlsTunnel, SslProtocols protocol)
     {
-        var readsAhead = _matchesSchannelBuild && _options.Insecure && clientCertificateRequested && !insideTlsTunnel && protocol == SslProtocols.Tls13;
+        var readsAhead = _matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && protocol == SslProtocols.Tls13;
         if (readsAhead)
         {
             transport.StartReadAhead();
