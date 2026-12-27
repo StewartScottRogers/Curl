@@ -55,16 +55,18 @@ internal static class LdapBind
     /// <summary>
     /// Binds as <c>ldap_win_bind</c> does: LDAPv3, then once more as LDAPv2 when the first
     /// is answered with anything but <c>success</c>. A second failure sends an UnbindRequest
-    /// and fails with exit 38 and WinLDAP's text for its result code. A bind the server closes
-    /// on fails with <c>Unavailable</c>, a reply that is not a BindResponse with
-    /// <c>Timeout</c>, and neither sends an UnbindRequest. Over <c>ldaps://</c> there is no
+    /// and fails with exit 38 and WinLDAP's text for its result code. A server that closes
+    /// over <c>ldap://</c> is bound to again on a new connection, and the transfer carries on
+    /// there; a close that leaves nothing to carry on with fails with <c>Unavailable</c>, a reply
+    /// that is not a BindResponse with <c>Timeout</c>, and neither sends an UnbindRequest. A bind
+    /// unanswered for 30 seconds is <c>Timeout</c> after an UnbindRequest, over <c>ldap://</c>
+    /// once the LDAPv2 retry has waited as long, unless it was on the new connection. Over <c>ldaps://</c> there is no
     /// LDAPv2 retry: a refused first bind sends an UnbindRequest and fails with WinLDAP's text for
     /// that first result code (STD-143, BL-5462, ADR-1305).
     /// </summary>
     /// <remarks>
-    /// A server that closes instead of answering is <c>Unavailable</c> (measured, BL-7359).
-    /// WinLDAP waits 30 seconds for a BindResponse before it reports <c>Timeout</c>; this
-    /// reports it as soon as the server sends a reply that is not one.
+    /// The reconnect and the waits are as measured (BL-7359, BL-7409). WinLDAP also waits 30
+    /// seconds after a reply that is not a BindResponse; this reports <c>Timeout</c> at once.
     /// </remarks>
     private static async ValueTask<TransferResult?> BindAsWinLdapAsync(
         LdapExchange exchange,
@@ -73,26 +75,46 @@ internal static class LdapBind
         bool overTls,
         CancellationToken cancellationToken)
     {
-        LdapBindReply first = await exchange.BindAsync(LdapVersion3, name, password, cancellationToken).ConfigureAwait(false);
-        if (first.IsSuccess)
+        LdapBindReply first = await exchange.BindWithinWinLdapWaitAsync(LdapVersion3, name, password, cancellationToken).ConfigureAwait(false);
+        bool continued = first.Status == LdapBindReplyStatus.Closed
+            && await exchange.TryContinueOnNewConnectionAsync(cancellationToken).ConfigureAwait(false);
+        if (continued)
         {
-            return null;
+            first = await exchange.BindWithinWinLdapWaitAsync(LdapVersion3, name, password, cancellationToken).ConfigureAwait(false);
         }
 
-        if (first.Status != LdapBindReplyStatus.Answered)
+        return first.IsSuccess
+            ? null
+            : await FailOrRetryAsync(exchange, first, overTls || (continued && first.Status == LdapBindReplyStatus.TimedOut), name, password, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// What WinLDAP does with a first bind that did not succeed: an answer or a silence sends an UnbindRequest and fails when
+    /// <paramref name="isLastAttempt" />, else binds again as LDAPv2; a close or a reply that is not a BindResponse fails at once.
+    /// </summary>
+    private static async ValueTask<TransferResult?> FailOrRetryAsync(
+        LdapExchange exchange,
+        LdapBindReply first,
+        bool isLastAttempt,
+        string name,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        if (first.Status is LdapBindReplyStatus.Closed or LdapBindReplyStatus.Malformed)
         {
             return WinLdapBindFailed(first.Status == LdapBindReplyStatus.Closed ? WinLdapResultText.Unavailable : WinLdapResultText.Timeout);
         }
 
-        return overTls
-            ? await UnbindAndFailAsync(exchange, WinLdapBindFailed(first.ResultCode), cancellationToken).ConfigureAwait(false)
+        return isLastAttempt
+            ? await UnbindAndFailAsync(exchange, WinLdapBindFailed(first.Status == LdapBindReplyStatus.TimedOut ? WinLdapResultText.Timeout : first.ResultCode), cancellationToken).ConfigureAwait(false)
             : await RetryAsLdapV2Async(exchange, name, password, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// <c>ldap_win_bind</c>'s LDAPv2 retry over plain <c>ldap://</c>: a refusal sends an
     /// UnbindRequest and fails with WinLDAP's text for its result code, a server that closes
-    /// fails with <c>Unavailable</c>, and a reply that is not a BindResponse with <c>Timeout</c>.
+    /// fails with <c>Unavailable</c>, a reply that is not a BindResponse with <c>Timeout</c>, and
+    /// 30 seconds of silence with <c>Timeout</c> after an UnbindRequest.
     /// </summary>
     private static async ValueTask<TransferResult?> RetryAsLdapV2Async(
         LdapExchange exchange,
@@ -100,12 +122,13 @@ internal static class LdapBind
         string password,
         CancellationToken cancellationToken)
     {
-        LdapBindReply retry = await exchange.BindAsync(LdapVersion2, name, password, cancellationToken).ConfigureAwait(false);
+        LdapBindReply retry = await exchange.BindWithinWinLdapWaitAsync(LdapVersion2, name, password, cancellationToken).ConfigureAwait(false);
         return retry.Status switch
         {
             LdapBindReplyStatus.Answered when retry.IsSuccess => null,
             LdapBindReplyStatus.Answered => await UnbindAndFailAsync(exchange, WinLdapBindFailed(retry.ResultCode), cancellationToken).ConfigureAwait(false),
             LdapBindReplyStatus.Closed => WinLdapBindFailed(WinLdapResultText.Unavailable),
+            LdapBindReplyStatus.TimedOut => await UnbindAndFailAsync(exchange, WinLdapBindFailed(WinLdapResultText.Timeout), cancellationToken).ConfigureAwait(false),
             _ => WinLdapBindFailed(WinLdapResultText.Timeout),
         };
     }
