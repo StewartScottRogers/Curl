@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicMultiplexedStream.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7382 — End an HTTP/3 upload held up by flow control when the server answers or resets the stream
 
@@ -41,3 +41,4 @@ The HTTP/3 counterpart of BL-7362, found by session lane 6 on 2026-12-24 by read
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 8d502c5f 47f88e4b c271975f.
+- 2026-12-27: Doing -> Done. CI run 52081259614 passed

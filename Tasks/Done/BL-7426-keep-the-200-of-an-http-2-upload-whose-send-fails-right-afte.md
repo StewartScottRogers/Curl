@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2ContinueWaitStatusTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7426 — Keep the 200 of an HTTP/2 upload whose send fails right after it
 
@@ -43,3 +43,4 @@ type and was not examined. Gates: `Curl.Original.Protocol.Http.UnitLibrary` 100/
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 76cc8ee2 f050b89b e7133911 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52081259614 passed
