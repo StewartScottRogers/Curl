@@ -232,9 +232,22 @@ internal static class HttpProxyTunnel
         catch (IOException failure) when (ReadFailureText(failure) is not null)
         {
             // Part of the head arrived: curl words it as an aborted CONNECT.
+            return GivenUpReply(header, lineStart, ConnectAbortedMessage);
         }
 
-        return HttpProxyTunnelReply.Failed("Proxy CONNECT aborted");
+        return GivenUpReply(header, lineStart, ConnectAbortedMessage) with { HeadWasCutByClose = true };
+    }
+
+    // The exit 56 reply for a head that did not end: curl 8.24.0 keeps the status and the lines that had ended
+    // before, so %{http_connect}, %{num_headers}, -v and -i show them (measured, STD-564).
+    private static HttpProxyTunnelReply GivenUpReply(List<byte> header, int lineStart, string message)
+    {
+        var endedLines = header[..lineStart];
+        return new(lineStart == 0 ? 0 : ParseStatusCode(header), message)
+        {
+            Head = endedLines.ToArray(),
+            ProxyAuthenticate = [.. HeaderFields(endedLines).Where(field => field.Name.Equals("Proxy-Authenticate", StringComparison.OrdinalIgnoreCase)).Select(field => field.Value)],
+        };
     }
 
     // Whether the read failed before the reply's first line ended: a socket reset then discards
@@ -259,7 +272,7 @@ internal static class HttpProxyTunnel
         var lineBytes = header.Count - lineStart;
         if (lineBytes > MaximumLineBytes)
         {
-            return HttpProxyTunnelReply.Failed("CONNECT response too large");
+            return GivenUpReply(header, lineStart, "CONNECT response too large");
         }
 
         return header[^1] == '\n' ? ReplyAfterLineEnd(header, ref lineStart, forConnectUdp, ignoresHeaderLinesWithoutColon) : null;
@@ -282,7 +295,9 @@ internal static class HttpProxyTunnel
     {
         if (header.Count > MaximumHeaderBytes)
         {
-            return HttpProxyTunnelReply.Failed(
+            return GivenUpReply(
+                header,
+                lineStart,
                 string.Create(CultureInfo.InvariantCulture, $"Too large response headers: {header.Count} > {MaximumHeaderBytes}"));
         }
 
@@ -340,13 +355,16 @@ internal static class HttpProxyTunnel
     internal const string NulByteInHeader = "NUL byte in header";
 
     // The reply for a header line with no colon that curl refuses: exit 43 keeping the status
-    // and the head up to the line (curl 8.23.0, measured, STD-260). The first line was a status line.
+    // and the head up to the line (curl 8.23.0, measured, STD-260), with the line itself for -v (curl 8.24.0, STD-564).
+    // The first line was a status line.
     private static HttpProxyTunnelReply HeaderLineWithoutColonReply(List<byte> header, int lineStart) =>
         new(ParseStatusCode(header), InvalidResponseHeader)
         {
             FailureExitCode = CurlExitCode.BadFunctionArgument,
             Head = header[..lineStart].ToArray(),
+            RefusedLine = header[lineStart..].ToArray(),
         };
+
     // The exit 8 reply for a first line that is no HTTP/1.0 or HTTP/1.1 status line (SSH-2.0-OpenSSH,
     // HTTP/2 200, HTTP/1.1 2000 OK): curl 8.23.0 refuses it as an invalid response header, so
     // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750, and the line itself is kept in RefusedLine for -v (BL-6657).
@@ -503,12 +521,14 @@ internal static class HttpProxyTunnel
     /// </summary>
     /// <param name="connection">The connection to the proxy.</param>
     /// <param name="length">The body's length, <see cref="HttpProxyTunnelReply.ContentLength" />.</param>
+    /// <param name="messageWhenClosed">The message for the proxy closing first, <see cref="HttpProxyTunnelReply.MessageWhenClosed" />.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>
-    /// <see langword="true" /> once every byte is read; <see langword="false" /> when the proxy
-    /// closed the connection first or reading it failed, so it cannot carry another CONNECT.
+    /// <see langword="null" /> once every byte is read; else, as the connection cannot carry another CONNECT,
+    /// <paramref name="messageWhenClosed" /> when the proxy closed it first, or
+    /// <see cref="ConnectAbortedMessage" /> when reading failed.
     /// </returns>
-    public static async ValueTask<bool> DiscardBodyAsync(IConnection connection, long length, CancellationToken cancellationToken)
+    public static async ValueTask<string?> DiscardBodyAsync(IConnection connection, long length, string messageWhenClosed, CancellationToken cancellationToken)
     {
         var buffer = new byte[4096];
         try
@@ -519,17 +539,17 @@ internal static class HttpProxyTunnel
                 var read = await connection.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
-                    return false;
+                    return messageWhenClosed;
                 }
 
                 left -= read;
             }
 
-            return true;
+            return null;
         }
         catch (IOException)
         {
-            return false;
+            return ConnectAbortedMessage;
         }
     }
 
@@ -539,13 +559,14 @@ internal static class HttpProxyTunnel
     /// <c>407</c>'s body before it sends the next CONNECT on the same connection (BL-862 Notes).
     /// </summary>
     /// <param name="connection">The connection to the proxy.</param>
+    /// <param name="messageWhenClosed">The message for the proxy closing first, <see cref="HttpProxyTunnelReply.MessageWhenClosed" />.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>
-    /// <see langword="null" /> once the body has ended; else the exit 56 message curl prints:
-    /// the chunk parser's for a malformed body, <c>Proxy CONNECT aborted</c> when the proxy
-    /// closed the connection first or reading it failed.
+    /// <see langword="null" /> once the body has ended; else the message curl prints:
+    /// the chunk parser's for a malformed body, <paramref name="messageWhenClosed" /> when the proxy
+    /// closed the connection first, <see cref="ConnectAbortedMessage" /> when reading it failed.
     /// </returns>
-    public static async ValueTask<string?> DiscardChunkedBodyAsync(IConnection connection, CancellationToken cancellationToken)
+    public static async ValueTask<string?> DiscardChunkedBodyAsync(IConnection connection, string messageWhenClosed, CancellationToken cancellationToken)
     {
         var body = new HttpProxyTunnelChunkedBody();
         var oneByte = new byte[1];
@@ -561,9 +582,10 @@ internal static class HttpProxyTunnel
         }
         catch (IOException)
         {
+            return ConnectAbortedMessage;
         }
 
-        return ConnectAbortedMessage;
+        return messageWhenClosed;
     }
 
     /// <summary>The message curl prints, with exit 56, when the proxy closes or fails mid-reply.</summary>

@@ -8,9 +8,9 @@ using CountingTransferEvents = Curl.Networking.HandshakeCapturingTransferEventsT
 namespace Curl.Networking;
 
 /// <summary>
-/// Drives <see cref="TcpConnector.TracesSetupFilter" />, curl 8.21.0's <c>[SETUP]</c> filter lines
+/// Drives <see cref="TcpConnector.TracesSetupFilter" />, curl 8.24.0's <c>[SETUP]</c> filter lines
 /// under <c>-vv</c> and <c>--trace-config setup</c>, alone and beside the <c>[DNS]</c> lines
-/// (measured, BL-1103 Notes).
+/// (measured, BL-1103 Notes, STD-564).
 /// </summary>
 public sealed partial class TcpConnectorTests
 {
@@ -26,11 +26,10 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 47320, UseTls: false) { Events = events });
 
-        Diagnostics.Assert("call count", 6, events.Calls.Count);
+        Diagnostics.Assert("call count", 5, events.Calls.Count);
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47320",
                 "  Trying 127.0.0.1:47320...",
                 "opened",
@@ -53,11 +52,10 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 47313, UseTls: false) { Events = events });
 
-        Diagnostics.Assert("call count", 14, events.Calls.Count);
+        Diagnostics.Assert("call count", 13, events.Calls.Count);
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47313, transport=3",
                 "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47313",
                 "[DNS] cache lookup 127.0.0.1:47313 queries=A+AAAA -> 0 not found",
@@ -84,7 +82,7 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     public async Task ConnectAsync_TracingTheSetupFilterWhenTheDialIsRefused_WritesNoRemovalLines()
     {
-        // curl -s -v --trace-config setup http://127.0.0.1:1/: added and happy eyeballing only.
+        // curl -s -v --trace-config setup http://127.0.0.1:1/: happy eyeballing only.
         var events = new CountingTransferEvents();
         var dialer = new FakeTcpDialer { DialOutcome = _ => throw new SocketException((int)SocketError.ConnectionRefused) };
         var connector = new TcpConnector(new FakeDnsResolver(Loopback), dialer, new FakeTlsProvider(), new ManualTimeProvider()) { TracesSetupFilter = true };
@@ -94,7 +92,7 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         CollectionAssert.AreEqual(
-            new[] { "[SETUP] added", "[SETUP] happy eyeballing to origin 127.0.0.1:1" },
+            new[] { "[SETUP] happy eyeballing to origin 127.0.0.1:1" },
             events.Calls.Where(line => line.StartsWith("[SETUP]", StringComparison.Ordinal)).ToArray());
     }
 }

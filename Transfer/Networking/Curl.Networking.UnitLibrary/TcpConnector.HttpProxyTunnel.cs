@@ -240,6 +240,7 @@ public sealed partial class TcpConnector
 
             trace.ReportReceiving(events);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), resendsOnSameConnection, cancellationToken).ConfigureAwait(false);
+            reply = ProxyConnectClosure.Judge(reply, request, proxyAuthorization);
             var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
             tunnel.ReplyHeadBytes.Value += storedHead.Length;
             if (reply.StatusCode > 0)

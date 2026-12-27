@@ -338,7 +338,7 @@ CONNECT that sent none with its `Proxy-Authenticate` values, the answer sent on 
 connection after the `Content-Length` body unless the reply closes it or is chunked, else on a
 newly dialled one; a `Content-Length` body cut short on the same connection is exit 56 `Proxy CONNECT aborted`, and an empty answer sends the CONNECT once more with no `Proxy-Authorization` (ADR-1793). A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). A `407` nothing answers is given up on at once, its body unread, when it draws curl's `authproblem`
 (`DrawsAuthenticationProblem`: Basic or Digest sent and offered again, or NTLM sent and a bare `NTLM` offered); the body of any other is read first,
-so one that keeps arriving ends with the timeout's exit 28 and a cut or malformed one is exit 56 (`GiveUpOnUnanswered407Async`, ADR-1718, BL-7003). Per BL-863 each
+so one that keeps arriving ends with the timeout's exit 28 and a cut or malformed one is exit 56 (`GiveUpOnUnanswered407Async`, ADR-1718, BL-7003). A proxy that closes inside a `407` to a CONNECT that carried a `Proxy-Authorization` line, one that leaves a scheme curl knows, is a refusal like any other, not exit 56 (`ProxyConnectClosure`, ADR-1977), and a cut head keeps its status and its ended lines. Per BL-863 each
 CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `ConnectTunnelVerboseLines`:
 `Proxy auth using <scheme> with user '<user>'` when a scheme is picked (Digest or Negotiate before the first
 `--proxy-digest` or `--proxy-negotiate` CONNECT too), `Establishing HTTP proxy tunnel to <host>:<port>`, the request head
@@ -585,9 +585,11 @@ transfer's events by the console, writes `[DNS] [1] destroy async` after `closin
 `Could not resolve host:`, `Could not resolve: H:P` and `Could not resolve: H` (the filter adds its type line
 and exit 6), and a looked-up name writes `[DNS] [A+AAAA] resolve complete for H:P`, `[DNS] cached entry for H:P queries=A+AAAA` and, after a refused dial,
 `[DNS] [1] shutdown async`. Per ADR-0357 (BL-1103)
-`TcpConnector.TracesSetupFilter` writes `[SETUP] added` and wraps those events in turn in
+`TcpConnector.TracesSetupFilter` wraps those events in turn in
 `SetupFilterTraceEvents`, which writes the setup filter's `happy eyeballing to origin` line before
-the first `Trying` and its removal after `Established connection`, so `-vv` prints curl's order.
+the first `Trying` and its removal after `Established connection`, so `-vv` prints curl's order. Just before that line the connector writes the HTTP version it picked, for the
+schemes that speak HTTP and `rtsp`, `UsesHttp2PriorKnowledge` included, and `SslFilterAddedLine` before every
+target's TLS handshake (curl 8.24.0, ADR-0357's BL-7047 amendment).
 Per ADR-0357's BL-1160 amendment, with a `HaproxyProtocolHeader` the setup filter also writes
 `HaproxyFilterAddedLine` beside the PROXY line, and `TcpConnector.TracesHaproxyFilter` writes the
 `[HAPROXY]` filter's removal after the connection is reported opened. Per ADR-0357's BL-1191
@@ -611,8 +613,7 @@ Per ADR-0357's BL-1192 amendment `TcpConnector.TracesHttpsConnectFilter` puts
 `HttpsConnectFilterTraceEvents` between the `[SETUP]` and `[DNS]` events of a direct connect to an
 `https://` origin, writing curl's `[HTTPS-CONNECT]` lines (`added`, `connect, init`, the
 `HttpsConnectFirstAttemptVersion` line, poll-round pairs fixed to the loopback counts, `done=1`, the
-removal, and `all attempts failed` with the exit code); for such an origin the setup filter writes no
-`[SETUP] added` but `SslFilterAddedLine` before the handshake.
+removal, and `all attempts failed` with the exit code).
 The TCP attempt an `--http3` race starts beside a pending QUIC one writes `h3 has not seen any data after 100ms, starting h2` when
 `ConnectTarget.QuicConnectProgress`, which `QuicClientConnector` reports to, says the server is silent, else `h3 inconclusive after 200, starting h2` (ADR-1852). The TCP attempt beside QUIC gets `ConnectTarget.RaceStarted`: a direct connect counts its `Failed to connect to` from it and writes no DNS cache lines (BL-7300).
 An `--alt-svc` race that starts with TCP writes `h2 has not seen any data after 100ms, starting h3` the same way (BL-7297): the dialled
@@ -622,9 +623,9 @@ Per ADR-0357's BL-1193 amendment a CONNECT tunnel through an `Http` or `Http10` 
 `[HTTP-PROXY]` and `[H1-PROXY]` lines under `TcpConnector.TracesHttpProxyFilter` and
 `TracesH1ProxyFilter` through `HttpProxyTunnelTrace` (carried on the `DialedSocket` as `TunnelTrace`),
 with one poll round fixed, the `[HTTP-PROXY]` removal after the setup filter's and `[H1-PROXY] query
-ALPN` in place of `[TCP] query ALPN`; under `TracesSetupFilter` that path also writes `[SETUP] added`,
+ALPN` in place of `[TCP] query ALPN`; under `TracesSetupFilter` that path also writes
 `happy eyeballing to proxy H:P` (`SetupFilterTraceEvents.ToProxy`), `HttpProxyTunnelFilterAddedLine` and,
-for an `https://` origin, `SslFilterAddedLine` after the tunnel. Per its BL-1255 amendment an `Https`
+for an origin that speaks TLS, `SslFilterAddedLine` after the tunnel. Per its BL-1255 amendment an `Https`
 proxy's tunnel writes the same lines, with `HttpsProxySslFilterAddedLine` before
 `HttpProxyTunnelFilterAddedLine` and the proxy's handshake, and the handshake's two poll rounds
 (`HttpProxyTunnelTrace.ReportProxyHandshakePolled`) before `CONNECT: ... negotiated`; no `[SSL-PROXY]`

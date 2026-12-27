@@ -344,7 +344,6 @@ public sealed class HttpProxyTunnelTests
         ActReply(result);
         Diagnostics.Assert("failure exit code", CurlExitCode.RecvError, result.FailureExitCode);
         Diagnostics.Assert("failure message", CurlSocketErrorText.ReceiveFailure(failure), result.FailureMessage);
-        Diagnostics.Assert("head is empty", true, result.Head.IsEmpty);
         Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
         Assert.AreEqual(CurlSocketErrorText.ReceiveFailure(failure), result.FailureMessage);
         StringAssert.StartsWith(result.FailureMessage, "Recv failure: ");
@@ -401,7 +400,7 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
-    public async Task ReadReplyAsync_WhenTheReadFailsAfterPartOfTheHead_ReturnsProxyConnectAborted()
+    public async Task ReadReplyAsync_WhenTheReadFailsAfterPartOfTheHead_ReturnsProxyConnectAbortedAndTheLinesThatEnded()
     {
         // Measured with Record-CurlExchange.ps1 -ResetAfterResponse: curl: (56) Proxy CONNECT aborted.
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\n"))
@@ -416,10 +415,9 @@ public sealed class HttpProxyTunnelTests
         ActReply(result);
         Diagnostics.Assert("failure exit code", CurlExitCode.RecvError, result.FailureExitCode);
         Diagnostics.Assert("failure message", "Proxy CONNECT aborted", result.FailureMessage);
-        Diagnostics.Assert("head is empty", true, result.Head.IsEmpty);
         Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
         Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
-        Assert.IsTrue(result.Head.IsEmpty);
+        AssertGivenUpHead("HTTP/1.1 200 OK\r\n", 200, result);
     }
 
     [TestMethod]
@@ -486,7 +484,7 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
-    public async Task ReadReplyAsync_WhenTheProxyClosesBeforeTheHeadEnds_ReturnsNoHead()
+    public async Task ReadReplyAsync_WhenTheProxyClosesBeforeTheHeadEnds_ReturnsTheLinesThatEnded()
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\n"));
         ArrangeReply("HTTP/1.1 200 OK\r\n");
@@ -495,9 +493,8 @@ public sealed class HttpProxyTunnelTests
 
         ActReply(result);
         Diagnostics.Assert("failure message", "Proxy CONNECT aborted", result.FailureMessage);
-        Diagnostics.Assert("head is empty", true, result.Head.IsEmpty);
         Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
-        Assert.IsTrue(result.Head.IsEmpty);
+        AssertGivenUpHead("HTTP/1.1 200 OK\r\n", 200, result);
     }
 
     [TestMethod]
@@ -660,28 +657,28 @@ public sealed class HttpProxyTunnelTests
         Diagnostics.Arrange("script", "5000 'a's, then \"next\"");
         Diagnostics.Arrange("body length", 5000);
 
-        var discarded = await HttpProxyTunnel.DiscardBodyAsync(connection, 5000, CancellationToken.None);
+        var ending = await HttpProxyTunnel.DiscardBodyAsync(connection, 5000, "closed", CancellationToken.None);
 
-        Diagnostics.Act("discarded", discarded);
+        Diagnostics.Act("ending", ending ?? "null");
         Diagnostics.Act("unread bytes", connection.UnreadCount);
-        Diagnostics.Assert("discarded", true, discarded);
+        Diagnostics.Assert("ending", "null", ending ?? "null");
         Diagnostics.Assert("unread bytes", "next".Length, connection.UnreadCount);
-        Assert.IsTrue(discarded);
+        Assert.IsNull(ending);
         Assert.AreEqual("next".Length, connection.UnreadCount);
     }
 
     [TestMethod]
-    public async Task DiscardBodyAsync_WhenTheProxyClosesFirst_ReturnsFalse()
+    public async Task DiscardBodyAsync_WhenTheProxyClosesFirst_ReturnsTheMessageForThat()
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("abc"));
         Diagnostics.Arrange("script", "\"abc\", then the proxy closes");
         Diagnostics.Arrange("body length", 4);
 
-        var discarded = await HttpProxyTunnel.DiscardBodyAsync(connection, 4, CancellationToken.None);
+        var ending = await HttpProxyTunnel.DiscardBodyAsync(connection, 4, "closed", CancellationToken.None);
 
-        Diagnostics.Act("discarded", discarded);
-        Diagnostics.Assert("discarded", false, discarded);
-        Assert.IsFalse(discarded);
+        Diagnostics.Act("ending", ending ?? "null");
+        Diagnostics.Assert("ending", "closed", ending);
+        Assert.AreEqual("closed", ending);
     }
 
     [TestMethod]
@@ -694,21 +691,21 @@ public sealed class HttpProxyTunnelTests
         Diagnostics.Arrange("body length", 1000000000);
         Diagnostics.Arrange("token", "already cancelled");
 
-        await Assert.ThrowsAsync<OperationCanceledException>(async () => await HttpProxyTunnel.DiscardBodyAsync(connection, 1000000000, cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await HttpProxyTunnel.DiscardBodyAsync(connection, 1000000000, "closed", cancellation.Token));
     }
 
     [TestMethod]
-    public async Task DiscardBodyAsync_WhenReadingFails_ReturnsFalse()
+    public async Task DiscardBodyAsync_WhenReadingFails_ReturnsProxyConnectAborted()
     {
         var connection = new ScriptedConnection([]) { ReadException = new IOException("reset") };
         Diagnostics.Arrange("read", "fails at once with IOException \"reset\"");
         Diagnostics.Arrange("body length", 1);
 
-        var discarded = await HttpProxyTunnel.DiscardBodyAsync(connection, 1, CancellationToken.None);
+        var ending = await HttpProxyTunnel.DiscardBodyAsync(connection, 1, "closed", CancellationToken.None);
 
-        Diagnostics.Act("discarded", discarded);
-        Diagnostics.Assert("discarded", false, discarded);
-        Assert.IsFalse(discarded);
+        Diagnostics.Act("ending", ending ?? "null");
+        Diagnostics.Assert("ending", "Proxy CONNECT aborted", ending);
+        Assert.AreEqual("Proxy CONNECT aborted", ending);
     }
 
     [TestMethod]
@@ -745,7 +742,7 @@ public sealed class HttpProxyTunnelTests
         Diagnostics.Bytes("chunked body", Encoding.Latin1.GetBytes(body));
         Diagnostics.Arrange("after the body", "HTTP/1.1 200 Connection established");
 
-        var failure = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, CancellationToken.None);
+        var failure = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, HttpProxyTunnel.ConnectAbortedMessage, CancellationToken.None);
 
         Diagnostics.Act("failure", failure ?? "null");
         Diagnostics.Act("unread bytes", connection.UnreadCount);
@@ -774,7 +771,7 @@ public sealed class HttpProxyTunnelTests
         Diagnostics.Bytes("chunked body", Encoding.Latin1.GetBytes(body));
         Diagnostics.Arrange("after the body", "the proxy closes");
 
-        var failure = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, CancellationToken.None);
+        var failure = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, HttpProxyTunnel.ConnectAbortedMessage, CancellationToken.None);
 
         Diagnostics.Act("failure", failure ?? "null");
         Diagnostics.Assert("failure", expected, failure ?? "null");
@@ -787,7 +784,7 @@ public sealed class HttpProxyTunnelTests
         var connection = new ScriptedConnection([]) { ReadException = new IOException("reset") };
         Diagnostics.Arrange("read", "fails at once with IOException \"reset\"");
 
-        var failure = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, CancellationToken.None);
+        var failure = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, HttpProxyTunnel.ConnectAbortedMessage, CancellationToken.None);
 
         Diagnostics.Act("failure", failure ?? "null");
         Diagnostics.Assert("failure", "Proxy CONNECT aborted", failure ?? "null");
@@ -836,9 +833,9 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
-    [DataRow("")]
-    [DataRow("HTTP/1.1 200 Connection established\r\nX-A: b")]
-    public async Task ReadReplyAsync_WhenTheProxyClosesBeforeTheHeaderBlockEnds_ReportsProxyConnectAborted(string reply)
+    [DataRow("", "", 0)]
+    [DataRow("HTTP/1.1 200 Connection established\r\nX-A: b", "HTTP/1.1 200 Connection established\r\n", 200)]
+    public async Task ReadReplyAsync_WhenTheProxyClosesBeforeTheHeaderBlockEnds_ReportsProxyConnectAborted(string reply, string head, int statusCode)
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
         ArrangeReply(reply);
@@ -846,16 +843,17 @@ public sealed class HttpProxyTunnelTests
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         ActReply(result);
-        Diagnostics.Assert("reply", Describe(HttpProxyTunnelReply.Failed("Proxy CONNECT aborted")), Describe(result));
-        Assert.AreEqual(HttpProxyTunnelReply.Failed("Proxy CONNECT aborted"), result);
+        Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
+        Assert.IsTrue(result.HeadWasCutByClose);
+        AssertGivenUpHead(head, statusCode, result);
     }
 
     [TestMethod]
-    [DataRow(16376, "", "Proxy CONNECT aborted")]
-    [DataRow(16377, "", "CONNECT response too large")]
-    [DataRow(16374, "\r\n", "Proxy CONNECT aborted")]
-    [DataRow(16375, "\r\n", "CONNECT response too large")]
-    public async Task ReadReplyAsync_WhenALineReaches16384Bytes_ReportsConnectResponseTooLarge(int padding, string lineEnd, string expected)
+    [DataRow(16376, "", "Proxy CONNECT aborted", false)]
+    [DataRow(16377, "", "CONNECT response too large", false)]
+    [DataRow(16374, "\r\n", "Proxy CONNECT aborted", true)]
+    [DataRow(16375, "\r\n", "CONNECT response too large", false)]
+    public async Task ReadReplyAsync_WhenALineReaches16384Bytes_ReportsConnectResponseTooLarge(int padding, string lineEnd, string expected, bool keepsTheLine)
     {
         // Measured: "HTTP/1.1 200 OK\r\nX-Pad: " + padding 'a's + lineEnd, then the proxy closes.
         var reply = "HTTP/1.1 200 OK\r\nX-Pad: " + new string('a', padding) + lineEnd;
@@ -865,8 +863,8 @@ public sealed class HttpProxyTunnelTests
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         ActReply(result);
-        Diagnostics.Assert("reply", Describe(HttpProxyTunnelReply.Failed(expected)), Describe(result));
-        Assert.AreEqual(HttpProxyTunnelReply.Failed(expected), result);
+        Assert.AreEqual(expected, result.FailureMessage);
+        AssertGivenUpHead(keepsTheLine ? reply : "HTTP/1.1 200 OK\r\n", 200, result);
     }
 
     [TestMethod]
@@ -882,14 +880,14 @@ public sealed class HttpProxyTunnelTests
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         ActReply(result);
-        Diagnostics.Assert("reply", Describe(HttpProxyTunnelReply.Failed("Too large response headers: 307762 > 307200")), Describe(result));
-        Assert.AreEqual(HttpProxyTunnelReply.Failed("Too large response headers: 307762 > 307200"), result);
+        Assert.AreEqual("Too large response headers: 307762 > 307200", result.FailureMessage);
+        AssertGivenUpHead(reply[..(307762 - line.Length)], 200, result);
     }
 
     [TestMethod]
-    [DataRow(438, "Proxy CONNECT aborted")]
-    [DataRow(439, "Too large response headers: 307201 > 307200")]
-    public async Task ReadReplyAsync_WhenALineEndsTheHeaderBlockAt307200Bytes_KeepsReading(int lastPadding, string expected)
+    [DataRow(438, "Proxy CONNECT aborted", true)]
+    [DataRow(439, "Too large response headers: 307201 > 307200", false)]
+    public async Task ReadReplyAsync_WhenALineEndsTheHeaderBlockAt307200Bytes_KeepsReading(int lastPadding, string expected, bool keepsTheLastLine)
     {
         // 17 status bytes + 304 lines of 1009 bytes + a last line of 9 + lastPadding bytes:
         // exactly 307200 bytes is still within the limit, one more is over it.
@@ -902,8 +900,15 @@ public sealed class HttpProxyTunnelTests
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         ActReply(result);
-        Diagnostics.Assert("reply", Describe(HttpProxyTunnelReply.Failed(expected)), Describe(result));
-        Assert.AreEqual(HttpProxyTunnelReply.Failed(expected), result);
+        Assert.AreEqual(expected, result.FailureMessage);
+        AssertGivenUpHead(keepsTheLastLine ? reply : reply[..^(9 + lastPadding)], 200, result);
+    }
+
+    // The status and the lines that had ended before curl gave the head up (measured with curl 8.24.0, STD-564).
+    private static void AssertGivenUpHead(string head, int statusCode, HttpProxyTunnelReply reply)
+    {
+        Assert.AreEqual(head, Encoding.Latin1.GetString(reply.Head.Span));
+        Assert.AreEqual(statusCode, reply.StatusCode);
     }
 
     [TestMethod]

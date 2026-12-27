@@ -15,6 +15,7 @@ public sealed partial class TcpConnector
         var lines = !dialed.TracesTcpFilter ? null : target.TcpIoTrace ?? (target.PoolScheme == "http" ? TcpIoTraceConnection.HttpLines : null);
         var tracesHttpIo = ReferenceEquals(lines, TcpIoTraceConnection.HttpLines);
         var connection = lines is null ? dialed.Connection : new TcpIoTraceConnection(dialed.Connection, target.Events, lines);
+        ReportHttpVersionPicked(target, applicationProtocol: null);
         var opened = WithSetupFiltersRemoved(
             Opened(dialed, OpenedEventsOf(target), connection, timings, proxyConnectResponseCode, peerCertificates: null, applicationProtocol: null),
             dialed, target.Events);

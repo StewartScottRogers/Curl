@@ -66,14 +66,13 @@ public sealed class CurlCommandRunnerSocksQueryAlpnTraceTests
     [DataRow("-v")]
     [DataRow("-vvvv")]
     [DataRow("-v", "--trace-config", "network")]
-    public async Task RunAsync_PlainGetThroughSocksWithoutTheSocksComponent_WritesNoQueryAlpnLine(params string[] arguments)
+    public async Task RunAsync_PlainGetThroughSocksWithoutTheSocksComponent_WritesNoSocksOrTcpQueryAlpnLine(params string[] arguments)
     {
         // curl -s -v --trace-config network -x socks5h://127.0.0.1:18613 http://example.test/a writes
-        // [TCP] send lines but no query ALPN line (BL-1246 Notes).
+        // [TCP] send lines but no query ALPN line (BL-1246 Notes); -vvvv has the setup filter's own (STD-564).
         await RunAsync([.. arguments, "-x", "socks5h://127.0.0.1:18611", "http://example.test/a"]);
 
-        Diagnostics.Assert("any query ALPN line", false, StandardErrorLines().Any(line => line.Contains("query ALPN", StringComparison.Ordinal)));
-        Assert.IsFalse(StandardErrorLines().Any(line => line.Contains("query ALPN", StringComparison.Ordinal)));
+        Assert.IsFalse(StandardErrorLines().Any(line => line.Contains("[SOCKS] query ALPN", StringComparison.Ordinal) || line.Contains("[TCP] query ALPN", StringComparison.Ordinal)));
     }
 
     private static string LineAt(List<string> lines, int index) =>
