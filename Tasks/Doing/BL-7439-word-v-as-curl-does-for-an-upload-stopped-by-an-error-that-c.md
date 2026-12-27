@@ -26,11 +26,21 @@ and on Windows and Linux at `--limit-rate`, for `-T` and `--data-binary`; an `Ex
 
 ## Acceptance criteria
 
-- [ ] Curl's `-v` lines for such a 413 are curl's, for `-T` and `--data-binary`, measured against curl 8.24.0 on Windows and Linux; those of a 413 that keeps the connection stay as they are.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Curl's `-v` lines for such a 413 are curl's, for `-T` and `--data-binary`, measured against curl 8.24.0 on Windows and Linux; those of a 413 that keeps the connection stay as they are.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Measured with curl 8.24.0 on Windows (LibreSSL) and Linux, 31 rows over loopback HTTP/1.1: `-T`, `--data-binary`, `-T -`, `-0`, `--limit-rate`, `-f`, `--max-filesize`, `-m`, `-L`, `--anyauth`, an `Expect` wait run out or still running, and a server that closes, half-closes, resets or stays open. Curl's lines and exit codes are now curl's.
+
+- A status of 300 or above that closes the connection writes nothing at its head. After the body come `we are done reading and this is set to close, stop send`, `abort upload after having sent N bytes` (`abort upload` for a body still held for `100 Continue`) and `shutting down connection #0`. The first line is left out when the server's close ends the body.
+- Nothing is written when `-m`, a reset, `-f` or `--max-filesize` ends the transfer, and a redirect or a 401 that is followed keeps its own lines.
+- A 413 that keeps the connection has the lines it had.
+
+Not a difference: a reset with 8 MB under way. curl on Linux ends 14 of 20 runs with exit 0 and 6 with 55, Curl all with 56; both platforms' curl changes with the timing.
+
+Tests: `HttpClosingRefusalDuringUploadTests`.
 
 ## Log
 
