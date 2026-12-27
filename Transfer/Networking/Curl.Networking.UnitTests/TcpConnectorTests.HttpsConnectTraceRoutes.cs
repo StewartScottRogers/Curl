@@ -138,10 +138,9 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Act("info lines", events.Info.Count);
 
-        Diagnostics.Assert("first setup line", SetupFilterTraceEvents.AddedLine, events.Info.First(line => line.StartsWith("[SETUP]", StringComparison.Ordinal)));
+        Diagnostics.Assert("first setup line", "[SETUP] happy eyeballing to origin socks.example:1080", events.Info.First(line => line.StartsWith("[SETUP]", StringComparison.Ordinal)));
         AssertTunnelLines(
             [
-                SetupFilterTraceEvents.AddedLine,
                 "[SETUP] happy eyeballing to origin socks.example:1080",
                 "[SETUP] added SOCKS filter to example.test:8080",
                 "[SETUP] removing connected setup filter",
@@ -207,10 +206,9 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 80, UseTls: false) { Events = events, PoolScheme = "http" });
 
-        Diagnostics.Assert("first call", SetupFilterTraceEvents.AddedLine, events.Calls[0]);
+        Diagnostics.Assert("first call", "[SETUP] happy eyeballing to origin /run/app.sock:0", events.Calls[0]);
         AssertTunnelLines(
             [
-                SetupFilterTraceEvents.AddedLine,
                 "[SETUP] happy eyeballing to origin /run/app.sock:0",
                 "  Trying /run/app.sock:0...",
                 "opened",

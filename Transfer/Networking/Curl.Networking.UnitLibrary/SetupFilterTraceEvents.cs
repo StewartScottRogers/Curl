@@ -3,13 +3,12 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 /// <summary>
-/// Passes every event on to <paramref name="inner" /> and adds the <c>[SETUP]</c> lines curl 8.21.0
+/// Passes every event on to <paramref name="inner" /> and adds the <c>[SETUP]</c> lines curl 8.24.0
 /// writes for its connection setup filter under <c>-vv</c> and up, <c>--trace-config setup</c> or
 /// <c>all</c> around a direct connect (measured, BL-1103 Notes): <c>[SETUP] happy eyeballing to origin
 /// &lt;host&gt;:&lt;port&gt;</c> before the first <c>Trying</c> line, and the filter's removal after
-/// <c>Established connection</c>. The <see cref="AddedLine" /> comes first, before any <c>[DNS]</c>
-/// line, so the connector writes it before it builds the events below this one; a connect that fails
-/// writes no more <c>[SETUP]</c> lines.
+/// <c>Established connection</c>. curl 8.24.0 no longer writes curl 8.21.0's
+/// <c>[SETUP] added</c> line (measured, STD-564); a connect that fails writes no more <c>[SETUP]</c> lines.
 /// </summary>
 /// <param name="inner">The events below the setup filter: the DNS filter's, or the transfer's own.</param>
 /// <param name="host">The host the connection dials, after any <c>--connect-to</c> mapping.</param>
@@ -23,9 +22,6 @@ internal sealed class SetupFilterTraceEvents(ITransferEvents inner, string host,
 
     /// <summary>The peer a CONNECT tunnel dials.</summary>
     public const string ToProxy = "proxy";
-
-    /// <summary>The line curl writes as it adds the setup filter, before anything is resolved.</summary>
-    public const string AddedLine = "[SETUP] added";
 
     private const string TryingPrefix = "  Trying ";
 

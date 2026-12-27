@@ -27,7 +27,6 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:18475",
                 "  Trying 127.0.0.1:18475...",
                 "[SETUP] added HAPROXY filter",
@@ -70,7 +69,6 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:18472",
                 "  Trying 127.0.0.1:18472...",
                 "[SETUP] added HAPROXY filter",
@@ -150,7 +148,6 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:18476",
                 "  Trying 127.0.0.1:18476...",
                 "opened",
