@@ -13,6 +13,11 @@ public sealed class HttpVersionMappingAlpnOfferTests
     [DataRow(HttpVersion.Http11, "http/1.1")]
     [DataRow(HttpVersion.Http2, "h2,http/1.1")]
     [DataRow(HttpVersion.Http2PriorKnowledge, "h2")]
+    [DataRow(HttpVersion.None, "h2,http/1.1")]
+    [DataRow(HttpVersion.Http2Tls, "h2,http/1.1")]
+    [DataRow(HttpVersion.Http3, "h2,http/1.1")]
+    [DataRow(HttpVersion.Http3Only, "h2,http/1.1")]
+    [DataRow((HttpVersion)99, "http/1.1")]
     public void HttpOverTlsApplicationProtocolsOf_VersionOption_OffersWhatCurlOffers(HttpVersion version, string expected) =>
         Assert.AreEqual(expected, string.Join(',', HttpVersionMapping.HttpOverTlsApplicationProtocolsOf(version)));
 }
