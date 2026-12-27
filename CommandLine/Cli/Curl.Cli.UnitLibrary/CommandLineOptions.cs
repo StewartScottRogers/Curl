@@ -1769,6 +1769,12 @@ public sealed class CommandLineOptions
     public TimeCondition? TimeCondition { get; internal set; }
 
     /// <summary>
+    /// <see langword="true"/> when the last <c>-z</c> / <c>--time-cond</c> value was neither a date nor a file,
+    /// so there is no <see cref="TimeCondition"/>; <c>--libcurl</c> then writes the time <c>-1</c>.
+    /// </summary>
+    public bool TimeConditionIsNotADate { get; internal set; }
+
+    /// <summary>
     /// The <c>-X</c> / <c>--request</c> method, verbatim and never empty; <see langword="null"/> when
     /// not given. The last value wins.
     /// </summary>

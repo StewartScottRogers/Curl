@@ -56,7 +56,6 @@ public static partial class LibcurlSourceCode
         AddIf(lines, options.TransferEncoding, SetoptOn("CURLOPT_TRANSFER_ENCODING"));
         AddIf(lines, options.AllowHttp09Reply, SetoptOn("CURLOPT_HTTP09_ALLOWED"));
         AddStringIf(lines, "CURLOPT_ALTSVC", options.AltSvcFile);
-        AddStringIf(lines, "CURLOPT_HSTS", options.HstsFile);
         AddIf(lines, options.Expect100Timeout > TimeSpan.Zero, () => SetoptMilliseconds("CURLOPT_EXPECT_100_TIMEOUT_MS", options.Expect100Timeout!.Value));
         return lines;
     }
@@ -79,7 +78,8 @@ public static partial class LibcurlSourceCode
 
     /// <summary>
     /// The lines after the resume one: <c>--path-as-is</c>, the file time <c>-I</c> or <c>-R</c> asks for,
-    /// <c>--crlf</c>, the <c>-Q</c> lists and the <c>-z</c> condition, its time in seconds since 1970.
+    /// <c>--crlf</c>, the <c>-Q</c> lists and the <c>-z</c> condition, its time in seconds since 1970. A
+    /// <c>-z</c> value that is neither a date nor a file writes the time <c>-1</c> and no condition (curl 8.24.0, STD-564).
     /// </summary>
     private static List<string> PathFileTimeAndConditionLines(CommandLineOptions options, LibcurlSourceVariables variables)
     {
@@ -94,6 +94,7 @@ public static partial class LibcurlSourceCode
             lines.Add(Setopt("CURLOPT_TIMEVALUE_LARGE", $"(curl_off_t){condition.Value.ToUnixTimeSeconds()}"));
         }
 
+        AddIf(lines, options.TimeConditionIsNotADate, Setopt("CURLOPT_TIMEVALUE_LARGE", "(curl_off_t)-1"));
         return lines;
     }
 

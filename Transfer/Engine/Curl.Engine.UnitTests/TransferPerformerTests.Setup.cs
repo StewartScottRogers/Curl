@@ -113,39 +113,33 @@ public sealed partial class TransferPerformerTests
     [TestMethod]
     public void ResolveSshOptions_NoKnownHostsFileFound_UsesTheDefaultPathAndGoesOn()
     {
-        List<string?> recorded = [];
         EngineTransferState state = NewState();
 
         TransferPerformer.ResolveSshOptions(
-            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions(), CurlUrl.Parse(SftpUrl), state, () => "/.ssh/known_hosts", recorded.Add);
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions(), CurlUrl.Parse(SftpUrl), state, () => "/.ssh/known_hosts");
 
-        CollectionAssert.AreEqual(new[] { "/.ssh/known_hosts" }, recorded);
         Assert.AreEqual("/.ssh/known_hosts", state.Ssh!.KnownHostsPath);
     }
 
     [TestMethod]
     public void ResolveSshOptions_KnownHostsOptionGiven_UsesItWithoutSearching()
     {
-        List<string?> recorded = [];
         EngineTransferState state = NewState();
 
         TransferPerformer.ResolveSshOptions(
-            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions { KnownHostsFile = "given" }, CurlUrl.Parse(SftpUrl), state, () => throw new AssertFailedException("searched"), recorded.Add);
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions { KnownHostsFile = "given" }, CurlUrl.Parse(SftpUrl), state, () => throw new AssertFailedException("searched"));
 
-        CollectionAssert.AreEqual(new[] { "given" }, recorded);
         Assert.AreEqual("given", state.Ssh!.KnownHostsPath);
     }
 
     [TestMethod]
     public void ResolveSshOptions_InsecureGiven_UsesNoKnownHostsFileWithoutSearching()
     {
-        List<string?> recorded = [];
         EngineTransferState state = NewState();
 
         TransferPerformer.ResolveSshOptions(
-            EasyOptionsFromCommandLine.TransferSettingsOf(Parse("-k", SftpUrl)), new EasySshOptions { KnownHostsFile = "given" }, CurlUrl.Parse(SftpUrl), state, () => throw new AssertFailedException("searched"), recorded.Add);
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse("-k", SftpUrl)), new EasySshOptions { KnownHostsFile = "given" }, CurlUrl.Parse(SftpUrl), state, () => throw new AssertFailedException("searched"));
 
-        CollectionAssert.AreEqual(new string?[] { null }, recorded);
         Assert.IsNull(state.Ssh!.KnownHostsPath);
     }
 
@@ -155,7 +149,7 @@ public sealed partial class TransferPerformerTests
         EngineTransferState state = NewState();
 
         TransferPerformer.ResolveSshOptions(
-            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(First)), new EasySshOptions(), CurlUrl.Parse(First), state, () => throw new AssertFailedException("searched"), _ => throw new AssertFailedException("recorded"));
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(First)), new EasySshOptions(), CurlUrl.Parse(First), state, () => throw new AssertFailedException("searched"));
 
         Assert.IsNull(state.Ssh);
     }

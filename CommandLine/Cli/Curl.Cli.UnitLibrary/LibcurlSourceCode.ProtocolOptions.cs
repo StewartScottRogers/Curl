@@ -84,16 +84,12 @@ public static partial class LibcurlSourceCode
     }
 
     /// <summary>
-    /// The lines curl 8.22.0 writes for an <c>scp</c> or <c>sftp</c> URL, after the FTP lines: the private
-    /// and public key files, the host key hashes, <c>--compressed-ssh</c> and the known-hosts file.
+    /// The SSH lines, after the FTP lines: the private and public key files, the host key hashes,
+    /// <c>--compressed-ssh</c> and the known-hosts file. curl 8.24.0 writes them for every scheme, and the
+    /// known-hosts file only when no host key hash was given (measured, STD-564).
     /// </summary>
-    private static List<string> SshLines(LibcurlTransfer transfer, string scheme, LibcurlSourceVariables variables)
+    private static List<string> SshLines(LibcurlTransfer transfer)
     {
-        if (scheme is not ("scp" or "sftp"))
-        {
-            return [];
-        }
-
         CommandLineOptions options = transfer.Options;
         List<string> lines = [];
         AddStringIf(lines, "CURLOPT_SSH_PRIVATE_KEYFILE", options.PrivateKey);
@@ -101,7 +97,7 @@ public static partial class LibcurlSourceCode
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_MD5", options.SshHostPublicKeyMd5);
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256", options.SshHostPublicKeySha256);
         AddIf(lines, options.SshCompression, SetoptOn("CURLOPT_SSH_COMPRESSION"));
-        lines.AddRange(KnownHostsLines(transfer));
+        AddStringIf(lines, "CURLOPT_SSH_KNOWNHOSTS", options.SshHostPublicKeyMd5 is null && options.SshHostPublicKeySha256 is null ? transfer.SshKnownHostsFile : null);
         return lines;
     }
 
