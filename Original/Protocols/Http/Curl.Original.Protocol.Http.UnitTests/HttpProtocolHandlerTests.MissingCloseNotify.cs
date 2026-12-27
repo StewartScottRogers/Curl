@@ -43,6 +43,27 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
+    [DataRow("", "")]
+    [DataRow("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhello", "hello")]
+    public async Task ExecuteAsync_ReadFailsWithAnotherExitCode_FailsWithThatCode(string response, string written)
+    {
+        const string InvalidToken = "schannel: next InitializeSecurityContext failed: SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
+        var output = new MemoryStream();
+        var connection = new ScriptedConnection(
+            Encoding.Latin1.GetBytes(response),
+            65536,
+            failureAfterResponse: new MissingCloseNotifyException(InvalidToken) { ExitCode = CurlExitCode.SslConnectError });
+
+        TransferResult result = await Handler(QueueConnector.For(connection))
+            .ExecuteAsync(Context("http://127.0.0.1:48191/", output));
+
+        WriteResult(result);
+        Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode);
+        Assert.AreEqual(InvalidToken, result.ErrorMessage);
+        Assert.AreEqual(written, Latin1(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ConnectionEndsWithoutCloseNotifyBeforeTheHead_FailsWithExit56AndTheBuildsText()
     {
         var connection = new ScriptedConnection([], 65536, failureAfterResponse: new MissingCloseNotifyException(SchannelMissingCloseNotify));

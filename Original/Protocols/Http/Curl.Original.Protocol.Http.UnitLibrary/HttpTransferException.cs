@@ -109,7 +109,8 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
         new(exitCode, message) { InfoLines = [message] };
 
     /// <summary>
-    /// Builds the exit 56 failure of a receive that threw <paramref name="exception" />, carrying
+    /// Builds the failure of a receive that threw <paramref name="exception" />, exit 56 unless a
+    /// <see cref="MissingCloseNotifyException" /> names another code, carrying
     /// the message <see cref="HttpTransferMessages.ReceiveFailure" /> words and the socket error's
     /// operating system error number. The message of an HTTP/2 proxy tunnel's end is a <c>-v</c> line too (STD-523).
     /// </summary>
@@ -123,10 +124,13 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
             current = current.InnerException;
         }
 
-        return new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.ReceiveFailure(exception))
+        return new HttpTransferException(ReceiveExitCode(exception), HttpTransferMessages.ReceiveFailure(exception))
         {
             OsErrno = (current as SocketException)?.NativeErrorCode ?? 0,
             InfoLines = exception is HttpProxyTunnelEndedException { CurlMessage: { } tunnelEnd } ? [tunnelEnd] : [],
         };
     }
+
+    private static CurlExitCode ReceiveExitCode(IOException exception) =>
+        exception is MissingCloseNotifyException tlsFailure ? tlsFailure.ExitCode : CurlExitCode.RecvError;
 }
