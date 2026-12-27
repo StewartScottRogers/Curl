@@ -35,3 +35,4 @@ Run both collectors in containers on this computer only, with a throwaway certif
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 62915e67 7b3baef2 13854145 162f8b9f 5b435bc9.

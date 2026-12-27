@@ -36,3 +36,4 @@ The Coap folders of the same two projects are the model: a small reference recei
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 0e0fd599 4695551f ab707b77 4ed3427b 162f8b9f 5b435bc9.
