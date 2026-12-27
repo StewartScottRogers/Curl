@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7373 — Accept a PKCS#12 MAC of more than 300000 iterations
 
@@ -34,3 +34,4 @@ Commit `fix(networking): BL-7373`. Cause: `Pkcs12LoaderLimits.MacIterationLimit`
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: bad1ebb6 1de1a753 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52058054377 passed

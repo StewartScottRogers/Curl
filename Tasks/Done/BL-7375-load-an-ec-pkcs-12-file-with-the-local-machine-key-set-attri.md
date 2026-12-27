@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7375 — Load an EC PKCS#12 file with the local machine key set attribute on Windows
 
@@ -35,3 +35,4 @@ Commit `fix(networking): BL-7375`, ADR-1974. Cause: the attribute asks for the m
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 8698620c d9246f17 12640a9f c271975f.
+- 2026-12-26: Doing -> Done. CI run 52058054377 passed

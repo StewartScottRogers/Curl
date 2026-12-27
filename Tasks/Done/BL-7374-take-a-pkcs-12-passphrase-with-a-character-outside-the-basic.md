@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7374 — Take a PKCS#12 passphrase with a character outside the basic multilingual plane as curl does
 
@@ -35,3 +35,4 @@ Commit `fix(networking): BL-7374`, ADR-1974. Cause: `X509CertificateLoader` reje
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 8698620c 097c7615 88ee495b c271975f.
+- 2026-12-26: Doing -> Done. CI run 52058054377 passed
