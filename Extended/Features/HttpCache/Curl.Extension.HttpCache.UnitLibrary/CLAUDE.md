@@ -32,3 +32,5 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
 
 Tested against the specification, not against curl. Held to the four quality gates in the root
 `CLAUDE.md`. Its tests are in `Curl.Extension.HttpCache.UnitTests`.
+- A `--negotiate` or `--ntlm` transfer with credentials is not cached: `-u :` logs in with the operating system's
+  ticket, which no key can name (ADR-2002).
