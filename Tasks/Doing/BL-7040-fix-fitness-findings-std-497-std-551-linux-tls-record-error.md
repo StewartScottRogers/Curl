@@ -150,3 +150,4 @@ the Schannel build's texts, which use the same client. The missing close_notify 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: d5ef40a4 c777b69e be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-23: Doing -> Backlog. Partly done: STD-497 (g) to (j), the close_notify lines and STD-551 remain; see Notes.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: d5ef40a4 c777b69e be179a8f 06ae493a c271975f efc6e1b7.
