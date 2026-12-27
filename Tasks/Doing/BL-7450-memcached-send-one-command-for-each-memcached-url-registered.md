@@ -24,17 +24,25 @@ Login and TLS are the next task. Until then `-u` must not be ignored in silence:
 
 ## Acceptance criteria
 
-- [ ] Port 11211 by default; several URLs for one server in one run go over one connection, in order, and a test counts the connections.
-- [ ] A value is written exactly as stored, `-o` included; every other reply is a line that ends with a line feed; nothing is written to stdout on a failure.
-- [ ] `-d`, `-d ""`, `-T file` and `-T -` store the exact bytes. A pipe is read to its end first; more than 64 MiB is exit 55 with nothing sent.
-- [ ] C1, C2, C3, C5 and C6 give their exit codes with nothing sent.
-- [ ] Host not found is 6, refused 7, a connection that ends before the whole reply 56; each has a test.
-- [ ] `curl --extensions` lists it, and with `CURL_EXTENSIONS=0` the URL fails as an unsupported scheme does.
-- [ ] Help and `--ai-help`, `Documentation/Protocols.md` and the Protocols section of `README.md` name the scheme and its commands.
-- [ ] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Port 11211 by default; several URLs for one server in one run go over one connection, in order, and a test counts the connections.
+- [x] A value is written exactly as stored, `-o` included; every other reply is a line that ends with a line feed; nothing is written to stdout on a failure.
+- [x] `-d`, `-d ""`, `-T file` and `-T -` store the exact bytes. A pipe is read to its end first; more than 64 MiB is exit 55 with nothing sent.
+- [x] C1, C2, C3, C5 and C6 give their exit codes with nothing sent.
+- [x] Host not found is 6, refused 7, a connection that ends before the whole reply 56; each has a test.
+- [x] `curl --extensions` lists it, and with `CURL_EXTENSIONS=0` the URL fails as an unsupported scheme does.
+- [x] Help and `--ai-help`, `Documentation/Protocols.md` and the Protocols section of `README.md` name the scheme and its commands.
+- [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Built in 58427b1169 and the test commit after it: `Client`, registered for `memcached`, ADR-1999 and ADR-2000. `exptime` is
+  held to signed 32 bits (memcached 1.6.39 measured).
+- The list the criterion calls `curl --extensions` is `--extended-help` and `--ai-help extensions`; the bare
+  `--extensions` is unknown by ADR-1008.
+- `CurlCompositionTests.cs` was added to `touches`: it names every handler that takes the pooling connector.
+- 100% line and branch, 57 members, 0 failing. The test projects that reach the library (71) built with
+  `-warnaserror`; all passed once the two test fixes were in. Format clean. The whole solution was not built here.
 
 ## Log
 
