@@ -8,7 +8,8 @@ namespace Curl.Extension.EncryptedDns.DnsOverQuic;
 /// <summary>
 /// A datagram channel wired to an in-memory <see cref="QuicTestServer" /> that plays a DoQ server: every client
 /// bidirectional stream the client ends with FIN is handed to <see cref="Answer" />, and the frames it returns go
-/// back to the client in one 1-RTT packet. Keeps what the client sent on each stream and the CONNECTION_CLOSE it ended with.
+/// back to the client in one 1-RTT packet. A stream sent again is answered again and recorded once, as QUIC
+/// retransmits a stream whose acknowledgement has not come (this server sends none). Keeps what the client sent on each stream and the CONNECTION_CLOSE it ended with.
 /// </summary>
 internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
 {
@@ -58,7 +59,11 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
         foreach (QuicStreamFrame finished in frames.Skip(framesSeen).OfType<QuicStreamFrame>().Where(frame => frame.IsFin))
         {
             byte[] query = [.. frames.OfType<QuicStreamFrame>().Where(frame => frame.StreamId == finished.StreamId).OrderBy(frame => frame.Offset).DistinctBy(frame => frame.Offset).SelectMany(frame => frame.Data.ToArray())];
-            Queries.Add((finished.StreamId, query));
+            if (!Queries.Exists(seen => seen.StreamId == finished.StreamId))
+            {
+                Queries.Add((finished.StreamId, query));
+            }
+
             if (Answer(finished.StreamId, query) is { Length: > 0 } answer)
             {
                 inbound.Writer.TryWrite(server.Protect(QuicPacketType.OneRtt, answer));

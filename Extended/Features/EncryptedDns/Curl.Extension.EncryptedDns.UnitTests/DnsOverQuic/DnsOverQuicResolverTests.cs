@@ -18,6 +18,8 @@ public sealed class DnsOverQuicResolverTests
 {
     private const int HangTimeoutMilliseconds = 120_000;
 
+    public TestContext TestContext { get; set; } = null!;
+
     private static readonly DnsOverQuicServer Server = new("dns.example");
 
     private static readonly IPAddress V6 = IPAddress.Parse("2001:db8::1");
@@ -74,6 +76,29 @@ public sealed class DnsOverQuicResolverTests
         }
 
         CollectionAssert.AreEquivalent(new ushort[] { 28, 1 }, channel.Queries.Select(query => QuestionType(query.Query)).ToArray());
+    }
+
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ResolveAsync_AQueryRetransmittedBeforeItsAnswer_IsRecordedOnce()
+    {
+        using QuicTestServer server = DoqServer();
+        List<ulong> asked = [];
+        DoqTestChannel channel = new(server)
+        {
+            // No answer the first time stream 0, the oldest unacknowledged, finishes: the probe timeout sends it again.
+            Answer = (id, query) =>
+            {
+                asked.Add(id);
+                return id == 0 && asked.Count(seen => seen == id) == 1 ? [] : Answering(id, query);
+            },
+        };
+
+        IReadOnlyList<IPAddress> addresses = await Resolver(new FakeDatagramConnector(channel)).ResolveAsync("example.com", TestContext.CancellationToken);
+
+        CollectionAssert.AreEqual(new[] { V6, V4 }, addresses.ToArray());
+        Assert.IsGreaterThan(2, asked.Count, "a query was sent again");
+        CollectionAssert.AreEquivalent(new ulong[] { 0, 4 }, channel.Queries.Select(query => query.StreamId).ToArray());
     }
 
     [TestMethod]
