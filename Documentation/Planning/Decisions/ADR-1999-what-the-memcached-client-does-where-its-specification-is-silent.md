@@ -15,8 +15,10 @@ memcached's `protocol.txt` at 1.6.39.
 
 - Query keys are matched as written, values are percent-decoded, and an empty element (`?`, `a=1&&b=2`, a trailing `&`)
   is passed over, as the syslog client does (ADR-1971). Command names are matched after percent-decoding, in lower case.
-- `flags` is decimal digits. `exptime` is decimal digits with an optional `-`, held to a signed 64-bit number; the server
-  judges what it can keep.
+- `flags` is decimal digits. `exptime` is decimal digits with an optional `-`, from -2147483648 to 2147483647; anything
+  else is exit 3 with nothing sent. memcached 1.6.39, measured, accepts any signed 64-bit number but keeps only its low
+  32 bits, so 4294967296 means "never expires" and 2147483648 makes the key vanish at once, both answered `STORED` or
+  `TOUCHED`: success for something the user did not ask for. `protocol.txt` calls a Unix time 32-bit.
 - The number of `incr` and `decr` is an unsigned 64-bit decimal, as `protocol.txt` says.
 - A cache key is 1 to 250 bytes, none a space or an ASCII control character (0 to 31, 127). Bytes above 127 are taken.
 - A new number followed by spaces, which `protocol.txt` says a server may send, is written without them.

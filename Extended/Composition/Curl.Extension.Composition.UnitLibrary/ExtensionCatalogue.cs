@@ -22,6 +22,7 @@ internal static class ExtensionCatalogue
         Curl.Extended.Protocol.McpClient.Client.McpClientExtension.CreateHandler,
         Curl.Extended.Protocol.Kafka.Client.KafkaExtension.CreateHandler,
         Curl.Extended.Protocol.Redis.Client.RedisExtension.CreateHandler,
+        Curl.Extended.Protocol.Memcached.Client.MemcachedExtension.CreateHandler,
         Curl.Extended.Protocol.SignalR.SignalRExtension.CreateHandler,
         Curl.Extended.Protocol.Mqtt5.Mqtt5Extension.CreateHandler,
         Curl.Extended.Protocol.Amqp1.Client.Amqp1Extension.CreateHandler,

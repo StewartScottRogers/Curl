@@ -19,6 +19,9 @@ internal sealed class MemcachedReplyReader(IConnection transport, CancellationTo
 
     private int end;
 
+    /// <summary>Whether every byte read off the connection has been taken, so it stands between two replies.</summary>
+    internal bool IsDrained => start == end;
+
     /// <summary>Gives the next line without its CR LF, as UTF-8 text.</summary>
     internal async ValueTask<string> ReadLineAsync()
     {

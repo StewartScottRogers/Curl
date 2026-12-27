@@ -37,6 +37,7 @@ The rows live in one part matrix per group of schemes, each with its cases in th
 - `CurlSurface-Transfer-MessagingStreams-Redis.md`: `redis`, `rediss`; checks: the same.
 - `CurlSurface-Transfer-MessagingStreams-Xmpp.md`: `xmpp`, `xmpps`; checks: the same.
 - `CurlSurface-Transfer-Syslog.md`: `syslog`, `syslogs`; checks: the same, with `-s` and `-S`.
+- `CurlSurface-Transfer-Memcached.md`: `memcached`; checks: every check above, with its own `-s`, `-S` and URL errors.
 - `CurlSurface-Transfer-Storage.md`: `az`, `abfs`, `abfss`, `gs`, `oci`, `s3`; checks: the same.
 - `CurlSurface-Transfer-Realtime.md`: `grpc`, `grpcs`, `signalr`, `signalrs`, `socketio`, `socketios`, `webtransport`, `mcp`, `mcps`; checks: the same.
 - `CurlSurface-Transfer-Processes.md`: `mcp+stdio` and a `curl-proto-<scheme>` helper scheme; checks: the same.
