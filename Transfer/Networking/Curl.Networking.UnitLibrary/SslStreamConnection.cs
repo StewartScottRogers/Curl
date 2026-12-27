@@ -98,11 +98,17 @@ internal sealed class SslStreamConnection(
         return failureText;
     }
 
+<<<<<<< HEAD
     // A socket error before any plaintext, with a read posted since the handshake as curl's Schannel build has one under
     // -k, is that read's: curl ends with the failed receive even where its request met the reset too, exit 56 (BL-7416;
     // measured, curl 8.24.0). As a MissingCloseNotifyException it is what a failed send reports in its place.
     private string? MetByTheReadAhead(IOException failure) =>
         transport.HasReadAheadBytes && !_plaintextReceived ? CurlSocketErrorText.ReceiveFailure(failure, MatchesSchannelBuild) : null;
+=======
+    // Inside a proxy's TLS tunnel the Schannel build reports a failed read as aborted (BL-5388), which AlertReadFailure words.
+    private string? HandshakeMessageReadFailure(IOException failure) =>
+        MatchesSchannelBuild && !plaintext.IsSecure ? TlsFailureMessages.SchannelHandshakeMessageReadFailure(failure) : null;
+>>>>>>> 72bd72d920 (fix(networking): BL-7414 end a malformed TLS message after the handshake with exit 35 on Windows)
 
     /// <summary>
     /// Gets the detector that tells, at the first read returning plaintext, how many session
@@ -141,7 +147,8 @@ internal sealed class SslStreamConnection(
     /// <inheritdoc />
     /// <exception cref="MissingCloseNotifyException">
     /// The connection ended without <c>close_notify</c>, at a record boundary (where
-    /// <see cref="SslStream" /> returns 0) or inside a record (where it throws).
+    /// <see cref="SslStream" /> returns 0) or inside a record (where it throws); or the server's alert, or a malformed handshake
+    /// message, which is exit 35 in the Schannel build, ended the read.
     /// </exception>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
@@ -153,6 +160,11 @@ internal sealed class SslStreamConnection(
         catch (IOException) when (transport.TransportEnded)
         {
             throw new MissingCloseNotifyException(missingCloseNotifyMessage);
+        }
+        catch (IOException failure) when (HandshakeMessageReadFailure(failure) is { } text)
+        {
+            TicketEvents.ReportInfo(text);
+            throw new MissingCloseNotifyException(text) { ExitCode = CurlExitCode.SslConnectError };
         }
         catch (IOException failure) when (
             TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext) is not null)
