@@ -135,3 +135,5 @@ The work, each its own task:
 - **Leave `HTTP2` out of `-V` on Windows to match the reference.** Rejected: `-V` would
   then claim a missing feature that works, and a script that checks `-V` before passing
   `--http2` would skip HTTP/2 needlessly.
+
+Amended by ADR-1998 (BL-7041): `--http1.0` offers `http/1.0,http/1.1`, as curl 8.24.0 does.
