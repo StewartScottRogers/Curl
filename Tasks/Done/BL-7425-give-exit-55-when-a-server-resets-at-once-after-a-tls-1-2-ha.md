@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7425 — Give exit 55 when a server resets at once after a TLS 1.2 handshake on Windows, as curl does
 
@@ -39,3 +39,4 @@ Measured by session lane 4 on 2026-12-26 beside BL-7416: TLS 1.2, reset 0 ms aft
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 259a79b2 9c6f4988 748ececa c271975f.
+- 2026-12-27: Doing -> Done. CI run 52092018678 passed
