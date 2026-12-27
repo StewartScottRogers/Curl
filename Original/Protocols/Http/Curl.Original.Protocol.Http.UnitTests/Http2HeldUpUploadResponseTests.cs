@@ -116,6 +116,29 @@ public sealed class Http2HeldUpUploadResponseTests
         Assert.AreEqual("ok\n", output.Text);
     }
 
+    // nginx answers 405 and closes while the body is still going out: curl 8.24.0 on Windows writes the answer and exits 0,
+    // whichever write fails first (BL-7469, STD-625). The frame type is the fourth byte: 0 DATA, 1 HEADERS.
+    [TestMethod]
+    [DataRow(true, DisplayName = "the body's writes fail")]
+    [DataRow(false, DisplayName = "every write after the HEADERS fails, the SETTINGS acknowledgement too")]
+    public async Task ExecuteAsync_WritesFailOnceTheServerAnsweredAndClosed_WritesTheAnswerAndSucceeds(bool onlyData)
+    {
+        bool headersSent = false;
+        peer.WriteFailure = new IOException("write", new SocketException((int)SocketError.ConnectionAborted));
+        peer.FailsWrite = bytes =>
+        {
+            bool fails = headersSent && (!onlyData || (bytes.Length > 9 && bytes.Span[3] == 0));
+            headersSent |= bytes.Length > 9 && bytes.Span[3] == 1;
+            return fails;
+        };
+        Answer("405", endsStream: true);
+
+        TransferResult result = await StartAsync().WaitAsync(NeverArrives);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual("ok\n", output.Text);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_TheSourceFailsAfterA200WasWritten_FailsWith26()
     {

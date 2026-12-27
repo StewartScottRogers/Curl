@@ -120,10 +120,13 @@ public sealed class PushedBytesConnection : IConnection
     /// <summary>Gets or sets what every later write fails with, or <see langword="null" /> while writes go out.</summary>
     public Exception? WriteFailure { get; set; }
 
+    /// <summary>Gets or sets which writes <see cref="WriteFailure" /> fails, given the bytes: every one unless set.</summary>
+    public Func<ReadOnlyMemory<byte>, bool> FailsWrite { get; set; } = static _ => true;
+
     /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
-        if (WriteFailure is { } failure)
+        if (WriteFailure is { } failure && FailsWrite(buffer))
         {
             return ValueTask.FromException(failure);
         }

@@ -535,6 +535,31 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         await RouteNextFrameAsync(read, receiver, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Reads and routes one frame that is buffered whole, as <see cref="ReceiveAsync" /> does, and never waits for the
+    /// connection: a buffered frame the caller saw may have been taken by another stream since, and no more may ever come
+    /// (BL-7469).
+    /// </summary>
+    /// <param name="receiver">The stream reading.</param>
+    /// <param name="cancellationToken">Cancels the wait for the other streams' reads.</param>
+    /// <returns>A task that completes when the frame was read, or at once when there is none.</returns>
+    internal async ValueTask RouteBufferedFrameAsync(Http2StreamConnection receiver, CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfConnectionFailed(receiver);
+            if (incoming.HasFrame && !receiver.HasReceived)
+            {
+                await ReadAndRouteFrameAsync(receiver, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
     // Called holding the lock. A WINDOW_UPDATE is handed to no stream, so a stream with refused DATA
     // is told by the count of frames read instead (BL-6177).
     private bool HasCauseToLookAgain(Http2StreamConnection receiver) =>
