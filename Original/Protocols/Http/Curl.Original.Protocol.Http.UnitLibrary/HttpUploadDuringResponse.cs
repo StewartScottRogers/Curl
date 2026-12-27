@@ -15,6 +15,8 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
 
     private Task sending = Task.CompletedTask;
 
+    private bool isGivenUpForResend;
+
     /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
     internal bool IsBesideTheResponse => watch.Turns.AreTaken;
 
@@ -35,14 +37,32 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
     }
 
     /// <summary>
+    /// Gives up what is still to be sent of the body, because the request is sent again, and returns once nothing reads the
+    /// body any more. Does nothing for a body that was sent whole.
+    /// </summary>
+    /// <returns>A task that completes once the body can be rewound.</returns>
+    internal async ValueTask GiveUpForResendAsync()
+    {
+        await upload.GiveUpPendingReadAsync().ConfigureAwait(false);
+        if (!IsBesideTheResponse || sending.IsCompletedSuccessfully)
+        {
+            return;
+        }
+
+        isGivenUpForResend = true;
+        await AbandonAsync().ConfigureAwait(false);
+        upload.StopAtResponse();
+    }
+
+    /// <summary>
     /// Ends the sending once the response is delivered: gives the rest of the body up when the response closes its connection,
-    /// and else waits until it is sent, as curl does. Does nothing for a body not sent beside the response.
+    /// and else waits until it is sent, as curl does. Does nothing for a body not sent beside the response, or given up already.
     /// </summary>
     /// <param name="closesConnection">Whether the response closes its connection.</param>
     /// <returns>Whether the rest of the body was given up, and what the sending failed with, or <see langword="null" />.</returns>
     internal async ValueTask<(bool GivenUp, HttpTransferException? Failure)> FinishAsync(bool closesConnection)
     {
-        if (!IsBesideTheResponse)
+        if (!IsBesideTheResponse || isGivenUpForResend)
         {
             return (false, null);
         }
@@ -69,14 +89,20 @@ internal sealed class HttpUploadDuringResponse(HttpEarlyResponseConnection watch
     /// <returns>A task that completes once the sending has ended.</returns>
     public async ValueTask DisposeAsync()
     {
+        await AbandonAsync().ConfigureAwait(false);
+        abandonment.Dispose();
+    }
+
+    /// <summary>Cancels the sending and waits until it has ended, with the turn the caller's again.</summary>
+    private async ValueTask AbandonAsync()
+    {
         if (!sending.IsCompleted)
         {
             await abandonment.CancelAsync().ConfigureAwait(false);
             watch.Turns.GiveUp();
             await sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await watch.Turns.TakeAsync().ConfigureAwait(false);
         }
-
-        abandonment.Dispose();
     }
 
     /// <summary>

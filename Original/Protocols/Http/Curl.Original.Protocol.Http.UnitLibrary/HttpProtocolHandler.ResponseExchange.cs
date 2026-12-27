@@ -87,7 +87,7 @@ public sealed partial class HttpProtocolHandler
             NoteNegotiateResponse(negotiateState, actedOn);
             try
             {
-                retry = await RetryOfAsync(plan, actedOn, bodyLeftUnsent, upload, cancellationToken).ConfigureAwait(false);
+                retry = await RetryOfAsync(plan, actedOn, bodyLeftUnsent, upload, sending, cancellationToken).ConfigureAwait(false);
             }
             finally
             {
