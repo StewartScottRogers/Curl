@@ -58,6 +58,12 @@ public sealed record Tls13ClientSettings
     /// <summary>Gets the groups the first ClientHello sends a key share for, each one of <see cref="SupportedGroups" /> that <see cref="TlsNamedGroup.CanShare" /> accepts.</summary>
     public IReadOnlyList<ushort> KeyShareGroups { get; init; } = [TlsNamedGroup.X25519];
 
+    /// <summary>
+    /// Gets a value indicating whether a key share may be sent for a group <see cref="SupportedGroups" /> does not list,
+    /// as OpenSSL does in Suite B mode (measured with curl 8.24.0 on OpenSSL 3.5.10, BL-7460).
+    /// </summary>
+    public bool MayShareUnlistedGroups { get; init; }
+
     /// <summary>Gets the signature schemes offered in <c>signature_algorithms</c>; the server's CertificateVerify must use one of them.</summary>
     public IReadOnlyList<ushort> SignatureAlgorithms { get; init; } =
     [
@@ -304,6 +310,6 @@ public sealed record Tls13ClientSettings
         Require(CertificateCompressionAlgorithms.All(CertificateCompressionAlgorithm.CanDecompress), "Offer only certificate compression algorithms the client can decompress.", nameof(CertificateCompressionAlgorithms));
         Require(CipherSuites.Count > 0 && CipherSuites.All(code => Tls13CipherSuite.Find(code) is not null), "Offer at least one cipher suite, and only TLS 1.3 suites.", nameof(CipherSuites));
         Require(SupportedGroups.All(CanOffer), "Every supported group must be one the client can make a key share for or agree ECDHE on in TLS 1.2.", nameof(SupportedGroups));
-        Require(KeyShareGroups.All(group => SupportedGroups.Contains(group) && CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
+        Require(KeyShareGroups.All(group => (MayShareUnlistedGroups || SupportedGroups.Contains(group)) && CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
     }
 }

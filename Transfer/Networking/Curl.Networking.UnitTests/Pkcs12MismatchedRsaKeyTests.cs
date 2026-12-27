@@ -11,7 +11,8 @@ namespace Curl.Networking;
 /// <summary>
 /// BL-7378, measured with curl 8.24.0 on Linux: a PKCS#12 key of another certificate is exit 58 even when both carry the same
 /// <c>localKeyID</c>, and an RSA key with a wrong part that the others give is used (exit 0). A key whose private exponent and CRT
-/// parts are all wrong stays exit 58 on Linux, where curl's handshake fails with exit 56.
+/// parts are all wrong is loaded and signs what the server refuses, so the handshake fails as curl's does (exit 56 under TLS
+/// 1.3, 35 under TLS 1.2).
 /// </summary>
 [TestClass]
 public sealed class Pkcs12MismatchedRsaKeyTests
@@ -58,6 +59,49 @@ public sealed class Pkcs12MismatchedRsaKeyTests
     }
 
     [TestMethod]
+    [DataRow("d dP dQ qInv")]
+    [DataRow("d dP")]
+    public void APrivateExponentAndCrtPartsAllWrong_IsLoadedAndSignsWhatTheServerRefuses(string wrong)
+    {
+        using var key = RSA.Create(2048);
+
+        var (loaded, failure) = Load(key, PrivateKeyInfoWithWrong(key, wrong), wrong);
+
+        Assert.IsNull(failure, failure?.ErrorMessage);
+        using (loaded)
+        {
+            var presented = HandBuiltTlsProvider.ToTlsClientCertificate(loaded)!;
+            const ushort rsaPssRsaeSha256 = 0x0804;
+            byte[] content = [1, 2, 3];
+            var signature = presented.SigningKey.Sign(rsaPssRsaeSha256, content);
+            Assert.IsTrue(presented.SigningKey.CanSign(rsaPssRsaeSha256));
+            Assert.IsFalse(key.VerifyData(content, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+            signature[^1] ^= 1;
+            Assert.IsTrue(key.VerifyData(content, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss));
+        }
+    }
+
+    [TestMethod]
+    public void APrivateExponentAndCrtPartsAllWrong_KeepsTheFurtherCertificates()
+    {
+        using var key = RSA.Create(2048);
+        using var other = RSA.Create(2048);
+        using var certificate = CertificateFor(Rsa, key.ExportRSAPublicKey());
+        using var further = CertificateFor(Rsa, other.ExportRSAPublicKey());
+
+        var (loaded, failure) = LoadFile(
+            CertificateBag(certificate),
+            CertificateBag(further),
+            KeyBag(PrivateKeyInfoWithWrong(key, "d dP dQ qInv")));
+
+        Assert.IsNull(failure, failure?.ErrorMessage);
+        using (loaded)
+        {
+            Assert.AreEqual(2, HandBuiltTlsProvider.ToTlsClientCertificate(loaded)!.CertificateChain.Count);
+        }
+    }
+
+    [TestMethod]
     [DataRow("p q")]
     public void TooManyWrongParts_AreExit58(string wrong)
     {
@@ -100,8 +144,8 @@ public sealed class Pkcs12MismatchedRsaKeyTests
             OctetString(Sequence([.. Enumerable.Range(0, 9).Select(_ => Integer([0]))])));
         byte[] noKey = [1, 2, 3];
 
-        CollectionAssert.AreEqual(noPrime, Pkcs12RsaKeyParts.MadeConsistent(noPrime));
-        CollectionAssert.AreEqual(noKey, Pkcs12RsaKeyParts.MadeConsistent(noKey));
+        CollectionAssert.AreEqual(noPrime, Pkcs12RsaKeyParts.MadeConsistent(noPrime).PrivateKeyInfo);
+        CollectionAssert.AreEqual(noKey, Pkcs12RsaKeyParts.MadeConsistent(noKey).PrivateKeyInfo);
     }
 
     // Only an RSA or EC key is made to sign for its certificate.
@@ -138,11 +182,17 @@ public sealed class Pkcs12MismatchedRsaKeyTests
         return result;
     }
 
-    private (X509Certificate2? Certificate, ConnectResult? Failure) LoadFile(byte[] certificateBag, byte[] keyBag)
+    private (X509Certificate2? Certificate, ConnectResult? Failure) LoadFile(byte[] certificateBag, byte[] keyBag) =>
+        LoadSafes(Safe(certificateBag), Safe(keyBag));
+
+    private (X509Certificate2? Certificate, ConnectResult? Failure) LoadFile(byte[] certificateBag, byte[] furtherBag, byte[] keyBag) =>
+        LoadSafes(Safe(certificateBag, furtherBag), Safe(keyBag));
+
+    private (X509Certificate2? Certificate, ConnectResult? Failure) LoadSafes(params byte[][] safes)
     {
         Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, "client.p12");
-        File.WriteAllBytes(path, WithMac(Passphrase, Safe(certificateBag), Safe(keyBag)));
+        File.WriteAllBytes(path, WithMac(Passphrase, safes));
         return ClientCertificateLoader.LoadAsOpenSslBuild(path, Passphrase, null, "P12", null);
     }
 
