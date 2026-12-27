@@ -8,7 +8,7 @@ depends-on: [BL-7451, BL-7452]
 touches: [Conformance/Extended/Curl.Conformance.Extended.UnitTests/Memcached, Documentation/Conformance/Extended/Memcached.md, Documentation/Protocols.md]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7453 — Conformance: every memcached case through Curl, and against memcached itself
 
@@ -55,3 +55,4 @@ Not measured: macOS against real memcached; the native Linux binary; the 64 MiB 
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 11964260 50a6d498 464ddda4 fa8d857c 06b7e36d 13854145 162f8b9f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52149492548 passed
