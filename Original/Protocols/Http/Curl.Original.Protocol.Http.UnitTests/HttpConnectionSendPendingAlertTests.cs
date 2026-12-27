@@ -222,5 +222,11 @@ public sealed class HttpConnectionSendPendingAlertTests
         public int InterimHeadsReceived => 0;
 
         public Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
+
+        public HttpUploadTurns? Turns { get; set; }
+
+        public void ThrowFailureAfterUpload()
+        {
+        }
     }
 }

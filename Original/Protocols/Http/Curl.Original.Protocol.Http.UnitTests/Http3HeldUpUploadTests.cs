@@ -233,6 +233,29 @@ public sealed class Http3HeldUpUploadTests
         Assert.AreEqual(0L, stream.TakeBodyBytesNotSent());
     }
 
+    [TestMethod]
+    [DataRow(false, DisplayName = "a 200 that leaves the stream open")]
+    [DataRow(true, DisplayName = "a 200 that ends the stream")]
+    public async Task ExecuteAsync_A200WhileItIsHeldUp_WritesItAtOnceAndTimesOutWith28(bool endsStream)
+    {
+        ExpectedTextStream headers = new();
+
+        Task<TransferResult> transfer = StartAsync(ZeroBytes(), headers: headers);
+        await request.WriteHeld.WaitAsync(NeverArrives);
+        PushResponse("200", "fin\n");
+        if (endsStream)
+        {
+            server.Close();
+        }
+
+        await headers.HoldsAsync("HTTP/3 200 \r\n\r\n").WaitAsync(NeverArrives);
+        time.Advance(MaximumTime);
+        TransferResult result = await transfer.WaitAsync(NeverArrives);
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual("fin\n", OutputText);
+    }
+
     private FakeMultiplexedStream LostAtTheSecondWrite() => new(0, [])
     {
         Incoming = server,
