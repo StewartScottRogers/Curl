@@ -295,5 +295,9 @@ internal static partial class EngineComposition
             ResolveOverrides.Parse(network.Resolve),
             new ConnectToMappings(network.ConnectTo),
             AddressFamilyOf(network),
-            diagnosticLog);
+            diagnosticLog)
+        {
+            LocalBinding = LocalBindingOf(network),
+            UnixSocket = UnixSocketOf(network),
+        };
 }
