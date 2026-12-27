@@ -21,6 +21,7 @@ public sealed class MemcachedProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.AreEqual("hi", Encoding.UTF8.GetString(output.ToArray()));
         Assert.AreEqual(2, result.BytesTransferred);
+        Assert.AreEqual(2, result.Report!.DownloadSize);
         Assert.AreEqual("get k\r\n", connection.WrittenText);
         Assert.IsTrue(connection.IsMarkedReusable);
         Assert.IsTrue(connection.IsDisposed);

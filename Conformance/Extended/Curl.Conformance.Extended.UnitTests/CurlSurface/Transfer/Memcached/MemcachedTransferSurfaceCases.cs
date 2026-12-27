@@ -1,7 +1,7 @@
 using Curl.Conformance.Extended.Harness;
 using Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.MessagingStreams;
-using Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.UrlErrors;
 using Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.Silent;
+using Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.UrlErrors;
 using static Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.MessagingStreams.TransferSurfaceCaseRun;
 
 namespace Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.Memcached;

@@ -24,7 +24,7 @@ internal sealed class MemcachedExchange(IConnection connection, CancellationToke
             KeepWhenDrained();
             await WriteAsync(output, reply).ConfigureAwait(false);
             progress.ReportDownloaded(reply.Length, null);
-            return TransferResult.Success(reply.Length) with { Report = report };
+            return TransferResult.Success(reply.Length) with { Report = report with { DownloadSize = reply.Length } };
         }
         catch (MemcachedReplyException failure)
         {
