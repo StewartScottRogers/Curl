@@ -9,7 +9,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'SessionLanePaths.ps1')
 $tree = "$(Get-MainCheckout).lanes/lane-$Lane"
 if (-not (Test-Path -LiteralPath $tree)) { throw "$tree does not exist." }
-if (@(git -C $tree status --porcelain).Count) { throw "$tree has uncommitted changes, which would not be tested. Commit them first." }
+$open = @(git -C $tree status --porcelain -- . ':(exclude)handoff')   # handoff/ holds a lane's own notes, which are never committed
+if ($open) { throw "$tree has uncommitted changes, which would not be tested. Commit them first: $($open -join ', ')" }
 $branch = "lane-check/lane-$Lane"
 $ErrorActionPreference = 'Continue'   # git reports progress on stderr, which Windows PowerShell takes for an error
 git -C $tree fetch -q origin work/dark-factory
