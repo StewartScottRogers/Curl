@@ -282,6 +282,9 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// </summary>
     internal bool AnsweredWithFinal2xx => statusLineRead is { IsCompletedSuccessfully: true } && firstStatusCode is >= 200 and < 300;
 
+    /// <summary>Gets a value indicating whether the server ended the connection while the wait read it.</summary>
+    internal bool EndedByServer { get; private set; }
+
     /// <summary>
     /// Whether the server ended the connection, or TLS failed on it, before any byte of a response: nothing sent from
     /// here on can be answered, and the read of the response reports why, as curl 8.24.0 does (measured, BL-7325 Notes).
@@ -508,6 +511,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
             int read = await connection.ReadAsync(received.AsMemory(receivedLength), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
+                EndedByServer = true;
                 return -1;
             }
 

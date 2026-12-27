@@ -60,3 +60,18 @@ sends the body back as it reads it works with curl, where Curl and the server wa
   keeps its exit 55 too (ADR-0040).
 
 Rejected: running both sides at once with locks around what they share. The order of their lines would then depend on the scheduler.
+
+## Amendment, 2026-12-26 (BL-7384): the read tells of every reset, and what was sent is reported
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 on Linux and Windows, over plain HTTP/1.1 and TLS
+1.2 and 1.3 (BL-7384 Notes).
+
+- After any failed write past the first, held up or not and with TLS or without, the response is read first, as curl reads before it writes. A reset that
+  no response precedes is therefore the read's: exit 56 over TLS and on Windows, exit 52 for a plain connection off Windows. This replaces the exit 55 the
+  last point above kept for TLS and for a write that fails at once, and the one the first decision kept when there is no refusal.
+- A write that fails at once after a 2xx that keeps the connection delivers that response and is then exit 55, as a held-up one does.
+- When the server ends the connection before the whole body has gone out, `abort upload after having sent N bytes` comes before the failure's own line,
+  also when the connection ends during the wait for `100 Continue`. A reset that is exit 56 has no such line.
+- A send failure with a socket's error, and a body shorter than it said, are `-v` lines too, as curl's `failf` makes them.
+- A file is read synchronously, as curl's `fread` is. .NET otherwise moves the read to another thread, the read counts as pending, and the
+  head goes out alone (ADR-0688), which let a close right after the head arrive before any of the body was sent.

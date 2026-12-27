@@ -324,8 +324,20 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         if (pendingRead is null)
         {
             await FinishWriteAsync(isChunked, cancellationToken).ConfigureAwait(false);
+            isSent = !CutShort;
         }
     }
+
+    private bool isSent;
+
+    /// <summary>
+    /// Gets a value indicating whether the server ended the connection before the whole of a body sent over HTTP/1.x
+    /// without waiting, or after waiting, for <c>100 Continue</c> had gone out.
+    /// </summary>
+    internal bool IsEndedByServer => !isSent && (EarlyResponseRead is { EndedByServer: true } || EarlyResponseWatch is { IsMultiplexedStream: false, EndedByServer: true });
+
+    /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
+    internal bool IsBesideTheResponse => EarlyResponseRead is { Turns.AreTaken: true };
 
     /// <summary>
     /// Sends the rest of a stream body whose read was left pending when a status of 300 or above
@@ -622,10 +634,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// stays a send failure, exit 55, as curl 8.22.0 reports it after delivering that response
     /// (measured, BL-4909), and the connection is not read for a failure of its own.
     /// </summary>
-    private bool AnsweredWithFinal2xx => EarlyResponseWatch is { AnsweredWithFinal2xx: true } || IsSentBesideTheResponse;
-
-    /// <summary>Whether the response is read while the body is sent, so its reader meets what the connection fails with.</summary>
-    private bool IsSentBesideTheResponse => EarlyResponseRead is { Turns.AreTaken: true };
+    private bool AnsweredWithFinal2xx => EarlyResponseWatch is { AnsweredWithFinal2xx: true } || IsBesideTheResponse;
 
     /// <summary>Cuts the body short because its response is over and closes the connection.</summary>
     internal void StopAtResponse() => CutShort = true;
@@ -836,13 +845,13 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         if (ResponseRacedAgainstReads is not { } watch)
         {
-            ValueTask<int> plainRead = stream.ReadAsync(buffer, cancellationToken);
+            ValueTask<int> plainRead = StartRead(stream, buffer, cancellationToken);
             waitedOnSource = !plainRead.IsCompleted;
             return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask()) : plainRead;
         }
 
         CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        ValueTask<int> read = stream.ReadAsync(buffer, reading.Token);
+        ValueTask<int> read = StartRead(stream, buffer, reading.Token);
         waitedOnSource = !read.IsCompleted;
         if (read.IsCompleted)
         {
@@ -852,6 +861,14 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         return RaceResponseAsync(watch, read.AsTask(), reading, cancellationToken);
     }
+
+    /// <summary>
+    /// Starts a read of the body stream. A file is read before this returns, as curl's <c>fread</c> of it is, so its first
+    /// piece goes out with the request head and not after it (measured, BL-7384 Notes); an asynchronous read of a file opened
+    /// for synchronous use would only move to another thread.
+    /// </summary>
+    private static ValueTask<int> StartRead(Stream stream, Memory<byte> buffer, CancellationToken cancellationToken) =>
+        stream is FileStream { IsAsync: false, CanSeek: true } file ? new(file.Read(buffer.Span)) : stream.ReadAsync(buffer, cancellationToken);
 
     /// <summary>
     /// Gets the connection whose status line a pending read of the body is raced against, or <see langword="null" /> for a
@@ -914,7 +931,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             string message = IsUpload || IsReadFunctionBody
                 ? HttpTransferMessages.UploadEndedEarly(BytesWritten, needed)
                 : HttpTransferMessages.BodyStreamEndedEarly(BytesWritten, needed);
-            throw new HttpTransferException(CurlExitCode.ReadError, message);
+            throw HttpTransferException.Failf(CurlExitCode.ReadError, message);
         }
     }
 
