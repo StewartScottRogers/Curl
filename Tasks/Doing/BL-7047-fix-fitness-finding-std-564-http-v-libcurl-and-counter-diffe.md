@@ -55,11 +55,11 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 ## Acceptance criteria
 
-- [ ] STD-564's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-564's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -78,6 +78,12 @@ Open, with what curl 8.24.0 does:
 - `-vv` to a plain http URL: curl writes no `[SETUP] added`, and writes `[SETUP] query ALPN` then `[SETUP] using HTTP/1.x` after `Trying`. Proxy and TLS forms not measured. `SetupFilterTraceEvents` pins curl 8.21.0.
 - Linux refused-connection `from` address: not measurable on this Windows host.
 - Seen beside the CONNECT fix, not in the finding: for the stray-CR reply curl's `%{num_headers}` is 1, ours 0.
+
+Finished 2026-12-27 (session lane 3), every row measured again with curl 8.24.0 on Windows and Linux, on loopback:
+
+- Matched before this change: the cut-off gzip body (exit 61, the connection reused, the `-v` line); a CONNECT head with a NUL byte or a stray CR; a rejected Basic on CONNECT; `Carriage return found in header`; the duplicate Digest header; the address and port a refused connection names on Linux.
+- Fixed: a cut-off or oversize CONNECT head shows the lines received and sets `%{http_connect}`; the netrc `Could not find host` line on a redirect hop; `[SETUP]`: no `added`, and `query ALPN` with the HTTP version picked, for a forward proxy too (ADR-1977); `--libcurl`: `CURLOPT_SSH_KNOWNHOSTS`, `CURLOPT_TIMEVALUE_LARGE` for a `-z` that is no date, the place of `CURLOPT_HSTS`.
+- Other differences seen beside these, not in the finding, went to a follow-up task.
 
 ## Log
 
