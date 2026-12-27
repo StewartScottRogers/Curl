@@ -35,6 +35,12 @@ for that reason. Ruled out: a change in the library (the test failed once withou
 reading, the clock running ahead of a dial as the whole cause, since each attempt's 10 s runs from its own dial. The test now moves the clock only when a dial waits on it, or after the first handshake's expiry line.
 After the change: 0 failures of 424 runs, the same way, with the processor at 100%.
 
+The suspect tested directly (2026-12-26): `RecordingTransferEvents` added to plain lists with no lock. Two threads
+reporting 50,000 lines each through it lost lines (`RecordingTransferEventsTests` failed before the fix, on the count of
+`Info`). It now adds under a lock. So a lost line is proved possible, and it would give the failure seen (2 expected, 1
+found). The original failure was not reproduced, and it is not shown that the old test's two dials ever wrote at the
+same moment; the first criterion stays unticked for the coordinator to decide.
+
 ## Log
 
 - 2026-12-25: Created.
