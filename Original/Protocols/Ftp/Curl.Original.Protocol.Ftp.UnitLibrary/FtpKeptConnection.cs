@@ -30,6 +30,12 @@ internal sealed class FtpKeptConnection(string loginKey) : IConnectionSession
     public string? PreviousPath { get; private set; }
 
     /// <summary>
+    /// Gets or sets the host the connection connected to, the URL's or a <c>--connect-to</c> entry's, which names every
+    /// data connection opened beside it, or <see langword="null" /> when its connect named none.
+    /// </summary>
+    public string? ConnectedHost { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the server refused <c>EPSV</c> on this connection, so later transfers
     /// on it send <c>PASV</c> straight away, as curl 8.22.0 clears the connection's
     /// <c>ftp_use_epsv</c> (BL-2236).
