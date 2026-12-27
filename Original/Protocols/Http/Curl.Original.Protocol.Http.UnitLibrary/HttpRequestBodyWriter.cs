@@ -219,6 +219,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// <summary>The read of a stream body left pending for <see cref="WriteRestAfterResponseAsync" />; <see langword="null" /> when none is.</summary>
     private Task<int>? pendingRead;
 
+    private CancellationTokenSource? pendingReading;
+
     /// <summary>Whether a pending read is raced against the response; cleared once the rest of the body is sent after it.</summary>
     private bool racesPendingReads = true;
 
@@ -910,14 +912,35 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         if (KeepsSendingOnError)
         {
             pendingRead = read;
+            pendingReading = reading;
             return ReadLeftPending;
         }
 
+        await StopAtPendingReadAsync(reading).ConfigureAwait(false);
+        return ReadLeftPending;
+    }
+
+    /// <summary>
+    /// Gives up the rest of the body whose read was left pending under <see cref="KeepsSendingOnError" />, because the request
+    /// is sent again; nothing when no read was left pending.
+    /// </summary>
+    /// <returns>A task that completes when the read has been cancelled.</returns>
+    internal async ValueTask GiveUpPendingReadAsync()
+    {
+        if (pendingRead is not null)
+        {
+            pendingRead = null;
+            await StopAtPendingReadAsync(pendingReading!).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Cuts the body short at a read that is still pending, and cancels the read.</summary>
+    private async ValueTask StopAtPendingReadAsync(CancellationTokenSource reading)
+    {
         CutShort = true;
         unsent = ReadOnlyMemory<byte>.Empty;
         await reading.CancelAsync().ConfigureAwait(false);
         reading.Dispose();
-        return ReadLeftPending;
     }
 
     /// <summary>Tells whether the status line read has a status of 300 or above.</summary>

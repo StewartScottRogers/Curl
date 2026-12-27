@@ -306,6 +306,24 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
         Assert.IsFalse(writer.CutShort);
     }
 
+    [TestMethod]
+    public async Task WriteAsync_BodySourceGivesItsBytesBeforeTheServerAnswers_SendsTheWholeBody()
+    {
+        HeldAfterHeadConnection inner = new(Refusal);
+        inner.FinishWrites();
+        (HttpRequestBodyWriter writer, _) = WriterOn(inner);
+        WaitingStream source = new(Content);
+
+        Task written = writer.WriteAsync(new StreamBody(source, Content.Length, "a/b"), false, CancellationToken.None).AsTask();
+        Assert.IsFalse(written.IsCompleted, "The source has given nothing yet.");
+        source.GiveBytes();
+        await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+        Diagnostics.Assert("cut short, sent", $"False, {Content.Length}", $"{writer.CutShort}, {writer.BytesSent}");
+        Assert.IsFalse(writer.CutShort);
+        Assert.AreEqual(Content.Length, writer.BytesSent);
+    }
+
     private static HttpRequestBody BodyOf(bool isStream) =>
         isStream ? new StreamBody(new MemoryStream(Content), Content.Length, "a/b") : new BytesBody(Content, "a/b");
 
@@ -379,6 +397,20 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
         public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary>A body stream whose reads wait until the test has it give its bytes.</summary>
+    private sealed class WaitingStream(byte[] content) : MemoryStream(content)
+    {
+        private readonly TaskCompletionSource given = new();
+
+        public void GiveBytes() => given.SetResult();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await given.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return Read(buffer.Span);
+        }
     }
 
     /// <summary>A body stream that cannot seek, as a pipe cannot.</summary>

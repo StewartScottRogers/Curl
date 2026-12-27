@@ -75,3 +75,9 @@ Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Me
 - A send failure with a socket's error, and a body shorter than it said, are `-v` lines too, as curl's `failf` makes them.
 - A file is read synchronously, as curl's `fread` is. .NET otherwise moves the read to another thread, the read counts as pending, and the
   head goes out alone (ADR-0688), which let a close right after the head arrive before any of the body was sent.
+
+## Amendment, 2026-12-26 (BL-7410): a resend ends the upload before the body is rewound
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with libcurl 8.24.0 on Linux and Windows (BL-7410 Notes): a `401`
+that is answered with a resend gives up the rest of the held-up upload and closes the connection, with and without `CURLOPT_KEEP_SENDING_ON_ERROR`. Curl
+does the same: what is still being sent, or read from the body's source, has ended before the body is rewound.
