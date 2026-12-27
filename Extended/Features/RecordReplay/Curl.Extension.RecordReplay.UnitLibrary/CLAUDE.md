@@ -10,7 +10,8 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
   (section 4). A transfer that is not HTTP runs as it would without the hook.
 - `ExchangeKey` gives a request's method and its key (section 2; a `-r` or `-C` range and the `-T` content are part of the key, ADR-1776, ADR-1882); `ExchangeDirectory` writes and reads one
   `RecordedExchange` per `<key>.exchange` file (section 1), encoded by `RecordedExchangeEncoding` (section 3); a
-  file that is not a whole exchange reads as no recording.
+  file that is not a whole exchange reads as no recording. A recording of part of a response fails the replay with
+  exit 18, and one holds the body as sent, decoded on replay under `--compressed` by the host's decoder (ADR-2002).
 
 Tested against ADR-1135's record format, not against curl. Held to the four quality gates in the root
 `CLAUDE.md`. Its tests are in `Curl.Extension.RecordReplay.UnitTests`.

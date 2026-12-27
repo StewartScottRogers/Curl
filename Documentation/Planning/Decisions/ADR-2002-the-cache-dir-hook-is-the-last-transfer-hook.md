@@ -20,8 +20,17 @@ checksum, sigstore, content-digest, HAR, record and replay, segments, DPoP, OAut
 the cache. A new hook goes above the cache's line; a composition test fails when the cache is not last.
 `--replay` answers before the cache is asked, and `--segments` sends `Range` requests, which are not cached.
 
+**Segments, record and replay** (BL-7467). `--segments` sits after `--record`/`--replay` and before PrivacyPass and
+DPoP. Every hook that reads a response, record included, sees the joined download as one `200` response with the
+complete `Content-Length`; the hooks that authorise one request still see each segment. When a digest was asked
+for and the parts carry only `Content-Digest`, the resource is fetched whole so it can be verified. A recording
+that holds part of a response (a `206` for a request with no range, a body unlike its `Content-Length`) fails the
+replay with exit 18. A recording keeps the body as sent, and a replay under `--compressed` decodes it with the
+HTTP handler's decoder, lent to the hook by the host (BL-7486).
+
 **Not cached.** A transfer with a content-coded body tap (`--content-digest` with `--compressed`): the cache holds
-decoded bytes, so a hit could not be verified.
+decoded bytes, so a hit could not be verified. Nor is a transfer with credentials under `--negotiate` or `--ntlm`
+(`--anyauth` included): with `-u :` the login is the operating system's ticket, which no key can name.
 
 **Redirects.** Under `-L` a response with a status of 300 to 399 and a `Location` is neither stored (its body is
 discarded) nor written from the cache: the redirect is asked for again and followed. The next hop may be a hit.

@@ -31,6 +31,9 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     /// </summary>
     public bool HandlerRefusesAuthorization { get; init; }
 
+    /// <summary>Gets curl's content decoding for a recorded body; <see langword="null" /> when the host lends none.</summary>
+    public RecordedContentDecoding? ContentDecoding { get; init; }
+
     /// <summary>
     /// Gets the transfer's standard input, the stream <c>-d @-</c> and <c>-T -</c> read (ADR-1633): the process's standard
     /// input in the console, the <c>curl</c> tool's <c>stdin</c> in curl-mcp, <c>CurlRequest.StandardInput</c> in <c>Curl.Api</c> (ADR-1636), and an empty stream where the host has none
@@ -75,6 +78,6 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     {
         IDpopKeySource? source = hooks.OfType<IDpopKeySource>().FirstOrDefault();
         bool refuses = handler is IAuthorizationRefusingProtocolHandler;
-        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput, StandardError = StandardError, EndpointProxySelector = EndpointProxySelector };
+        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput, StandardError = StandardError, EndpointProxySelector = EndpointProxySelector, ContentDecoding = ContentDecoding };
     }
 }
