@@ -30,7 +30,7 @@ a directory, a missing `--key`, and the DER and P12 types were not measured.
 ## Acceptance criteria
 
 - [x] Notes state what curl 8.24.0 prints for a missing `--cert` and `--key` file and for a directory, per `--cert-type`, and unit tests pin the same text of Curl.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -47,6 +47,8 @@ a directory, a missing `--key`, and the DER and P12 types were not measured.
   - Bad contents: empty or text PEM `09FFF06C ... no start line`, truncated `09FFF066`, bad base64 `09FFF064`; DER junk
     `0DFFF08E`, empty `0DFFF07B`, wrong tag `0DFFF0A8`.
 - The strings live in `LibreSslCertificateFileError`, not `TlsFailureMessages`' constants (lane 6 had that file).
+
+- Gates, 2026-12-27: `Measure-CodeQuality.ps1` on Networking and Cryptography over all consuming tests found one member, `LoadAsOpenSslBuild` at complexity 12, everything else 100%; split in "keep LoadAsOpenSslBuild inside the complexity gate", and re-measured with Networking's tests, it no longer fails.
 
 ## Log
 
