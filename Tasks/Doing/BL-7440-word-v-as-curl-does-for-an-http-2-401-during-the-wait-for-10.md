@@ -24,11 +24,22 @@ Curl writes `Need to rewind upload for next request` and `Ignoring the response-
 
 ## Acceptance criteria
 
-- [ ] Curl's `-v` lines for that 401 are curl's, measured against curl 8.24.0 on Windows and Linux, with 2000 bytes or more and with fewer; HTTP/3 is measured too.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Curl's `-v` lines for that 401 are curl's, measured against curl 8.24.0 on Windows and Linux, with 2000 bytes or more and with fewer; HTTP/3 is measured too.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Measured with curl 8.24.0 on Windows (LibreSSL) and Linux, both the same, against a loopback server that answers during the wait, `--anyauth -u u:p` with `-HExpect:100-continue`:
+
+- HTTP/2 401, 2000 bytes or more (`--data-binary`, `-T`, `-T -`): after the last header `close instead of sending N more bytes` (`unknown amount of more bytes` for `-T -`), `HTTP error before end of send, stop sending`, `abort upload`, `Ignoring the response-body`, `setting size while ignoring`; then the empty line and the second request on the same connection.
+- Fewer than 2000 bytes: the same without the `close instead of sending` and the `setting size while ignoring` lines. There is no `Need to rewind upload for next request`: nothing of the body was read.
+- HTTP/3: the same lines, after which curl 8.24.0 never sends the second request (exit 28 at `-m`). A redirect `-L` follows during the wait over HTTP/2 hangs in the same way. Both are in `Documentation/Known-Upstream-Curl-Defects.md`; Curl sends the next request.
+- A 401 that is not retried (`-u` alone) keeps the lines it had.
+
+Left open: a redirect `-L` follows during the wait (HTTP/1.1 and HTTP/2). curl writes `close instead of sending N more bytes` there and Curl does not; over HTTP/1.1 Curl also writes two lines that curl does not.
+
+Test: `Http2UploadGivenUpVerboseTests.ExecuteAsync_ChallengeDuringTheContinueWait_StopsTheUploadBeforeItIsRead`.
 
 ## Log
 
