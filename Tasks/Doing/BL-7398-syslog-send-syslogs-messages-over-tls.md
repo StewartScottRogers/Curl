@@ -37,3 +37,4 @@ RFC 5425. The TLS options (`-k`, `--cacert`, `--cert`, `--key`) come from the sh
 ## Log
 
 - 2026-12-25: Created.
+- 2026-12-26: Backlog -> Doing. Criteria at claim: 9a3da5fb 921f6a2f 74f8f332 9acd59e5 b1823af2 162f8b9f 5b435bc9.
