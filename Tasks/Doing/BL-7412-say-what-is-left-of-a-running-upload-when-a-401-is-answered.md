@@ -41,3 +41,4 @@ and Curl writes only the first line. When the `401` has `Connection: close`, cur
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: d453b591 c87e639f c271975f.
