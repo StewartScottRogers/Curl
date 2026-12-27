@@ -287,6 +287,23 @@ public sealed class Tls12ClientRenegotiationTests
         Assert.AreEqual(TlsAlertDescription.ProtocolVersion, output.Failure!.Alert);
     }
 
+    // SSL_OP_LEGACY_SERVER_CONNECT covers a connection's first handshake alone.
+    [TestMethod]
+    public void CreateRenegotiation_ServerWithoutRenegotiationInfo_IsRefusedWhereLegacyServersAreAccepted()
+    {
+        Tls12TestServer server = new(Ecdsa()) { SendRenegotiationInfo = false };
+        Tls12ClientHandshake completed = new(DefaultSettings with { AcceptsServerWithoutRenegotiationInfo = true }, SystemTlsRandomSource.Instance, new RecordingCertificateVerifier());
+        Tls12HandshakeOutput flight = Receive(completed, server.Answer(completed.Start().MessagesToSend[0].Bytes));
+        Receive(completed, server.ReceiveClientFlight(flight.MessagesToSend));
+        Assert.IsTrue(completed.IsComplete);
+        Tls12ClientHandshake renegotiation = completed.CreateRenegotiation();
+        Tls12TestServer again = new(Ecdsa()) { SendRenegotiationInfo = false };
+
+        Tls12HandshakeOutput output = Receive(renegotiation, again.Answer(renegotiation.Start().MessagesToSend[0].Bytes));
+
+        Assert.AreEqual(TlsAlertDescription.HandshakeFailure, renegotiation.Failure!.Alert);
+    }
+
     private static Tls12HandshakeOutput Receive(Tls12ClientHandshake client, List<Tls12OutgoingMessage> flight)
     {
         Tls12HandshakeOutput output = null!;

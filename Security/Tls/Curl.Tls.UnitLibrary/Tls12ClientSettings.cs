@@ -168,6 +168,13 @@ public sealed record Tls12ClientSettings
     public bool InsertEmptyFragment { get; init; } = true;
 
     /// <summary>
+    /// Gets a value indicating whether a connection's first handshake goes on with a server that sends no
+    /// <c>renegotiation_info</c>, as OpenSSL does with <c>SSL_OP_LEGACY_SERVER_CONNECT</c>; by default it is refused. A
+    /// renegotiation without it is refused either way.
+    /// </summary>
+    public bool AcceptsServerWithoutRenegotiationInfo { get; init; }
+
+    /// <summary>
     /// Gets where the connection's master secret is logged, as a <c>CLIENT_RANDOM</c> entry once
     /// the keys are installed, for a full handshake and a resumed one alike; <see langword="null" />
     /// to log nothing. curl's OpenSSL build logs to <c>SSLKEYLOGFILE</c> (BL-2327).

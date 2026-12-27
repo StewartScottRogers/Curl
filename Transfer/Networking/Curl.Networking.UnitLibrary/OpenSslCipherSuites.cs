@@ -270,7 +270,11 @@ internal static class OpenSslCipherSuites
 
     // Null when --ciphers names no suite; the policy's list may be empty.
     private static IReadOnlyList<TlsCipherSuite>? Tls12SuitesOf(string? ciphers, OpenSslSystemPolicy systemPolicy) =>
-        ciphers is null ? systemPolicy.Tls12Suites ?? DefaultTls12Suites : NamedOrNull(OpenSslCipherString.Expand(ciphers));
+        ciphers is null ? systemPolicy.Tls12Suites ?? DefaultTls12Suites : NamedUnderPolicy(ciphers, systemPolicy);
+
+    // Suite B turned on by openssl.cnf stays on: only a value that names a mode itself changes the list (BL-7460).
+    private static IReadOnlyList<TlsCipherSuite>? NamedUnderPolicy(string ciphers, OpenSslSystemPolicy systemPolicy) =>
+        systemPolicy.SuiteB is { } suiteB && OpenSslSuiteB.NamedBy(ciphers) is null ? suiteB.Suites : NamedOrNull(OpenSslCipherString.Expand(ciphers));
 
     // The same for --tls13-ciphers.
     private static IReadOnlyList<TlsCipherSuite>? Tls13SuitesOf(string? tls13Ciphers, OpenSslSystemPolicy systemPolicy) =>
