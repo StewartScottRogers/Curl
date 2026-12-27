@@ -16,9 +16,15 @@ public sealed class FakeMultiplexedStream(long streamId, byte[] incoming, int ch
 {
     private readonly TaskCompletionSource drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private readonly TaskCompletionSource writeHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private readonly TaskCompletionSource writesReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private int position;
 
     private int writes;
+
+    private int writesBegun;
 
     /// <inheritdoc />
     public long StreamId { get; } = streamId;
@@ -71,6 +77,11 @@ public sealed class FakeMultiplexedStream(long streamId, byte[] incoming, int ch
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (Incoming is not null)
+        {
+            return Incoming.ReadAsync(buffer, cancellationToken);
+        }
+
         return ReadsAfter is null ? ReadNow(buffer, cancellationToken) : ReadLaterAsync(buffer, cancellationToken);
     }
 
@@ -107,6 +118,34 @@ public sealed class FakeMultiplexedStream(long streamId, byte[] incoming, int ch
             return ValueTask.FromException(WriteException);
         }
 
+        return writesBegun++ < WritesBeforeHold ? WriteNow(buffer, endStream) : WriteOnceReleasedAsync(buffer, endStream, cancellationToken);
+    }
+
+    /// <summary>Gets what the server sends, pushed by the test, in place of the scripted bytes; <see langword="null" /> for those.</summary>
+    public PushedBytesConnection? Incoming { get; init; }
+
+    /// <summary>Gets how many writes finish at once; every later one waits, as flow control makes it, until <see cref="ReleaseHeldWrites" /> or <see cref="FailHeldWrites" />.</summary>
+    public int WritesBeforeHold { get; init; } = int.MaxValue;
+
+    /// <summary>Gets a task that completes once a write is held up.</summary>
+    public Task WriteHeld => writeHeld.Task;
+
+    /// <summary>Lets the write held up, and every later one, finish.</summary>
+    public void ReleaseHeldWrites() => writesReleased.SetResult();
+
+    /// <summary>Makes the write held up fail with <paramref name="failure" />.</summary>
+    /// <param name="failure">What the write throws.</param>
+    public void FailHeldWrites(Exception failure) => writesReleased.SetException(failure);
+
+    private async ValueTask WriteOnceReleasedAsync(ReadOnlyMemory<byte> buffer, bool endStream, CancellationToken cancellationToken)
+    {
+        writeHeld.TrySetResult();
+        await writesReleased.Task.WaitAsync(cancellationToken);
+        await WriteNow(buffer, endStream);
+    }
+
+    private ValueTask WriteNow(ReadOnlyMemory<byte> buffer, bool endStream)
+    {
         Written.Write(buffer.Span);
         IsEndedByClient |= endStream;
         EndCount += endStream ? 1 : 0;
