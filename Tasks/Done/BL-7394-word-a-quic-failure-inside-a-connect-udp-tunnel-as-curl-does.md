@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7394 — Word a QUIC failure inside a CONNECT-UDP tunnel as curl does
 
@@ -45,3 +45,4 @@ case above matches but the cleanly closed tunnel, which differs on purpose.
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 87064a92 1e413af4 6dbe281c c271975f.
+- 2026-12-27: Doing -> Done. CI run 52070601719 passed

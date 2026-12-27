@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-27
 ---
 # BL-7416 — Give exit 56 again when a server resets at once after a TLS 1.3 handshake under -k on Windows
 
@@ -26,7 +26,7 @@ A regression from commit 8b27a9990b (BL-7389), found by session lane 4 on 2026-1
 - [x] With a CA file, over TLS 1.2, and with resets at 1 s, 3 s and 8 s, nothing is further from curl than before; the counts are in the Notes.
 - [x] A focused, platform-neutral unit test pins it and fails without the fix.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -41,3 +41,4 @@ A regression from commit 8b27a9990b (BL-7389), found by session lane 4 on 2026-1
 
 - 2026-12-26: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: bdbb111f 050f5a77 748ececa c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52070601719 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Measure-CodeQuality.ps1]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-27
 ---
 # BL-7086 — Stop Measure-CodeQuality.ps1 -SkipTestRun from counting stale library copies
 
@@ -24,7 +24,7 @@ Reported by the lane that fixed BL-6994: it miscounts when a test output folder 
 
 - [x] With a stale copy planted in one test output folder, the script reports the right numbers or names the stale file and stops.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -40,3 +40,4 @@ Reported by the lane that fixed BL-6994: it miscounts when a test output folder 
 
 - 2026-12-22: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 6ae0d2d6 c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52070601719 passed
