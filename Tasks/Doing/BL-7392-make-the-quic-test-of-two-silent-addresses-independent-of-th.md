@@ -31,7 +31,8 @@ It failed once for session lane 4 on 2026-12-25, in a Linux container on a busy 
 Not reproduced: the unchanged test passed 424 runs (200 in a row, then 224 at 32 at once). The likely cause, from
 reading and not proven: the helper moved the clock on real time, so both dials' continuations could run at once on pool
 threads and write to `RecordingTransferEvents`' unsynchronised list, losing a line. The first criterion is left unticked
-for that reason. The test now moves the clock only when a dial waits on it, or after the first handshake's expiry line.
+for that reason. Ruled out: a change in the library (the test failed once without BL-7332, and passes unchanged here); and, from
+reading, the clock running ahead of a dial as the whole cause, since each attempt's 10 s runs from its own dial. The test now moves the clock only when a dial waits on it, or after the first handshake's expiry line.
 After the change: 0 failures of 424 runs, the same way, with the processor at 100%.
 
 ## Log
