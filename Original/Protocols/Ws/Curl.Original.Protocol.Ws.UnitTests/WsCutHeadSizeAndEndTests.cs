@@ -74,4 +74,26 @@ public sealed class WsCutHeadSizeAndEndTests
             StringAssert.StartsWith(events.Transcript.ElementAt(line + 1), "* Refused WebSocket upgrade: ");
         }
     }
+
+    [TestMethod]
+    [DataRow(Ok + "Content-Length: 99999999999999999999\r\nA: 1\r\n", 1)]
+    [DataRow("HTTP/1.1 103 E\r\n\r\n" + Ok + "Content-Length: 99999999999999999999\r\nA: 1\r\n", 1)]
+    [DataRow("HTTP/1.1 204 N\r\nContent-Length: 99999999999999999999\r\nA: 1\r\n", 0)]
+    public async Task ExecuteAsync_CancelledAfterAnOverflowingLength_SaysSoBeforeItsHeader(string reply, int lines)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var events = new RecordingTransferEvents();
+        var handler = new WsProtocolHandler(
+            new RecordingConnector(ConnectResult.Connected(new CancelledAfterReplyConnection(Encoding.Latin1.GetBytes(reply), cancellation), null)), new RecordingAuthenticator(), new FixedRandomSource());
+        var context = new TransferContext { Url = CurlUrl.Parse("ws://h/"), Output = new MemoryStream(), Events = events, CancellationToken = cancellation.Token };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await handler.ExecuteAsync(context).AsTask().WaitAsync(TimeSpan.FromSeconds(30)));
+
+        List<string> shown = [.. events.Transcript];
+        Assert.AreEqual(lines, shown.Count(line => line == "* Overflow Content-Length: value"));
+        if (lines > 0)
+        {
+            StringAssert.StartsWith(shown[shown.IndexOf("* Overflow Content-Length: value") + 1], "< Content-Length: ");
+        }
+    }
 }

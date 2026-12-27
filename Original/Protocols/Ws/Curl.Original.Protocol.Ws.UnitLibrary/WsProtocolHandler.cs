@@ -279,8 +279,17 @@ public sealed class WsProtocolHandler(
                 events.ReportInfo(WsContentLength.OverflowValue);
             }
 
+            ReportHttp10LineBefore(events, head.AsSpan(0, lineEnd), lineStart);
             events.ReportResponseHeader(line);
             lineStart = lineEnd;
+        }
+    }
+
+    private static void ReportHttp10LineBefore(ITransferEvents events, ReadOnlySpan<byte> headSoFar, int lineStart)
+    {
+        if (WsHttp10Lines.Before(headSoFar, lineStart) is { } info)
+        {
+            events.ReportInfo(info);
         }
     }
 
@@ -589,7 +598,7 @@ public sealed class WsProtocolHandler(
         }
 
         ReportSizeOfCutHead(context, received, shownLength);
-        await ReportCancelledInReplyHeadAsync(context, stopped, received.ToArray(), shownLength, report).ConfigureAwait(false);
+        await ReportCancelledInReplyHeadAsync(context, stopped, received.ToArray(), shownLength, report, OverflowLinesOfCutHead(context, received, shownLength)).ConfigureAwait(false);
         throw stopped;
     }
 
@@ -667,9 +676,9 @@ public sealed class WsProtocolHandler(
     /// Keeps what curl has of a reply <c>-m</c> cut inside its heads (STD-540): the lines read are reported and written,
     /// and <paramref name="report" /> goes on the cancellation for the engine to read.
     /// </summary>
-    private static async ValueTask ReportCancelledInReplyHeadAsync(ITransferContext context, Exception cancelled, byte[] heads, int shownLength, TransferReport report)
+    private static async ValueTask ReportCancelledInReplyHeadAsync(ITransferContext context, Exception cancelled, byte[] heads, int shownLength, TransferReport report, IReadOnlyList<int> overflowLineStarts)
     {
-        ReportHead(context.Events, heads[..shownLength], refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        ReportHead(context.Events, heads[..shownLength], refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts);
         await WriteHeadAsync(context.HeaderOutput, heads, CancellationToken.None).ConfigureAwait(false);
         cancelled.Data[CancelledReportDataKey] = report with { Timings = report.Timings! with { Completed = context.TimeProvider.GetTimestamp() } };
     }
@@ -681,6 +690,18 @@ public sealed class WsProtocolHandler(
         {
             context.Progress.ReportDownloaded(0, size);
         }
+    }
+
+    // Where, among all the bytes read, curl writes its overflow line before a header of a head -m cut (BL-7456).
+    private static IReadOnlyList<int> OverflowLinesOfCutHead(ITransferContext context, WsReceivedReplyHeads received, int shownLength)
+    {
+        byte[] head = received.LastHeadBefore(shownLength);
+        if (received.StatusCode is < 200 or 204 or 304 || context.Http?.IgnoreContentLength == true)
+        {
+            return [];
+        }
+
+        return [.. WsContentLength.Check(head, null).OverflowLineStarts.Select(start => start + shownLength - head.Length)];
     }
 
     /// <summary>
@@ -768,7 +789,7 @@ public sealed class WsProtocolHandler(
     /// <c>101</c> is bodyless and <c>--ignore-content-length</c> skips the header, so neither is checked.
     /// </summary>
     private static WsContentLengthCheck CheckContentLength(int statusCode, byte[] head, HttpRequestOptions options, long? maxFileSize) =>
-        statusCode == SwitchingProtocols || options.IgnoreContentLength
+        statusCode is SwitchingProtocols or 204 or 304 || options.IgnoreContentLength
             ? WsContentLengthCheck.Unchecked(head.Length)
             : WsContentLength.Check(head, maxFileSize);
 
