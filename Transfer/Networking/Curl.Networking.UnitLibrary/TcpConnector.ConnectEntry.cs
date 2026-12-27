@@ -146,21 +146,18 @@ public sealed partial class TcpConnector
     /// </para>
     /// </remarks>
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
-        ConnectWithinAsync(target, _connectTimeout, keepsTargetPort: false, cancellationToken);
+        ConnectWithinAsync(target, _connectTimeout, cancellationToken);
 
     /// <summary>
     /// Gives FTP's passive data connection's connector: it connects as this one does, through the
     /// same DNS cache, <c>--resolve</c> entries and connection numbering, but holds no connect to
     /// <c>--connect-timeout</c>, so only the caller's cancellation (with which the FTP handler applies
-    /// that timeout, ADR-1738), or the system giving up on a dial, ends it, and takes a matching <c>--connect-to</c> mapping's
-    /// host but keeps the target's port, the <c>EPSV</c> or <c>PASV</c> reply's, as curl 8.21.0's
-    /// <c>ftp.c</c> dials the data connection through <c>via_peer2</c>, the control connection's
-    /// mapped host with the new port (upstream test713, BL-1976, BL-2042).
+    /// that timeout, ADR-1738), or the system giving up on a dial, ends it.
     /// </summary>
     /// <returns>The connector.</returns>
     public IConnector ForFtpDataConnections() => new FtpDataConnector(this);
 
-    private async ValueTask<ConnectResult> ConnectWithinAsync(ConnectTarget target, TimeSpan connectLimit, bool keepsTargetPort, CancellationToken cancellationToken)
+    private async ValueTask<ConnectResult> ConnectWithinAsync(ConnectTarget target, TimeSpan connectLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
 
@@ -169,7 +166,7 @@ public sealed partial class TcpConnector
         var log = new NetworkDiagnosticLog(target.DiagnosticLog);
         try
         {
-            var result = await ConnectAndNumberAsync(target, connectLimit, keepsTargetPort, cancellationToken).ConfigureAwait(false);
+            var result = await ConnectAndNumberAsync(target, connectLimit, cancellationToken).ConfigureAwait(false);
             if (result.Connection is null)
             {
                 log.Failed(DiagnosticLogComponents.Connect, result.ExitCode, result.ErrorMessage);
@@ -184,12 +181,12 @@ public sealed partial class TcpConnector
         }
     }
 
-    private async ValueTask<ConnectResult> ConnectAndNumberAsync(ConnectTarget target, TimeSpan connectLimit, bool keepsTargetPort, CancellationToken cancellationToken)
+    private async ValueTask<ConnectResult> ConnectAndNumberAsync(ConnectTarget target, TimeSpan connectLimit, CancellationToken cancellationToken)
     {
         var started = timeProvider.GetTimestamp();
         LoadResolveEntriesUnlessLoaded(target.Events);
-        var destination = keepsTargetPort
-            ? DestinationOf(target) with { Port = target.Port }
+        var destination = target.ConnectToMatch is { } match
+            ? DestinationMatchedBy(match, target)
             : DestinationOf(target);
         if ((_resolveOverrides.ParseError ?? destination.ParseError) is { } parseError)
         {
@@ -234,16 +231,29 @@ public sealed partial class TcpConnector
         return new ConnectDestination(alternative.Host, alternative.Port, IsMapped: true, ParseError: null);
     }
 
+    /// <summary>
+    /// Gives where a connection whose <c>--connect-to</c> entries are matched against <paramref name="match" /> goes: the
+    /// matching entry's host, else <paramref name="target" />'s own, always on the target's port, as curl 8.24.0's
+    /// <c>ftp.c</c> dials the data connection through <c>via_peer2</c>, the control connection's mapped host with the
+    /// new port (upstream test713, BL-1976, BL-2042, STD-627).
+    /// </summary>
+    private ConnectDestination DestinationMatchedBy((string Host, int Port) match, ConnectTarget target)
+    {
+        var mapped = _connectToMappings.Map(match.Host, match.Port);
+        return mapped.IsMapped || mapped.ParseError is not null
+            ? mapped with { Port = target.Port }
+            : new ConnectDestination(target.Host, target.Port, IsMapped: false, ParseError: null);
+    }
+
     private long TakeConnectionNumber() => Interlocked.Increment(ref _nextConnectionNumber) - 1;
 
     /// <summary>
-    /// <see cref="ForFtpDataConnections" />'s connector: the owner's connect to the target as
-    /// given but for a <c>--connect-to</c> mapping's host, under the longest delay a .NET timer takes,
-    /// about 49.7 days, in place of the connect timeout.
+    /// <see cref="ForFtpDataConnections" />'s connector: the owner's connect under the longest delay a
+    /// .NET timer takes, about 49.7 days, in place of the connect timeout.
     /// </summary>
     private sealed class FtpDataConnector(TcpConnector owner) : IConnector
     {
         public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
-            owner.ConnectWithinAsync(target, LongestTimerDelay, keepsTargetPort: true, cancellationToken);
+            owner.ConnectWithinAsync(target, LongestTimerDelay, cancellationToken);
     }
 }
