@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7444 — Show reply header lines held when -m passes after the timeout message, as curl 8.24.0 does
 
@@ -32,3 +32,4 @@ A line no later byte showed whole is shown after the timeout message. curl's ord
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 1d4d1914.
+- 2026-12-27: Doing -> Done. CI run 52124707912 passed

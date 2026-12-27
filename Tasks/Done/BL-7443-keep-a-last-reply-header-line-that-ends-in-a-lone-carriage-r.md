@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7443 — Keep a last reply header line that ends in a lone carriage return, as curl 8.24.0 does
 
@@ -32,3 +32,4 @@ A header line ending in a lone CR joins the head, closed or timed out; a colon-l
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 9b020803.
+- 2026-12-27: Doing -> Done. CI run 52124707912 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7447 — Match curl on a cut reply head with a refused Content-Length or a refused line after 103
 
@@ -32,3 +32,4 @@ ws refuses a header once a byte of the next line is in, and a cut head with an a
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: cd3ee7aa.
+- 2026-12-27: Doing -> Done. CI run 52124707912 passed
