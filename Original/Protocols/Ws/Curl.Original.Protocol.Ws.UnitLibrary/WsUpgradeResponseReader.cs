@@ -136,6 +136,20 @@ internal static class WsUpgradeResponseReader
     }
 
     /// <summary>
+    /// Tells whether <paramref name="cutLine" /> is a status line cut after its carriage return, which curl 8.24.0
+    /// answers with <c>Invalid response header</c> (measured, BL-7402).
+    /// </summary>
+    internal static bool IsStatusLineCutAfterCarriageReturn(ReadOnlySpan<byte> cutLine) =>
+        cutLine.StartsWith("HTTP/"u8) && cutLine[^1] == (byte)'\r';
+
+    // The close came before a whole status line: one cut after its carriage return is not curl's empty reply.
+    private static WsTransferException EndedInStatusLine(ReadOnlySpan<byte> cutLine) =>
+        new(CurlExitCode.GotNothing, IsStatusLineCutAfterCarriageReturn(cutLine) ? WsInfoLines.InvalidResponseHeader : EmptyReply)
+        {
+            CutStatusLine = cutLine.ToArray(),
+        };
+
+    /// <summary>
     /// Ends a head the peer closed before its empty line, as curl 8.24.0 does (measured, BL-7127). With no whole
     /// status line it is an empty reply. A lone carriage return stays in the head. An unfinished line starting with a
     /// blank drops the header it would have folded into; with no unfinished line, a last header line curl refuses is
@@ -152,7 +166,7 @@ internal static class WsUpgradeResponseReader
     {
         if (heads.Length == headStart)
         {
-            throw new WsTransferException(CurlExitCode.GotNothing, EmptyReply);
+            throw EndedInStatusLine(unfinishedLine);
         }
 
         byte[] droppedLine = DropHeaderNeverShownWhole(unfinishedLine, headStart, heads);
