@@ -4,13 +4,11 @@ using System.Security.Cryptography.X509Certificates;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
-using CertificateRequest = System.Security.Cryptography.X509Certificates.CertificateRequest;
-
 namespace Curl.Networking;
 
 /// <summary>
 /// BL-7374: a PKCS#12 passphrase with a character outside the basic multilingual plane, here U+1F511 between k and y.
-/// Measured with a file .NET wrote: curl 8.24.0 with OpenSSL and the <c>curl.exe</c> of Windows use it; curl 8.24.0 with
+/// The MAC is built by the test, since .NET on Linux writes another. Measured: curl 8.24.0 with OpenSSL and the <c>curl.exe</c> of Windows use it; curl 8.24.0 with
 /// LibreSSL does not.
 /// </summary>
 [TestClass]
@@ -61,10 +59,7 @@ public sealed class Pkcs12SupplementaryCharacterPassphraseTests
     public void AHandCheckedMac_IsVerifiedByItsPassphraseAlone(string hash, string passphrase, bool isLoaded)
     {
         using var key = RSA.Create(2048);
-        using var certificate = Pkcs12FileBuilder.CertificateFor("1.2.840.113549.1.1.1", key.ExportRSAPublicKey());
-        var file = hash == "SHA1"
-            ? Pkcs12FileBuilder.WithMac(Passphrase, Pkcs12FileBuilder.Safe(Pkcs12FileBuilder.CertificateBag(certificate)), Pkcs12FileBuilder.Safe(Pkcs12FileBuilder.KeyBag(key.ExportPkcs8PrivateKey())))
-            : certificate.CopyWithPrivateKey(key).ExportPkcs12(Pkcs12ExportPbeParameters.Pbes2Aes256Sha256, Passphrase);
+        var file = FileOf(new HashAlgorithmName(hash), key);
         Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, "client.p12");
         File.WriteAllBytes(path, file);
@@ -80,14 +75,23 @@ public sealed class Pkcs12SupplementaryCharacterPassphraseTests
         Assert.AreEqual(isLoaded ? null : CurlExitCode.SslCertProblem, failure?.ExitCode);
     }
 
+    private static byte[] FileOf(HashAlgorithmName hash, RSA key)
+    {
+        using var certificate = Pkcs12FileBuilder.CertificateFor("1.2.840.113549.1.1.1", key.ExportRSAPublicKey());
+        return Pkcs12FileBuilder.WithMac(
+            Passphrase,
+            2048,
+            hash,
+            Pkcs12FileBuilder.Safe(Pkcs12FileBuilder.CertificateBag(certificate)),
+            Pkcs12FileBuilder.Safe(Pkcs12FileBuilder.KeyBag(key.ExportPkcs8PrivateKey())));
+    }
+
     private (X509Certificate2? Certificate, ConnectResult? Failure) Load(ClientCertificateLibrary library)
     {
         using var key = RSA.Create(2048);
-        using var certificate = new CertificateRequest("CN=client", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
-            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
         Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, "client.p12");
-        File.WriteAllBytes(path, certificate.ExportPkcs12(Pkcs12ExportPbeParameters.Pbes2Aes256Sha256, Passphrase));
+        File.WriteAllBytes(path, FileOf(HashAlgorithmName.SHA256, key));
 
         var result = library == ClientCertificateLibrary.Schannel
             ? ClientCertificateLoader.LoadAsSchannelBuild(path, Passphrase, null, new Fakes.FakeClientCertificateStore())

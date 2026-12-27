@@ -85,21 +85,33 @@ internal static class Pkcs12Decryption
     {
         while (bags.HasData)
         {
-            var encodedBag = bags.ReadEncodedValue();
-            var bag = new AsnReader(encodedBag, AsnEncodingRules.BER).ReadSequence();
-            var (bagType, value) = Pkcs12Structure.ReadTypedValue(bag);
-            if (bagType == Pkcs12Structure.SafeContentsBagOid)
-            {
-                WriteBags(writer, value.ReadSequence(), keys?.ForNestedBags);
-            }
-            else if (bagType is not (Pkcs12Structure.KeyBagOid or Pkcs12Structure.ShroudedKeyBagOid))
-            {
-                writer.WriteEncodedValue(encodedBag.Span);
-            }
-            else if (keys?.PrivateKeyInfoOf(bagType, value.ReadEncodedValue().ToArray()) is { } privateKeyInfo)
-            {
-                WriteKeyBag(writer, privateKeyInfo, bag);
-            }
+            WriteBag(writer, bags.ReadEncodedValue(), keys);
+        }
+    }
+
+    private static void WriteBag(AsnWriter writer, ReadOnlyMemory<byte> encodedBag, IPrivateKeyChoice? keys)
+    {
+        var bag = new AsnReader(encodedBag, AsnEncodingRules.BER).ReadSequence();
+        var (bagType, value) = Pkcs12Structure.ReadTypedValue(bag);
+        if (bagType == Pkcs12Structure.SafeContentsBagOid)
+        {
+            WriteBags(writer, value.ReadSequence(), keys?.ForNestedBags);
+        }
+        else if (bagType is Pkcs12Structure.KeyBagOid or Pkcs12Structure.ShroudedKeyBagOid)
+        {
+            WriteChosenKey(writer, keys, bagType, value, bag);
+        }
+        else
+        {
+            writer.WriteEncodedValue(encodedBag.Span);
+        }
+    }
+
+    private static void WriteChosenKey(AsnWriter writer, IPrivateKeyChoice? keys, string bagType, AsnReader value, AsnReader bag)
+    {
+        if (keys?.PrivateKeyInfoOf(bagType, value.ReadEncodedValue().ToArray()) is { } privateKeyInfo)
+        {
+            WriteKeyBag(writer, privateKeyInfo, bag);
         }
     }
 
@@ -174,7 +186,7 @@ internal static class Pkcs12Decryption
             }
 
             _hasFoundKey = true;
-            return ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes);
+            return Pkcs12RsaKeyParts.MadeConsistent(ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes));
         }
     }
 

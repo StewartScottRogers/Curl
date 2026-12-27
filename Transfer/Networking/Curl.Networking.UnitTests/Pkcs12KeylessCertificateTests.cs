@@ -40,6 +40,7 @@ public sealed class Pkcs12KeylessCertificateTests
     [DataRow("key of another certificate")]
     [DataRow("nested key")]
     [DataRow("nested certificate and key")]
+    [DataRow("doubly nested key")]
     public void LoadAsSchannelBuild_NoKeyForTheCertificate_IsExit58(string content)
     {
         var path = WriteFile(content);
@@ -57,6 +58,8 @@ public sealed class Pkcs12KeylessCertificateTests
     [DataRow("nested key", "LibreSsl")]
     [DataRow("nested certificate and key", "OpenSsl")]
     [DataRow("nested certificate and key", "LibreSsl")]
+    [DataRow("doubly nested key", "OpenSsl")]
+    [DataRow("key after a nested certificate", "OpenSsl")]
     public void LoadAsOpenSslBuild_ANestedKey_IsUsed(string content, string libraryName)
     {
         var path = WriteFile(content);
@@ -91,6 +94,8 @@ public sealed class Pkcs12KeylessCertificateTests
             "certificate alone" => [certificateBag],
             "key of another certificate" => [certificateBag, KeyBag(PrivateKeyInfo(Rsa, other))],
             "nested key" => [certificateBag, TypedValue(SafeContentsBagOid, Sequence(keyBag))],
+            "doubly nested key" => [certificateBag, TypedValue(SafeContentsBagOid, Sequence(TypedValue(SafeContentsBagOid, Sequence(keyBag))))],
+            "key after a nested certificate" => [TypedValue(SafeContentsBagOid, Sequence(certificateBag)), keyBag],
             _ => [TypedValue(SafeContentsBagOid, Sequence(certificateBag, keyBag))],
         };
         Directory.CreateDirectory(_directory);

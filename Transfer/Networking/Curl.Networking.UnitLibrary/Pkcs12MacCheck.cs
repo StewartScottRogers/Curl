@@ -35,14 +35,9 @@ internal static class Pkcs12MacCheck
 
             var expected = digestInfo.ReadOctetString();
             var salt = macData.ReadOctetString();
-            var iterations = 1;
-            if (macData.HasData && !macData.TryReadInt32(out iterations))
-            {
-                return false;
-            }
-
+            var iterations = macData.HasData && macData.TryReadInt32(out var written) ? Math.Max(written, 1) : 1;
             var key = CryptographicOperations.HashData(hash, []);
-            Pkcs12KeyDerivation.Derive(hash, passphrase, salt, Math.Max(iterations, 1), Pkcs12KeyDerivation.MacKey, key);
+            Pkcs12KeyDerivation.Derive(hash, passphrase, salt, iterations, Pkcs12KeyDerivation.MacKey, key);
             var isVerified = CryptographicOperations.FixedTimeEquals(CryptographicOperations.HmacData(hash, key, authenticatedSafe), expected);
             CryptographicOperations.ZeroMemory(key);
             return isVerified;

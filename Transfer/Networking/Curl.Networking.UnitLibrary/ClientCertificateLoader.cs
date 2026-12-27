@@ -625,9 +625,10 @@ internal static class ClientCertificateLoader
         byte[] contents,
         int securityLevel)
     {
-        // Without a certificate that has its private key in the file, the BCL gives one without a key.
+        // Without a certificate that has its private key in the file, the BCL gives one without a key. It pairs the two by their
+        // localKeyID alone, where OpenSSL takes a certificate only when the key is its own (BL-7378).
         var certificate = X509CertificateLoader.LoadPkcs12(contents, null, Pkcs12KeyStorage);
-        if (!certificate.HasPrivateKey)
+        if (!certificate.HasPrivateKey || !IsKeyOfItsCertificate(certificate))
         {
             certificate.Dispose();
             return Failed(TlsFailureMessages.OpenSslPkcs12ClientCertificateMissing);
@@ -640,6 +641,27 @@ internal static class ClientCertificateLoader
         }
 
         return (WithFurtherCertificates(certificate, CertificatesBeside(certificate, certificates), securityLevel), null);
+    }
+
+    // Whether what the RSA or EC private key signs verifies with the certificate's public key. Other algorithms are left unchecked.
+    private static bool IsKeyOfItsCertificate(X509Certificate2 certificate)
+    {
+        byte[] signed = [1];
+        using var rsa = certificate.GetRSAPrivateKey();
+        if (rsa is not null)
+        {
+            using var publicKey = certificate.GetRSAPublicKey()!;
+            return publicKey.VerifyData(signed, rsa.SignData(signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        }
+
+        using var ecdsa = certificate.GetECDsaPrivateKey();
+        if (ecdsa is null)
+        {
+            return true;
+        }
+
+        using var ecPublicKey = certificate.GetECDsaPublicKey()!;
+        return ecPublicKey.VerifyData(signed, ecdsa.SignData(signed, HashAlgorithmName.SHA256), HashAlgorithmName.SHA256);
     }
 
     // The PKCS#12 file's key when it is one HandBuiltPrivateKeyReader reads, which the BCL's loader refuses (BL-7257), or null.

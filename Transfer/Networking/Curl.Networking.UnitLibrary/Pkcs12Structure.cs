@@ -100,18 +100,21 @@ internal static class Pkcs12Structure
     {
         while (bags.HasData)
         {
-            var (bagType, value) = ReadTypedValue(bags.ReadSequence());
-            if (bagType is KeyBagOid or ShroudedKeyBagOid)
+            if (KeyBagIn(bags.ReadSequence()) is { } found)
             {
-                return (bagType, value.ReadEncodedValue().ToArray());
-            }
-
-            if (bagType == SafeContentsBagOid && FirstKeyBagAmong(value.ReadSequence()) is { } nested)
-            {
-                return nested;
+                return found;
             }
         }
 
         return null;
+    }
+
+    // The bag itself when it holds a key, or the first key among the bags it holds.
+    private static (string BagType, byte[] Value)? KeyBagIn(AsnReader bag)
+    {
+        var (bagType, value) = ReadTypedValue(bag);
+        return bagType is KeyBagOid or ShroudedKeyBagOid ? (bagType, value.ReadEncodedValue().ToArray())
+            : bagType == SafeContentsBagOid ? FirstKeyBagAmong(value.ReadSequence())
+            : null;
     }
 }
