@@ -270,6 +270,9 @@ internal sealed class HttpResponseHeadReader
     /// <summary>The <c>-v</c> line after <see cref="cutOffLines" />, or <see langword="null" /> for none.</summary>
     private string? cutOffInfoLine;
 
+    // What came of a status line refused as not beginning HTTP/.
+    private byte[] refusedStatusBytes = [];
+
     // The whole colon-less header line held while the byte after it is awaited.
     private byte[]? colonlessLineHeld;
 
@@ -705,7 +708,7 @@ internal sealed class HttpResponseHeadReader
         {
             throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidStatusLine)
             {
-                HeadBytesBeforeFailure = builder.HeadBytesSoFar(),
+                HeadBytesBeforeFailure = [.. builder.HeadBytesSoFar(), .. BeginsAsALineEnding(refusedStatusBytes) ? refusedStatusBytes : []],
                 StatusLineBeforeFailure = headStatusLine,
                 ContentTypeBeforeFailure = builder.ContentType,
             };
@@ -834,10 +837,15 @@ internal sealed class HttpResponseHeadReader
         catch (HttpTransferException refusal) when (refusal.Message == HttpTransferMessages.Http09NotAllowed)
         {
             Events.ReportInfo(Http09RefusalInfo(afterInterimHead));
-            Events.ReportResponseHeader(lines.TakeRemaining());
+            refusedStatusBytes = lines.TakeRemaining();
+            Events.ReportResponseHeader(refusedStatusBytes);
             throw;
         }
     }
+
+    // After an interim head curl keeps refused bytes that begin with a CR or LF in -D and %{size_header}, and draws no
+    // "Invalid response header" for a blank line (measured, BL-7403).
+    private static bool BeginsAsALineEnding(byte[] bytes) => bytes is [(byte)'\r' or (byte)'\n', ..];
 
     private static string Http09RefusalInfo(bool afterInterimHead) =>
         afterInterimHead ? HttpTransferMessages.InvalidStatusLine : HttpTransferMessages.Http09NotAllowed;
@@ -856,8 +864,13 @@ internal sealed class HttpResponseHeadReader
         catch (HttpTransferException refusal) when (refusal.Message == HttpTransferMessages.Http09NotAllowed)
         {
             Events.ReportInfo(Http09RefusalInfo(afterInterimHead));
+            refusedStatusBytes = bytes;
             Events.ReportResponseHeader(bytes);
-            Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+            if (!(afterInterimHead && BeginsAsALineEnding(bytes)))
+            {
+                Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+            }
+
             throw;
         }
     }

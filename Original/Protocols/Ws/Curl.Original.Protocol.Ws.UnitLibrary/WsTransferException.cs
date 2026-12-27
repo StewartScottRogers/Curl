@@ -22,4 +22,13 @@ internal sealed class WsTransferException(CurlExitCode exitCode, string message)
 
     /// <summary>Gets what came of a status line the close cut, which <c>-v</c> shows before the failure.</summary>
     internal byte[] CutStatusLine { get; init; } = [];
+
+    /// <summary>Gets what came of a status line refused after an interim head, which <c>-v</c> shows after the failure.</summary>
+    internal byte[] RefusedStatusLine { get; init; } = [];
+
+    /// <summary>
+    /// Gets the part of <see cref="RefusedStatusLine" /> curl keeps in <c>-D</c> and <c>%{size_header}</c>: all of it
+    /// when it begins with a CR or LF, else none (measured, BL-7403).
+    /// </summary>
+    internal byte[] KeptStatusBytes => RefusedStatusLine is [(byte)'\r' or (byte)'\n', ..] ? RefusedStatusLine : [];
 }

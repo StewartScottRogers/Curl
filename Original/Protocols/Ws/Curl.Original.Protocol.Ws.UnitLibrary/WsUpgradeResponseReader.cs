@@ -389,8 +389,9 @@ internal static class WsUpgradeResponseReader
     {
         if (!WsStatusLine.CanBegin(received))
         {
+            int lineFeed = received.IndexOf((byte)'\n');
             throw afterInterimHead
-                ? new WsTransferException(CurlExitCode.WeirdServerReply, InvalidStatusLine)
+                ? new WsTransferException(CurlExitCode.WeirdServerReply, InvalidStatusLine) { RefusedStatusLine = received[..(lineFeed < 0 ? received.Length : lineFeed + 1)].ToArray() }
                 : new WsTransferException(CurlExitCode.UnsupportedProtocol, WsStatusLine.Http09NotAllowed);
         }
     }
