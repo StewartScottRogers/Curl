@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7402 — Match curl's -v lines and message for a status line cut after its carriage return
 
@@ -33,3 +33,4 @@ Cases c1-c6 give curl's exit, -v, -D and -w numbers over http and ws. Measured w
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 51937988 184db2a0.
+- 2026-12-27: Doing -> Done. CI run 52097891743 passed

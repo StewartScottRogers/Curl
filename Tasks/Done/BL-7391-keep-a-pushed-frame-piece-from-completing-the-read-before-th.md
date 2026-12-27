@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/ReadAheadConnectionStreamTests.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7391 — Keep a pushed frame piece from completing the read before the test waits for it
 
@@ -41,3 +41,4 @@ Seen by session lane 6 on 2026-12-25 on Windows in the full check of BL-7362, on
 
 - 2026-12-25: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: bfdbe07f c2b41675 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52097891743 passed
