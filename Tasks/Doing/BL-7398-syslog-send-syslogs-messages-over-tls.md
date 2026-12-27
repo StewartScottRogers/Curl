@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: [BL-7397]
-touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Client, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport/Tls, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Transport/Tls, Documentation/Protocols.md, README.md]
+touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Client, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport/Tls, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Transport/Tls, Documentation/Protocols.md, README.md, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Internals.md, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Client, Hosts/Curl/Curl.Console.UnitTests/SyslogsCommandLineTests.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Syslog, Documentation/Conformance/Extended/CurlSurface-Transfer.md, Documentation/Conformance/Extended/CurlSurface-Transfer-Syslog.md, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-25
 completed:
@@ -24,15 +24,19 @@ RFC 5425. The TLS options (`-k`, `--cacert`, `--cert`, `--key`) come from the sh
 
 ## Acceptance criteria
 
-- [ ] `syslogs://` uses TLS on port 6514 by default, and `--syslog-transport` does not change it.
-- [ ] `close_notify` is sent after the last message and before the connection closes; a test proves the order.
-- [ ] A certificate that is not trusted is exit 60 with nothing sent (case C4); `-k` and `--cacert` make it work, and a client certificate is presented when the server asks for one.
-- [ ] Cases S1 to S6 give the same bytes inside TLS as over TCP.
-- [ ] Help, `--ai-help`, `Documentation/Protocols.md` and `README.md` name `syslogs`.
-- [ ] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
+- [x] `syslogs://` uses TLS on port 6514 by default, and `--syslog-transport` does not change it.
+- [x] `close_notify` is sent after the last message and before the connection closes; a test proves the order.
+- [x] A certificate that is not trusted is exit 60 with nothing sent (case C4); `-k` and `--cacert` make it work, and a client certificate is presented when the server asks for one.
+- [x] Cases S1 to S6 give the same bytes inside TLS as over TCP.
+- [x] Help, `--ai-help`, `Documentation/Protocols.md` and `README.md` name `syslogs`.
+- [x] Changed libraries stay inside the four quality gates by `Measure-CodeQuality.ps1`.
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- ADR-1973. The built curl sent S1-S6 to a loopback TLS receiver with the TCP bytes, under TLS 1.3 and 1.2; each stream ended cleanly after close_notify, and C4 gave exit 60 with nothing sent.
+- On Windows a PEM --cert/--key is exit 58, as with Schannel curl; a PKCS#12 client certificate is presented. PEM --cert/--key is tested off Windows.
+- Gates: the Syslog library has no failing member.
 
 ## Log
 

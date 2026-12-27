@@ -6,8 +6,8 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.Syslog.Client;
 
 /// <summary>
-/// Serves <c>syslog://host[:port]/</c>: sends <c>-d</c>'s text as one RFC 5424 message, or one message for each line of
-/// <c>-T</c>'s upload, over the transport <c>--syslog-transport</c> names (UDP by default). Nothing is written to the
+/// Serves <c>syslog://host[:port]/</c> and <c>syslogs://host[:port]/</c>: sends <c>-d</c>'s text as one RFC 5424 message, or one message for each line of
+/// <c>-T</c>'s upload, over TLS for <c>syslogs:</c>, else the transport <c>--syslog-transport</c> names (UDP by default). Nothing is written to the
 /// output, and exit 0 means sent, not received. Every refusal is made before a connection is opened.
 /// </summary>
 /// <param name="services">Curl's connection services.</param>
@@ -15,7 +15,7 @@ namespace Curl.Extended.Protocol.Syslog.Client;
 internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Func<string> hostName) : IProtocolHandler
 {
     /// <inheritdoc />
-    public IReadOnlyCollection<string> SupportedSchemes { get; } = [SyslogUrl.Scheme];
+    public IReadOnlyCollection<string> SupportedSchemes { get; } = [SyslogUrl.Scheme, SyslogUrl.SecureScheme];
 
     /// <inheritdoc />
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
@@ -66,13 +66,13 @@ internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Fu
     {
         if (context.Credentials is not null || context.Url.User is not null)
         {
-            throw new SyslogException(CurlExitCode.NotBuiltIn, "syslog:// has no login: give no user name or password, neither with -u nor in the URL");
+            throw new SyslogException(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// has no login: give no user name or password, neither with -u nor in the URL");
         }
     }
 
     private static void RefuseSslRequired(ITransferContext context)
     {
-        if (context.SslLevel == TransportSecurityLevel.Required)
+        if (context.SslLevel == TransportSecurityLevel.Required && context.Url.Scheme == SyslogUrl.Scheme)
         {
             throw new SyslogException(CurlExitCode.UseSslFailed, "Requested SSL level failed: syslog:// sends in clear text; use syslogs://");
         }

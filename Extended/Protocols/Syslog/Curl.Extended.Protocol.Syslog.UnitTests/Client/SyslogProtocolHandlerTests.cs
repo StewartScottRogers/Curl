@@ -254,11 +254,11 @@ public sealed class SyslogProtocolHandlerTests
     }
 
     [TestMethod]
-    public void SupportedSchemes_IsSyslog()
+    public void SupportedSchemes_AreSyslogAndSyslogs()
     {
         IProtocolHandler handler = SyslogExtension.CreateHandler(Services(new FakeSyslogNetwork()));
 
-        CollectionAssert.AreEqual(new[] { "syslog" }, handler.SupportedSchemes.ToArray());
+        CollectionAssert.AreEqual(new[] { "syslog", "syslogs" }, handler.SupportedSchemes.ToArray());
     }
 
     [TestMethod]

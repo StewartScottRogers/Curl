@@ -28,7 +28,7 @@ internal sealed class SyslogTexts
 
         return context.PostData is { } postData
             ? new SyslogTexts(lines: null, postData.ToArray())
-            : throw new SyslogException(CurlExitCode.FailedInit, "syslog:// has nothing to send: give -d <text> or -T <file>");
+            : throw new SyslogException(CurlExitCode.FailedInit, $"{context.Url.Scheme}:// has nothing to send: give -d <text> or -T <file>");
     }
 
     /// <summary>Gives the next text, or <see langword="null" /> when none is left.</summary>
