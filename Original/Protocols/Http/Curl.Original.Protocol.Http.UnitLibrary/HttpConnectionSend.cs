@@ -101,7 +101,7 @@ internal static class HttpConnectionSend
 
     // A TLS handshake deferred to the first write (--tls-earlydata, BL-1105) fails as the
     // connect would have, and a proxy's end of an HTTP/2 tunnel as the receive that met it,
-    // exit 56 (STD-523); any other failed write is exit 55.
+    // exit 56 (STD-523); any other failed write is exit 55, with the socket error's words, a -v line too (BL-7384), if one failed it.
     internal static HttpTransferException SendFailed(IOException exception) => exception switch
     {
         DeferredTlsHandshakeFailedException handshake => new(handshake.ExitCode, handshake.Message),

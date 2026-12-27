@@ -119,6 +119,29 @@ public sealed class Http2ContinueWaitStatusTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ASendFailsAfterA200WhileTheBodyWaitedForWindow_DeliversTheResponseThenFailsWith55()
+    {
+        // The window opens for the stream only, so the write that fails is the body's.
+        byte[] answer =
+        [
+            .. Response(Headers("200", endsStream: false))[SettingsFrameLength..],
+            .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateWindowUpdate(0, 65535)),
+            .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateWindowUpdate(1, 65535)),
+        ];
+        StagedConnection server = new([(_ => true, Response()), (written => written.Length > 65535, answer), (_ => true, Response(Data("fin\n"))[SettingsFrameLength..])]);
+        RecordingTransferEvents events = new();
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+
+        Task<TransferResult> transfer = StartAsync(new FailsTheWritesPastTheFirstWindowConnection(server, () => server.Written.Length), events, time, body: new byte[200000]);
+        time.Advance(HttpRequestOptions.DefaultContinueWait);
+        TransferResult result = await transfer.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(200, result.Report!.ResponseCode);
+        Assert.AreEqual(4, result.Report.DownloadSize);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_A100DuringTheWait_PrintsItsHeadAndSendsTheBodyWithoutWaiting()
     {
         byte[] response = Response(Headers("100", endsStream: false), Headers("200", endsStream: true));
@@ -451,6 +474,23 @@ public sealed class Http2ContinueWaitStatusTests
         public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary><paramref name="inner" />, except that it fails every write once the first window's 65535 body bytes were written.</summary>
+    private sealed class FailsTheWritesPastTheFirstWindowConnection(IConnection inner, Func<int> writtenLength) : IConnection
+    {
+        public bool IsSecure => inner.IsSecure;
+
+        public EndPoint? RemoteEndPoint => inner.RemoteEndPoint;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => inner.ReadAsync(buffer, cancellationToken);
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+            writtenLength() > 65535 ? throw new IOException("The connection is gone.") : inner.WriteAsync(buffer, cancellationToken);
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
     /// <summary><paramref name="inner" />, except that it fails the write of an RST_STREAM frame.</summary>
