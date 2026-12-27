@@ -295,8 +295,9 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
 
     /// <summary>
     /// Connects <paramref name="socket" /> to <paramref name="endPoint" /> through <see cref="ConnectAsync" />,
-    /// and when the socket was bound to a local port (<c>--local-port</c>) throws a failure as a
-    /// <see cref="BoundConnectFailedException" /> naming that end, as curl's failed-connect line does (BL-3306).
+    /// and when the failed socket has a local port, one <c>--local-port</c> bound or one the system gave, throws the
+    /// failure as a <see cref="BoundConnectFailedException" /> naming that end, as curl's failed-connect line does
+    /// (BL-3306, BL-7355).
     /// </summary>
     [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
     private async ValueTask<Socket> ConnectFromBoundEndAsync(Socket socket, IPEndPoint endPoint, CancellationToken cancellationToken)
@@ -328,8 +329,27 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
         }
 
         FailRefusedLoopbackAtOnce(socket, endPoint);
+        BindToAnyPortOffWindows(socket, OperatingSystem.IsWindows());
         await socket.ConnectAsync(endPoint, cancellationToken).ConfigureAwait(false);
         return socket;
+    }
+
+    /// <summary>
+    /// Binds a not yet bound <paramref name="socket" /> to any address and port of its family, off Windows, so that
+    /// a failed connect still has a local end to name, as curl's <c>-v</c> line does (BL-7355, ADR-1985). .NET
+    /// gives no <see cref="Socket.LocalEndPoint" /> for a socket whose connect failed unless the socket was bound,
+    /// and on Windows it binds every socket itself before connecting.
+    /// </summary>
+    /// <param name="socket">The socket about to connect.</param>
+    /// <param name="isWindows">Whether the process runs on Windows.</param>
+    internal static void BindToAnyPortOffWindows(Socket socket, bool isWindows)
+    {
+        if (isWindows || socket.IsBound)
+        {
+            return;
+        }
+
+        socket.Bind(new IPEndPoint(socket.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, 0));
     }
 
     /// <summary>
