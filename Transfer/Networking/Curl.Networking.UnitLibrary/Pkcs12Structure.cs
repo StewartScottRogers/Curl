@@ -18,6 +18,9 @@ internal static class Pkcs12Structure
     /// <summary>The bag of an encrypted private key, an <c>EncryptedPrivateKeyInfo</c>.</summary>
     public const string ShroudedKeyBagOid = "1.2.840.113549.1.12.10.1.2";
 
+    /// <summary>The bag that holds further bags, a <c>SafeContents</c> inside a <c>SafeContents</c>.</summary>
+    public const string SafeContentsBagOid = "1.2.840.113549.1.12.10.1.6";
+
     internal static readonly Asn1Tag ExplicitValue = new(TagClass.ContextSpecific, 0, isConstructed: true);
 
     /// <summary>Reads the file as far as its safes.</summary>
@@ -86,19 +89,26 @@ internal static class Pkcs12Structure
         return (type, typedValue.ReadSequence(ExplicitValue));
     }
 
-    /// <summary>Finds the first private key in a safe, encrypted or not.</summary>
+    /// <summary>Finds the first private key in a safe, encrypted or not, bags inside bags included, as OpenSSL and LibreSSL do.</summary>
     /// <param name="safeContents">The safe's <c>SafeContents</c>, a sequence of bags.</param>
     /// <returns><see cref="KeyBagOid" /> or <see cref="ShroudedKeyBagOid" /> with the bag's value, or <see langword="null" /> without a key.</returns>
     /// <exception cref="AsnContentException">The safe is malformed.</exception>
-    public static (string BagType, byte[] Value)? FirstKeyBag(byte[] safeContents)
+    public static (string BagType, byte[] Value)? FirstKeyBag(byte[] safeContents) =>
+        FirstKeyBagAmong(new AsnReader(safeContents, AsnEncodingRules.BER).ReadSequence());
+
+    private static (string BagType, byte[] Value)? FirstKeyBagAmong(AsnReader bags)
     {
-        var bags = new AsnReader(safeContents, AsnEncodingRules.BER).ReadSequence();
         while (bags.HasData)
         {
             var (bagType, value) = ReadTypedValue(bags.ReadSequence());
             if (bagType is KeyBagOid or ShroudedKeyBagOid)
             {
                 return (bagType, value.ReadEncodedValue().ToArray());
+            }
+
+            if (bagType == SafeContentsBagOid && FirstKeyBagAmong(value.ReadSequence()) is { } nested)
+            {
+                return nested;
             }
         }
 

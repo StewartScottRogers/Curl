@@ -193,7 +193,15 @@ internal static class ClientCertificateLoader
         {
             // Windows' own import gets only keys already decrypted: it ends the process for some that do not decrypt (ADR-1933).
             decrypted = Pkcs12Decryption.WithEveryUsableKey(contents, passphrase ?? string.Empty);
-            return (X509CertificateLoader.LoadPkcs12(decrypted, null, Pkcs12KeyStorage), null);
+            var certificate = X509CertificateLoader.LoadPkcs12(decrypted, null, Pkcs12KeyStorage);
+            if (certificate.HasPrivateKey)
+            {
+                return (certificate, null);
+            }
+
+            // Windows' import takes such a file, and curl then finds no certificate with a key in it (BL-7372).
+            certificate.Dispose();
+            return Failed(TlsFailureMessages.SchannelClientCertificateNotInFile(path));
         }
         catch (Exception exception) when (exception is AsnContentException or CryptographicException)
         {
