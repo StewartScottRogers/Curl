@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Connectors.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-26
 ---
 # BL-7354 — End an --http3 handshake at ngtcp2's 10 seconds when -m is longer
 
@@ -38,3 +38,4 @@ Tests: `QuicHandshakeTimeoutBesideMaxTimeTests`, on `ManualTimeProvider`. They w
 
 - 2026-12-24: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 3c15e3db c1c60e77 c271975f.
+- 2026-12-26: Doing -> Done. CI run 52044000204 passed
