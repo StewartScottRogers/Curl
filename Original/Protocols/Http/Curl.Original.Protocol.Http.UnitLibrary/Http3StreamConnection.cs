@@ -129,6 +129,9 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// </summary>
     internal bool IsUploadStopped => StopsUploadAtErrorStatus && isErrorStatusReceived;
 
+    /// <summary>Gets a value indicating whether a final 2xx head has been received.</summary>
+    internal bool HasReceivedFinal2xx => isFinalHeadReceived && !isErrorStatusReceived;
+
     /// <summary>
     /// Gets whether the server asked the stream to stop sending (STOP_SENDING) while the body went
     /// out: the body writer sends no further piece, and the stream is not ended again (BL-6402).

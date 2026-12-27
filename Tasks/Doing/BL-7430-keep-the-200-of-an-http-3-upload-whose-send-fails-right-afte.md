@@ -22,11 +22,21 @@ BL-7426 (746bbda694) proved that Curl could lose a `200` over HTTP/2: the body w
 
 ## Acceptance criteria
 
-- [ ] The Notes say, with the evidence, whether an HTTP/3 upload can lose a received 2xx in this way.
-- [ ] If it can, it is fixed, and a deterministic, platform-neutral unit test that fails without the fix pins it. If it cannot, a test pins that the 200 is reported.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The Notes say, with the evidence, whether an HTTP/3 upload can lose a received 2xx in this way.
+- [x] If it can, it is fixed, and a deterministic, platform-neutral unit test that fails without the fix pins it. If it cannot, a test pins that the 200 is reported.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+It can, in a narrower way than HTTP/2. A body slice's failed write does not throw once a head has arrived
+(`Http3StreamConnection.IsWrittenAsync` keeps the failure for the read of the response). The write that does throw is
+the empty FIN write of `EndRequestAsync`, sent after a body of unknown length: a QUIC connection that has idled out
+fails it with exit 55 (`QuicHandshakeFailures.IdleTimeout`). `SendBodyBefore2xxAsync` then holds that failure only
+when `AnsweredWithFinal2xx` is true, and that was true only once the wait's own read of the status line had run, so a
+`200` the body write had already taken could be lost. Fixed as in BL-7426: `Http3StreamConnection.HasReceivedFinal2xx`
+answers at once. `Http3ContinueWaitFinal2xxTests` forces the order (head taken by the held-up write, then the ending
+write fails, no status line read) and fails for `200` without the fix. Gates:
+`Curl.Original.Protocol.Http.UnitLibrary` 100/100, 0 failing members.
 
 ## Log
 
