@@ -45,7 +45,7 @@ public sealed class Cgr285Tests
     {
         MemoryStream output = new();
         DohSubTransferEvents events = new(new VerboseTransferEventWriter(output, writesDataLines: true, TlsBackend.Schannel), TlsBackend.Schannel, writesDnsFilterLines, writesSubTransferLines);
-        events.ReportInfo("[DNS] created DNS filter for foo.test:80, transport=3, queries=3");
+        events.ReportInfo("[DNS] [A+AAAA] created DNS filter for foo.test:80, transport=3");
         events.ReportInfo("[DNS] added");
         events.ReportInfo("connected");
         events.ReportTlsData("tls"u8, sent: true);

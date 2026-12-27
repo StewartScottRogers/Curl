@@ -6,8 +6,9 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Passes every event on to <paramref name="inner" /> and adds the <c>[DNS]</c> lines curl 8.21.0
-/// writes for its DNS connection filter under <c>-v --trace-config dns</c> (or <c>doh</c> or
-/// <c>all</c>) around a connect (measured, BL-1102 Notes): <see cref="Start" /> writes the filter's
+/// writes for its DNS connection filter under <c>-v --trace-config dns</c> (or <c>all</c>) around a
+/// connect (measured, BL-1102 Notes), the filter's own lines in curl 8.24.0's wording, with the queried
+/// types after <c>[DNS]</c> (BL-7442 Notes): <see cref="Start" /> writes the filter's
 /// creation for a host (a proxy's, for a connect through one), <see cref="StartOverUnixSocket" />
 /// for a Unix socket, <c>[DNS] Curl_conn_connect(block=0) -&gt; 0, done=0</c> follows each
 /// <c>Trying</c> line of a host's dial, the chain's connecting brackets <c>Established connection</c>,
@@ -20,7 +21,8 @@ namespace Curl.Networking;
 /// the exit code alone;
 /// a name the resolver answered writes <c>[DNS] resolve complete for &lt;host&gt;:&lt;port&gt;</c>
 /// before <c>Host &lt;host&gt;:&lt;port&gt; was resolved.</c> and <c>[DNS] [1] shutdown async</c>
-/// after a refused dial's exit 7 (measured, BL-1181 Notes).
+/// after a refused dial's exit 7 (measured, BL-1181 Notes). curl 8.24.0's cache look-up, poll and
+/// <c>get Nth result</c> lines are not written.
 /// </summary>
 /// <param name="inner">The transfer's own events.</param>
 /// <param name="queriedTypes">
@@ -82,15 +84,14 @@ internal sealed class DnsFilterTraceEvents(
     /// <returns>The events to connect with.</returns>
     public static DnsFilterTraceEvents Start(ITransferEvents inner, string host, int port, AddressFamily addressFamily = AddressFamily.Unspecified)
     {
-        var (queries, queriedTypes) = addressFamily switch
+        var queriedTypes = addressFamily switch
         {
-            AddressFamily.InterNetwork => (1, "A"),
-            AddressFamily.InterNetworkV6 => (2, "AAAA"),
-            _ => (3, "A+AAAA"),
+            AddressFamily.InterNetwork => "A",
+            AddressFamily.InterNetworkV6 => "AAAA",
+            _ => "A+AAAA",
         };
-        inner.ReportInfo($"[DNS] created DNS filter for {host}:{port}, transport=3, queries={queries}");
-        inner.ReportInfo("[DNS] added");
-        inner.ReportInfo($"[DNS] cf_dns_start host {host}:{port}");
+        inner.ReportInfo($"[DNS] [{queriedTypes}] created DNS filter for {host}:{port}, transport=3");
+        inner.ReportInfo($"[DNS] [{queriedTypes}] cf_dns_start host {host}:{port}");
         return new DnsFilterTraceEvents(inner, queriedTypes, host, port);
     }
 
@@ -104,9 +105,9 @@ internal sealed class DnsFilterTraceEvents(
     /// <returns>The events to connect with.</returns>
     public static DnsFilterTraceEvents StartOverUnixSocket(ITransferEvents inner, string path)
     {
-        inner.ReportInfo($"[DNS] created DNS filter for {path}:0, transport=6, queries=3");
-        inner.ReportInfo("[DNS] added");
-        inner.ReportInfo($"[DNS] cf_dns_start unix-domain-socket {path}:0");
+        inner.ReportInfo($"[DNS] [A+AAAA] created DNS filter for {path}:0, transport=6");
+        inner.ReportInfo($"[DNS] [A+AAAA] cf_dns_start unix-domain-socket {path}:0");
+        inner.ReportInfo($"[DNS] resolved unix://{path}");
         return new DnsFilterTraceEvents(inner, writesDialProgress: false);
     }
 
@@ -137,7 +138,8 @@ internal sealed class DnsFilterTraceEvents(
         else if (!_foundInCache && text == $"Host {host}:{port} was resolved." && !TcpConnector.IsLocalhost(host))
         {
             _resolvedAsynchronously = true;
-            inner.ReportInfo($"[DNS] resolve complete for {host}:{port}");
+            inner.ReportInfo($"[DNS] [{queriedTypes}] resolve complete for {host}:{port}");
+            inner.ReportInfo($"[DNS] cached entry for {host}:{port} queries={queriedTypes}");
         }
     }
 
@@ -207,7 +209,7 @@ internal sealed class DnsFilterTraceEvents(
     private void ReportResolveError()
     {
         var exitCode = (int)_resolveFailureExitCode;
-        inner.ReportInfo($"[DNS] error resolving: {exitCode}");
+        inner.ReportInfo($"[DNS] [{queriedTypes}] error resolving: {exitCode}");
         inner.ReportInfo($"[DNS] Curl_conn_connect(block=0) -> {exitCode}, done=0");
         inner.ReportInfo($"[DNS] Curl_conn_connect(), filter returned {exitCode}");
     }

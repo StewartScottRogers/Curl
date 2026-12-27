@@ -39,9 +39,8 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
         DiagnoseLines(
             "stderr lines",
             [
-                "* [DNS] created DNS filter for 127.0.0.1:47115, transport=3, queries=3",
-                "* [DNS] added",
-                "* [DNS] cf_dns_start host 127.0.0.1:47115",
+                "* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47115, transport=3",
+                "* [DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47115",
                 "*   Trying 127.0.0.1:47115...",
                 "* [DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "* connect to 127.0.0.1 port 47115 from 0.0.0.0 port 0 failed: Connection refused",
@@ -55,9 +54,8 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* [DNS] created DNS filter for 127.0.0.1:47115, transport=3, queries=3",
-                "* [DNS] added",
-                "* [DNS] cf_dns_start host 127.0.0.1:47115",
+                "* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47115, transport=3",
+                "* [DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47115",
                 "*   Trying 127.0.0.1:47115...",
                 "* [DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "* connect to 127.0.0.1 port 47115 from 0.0.0.0 port 0 failed: Connection refused",
@@ -77,7 +75,7 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
 
         List<string> lines = StandardErrorLines();
         Diagnostics.Assert("exit code", (int)CurlExitCode.CouldntConnect, exitCode);
-        Diagnostics.Assert("first line", "* [DNS] created DNS filter for 127.0.0.1:47115, transport=3, queries=3", lines[0]);
+        Diagnostics.Assert("first line", "* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47115, transport=3", lines[0]);
         DiagnoseLines(
             "last four lines",
             [
@@ -87,7 +85,7 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
                 "* closing connection #0",
             ],
             lines.TakeLast(4).ToArray());
-        Assert.AreEqual("* [DNS] created DNS filter for 127.0.0.1:47115, transport=3, queries=3", lines[0]);
+        Assert.AreEqual("* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47115, transport=3", lines[0]);
         CollectionAssert.AreEqual(
             new[]
             {
@@ -109,9 +107,8 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
         DiagnoseLines(
             "stderr lines",
             [
-                "* [DNS] created DNS filter for /tmp/nonexistent.sock:0, transport=6, queries=3",
-                "* [DNS] added",
-                "* [DNS] cf_dns_start unix-domain-socket /tmp/nonexistent.sock:0",
+                "* [DNS] [A+AAAA] created DNS filter for /tmp/nonexistent.sock:0, transport=6",
+                "* [DNS] [A+AAAA] cf_dns_start unix-domain-socket /tmp/nonexistent.sock:0",
                 "*   Trying /tmp/nonexistent.sock:0...",
                 "* Immediate connect fail for /tmp/nonexistent.sock: Connection refused",
                 "* connect to /tmp/nonexistent.sock port 0 from  port 0 failed: Connection refused",
@@ -125,9 +122,8 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* [DNS] created DNS filter for /tmp/nonexistent.sock:0, transport=6, queries=3",
-                "* [DNS] added",
-                "* [DNS] cf_dns_start unix-domain-socket /tmp/nonexistent.sock:0",
+                "* [DNS] [A+AAAA] created DNS filter for /tmp/nonexistent.sock:0, transport=6",
+                "* [DNS] [A+AAAA] cf_dns_start unix-domain-socket /tmp/nonexistent.sock:0",
                 "*   Trying /tmp/nonexistent.sock:0...",
                 "* Immediate connect fail for /tmp/nonexistent.sock: Connection refused",
                 "* connect to /tmp/nonexistent.sock port 0 from  port 0 failed: Connection refused",
@@ -150,15 +146,14 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
             "stderr lines",
             [
                 "* [DNS] added foo:47500:127.0.0.1 to cache",
-                "* [DNS] created DNS filter for foo:47500, transport=3, queries=2",
-                "* [DNS] added",
-                "* [DNS] cf_dns_start host foo:47500",
+                "* [DNS] [AAAA] created DNS filter for foo:47500, transport=3",
+                "* [DNS] [A+AAAA] cf_dns_start host foo:47500",
                 "* [DNS] cache entry does not have type=AAAA addresses",
                 "* Negative DNS entry",
                 "* Could not resolve host: foo",
                 "* Could not resolve: foo:47500",
                 "* Could not resolve: foo",
-                "* [DNS] error resolving: 6",
+                "* [DNS] [A+AAAA] error resolving: 6",
                 "* [DNS] Curl_conn_connect(block=0) -> 6, done=0",
                 "* [DNS] Curl_conn_connect(), filter returned 6",
                 "* closing connection #0",
@@ -169,15 +164,14 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
             new[]
             {
                 "* [DNS] added foo:47500:127.0.0.1 to cache",
-                "* [DNS] created DNS filter for foo:47500, transport=3, queries=2",
-                "* [DNS] added",
-                "* [DNS] cf_dns_start host foo:47500",
+                "* [DNS] [AAAA] created DNS filter for foo:47500, transport=3",
+                "* [DNS] [A+AAAA] cf_dns_start host foo:47500",
                 "* [DNS] cache entry does not have type=AAAA addresses",
                 "* Negative DNS entry",
                 "* Could not resolve host: foo",
                 "* Could not resolve: foo:47500",
                 "* Could not resolve: foo",
-                "* [DNS] error resolving: 6",
+                "* [DNS] [A+AAAA] error resolving: 6",
                 "* [DNS] Curl_conn_connect(block=0) -> 6, done=0",
                 "* [DNS] Curl_conn_connect(), filter returned 6",
                 "* closing connection #0",
@@ -227,8 +221,9 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
         DiagnoseLines(
             "resolve lines",
             [
-                "* [DNS] cf_dns_start host example.test:47199",
-                "* [DNS] resolve complete for example.test:47199",
+                "* [DNS] [A+AAAA] cf_dns_start host example.test:47199",
+                "* [DNS] [A+AAAA] resolve complete for example.test:47199",
+                "* [DNS] cached entry for example.test:47199 queries=A+AAAA",
                 "* Host example.test:47199 was resolved.",
             ],
             lines.Skip(2).Take(3).ToArray());
@@ -245,8 +240,9 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* [DNS] cf_dns_start host example.test:47199",
-                "* [DNS] resolve complete for example.test:47199",
+                "* [DNS] [A+AAAA] cf_dns_start host example.test:47199",
+                "* [DNS] [A+AAAA] resolve complete for example.test:47199",
+                "* [DNS] cached entry for example.test:47199 queries=A+AAAA",
                 "* Host example.test:47199 was resolved.",
             },
             lines.Skip(2).Take(3).ToArray());

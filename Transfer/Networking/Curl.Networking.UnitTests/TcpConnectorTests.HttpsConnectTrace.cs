@@ -78,9 +78,8 @@ public sealed partial class TcpConnectorTests
             new[]
             {
                 "[HTTPS-CONNECT] added",
-                "[DNS] created DNS filter for 127.0.0.1:18443, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host 127.0.0.1:18443",
+                "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:18443, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:18443",
                 "[HTTPS-CONNECT] connect, init",
                 "[HTTPS-CONNECT] 1st attempt uses h2 from wanted versions",
                 "  Trying 127.0.0.1:18443...",
