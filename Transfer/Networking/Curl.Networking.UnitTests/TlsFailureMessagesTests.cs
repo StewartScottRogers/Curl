@@ -941,7 +941,7 @@ public sealed partial class TlsFailureMessagesTests
     private const string SchannelReadAlertText =
         "schannel: failed to read data from server: SEC_E_ILLEGAL_MESSAGE (0x80090326) - This error usually occurs when a fatal SSL/TLS alert is received (e.g. handshake failed). More detail may be available in the Windows System event log.";
 
-    private sealed class AlertOnReadStream(bool fromServer) : Stream
+    private sealed class AlertOnReadStream(bool fromServer, Curl.Tls.TlsAlertDescription alert = Curl.Tls.TlsAlertDescription.CertificateUnknown) : Stream
     {
         public override bool CanRead => true;
 
@@ -954,7 +954,7 @@ public sealed partial class TlsFailureMessagesTests
         public override long Position { get => 0; set => throw new NotSupportedException(); }
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            throw new Curl.Tls.TlsAlertException(Curl.Tls.TlsAlertDescription.CertificateUnknown, fromServer);
+            throw new Curl.Tls.TlsAlertException(alert, fromServer);
 
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
@@ -980,7 +980,7 @@ public sealed partial class TlsFailureMessagesTests
     [TestMethod]
     public async Task HandBuiltReadAsync_ServerAlertWithMessageSet_FailsWithThatMessage()
     {
-        var connection = new HandBuiltTlsConnection(new AlertOnReadStream(fromServer: true), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: false)
+        var connection = new HandBuiltTlsConnection(new AlertOnReadStream(fromServer: true, Curl.Tls.TlsAlertDescription.CertificateRequired), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: false)
         {
             AlertReadFailureMessage = SchannelReadAlertText,
         };

@@ -1522,18 +1522,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, failureMessage is null ? null : ConnectResult.Failed(CurlExitCode.SslCipher, failureMessage));
         }
 
-        // Lists only the system's openssl.cnf sets can leave nothing too, which is OpenSSL's local refusal, not a refused option.
-        ushort[] offered = [.. suites.Select(suite => (ushort)suite).Where(CanOffer)];
-        return offered.Length == 0 && NamesCiphers
-            ? (null, ConnectResult.Failed(CurlExitCode.SslCipher, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers)))
-            : WithoutSuitesOpenSslRefusesLocally(offered);
+        // A list naming only suites the client cannot run, as PSK ones, is a list to OpenSSL too: its local refusal, not exit 59.
+        return WithoutSuitesOpenSslRefusesLocally([.. suites.Select(suite => (ushort)suite).Where(CanOffer)]);
     }
 
-    private bool NamesCiphers => _options.Ciphers is not null || _options.Tls13Ciphers is not null;
-
     /// <summary>
-    /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: never
-    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, no suite below the
+    /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: no suite below the
     /// security level (BL-7075, ADR-1783), and
     /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, or when no suite is, which OpenSSL
     /// refuses with <c>no ciphers available</c> and an <c>internal_error</c> alert before any
@@ -1544,7 +1538,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     internal (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesOpenSslRefusesLocally(ushort[] offered)
     {
         var securityLevel = OpenSslSecurityLevel.Of(_options);
-        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256 && OfferedSecurityLevel.OfSuite(suite) >= securityLevel)];
+        ushort[] kept = [.. offered.Where(suite => OfferedSecurityLevel.OfSuite(suite) >= securityLevel)];
         var runs = OffersTls13 ? kept.Any(Tls13RecordProtection.CanProtect) : kept.Length > 0;
         return !runs
             ? (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable))

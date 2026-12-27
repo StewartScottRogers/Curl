@@ -773,8 +773,6 @@ public sealed partial class HandBuiltTlsProviderTests
 
     [TestMethod]
     [DataRow("nonsense", null, TlsVersion.SystemDefault, TlsVersion.Tls12)]
-    [DataRow("ECDHE-ECDSA-AES128-CCM", null, TlsVersion.SystemDefault, TlsVersion.Tls12)]
-    [DataRow("TLS_PSK_WITH_AES_128_GCM_SHA256", null, TlsVersion.SystemDefault, TlsVersion.Tls12)]
     public async Task AuthenticateAsClientAsync_WithCiphersTheOpenSslBuildCannotOffer_FailsWithExit59(string? ciphers, string? tls13Ciphers, TlsVersion minimumVersion, TlsVersion maximumVersion)
     {
         var (plaintext, plaintextStream) = Unanswered();

@@ -30,7 +30,7 @@ build (8.18.0, OpenSSL 3.5.5, measured in WSL against `openssl s_server -tls1_2`
   of the table (`ALL`, `HIGH`, `aRSA`, `kECDHE`, `ECDHE`, `AESGCM`, `SHA1`, `TLSv1.2` and so on)
   and every OpenSSL suite name; an unknown alias selects nothing and is skipped, as OpenSSL skips it.
 - `@STRENGTH` sorts the list by cipher strength, keeping the order of equals; `@SECLEVEL=0` to `5`
-  removes no suite, since every suite in the table passes levels 0 to 2; the server's certificates are
+  removes no suite from the list (the amendment below says what each level lets be offered); the server's certificates are
   held to the level (ADR-1684). Any other `@`
   command, or an empty alias (`!!`), is OpenSSL's `invalid command` and fails the value: exit 59.
 - An element starting `TLS_` that names a suite stays that suite, as ADR-0011 has it.
@@ -44,3 +44,19 @@ A list left empty is exit 59 with `failed setting cipher list: <value>`, as befo
 The repro commands of CGR-023 succeed; `--tls13-ciphers` is unchanged (OpenSSL reads it as a
 plain list). The suites OpenSSL has and `TlsCipherSuite` lacks (CCM, the ECDHE ARIA and CAMELLIA
 suites) are not offered, as before.
+
+## Amendment (BL-7420, 2026-12-27)
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 and OpenSSL 3.5.10
+(`curlimages/curl:8.24.0`) against `openssl s_server` 3.5.9, each name of
+`openssl ciphers -v ALL:COMPLEMENTOFALL:@SECLEVEL=0` on its own.
+
+- Every TLS 1.2 suite name of that list is taken by `--ciphers`: the CCM, ARIA, Camellia, anonymous and
+  NULL ones the table lacked, and the PSK and SRP ones. This replaces the last sentence above.
+- The added names are taken by name only. No alias selects them and `DEFAULT` does not hold them, so
+  what `ALL`, `HIGH` and the other aliases expand to is unchanged.
+- Curl's TLS has no PSK or SRP key exchange, so those suites are never offered. A list that leaves
+  nothing to offer is exit 35 `no ciphers available`, which is what curl, with no PSK or SRP set up,
+  gives for them; it was exit 59. Beside a suite that can be offered, or a TLS 1.3 one, they change nothing.
+- Anonymous, NULL and CCM_8 suites, `TLS_AES_128_CCM_8_SHA256` included, are offered only at
+  `@SECLEVEL=0`, as measured. The TLS 1.3 CCM_8 suite was refused at every level before.

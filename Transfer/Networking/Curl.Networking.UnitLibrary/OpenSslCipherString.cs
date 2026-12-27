@@ -144,10 +144,15 @@ internal sealed class OpenSslCipherString
 
     /// <summary>Returns the strength bits OpenSSL sorts <c>@STRENGTH</c> by and holds to the security level.</summary>
     /// <param name="suite">The suite.</param>
-    /// <returns>112, 128 or 256.</returns>
+    /// <returns>0 for no encryption, 112, 128 or 256.</returns>
     internal static int StrengthBitsOf(TlsCipherSuite suite)
     {
         var name = suite.ToString();
+        if (name.Contains("_NULL_", StringComparison.Ordinal))
+        {
+            return 0;
+        }
+
         if (name.Contains("_256_", StringComparison.Ordinal) || name.Contains("CHACHA20", StringComparison.Ordinal))
         {
             return 256;

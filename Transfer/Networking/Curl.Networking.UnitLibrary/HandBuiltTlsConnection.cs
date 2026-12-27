@@ -157,7 +157,7 @@ internal sealed class HandBuiltTlsConnection(
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
             ReportAlertReceivedInOpenSslTrace(alert);
-            throw new MissingCloseNotifyException(await AlertReadFailureAsync(AlertReadFailureMessage!, cancellationToken).ConfigureAwait(false));
+            throw new MissingCloseNotifyException(await AlertReadFailureAsync(alert.Alert, AlertReadFailureMessage!, cancellationToken).ConfigureAwait(false));
         }
 
         ThrowWhenEndedWithoutCloseNotify(read, buffer.IsEmpty);
@@ -171,11 +171,18 @@ internal sealed class HandBuiltTlsConnection(
 
     // The message a read the server's alert ended fails with: the aborted receive when a reset follows the alert and the
     // Schannel build, reading later, finds the alert discarded (STD-408); else the alert's own message.
-    private async ValueTask<string> AlertReadFailureAsync(string alertReadFailureMessage, CancellationToken cancellationToken)
+    private async ValueTask<string> AlertReadFailureAsync(TlsAlertDescription alert, string alertReadFailureMessage, CancellationToken cancellationToken)
     {
         var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-        return lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : alertReadFailureMessage;
+        return lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : WithSchannelStatusOf(alert, alertReadFailureMessage);
     }
+
+    // Schannel decrypts a certificate_unknown alert as SEC_E_CERT_UNKNOWN, not the SEC_E_ILLEGAL_MESSAGE of the other alerts
+    // measured on a read (curl 8.24.0, BL-7389); an aborted receive stays as it is.
+    private static string WithSchannelStatusOf(TlsAlertDescription alert, string alertReadFailureMessage) =>
+        alert == TlsAlertDescription.CertificateUnknown && alertReadFailureMessage != TlsFailureMessages.SchannelAbortedReadFailure
+            ? SchannelReceivedAlertStatuses.FatalAlertLine(alert)!.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal)
+            : alertReadFailureMessage;
 
     // The OpenSSL build fails the read with SSL_read's error string for the alert, which its failf also writes under -v,
     // right after the alert's own trace line (measured with curl 8.23.0, STD-401).
