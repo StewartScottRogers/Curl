@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7437 — Write no DNS filter lines under --trace-config doh, as curl 8.24.0 writes none
 
@@ -45,3 +45,4 @@ Seen beside BL-7365 on 2026-12-27: `-v --trace-config doh` with a loopback DoH s
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 85792fc7 ac9ada50 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52100096410 passed

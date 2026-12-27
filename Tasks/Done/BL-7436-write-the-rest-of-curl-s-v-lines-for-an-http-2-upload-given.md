@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.UploadReports.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7436 — Write the rest of curl's -v lines for an HTTP/2 upload given up at a 401
 
@@ -52,3 +52,4 @@ leaves the second out because an HTTP/2 head without `Content-Length` reads as c
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 0e7ed52f 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52100096410 passed

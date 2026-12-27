@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7435 — Read the response while --limit-rate holds an HTTP/1.1 upload back
 
@@ -51,3 +51,4 @@ An upload at a limited rate can so go on long after it was refused. Curl reads t
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 2377a7c4 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52100096410 passed

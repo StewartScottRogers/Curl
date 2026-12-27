@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7404 — Keep a refused last header line of a cut reply head in -D, -v and num_headers as curl 8.24.0 does
 
@@ -33,3 +33,4 @@ Context cases r1 and r2, with r7, r8 and r10-r12, give curl's numbers over http 
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 51937988 184db2a0.
+- 2026-12-27: Doing -> Done. CI run 52100096410 passed

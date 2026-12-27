@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-27
 ---
 # BL-7403 — Keep the lone carriage return after a 103 head in -D and size_header, as curl 8.24.0 does
 
@@ -33,3 +33,4 @@ Context case (l1) and l3-l5 give curl's numbers over http and ws; l2 (103 and 'A
 
 - 2026-12-25: Created.
 - 2026-12-26: Backlog -> Doing. Criteria at claim: 51937988 184db2a0.
+- 2026-12-27: Doing -> Done. CI run 52100096410 passed
