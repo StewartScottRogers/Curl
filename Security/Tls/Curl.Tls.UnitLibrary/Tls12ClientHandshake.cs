@@ -707,7 +707,7 @@ public sealed class Tls12ClientHandshake
         }
 
         Tls12ServerKeyExchange message = decoded.Value;
-        if (settings.HoldsCurvesToSuiteB && !UsesSuiteBCurve((Tls12EcdheParameters)message.Parameters))
+        if (BreaksSuiteB(message))
         {
             readFault = TlsReadFault.WrongCurve;
             return TlsAlertDescription.IllegalParameter;
@@ -720,6 +720,9 @@ public sealed class Tls12ClientHandshake
             _ => AgreeDhe((Tls12DheParameters)message.Parameters),
         };
     }
+
+    private bool BreaksSuiteB(Tls12ServerKeyExchange message) =>
+        settings.HoldsCurvesToSuiteB && !UsesSuiteBCurve((Tls12EcdheParameters)message.Parameters);
 
     // Suite B offers only its two ECDSA suites, so the parameters are ECDHE ones; the AES-256 suite is P-384's.
     private bool UsesSuiteBCurve(Tls12EcdheParameters parameters)
