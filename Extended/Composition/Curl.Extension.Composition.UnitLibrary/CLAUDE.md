@@ -13,6 +13,8 @@ Namespace `Curl.Extension.Composition`.
   in-process run's environment reaches the extensions (ADR-1192).
 - `ControlCharacterEscapingProtocolHandler` goes around every extended protocol's handler and writes each control character
   of a failure message as `\xHH` (ADR-1861). Option extensions escape server text in their messages themselves.
+- `StartLengthUploadProtocolHandler`, inside it, holds the `-T` upload of every extended protocol to its length at the start: a file that
+  shrinks ends the transfer with exit 26 (ADR-2004). `s3`, `gs`, `az`/`abfs` and `smb` check it themselves (`IUploadLengthCheckingProtocolHandler`).
 - `ExtensionCatalogue.Entries` holds one handler factory per extension, one line each. An extension
   task adds its own line and nothing else here; the file is `merge=union` and a shared list file.
 - `ExtensionOptionCatalogue.Entries` holds each extension's long command-line option (`ExtensionOption`),
@@ -24,7 +26,7 @@ Namespace `Curl.Extension.Composition`.
   from them, or says extensions are off when `CURL_EXTENSIONS` is `0` (ADR-1008); `ExtensionListing.Schemes` gives their
   schemes, none under `CURL_EXTENSIONS=0`, for the MCP host's URL and `version` tools (ADR-1181).
 - `ExtensionTransferHookCatalogue.Entries` holds each extension's transfer hook activator (its `ITransferHook`
-  when its option was given, else `null`), one line each, also `merge=union` and a shared list file.
+  when its option was given, else `null`), one line each, in an order that matters, so it is not `merge=union`.
   `Curl.Console`'s `CurlComposition.ExtensionTransferHooksOf` passes them to `TransferHooks.ActivatedBy` for each
   option group and hands the engine `TransferHooks.Around`, or `null` when the group activated none (ADR-1007).
 - `ExtensionConnectionHookCatalogue.Entries` holds each extension's connection hook activator (its `IConnectionHook`

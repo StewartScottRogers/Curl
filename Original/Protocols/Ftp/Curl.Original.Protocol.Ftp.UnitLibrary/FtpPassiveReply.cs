@@ -83,8 +83,7 @@ internal static class FtpPassiveReply
         Span<int> numbers = stackalloc int[PasvNumberCount];
         for (int start = 0; start < lastLine.Length; start++)
         {
-            bool startsNumber = start == 0 || !char.IsAsciiDigit(lastLine[start - 1]);
-            if (startsNumber && TryReadPasvNumbers(lastLine.AsSpan(start), numbers))
+            if (TryReadPasvNumbers(lastLine.AsSpan(start), numbers))
             {
                 address = string.Create(CultureInfo.InvariantCulture, $"{numbers[0]}.{numbers[1]}.{numbers[2]}.{numbers[3]}");
                 port = (numbers[4] * 256) + numbers[5];

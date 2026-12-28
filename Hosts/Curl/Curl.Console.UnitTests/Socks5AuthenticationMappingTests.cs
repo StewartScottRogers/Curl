@@ -39,7 +39,6 @@ public sealed class Socks5AuthenticationMappingTests
     [DataRow(new string[0], "rcmd")]
     [DataRow(new[] { "--proxy-service-name", "proxysvc" }, "proxysvc")]
     [DataRow(new[] { "--socks5-gssapi-service", "sockssvc", "--proxy-service-name", "proxysvc" }, "sockssvc")]
-    [DataRow(new[] { "--socks5-gssapi-service", "" }, "")]
     public void Of_TakesTheGssapiServiceInCurlsOrder(string[] arguments, string service)
     {
         Socks5AuthenticationOptions options = Map([.. arguments, Url]);

@@ -163,7 +163,7 @@ internal static class PinnedPublicKey
     {
         try
         {
-            using var file = File.OpenRead(path);
+            using var file = PathAsGivenFiles.ForProcess.OpenRead(path);
             if (file.Length > MaximumFileSize)
             {
                 return null;

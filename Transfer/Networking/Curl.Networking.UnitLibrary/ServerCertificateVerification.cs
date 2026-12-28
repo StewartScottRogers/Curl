@@ -149,7 +149,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     private string? BuiltInBundleForAnEmptiedSystemStore() =>
         EmptiesSystemStore() ? FirstExistingBuiltInBundle() : null;
 
-    private string? FirstExistingBuiltInBundle() => DefaultCaBundleCandidates.FirstOrDefault(File.Exists);
+    private string? FirstExistingBuiltInBundle() => DefaultCaBundleCandidates.FirstOrDefault(PathAsGivenFiles.ForProcess.FileExists);
 
     private bool EmptiesSystemStore() =>
         ReadEnvironmentVariable("SSL_CERT_FILE") is "" || ReadEnvironmentVariable("SSL_CERT_DIR") is "";

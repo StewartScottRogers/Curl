@@ -86,6 +86,9 @@ internal sealed class RunningTransferState(
     /// </summary>
     internal bool OutputDirectoryCouldNotBeMade { get; set; }
 
+    /// <summary>Gets or sets whether <c>-C</c> past zero beside a request body refused the transfer, so <c>-w</c> prints <c>%{method}</c> <c>GET</c> (BL-7205).</summary>
+    internal bool RefusedBeforeItsMethodWasSet { get; set; }
+
     /// <summary>
     /// Gets whether a file that cannot be opened, its own or another's, its own output directory that cannot be
     /// made, or a <c>-F</c> encoder curl does not have kept the transfer from being performed, so <c>-w</c> prints <c>%{conn_id}</c> -1 and no
@@ -141,6 +144,19 @@ internal sealed class RunningTransferState(
     /// (curl 8.24.0, measured 2026-12-18, STD-491).
     /// </summary>
     internal bool UrlWasRejected { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether curl refused the transfer as it began, before it had a connection: its URL, a <c>--resolve</c>
+    /// entry, its proxy or its credentials (<see cref="CurlCommandRunner" />'s <c>RetryRefusalAsync</c>). It has no
+    /// <c>%{conn_id}</c> (measured, curl 8.24.0, BL-7502).
+    /// </summary>
+    internal bool RefusedBeforeConnecting { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether curl's tool refused the URL of a transfer of a <c>-Z</c> run's first batch while it set the
+    /// transfer up, which abandons the batch: this transfer alone has no <c>%{xfer_id}</c> (measured, curl 8.24.0, BL-7502).
+    /// </summary>
+    internal bool UrlRefusedAtSetUp { get; set; }
 
     /// <summary>
     /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a

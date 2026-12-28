@@ -81,7 +81,7 @@ public static class TransferContextRequests
         return new RetargetedTransferContext(context, context.Url, http, context.PostData, context.Credentials, proxy, context.Upload);
     }
 
-    /// <summary>Gives <paramref name="context" /> uploading <paramref name="upload" /> in place of its own <c>-T</c> data, for a hook that had to read it first.</summary>
+    /// <summary>Gives <paramref name="context" /> uploading <paramref name="upload" /> in place of its own <c>-T</c> data, for a hook that had to read it first or the check that holds it to its length.</summary>
     /// <param name="context">The transfer the hook was given.</param>
     /// <param name="upload">The data curl's handler reads instead.</param>
     /// <returns>The same transfer with that upload; every other member its own.</returns>

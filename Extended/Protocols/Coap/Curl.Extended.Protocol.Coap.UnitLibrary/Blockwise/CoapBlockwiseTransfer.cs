@@ -42,7 +42,7 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
     /// <param name="request">The request, with its whole payload.</param>
     /// <param name="cancellationToken">Cancels the transfer.</param>
     /// <returns>The final response, its payload every Block2 block joined; or, under <see cref="DownloadStoppedEarly" />, the answer that was not the next block, as it came.</returns>
-    /// <exception cref="CoapException">The server sent a block out of order, a short block, a block whose ETag differs from the first block's or an invalid block option (exit 56), or an exchange failed.</exception>
+    /// <exception cref="CoapException">The server sent a block out of order, a short block, the same block over again, a block whose ETag differs from the first block's or an invalid block option (exit 56), or an exchange failed.</exception>
     public async ValueTask<CoapMessage> RunAsync(CoapMessage request, CancellationToken cancellationToken)
     {
         messageId = request.MessageId;
@@ -99,11 +99,12 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
         var body = new MemoryStream();
         byte[]? etag = ETagOf(response);
         int responseClass = response.Code.Class;
+        int repeats = 0;
         while (BlockOf(response, CoapOptionNumber.Block2) is { } block && response.Code.Class == responseClass)
         {
             RefuseAnotherRepresentation(response, block, etag);
-            Append(body, block, response.Payload);
-            if (!block.More)
+            repeats = Join(body, block, response.Payload, repeats);
+            if (!block.More && repeats == 0)
             {
                 return response with { Payload = body.ToArray() };
             }
@@ -112,12 +113,16 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
             response = await ExchangeAsync(request, [block2], [], stop).ConfigureAwait(false);
         }
 
-        if (body.Length > 0)
-        {
-            DownloadStoppedEarly = $"CoAP server answered {response.Code} {DifferenceFromABlock(response)} after {body.Length} bytes: the download is incomplete";
-        }
-
+        NoteAnEarlyStop(response, body.Length);
         return response;
+    }
+
+    private void NoteAnEarlyStop(CoapMessage response, long joined)
+    {
+        if (joined > 0)
+        {
+            DownloadStoppedEarly = $"CoAP server answered {response.Code} {DifferenceFromABlock(response)} after {joined} bytes: the download is incomplete";
+        }
     }
 
     /// <summary>Says why an answer to a later block request is not the next block: it has no Block2, or it has one but another response class.</summary>
@@ -132,8 +137,23 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
         }
     }
 
+    // Gives how many answers in a row have now added nothing. One is asked past; a server that goes on repeating would
+    // be asked for the same block for ever (EXT-329).
+    private static int Join(MemoryStream body, CoapBlockValue block, byte[] payload, int repeats)
+    {
+        if (Append(body, block, payload))
+        {
+            return 0;
+        }
+
+        return repeats == 0
+            ? 1
+            : throw new CoapException(CurlExitCode.RecvError, $"CoAP server sent block {block.Number} again in place of the next block");
+    }
+
     /// <summary>Writes the part of a block's payload not yet in <paramref name="body" />, so a repeated block is written once.</summary>
-    private static void Append(MemoryStream body, CoapBlockValue block, byte[] payload)
+    /// <returns>Whether the block takes the download on: it starts where the body ends, or reaches past it.</returns>
+    private static bool Append(MemoryStream body, CoapBlockValue block, byte[] payload)
     {
         long offset = (long)block.Number * block.Size;
         if (offset > body.Length || (block.More && payload.Length != block.Size))
@@ -143,6 +163,7 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
 
         int written = (int)(body.Length - offset);
         body.Write(payload, Math.Min(written, payload.Length), Math.Max(payload.Length - written, 0));
+        return written == 0 || written < payload.Length;
     }
 
     private ValueTask<CoapMessage> ExchangeAsync(CoapMessage request, CoapOption[] blockOptions, byte[] payload, CancellationToken stop) =>

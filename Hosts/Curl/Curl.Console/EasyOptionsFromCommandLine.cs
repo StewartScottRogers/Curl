@@ -616,7 +616,7 @@ internal static class EasyOptionsFromCommandLine
     // Text goes as UTF-8 bytes, a file by its path, and @- and <- as the tool's standard input callback.
     private static EasyMimeData? MimeDataOf(FormPartSpecification part) => part.Kind switch
     {
-        FormPartKind.Text => new EasyMimeBytes(Encoding.UTF8.GetBytes(part.Content)),
+        FormPartKind.Text => new EasyMimeBytes(SurrogateEscapeUtf8.Encoding.GetBytes(part.Content)),
         FormPartKind.Multipart => null,
         _ when part.Content == "-" => new EasyMimeStandardInput(),
         _ => new EasyMimeFile(part.Content),

@@ -8,11 +8,14 @@ namespace Curl.Cli;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A set value is a comma-separated list read left to right, starting from every scheme in
-/// <see cref="KnownSchemes"/> and, with extensions on, every scheme they serve (BL-6411, ADR-1545), whatever an earlier <c>--proto</c> left. Empty items are skipped. An item may
+/// A set value is a comma-separated list read left to right. <c>--proto</c> starts from every scheme in
+/// <see cref="KnownSchemes"/> and, with extensions on, every scheme they serve (BL-6411, ADR-1545);
+/// <c>--proto-redir</c> starts from curl's redirect set, <see cref="DefaultRedirectSchemes"/> (curl 8.24.0, BL-7530).
+/// Neither keeps what an earlier occurrence of the option left. Empty items are skipped. An item may
 /// start with one modifier: <c>+</c> adds the scheme (the same as none), <c>-</c> removes it, <c>=</c> makes it
 /// the only one. The name after the modifier is matched case-insensitively, and <c>all</c> stands for every
-/// known scheme. The first name curl does not know ends the reading: the caller refuses the option with
+/// known scheme, except that for <c>--proto-redir</c> it stands for curl's schemes only, so an extension's scheme is
+/// allowed on a redirect only when named (ADR-2013). The first name curl does not know ends the reading: the caller refuses the option with
 /// <see cref="CommandLineRefusal.UnrecognizedProtocol(string, string, bool)"/>, repeating at most the name's
 /// first 31 characters. A value that leaves the set empty is refused as badly used.
 /// </para>
@@ -56,12 +59,16 @@ internal static class CommandLineProtocolSet
     private static FrozenSet<string> ProtoSchemes { get; } =
         KnownSchemes;
 
+    /// <summary>The schemes a redirect may go to when <c>--proto-redir</c> says nothing else, curl's <c>redir_protos</c>.</summary>
+    private static FrozenSet<string> DefaultRedirectSchemes { get; } = FrozenSet.Create(StringComparer.Ordinal, "http", "https", "ftp", "ftps");
+
     /// <summary>
     /// Reads a <c>--proto</c> or <c>--proto-redir</c> value into the schemes it allows, stopping at the first
     /// name curl does not know.
     /// </summary>
     /// <param name="value">The value exactly as given.</param>
     /// <param name="extensionSchemes">The schemes the extensions serve, which the value may name beside curl's own (BL-6411); none when extensions are off, so such a name is unrecognized as in curl.</param>
+    /// <param name="forRedirects">Whether the value is <c>--proto-redir</c>'s, which starts from curl's redirect set.</param>
     /// <param name="unrecognizedName">
     /// The first name curl does not know, without its modifier and cut to its first 31 characters, as curl
     /// repeats it; <see langword="null"/> when every name is known.
@@ -69,14 +76,15 @@ internal static class CommandLineProtocolSet
     /// <returns>
     /// The allowed schemes, lowercase; <see langword="null"/> when a name is unrecognized or the value leaves none.
     /// </returns>
-    internal static FrozenSet<string>? Read(string value, IReadOnlyList<string> extensionSchemes, out string? unrecognizedName)
+    internal static FrozenSet<string>? Read(string value, IReadOnlyList<string> extensionSchemes, bool forRedirects, out string? unrecognizedName)
     {
         FrozenSet<string> known = SchemesWith(extensionSchemes);
-        HashSet<string> allowed = new(known, StringComparer.Ordinal);
+        (FrozenSet<string> start, FrozenSet<string> everyScheme) = StartAndAllOf(forRedirects, known);
+        HashSet<string> allowed = new(start, StringComparer.Ordinal);
         unrecognizedName = null;
         foreach (string item in value.Split(','))
         {
-            unrecognizedName = item.Length == 0 ? null : ApplyItem(allowed, known, item);
+            unrecognizedName = item.Length == 0 ? null : ApplyItem(allowed, known, everyScheme, item);
             if (unrecognizedName is not null)
             {
                 return null;
@@ -86,11 +94,16 @@ internal static class CommandLineProtocolSet
         return allowed.Count == 0 ? null : allowed.ToFrozenSet(StringComparer.Ordinal);
     }
 
+    /// <summary>What a value starts from and what <c>all</c> stands for in it: for <c>--proto</c> every known scheme twice.</summary>
+    private static (FrozenSet<string> Start, FrozenSet<string> All) StartAndAllOf(bool forRedirects, FrozenSet<string> known) =>
+        forRedirects ? (DefaultRedirectSchemes, ProtoSchemes) : (known, known);
+
     /// <summary>The schemes <c>--proto</c> and <c>--proto-redir</c> know: curl's, and the extensions' in lowercase (BL-6411).</summary>
     private static FrozenSet<string> SchemesWith(IReadOnlyList<string> extensionSchemes) =>
         extensionSchemes.Count == 0
             ? ProtoSchemes
             : ProtoSchemes.Concat(extensionSchemes.Select(static scheme => scheme.ToLowerInvariant())).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// The lowercase name of a known scheme, for <c>--proto-default</c>; <see langword="null"/> for a name
     /// curl 8.21.0 does not know, <c>all</c>, <c>smb</c> and <c>smbs</c> included, which it refuses as
@@ -119,12 +132,12 @@ internal static class CommandLineProtocolSet
     /// Applies one non-empty item to <paramref name="allowed"/>, or returns its name, as curl repeats it, when
     /// curl does not know it.
     /// </summary>
-    private static string? ApplyItem(HashSet<string> allowed, FrozenSet<string> known, string item)
+    private static string? ApplyItem(HashSet<string> allowed, FrozenSet<string> known, FrozenSet<string> everyScheme, string item)
     {
         char modifier = SplitModifier(item, out string name);
         if (string.Equals(name, "all", StringComparison.OrdinalIgnoreCase))
         {
-            ApplyToAll(allowed, known, modifier);
+            ApplyToAll(allowed, everyScheme, modifier);
             return null;
         }
 
@@ -169,7 +182,7 @@ internal static class CommandLineProtocolSet
         allowed.Add(scheme);
     }
 
-    private static void ApplyToAll(HashSet<string> allowed, FrozenSet<string> known, char modifier)
+    private static void ApplyToAll(HashSet<string> allowed, FrozenSet<string> everyScheme, char modifier)
     {
         if (modifier == '-')
         {
@@ -177,7 +190,7 @@ internal static class CommandLineProtocolSet
         }
         else
         {
-            allowed.UnionWith(known);
+            allowed.UnionWith(everyScheme);
         }
     }
 }

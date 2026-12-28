@@ -25,8 +25,8 @@ Measured again on 2026-11-29 on the reference build (Git for Windows ucrt64, cur
   `DnsServerResolver` nor DoH) per host and port, case ignored, in its `DnsCache`, and keeps a
   negative entry from the second one. The count is shared by `--next` groups with the cache, and
   `DnsCache.Remove` and `Clear` reset it.
-- A `DnsServerResolver` failure is still kept from the first one (ADR-0499). An exit 43, and an IP
-  address literal that `-4` or `-6` refuses, are not counted.
+- A `DnsServerResolver` failure is still kept from the first one (ADR-0499). An exit 43 is not counted.
+  (An IP address literal is never refused by `-4` or `-6` since BL-7501.)
 - A DoH failure is still not kept. curl keeps one only when the DoH server answered, which
   `DohDnsResolver` does not tell `TcpConnector`; counting two, as for the system resolver, would
   match neither measured case. A follow-up task adds the distinction.

@@ -633,7 +633,8 @@
     DATA the first Response gives, so a misordered response can be measured (BL-7014). Each
     entry is one frame, as for -Http2Frames without the '!': 'H' for HEADERS, its fields
     separated by '|', each 'name: value', or 'D' for DATA, a blank, then the content, with \r
-    and \n as CR and LF. -Http3EndStream ends the stream after the last one.
+    and \n as CR and LF; an entry '-' is no frame at all, so '-' alone answers with nothing (BL-7049). -Http3EndStream
+    ends the stream after the last one.
     Example: pwsh -File .\Record-CurlExchange.ps1 -Http3StalledOrigin -Http3EndStream -Http3Frames 'H :status: 200','D ok\n','H x-t: 1','D more' -Port 18443 -Response 'HTTP/1.1 200 OK\r\n\r\n' -Curl <HTTP/3 curl> -CurlArgs '--http3-only','-k','-sS','https://127.0.0.1:18443/x' -OutDirectory fixtures\h3-frames
 
 .PARAMETER ProxyAlpn
@@ -3823,6 +3824,7 @@ public sealed class RecorderHttp3StalledOrigin
         $latin1 = [System.Text.Encoding]::GetEncoding(28591)
         $answer = New-Object System.Collections.Generic.List[byte]
         foreach ($frame in $Http3Frames) {
+            if ($frame -eq '-') { continue }
             $content = $frame.Substring(2).Replace('\r', "`r").Replace('\n', "`n")
             $payload = New-Object System.Collections.Generic.List[byte]
             if ($frame[0] -eq 'D') {

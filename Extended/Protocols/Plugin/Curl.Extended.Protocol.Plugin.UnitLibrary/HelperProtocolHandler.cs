@@ -10,8 +10,11 @@ namespace Curl.Extended.Protocol.Plugin;
 /// </summary>
 /// <param name="programs">The helper programs' paths by lowercase scheme.</param>
 /// <param name="starter">Starts a helper.</param>
-public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> programs, IHelperProcessStarter starter) : IAuthorizationRefusingProtocolHandler
+public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> programs, IHelperProcessStarter starter) : IAuthorizationRefusingProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [.. programs.Keys];
 

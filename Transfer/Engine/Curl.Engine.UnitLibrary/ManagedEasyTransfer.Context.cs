@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text;
 using Curl.Api.Callbacks;
 using Curl.Api.Codes;
@@ -425,9 +426,20 @@ internal sealed partial class ManagedEasyTransfer
     /// cased with blanks around each name dropped.
     /// </summary>
     /// <param name="protocols">The comma-separated list, or <see langword="null" /> when not set.</param>
-    /// <returns>The schemes, or <see langword="null" /> for libcurl's default.</returns>
+    /// <returns>The schemes, or <see langword="null" /> for libcurl's default. <c>all</c> is every scheme libcurl has.</returns>
     internal static IReadOnlySet<string>? ProtocolSetOf(string? protocols) =>
-        protocols?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        string.Equals(protocols, "all", StringComparison.OrdinalIgnoreCase)
+            ? LibcurlSchemes
+            : protocols?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(protocol => protocol.ToLowerInvariant())
             .ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The schemes libcurl 8.24.0 has, which <c>all</c> allows (BL-7530): no extension's scheme, so a redirect
+    /// goes to one only when the list names it (ADR-2013).
+    /// </summary>
+    private static IReadOnlySet<string> LibcurlSchemes { get; } = FrozenSet.Create(
+        StringComparer.Ordinal,
+        "dict", "file", "ftp", "ftps", "gopher", "gophers", "http", "https", "imap", "imaps", "ldap", "ldaps",
+        "mqtt", "mqtts", "pop3", "pop3s", "rtsp", "scp", "sftp", "smb", "smbs", "smtp", "smtps", "telnet", "tftp", "ws", "wss");
 }

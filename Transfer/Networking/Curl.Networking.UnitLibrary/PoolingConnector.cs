@@ -752,7 +752,8 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             connectReplyHeadersStored: connect.ConnectReplyHeadersStored,
             proxyConnectHeaderBytes: connect.ProxyConnectHeaderBytes,
             lastSocketError: connect.LastSocketError)
-            .WithReconnectCount(connect.ReconnectCount);
+            .WithReconnectCount(connect.ReconnectCount)
+            .WithProxyAuthorizationSent(connect.ProxyAuthorizationSent);
     }
 
     // A QUIC session's result does not say what its CONNECT-UDP was answered with, so one opened through a proxy

@@ -30,11 +30,17 @@ internal class ControlCharacterEscapingProtocolHandler(IProtocolHandler extensio
 
     /// <inheritdoc />
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context) =>
-        Escaped(await extensionHandler.ExecuteAsync(context).ConfigureAwait(false));
+        Escaped(RefusedOption(context) ?? await extensionHandler.ExecuteAsync(context).ConfigureAwait(false));
 
     /// <inheritdoc />
     public ValueTask TransferChainFinishedAsync(ITransferContext first, TransferResult result) =>
         extensionHandler.TransferChainFinishedAsync(first, result);
+
+    // An option the scheme does not understand ends the transfer before the handler runs (ADR-2006).
+    private TransferResult? RefusedOption(ITransferContext context) =>
+        ((extensionHandler as StartLengthUploadProtocolHandler)?.ExtensionHandler ?? extensionHandler) is IDeclaresRequestOptions declared
+            ? UnderstoodRequestOptionRefusal.RefusalOf(context, declared.UnderstoodRequestOptions)
+            : null;
 
     private static TransferResult Escaped(TransferResult result) => result with
     {

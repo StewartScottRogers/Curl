@@ -19,6 +19,7 @@ The WebDAV tools extension (ADR-0999, ADR-1164): `--webdav-list` lists a WebDAV 
   `refused`, `current` and `downloaded` lines; a non-2xx `GET` fails with exit 22, a folder it cannot
   write with exit 23, and the first failure ends the sync. Two members whose names differ only by case, where
   the local file system ignores case (Windows and macOS), end it with exit 23 before that collection's downloads (ADR-1746).
+  A sync that refused members copies the rest, then ends with exit 23 naming the first ten (ADR-2004).
 
 - `Propfind/WebDavPropfindRequest` gives the `PROPFIND` method, the request body (a `DAV:propfind`
   whose `prop` names `resourcetype`, `getcontentlength`, `getlastmodified` and `getetag`), its media

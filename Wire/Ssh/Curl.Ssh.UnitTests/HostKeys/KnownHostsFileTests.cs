@@ -56,7 +56,7 @@ public sealed partial class KnownHostsFileTests
     [DataRow("|1|" + Salt + "|" + HashOfBracketedHost + " ecdsa-sha2-nistp256 " + HostKeyBase64 + "\n", DisplayName = "measured: hashed [host]:port")]
     [DataRow("|1|" + Salt + "|" + HashOfPlainHost + " ecdsa-sha2-nistp256 " + HostKeyBase64 + "\n", DisplayName = "measured: hashed plain host")]
     [DataRow("@revoked [127.0.0.1]:2222 ecdsa-sha2-nistp256 " + HostKeyBase64 + "\n[127.0.0.1]:2222 ecdsa-sha2-nistp256 " + HostKeyBase64 + "\n", DisplayName = "measured: @revoked beside a plain entry")]
-    [DataRow("# comment\n\n  \t[127.0.0.1]:2222\tecdsa-sha2-nistp256\t" + HostKeyBase64 + "\r\n", DisplayName = "comments, blank lines, tabs and CR LF")]
+    [DataRow("# comment\n\n  \t[127.0.0.1]:2222\tecdsa-sha2-nistp256\t" + HostKeyBase64 + "\n", DisplayName = "comments, blank lines and tabs")]
     public void Check_Accepted_IsMatch(string text)
     {
         KnownHostsCheck actual = CheckAndWrite(text, Host, Port, HostKey);
@@ -318,7 +318,7 @@ public sealed partial class KnownHostsFileTests
         FakeFileSystem fileSystem = new($"[127.0.0.1]:2222 ecdsa-sha2-nistp256 {HostKeyBase64}\n");
         diagnostics.Arrange("file content", "[127.0.0.1]:2222 ecdsa-sha2-nistp256 <host key>");
 
-        KnownHostsFile file = await KnownHostsFile.LoadAsync(fileSystem, "known_hosts", CancellationToken.None);
+        KnownHostsFile file = await KnownHostsFile.LoadAsync(fileSystem, "known_hosts", readsInTextMode: false, CancellationToken.None);
 
         KnownHostsCheck check = file.Check(Host, Port, HostKey);
         diagnostics.Act("opened path", fileSystem.OpenedPath);
@@ -335,7 +335,7 @@ public sealed partial class KnownHostsFileTests
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("file", "missing (cannot be opened)");
 
-        KnownHostsFile file = await KnownHostsFile.LoadAsync(new FakeFileSystem(null), "missing", CancellationToken.None);
+        KnownHostsFile file = await KnownHostsFile.LoadAsync(new FakeFileSystem(null), "missing", readsInTextMode: false, CancellationToken.None);
 
         KnownHostsCheck check = file.Check(Host, Port, HostKey);
         diagnostics.Act("entry count", file.Entries.Count);

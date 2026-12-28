@@ -458,6 +458,18 @@ public sealed partial class ManagedEasyTransferTests
     }
 
     [TestMethod]
+    [DataRow("all")]
+    [DataRow("ALL")]
+    public void ProtocolSetOf_All_GivesEveryLibcurlScheme(string list)
+    {
+        IReadOnlySet<string> schemes = ManagedEasyTransfer.ProtocolSetOf(list)!;
+
+        Assert.HasCount(27, schemes);
+        Assert.Contains("file", schemes);
+        Assert.Contains("http", schemes);
+    }
+
+    [TestMethod]
     public async Task PerformAsync_FailOnErrorAgainst404_MatchesTheToolsFailTransfer()
     {
         const string NotFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\n\r\ngone";

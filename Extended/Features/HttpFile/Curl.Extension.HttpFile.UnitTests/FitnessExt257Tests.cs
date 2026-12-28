@@ -15,7 +15,7 @@ public sealed class FitnessExt257Tests
     {
         IReadOnlyList<string> arguments = Expand("@who = world\nPOST http://h/\n\n<@ body.txt\n", "\uFEFFhello {{who}}\n");
 
-        CollectionAssert.AreEqual(new[] { "http://h/", "-H", "Content-Type:", "--data-raw", "hello world\n" }, arguments.ToArray());
+        CollectionAssert.AreEqual(new[] { "--globoff", "http://h/", "-H", "Content-Type:", "--data-raw", "hello world\n" }, arguments.ToArray());
     }
 
     [TestMethod]
@@ -42,7 +42,7 @@ public sealed class FitnessExt257Tests
     [DataRow("delete http://h/", "DELETE")]
     public void ArgumentsFor_AMethodInAnyCaseOrQuery_IsTheMethod(string line, string method)
     {
-        CollectionAssert.AreEqual(new[] { "-X", method, "http://h/" }, Expand(line, "x").ToArray());
+        CollectionAssert.AreEqual(new[] { "-X", method, "--globoff", "http://h/" }, Expand(line, "x").ToArray());
     }
 
     private static IReadOnlyList<string> Expand(string text, string bodyFile) => Expand(text, Encoding.UTF8.GetBytes(bodyFile));

@@ -26,7 +26,7 @@ internal sealed partial class ManagedEasyTransfer
 {
     /// <summary>
     /// The finished transfer's <c>%{conn_id}</c>, as the runner gives it: -1 when it failed before
-    /// connecting (an unsupported scheme or a malformed URL), else the connection's it opened or
+    /// connecting (<see cref="FailedBeforeConnecting" />), else the connection's it opened or
     /// reused, or else the next connection number.
     /// </summary>
     /// <param name="result">The attempt's result, or <see langword="null" /> when the progress callback aborted it.</param>
@@ -66,14 +66,23 @@ internal sealed partial class ManagedEasyTransfer
             TransferPerformer.KeepRetriedConnectionIdWhenReused(state, LastContext!, result);
         }
 
+        state.ConnectionId = state.ConnectionIdAfter(result);
         return state.ConnectionId ??= toolEvents.TakeConnectionId();
     }
 
-    /// <summary>Whether the transfer failed before connecting: an unsupported scheme or a malformed URL.</summary>
+    /// <summary>
+    /// Whether the transfer failed before connecting: an unsupported scheme, a malformed URL, or a <c>file://</c> source that
+    /// does not open, which curl 8.24.0 finds before it numbers the connection (measured, STD-648, BL-7502). A transfer
+    /// refused such a URL by a redirect has had a connection, and keeps its number.
+    /// </summary>
     /// <param name="result">The attempt's result, or <see langword="null" /> when a callback aborted it.</param>
     /// <returns><see langword="true" /> when it took no connection.</returns>
     private static bool FailedBeforeConnecting(TransferResult? result) =>
-        result is { ExitCode: CurlExitCode.UrlMalformat } or { ExitCode: CurlExitCode.UnsupportedProtocol, ErrorMessage: not "Received HTTP/0.9 when not allowed" };
+        result is not null && result.Report is not { RedirectCount: > 0 } && EndsBeforeConnecting(result);
+
+    private static bool EndsBeforeConnecting(TransferResult result) =>
+        result.ExitCode is CurlExitCode.UrlMalformat or CurlExitCode.FileCouldntReadFile
+        || (result.ExitCode == CurlExitCode.UnsupportedProtocol && result.ErrorMessage != "Received HTTP/0.9 when not allowed");
 
     /// <summary>
     /// <c>CURLINFO_CONTENT_LENGTH_UPLOAD</c> of a performed transfer: the upload's declared size -

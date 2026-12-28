@@ -158,6 +158,18 @@ internal sealed partial class TransferPerformer
             : null;
 
     /// <summary>
+    /// Reports the <c>-v</c> line curl writes for proxy text it cannot use; it writes none for a <c>-U</c> it refuses
+    /// (measured on curl 8.24.0, BL-7502).
+    /// </summary>
+    private static void ReportProxyRefusal(ITransferEvents events, TransferResult refusal)
+    {
+        if (!ReferenceEquals(refusal, TransferProxySelection.NulInProxyUserFailure))
+        {
+            events.ReportInfo(refusal.ErrorMessage!);
+        }
+    }
+
+    /// <summary>
     /// Refuses an <c>--interface</c> and then an <c>--ech</c> value curl's setopt refuses, before the transfer connects.
     /// </summary>
     /// <param name="network">The option group's network options, for <c>--interface</c>.</param>
@@ -221,6 +233,7 @@ internal sealed partial class TransferPerformer
 
         if (!TransferProxySelection.TrySelect(dispatch.ProxySelector, proxyOptions, settings.OverUnixSocket, settings.ProxyCredentials, url, out proxy, out failure, diagnosticLog))
         {
+            ReportProxyRefusal(events, failure);
             return false;
         }
 

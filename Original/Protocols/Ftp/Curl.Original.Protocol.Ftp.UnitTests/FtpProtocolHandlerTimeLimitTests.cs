@@ -69,7 +69,8 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         Assert.AreEqual(
             TransferResult.Failure(CurlExitCode.OperationTimedOut, "server response timeout"),
             result with { Report = null });
-        Assert.AreEqual(220, result.Report!.ResponseCode);
+        // curl stores 0 until a whole reply to the command has come (STD-574).
+        Assert.AreEqual(0, result.Report!.ResponseCode);
         Assert.AreEqual("USER anonymous\r\n", Encoding.Latin1.GetString(control.Sent));
     }
 
@@ -250,7 +251,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         await Assert.ThrowsExactlyAsync<TaskCanceledException>(() => run);
-        CollectionAssert.AreEqual(new[] { (5L, (long?)100) }, progress.Downloaded);
+        CollectionAssert.AreEqual(new[] { (0L, (long?)100), (5L, (long?)100) }, progress.Downloaded);
     }
 
     [TestMethod]

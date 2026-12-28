@@ -823,6 +823,8 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// </summary>
     private HttpTransferException WriteFailed(int length, int accepted, int pieceSize)
     {
+        // libcurl hands its write callback at most CURL_MAX_WRITE_SIZE bytes, so a longer write fails in one of those pieces (STD-642).
+        pieceSize = Math.Min(pieceSize, WriteSize);
         int pieceStart = Math.Min(accepted, length - 1) / pieceSize * pieceSize;
         BytesWritten += pieceStart;
         return new(CurlExitCode.WriteError, HttpTransferMessages.OutputWriteFailed(Math.Min(pieceSize, length - pieceStart), accepted - pieceStart));

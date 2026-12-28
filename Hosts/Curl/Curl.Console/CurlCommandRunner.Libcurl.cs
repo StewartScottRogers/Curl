@@ -21,7 +21,7 @@ internal sealed partial class CurlCommandRunner
             return;
         }
 
-        string? knownHostsFile = options.Insecure ? null : options.SshKnownHostsFile ?? FindKnownHostsFileOrDefaultPath();
+        string? knownHostsFile = LibcurlKnownHostsFileOf(options);
         lock (libcurlTransfers)
         {
             // A transfer of an abandoned -Z first batch that is performed after all keeps the place it was noted in.
@@ -32,6 +32,21 @@ internal sealed partial class CurlCommandRunner
             libcurlTransfers.RemoveRange(index, Math.Min(1, libcurlTransfers.Count - index));
             libcurlTransfers.Insert(index, entry);
         }
+    }
+
+    /// <summary>
+    /// The known-hosts file curl 8.24.0's tool sets: none with <c>-k</c>; else the one named or one found; else
+    /// the default path, and that only when no host key hash was given (BL-7503).
+    /// </summary>
+    private string? LibcurlKnownHostsFileOf(CommandLineOptions options)
+    {
+        if (options.Insecure)
+        {
+            return null;
+        }
+
+        bool hasHostKeyHash = options.SshHostPublicKeyMd5 is not null || options.SshHostPublicKeySha256 is not null;
+        return options.SshKnownHostsFile ?? KnownHostsSearch.Find(ReadDataFile) ?? (hasHostKeyHash ? null : KnownHostsSearch.DefaultPath);
     }
 
     /// <summary>
@@ -85,8 +100,9 @@ internal sealed partial class CurlCommandRunner
         string source = LibcurlSourceCode.Generate(libcurlTransfers);
         if (file == "-")
         {
-            await GatedStandardOutput.WriteAsync(LibcurlSourceBytes(source, runsOnWindows && !standardOutputSwitchedToBinary)).ConfigureAwait(false);
-            await GatedStandardOutput.FlushAsync().ConfigureAwait(false);
+            WriteFailureIgnoringStream output = new(GatedStandardOutput);
+            await output.WriteAsync(LibcurlSourceBytes(source, runsOnWindows && !standardOutputSwitchedToBinary)).ConfigureAwait(false);
+            await output.FlushAsync().ConfigureAwait(false);
             return;
         }
 
@@ -99,11 +115,26 @@ internal sealed partial class CurlCommandRunner
             return;
         }
 
-        await using (content.ConfigureAwait(false))
+        // curl 8.24.0 says nothing about a file it cannot write, such as a locked one or /dev/full, and keeps the transfer's
+        // exit code (measured, BL-7194).
+        try
         {
-            await content.WriteAsync(LibcurlSourceBytes(source, runsOnWindows)).ConfigureAwait(false);
+            await using (content.ConfigureAwait(false))
+            {
+                await content.WriteAsync(LibcurlSourceBytes(source, runsOnWindows)).ConfigureAwait(false);
+            }
+        }
+        catch (IOException)
+        {
         }
     }
+
+    /// <summary>
+    /// Writes the <c>--libcurl</c> file of a command line with no URL, which curl 8.24.0 writes, with no transfer in
+    /// it, after it says so (measured, BL-7503); nothing after any other refusal.
+    /// </summary>
+    private Task WriteLibcurlSourceOfNoUrlRefusalAsync(CommandLineRefusal refusal, CommandLineOptions optionsRead) =>
+        refusal.IsNoUrlSpecified ? WriteLibcurlSourceAsync(optionsRead) : Task.CompletedTask;
 
     /// <summary>The <c>--libcurl</c> source as UTF-8, with <c>\r\n</c> line ends when the output is in text mode on Windows.</summary>
     /// <param name="source">The generated source, with <c>\n</c> line ends.</param>

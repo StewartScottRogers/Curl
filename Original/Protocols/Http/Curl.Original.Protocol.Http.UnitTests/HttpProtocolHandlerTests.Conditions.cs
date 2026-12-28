@@ -689,6 +689,18 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_IgnoreContentLengthPastMaxFileSize_WritesUpToTheLimitAndFailsWithExit63()
+    {
+        MemoryStream output = new();
+        TransferContext context = new TransferContext { Url = ConditionUrl(18799), Output = output, MaxFileSize = 3, Http = new HttpRequestOptions { IgnoreContentLength = true } };
+
+        TransferResult result = await Handler(QueueConnector.For(Connection(WholeHead + "hello", 65536))).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode);
+        Assert.AreEqual("hel", Latin1(output.ToArray()));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_FailAndContentLengthOverMaxFileSize_FailsWithExit22First()
     {
         TransferContext context = new TransferContext

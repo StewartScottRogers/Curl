@@ -19,6 +19,9 @@ internal sealed class HookedCacheTransfer(string cacheDirectory) : IProtocolHand
 
     public List<ITransferContext> Requests { get; } = [];
 
+    /// <summary>The redirect URL the stand-in reports for a path, as curl's handler works it out.</summary>
+    public Dictionary<string, string> RedirectUrls { get; } = [];
+
     public Dictionary<string, string> Options { get; } = new() { [HttpCacheExtension.Option.Name] = cacheDirectory };
 
     public ExtensionConnectionOverrides Overrides { get; set; } = ExtensionConnectionOverrides.None;
@@ -61,6 +64,6 @@ internal sealed class HookedCacheTransfer(string cacheDirectory) : IProtocolHand
         // curl's handler discards the body of a redirect it follows.
         var body = context.Http.FollowRedirects && code is >= 300 and < 400 ? string.Empty : reply[1];
         await context.Output.WriteAsync(Encoding.Latin1.GetBytes(body));
-        return TransferResult.Success(body.Length) with { Report = new TransferReport { ResponseCode = code, ResponseHeaders = fields } };
+        return TransferResult.Success(body.Length) with { Report = new TransferReport { ResponseCode = code, ResponseHeaders = fields, RedirectUrl = RedirectUrls.GetValueOrDefault(sent) } };
     }
 }

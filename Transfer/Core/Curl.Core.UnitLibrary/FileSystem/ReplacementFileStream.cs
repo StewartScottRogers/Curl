@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Core.FileSystem;
 
 /// <summary>
@@ -132,7 +134,7 @@ internal sealed class ReplacementFileStream(
         finally
         {
             // Nothing is there once the rename has happened.
-            File.Delete(temporaryPath);
+            PathAsGivenFiles.ForProcess.Delete(temporaryPath);
         }
     }
 
@@ -148,7 +150,7 @@ internal sealed class ReplacementFileStream(
         }
         finally
         {
-            File.Delete(temporaryPath);
+            PathAsGivenFiles.ForProcess.Delete(temporaryPath);
         }
     }
 
@@ -174,7 +176,7 @@ internal sealed class ReplacementFileStream(
     {
         try
         {
-            File.Move(temporaryPath, path, overwrite: true);
+            PathAsGivenFiles.ForProcess.Move(temporaryPath, path);
             return null;
         }
         catch (IOException exception)

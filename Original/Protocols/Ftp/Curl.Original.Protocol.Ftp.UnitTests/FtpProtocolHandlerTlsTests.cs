@@ -600,10 +600,13 @@ public sealed class FtpProtocolHandlerTlsTests
             m =>
             {
                 m.SslLevel = TransportSecurityLevel.Required;
+                // A clock that never moves: only the cancellation ends the transfer, so no test waits on the server response timeout (BL-7520).
+                m.TimeProvider = new SteppingTimeProvider();
+                m.CancellationToken = cancel.Token;
                 m.FtpPort = "-";
             });
 
-        await new FtpProtocolHandler(connector, new QueuedListener(ListenResult.Listening(pending)), tls).ExecuteAsync(context);
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await new FtpProtocolHandler(connector, new QueuedListener(ListenResult.Listening(pending)), tls).ExecuteAsync(context));
 
         Assert.AreEqual(2, handshakesWhenReplyAwaited);
         Assert.AreSame(accepted, tls.Handshakes[1].Plaintext);

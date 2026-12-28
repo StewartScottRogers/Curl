@@ -12,8 +12,11 @@ namespace Curl.Extended.Protocol.Memcached.Client;
 /// output (ADR-1999, ADR-2000). Everything a URL or its data can get wrong is refused before connecting.
 /// </summary>
 /// <param name="connector">Opens the connection to the server, or gives a kept one.</param>
-internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocolHandler
+internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <summary>The port connected to when the URL names none.</summary>
     internal const int DefaultPort = 11211;
 

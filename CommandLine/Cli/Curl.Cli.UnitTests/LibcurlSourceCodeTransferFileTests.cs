@@ -214,16 +214,6 @@ public sealed class LibcurlSourceCodeTransferFileTests
     }
 
     [TestMethod]
-    [DataRow("--hostpubmd5|0123456789abcdef0123456789abcdef|")]
-    [DataRow("--hostpubsha256|abc=|")]
-    public void Generate_HostKeyHash_WritesNoKnownHostsLine(string option)
-    {
-        LibcurlTransfer transfer = new(Parse(option + SftpUrl), SftpUrl) { SshKnownHostsFile = "kh" };
-
-        Assert.DoesNotContain("KNOWNHOSTS", SetoptLinesFor(transfer));
-    }
-
-    [TestMethod]
     [DataRow("-z|nodate|", "  curl_easy_setopt(curl, CURLOPT_TIMEVALUE_LARGE, (curl_off_t)-1);\n")]
     [DataRow("-z|20200101|-z|-nodate|", "  curl_easy_setopt(curl, CURLOPT_TIMEVALUE_LARGE, (curl_off_t)-1);\n")]
     [DataRow("-z|nodate|-z|20200101|", "  curl_easy_setopt(curl, CURLOPT_TIMECONDITION, (long)CURL_TIMECOND_IFMODSINCE);\n  curl_easy_setopt(curl, CURLOPT_TIMEVALUE_LARGE, (curl_off_t)1577836800);\n")]

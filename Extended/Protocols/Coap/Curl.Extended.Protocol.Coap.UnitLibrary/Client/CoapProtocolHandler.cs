@@ -7,6 +7,7 @@ using Curl.Extended.Protocol.Coap.Observe;
 using Curl.Extended.Protocol.Coap.Secure;
 using Curl.Extended.Protocol.Coap.Wire;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Coap.Client;
@@ -32,8 +33,11 @@ namespace Curl.Extended.Protocol.Coap.Client;
 /// curl's connector, which opens the CONNECT-UDP tunnel through an HTTP or HTTPS proxy and the UDP relay through a SOCKS5 one; <see langword="null" /> for none,
 /// and every proxied transfer is then refused.
 /// </param>
-internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int, byte[]> randomBytes, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) : IProtocolHandler
+internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int, byte[]> randomBytes, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method;
+
     /// <summary>ACK_TIMEOUT (RFC 7252 section 4.8).</summary>
     public static readonly TimeSpan AcknowledgementTimeout = TimeSpan.FromSeconds(2);
 
@@ -199,7 +203,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         context.Progress.ReportTransferStarted();
         var exchange = new CoapExchange(channel, context.TimeProvider);
         TimeSpan initialTimeout = InitialTimeoutOf(randomBytes(1)[0]);
-        if (context is CoapObserveContext)
+        if (context.FindContext<CoapObserveContext>() is not null)
         {
             CoapMessage registration = CoapObservation.RegistrationOf(request);
             return await ObserveAsync(context, channel, registration, exchange.RunAsync(registration, initialTimeout, context.CancellationToken), output).ConfigureAwait(false);

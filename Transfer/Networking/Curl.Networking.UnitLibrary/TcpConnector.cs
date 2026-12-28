@@ -222,13 +222,6 @@ public sealed partial class TcpConnector(
     /// </summary>
     public bool AsksHttpsRecords { get; init; }
 
-    /// <summary>
-    /// Gets a value indicating whether <c>-4</c> or <c>-6</c> also filters an IP address literal host, so
-    /// <c>-6 http://127.0.0.1/</c> has nothing to dial and fails with exit 7, as curl 8.18.0 on Linux does
-    /// (CGR-186). The default is the platform build's: off on Windows, where the literal is dialled as written.
-    /// </summary>
-    public bool FiltersAddressLiterals { get; init; } = !OperatingSystem.IsWindows();
-
     // Gives a random index below its argument for ShufflesResolveEntryAddresses; tests pin it.
     internal Func<int, int> ResolveEntryShuffleRandomBelow { get; init; } = DnsAddressShuffle.CryptographicRandomBelow;
 

@@ -21,6 +21,7 @@ internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl 
     public Stream? Upload => upload;
     public long? ResumeFrom => inner.ResumeFrom;
     public bool ResumeUploadFromUnknownOffset => inner.ResumeUploadFromUnknownOffset;
+    public bool UploadSizeIsDeclared => inner.UploadSizeIsDeclared;
     public ByteRange? Range => inner.Range;
     public string? RangeText => inner.RangeText;
     public long? MaxFileSize => inner.MaxFileSize;
@@ -32,6 +33,7 @@ internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl 
     public ReadOnlyMemory<byte>? PostData => postData;
     public bool PostWithoutData => inner.PostWithoutData;
     public System.Net.NetworkCredential? Credentials => credentials;
+    public bool UserNameGivenEmpty => inner.UserNameGivenEmpty;
     public IReadOnlyList<string> TelnetOptions => inner.TelnetOptions;
     public int? TftpBlockSize => inner.TftpBlockSize;
     public bool TftpNoOptions => inner.TftpNoOptions;

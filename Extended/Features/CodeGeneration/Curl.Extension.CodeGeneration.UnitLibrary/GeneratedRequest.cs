@@ -6,8 +6,8 @@ namespace Curl.Extension.CodeGeneration;
 /// <summary>
 /// One HTTP request as the generated code sends it (ADR-1138): the method and URL curl sends, the request fields the
 /// command line gave (with <c>-A</c>, <c>-e</c>, <c>-b</c> strings, the body's <c>Content-Type</c> and the credentials' <c>Authorization</c>
-/// among them), the body, and whether redirects are followed and the body decompressed. <c>-z</c> is carried as
-/// its request field; an <c>Authorization</c> field is written only where curl sends one before any challenge, and what
+/// among them), the body, and whether redirects are followed and the body decompressed. <c>-z</c>, <c>-r</c> and a
+/// download's <c>-C</c> are carried as their request fields; an <c>Authorization</c> field is written only where curl sends one before any challenge, and what
 /// is left out is named (ADR-1876).
 /// </summary>
 /// <param name="Method">The request method.</param>
@@ -35,6 +35,10 @@ internal sealed record GeneratedRequest(
     internal const string PartialUploadRefusal =
         "curl did not write this code's request: -C or -r uploads part of a file, which this code does not reproduce. "
         + "Nothing was sent, because sending the whole request instead could overwrite the remote resource.";
+
+    /// <summary>Why <c>-C</c> with a request body is not written: curl itself refuses it with exit 43 and sends nothing.</summary>
+    internal const string ResumedBodyRefusal =
+        "curl did not write this code's request: it does not resume an HTTP upload (-C with a body), and sends nothing.";
 
     /// <summary>What a command line with <c>-b</c> cookie files leaves out.</summary>
     internal const string CookieFilesOmission = "the cookies curl reads from -b files are not sent by this code.";
@@ -74,7 +78,7 @@ internal sealed record GeneratedRequest(
         return new GeneratedRequest(
             http.CustomMethod ?? DefaultMethod(context, http),
             UrlOf(context.Url),
-            HeadersOf(context, http),
+            HeadersOf(context, http, body),
             body,
             http.FollowRedirects,
             http.MaxRedirects,
@@ -103,6 +107,8 @@ internal sealed record GeneratedRequest(
             omissions.Add(TimeConditionCheckOmission);
         }
 
+        omissions.AddRange(LeftOutSettings.Of(context, http));
+
         return omissions;
     }
 
@@ -113,8 +119,14 @@ internal sealed record GeneratedRequest(
             return PartialUploadRefusal;
         }
 
-        return body is null && (http.Body is not null || context.Upload is not null) ? UnwrittenBodyRefusal : null;
+        return body is null ? UnwrittenBodyRefusalOf(context, http) : ResumedBodyRefusalOf(context);
     }
+
+    private static string? UnwrittenBodyRefusalOf(ITransferContext context, HttpRequestOptions http) =>
+        http.Body is not null || context.Upload is not null ? UnwrittenBodyRefusal : null;
+
+    private static string? ResumedBodyRefusalOf(ITransferContext context) =>
+        context.Upload is null && context.ResumeFrom > 0 ? ResumedBodyRefusal : null;
 
     private static bool UploadsPart(ITransferContext context) =>
         context.ResumeFrom > 0 || context.ResumeUploadFromUnknownOffset || context.Range is not null || context.RangeText is not null;
@@ -186,7 +198,7 @@ internal sealed record GeneratedRequest(
         return url.Scheme + "://" + host + port + url.RequestPath + query;
     }
 
-    private static List<KeyValuePair<string, string>> HeadersOf(ITransferContext context, HttpRequestOptions http)
+    private static List<KeyValuePair<string, string>> HeadersOf(ITransferContext context, HttpRequestOptions http, byte[]? body)
     {
         List<KeyValuePair<string, string>> headers = [];
         AddUnlessGiven(headers, http.Headers, "User-Agent", http.UserAgent);
@@ -194,6 +206,8 @@ internal sealed record GeneratedRequest(
         AddUnlessGiven(headers, http.Headers, "Cookie", http.CookieStrings);
         AddUnlessGiven(headers, http.Headers, "Authorization", AuthenticationOf(context, http).Authorization);
         AddTimeCondition(headers, http.Headers, context.TimeCondition);
+        AddUnlessGiven(headers, http.Headers, "Range", RangeOf(context, body));
+        AddUnlessGiven(headers, http.Headers, "Content-Range", ContentRangeOf(context, http, body));
         AddUnlessGiven(headers, http.Headers, "Content-Type", http.Body?.ContentType ?? ContentTypeOfPostData(context));
         foreach (var line in http.Headers)
         {
@@ -202,6 +216,28 @@ internal sealed record GeneratedRequest(
 
         return headers;
     }
+
+    /// <summary>The <c>Range</c> curl sends for a request without a body: a download's <c>-C</c> offset, else the <c>-r</c> text as typed.</summary>
+    private static string? RangeOf(ITransferContext context, byte[]? body)
+    {
+        if (body is not null || context.Upload is not null)
+        {
+            return null;
+        }
+
+        if (context.ResumeFrom is > 0 and long offset)
+        {
+            return "bytes=" + offset.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-";
+        }
+
+        return context.RangeText is { } rangeText ? "bytes=" + rangeText : null;
+    }
+
+    /// <summary>The <c>Content-Range</c> curl sends for <c>-r</c> with a <c>-d</c> body; none for a <c>-F</c> form (a <see cref="StreamBody" />).</summary>
+    private static string? ContentRangeOf(ITransferContext context, HttpRequestOptions http, byte[]? body) =>
+        body is not null && context.Upload is null && http.Body is not StreamBody && context.RangeText is { } rangeText
+            ? "bytes " + rangeText + "/" + body.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : null;
 
     private static string? ContentTypeOfPostData(ITransferContext context) =>
         context.PostData is null ? null : "application/x-www-form-urlencoded";

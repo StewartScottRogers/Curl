@@ -1,4 +1,5 @@
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 
@@ -12,8 +13,11 @@ namespace Curl.Extended.Protocol.SocketIo;
 /// </summary>
 /// <param name="connector">Opens the connection, with TLS for <c>socketios</c>.</param>
 /// <param name="randomSource">The source of the <c>Sec-WebSocket-Key</c> and each frame's mask.</param>
-public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource) : IProtocolHandler
+public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
+
     private const string SecureScheme = "socketios";
 
     private const int KeyLength = 16;
@@ -66,7 +70,7 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
     internal static string NamespaceOf(ITransferContext context)
     {
         string path = context.Url.AbsolutePath;
-        if (context.PostData is null && context.Upload is FileStream { Name: var file })
+        if (context.PostData is null && StartLengthUploadStream.FilePathOf(context.Upload) is { } file)
         {
             path = WithoutAppendedFileName(path, Path.GetFileName(file));
         }
@@ -113,7 +117,7 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
         }
         catch (SocketIoException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message)) with { Report = failure.Report };
         }
     }
 

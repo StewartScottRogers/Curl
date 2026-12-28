@@ -156,7 +156,7 @@ internal sealed partial class CurlCommandRunner
                     retried = true;
                     Running.RetryCount++;
                     Running.HostSlot?.LeaveForRetry();
-                    transferPerformer.TakeNextAttemptIds(Running);
+                    transferPerformer.TakeNextAttemptIds(Running, UsedAConnection(attemptResult));
                     long? retriedResumeFrom = attemptResumeFrom;
                     long keptBytes = AttemptBytesKeptForResume(options, attemptResult, attempt.Url.Scheme, retriedResumeFrom, outputFile);
                     attemptResumeFrom = keptBytes > 0 ? retriedResumeFrom.GetValueOrDefault() + keptBytes : retriedResumeFrom;

@@ -11,7 +11,6 @@ Documentation/Planning/Decisions/README.md
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionOptionCatalogue.cs
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs
-Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionTransferHookCatalogue.cs
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionConnectionHookCatalogue.cs
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionResolverHookCatalogue.cs
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCertificateCheckHookCatalogue.cs

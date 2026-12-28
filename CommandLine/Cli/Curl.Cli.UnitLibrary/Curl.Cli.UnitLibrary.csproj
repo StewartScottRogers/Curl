@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <!-- For CurlHelpText.Categories, from which the ai-help MCP resources are listed (BL-2387, ADR-0576). -->
+    <InternalsVisibleTo Include="Curl.Cli.UnitTests" />
     <InternalsVisibleTo Include="Curl.Mcp.UnitLibrary" />
     <InternalsVisibleTo Include="Curl.Mcp.UnitTests" />
     <!-- For CurlBase64Decoder, which the port of unit1302 runs (BL-2842, ADR-0711). -->

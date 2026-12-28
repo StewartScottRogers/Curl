@@ -14,8 +14,11 @@ namespace Curl.Extended.Protocol.SignalR.Client;
 /// <param name="connector">Opens each connection, with TLS for <c>https</c> and <c>wss</c>.</param>
 /// <param name="randomSource">The source of the <c>Sec-WebSocket-Key</c> and each frame's mask.</param>
 /// <param name="timeProvider">The clock of the keep-alive Ping; the system clock when <see langword="null"/>.</param>
-public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource, TimeProvider? timeProvider = null) : IProtocolHandler
+public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource, TimeProvider? timeProvider = null) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
+
     private const string SecureScheme = "signalrs";
 
     private const string ConnectionReset = "Recv failure: Connection was reset";
@@ -47,7 +50,7 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
         }
         catch (SignalRTransportException failure)
         {
-            return FailureAfterCall(failure.ExitCode, $"SignalR: {failure.Message}", callBytesSent);
+            return WithRefusal(FailureAfterCall(failure.ExitCode, $"SignalR: {failure.Message}", callBytesSent), failure.RefusedResponse);
         }
         catch (SignalRWireFormatException failure)
         {
@@ -58,6 +61,12 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
             return FailureAfterCall(CurlExitCode.RecvError, ConnectionReset, callBytesSent);
         }
     }
+
+    // A refused status goes in the report, so --retry sees a 503 and its Retry-After (EXT-327).
+    private static TransferResult WithRefusal(TransferResult result, HttpResponseHead? refused) =>
+        refused is null
+            ? result
+            : result with { Report = result.Report! with { AnsweredOverHttp = true, ResponseCode = refused.StatusCode, ResponseHeaders = [.. refused.Headers] } };
 
     // A call the hub received and then failed still sent its body: %{size_upload} counts those bytes (EXT-224, as EXT-198 did for the brokers).
     private static TransferResult FailureAfterCall(CurlExitCode exitCode, string message, StrongBox<long> callBytesSent) =>

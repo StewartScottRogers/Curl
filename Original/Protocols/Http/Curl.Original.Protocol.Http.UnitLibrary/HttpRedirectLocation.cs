@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -15,9 +14,8 @@ namespace Curl.Original.Protocol.Http;
 /// </summary>
 /// <remarks>
 /// <para>
-/// An absolute value (one with a scheme) keeps its bytes, spaces and percent escapes as
-/// sent, with its scheme lowercased and, when it names an authority, its dot segments
-/// removed and an empty path made <c>/</c>; one that is not a valid URL is kept whole. Its bytes from
+/// An absolute value (one with a scheme, whether curl serves it or not) is read into its parts and written back,
+/// as <see cref="NormalizeAbsolute" /> says; one that is not a valid URL is kept whole. Its bytes from
 /// 0x80 are marked (<see cref="HeaderByteText" />), so <c>%{redirect_url}</c> and, once followed,
 /// <c>%{url_effective}</c> write each back as that one byte, as curl 8.22.0 does (CGR-062, ADR-0923).
 /// </para>
@@ -32,6 +30,11 @@ namespace Curl.Original.Protocol.Http;
 internal static class HttpRedirectLocation
 {
     private const string HeaderName = "Location";
+
+    private const string FileScheme = "file";
+
+    /// <summary>The longest scheme curl reads (<c>MAX_SCHEME_LEN</c>).</summary>
+    private const int MaximumSchemeLength = 40;
 
     private static readonly char[] AuthorityEnds = ['/', '?', '#'];
 
@@ -146,7 +149,7 @@ internal static class HttpRedirectLocation
         string reference = Encode(location);
         if (reference.StartsWith("//", StringComparison.Ordinal))
         {
-            return NormalizeAbsolute(requestUrl.Scheme + ":" + reference, driveLetters);
+            return HeaderByteText.Mark(NormalizeAbsolute(requestUrl.Scheme + ":" + reference, driveLetters));
         }
 
         (string path, string query, string fragment) = Split(reference);
@@ -169,87 +172,100 @@ internal static class HttpRedirectLocation
         header.Value.Length > 0 && string.Equals(header.Name, HeaderName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Determines whether <paramref name="value" /> starts with an RFC 3986 scheme and a colon.
+    /// Determines whether <paramref name="value" /> starts with an RFC 3986 scheme curl reads, at most
+    /// <see cref="MaximumSchemeLength" /> characters, and a colon; with a longer one it is a relative path (STD-636).
     /// </summary>
     private static bool HasScheme(string value)
     {
         int colon = value.IndexOf(':', StringComparison.Ordinal);
-        return colon > 0 && char.IsAsciiLetter(value[0]) && !value.AsSpan(1, colon - 1).ContainsAnyExcept(SchemeCharacters);
+        return colon is > 0 and <= MaximumSchemeLength && char.IsAsciiLetter(value[0]) && !value.AsSpan(1, colon - 1).ContainsAnyExcept(SchemeCharacters);
     }
 
     /// <summary>
-    /// Lowercases an absolute URL's scheme and, when it names an authority, removes its dot
-    /// segments and makes an empty path <c>/</c>; a value that is not a valid URL is kept whole.
-    /// As curl 8.22.0 does (CGR-062, ADR-0829): a scheme other than <c>file</c> followed by one or
-    /// three slashes names its host after them (<c>http:/b</c> is <c>http://b/</c>), and on
-    /// Windows a <c>file</c> URL whose path starts with a drive letter loses the slash before it
-    /// and its authority (<c>file:///c:/x</c> is <c>file://c:/x</c>).
+    /// Writes an absolute URL back from its parts, as curl's <c>curl_url_get</c> gives <c>%{redirect_url}</c> for any
+    /// scheme, served or not (<c>X:/Y</c> is <c>x://Y/</c>): the scheme in lower case, the user information as sent, the
+    /// host as curl holds it, the port as a number and only when it has one, an empty path as <c>/</c>, no dot segments
+    /// and no empty query or fragment. A value that is not a valid URL, or that has no slash after its scheme
+    /// (<c>mailto:x@y</c>), is kept whole (measured with 8.24.0; CGR-062, ADR-0829, STD-636).
     /// </summary>
     private static string NormalizeAbsolute(string url, bool driveLetters)
     {
-        if (!TryParseWithoutSpaces(url, out CurlUrl? parsed))
+        int colon = url.IndexOf(':', StringComparison.Ordinal);
+        string rest = url[(colon + 1)..];
+        if (!rest.StartsWith('/') || !TryParseWithoutSpaces(url, out CurlUrl? parsed))
         {
             return url;
         }
 
-        int colon = url.IndexOf(':', StringComparison.Ordinal);
         string scheme = url[..colon].ToLowerInvariant();
-        string rest = WithHostAfterSlashes(scheme, url[(colon + 1)..]);
-        if (!rest.StartsWith("//", StringComparison.Ordinal))
+        if (scheme == FileScheme)
         {
-            return scheme + ":" + rest;
+            return FileScheme + "://" + NormalizeFilePath(rest, driveLetters);
         }
 
-        int authorityEnd = rest.IndexOfAny(AuthorityEnds, 2);
-        int pathStart = authorityEnd < 0 ? rest.Length : authorityEnd;
-        (string path, string query, string fragment) = Split(rest[pathStart..]);
-        string normalizedPath = path.Length == 0 ? "/" : RemoveDotSegments(path);
-        return scheme + ":" + (StartsWithDrive(scheme, normalizedPath, driveLetters) ? "//" + normalizedPath[1..] : WithCanonicalIPv4Host(rest[..pathStart], parsed.Host) + normalizedPath) + query + fragment;
+        string afterSlashes = rest.TrimStart('/');
+        int authorityEnd = afterSlashes.IndexOfAny(AuthorityEnds);
+        int pathStart = authorityEnd < 0 ? afterSlashes.Length : authorityEnd;
+        return scheme + "://" + CanonicalAuthority(afterSlashes[..pathStart], parsed) + NormalizePathQueryAndFragment(afterSlashes[pathStart..]);
     }
 
     /// <summary>
-    /// Parses an absolute value as curl 8.24.0 does to write <c>%{redirect_url}</c>: one with a space in it does not
-    /// parse, so it is reported as sent (scheme case, dot segments and all), though <c>-L</c> follows it (STD-490).
+    /// Parses an absolute value as curl 8.24.0 does to write <c>%{redirect_url}</c>: a single letter is a scheme on
+    /// Windows too, and one with a space in it does not parse, so it is reported as sent (scheme case, dot segments
+    /// and all), though <c>-L</c> follows it (STD-490).
     /// </summary>
     private static bool TryParseWithoutSpaces(string url, [NotNullWhen(true)] out CurlUrl? parsed)
     {
         parsed = null;
-        return !url.Contains(' ', StringComparison.Ordinal) && CurlUrl.TryParse(url, pathAsIs: false, out parsed);
+        return !url.Contains(' ', StringComparison.Ordinal) && CurlUrl.TryParseForUrlApi(url, pathAsIs: false, default, out parsed, out _);
     }
 
     /// <summary>
-    /// The authority (with its leading <c>//</c>) with an IPv4 host written in decimal, octal,
-    /// hexadecimal, short or percent-encoded form replaced by the dotted quad curl's
-    /// <c>ipv4_normalize</c> makes of it, as curl 8.23.0 reports <c>http://2130706433/</c> as
-    /// <c>http://127.0.0.1/</c> (STD-397); any other authority is kept as sent.
+    /// The path of a <c>file</c> URL from what follows its scheme and colon, without its host (<c>//localhost</c>), and
+    /// on Windows without the slash before a drive letter: <c>file:///c:/x</c> is <c>file://c:/x</c>.
     /// </summary>
-    private static string WithCanonicalIPv4Host(string authority, string parsedHost)
+    private static string NormalizeFilePath(string rest, bool driveLetters)
     {
-        if (!IPAddress.TryParse(parsedHost, out IPAddress? address) || address.AddressFamily != AddressFamily.InterNetwork)
-        {
-            return authority;
-        }
+        string path = rest.StartsWith("//", StringComparison.Ordinal) ? WithoutFileHost(rest[2..], driveLetters) : rest;
+        string normalized = NormalizePathQueryAndFragment(path);
+        return StartsWithDrive(normalized, driveLetters) ? normalized[1..] : normalized;
+    }
 
-        int hostStart = authority.LastIndexOf('@') + 1;
-        int colon = authority.IndexOf(':', hostStart);
-        int hostEnd = colon < 0 ? authority.Length : colon;
-        hostStart = Math.Max(hostStart, 2);
-        return authority[..hostStart] + parsedHost + authority[hostEnd..];
+    /// <summary>What follows <c>file://</c> from its path on: a drive letter there starts the path, any other name is the host.</summary>
+    private static string WithoutFileHost(string afterSlashes, bool driveLetters) =>
+        StartsWithDrive("/" + afterSlashes, driveLetters) ? "/" + afterSlashes : afterSlashes[afterSlashes.IndexOf('/', StringComparison.Ordinal)..];
+
+    /// <summary>A path, query and fragment with an empty path as <c>/</c>, no dot segments and no empty query or fragment.</summary>
+    private static string NormalizePathQueryAndFragment(string text)
+    {
+        (string path, string query, string fragment) = Split(text);
+        return (path.Length == 0 ? "/" : RemoveDotSegments(path)) + (query.Length > 1 ? query : string.Empty) + (fragment.Length > 1 ? fragment : string.Empty);
     }
 
     /// <summary>
-    /// The text after a URL's scheme and colon with the slashes before its host made two, for a
-    /// scheme other than <c>file</c> that has one or more; <paramref name="rest" /> otherwise.
+    /// The authority as curl writes it back: the user information as sent, the host percent-decoded, an IPv4 host
+    /// in any form as a dotted quad (<c>http://2130706433/</c> is <c>http://127.0.0.1/</c>, STD-397), an IPv6 one in its
+    /// shortest form with its zone id, and the port without leading zeros, or none for an empty one.
     /// </summary>
-    private static string WithHostAfterSlashes(string scheme, string rest) =>
-        scheme != "file" && rest.StartsWith('/') ? "//" + rest.TrimStart('/') : rest;
+    private static string CanonicalAuthority(string authority, CurlUrl parsed)
+    {
+        string userInformation = authority[..(authority.LastIndexOf('@') + 1)];
+        string host = parsed.ZoneId is { } zone ? parsed.Host.Replace("]", "%25" + zone + "]", StringComparison.Ordinal) : HostAsBytes(authority[userInformation.Length..], parsed.Host);
+        return userInformation + host + (parsed.PortWasWritten ? ":" + parsed.Port.ToString(CultureInfo.InvariantCulture) : string.Empty);
+    }
+
+    /// <summary>
+    /// The host with each of its bytes as one character: the parsed host, whose percent escapes were read as UTF-8, as its
+    /// UTF-8 bytes when <paramref name="hostAndPort" /> has escapes, and as it is otherwise.
+    /// </summary>
+    private static string HostAsBytes(string hostAndPort, string parsedHost) =>
+        hostAndPort.Contains('%', StringComparison.Ordinal) ? Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(parsedHost)) : parsedHost;
 
     /// <summary>
     /// Whether <paramref name="path" /> is a Windows <c>file</c> path naming a drive, <c>/c:/x</c>.
     /// </summary>
-    private static bool StartsWithDrive(string scheme, string path, bool driveLetters) =>
-        driveLetters && scheme == "file" && path.Length > 2 && char.IsAsciiLetter(path[1]) && path[2] == ':';
-
+    private static bool StartsWithDrive(string path, bool driveLetters) =>
+        driveLetters && path.Length > 2 && char.IsAsciiLetter(path[1]) && path[2] == ':';
     /// <summary>
     /// Splits a reference into its path, its query with the <c>?</c>, and its fragment with the
     /// <c>#</c>; a part that is absent is empty.

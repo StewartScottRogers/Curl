@@ -1,5 +1,7 @@
 using System.Text;
 
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Networking;
 
 /// <summary>
@@ -65,7 +67,7 @@ internal sealed class OpenSslConfigurationFile
     {
         try
         {
-            return File.ReadAllLines(path);
+            return PathAsGivenFiles.ForProcess.ReadAllLines(path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -168,7 +170,7 @@ internal sealed class OpenSslConfigurationFile
     }
 
     private static IEnumerable<string> FilesNamedBy(string path) =>
-        Directory.Exists(path)
+        PathAsGivenFiles.ForProcess.DirectoryExists(path)
             ? ServerCertificateVerification.ListFilesOrNothing(path).Where(file => Path.GetExtension(file) is ".cnf" or ".conf").Order(StringComparer.Ordinal)
             : [path];
 

@@ -18,6 +18,9 @@ public enum ProtobufJsonError
     /// <summary>A JSON value of the right kind is not a value of the field: out of range, not integral, not base64 or no enum value's name.</summary>
     InvalidValue,
 
+    /// <summary>Two members set two fields of one oneof, which holds only one.</summary>
+    OneofAlreadySet,
+
     /// <summary>Messages nest deeper than <see cref="Wire.ProtobufReader.MaximumDepth" />.</summary>
     NestingTooDeep,
 

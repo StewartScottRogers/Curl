@@ -150,6 +150,17 @@ public sealed class SocketIoProtocolHandlerTests
     private static ScriptedConnection Server(params string[] messages) =>
         new([.. ScriptedConnection.SwitchingProtocols(), .. messages.SelectMany(message => ScriptedConnection.ServerFrame(WsOpcode.Text, message))]);
 
+    [TestMethod]
+    public async Task ExecuteAsync_ARefusedUpgrade_ReportsTheStatusForRetry()
+    {
+        ScriptedConnection connection = new("HTTP/1.1 503 Busy\r\n\r\n"u8.ToArray());
+
+        TransferResult result = await ExecuteAsync(connection, "socketio://example.com/", new MemoryStream());
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual(503, result.Report!.ResponseCode);
+    }
+
     private static ValueTask<TransferResult> ExecuteAsync(ScriptedConnection connection, string url, Stream output, string? emit = null) =>
         new SocketIoProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection)), new ZeroRandomSource()).ExecuteAsync(Context(url, output, emit));
 
@@ -209,7 +220,10 @@ public sealed class SocketIoProtocolHandlerTests
             string file = Path.Combine(directory, "ev.json");
             await File.WriteAllTextAsync(file, content);
             await using FileStream upload = new(file, FileMode.Open, FileAccess.Read);
-            TransferContext context = Context(url, new MemoryStream(), withPostData ? "[\"d\"]" : null, upload);
+
+            // As the composition gives it: the file inside the stream that holds it to its length (ADR-2004).
+            Stream held = Curl.Extension.Abstractions.Transfer.StartLengthUploadStream.Around(upload)!;
+            TransferContext context = Context(url, new MemoryStream(), withPostData ? "[\"d\"]" : null, held);
             return await new SocketIoProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection)), new ZeroRandomSource()).ExecuteAsync(context);
         }
         finally

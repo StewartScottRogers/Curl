@@ -2,6 +2,8 @@ using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Networking;
 
 /// <summary>
@@ -45,7 +47,7 @@ internal sealed class CertificateRevocationListFile
         try
         {
             var lists = new List<CertificateRevocationList>();
-            DecodeInto(lists, File.ReadAllText(path));
+            DecodeInto(lists, PathAsGivenFiles.ForProcess.ReadAllText(path));
             return new CertificateRevocationListFile(lists, []);
         }
         catch (Exception exception) when (IsUnusableListFile(exception))
@@ -213,7 +215,7 @@ internal sealed class CertificateRevocationListFile
     {
         try
         {
-            DecodeInto(lists, File.ReadAllText(path));
+            DecodeInto(lists, PathAsGivenFiles.ForProcess.ReadAllText(path));
             return true;
         }
         catch (Exception exception) when (IsUnusableListFile(exception))

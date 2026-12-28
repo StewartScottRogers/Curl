@@ -19,11 +19,6 @@ internal sealed class HttpFileParser
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    private static readonly HashSet<string> Methods = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "QUERY", "GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "TRACE", "CONNECT",
-    };
-
     private readonly HttpFileVariables variables;
 
     private readonly string lineEnding;
@@ -42,6 +37,14 @@ internal sealed class HttpFileParser
 
     private bool inBody;
 
+    private bool isNamed;
+
+    private int lineNumber;
+
+    private int requestLineNumber;
+
+    private string fileName = string.Empty;
+
     private HttpFileParser(HttpFileVariables variables, string lineEnding, Func<string, byte[]?>? readFile)
     {
         this.readFile = readFile;
@@ -55,11 +58,13 @@ internal sealed class HttpFileParser
     /// <param name="readFile">Gives the bytes of a file a <c>&lt;@</c> line, or a <c>&lt;</c> line of a multipart body, names, or <see langword="null" /> when it cannot be read; none can be read when this is <see langword="null" />.</param>
     /// <returns>The requests.</returns>
     /// <exception cref="ArgumentExpansionException">A header line has no colon, or a reference names no variable, or a <c>&lt;@</c> or multipart <c>&lt;</c> line cannot be sent (exit 2).</exception>
-    public static IReadOnlyList<HttpFileRequest> Parse(string text, HttpFileVariables variables, Func<string, byte[]?>? readFile = null)
+    /// <param name="fileName">The .http file's name, which a refusal gives with the line number.</param>
+    public static IReadOnlyList<HttpFileRequest> Parse(string text, HttpFileVariables variables, Func<string, byte[]?>? readFile = null, string fileName = "")
     {
-        HttpFileParser parser = new(variables, text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n", readFile);
+        HttpFileParser parser = new(variables, text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n", readFile) { fileName = fileName };
         foreach (string line in text.Split('\n'))
         {
+            parser.lineNumber++;
             parser.Read(line.TrimEnd('\r'));
         }
 
@@ -108,47 +113,13 @@ internal sealed class HttpFileParser
     }
 
     /// <summary>Reads <c>[METHOD] URL [HTTP/version]</c>; a first word that is not a method is the URL of a GET.</summary>
+    private string Location(int line) => $"{fileName} line {line}";
+
     private void ReadRequestLine(string line)
     {
-        List<string> words = SplitOutsideReferences(line);
-        bool named = words.Count > 1 && Methods.Contains(words[0]);
-        method = named ? words[0].ToUpperInvariant() : "GET";
-        url = variables.Substitute(named ? words[1] : words[0]);
-    }
-
-    /// <summary>Splits on spaces, except those inside a <c>{{ ... }}</c> reference such as <c>{{$processEnv NAME}}</c>.</summary>
-    private static List<string> SplitOutsideReferences(string line)
-    {
-        List<string> words = [];
-        int wordStart = 0;
-        bool inReference = false;
-        for (int index = 0; index < line.Length; index++)
-        {
-            if (line.AsSpan(index).StartsWith("{{", StringComparison.Ordinal))
-            {
-                inReference = true;
-            }
-            else if (line.AsSpan(index).StartsWith("}}", StringComparison.Ordinal))
-            {
-                inReference = false;
-            }
-            else if (line[index] == ' ' && !inReference)
-            {
-                AddWord(words, line[wordStart..index]);
-                wordStart = index + 1;
-            }
-        }
-
-        AddWord(words, line[wordStart..]);
-        return words;
-    }
-
-    private static void AddWord(List<string> words, string word)
-    {
-        if (word.Length > 0)
-        {
-            words.Add(word);
-        }
+        (method, isNamed, string target) = HttpFileRequestLines.Split(line);
+        requestLineNumber = lineNumber;
+        url = variables.Substitute(target);
     }
 
     private void ReadHeaderLine(string line)
@@ -163,16 +134,10 @@ internal sealed class HttpFileParser
         }
         else if (!IsComment(line))
         {
-            headers.Add(HeaderOrThrow(variables.Substitute(line)));
+            headers.Add(HttpFileRequestLines.Header(variables.Substitute(line), Location(lineNumber)));
         }
     }
 
-    private static string HeaderOrThrow(string line) =>
-        line.IndexOf(':', StringComparison.Ordinal) > 0
-            ? line
-            : throw new ArgumentExpansionException($"http-file: '{line}' is not a header line", CurlExitCode.FailedInit);
-
-    /// <summary>Adds the request read so far, if any, and starts the next.</summary>
     private void FinishRequest()
     {
         if (method is not null)
@@ -226,14 +191,31 @@ internal sealed class HttpFileParser
             : variables.Substitute(string.Join(lineEnding, body));
     }
 
-    private bool DeclaresMultipart => headers.Exists(IsMultipartContentType);
+    private bool DeclaresContentType(string prefix) =>
+        HttpFileRequestLines.HeaderValue(headers, "Content-Type")?.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) == true;
 
-    private static bool IsMultipartContentType(string header)
+    // REST Client writes a long form body as one pair a line, each after the first starting with '&'.
+    private List<string> WithFormContinuationsJoined(List<string> body)
     {
-        // Every header read has a colon (HeaderOrThrow).
-        int colon = header.IndexOf(':', StringComparison.Ordinal);
-        return header[..colon].Trim().Equals("Content-Type", StringComparison.OrdinalIgnoreCase)
-            && header[(colon + 1)..].TrimStart().StartsWith("multipart/", StringComparison.OrdinalIgnoreCase);
+        if (!DeclaresContentType("application/x-www-form-urlencoded"))
+        {
+            return body;
+        }
+
+        List<string> joined = [];
+        foreach (string line in body)
+        {
+            if (joined.Count > 0 && line.TrimStart().StartsWith('&'))
+            {
+                joined[^1] += line.Trim();
+            }
+            else
+            {
+                joined.Add(line);
+            }
+        }
+
+        return joined;
     }
 
     private string MultipartLine(string line)
@@ -255,12 +237,12 @@ internal sealed class HttpFileParser
     }
 
     private string? BodyText(List<string> body) =>
-        body.Count > 0 && DeclaresMultipart ? string.Join(lineEnding, body.Select(MultipartLine)) : InlineBody(body);
+        body.Count > 0 && DeclaresContentType("multipart/") ? string.Join(lineEnding, body.Select(MultipartLine)) : InlineBody(WithFormContinuationsJoined(body));
 
     private void AddRequest(List<string> body)
     {
         string? bodyFile = body.Count == 1 && body[0].StartsWith("< ", StringComparison.Ordinal) ? variables.Substitute(body[0][2..].Trim()) : null;
         string? inline = bodyFile is not null ? null : BodyText(body);
-        requests.Add(new HttpFileRequest(method!, url, [.. headers], inline, bodyFile));
+        requests.Add(new HttpFileRequest(method!, HttpFileRequestLines.Url(url, isNamed, headers, Location(requestLineNumber)), [.. headers], inline, bodyFile));
     }
 }

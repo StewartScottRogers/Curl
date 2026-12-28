@@ -62,7 +62,7 @@ public static class QueryUrl
 
     private static string? QueryToAppend(CommandLineOptions options) =>
         options.DataInQuery && options.PostData is { } body
-            ? Encoding.UTF8.GetString(body.Span)
+            ? InvalidUtf8ByteEscape.Decode(body.Span)
             : options.UrlQuery;
 
     /// <summary>

@@ -11,7 +11,7 @@ namespace Curl.Networking;
 public sealed class Http2ProxyTunnelConnectionTests
 {
     private static readonly IReadOnlyList<HeaderField> ConnectFields =
-        Http2ProxyTunnelConnection.ConnectHeaderFields("example.test:443", null, null);
+        Http2ConnectFields.Of("example.test");
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -24,7 +24,7 @@ public sealed class Http2ProxyTunnelConnectionTests
         Diagnostics.Arrange("proxy authorization", "Basic dTpw");
         Diagnostics.Arrange("user agent", "none");
 
-        var fields = Http2ProxyTunnelConnection.ConnectHeaderFields("example.test:443", "Basic dTpw", null);
+        var fields = Http2ConnectFields.Of("example.test", "Basic dTpw");
 
         var actual = string.Join(" | ", fields.Select(field => $"{field.Name}={field.Value}"));
         Diagnostics.Act("fields", actual);

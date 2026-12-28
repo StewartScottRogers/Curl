@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Cli;
 
 /// <summary>
@@ -59,7 +61,7 @@ public static class CommandLineParser
     private const string ExpansionPrefix = "expand-";
 
     /// <summary>Reads this process's environment, for the overloads given no reader of their own.</summary>
-    private static readonly Func<string, string?> ProcessEnvironmentVariable = Environment.GetEnvironmentVariable;
+    private static readonly Func<string, string?> ProcessEnvironmentVariable = EnvironmentVariableBytes.Read;
 
     /// <summary>Parses <paramref name="arguments"/>, the command line without the program name.</summary>
     /// <param name="arguments">The arguments; a <see langword="null"/> element reads as an empty argument.</param>
@@ -259,7 +261,7 @@ public static class CommandLineParser
             ConfigFileApplier.ApplyDefaultFile(options, defaultConfigFileCandidates, pathExists, dataFileReader);
         }
 
-        return arguments.Count == 0 && options.Urls.Count == 0
+        return arguments.Count == 0 && options.Urls.Count == 0 && !options.UrlsEndAtBlankUrl
             ? CommandLineParseResult.RefusedEmpty(options)
             : ParseArguments(options, arguments, pathExists, passwordPrompt, dataFileReader);
     }
@@ -316,7 +318,8 @@ public static class CommandLineParser
     /// multipart form post and a <c>-d</c> body both, or when it pairs a <c>-C</c> byte offset with either.
     /// A refused first group refuses the command line;
     /// a later one is accepted with the groups before it and <see cref="CommandLineParseResult.RefusalAfterGroups"/>,
-    /// as curl runs those groups first (measured 2026-09-28, BL-508 Notes).
+    /// as curl runs those groups first (measured 2026-09-28, BL-508 Notes). Once a blank URL in <c>.curlrc</c> has ended a
+    /// group's URLs, curl 8.24.0 sets up the next group but runs neither it nor any after it (measured, STD-639, BL-7502).
     /// </summary>
     private static CommandLineParseResult Finish(CommandLineOptions options)
     {
@@ -332,6 +335,11 @@ public static class CommandLineParser
             if (refusal is not null)
             {
                 return CommandLineParseResult.Accepted(options, group, refusal);
+            }
+
+            if (options.Groups[group - 1].UrlsEndAtBlankUrl)
+            {
+                return CommandLineParseResult.Accepted(options, group, null);
             }
         }
 
@@ -785,7 +793,12 @@ public static class CommandLineParser
     }
 
     /// <summary>Reports whether a file or a directory exists at <paramref name="path"/>, as curl's check does.</summary>
-    public static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, LinkTargetOnDisk);
+    public static bool PathExistsOnDisk(string path) => PathExistsOnDisk(path, PathAsGivenFiles.ForProcess);
+
+    // A path the kernel is given as it stands is looked up as stat() does it, links followed (ADR-2007).
+    internal static bool PathExistsOnDisk(string path, PathAsGivenFiles files) => files.NeedsKernel(path)
+        ? files.FileExists(path) || files.DirectoryExists(path)
+        : PathExistsFollowingLinks(path, LinkTargetOnDisk);
 
     /// <summary>The target the symbolic link at <paramref name="path"/> names, as written, or <see langword="null"/> when it is not a link.</summary>
     public static string? LinkTargetOnDisk(string path) => new FileInfo(path).LinkTarget;

@@ -1,6 +1,8 @@
 using Curl.Extended.Protocol.Syslog.Message;
 using Curl.Extended.Protocol.Syslog.Transport;
 using Curl.Extended.Protocol.Syslog.Url;
+using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Syslog.Client;
@@ -12,8 +14,11 @@ namespace Curl.Extended.Protocol.Syslog.Client;
 /// </summary>
 /// <param name="services">Curl's connection services.</param>
 /// <param name="hostName">Gives this computer's host name, for a URL with no <c>host</c> key.</param>
-internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Func<string> hostName) : IProtocolHandler
+internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Func<string> hostName) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [SyslogUrl.Scheme, SyslogUrl.SecureScheme];
 
@@ -33,7 +38,7 @@ internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Fu
 
     private async ValueTask<TransferResult> SendAsync(ITransferContext context)
     {
-        ISyslogTransport transport = SyslogTransportSelection.TransportFor((context as SyslogContext)?.Transport ?? SyslogTransportSelection.Udp, services, context);
+        ISyslogTransport transport = SyslogTransportSelection.TransportFor(context.FindContext<SyslogContext>()?.Transport ?? SyslogTransportSelection.Udp, services, context);
         RefuseLogin(context);
         SyslogUrl url = SyslogUrl.Read(context.Url, hostName);
         RefuseSslRequired(context);
@@ -55,7 +60,9 @@ internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Fu
         {
             for (byte[]? text = first; text is not null; text = await rest.NextAsync(context.CancellationToken).ConfigureAwait(false))
             {
-                await channel.SendAsync(builder.Build(text), context.CancellationToken).ConfigureAwait(false);
+                byte[] sent = await channel.SendAsync(builder.Build(text), context.CancellationToken).ConfigureAwait(false);
+                context.Events.ReportDataSent(sent);
+                context.Progress.ReportUploaded(rest.BytesTaken, rest.Length);
             }
 
             await channel.CompleteAsync(context.CancellationToken).ConfigureAwait(false);

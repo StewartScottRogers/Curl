@@ -7,8 +7,8 @@ using Curl.Testing;
 namespace Curl.Console;
 
 /// <summary>
-/// Pins that <c>--manual</c> into a pipe that closed early ends quietly with exit 0 (BL-5042), while
-/// other information output still reports the write failure.
+/// Pins that <c>--manual</c> and the other information output into a pipe that closed early end quietly
+/// with exit 0 (BL-5042, STD-642).
 /// </summary>
 [TestClass]
 public sealed class CurlCommandRunnerManualClosedPipeTests
@@ -39,10 +39,12 @@ public sealed class CurlCommandRunnerManualClosedPipeTests
     }
 
     [TestMethod]
-    public async Task RunAsync_VersionWithAClosedPipe_StillReportsTheWriteFailure()
+    public async Task RunAsync_VersionWithAClosedPipe_ExitsWith0AndPrintsNothing()
     {
         MemoryStream standardError = new();
-        await Assert.ThrowsExactlyAsync<IOException>(() => RunAsync(["--version"], new ClosedPipeStream(), standardError));
+        // STD-642: curl 8.24.0 exits 0 and says nothing for -V to a closed pipe.
+        Assert.AreEqual(0, await RunAsync(["--version"], new ClosedPipeStream(), standardError));
+        Assert.AreEqual(0, standardError.Length);
     }
 
     private Task<int> RunAsync(IReadOnlyList<string> arguments, Stream standardOutput, Stream standardError) =>

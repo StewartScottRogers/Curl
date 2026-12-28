@@ -41,7 +41,7 @@ public sealed class OpenApiArgumentExpander : ITrailingArgumentExpander
 
         byte[] bytes = context.ReadFile(claimed.Value) ?? throw new ArgumentExpansionException($"--openapi cannot read '{claimed.Value}'", CurlExitCode.FailedInit);
         OpenApiOperation operation = OpenApiDocument.Parse(bytes, claimed.Value).FindOperation(operations[0]);
-        return OpenApiRequest.Arguments(operation, CompanionValues(claimed, OpenApiOptions.Server).LastOrDefault(), ValuesByName(claimed.PositionalArguments));
+        return OpenApiRequest.Arguments(operation, CompanionValues(claimed, OpenApiOptions.Server).LastOrDefault(), ValuesByName(claimed.PositionalArguments), claimed.OtherArguments);
     }
 
     private static IEnumerable<string> CompanionValues(ClaimedArguments claimed, ExtensionOption option) =>

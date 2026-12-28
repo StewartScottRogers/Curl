@@ -66,17 +66,20 @@ internal sealed class HandBuiltKerberosSecurityContext(
         gss is { IsCompleted: true } context ? context : throw new InvalidOperationException("The security context is not established.");
 
     /// <summary>
-    /// Gets MIT's minor message for a default credential cache that does not exist, naming the cache, as curl 8.23.0's
-    /// <c>gss_acquire_cred</c> line shows it (measured, STD-452); <see langword="null" /> for any other cache failure,
-    /// whose message MIT words from the cache's own error, or when the cache's name cannot be made.
+    /// Gets MIT's minor message for a credential cache that cannot be used, as curl 8.24.0's <c>gss_acquire_cred</c>
+    /// line shows it (measured with MIT 1.22.3, STD-452 and STD-552): a missing cache or an unknown type names the
+    /// default cache, a KCM daemon that cannot be reached says so, and a file that cannot be parsed names the file.
+    /// <see langword="null" /> for any other failure, or when the cache's name cannot be made.
     /// </summary>
-    private string? MissingCacheMessage(KerberosFileException failure)
+    private string? UnusableCacheMessage(KerberosFileException failure) => failure.Error switch
     {
-        if (failure.Error != KerberosFileError.NotFound)
-        {
-            return null;
-        }
+        KerberosFileError.NotFound or KerberosFileError.UnsupportedType => DefaultCacheMessage(),
+        KerberosFileError.KcmNotRunning => "No Kerberos credentials available: No KCM server found",
+        _ => CacheFileMessage(failure),
+    };
 
+    private string? DefaultCacheMessage()
+    {
         try
         {
             return $"No Kerberos credentials available (default cache: {tickets.DefaultCacheName()})";
@@ -85,6 +88,22 @@ internal sealed class HandBuiltKerberosSecurityContext(
         {
             return null;
         }
+    }
+
+    private static string? CacheFileMessage(KerberosFileException failure)
+    {
+        if (failure.FilePath is not { } path)
+        {
+            return null;
+        }
+
+        string fault = failure.Error switch
+        {
+            KerberosFileError.UnknownVersion => "Unsupported credentials cache format version number",
+            KerberosFileError.EndOfCache => "End of credential cache reached",
+            _ => "Bad format in credentials cache",
+        };
+        return $"No Kerberos credentials available: {fault} (filename: {path})";
     }
 
     /// <summary>
@@ -205,7 +224,7 @@ internal sealed class HandBuiltKerberosSecurityContext(
         }
         catch (KerberosFileException failure)
         {
-            return Failure(SecurityContextStatus.NoCredentials) with { MechanismMessage = MissingCacheMessage(failure) };
+            return Failure(SecurityContextStatus.NoCredentials) with { MechanismMessage = UnusableCacheMessage(failure) };
         }
         catch (KerberosKdcException failure)
         {

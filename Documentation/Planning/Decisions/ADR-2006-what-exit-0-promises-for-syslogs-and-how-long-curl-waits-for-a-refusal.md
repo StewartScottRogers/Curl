@@ -45,3 +45,42 @@ curl's own close over unread bytes does), and the wait above ends at its limit h
 
 FTPS uploads, which share the shutdown, were compared with curl 8.24.0 against a loopback server that closes the data
 connection 3 seconds after the upload, never closes it, or keeps sending on it: both exit 0 in all three.
+
+## The local end of a datagram (EXT-309, EXT-323)
+
+`UdpDatagramConnector` takes `--interface`, `--local-port` and `--unix-socket`, so every protocol that opens its channel
+through it gets them (syslog, the other datagram extensions, TFTP), bound as `QuicDialer` binds
+(`LocallyBoundUdpChannel`). Measured on curl 8.24.0 with `tftp://`: `--local-port 25911` sends from port 25911;
+`--unix-socket` fails with exit 7 `Failed to connect to <host>:<port> over unix://<path> ...`. For an unknown
+`--interface` curl's `tftp://` ends with exit 28 and the bind text; Curl ends with exit 45, as both do for TCP.
+The `-v` bind lines are not written for a datagram channel. With an interface or host to bind, a refused first datagram
+does not move to the next address. `syslog://` to port 0 is exit 7, as over TCP.
+
+## Query values, progress and retries (EXT-321, EXT-322, EXT-325, EXT-326)
+
+In a `syslog://` query value `+` is a space, because that is what `--url-query` writes (a plus there is `%2B`); `time`
+keeps `+`, its zone's sign. This changes ADR-1971's percent-decoding alone. Each message sent is reported to `--trace`
+as sent data, in its transport's framing, and the upload's bytes to the progress meter. Standard input that was already
+read and cannot rewind, as a `--retry` finds it, ends with exit 65 rather than sending what is left. `%{time_appconnect}`
+needed no change of its own: the handshake now runs inside the connector (above), which times it.
+
+## `tftp://` is curl's own, so it does what curl 8.24.0 does
+
+Measured on Windows and Linux, downloads and uploads: `--interface`, `--local-port` (one port, a range, a port in use)
+behave as TCP's do. With `--unix-socket` curl connects the stream socket and then cannot send datagrams: exit 7
+`bind() failed; Invalid arguments` on Windows, exit 55 `Socket is connected` on Linux; a socket nothing listens on is
+exit 7 `Failed to connect to ...`. `UdpDatagramConnector` does the same. An unknown interface name under a short `-m`
+ends 28 in curl because resolving it as a host name outlasts `-m`, the same path TCP takes. The Kerberos and DNS
+queries made on the side take no local end (`WithoutLocalEnd`), as before. HTTP/3, CONNECT-UDP and DoH are unchanged.
+
+## Request options an extended scheme does not understand (EXT-312, EXT-324)
+
+This extends ADR-1557 and ADR-1765 to every extended scheme. Each extension handler names the request options it
+understands (`IDeclaresRequestOptions`); composition refuses any other with exit 4,
+`<scheme>:// does not support <option>`, before the handler runs, so nothing is connected
+(`UnderstoodRequestOptionRefusal`). The options are `-d`/`--json`, `-F`, `-T`, `-I`, `-X`, `-H`, `-z`, `-a` with `-T`,
+`-Q` and `-b` with a cookie string; a handler that has its own refusal text for one declares it understood. `-A`, `-e` and a cookie file or jar are
+left as they were: they change neither the data nor the operation, `Curl.Api` sets them for every URL, and the storage
+schemes refuse them themselves (ADR-1557). Headers an extension hook added and the two lines `--json` adds do not count
+as `-H`. A queue's `-I` is refused: none of AMQP or STOMP is asked to look without taking. `memcached`'s own data
+rules keep exit 2, as its specification's cases say.

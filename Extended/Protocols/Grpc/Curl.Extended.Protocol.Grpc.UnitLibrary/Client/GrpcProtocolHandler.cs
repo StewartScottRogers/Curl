@@ -14,8 +14,11 @@ namespace Curl.Extended.Protocol.Grpc.Client;
 /// transfer with exit 22 and the status and its <c>grpc-message</c>, unless the server cut the call off with CANCELLED or DEADLINE_EXCEEDED after <c>-m</c> had passed, which ends it with exit 28 (BL-6465).
 /// </summary>
 /// <param name="connector">Connects TCP, and TLS for <c>grpcs://</c>.</param>
-internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandler
+internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+
     /// <summary>The scheme of a call over TLS.</summary>
     public const string SecureScheme = "grpcs";
 
@@ -134,7 +137,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
     /// </summary>
     private static (GrpcProtoMethod? Method, byte[]? Request) FromProtoFile(ITransferContext context, GrpcMethodPath target, ReadOnlyMemory<byte>? body)
     {
-        if (context is not GrpcProtoContext proto)
+        if (context.FindContext<GrpcProtoContext>() is not { } proto)
         {
             return (null, null);
         }

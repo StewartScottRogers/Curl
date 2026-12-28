@@ -187,17 +187,14 @@ internal sealed partial class CurlCommandRunner
             // curl writes nothing for a URL it cannot parse, but does after a malformed --resolve entry (BL-6109).
             Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat || IsQueryRejection(urlFailure);
             Running.UrlWasRejected = Running.EndedBeforeLibcurlWasSetUp;
-            if (IsQueryRejection(urlFailure))
-            {
-                await WriteQueryRejectedLineAsync(options, transfer, Running, urlFailure).ConfigureAwait(false);
-            }
+            await WriteOrRetryUrlRefusalAsync(options, transfer, urlFailure, () => TryCheckResolveEntriesAndParseUrl(url, dispatch.Dispatcher, options, transfer, out _, out _)).ConfigureAwait(false);
 
             return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, urlFailure).ConfigureAwait(false);
         }
 
         if (TransferPerformer.ParsedUrlRefusal(transferUrl) is { } refusal)
         {
-            return refusal;
+            return await RetryRefusalAsync(options, refusal, static () => { }).ConfigureAwait(false);
         }
 
         // The callback below selects the proxy and checks the URL credentials of each hop, so a redirect

@@ -46,11 +46,11 @@ public sealed class CurlCompositionHttpSignatureTests
     }
 
     [TestMethod]
-    [DataRow(2, "curl: --httpsig-key is required", new[] { "--httpsig-keyid", "k" }, DisplayName = "no key")]
-    [DataRow(2, "curl: --httpsig-keyid is required", new[] { "--httpsig-key", "00" }, DisplayName = "no key id")]
+    [DataRow(2, "curl: --httpsig-key is required\ncurl: (2) Failed initialization", new[] { "--httpsig-keyid", "k" }, DisplayName = "no key")]
+    [DataRow(2, "curl: --httpsig-keyid is required\ncurl: (2) Failed initialization", new[] { "--httpsig-key", "00" }, DisplayName = "no key id")]
     [DataRow(2, "", new[] { "--no-show-error", "--httpsig-keyid", "k" }, DisplayName = "no key, errors hidden")]
-    [DataRow(2, "curl: --httpsig-algo: unsupported algorithm 'rsa'", new[] { "--httpsig-algo", "rsa", "--httpsig-key", "00", "--httpsig-keyid", "k" }, DisplayName = "unknown algorithm")]
-    [DataRow(26, "curl: httpsig: cannot open key file 'no-such-dir/no-such.key'", new[] { "--httpsig-key", "@no-such-dir/no-such.key", "--httpsig-keyid", "k" }, DisplayName = "missing key file")]
+    [DataRow(2, "curl: --httpsig-algo: unsupported algorithm 'rsa'\ncurl: (2) Failed initialization", new[] { "--httpsig-algo", "rsa", "--httpsig-key", "00", "--httpsig-keyid", "k" }, DisplayName = "unknown algorithm")]
+    [DataRow(26, "curl: httpsig: cannot open key file 'no-such-dir/no-such.key'\ncurl: (26) Failed to open/read local data from file/application", new[] { "--httpsig-key", "@no-such-dir/no-such.key", "--httpsig-keyid", "k" }, DisplayName = "missing key file")]
     [DataRow(43, "curl: (43) httpsig: invalid hex at position 0 ('zz')", new[] { "--httpsig-key", "zz", "--httpsig-keyid", "k" }, DisplayName = "bad hex")]
     [DataRow(43, "curl: (43) httpsig: unknown component '@x'", new[] { "--httpsig-key", Ed25519Key, "--httpsig-keyid", "k", "--httpsig-headers", "@x" }, DisplayName = "unknown component")]
     public async Task RunAsync_RefusedOptions_ExitWithCurlsCodeAndLine(int expectedExitCode, string expectedLine, string[] options)
@@ -61,7 +61,7 @@ public sealed class CurlCompositionHttpSignatureTests
 
         Diagnostics.Assert("exit code", expectedExitCode, exitCode);
         Assert.AreEqual(expectedExitCode, exitCode, standardError);
-        Assert.AreEqual(expectedLine, standardError.TrimEnd('\r', '\n'));
+        Assert.AreEqual(expectedLine, standardError.ReplaceLineEndings("\n").TrimEnd('\n'));
     }
 
     [TestMethod]

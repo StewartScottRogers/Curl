@@ -142,6 +142,13 @@ public sealed class SshProtocolHandler : IProtocolHandler
     /// </summary>
     public bool TracesStateMachine { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether a CR LF line end in the known-hosts file reads as LF, as curl's text-mode
+    /// read does on Windows. The default is the platform's; elsewhere the CR stays on the line, so a key that ends
+    /// it does not match (curl 8.24.0, STD-577, ADR-2016).
+    /// </summary>
+    internal bool ReadsKnownHostsInTextMode { get; init; } = OperatingSystem.IsWindows();
+
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException"><paramref name="context" /> is <see langword="null" />.</exception>
     /// <exception cref="OperationCanceledException"><see cref="ITransferContext.CancellationToken" /> was cancelled.</exception>
@@ -155,11 +162,13 @@ public sealed class SshProtocolHandler : IProtocolHandler
         CurlUrl url = context.Url;
         int port = url.IsDefaultPort ? DefaultPort : url.Port;
         KnownHostsFile? knownHosts = options.KnownHostsPath is { } knownHostsPath
-            ? await KnownHostsFile.LoadAsync(fileSystem, knownHostsPath, context.CancellationToken).ConfigureAwait(false)
+            ? await KnownHostsFile.LoadAsync(fileSystem, knownHostsPath, ReadsKnownHostsInTextMode, context.CancellationToken).ConfigureAwait(false)
             : null;
         SshSessionTarget target = new(url.IdnHost, port, options, knownHosts, clock);
         return clock.Stamp(await ConnectAndRunSessionAsync(context, target, connectPhase).ConfigureAwait(false));
     }
+
+    private SshUserKeySource UserKeysOf(SshOptions options) => new(fileSystem, readEnvironmentVariable, options, credentialEncoding);
 
     // curl 8.24.0 names a --pubkey file just before the --key file (STD-577, BL-7054).
     private static void ReportPublicKeyFile(ITransferContext context)
@@ -180,9 +189,11 @@ public sealed class SshProtocolHandler : IProtocolHandler
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = context.Url.Scheme,
         };
-        // curl 8.24.0 names the --key file as the connection is set up, before it connects (STD-511, BL-6914).
+        // curl 8.24.0 names the --key file, or the default key file it found, as the connection is set up, before
+        // it connects (STD-511, STD-646).
         ReportPublicKeyFile(context);
-        context.Events.ReportInfo(SshInfoLines.PrivateKeyFile(context.Ssh?.PrivateKeyPath ?? string.Empty));
+        SshUserKeyFiles keyFiles = await UserKeysOf(target.Options).LocateAsync(context.CancellationToken).ConfigureAwait(false);
+        context.Events.ReportInfo(SshInfoLines.PrivateKeyFile(keyFiles.PrivateKeyPath));
         string loginKey = SshKeptSession.LoginKeyOf(context);
         ConnectResult connect = await ConnectServingAsync(connectTarget, loginKey, SshKeptSession.HostKeyCallbacksOf(context), context.CancellationToken).ConfigureAwait(false);
         target.Clock.Connect = connect.Timings;
@@ -275,6 +286,9 @@ public sealed class SshProtocolHandler : IProtocolHandler
         SshStateTrace trace = new(context.Events, TracesStateMachine);
         return RunSessionAsync(context, target, connectionNumber, connectPhase, trace, _ => TransferAndKeepOrDisconnectAsync(context, connection, kept, () => TransferAsync(context, kept.Transport, context.Url.Scheme == ScpScheme, trace, kept.Sftp, target.Clock)));
     }
+
+    /// <summary>The key the engine reads a cancelled transfer's closing <c>-v</c> line from, spelled as <c>TransferPerformer.CancelledClosingLineDataKey</c> spells it.</summary>
+    private const string CancelledClosingLineDataKey = "Curl.Engine.ClosingConnectionLine";
 
     private static readonly TimeSpan ShutDownTimeout = TimeSpan.FromSeconds(5);
 
@@ -373,6 +387,12 @@ public sealed class SshProtocolHandler : IProtocolHandler
             events.ReportInfo(SshInfoLines.ClosingConnection(connectionNumber));
             return timedOut;
         }
+        catch (OperationCanceledException cancelled)
+        {
+            // -m or -Y ended the transfer: the engine writes its text and then this line, as curl 8.24.0 does (BL-7222).
+            cancelled.Data[CancelledClosingLineDataKey] = SshInfoLines.ClosingConnection(connectionNumber);
+            throw;
+        }
     }
 
     // libssh2.c ssh_connect's lines: the backend (curl 8.24.0 prints no user line) and, through an HTTPS proxy
@@ -456,7 +476,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
     {
         ITransferEvents events = context.Events;
         SshTransport transport = session.Transport;
-        SshUserKeySource userKeys = new(fileSystem, readEnvironmentVariable, target.Options, credentialEncoding);
+        SshUserKeySource userKeys = UserKeysOf(target.Options);
         SshUserAuthentication authentication = new(transport, credentialEncoding, userKeys, events, agentConnector) { Trace = trace, AllowedMethodMask = target.Options.AuthenticationMask };
         await authentication.RequestServiceAsync(connectPhase).ConfigureAwait(false);
         transport.DiagnosticLog.HostKeyPresented(hostKey);

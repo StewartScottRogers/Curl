@@ -223,6 +223,26 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets the <c>Proxy-Authorization</c> of the CONNECT that opened the connection's tunnel, which curl sends at once
+    /// with a later CONNECT of the same transfer (<see cref="ConnectTarget.ProxyAuthorizationKept" />, BL-7509);
+    /// <see langword="null" /> when it carried none, for a connection that was reused and for a failed connect.
+    /// </summary>
+    public string? ProxyAuthorizationSent { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="ProxyAuthorizationSent" /> set to
+    /// <paramref name="proxyAuthorizationSent" />, every other property as it is.
+    /// </summary>
+    /// <param name="proxyAuthorizationSent">The header value the CONNECT carried, or <see langword="null" />.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithProxyAuthorizationSent(string? proxyAuthorizationSent)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ProxyAuthorizationSent = proxyAuthorizationSent;
+        return copy;
+    }
+
+    /// <summary>
     /// Gets the server the connection was opened for and its route there, which a pool keeps with the connection for the TLS
     /// handshakes made over it later (<see cref="IConnection.TlsSessionPeer" />, ADR-1877); <see langword="null" /> when the
     /// connector does not say and for a failed connect.

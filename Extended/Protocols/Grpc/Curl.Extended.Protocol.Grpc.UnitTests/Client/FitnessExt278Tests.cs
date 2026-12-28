@@ -1,4 +1,5 @@
 using System.Text;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Http2;
 using Curl.Protocol.Abstractions;
 
@@ -75,9 +76,12 @@ public sealed class FitnessExt278Tests
         var connection = new ScriptedConnection(reply);
         var output = new MemoryStream();
         var body = Encoding.UTF8.GetBytes($"{{\"name\":\"{new string('a', NameLength)}\"}}");
-        var context = new TransferContext { Url = CurlUrl.Parse(GreeterUrl), Output = output, PostData = body };
+        var context = new TransferContext { Url = CurlUrl.Parse(GreeterUrl), Output = output };
 
-        TransferResult result = await new GrpcProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection, null))).ExecuteAsync(new GrpcProtoContext(context, proto.GreeterPath));
+        // As the composition gives a -T: the upload held to its length around the --grpc-proto context, which must still be found (BL-7511).
+        ITransferContext given = new GrpcProtoContext(context, proto.GreeterPath).WithUpload(new MemoryStream(body));
+
+        TransferResult result = await new GrpcProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection, null))).ExecuteAsync(given);
 
         return (result, Encoding.UTF8.GetString(output.ToArray()), await SentDataLengthAsync(connection.Sent));
     }

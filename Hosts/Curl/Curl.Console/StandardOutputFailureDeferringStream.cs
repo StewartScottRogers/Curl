@@ -58,6 +58,12 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
     /// </summary>
     internal bool HasWriteFailed { get; private set; }
 
+    /// <summary>Whether the transfer is under <c>-N</c>, so curl's stdio holds nothing back.</summary>
+    internal bool IsUnbuffered { get; set; }
+
+    /// <summary>The length of the first write offered once standard output had failed.</summary>
+    internal int FirstFailedWriteLength { get; private set; }
+
     /// <inheritdoc />
     public override bool CanRead => false;
 
@@ -197,6 +203,11 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
     private void AbsorbIntoStdioBuffer(int count)
     {
         long offeredBefore = bytesOfferedSinceFailure;
+        if (offeredBefore == 0)
+        {
+            FirstFailedWriteLength = count;
+        }
+
         bytesOfferedSinceFailure += count;
 
         if (bytesOfferedSinceFailure >= StdioBufferSize)

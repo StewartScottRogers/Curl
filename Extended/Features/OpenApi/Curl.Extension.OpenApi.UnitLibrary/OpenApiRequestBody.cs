@@ -11,6 +11,9 @@ namespace Curl.Extension.OpenApi;
 /// <param name="Properties">The schema type of each property the schema names.</param>
 internal sealed record OpenApiRequestBody(string MediaType, IReadOnlyDictionary<string, OpenApiPropertyType> Properties)
 {
+    /// <summary>Gets a value indicating whether the operation needs the body (<c>required</c>, §4.8.13.1; default <see langword="false" />).</summary>
+    internal bool Required { get; init; }
+
     private const string FormMediaType = "application/x-www-form-urlencoded";
     private const string MultipartMediaType = "multipart/form-data";
 

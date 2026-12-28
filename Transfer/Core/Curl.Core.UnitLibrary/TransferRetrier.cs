@@ -14,8 +14,8 @@ namespace Curl.Core;
 /// failed with exit 7 because the peer refused the connect
 /// (<see cref="TransferRetryReason.ConnectionRefused" />); when an http:// or https:// transfer,
 /// or an extension's over HTTP (<see cref="TransferReport.AnsweredOverHttp" />, EXT-285),
-/// succeeded, or failed with exit 22 as under <c>-f</c>, with status 408, 429, 500, 502, 503,
-/// 504, 522 or 524 (<see cref="TransferRetryReason.HttpError" />); when any other failure of
+/// succeeded, or failed with exit 22 as under <c>-f</c> (or 8 for an extension's refused status,
+/// EXT-327), with status 408, 429, 500, 502, 503, 504, 522 or 524 (<see cref="TransferRetryReason.HttpError" />); when any other failure of
 /// an ftp:// or ftps:// transfer carries a 4xx <see cref="TransferReport.ResponseCode" />
 /// (<see cref="TransferRetryReason.FtpError" />); and, under <c>--retry-all-errors</c>, when
 /// it failed in any other way (<see cref="TransferRetryReason.AllErrors" />). The scheme is
@@ -177,13 +177,18 @@ public sealed class TransferRetrier(Func<ITransferContext, ValueTask<TransferRes
 
     private static TransferRetryReason? ProtocolErrorReason(CurlUrl url, TransferResult result)
     {
-        if (result.ExitCode is CurlExitCode.Ok or CurlExitCode.HttpReturnedError)
+        if (IsJudgedByHttpStatus(result))
         {
             return IsTransientHttpError(url, result.Report) ? TransferRetryReason.HttpError : null;
         }
 
         return IsTransientFtpError(url, result.Report) ? TransferRetryReason.FtpError : null;
     }
+
+    // mcp and signalr end a refused HTTP status with exit 8, not 22 (EXT-327).
+    private static bool IsJudgedByHttpStatus(TransferResult result) =>
+        result.ExitCode is CurlExitCode.Ok or CurlExitCode.HttpReturnedError
+        || (result.ExitCode == CurlExitCode.WeirdServerReply && result.Report is { AnsweredOverHttp: true });
 
     private static bool IsTransientFtpError(CurlUrl url, TransferReport? report) =>
         report is not null

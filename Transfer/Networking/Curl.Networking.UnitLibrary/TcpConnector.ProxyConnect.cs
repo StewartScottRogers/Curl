@@ -96,8 +96,10 @@ public sealed partial class TcpConnector
 
         var nameResolved = timeProvider.GetTimestamp();
         var authenticatorEvents = new SspiFailureRecordingTransferEvents(target.Events);
-        var proxyAuthorization = await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
-        var answersChallenge = false;
+        // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
+        var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
+        var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
+        var answersChallenge = kept is not null;
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
         var lastStatusReply = new StrongBox<(int StatusCode, int HeaderCount)>();
@@ -127,6 +129,13 @@ public sealed partial class TcpConnector
             answersChallenge = true;
         }
     }
+
+    // The Basic or Digest value of an earlier tunnel of this transfer, sent at once, a Digest one with its nonce counted
+    // on (curl 8.24.0, BL-7509). NTLM and Negotiate values belong to their connection and are not sent again.
+    private string? KeptProxyAuthorization(ConnectTarget target, ConnectDestination destination, ProxyEndpoint proxy, ITransferEvents events) =>
+        target.ProxyAuthorizationKept is { } kept && (kept.StartsWith("Basic ", StringComparison.Ordinal) || kept.StartsWith("Digest ", StringComparison.Ordinal))
+            ? ProxyAuthenticator.RepeatAuthorization(ProxyAuthRequestOf(destination, proxy) with { Events = events }, kept)
+            : null;
 
     // curl 8.21.0's DNS filter resolves the proxy it dials first (measured, BL-1181 Notes). Through
     // a plain HTTP proxy its setup filter writes happy eyeballing to proxy

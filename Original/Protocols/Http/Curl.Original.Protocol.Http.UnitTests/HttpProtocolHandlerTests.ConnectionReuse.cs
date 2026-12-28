@@ -423,9 +423,9 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_ReusedConnectionFailsPartwayThroughTheHead_FailsWithoutSendingAgain()
     {
-        ScriptedConnection dead = new(Encoding.Latin1.GetBytes("HTTP/1.1 2"), 65536, failureAfterResponse: new IOException("Connection reset."));
+        ScriptedConnection dead = new(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-L"), 65536, failureAfterResponse: new IOException("Connection reset."));
         QueueConnector connector = new(ConnectResult.Connected(dead, null, isReused: true));
-        Diagnostics.Arrange("url, partial head, failure", $"{ReuseUrl}, HTTP/1.1 2, Connection reset.");
+        Diagnostics.Arrange("url, partial head, failure", $"{ReuseUrl}, a status line and part of a header, Connection reset.");
 
         TransferResult result = await Handler(connector).ExecuteAsync(ReuseContext(new RecordingTransferEvents()));
 

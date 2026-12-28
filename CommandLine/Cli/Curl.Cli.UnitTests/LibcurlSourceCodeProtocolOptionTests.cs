@@ -97,13 +97,10 @@ public sealed class LibcurlSourceCodeProtocolOptionTests
     [DataRow("--dns-servers|1.1.1.1|--dns-interface|lo|--dns-ipv4-addr|1.2.3.4|--dns-ipv6-addr|::1|--ech|false|--ssl-sessions|s.txt")]
     [DataRow("--tlsuser|u|--tlspassword|p|--tlsauthtype|SRP|--proxy-tlsuser|u|--proxy-tlspassword|p|--proxy-tlsauthtype|SRP|--knownhosts|k")]
     [DataRow("--log-file|l.txt")]
-    [DataRow("--http2")]
-    [DataRow("--http2-prior-knowledge")]
-    [DataRow("--http3")]
-    [DataRow("--http3-only")]
     public void Generate_OptionTheSchannelBuildWritesNothingFor_WritesNoLine(string arguments)
     {
-        string actual = SetoptLinesFor(arguments + "|" + HttpUrl);
+        string source = LibcurlSourceCode.Generate([new LibcurlTransfer(Parse(arguments + "|" + HttpUrl), HttpUrl)], isWindows: true);
+        string actual = SetoptLinesOf(source);
 
         Diagnostics.Diff("setopt lines", Http + After, actual);
         Assert.AreEqual(Http + After, actual);
@@ -167,8 +164,8 @@ public sealed class LibcurlSourceCodeProtocolOptionTests
     [TestMethod]
     public void Generate_SocketCallbacks_AreListedAfterTheStandardOptions()
     {
-        const string Expected = "  CURLOPT_STDERR was set to an object pointer\n"
-            + "  CURLOPT_OPENSOCKETFUNCTION was set to a function pointer\n"
+        const string Expected = "  CURLOPT_OPENSOCKETFUNCTION was set to a function pointer\n"
+            + "  CURLOPT_STDERR was set to an object pointer\n"
             + "  CURLOPT_SOCKOPTFUNCTION was set to a function pointer\n"
             + "  CURLOPT_SOCKOPTDATA was set to an object pointer\n\n  */\n";
         string source = GenerateSource("--mptcp|--ip-tos|1|" + HttpUrl);
@@ -413,9 +410,10 @@ public sealed class LibcurlSourceCodeProtocolOptionTests
     }
 
     /// <summary>The transfer's <c>curl_easy_setopt</c> lines: from after <c>curl_easy_init</c> to the list of options that cannot be generated.</summary>
-    private string SetoptLinesFor(string arguments)
+    private string SetoptLinesFor(string arguments) => SetoptLinesOf(GenerateSource(arguments));
+
+    private static string SetoptLinesOf(string source)
     {
-        string source = GenerateSource(arguments);
         const string Init = "  curl = curl_easy_init();\n";
         int start = source.IndexOf(Init, StringComparison.Ordinal) + Init.Length;
         int end = source.IndexOf("\n  /* Here is a list", StringComparison.Ordinal);

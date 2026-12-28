@@ -76,9 +76,8 @@ public sealed class CommandLineProxyVariantOptionTests
     }
 
     [TestMethod]
-    [DataRow("")]
     [DataRow("HTTP/service")]
-    public void Parse_Socks5GssapiService_RecordsTheLastValueEvenWhenEmpty(string service)
+    public void Parse_Socks5GssapiService_RecordsTheLastValue(string service)
     {
         CommandLineParseResult result = Parse(["--socks5-gssapi-service", "other", "--socks5-gssapi-service", service, Url]);
 

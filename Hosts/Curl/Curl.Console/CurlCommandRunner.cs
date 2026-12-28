@@ -452,6 +452,9 @@ internal sealed partial class CurlCommandRunner(
     private static readonly TransferResult StandardOutputWriteFailure =
         new(CurlExitCode.WriteError, 0, "Failed writing body");
 
+    /// <summary>libcurl's text for exit 23, which <c>-w %{errormsg}</c> gives when curl's tool, not libcurl, found the failed write.</summary>
+    private const string WriteErrorDescription = "Failed writing received data to disk/application";
+
     /// <summary>
     /// The result of a resumed transfer whose <c>-o</c> file could not be opened for
     /// appending. It is compared by reference, so that <see cref="TransferAllAsync" /> stops
@@ -838,6 +841,7 @@ internal sealed partial class CurlCommandRunner(
             await WriteRefusalAsync(parsed.Refusal, parsed.NotedDefaultConfigFile, parsed.OptionsReadBeforeRefusal).ConfigureAwait(false);
             await WriteOutOfContinueAtRefusalAsync(parsed.Refusal, parsed.OptionsReadBeforeRefusal).ConfigureAwait(false);
             await CreateOutputFileOfContinueAtRefusalAsync(parsed.Refusal, parsed.OptionsReadBeforeRefusal).ConfigureAwait(false);
+            await WriteLibcurlSourceOfNoUrlRefusalAsync(parsed.Refusal, parsed.OptionsReadBeforeRefusal).ConfigureAwait(false);
 
             return (int)parsed.Refusal.ExitCode;
         }
@@ -885,15 +889,7 @@ internal sealed partial class CurlCommandRunner(
 
         if (InformationLines(options) is { } informationLines)
         {
-            try
-            {
-                await WriteStandardOutputLinesAsync(informationLines).ConfigureAwait(false);
-            }
-            catch (IOException) when (options.ManualRequested)
-            {
-                // A pipe that closed early (curl --manual | head -1) ends the manual quietly with exit 0, as curl does (BL-5042).
-            }
-
+            await WriteStandardOutputLinesAsync(informationLines).ConfigureAwait(false);
             return (int)CurlExitCode.Ok;
         }
 
@@ -920,8 +916,8 @@ internal sealed partial class CurlCommandRunner(
     /// The results, compared by reference, after which no further URL is transferred whatever
     /// the options: a resumed <c>-o</c> file, a <c>-T</c> or <c>-D</c> file that cannot be opened,
     /// a <c>--create-dirs</c> directory that cannot be created, an IPFS URL that cannot be
-    /// rewritten or asked for its remote name, and an <c>--interface</c> value or <c>--ech</c> mode
-    /// libcurl refuses when curl sets it.
+    /// rewritten or asked for its remote name, and an <c>--interface</c> value, <c>--ech</c> mode or
+    /// <c>-U</c> user libcurl refuses when curl sets it.
     /// </summary>
     private static readonly HashSet<TransferResult> RunEndingFailures = new(ReferenceEqualityComparer.Instance)
     {
@@ -941,5 +937,19 @@ internal sealed partial class CurlCommandRunner(
         UploadUrlMalformedFailure,
         TransferPerformer.InterfaceSetoptFailure,
         TransferPerformer.EchSetoptFailure,
+        TransferProxySelection.NulInProxyUserFailure,
+    };
+
+    /// <summary>The refusals curl's tool makes of a URL or an option value while it sets a transfer up, compared by reference.</summary>
+    private static readonly HashSet<TransferResult> SetUpRefusals = new(ReferenceEqualityComparer.Instance)
+    {
+        QueryRejectedFailure,
+        QueryOnUnservedSchemeFailure,
+        UploadUrlMalformedFailure,
+        RemoteNameUrlMalformedFailure,
+        RemoteNameUnsupportedSchemeFailure,
+        TransferPerformer.InterfaceSetoptFailure,
+        TransferPerformer.EchSetoptFailure,
+        TransferProxySelection.NulInProxyUserFailure,
     };
 }

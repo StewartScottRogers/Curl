@@ -39,7 +39,9 @@ internal static class HttpProxyTunnel
             .Append(CultureInfo.InvariantCulture, $"CONNECT {authority} {version}\r\n");
 
         AppendUnlessNamed(request, proxyHeaders, "Host", authority);
-        AppendCommonHeaders(request, proxyHeaders, options, proxyAuthorization);
+        AppendUnlessNamed(request, proxyHeaders, "Proxy-Authorization", proxyAuthorization);
+        AppendUnlessNamed(request, proxyHeaders, "User-Agent", UserAgentText(options));
+        AppendUnlessNamed(request, proxyHeaders, "Proxy-Connection", "Keep-Alive");
         return EndRequest(request, proxyHeaders);
     }
 
@@ -48,9 +50,9 @@ internal static class HttpProxyTunnel
     /// <paramref name="port" /> through <paramref name="proxy" />, as curl 8.22.0 sends it over
     /// HTTP/1.x (measured, BL-942): a <c>GET</c> of the proxy's
     /// <c>/.well-known/masque/udp/&lt;host&gt;/&lt;port&gt;/</c> in absolute form, <c>Host</c>
-    /// naming the proxy, then the CONNECT's headers and <c>Connection: Upgrade</c>,
-    /// <c>Upgrade: connect-udp</c> and <c>Capsule-Protocol: ?1</c> before the
-    /// <c>--proxy-header</c> lines.
+    /// naming the proxy, then, in curl 8.24.0's order (measured, BL-7501), <c>Proxy-Connection</c>,
+    /// <c>Connection: Upgrade</c>, <c>Upgrade: connect-udp</c>, <c>Proxy-Authorization</c>,
+    /// <c>Capsule-Protocol: ?1</c>, <c>User-Agent</c> and the <c>--proxy-header</c> lines.
     /// </summary>
     /// <param name="host">The host the tunnel reaches; an IPv6 literal goes without brackets, its colons percent-encoded.</param>
     /// <param name="port">The port the tunnel reaches.</param>
@@ -64,17 +66,23 @@ internal static class HttpProxyTunnel
         var scheme = proxy.Kind == ProxyKind.Https ? "https" : "http";
         var version = proxy.Kind == ProxyKind.Http10 ? "HTTP/1.0" : "HTTP/1.1";
         HttpProxyTunnelHeader[] proxyHeaders = ProxyHeadersOf(proxy, options);
-        var target = string.Create(CultureInfo.InvariantCulture, $"/.well-known/masque/udp/{Uri.EscapeDataString(host.Trim('[', ']'))}/{port}/");
+        var target = ConnectUdpPath(host, port);
         var request = new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"GET {scheme}://{proxyAuthority}{target} {version}\r\n");
 
         AppendUnlessNamed(request, proxyHeaders, "Host", proxyAuthority);
-        AppendCommonHeaders(request, proxyHeaders, options, proxyAuthorization);
+        AppendUnlessNamed(request, proxyHeaders, "Proxy-Connection", "Keep-Alive");
         AppendUnlessNamed(request, proxyHeaders, "Connection", "Upgrade");
         AppendUnlessNamed(request, proxyHeaders, "Upgrade", "connect-udp");
+        AppendUnlessNamed(request, proxyHeaders, "Proxy-Authorization", proxyAuthorization);
         AppendUnlessNamed(request, proxyHeaders, "Capsule-Protocol", "?1");
+        AppendUnlessNamed(request, proxyHeaders, "User-Agent", UserAgentText(options));
         return EndRequest(request, proxyHeaders);
     }
+
+    /// <summary>The well-known path of a CONNECT-UDP request to <paramref name="host" />:<paramref name="port" /> (RFC 9298 section 2).</summary>
+    internal static string ConnectUdpPath(string host, int port) =>
+        string.Create(CultureInfo.InvariantCulture, $"/.well-known/masque/udp/{Uri.EscapeDataString(host.Trim('[', ']'))}/{port}/");
 
     // The --proxy-header values both tunnel requests carry: none when the transfer's proxy says so
     // (ADR-1511).
@@ -85,14 +93,9 @@ internal static class HttpProxyTunnel
                 .Select(value => HttpProxyTunnelHeader.Parse(RequestText(value, options)))
                 .Where(header => !(proxy.WithholdsCredentialConnectHeaders && header.NamesCredential))];
 
-    // The headers both tunnel requests send after Host: Proxy-Authorization, User-Agent and
-    // Proxy-Connection.
-    private static void AppendCommonHeaders(StringBuilder request, HttpProxyTunnelHeader[] proxyHeaders, HttpProxyTunnelOptions options, string? proxyAuthorization)
-    {
-        AppendUnlessNamed(request, proxyHeaders, "Proxy-Authorization", proxyAuthorization);
-        AppendUnlessNamed(request, proxyHeaders, "User-Agent", options.UserAgent is { } userAgent ? RequestText(userAgent, options) : null);
-        AppendUnlessNamed(request, proxyHeaders, "Proxy-Connection", "Keep-Alive");
-    }
+    // The User-Agent both tunnel requests send, null for none.
+    private static string? UserAgentText(HttpProxyTunnelOptions options) =>
+        options.UserAgent is { } userAgent ? RequestText(userAgent, options) : null;
 
     // The --proxy-header lines, the empty line, and the request as Latin-1 bytes.
     private static byte[] EndRequest(StringBuilder request, HttpProxyTunnelHeader[] proxyHeaders)

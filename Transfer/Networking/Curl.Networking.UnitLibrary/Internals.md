@@ -293,7 +293,7 @@ Per ADR-0499 (BL-2262) a look-up through `DnsServerResolver` that answered no ad
 cached as a negative entry, as curl 8.22.0's c-ares build caches it, so later connects to that host and
 port fail with `Negative DNS entry` and exit 6 without asking again. Per ADR-1505 (BL-6153) the system resolver's
 is kept from the second such look-up of a host and port (`DnsCache.CountFailedLookUp`), so the third connect says
-so, as curl 8.22.0's threaded resolver build does; an IP address literal `-4`/`-6` refuses is not counted. Per
+so, as curl 8.22.0's threaded resolver build does. Per
 ADR-1512 (BL-6160) a `DohDnsResolver` look-up is kept at once when the server answered every address query with
 NXDOMAIN or no address (`DnsLookupFailure.DohNoAddress`), and not when any query ended otherwise.
 Per ADR-1516 (BL-6161) every other resolve that fails writes the same `-v` lines as a direct connect's:
@@ -322,7 +322,7 @@ message, as curl 8.21.0 ends a dial the system gave up on. Tests stall through `
 `StallingTlsProvider` and `StallingConnection` and fire the limit with `ManualTimeProvider.Advance`.
 Per ADR-0143 (BL-500) `TcpConnector` and `UdpDatagramConnector` take the `-4`/`-6` choice as an
 `AddressFamily` (`Unspecified` for either): `AddressFamilyFilter` keeps a name's addresses of that
-family only, and leaves an IP address literal alone on Windows, as curl 8.21.0 does; off Windows (`FiltersAddressLiterals`, CGR-186, ADR-0968) a literal of the other family is filtered too and is exit 7. A name left with none is
+family only, and leaves an IP address literal alone on every platform, as curl 8.24.0 does (BL-7501, ADR-0143). A name left with none is
 exit 6 (exit 5 for a proxy). A looked-up answer is cached and reported with the one family;
 `localhost` and `--resolve` entries are reported whole, and an entry left empty is reported as
 `Negative DNS entry`.
@@ -706,7 +706,8 @@ Per ADR-0250 (BL-942) a target whose `Proxy` is an HTTP, HTTP/1.0 or HTTPS proxy
 resolved: `TcpConnector.UdpTunnel.cs` dials the proxy, sends curl 8.22.0's CONNECT-UDP request
 (`HttpProxyTunnel.BuildConnectUdpRequest`), takes a `101` or `2xx` (`OpensUdpTunnel`), and hands
 `QuicDialer.DialThroughTunnelAsync` a `CapsuleDatagramChannel`, which carries each datagram as an
-RFC 9297 `DATAGRAM` capsule over the proxy connection. Per ADR-0357's BL-1320 amendment it writes
+RFC 9297 `DATAGRAM` capsule over the proxy connection. An HTTPS proxy that agrees `h2` under `--proxy-http2` gets an
+extended CONNECT instead (`TcpConnector.Http2UdpTunnel.cs`, ADR-2015). Per ADR-0357's BL-1320 amendment it writes
 curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, and goes through the
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT
 tunnel `--http3` tries next going on from its state. Tests run the handshake through

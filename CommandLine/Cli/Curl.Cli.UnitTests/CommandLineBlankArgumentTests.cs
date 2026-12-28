@@ -24,6 +24,7 @@ public sealed class CommandLineBlankArgumentTests
         "preproxy", "proto-default", "proxy-capath", "proxy-cert", "proxy-cert-type", "proxy-ciphers",
         "proxy-key-type", "proxy-pinnedpubkey", "proxy-service-name", "proxy-tls13-ciphers", "proxy1.0", "pubkey",
         "range", "request", "request-target", "sasl-authzid", "service-name", "sigalgs", "socks4", "socks4a",
+        "socks5-gssapi-service",
         "socks5", "socks5-hostname", "tls13-ciphers", "trace", "trace-ascii", "unix-socket", "url",
     ];
 
@@ -46,7 +47,7 @@ public sealed class CommandLineBlankArgumentTests
         "data-urlencode", "delegation", "doh-url", "egd-file", "ftp-method", "ftp-ssl-ccc-mode", "header", "help",
         "hsts", "json", "krb", "krb4", "login-options", "mail-rcpt", "noproxy", "proto", "proto-redir", "proxy",
         "proxy-header", "proxy-key", "proxy-pass", "proxy-tlsauthtype", "proxy-tlspassword", "proxy-tlsuser",
-        "proxy-user", "quote", "random-file", "referer", "resolve", "socks5-gssapi-service", "stderr",
+        "proxy-user", "quote", "random-file", "referer", "resolve", "stderr",
         "telnet-option", "time-cond", "tlsauthtype", "tlspassword", "tlsuser", "trace-config", "upload-file",
         "url-query", "user", "user-agent", "variable", "write-out",
     ];

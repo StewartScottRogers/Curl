@@ -716,6 +716,12 @@ internal sealed class FtpSession(
     internal ConnectTimings? ControlConnectTimings { get; init; }
 
     /// <summary>
+    /// The <c>Proxy-Authorization</c> the control connection's tunnel was opened with, which a data connection's first
+    /// CONNECT sends at once (BL-7509); <see langword="null" /> for none and for a reused connection.
+    /// </summary>
+    internal string? ControlProxyAuthorization { get; init; }
+
+    /// <summary>
     /// Under <see cref="StopsBeforeEntryPath" />, waits without sending <c>PWD</c> until the transfer is
     /// cancelled or the connect phase times out, as upstream's <c>ftp_state_pwd</c> leaves the state machine
     /// where it is; otherwise carries straight on.
@@ -760,14 +766,14 @@ internal sealed class FtpSession(
     /// <summary>
     /// Sends <c>SYST</c>, whose refusal curl carries on past, reporting
     /// <paramref name="entryPathLine" /> once it is sent. A <c>215</c> naming
-    /// <c>OS/400</c> sends <c>SITE NAMEFMT 1</c>, and a 2xx to that sends <c>PWD</c> again
+    /// <c>OS/400</c> sends <c>SITE NAMEFMT 1</c>, and a <c>250</c> to that sends <c>PWD</c> again
     /// for the entry path in the new name format, with no second <c>SYST</c>.
     /// </summary>
     private async ValueTask<TransferResult?> AskServerSystemAsync(string? entryPathLine)
     {
         FtpReply system = await ExchangeAsync("SYST", entryPathLine).ConfigureAwait(false);
         return FtpServerSystem.IsOs400(system)
-            && (await ExchangeAsync("SITE NAMEFMT 1").ConfigureAwait(false)).IsCompletion
+            && (await ExchangeAsync("SITE NAMEFMT 1").ConfigureAwait(false)).Code == 250
             ? await ReadEntryPathAsync(askSystemForRelativePath: false).ConfigureAwait(false)
             : null;
     }
@@ -879,6 +885,7 @@ internal sealed class FtpSession(
         securedControl = connection;
         controlUpgrade = new InPlaceTlsUpgrade(connection, secured.PeerCertificates);
         control.SwitchTo(connection);
+        control.LeaveNextCommandUnreported();
         controlSecured = true;
         log.ControlSecured();
         return null;
@@ -1005,7 +1012,7 @@ internal sealed class FtpSession(
     {
         if (context.FtpAccount is not { } account)
         {
-            return TransferResult.Failure(CurlExitCode.LoginDenied, FtpTransferMessages.AccountRequested);
+            return FailClosing(CurlExitCode.LoginDenied, FtpTransferMessages.AccountRequested);
         }
 
         if (HasControlByte(account))
@@ -1016,7 +1023,7 @@ internal sealed class FtpSession(
         FtpReply acct = await ExchangeAsync("ACCT " + account).ConfigureAwait(false);
         return acct.Code == 230
             ? LoggedIn()
-            : TransferResult.Failure(CurlExitCode.FtpWeirdPassReply, FtpTransferMessages.AccountRejected(acct.Code));
+            : FailClosing(CurlExitCode.FtpWeirdPassReply, FtpTransferMessages.AccountRejected(acct.Code));
     }
 
     /// <summary>
@@ -1620,7 +1627,8 @@ internal sealed class FtpSession(
             return null;
         }
 
-        TransferResult ended = await EndAfterPostQuotesAndSucceedAsync().ConfigureAwait(false);
+        ReportRememberedDirectory();
+        TransferResult ended = await EndAndKeepConnectionAsync().ConfigureAwait(false);
         return ended.IsSuccess ? TransferResult.TimeConditionNotMet() : ended;
     }
 
@@ -1830,9 +1838,21 @@ internal sealed class FtpSession(
                 : EndAndFailReportingDirectory(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort);
         }
 
-        return await ActiveAddressOfAsync(argument).ConfigureAwait(false) is { } address
-            ? await AnnounceActivePortAsync(address, argument).ConfigureAwait(false)
-            : await RefuseActiveAddressAsync(argument).ConfigureAwait(false);
+        if (await ActiveAddressOfAsync(argument).ConfigureAwait(false) is not { } address)
+        {
+            return await RefuseActiveAddressAsync(argument).ConfigureAwait(false);
+        }
+
+        ReportCachedActiveAddress(argument.UsesControlAddress ? address.ToString() : argument.Address);
+        return await AnnounceActivePortAsync(address, argument).ConfigureAwait(false);
+    }
+
+    private void ReportCachedActiveAddress(string host)
+    {
+        if (connections.ActiveAddresses.FindOrRemember(host, context.TimeProvider))
+        {
+            context.Events.ReportInfo(FtpTransferMessages.FoundInDnsCache(host));
+        }
     }
 
     /// <summary>
@@ -2553,6 +2573,7 @@ internal sealed class FtpSession(
         {
             ConnectToMatch = (controlName.Host, controlName.Port),
             Proxy = context.Proxy,
+            ProxyAuthorizationKept = ControlProxyAuthorization,
             Events = dataConnectEvents = new FtpDataConnectEvents(context.Events, failure, context.Proxy is null ? ConnectedControlHost : null, trace) { HoldsInfoLine = protectData },
             DiagnosticLog = context.DiagnosticLog,
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,
@@ -2817,6 +2838,18 @@ internal sealed class FtpSession(
         }
     }
 
+    /// <summary>
+    /// Tells the progress sink, once the <c>150</c> or <c>125</c> has come, that a download of a known size has started with
+    /// nothing received, from when a <c>-m</c> message names the size (curl 8.24.0, BL-7522).
+    /// </summary>
+    private void ReportDownloadStarted()
+    {
+        if (expectedSize is { } size)
+        {
+            context.Progress.ReportDownloaded(0, size);
+        }
+    }
+
     private async ValueTask<TransferResult> RetrieveAsync(string command, bool listing)
     {
         AnnounceDownloadSize(listing);
@@ -2831,6 +2864,7 @@ internal sealed class FtpSession(
             if (!listing)
             {
                 context.Events.ReportInfo(FtpTransferMessages.GettingFile(expectedSize));
+                ReportDownloadStarted();
             }
 
             if (await ReadyDataConnectionAsync().ConfigureAwait(false) is { } notReady)
@@ -3161,19 +3195,22 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask<TransferResult> ReadTransferCompleteAsync()
     {
-        ReportRememberedDirectory();
+        // The size SIZE or 150 announced when the download's differs from it, shorter or longer; otherwise null.
+        long? missedSize = expectedSize != bytesTransferred ? expectedSize : null;
+        ReportRememberedDirectoryUnlessSizeMissed(missedSize);
         trace.ClosingDataConnection();
         await CloseDataConnectionAsync().ConfigureAwait(false);
-        if (expectedSize is { } announced && bytesTransferred != announced)
+        if (missedSize is { } announced)
         {
-            // curl's ftp_done fails a download of any other size than announced before reading the final reply, so the
-            // response code stays 150 and the connection is closed (BL-5404).
-            string message = FtpTransferMessages.ClosedWithBytesRemaining(announced - bytesTransferred);
-            context.Events.ReportInfo(message);
-            ReportConnectionEnd(FtpTransferMessages.ClosingConnection(controlName.Number));
-            return TransferResult.Failure(CurlExitCode.PartialFile, message, bytesTransferred);
+            return FailMissedSize(announced);
         }
 
+        return await EndOnTransferReplyAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Awaits the end-of-transfer reply and ends the transfer as that reply has it.</summary>
+    private async ValueTask<TransferResult> EndOnTransferReplyAsync()
+    {
         FtpReply complete;
         try
         {
@@ -3193,6 +3230,27 @@ internal sealed class FtpSession(
         }
 
         return await EndAndKeepConnectionAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Writes the <c>-v</c> line naming the remembered directory, which curl 8.24.0 leaves out when the size is missed (STD-644).</summary>
+    private void ReportRememberedDirectoryUnlessSizeMissed(long? missedSize)
+    {
+        if (missedSize is null)
+        {
+            ReportRememberedDirectory();
+        }
+    }
+
+    /// <summary>
+    /// Fails a download of any other size than announced before the final reply is read, as curl's <c>ftp_done</c> does,
+    /// so the response code stays 150 and the connection is closed (BL-5404).
+    /// </summary>
+    private TransferResult FailMissedSize(long announced)
+    {
+        string message = FtpTransferMessages.ClosedWithBytesRemaining(announced - bytesTransferred);
+        context.Events.ReportInfo(message);
+        ReportConnectionEnd(FtpTransferMessages.ClosingConnection(controlName.Number));
+        return TransferResult.Failure(CurlExitCode.PartialFile, message, bytesTransferred);
     }
 
     /// <summary>
@@ -3645,6 +3703,8 @@ internal sealed class FtpSession(
     private async ValueTask<FtpReply> ExchangeAsync(string command, string? afterSent)
     {
         await SendAsync(command).ConfigureAwait(false);
+        // curl stores the code of each read of the reply, 0 until a whole reply has come (STD-574).
+        lastReplyCode = 0;
         trace.Sent(command);
         ReportInfo(afterSent);
         trace.AwaitingReply();
@@ -3729,6 +3789,9 @@ internal sealed class FtpSession(
         if (reply.Code == 421)
         {
             context.Events.ReportInfo(FtpTransferMessages.Got421Timeout);
+            ReportConnectionEnd(connectPhaseFinished
+                ? FtpTransferMessages.ShuttingDownConnection(controlName.Number)
+                : FtpTransferMessages.ClosingConnection(controlName.Number));
             throw Failed(CurlExitCode.OperationTimedOut, closingMessage);
         }
 

@@ -1,6 +1,6 @@
 # ADR-1574: Windows fails a -J name holding a non-UTF-8 byte as curl 8.23.0 does
 
-Status: Accepted. Decided by Claude under Stewart's delegation.
+Status: Superseded on 2026-12-27 by the amended ADR-1850 (BL-7498): both Windows builds of curl 8.24.0 save such a name. Decided by Claude under Stewart's delegation.
 
 ## Context
 

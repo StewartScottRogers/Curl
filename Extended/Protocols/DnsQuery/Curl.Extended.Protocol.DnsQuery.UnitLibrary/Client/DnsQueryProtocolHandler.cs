@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using System.Buffers.Binary;
 using System.Net;
 using System.Text;
@@ -6,6 +7,7 @@ using Curl.Extended.Protocol.DnsQuery.Transport;
 using Curl.Extended.Protocol.DnsQuery.Transport.Tcp;
 using Curl.Extended.Protocol.DnsQuery.Transport.Udp;
 using Curl.Extended.Protocol.DnsQuery.Wire;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.DnsQuery.Client;
@@ -20,8 +22,11 @@ namespace Curl.Extended.Protocol.DnsQuery.Client;
 /// <param name="services">Curl's connection services, which the transports open their connections through.</param>
 /// <param name="systemDnsServers">Lists the system's DNS servers.</param>
 /// <param name="randomBytes">Gives the given number of random bytes, for the message ID of a transport that does not query with ID 0.</param>
-internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, Func<IReadOnlyList<IPEndPoint>> systemDnsServers, Func<int, byte[]> randomBytes) : IProtocolHandler
+internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, Func<IReadOnlyList<IPEndPoint>> systemDnsServers, Func<int, byte[]> randomBytes) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.None;
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [DnsQueryRequest.Scheme];
 
@@ -41,7 +46,7 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
 
     private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream destination)
     {
-        DnsQueryContext? options = context as DnsQueryContext;
+        DnsQueryContext? options = context.FindContext<DnsQueryContext>();
         IDnsQueryTransport transport = DnsQueryTransportSelection.TransportFor(options?.Transport ?? DnsQueryTransportSelection.Udp, services, context);
         RefuseCleartextUnderSslRequired(context, transport);
         DnsQueryRequest request = DnsQueryRequest.Of(context.Url, transport.DefaultPort);

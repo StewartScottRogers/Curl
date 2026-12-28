@@ -135,7 +135,7 @@ public static partial class CommandLineOptionTable
         CommandLineOption.Text("preproxy", null, (options, proxy) => options.PreProxy = proxy),
         CommandLineOption.NegatableFlag("socks5-basic", null, (options, on) => options.Socks5BasicAuth = on),
         CommandLineOption.NegatableFlag("socks5-gssapi", null, (options, on) => options.Socks5GssapiAuth = on),
-        CommandLineOption.Value("socks5-gssapi-service", null, AcceptingEmpty((options, service) => options.Socks5GssapiServiceName = service)),
+        CommandLineOption.Text("socks5-gssapi-service", null, (options, service) => options.Socks5GssapiServiceName = service),
         CommandLineOption.NegatableFlag("socks5-gssapi-nec", null, (options, on) => options.Socks5GssapiNec = on),
         CommandLineOption.NegatableFlag("haproxy-protocol", null, (options, on) => options.HaproxyProtocol = on),
         CommandLineOption.Text("haproxy-clientip", null, (options, address) => options.HaproxyClientIp = address),
@@ -257,8 +257,8 @@ public static partial class CommandLineOptionTable
         CommandLineOption.FlagThatCanRefuse("tlsv1.3", null, (options, spelledOption) => SetMinimumTlsVersion(options, SslProtocols.Tls13, spelledOption)),
         CommandLineOption.Value("tls-max", null, SetMaximumTlsVersion),
         CommandLineOption.Flag("proxy-tlsv1", null, options => options.ProxyMinimumTlsVersion = ObsoleteTlsProtocols.Tls10),
-        CommandLineOption.Value("proto", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, allowed => options.AllowedProtocols = allowed)),
-        CommandLineOption.Value("proto-redir", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, allowed => options.AllowedRedirectProtocols = allowed)),
+        CommandLineOption.Value("proto", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, forRedirects: false, allowed => options.AllowedProtocols = allowed)),
+        CommandLineOption.Value("proto-redir", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, forRedirects: true, allowed => options.AllowedRedirectProtocols = allowed)),
         CommandLineOption.Value("proto-default", null, SetDefaultProtocol),
         CommandLineOption.Text("ciphers", null, (options, ciphers) => options.Ciphers = ciphers),
         CommandLineOption.Text("tls13-ciphers", null, (options, ciphers) => options.Tls13Ciphers = ciphers),
@@ -876,7 +876,7 @@ public static partial class CommandLineOptionTable
     /// </summary>
     private static CommandLineRefusal? AddUrl(CommandLineOptions options, string value, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader) =>
         value.Length == 0
-            ? CommandLineRefusal.BlankArgument(spelledOption)
+            ? options.RefuseBlankUrl(spelledOption)
             : value[0] == '@'
                 ? AddUrlsFromFile(options, value[1..], spelledOption, dataFileReader)
                 : options.AddUrl(value, spelledOption);
@@ -1335,9 +1335,9 @@ public static partial class CommandLineOptionTable
     /// not know and with <see cref="CommandLineRefusal.BadlyUsedHere"/> a value that allows no scheme, as curl
     /// 8.22.0 does (BL-2143).
     /// </summary>
-    private static CommandLineRefusal? SetAllowedProtocols(CommandLineOptions options, string value, string spelledOption, Action<IReadOnlySet<string>> set)
+    private static CommandLineRefusal? SetAllowedProtocols(CommandLineOptions options, string value, string spelledOption, bool forRedirects, Action<IReadOnlySet<string>> set)
     {
-        IReadOnlySet<string>? allowed = CommandLineProtocolSet.Read(value, options.ExtensionSchemes, out string? unrecognizedName);
+        IReadOnlySet<string>? allowed = CommandLineProtocolSet.Read(value, options.ExtensionSchemes, forRedirects, out string? unrecognizedName);
         if (unrecognizedName is not null)
         {
             return CommandLineRefusal.UnrecognizedProtocol(spelledOption, unrecognizedName, options.ErrorsHidden);

@@ -1,3 +1,4 @@
+using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
 namespace Curl.Networking;
@@ -24,7 +25,7 @@ public sealed class NssKeyLogFile(string path) : ITlsKeyLog
         {
             try
             {
-                File.AppendAllText(Path, line);
+                PathAsGivenFiles.ForProcess.AppendAllText(Path, line);
             }
             catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {

@@ -125,6 +125,14 @@ public sealed class MultipartFormBodyBuilder(
     /// </summary>
     public bool UnreadableFileFailsTheRead { get; init; } = !OperatingSystem.IsWindows();
 
+    /// <summary>
+    /// Gets what tells whether standard input is a file, whose size <c>fstat</c> gives, rather than a pipe or a terminal. When it
+    /// is and has data, a second part of a form that reads it declares the file's size like the first and fails when the
+    /// send reaches its data, with exit 26 and <see cref="ReadFailedMessage" />, as curl 8.24.0 does (STD-637); a second
+    /// part after a pipe is empty. By default standard input is not a file.
+    /// </summary>
+    public Func<bool> StandardInputIsFile { get; init; } = static () => false;
+
     /// <summary>The message curl 8.21.0 gives, with exit 26, for a form file it cannot open.</summary>
     public const string OpenFailedMessage = "Failed to open/read local data from file/application";
 
@@ -721,7 +729,8 @@ public sealed class MultipartFormBodyBuilder(
     /// Reads <paramref name="input" /> whole and adds it, encoded when the part names an encoder;
     /// a <see cref="ClosedStandardInputStream" /> instead adds the part's headers and then a read
     /// that aborts the transfer, as curl 8.22.0's tool sends the part head chunked and ends with
-    /// exit 42 when its <c>fread</c> on a closed <c>stdin</c> fails (CGR-110, ADR-0967).
+    /// exit 42 when its <c>fread</c> on a closed <c>stdin</c> fails (CGR-110, ADR-0967). A part after one that read a
+    /// file adds its headers and then a read that fails, as <see cref="StandardInputIsFile" /> says.
     /// </summary>
     private async ValueTask<TransferResult?> AddStandardInputPartAsync(
         MultipartBodySegments segments,
@@ -741,6 +750,13 @@ public sealed class MultipartFormBodyBuilder(
             return null;
         }
 
+        if (segments.StandardInputFileSize is > 0 and long size)
+        {
+            segments.AddText(head);
+            segments.AddStream(new FailingReadStream(), encoder is null ? size : encoder.EncodedLength(size));
+            return null;
+        }
+
         using MemoryStream copy = new();
         try
         {
@@ -753,6 +769,7 @@ public sealed class MultipartFormBodyBuilder(
 
         segments.AddText(head);
         segments.MarkStandardInputData();
+        segments.StandardInputFileSize = StandardInputIsFile() ? copy.Length : 0;
         AddData(segments, copy.ToArray(), encoder, forMail);
         return null;
     }

@@ -115,7 +115,8 @@ URL starting with `/` gets no guessed scheme, so it is rejected with `No host pr
 (BL-371, BL-444 and BL-3173 Notes).
 
 Before each transfer connects, `--etag-compare` reads its file through the `IFileSystem` (every CR
-and LF dropped; `""` for a missing or empty file, after `Warning: Failed to open <file>: <reason>`)
+and LF dropped; `""` for an empty file, and for a missing one after `Warning: Failed to open <file>: <reason>`;
+no line for a file that holds line ends alone, BL-7194)
 and adds an `If-None-Match` line to its option group, sent after every `-H` and `--json` header;
 the lines pile up, one per transfer of the group, as curl's do (under `-Z` each transfer of the
 first batch sets both ETag files up as it is held, so an abandoned one has its line in the
@@ -177,7 +178,7 @@ curl's `create_dir_hierarchy` does (BL-1433). Under `-J` a remote-named file's h
 name already taken is refused with `File exists` and exit 23. Measured on curl 8.21.0
 (BL-239 Notes). With or without `-L`, until a `Content-Disposition` names it, each 3xx response's
 `Location` renames the not yet opened file after the last path segment of the URL it points
-at (`RedirectLocationFileName`, its bytes read as UTF-8 as a `Content-Disposition` name's are, ADR-1850), so `-J -L -O` with no `Content-Disposition` names the file
+at (`RedirectLocationFileName`, its bytes read as UTF-8 as a `Content-Disposition` name's are, and either name on Windows in the ANSI code page when it is not valid UTF-8, `WindowsAnsiCodePage`, ADR-1850), so `-J -L -O` with no `Content-Disposition` names the file
 after the last URL followed, as upstream tests 1642 and 1643 expect (BL-1809). As curl 8.24.0 does (STD-605, BL-7153), such a
 name already taken is refused like a `Content-Disposition`'s, a `Location` that names nothing keeps the name, and one
 that arrives once the file is open fails with exit 23. The `-i` head lines wait in `DeferredOutputFileStream` until the
@@ -424,7 +425,9 @@ Each attempt `--retry` runs again is a transfer of its own, as in curl 8.21.0: i
 `%{xfer_id}` (`RunningTransferState.RetryTransferId`) and a new `%{conn_id}`, unless an `http` or
 `https` attempt reports it opened no connection, when it keeps the retried attempt's; so 503, 503,
 200 prints `2 2` on closed connections and `2 0` on one kept alive, and the next URL counts on from
-there (BL-799). The `--trace-ids` markers keep the first attempt's `xfer_id`. A retried attempt
+there (BL-799). The `--trace-ids` markers carry the running attempt's `xfer_id`. A transfer refused before it has a
+connection - its URL, a `--resolve` entry, its proxy or its credentials - is retried by `RetryRefusalAsync` and takes no
+`%{conn_id}`; one the tool refuses at set-up (`SetUpRefusals`) is not retried and has no `%{xfer_id}` either (ADR-2010). A retried attempt
 whose `-o` file could not be opened is reported for itself (`DeferredOutputFileStream.SettleRetriedAttempt`):
 its `Warning: Failed to open the file` line (wrapped at the terminal width, under `-v` too, BL-7269) and `client returned ERROR on write of N bytes`, before
 the retry warning. A `-J` name lasts for the whole transfer (`NamedByContentDisposition`, curl's

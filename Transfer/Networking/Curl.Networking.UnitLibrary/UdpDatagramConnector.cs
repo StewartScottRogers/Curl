@@ -17,6 +17,8 @@ public sealed class UdpDatagramConnector : IDatagramConnector
 {
     private readonly IDnsResolver _dnsResolver;
     private readonly TimeProvider _timeProvider;
+    private LocalBinding? localBinding;
+    private UnixSocketAddress? unixSocket;
     private readonly Func<IPEndPoint, IDatagramChannel> _openChannel;
     private readonly ResolveOverrides _resolveOverrides;
     private readonly ConnectToMappings _connectToMappings;
@@ -95,14 +97,6 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     }
 
     /// <summary>
-    /// Gets a value indicating whether <c>-4</c> or <c>-6</c> also filters an IP address literal host, so
-    /// <c>-6 tftp://127.0.0.1/</c> has nothing to open and fails with exit 7, as <see cref="TcpConnector" />
-    /// fails it (CGR-186, ADR-0968). The default is the platform build's: off on Windows, where the literal
-    /// is opened as written.
-    /// </summary>
-    public bool FiltersAddressLiterals { get; init; } = !OperatingSystem.IsWindows();
-
-    /// <summary>
     /// Gets a value indicating whether a port that refuses the first datagram with an ICMP port unreachable
     /// moves the transfer to the next resolved address (EXT-100). The default is the platform build's: on
     /// Windows curl 8.23.0 ends the transfer there with <c>Received too short packet</c>, exit 7, though a
@@ -110,8 +104,44 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     /// </summary>
     public bool MovesToNextAddressAfterRefusal { get; init; } = !OperatingSystem.IsWindows();
 
+    /// <summary>
+    /// Gets what each channel's local end is bound to (<c>--interface</c>, <c>--local-port</c>), as curl binds a UDP
+    /// socket (measured with <c>tftp://</c> on curl 8.24.0); <see langword="null" /> binds nothing.
+    /// </summary>
+    public LocalBinding? LocalBinding
+    {
+        get => localBinding;
+        init => localBinding = value;
+    }
+
+    /// <summary>
+    /// Gets the <c>--unix-socket</c> or <c>--abstract-unix-socket</c> the run dials in place of each host. No datagram
+    /// can go to it, so with one every open fails with exit 7, as curl 8.24.0 fails a <c>tftp://</c> transfer.
+    /// </summary>
+    public UnixSocketAddress? UnixSocket
+    {
+        get => unixSocket;
+        init => unixSocket = value;
+    }
+
+    /// <summary>Gets what finds an <c>--interface</c>'s addresses.</summary>
+    internal INetworkInterfaceLookup NetworkInterfaceLookup { get; init; } = new SystemNetworkInterfaceLookup();
+
+    /// <summary>Gets what connects to <see cref="UnixSocket" />.</summary>
+    internal ITcpDialer UnixSocketDialer { get; init; } = new TcpDialer();
+
+    /// <summary>Gets a value indicating whether <see cref="UnixSocket" /> fails with the text of curl's Windows build.</summary>
+    internal bool RunsOnWindows { get; init; } = OperatingSystem.IsWindows();
+
+    /// <summary>Gets what opens the sockets of channels with a <see cref="LocalBinding" />.</summary>
+    internal IUdpChannelOpener BoundChannelOpener { get; init; } = new UdpChannelOpener();
+
     /// <inheritdoc />
     /// <remarks>
+    /// <para>
+    /// A <see cref="LocalBinding" /> that cannot be bound fails with curl's exit code for it, 45 or 43, or 7 for an
+    /// address of the other family. With an interface or host to bind, only the first address that opens is tried.
+    /// </para>
     /// <para>
     /// Before anything is resolved, a <c>--resolve</c> entry that did not parse, or a
     /// <c>--connect-to</c> mapping that matches and whose destination does not parse, fails
@@ -150,24 +180,101 @@ public sealed class UdpDatagramConnector : IDatagramConnector
             return refused;
         }
 
+        if (UnixSocket is { } address)
+        {
+            return await FailOverUnixSocketAsync(host, port, address, cancellationToken).ConfigureAwait(false);
+        }
+
         var resolveStarted = _timeProvider.GetTimestamp();
         var (addresses, failure) = await ResolveAsync(destination, cancellationToken).ConfigureAwait(false);
         if (addresses.Count == 0)
         {
-            return NothingToOpen(host, port, destination, failure, resolveStarted);
+            return NothingToOpen(destination, failure);
         }
 
         _log.Resolved(destination.Host, destination.Port, addresses, IsOverridden(destination), _timeProvider.GetElapsedTime(resolveStarted));
         var resolution = new DatagramResolution(destination.Host, destination.Port, addresses, IsOverridden(destination));
         var openStarted = _timeProvider.GetTimestamp();
-        var (channel, openedIndex) = OpenFirstAvailable(addresses, destination.Port);
+        var (channel, openedIndex, bindFailure) = await OpenFirstAvailableAsync(addresses, destination.Port, cancellationToken).ConfigureAwait(false);
         if (channel is null)
         {
-            return OpenFailure(host, port, destination, openStarted).WithResolution(resolution);
+            var failed = bindFailure is { } unbound
+                ? BindFailed(host, port, destination, openStarted, unbound)
+                : OpenFailure(host, port, destination, openStarted);
+            return failed.WithResolution(resolution);
         }
 
-        var remaining = addresses.Skip(openedIndex + 1).Select(address => new IPEndPoint(address, destination.Port)).ToList();
-        return Opened(new PortUnreachableReportingDatagramChannel(channel, () => FailedToConnectMessage(host, port, destination, openStarted), remaining, _openChannel, MovesToNextAddressAfterRefusal)).WithResolution(resolution);
+        return Opened(new PortUnreachableReportingDatagramChannel(channel, () => FailedToConnectMessage(host, port, destination, openStarted), AlternativesAfter(addresses, openedIndex, destination.Port), OpenAlternative, MovesToNextAddressAfterRefusal)).WithResolution(resolution);
+    }
+
+    /// <summary>
+    /// Gives this connector without <see cref="LocalBinding" /> and <see cref="UnixSocket" />, for the Kerberos and
+    /// DNS queries a transfer makes on the side, which curl binds and routes without <c>--interface</c>,
+    /// <c>--local-port</c> or <c>--unix-socket</c>.
+    /// </summary>
+    /// <returns>The connector.</returns>
+    public UdpDatagramConnector WithoutLocalEnd()
+    {
+        var copy = (UdpDatagramConnector)MemberwiseClone();
+        copy.localBinding = null;
+        copy.unixSocket = null;
+        return copy;
+    }
+
+    // curl's tftp:// connects the Unix stream socket and then cannot send datagrams on it (measured, 8.24.0: the text
+    // and exit code differ by platform). A socket that cannot be connected to fails as it does for a stream transfer.
+    private async ValueTask<DatagramOpenResult> FailOverUnixSocketAsync(string host, int port, UnixSocketAddress address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            IConnection connection = await UnixSocketDialer.DialUnixSocketAsync(address, cancellationToken).ConfigureAwait(false);
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is SocketException or ArgumentException)
+        {
+            return Failure(CurlExitCode.CouldntConnect, $"Failed to connect to {host}:{port} over unix://{address.Path} after 0 ms: Could not connect to server");
+        }
+
+        return RunsOnWindows
+            ? Failure(CurlExitCode.CouldntConnect, "bind() failed; Invalid arguments")
+            : Failure(CurlExitCode.SendError, "Socket is connected");
+    }
+
+    // The addresses a refused first datagram moves on to. An interface or host to bind is chosen by resolving, which
+    // the channel cannot wait for, so it has none.
+    private List<IPEndPoint> AlternativesAfter(IReadOnlyList<IPAddress> addresses, int openedIndex, int port) =>
+        LocalBinding is { InterfaceName: not null } or { HostName: not null } or { DeviceName: not null }
+            ? []
+            : addresses.Skip(openedIndex + 1).Select(address => new IPEndPoint(address, port)).ToList();
+
+    private IDatagramChannel OpenAlternative(IPEndPoint next)
+    {
+        if (LocalBinding is not { } binding)
+        {
+            return _openChannel(next);
+        }
+
+        var anyAddress = next.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any;
+        return BoundChannelOpener.OpenFrom(next, new IPEndPoint(anyAddress, binding.FirstPort), binding.PortCount, NoTransferEvents.Instance);
+    }
+
+    private DatagramOpenResult BindFailed(string host, int port, ConnectDestination destination, long openStarted, LocalBindFailure failure)
+    {
+        var exitCode = failure switch
+        {
+            LocalBindFailure.InterfaceFailed => CurlExitCode.InterfaceFailed,
+            LocalBindFailure.BadArgument => CurlExitCode.BadFunctionArgument,
+            _ => CurlExitCode.CouldntConnect,
+        };
+        var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(openStarted).TotalMilliseconds;
+        var via = destination.IsMapped ? $" via {destination.Host}:{destination.Port}" : string.Empty;
+        return Failure(exitCode, $"Failed to connect to {host}:{port}{via} after {elapsedMilliseconds} ms: {TcpConnector.DialFailureText(failure)}");
+    }
+
+    private DatagramOpenResult Failure(CurlExitCode exitCode, string message)
+    {
+        _log.Failed(DiagnosticLogComponents.Connect, exitCode, message);
+        return DatagramOpenResult.Failed(exitCode, message);
     }
 
     /// <summary>
@@ -197,16 +304,10 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     }
 
     /// <summary>
-    /// Fails an open whose resolve left no address: exit 7 for an IP address literal the family
-    /// choice filtered out (ADR-0968), else exit 6 or the resolver's reason.
+    /// Fails an open whose resolve left no address with exit 6 or the resolver's reason.
     /// </summary>
-    private DatagramOpenResult NothingToOpen(string host, int port, ConnectDestination destination, DnsLookupFailure failure, long resolveStarted)
+    private DatagramOpenResult NothingToOpen(ConnectDestination destination, DnsLookupFailure failure)
     {
-        if (AddressFamilyFilter.IsRefusedLiteral(destination.Host, _addressFamily, !FiltersAddressLiterals))
-        {
-            return OpenFailure(host, port, destination, resolveStarted);
-        }
-
         if (failure != DnsLookupFailure.BadConfiguration)
         {
             _failedLookUps.AddOrUpdate(DnsEntryKey(destination), 1, static (_, failures) => failures + 1);
@@ -244,7 +345,7 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         var (addresses, failure) = _resolveOverrides.Find(destination.Host, destination.Port) is { } overridden
             ? new DnsResolution(overridden, DnsLookupFailure.None)
             : await LookUpAsync(destination.Host, cancellationToken).ConfigureAwait(false);
-        return new DnsResolution(AddressFamilyFilter.Dialable(destination.Host, addresses, _addressFamily, !FiltersAddressLiterals), failure);
+        return new DnsResolution(AddressFamilyFilter.Dialable(destination.Host, addresses, _addressFamily), failure);
     }
 
     /// <summary>Asks the resolver, with its failure reason when it gives one.</summary>
@@ -272,13 +373,19 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         return $"Failed to connect to {host}:{port}{via} after {elapsedMilliseconds} ms: Could not connect to server";
     }
 
-    private (IDatagramChannel? Channel, int Index) OpenFirstAvailable(IReadOnlyList<IPAddress> addresses, int port)
+    private async ValueTask<(IDatagramChannel? Channel, int Index, LocalBindFailure? BindFailure)> OpenFirstAvailableAsync(IReadOnlyList<IPAddress> addresses, int port, CancellationToken cancellationToken)
     {
+        LocalBindFailure? bindFailure = null;
         for (var index = 0; index < addresses.Count; index++)
         {
             try
             {
-                return (_openChannel(new IPEndPoint(addresses[index], port)), index);
+                var serverEndPoint = new IPEndPoint(addresses[index], port);
+                return (await OpenChannelAsync(serverEndPoint, cancellationToken).ConfigureAwait(false), index, null);
+            }
+            catch (LocalBindException exception)
+            {
+                bindFailure = exception.Failure;
             }
             catch (SocketException)
             {
@@ -286,6 +393,11 @@ public sealed class UdpDatagramConnector : IDatagramConnector
             }
         }
 
-        return (null, -1);
+        return (null, -1, bindFailure);
     }
+
+    private async ValueTask<IDatagramChannel> OpenChannelAsync(IPEndPoint serverEndPoint, CancellationToken cancellationToken) =>
+        LocalBinding is { } binding
+            ? await LocallyBoundUdpChannel.OpenAsync(BoundChannelOpener, new LocalBindingAddressChooser(binding, NetworkInterfaceLookup, _dnsResolver), serverEndPoint, NoTransferEvents.Instance, cancellationToken).ConfigureAwait(false)
+            : _openChannel(serverEndPoint);
 }

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-29
+- **Amended by:** ADR-2016 (off Windows a line's CR is kept, no longer removed)
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-566.
 

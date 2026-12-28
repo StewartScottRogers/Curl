@@ -685,10 +685,12 @@ public sealed partial class CurlCompositionTests
 
     /// <summary>
     /// The extension's handler inside <paramref name="handler" />, as composition wraps every extended protocol's
-    /// handler to escape control characters (ADR-1861); <paramref name="handler" /> itself for curl's own.
+    /// handler to escape control characters (ADR-1861) and to hold its uploads to their length (ADR-2004); <paramref name="handler" /> itself for curl's own.
     /// </summary>
     private static IProtocolHandler ExtensionHandlerOf(IProtocolHandler handler) =>
-        handler.GetType().Name == "ControlCharacterEscapingProtocolHandler" ? CapturedDependency<IProtocolHandler>(handler) : handler;
+        handler.GetType().Name is "ControlCharacterEscapingProtocolHandler" or "StartLengthUploadProtocolHandler"
+            ? ExtensionHandlerOf(CapturedDependency<IProtocolHandler>(handler))
+            : handler;
 
     /// <summary>
     /// The connector <paramref name="connector" /> records the connections of, as every handler

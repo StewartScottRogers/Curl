@@ -230,6 +230,28 @@
   </Target>
 
   <!--
+    Running the tests changes no certificate store of the computer (BL-7521). On Windows, SslStreamCertificateContext
+    given an intermediate certificate adds it to the CA store of the user (or of the machine, when elevated), and nothing
+    removes it: the tests had left over 8,000 behind. So no source hands Create any additional certificate, and none
+    opens a store to write. A test server that must send a chain is hand-written (InMemoryTls12TestServer,
+    Tls13TestServer). Like the check above, it reads each project's own source.
+  -->
+  <PropertyGroup>
+    <_CertificateStoreWritePattern>OpenFlags\s*\.\s*(ReadWrite|MaxAllowed)|SslStreamCertificateContext\s*\.\s*Create\s*\((?:[^(),;]|\([^()]*\))*,(?!\s*(?:additionalCertificates\s*:\s*)?(?:null|\[\s*\])\s*[,)])</_CertificateStoreWritePattern>
+  </PropertyGroup>
+
+  <Target Name="VerifyNoCertificateStoreWrite" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_CertificateStoreSource Include="@(Compile)" Condition="'%(Compile.Link)' == '' And Exists('%(Compile.FullPath)')">
+        <WritesCertificateStore>$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('%(FullPath)')), '$(_CertificateStoreWritePattern)'))</WritesCertificateStore>
+      </_CertificateStoreSource>
+    </ItemGroup>
+    <Error Condition="'%(_CertificateStoreSource.WritesCertificateStore)' == 'True'"
+           File="%(_CertificateStoreSource.FullPath)"
+           Text="%(_CertificateStoreSource.Identity) writes a certificate store: it opens one to write, or hands SslStreamCertificateContext.Create an additional certificate, which Windows then stores (BL-7521). Send a test server's chain from a hand-written server (InMemoryTls12TestServer, Tls13TestServer)." />
+  </Target>
+
+  <!--
     Extensions - what Curl adds beyond upstream curl - stay apart from curl's own code (ADR-0999).
     Three rules, checked on every project's ProjectReference items:
     1. Only the hosts (Curl.Console, Curl.Api, Curl.Mcp and their test projects) and the extensions

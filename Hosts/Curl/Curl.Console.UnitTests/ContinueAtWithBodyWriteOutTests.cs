@@ -61,6 +61,17 @@ public sealed class ContinueAtWithBodyWriteOutTests
         Assert.IsEmpty(handler!.Contexts);
     }
 
+    [TestMethod]
+    [DataRow("-d", "x")]
+    [DataRow("-F", "a=b")]
+    public async Task RunAsync_ContinueAtWithBodyAndRequest_WritesTheMethodGet(string option, string value)
+    {
+        int exitCode = await RunAsync(["-sS", "-C", "5", option, value, "-X", "PUT", "-w", "%{method} %{exitcode}", "http://127.0.0.1:1/"]);
+
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual("GET 43", Text(standardOutput));
+    }
+
     private static string Text(MemoryStream stream) => Encoding.UTF8.GetString(stream.ToArray());
 
     private async Task<int> RunAsync(IReadOnlyList<string> arguments)

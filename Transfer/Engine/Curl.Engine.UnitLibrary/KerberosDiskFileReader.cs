@@ -1,5 +1,7 @@
 using Curl.Kerberos;
 
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Engine;
 
 /// <summary>
@@ -14,7 +16,7 @@ internal sealed class KerberosDiskFileReader : IKerberosFileReader
     {
         try
         {
-            return File.ReadAllBytes(path);
+            return PathAsGivenFiles.ForProcess.ReadAllBytes(path);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
@@ -24,5 +26,5 @@ internal sealed class KerberosDiskFileReader : IKerberosFileReader
 
     /// <inheritdoc />
     public IReadOnlyList<string>? ListFileNames(string path) =>
-        Directory.Exists(path) ? [.. Directory.EnumerateFiles(path).Select(Path.GetFileName).OfType<string>()] : null;
+        PathAsGivenFiles.ForProcess.DirectoryExists(path) ? [.. Directory.EnumerateFiles(path).Select(Path.GetFileName).OfType<string>()] : null;
 }

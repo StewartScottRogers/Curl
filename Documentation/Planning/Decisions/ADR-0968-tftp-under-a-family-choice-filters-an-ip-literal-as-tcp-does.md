@@ -1,6 +1,6 @@
 # ADR-0968: TFTP under `-4` or `-6` filters an IP address literal as the TCP connect does
 
-Status: Accepted. Decided by Claude under Stewart's delegation (BL-3994, CGR-186).
+Status: Superseded on 2026-12-27 by the confirmed ADR-0143 (BL-7501): curl 8.24.0 opens the literal on every platform. Decided by Claude under Stewart's delegation (BL-3994, CGR-186).
 
 ## Context
 

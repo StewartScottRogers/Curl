@@ -16,8 +16,11 @@ namespace Curl.Extended.Protocol.OciRegistry.Client;
 /// (<see cref="OciByteRangeRefusal"/>, ADR-1358).
 /// </summary>
 /// <param name="connector">Opens the connections to the registry, its token endpoint and any redirect target.</param>
-internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtocolHandler
+internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Form | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Method | RequestOptions.Header | RequestOptions.TimeCondition | RequestOptions.Append | RequestOptions.Cookie;
+
     /// <summary>
     /// The <c>Accept</c> value of a manifest pull: the OCI image manifest and index and the Docker manifest and manifest
     /// list, so a registry answers with whichever it holds rather than converting it.

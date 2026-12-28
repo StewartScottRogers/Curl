@@ -44,7 +44,7 @@ internal sealed class DiskWriteOutFileOpener(
     /// <inheritdoc />
     public bool TryOpen(string path, bool append, [NotNullWhen(true)] out Stream? stream)
     {
-        Stream? file = isWindows || !RawByteFileName.HoldsEscapedByte(path)
+        Stream? file = isWindows || !RawByteFileName.GoesAsBytes(path)
             ? OpenThroughFileStream(path, append)
             : openRaw(RawByteFileName.NullTerminatedBytes(path), append ? FileWriteMode.Append : FileWriteMode.Truncate, CreateMode).Content;
         stream = file is null || !writesLineFeedAsCrLf ? file : new LineFeedToCrLfStream(file, ownsInner: true);
