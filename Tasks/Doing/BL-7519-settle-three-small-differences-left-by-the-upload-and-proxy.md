@@ -35,3 +35,4 @@ Found by session lane 3 on 2026-12-27; the `touches` are a guess, so narrow or w
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.

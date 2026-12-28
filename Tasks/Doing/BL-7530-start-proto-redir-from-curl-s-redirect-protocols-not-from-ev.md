@@ -33,3 +33,4 @@ Found in BL-7503 (2026-12-27) with `--libcurl -`: for `--proto-redir -ftp` curl 
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: dfae3dcf c24d14f5 4063e1ab c271975f 5b435bc9.
