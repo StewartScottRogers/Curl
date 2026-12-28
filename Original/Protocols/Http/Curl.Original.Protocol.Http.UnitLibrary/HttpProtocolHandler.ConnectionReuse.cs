@@ -81,25 +81,23 @@ public sealed partial class HttpProtocolHandler
     /// Decides whether a failed exchange was on a reused connection that died while idle, so
     /// the request is sent again once on a fresh one, as curl 8.21.0 does (BL-336 Notes): the
     /// connection was reused, from the pool or by an earlier request of this transfer such as
-    /// the one a 401 answered (BL-1797), it failed sending or receiving before any byte of the response
-    /// arrived, the request has not already been sent again for this reason, and its body, if
-    /// any, is bytes that can be sent again.
+    /// the one a 401 answered (BL-1797), it failed sending or receiving before the first line of the response
+    /// was whole (<see cref="HttpResponseHeadReader.HasBegun" />, STD-634, BL-7499), and the request has not already
+    /// been sent again for this reason.
     /// </summary>
     private static bool DiedBeforeResponse(HttpRequestPlan plan, bool reusedConnection, HttpResponseHeadReader headReader, HttpTransferException failure) =>
-        !headReader.HasReceived
+        !headReader.HasBegun
             && failure.ExitCode is CurlExitCode.GotNothing or CurlExitCode.SendError or CurlExitCode.RecvError
             && CanSendAgainOnFreshConnection(plan, reusedConnection);
 
     /// <summary>
     /// Decides whether <paramref name="plan" /> may be sent again on a fresh connection: its
     /// options allow it (<see cref="Curl.Protocol.Abstractions.HttpRequestOptions.ResendsOnDeadReusedConnection" />), it went
-    /// out on a reused one, it has not already been sent again, and its body, if any, is bytes
-    /// that can be sent again or an empty stream, which has nothing to rewind (a libcurl handle's
-    /// zero-byte MIME post, upstream test584, BL-2620).
+    /// out on a reused one, and it has not already been sent again. A body that cannot be rewound does not keep it from
+    /// going again: the retry then fails with exit 65 before it connects, as curl 8.24.0's does (measured, STD-635, BL-7499).
     /// </summary>
     private static bool CanSendAgainOnFreshConnection(HttpRequestPlan plan, bool reusedConnection) =>
         reusedConnection
             && plan.Options.ResendsOnDeadReusedConnection
-            && plan.ConnectionDeathResends < MaximumConnectionDeathResends
-            && BodyCanBeSentAgain(plan.Framing.Body);
+            && plan.ConnectionDeathResends < MaximumConnectionDeathResends;
 }

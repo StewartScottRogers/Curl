@@ -1,6 +1,7 @@
 using Curl.Cli;
 using Curl.Core;
 using Curl.Engine;
+using Curl.Extension.Composition;
 using Curl.Output;
 using Curl.Protocol.Abstractions;
 
@@ -106,7 +107,7 @@ internal sealed partial class CurlCommandRunner
             ? easyInfo.Info with { EffectiveMethod = EasyEffectiveMethodOf(easyInfo.Info, options, transfer, result) }
             : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
         string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
-        return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
+        return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info), ExtensionListing.Schemes(EnvironmentVariables)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
             GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
             EffectiveUrlWasNeverSet = Running.UrlWasRejected,
@@ -319,7 +320,7 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// The running transfer's <c>%{xfer_id}</c>:<see cref="NoTransferId" /> when it never became a transfer,
-    /// <see cref="LostItsTransferNumberToUnopenedFile" /> or
+    /// <see cref="WasRefusedAtSetUp" />, <see cref="LostItsTransferNumberToUnopenedFile" /> or
     /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, else the number of its latest <c>--retry</c>
     /// attempt or its own.
     /// </summary>
@@ -327,7 +328,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="result">The transfer's result.</param>
     /// <returns>The number <c>%{xfer_id}</c> prints.</returns>
     private long ReportedTransferId(UrlTransfer transfer, TransferResult result) =>
-        HasNoTransferNumber(result) || LostItsTransferNumberToUnopenedFile || Running.NeverAddedAfterEarlyFailure
+        HasNoTransferNumber(result) || WasRefusedAtSetUp(result) || LostItsTransferNumberToUnopenedFile || Running.NeverAddedAfterEarlyFailure
             ? NoTransferId
             : Running.RetryTransferId ?? transfer.TransferId;
 
@@ -351,20 +352,40 @@ internal sealed partial class CurlCommandRunner
             && (stateWhoseSetupAbandonedFirstBatch is null || ReferenceEquals(Running, stateWhoseSetupAbandonedFirstBatch)));
 
     /// <summary>
+    /// Tells whether curl's tool itself refused the transfer while setting it up, before <c>curl_easy_perform</c>, so it has
+    /// neither a <c>%{xfer_id}</c> nor a <c>%{conn_id}</c> (measured on curl 8.24.0, BL-7502).
+    /// </summary>
+    /// <param name="result">The transfer's result.</param>
+    /// <returns>
+    /// <see langword="true" /> for one of <see cref="SetUpRefusals" />, but not for another transfer of a <c>-Z</c> run's first
+    /// batch, never performed, which a query refusal abandoned.
+    /// </returns>
+    private bool WasRefusedAtSetUp(TransferResult result) =>
+        Running.UrlRefusedAtSetUp || (SetUpRefusals.Contains(result) && !(IsQueryRejection(result) && Running.EndedBeforeBeingPerformed));
+
+    /// <summary>
     /// Tells whether a transfer got as far as a connection of its own: every transfer does
-    /// but one curl refuses before connecting, for a rejected URL (exit 1 or 3) or a malformed
-    /// <c>--resolve</c> entry (exit 49; <c>-1</c> measured on curl 8.22.0, BL-6022). curl 8.21.0 printed
+    /// but one curl refuses before connecting, for a rejected URL (exit 1, 3 or 67), a malformed
+    /// <c>--resolve</c> entry (exit 49; <c>-1</c> measured on curl 8.22.0, BL-6022), a proxy curl cannot parse or a
+    /// <c>file://</c> source that does not open (<c>-1</c> measured on curl 8.24.0, STD-640, STD-648, BL-7502). curl 8.21.0 printed
     /// <c>conn_id</c> <c>0</c> for a refused connection (exit 7) and <c>-1</c> for a rejected
     /// URL (exit 3); no connection is reused, so each transfer that connects takes the next number
-    /// (measured 2026-09-26, BL-284 Notes).
+    /// (measured 2026-09-26, BL-284 Notes). A transfer whose redirect led to such a URL keeps the number of the connection
+    /// that answered it (measured on curl 8.24.0, BL-7502).
     /// </summary>
     /// <param name="result">The transfer's result.</param>
     /// <returns><see langword="true" /> when the transfer numbers a connection.</returns>
-    private static bool UsedAConnection(TransferResult result) =>
-        result.ExitCode is not CurlExitCode.UrlMalformat
-        && !IsUnsupportedProtocolRejection(result)
-        && !IsMalformedResolveRejection(result)
-        && !IsIpfsGatewayFailure(result);
+    private bool UsedAConnection(TransferResult result) =>
+        result.Report is { RedirectCount: > 0 } || !WasRefusedBeforeConnecting(result);
+
+    private bool WasRefusedBeforeConnecting(TransferResult result) =>
+        Running.RefusedBeforeConnecting || EndsBeforeAnyConnection(result) || WasRefusedAtSetUp(result);
+
+    private static bool EndsBeforeAnyConnection(TransferResult result) =>
+        result.ExitCode is CurlExitCode.UrlMalformat or CurlExitCode.FileCouldntReadFile
+        || IsUnsupportedProtocolRejection(result)
+        || IsMalformedResolveRejection(result)
+        || IsIpfsGatewayFailure(result);
 
     /// <summary>Tells whether a result is the exit 49 refusal of a malformed <c>--resolve</c> entry, which happens before any connection.</summary>
     /// <param name="result">The transfer's result.</param>

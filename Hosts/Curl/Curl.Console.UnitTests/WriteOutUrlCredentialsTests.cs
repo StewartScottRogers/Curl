@@ -71,6 +71,16 @@ public sealed class WriteOutUrlCredentialsTests
         Assert.AreEqual("[http://127.0.0.1:47125/get?a=b#f|]", output);
     }
 
+    [TestMethod]
+    public void Strip_ExtensionsScheme_KeepsTheEffectiveUrlWholeButNotTheRedirectUrl()
+    {
+        Curl.Api.Info.TransferInfo stripped = WriteOutUrlCredentials.Strip(
+            new() { EffectiveUrl = "abfss://fs@acct/a", RedirectUrl = "abfss://fs@acct/b" }, ["abfs", "abfss"]);
+
+        Assert.AreEqual("abfss://fs@acct/a", stripped.EffectiveUrl);
+        Assert.AreEqual("abfss://acct/b", stripped.RedirectUrl);
+    }
+
     private static async Task<string> RunAsync(string[] arguments, params string[] responses)
     {
         InMemoryFileSystem files = new();

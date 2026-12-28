@@ -61,9 +61,18 @@ public sealed class OriginUrlCredentialsTests
     [DataRow(null, null, DisplayName = "none")]
     [DataRow("http://u:p@h/x", "http://h/x", DisplayName = "credentials go")]
     [DataRow("http://h/x?a=b", "http://h/x?a=b", DisplayName = "no credentials: as it was")]
-    [DataRow("ninja://u@h/", "ninja://u@h/", DisplayName = "a URL the URL API rejects: as it was")]
+    [DataRow("ninja://u@h/", "ninja://h/", DisplayName = "an unsupported scheme: credentials go (STD-636)")]
+    [DataRow("x://u:p@h:81/b?q", "x://h:81/b?q", DisplayName = "a one-letter scheme: credentials go (STD-636)")]
+    [DataRow("http://u@h h/", "http://u@h h/", DisplayName = "a URL the URL API rejects: as it was")]
     [DataRow("mailto:x@y", "mailto:x@y", DisplayName = "no authority: as it was")]
     [DataRow("foo:bar@127.0.0.1:1/echo", "foo:bar@127.0.0.1:1/echo", DisplayName = "no authority, user information look-alike: as it was")]
     public void WithoutCredentialsOf_Url_StripsOnlyAnAuthoritysCredentials(string? url, string? expected) =>
         Assert.AreEqual(expected, OriginUrlCredentials.WithoutCredentialsOf(url));
+
+    [TestMethod]
+    [DataRow(null, null, DisplayName = "none")]
+    [DataRow("ABFSS://fs@acct/x", "ABFSS://fs@acct/x", DisplayName = "a scheme the host serves: as it was")]
+    [DataRow("abfssx://fs@acct/x", "abfssx://acct/x", DisplayName = "another scheme: credentials go")]
+    public void EffectiveUrlOf_HostServesAbfss_KeepsOnlyThatSchemesUrlWhole(string? url, string? expected) =>
+        Assert.AreEqual(expected, OriginUrlCredentials.EffectiveUrlOf(url, ["abfs", "abfss"]));
 }

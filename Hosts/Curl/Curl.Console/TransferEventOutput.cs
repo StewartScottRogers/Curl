@@ -44,12 +44,12 @@ internal sealed class TransferEventOutput(ITransferEvents events, Stream? ownedT
     /// The sink one transfer reports to: <see cref="Events" />, whose lines under <c>--trace-ids</c>
     /// carry the transfer's <c>[&lt;xfer&gt;-&lt;conn&gt;] </c> marker (<see cref="TraceIdsTransferEvents" />).
     /// </summary>
-    /// <param name="transferId">The transfer's <c>%{xfer_id}</c>.</param>
+    /// <param name="transferId">Read at each event: the transfer's <c>%{xfer_id}</c>, which each <c>--retry</c> attempt takes anew.</param>
     /// <param name="connectionId">
     /// Read at each event: the transfer's <c>%{conn_id}</c>, or <see langword="null" /> while it has no connection.
     /// </param>
     /// <returns>The sink.</returns>
-    internal ITransferEvents EventsFor(long transferId, Func<long?> connectionId) =>
+    internal ITransferEvents EventsFor(Func<long> transferId, Func<long?> connectionId) =>
         traceIds is null ? Events : new TraceIdsTransferEvents(Events, traceIds, transferId, connectionId);
 
     /// <summary>

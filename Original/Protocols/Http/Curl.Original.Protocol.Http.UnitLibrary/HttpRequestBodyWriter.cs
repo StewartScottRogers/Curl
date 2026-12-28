@@ -856,7 +856,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         {
             await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
             await SendWatchedHeldPieceAsync(ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
-            throw new HttpTransferException(failed.ExitCode, failed.Message);
+            throw new HttpTransferException(failed.ExitCode, failed.Message) { InfoLines = failed.Message.Length == 0 ? [] : [failed.Message] };
         }
         catch (IOException)
         {

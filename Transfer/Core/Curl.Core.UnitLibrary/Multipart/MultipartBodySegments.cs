@@ -41,6 +41,12 @@ internal sealed class MultipartBodySegments(Encoding textEncoding) : IDisposable
     /// <summary>Gets the offset in the body where the first standard-input part's data starts, if there is one.</summary>
     internal long? StandardInputDataOffset { get; private set; }
 
+    /// <summary>
+    /// Gets or sets how much an earlier part read from standard input, when that is a file: what every later part that
+    /// reads it declares, though it has nothing left. 0 when no part has read a file yet.
+    /// </summary>
+    internal long StandardInputFileSize { get; set; }
+
     /// <summary>Records that a standard-input part's data starts after what has been appended so far.</summary>
     internal void MarkStandardInputData()
     {
