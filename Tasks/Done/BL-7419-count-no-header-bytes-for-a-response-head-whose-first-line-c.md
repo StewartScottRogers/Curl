@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.Exchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.HeaderWriting.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.HeadExchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseExchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.TransferFailures.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHead.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadBuilder.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadReader.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferException.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerHeaderWriteFailureTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/TransferReport.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/TransferReportHeaderCountTests.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-28
 ---
 # BL-7419 — Count no header bytes for a response head whose first line could not be written
 
@@ -40,3 +40,4 @@ curl gives `103 0 0 23`, Curl gives `103 40 1 23`. curl counts each header line 
 
 - 2026-12-26: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: c307bc65 40307d67 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52313853732 passed

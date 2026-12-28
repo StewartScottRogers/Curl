@@ -8,7 +8,7 @@ depends-on: [BL-7052, BL-7058, BL-7117, BL-7219, BL-7222]
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7210 — Re-check the 22 fitness findings on FTP, RTSP, SSH, TFTP, TELNET, MQTT and mail fixed since preview.30
 
@@ -329,3 +329,4 @@ Seen beside them, not one of the 22: when a mock server closes only its sending 
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: cb9eb4b3 70d3b3cb.
+- 2026-12-28: Doing -> Done. CI run 52313853732 passed

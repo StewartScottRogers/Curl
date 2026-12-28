@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.NegotiateProxy.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/LibcurlSourceCode.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7519 — Settle three small differences left by the upload and proxy work
 
@@ -46,3 +46,4 @@ Measured 2026-12-28 against curl 8.24.0 (Windows LibreSSL build; Linux `i81b4u/b
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52313853732 passed

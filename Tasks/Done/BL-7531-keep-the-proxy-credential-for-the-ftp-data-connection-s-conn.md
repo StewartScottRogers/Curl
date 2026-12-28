@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7531 — Keep the proxy credential for the FTP data connection's CONNECT through an HTTP/2 proxy
 
@@ -34,3 +34,4 @@ BL-7509 did this for the HTTP/1.x tunnel: `TcpConnector.HttpProxyTunnel.cs` sets
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 60b08b63 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52313853732 passed
