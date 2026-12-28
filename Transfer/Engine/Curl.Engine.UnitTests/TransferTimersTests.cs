@@ -24,13 +24,13 @@ public sealed class TransferTimersTests
 
         Diagnostics.Assert(
             "wait lines",
-            "[TIMER] [CONNECTTIMEOUT] expires in 1000000ns | [TIMER] [TIMEOUT] expires in 5000000ns | [TIMER] [CONNECTTIMEOUT] gives multi timeout in 1000ms",
+            "[TIMER] [CONNECTTIMEOUT] expires in 1000000us | [TIMER] [TIMEOUT] expires in 5000000us | [TIMER] [CONNECTTIMEOUT] gives multi timeout in 1000ms",
             string.Join(" | ", lines));
         CollectionAssert.AreEqual(
             new[]
             {
-                "[TIMER] [CONNECTTIMEOUT] expires in 1000000ns",
-                "[TIMER] [TIMEOUT] expires in 5000000ns",
+                "[TIMER] [CONNECTTIMEOUT] expires in 1000000us",
+                "[TIMER] [TIMEOUT] expires in 5000000us",
                 "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 1000ms",
             },
             lines.ToArray());

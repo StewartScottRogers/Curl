@@ -24,6 +24,8 @@ internal sealed class ClientWriterTraceEvents(ITransferEvents inner) : ITransfer
     /// <summary>The line curl writes as the client writers finish a transfer's response.</summary>
     public const string DoneLine = "[WRITE] [OUT] done";
 
+    public const string FlushLine = "[WRITE] client_flush(eos=1) -> 0";
+
     private const string ConnectionPrefix = "Connection #";
     private const string LeftIntactSuffix = " left intact";
     private const string ShuttingDownPrefix = "shutting down connection #";
@@ -43,6 +45,7 @@ internal sealed class ClientWriterTraceEvents(ITransferEvents inner) : ITransfer
             }
 
             inner.ReportInfo(DoneLine);
+            inner.ReportInfo(FlushLine);
             responseStarted = false;
             nextHeaderIsStatusLine = true;
         }
@@ -93,7 +96,7 @@ internal sealed class ClientWriterTraceEvents(ITransferEvents inner) : ITransfer
             inner.ReportInfo(Invariant($"[WRITE] header_collect pushed(type=1, len={length}) -> 0"));
         }
 
-        inner.ReportInfo(Invariant($"[WRITE] [OUT] wrote {length} header bytes -> {length}"));
+        inner.ReportInfo(Invariant($"[WRITE] [OUT] wrote {length} header bytes, type=3 -> {length}"));
         WriteDownloadLines(type, "header", length);
         responseStarted = true;
         nextHeaderIsStatusLine = bytes.SequenceEqual("\r\n"u8);
@@ -108,7 +111,7 @@ internal sealed class ClientWriterTraceEvents(ITransferEvents inner) : ITransfer
     {
         inner.ReportDataReceived(bytes);
         int length = bytes.Length;
-        inner.ReportInfo(Invariant($"[WRITE] [OUT] wrote {length} body bytes -> {length}"));
+        inner.ReportInfo(Invariant($"[WRITE] [OUT] wrote {length} body bytes, type=1 -> {length}"));
         WriteDownloadLines("1", "body", length);
         responseStarted = true;
         WriteResponseWritten(length);
@@ -116,7 +119,6 @@ internal sealed class ClientWriterTraceEvents(ITransferEvents inner) : ITransfer
 
     private void WriteDownloadLines(string type, string kind, int length)
     {
-        inner.ReportInfo(Invariant($"[WRITE] [PAUSE] writing {length}/{length} bytes of type {type} -> 0"));
         inner.ReportInfo(Invariant($"[WRITE] download_write {kind}(type={type}, blen={length}) -> 0"));
         inner.ReportInfo(Invariant($"[WRITE] client_write(type={type}, len={length}) -> 0"));
     }

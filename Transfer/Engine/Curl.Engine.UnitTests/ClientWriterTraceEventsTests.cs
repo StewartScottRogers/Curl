@@ -18,7 +18,7 @@ public sealed class ClientWriterTraceEventsTests
     [TestMethod]
     public void TheMeasuredTwoByteResponse_WritesCurlsWriteLines()
     {
-        // curl 8.21.0, -s -v --trace-config write, a 200 with Content-Length: 2 and "hi" (measured 2026-10-02, BL-1187 Notes).
+        // curl 8.24.0, -s -v --trace-config write, a 200 with Content-Length: 2 and "hi" (measured, BL-1187 and BL-7523 Notes).
         CallRecordingEvents inner = new();
         ClientWriterTraceEvents events = new(inner);
 
@@ -29,35 +29,32 @@ public sealed class ClientWriterTraceEventsTests
         events.ReportInfo("Connection #0 to host 127.0.0.1:47813 left intact");
         Diagnostics.Arrange("response", "200 OK, Content-Length: 2, body hi");
         Diagnostics.Act("call count", inner.Calls.Count);
-        Diagnostics.Assert("call count", 25, inner.Calls.Count);
+        Diagnostics.Assert("call count", 22, inner.Calls.Count);
 
         CollectionAssert.AreEqual(
             new[]
             {
                 "ResponseHeader 17",
-                "Info [WRITE] [OUT] wrote 17 header bytes -> 17",
-                "Info [WRITE] [PAUSE] writing 17/17 bytes of type c -> 0",
+                "Info [WRITE] [OUT] wrote 17 header bytes, type=3 -> 17",
                 "Info [WRITE] download_write header(type=c, blen=17) -> 0",
                 "Info [WRITE] client_write(type=c, len=17) -> 0",
                 "ResponseHeader 19",
                 "Info [WRITE] header_collect pushed(type=1, len=19) -> 0",
-                "Info [WRITE] [OUT] wrote 19 header bytes -> 19",
-                "Info [WRITE] [PAUSE] writing 19/19 bytes of type 4 -> 0",
+                "Info [WRITE] [OUT] wrote 19 header bytes, type=3 -> 19",
                 "Info [WRITE] download_write header(type=4, blen=19) -> 0",
                 "Info [WRITE] client_write(type=4, len=19) -> 0",
                 "ResponseHeader 2",
                 "Info [WRITE] header_collect pushed(type=1, len=2) -> 0",
-                "Info [WRITE] [OUT] wrote 2 header bytes -> 2",
-                "Info [WRITE] [PAUSE] writing 2/2 bytes of type 4 -> 0",
+                "Info [WRITE] [OUT] wrote 2 header bytes, type=3 -> 2",
                 "Info [WRITE] download_write header(type=4, blen=2) -> 0",
                 "Info [WRITE] client_write(type=4, len=2) -> 0",
                 "DataReceived 2",
-                "Info [WRITE] [OUT] wrote 2 body bytes -> 2",
-                "Info [WRITE] [PAUSE] writing 2/2 bytes of type 1 -> 0",
+                "Info [WRITE] [OUT] wrote 2 body bytes, type=1 -> 2",
                 "Info [WRITE] download_write body(type=1, blen=2) -> 0",
                 "Info [WRITE] client_write(type=1, len=2) -> 0",
                 "Info [WRITE] xfer_write_resp(len=40, eos=0) -> 0",
                 "Info [WRITE] [OUT] done",
+                "Info [WRITE] client_flush(eos=1) -> 0",
                 "Info Connection #0 to host 127.0.0.1:47813 left intact",
             },
             inner.Calls);
@@ -79,8 +76,8 @@ public sealed class ClientWriterTraceEventsTests
         Diagnostics.Assert("last call", "Info shutting down connection #0", inner.Calls[^1]);
 
         CollectionAssert.AreEqual(
-            new[] { "Info [WRITE] xfer_write_resp(len=38, eos=0) -> 0", "Info [WRITE] [OUT] done", "Info shutting down connection #0" },
-            inner.Calls.Skip(inner.Calls.Count - 3).ToArray());
+            new[] { "Info [WRITE] xfer_write_resp(len=38, eos=0) -> 0", "Info [WRITE] [OUT] done", "Info [WRITE] client_flush(eos=1) -> 0", "Info shutting down connection #0" },
+            inner.Calls.Skip(inner.Calls.Count - 4).ToArray());
     }
 
     [TestMethod]
@@ -94,10 +91,10 @@ public sealed class ClientWriterTraceEventsTests
         events.ReportDataReceived("cde"u8);
         Diagnostics.Arrange("body blocks", "ab, cde");
         Diagnostics.Act("call count", inner.Calls.Count);
-        Diagnostics.Assert("first block line", "Info [WRITE] xfer_write_resp(len=4, eos=0) -> 0", inner.Calls[10]);
+        Diagnostics.Assert("first block line", "Info [WRITE] xfer_write_resp(len=4, eos=0) -> 0", inner.Calls[8]);
         Diagnostics.Assert("last line", "Info [WRITE] xfer_write_resp(len=3, eos=0) -> 0", inner.Calls[^1]);
 
-        Assert.AreEqual("Info [WRITE] xfer_write_resp(len=4, eos=0) -> 0", inner.Calls[10]);
+        Assert.AreEqual("Info [WRITE] xfer_write_resp(len=4, eos=0) -> 0", inner.Calls[8]);
         Assert.AreEqual("Info [WRITE] xfer_write_resp(len=3, eos=0) -> 0", inner.Calls[^1]);
     }
 
@@ -112,11 +109,11 @@ public sealed class ClientWriterTraceEventsTests
         events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);
         Diagnostics.Arrange("headers", "100 Continue, blank line, 200 OK");
         Diagnostics.Act("call count", inner.Calls.Count);
-        Diagnostics.Assert("status line call", "ResponseHeader 17", inner.Calls[11]);
+        Diagnostics.Assert("status line call", "ResponseHeader 17", inner.Calls[9]);
 
         CollectionAssert.AreEqual(
-            new[] { "ResponseHeader 17", "Info [WRITE] [OUT] wrote 17 header bytes -> 17" },
-            inner.Calls.Skip(11).Take(2).ToArray());
+            new[] { "ResponseHeader 17", "Info [WRITE] [OUT] wrote 17 header bytes, type=3 -> 17" },
+            inner.Calls.Skip(9).Take(2).ToArray());
     }
 
     [TestMethod]

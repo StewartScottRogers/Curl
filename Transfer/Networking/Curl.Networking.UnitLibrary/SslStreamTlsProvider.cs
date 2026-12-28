@@ -502,6 +502,16 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CancellationToken cancellationToken) =>
         AuthenticateWithAsync(_verification.ForHandshake(diagnosticLog, cancellationToken, isProxy), plaintext, targetHost, events, isProxy, applicationProtocols, sessionPeer, cancellationToken);
 
+    // The Schannel build writes its ALPN offer before it sends the ClientHello, so a handshake that never finishes
+    // still has it (curl 8.23.0 Schannel, BL-7524); the handshake's event then leaves it out.
+    private void ReportSchannelAlpnOffer(ITransferEvents events, IReadOnlyList<string> offeredApplicationProtocols)
+    {
+        if (_matchesSchannelBuild && offeredApplicationProtocols.Count > 0)
+        {
+            events.ReportInfo("ALPN: curl offers " + string.Join(',', offeredApplicationProtocols));
+        }
+    }
+
     private async ValueTask<ConnectResult> AuthenticateWithAsync(
         ServerCertificateVerification verification,
         IConnection plaintext,
@@ -549,6 +559,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return FailSetup(events, ConnectResult.Failed(exitCode, message), offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
 
+        ReportSchannelAlpnOffer(events, offeredApplicationProtocols);
         (CurlExitCode ExitCode, string Message)? verificationFailure = null;
         ReadOnlyMemory<byte>[] peerCertificates = [];
         var peerVerification = PeerVerification.Unobserved;
@@ -610,6 +621,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
             {
                 IsProxy = isProxy,
+                AlpnOfferReported = _matchesSchannelBuild,
                 VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
                 CaCertificateFile = _options.CaCertificateFile,
                 CaCertificateCount = CustomTrustCertificateCount(chainPolicy),
@@ -1021,6 +1033,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             PeerCertificateChain = [.. peerVerification.Chain.Select(der => X509CertificateLoader.LoadCertificate(der.Span))],
             PinnedPublicKeyHash = peerVerification.PinnedPublicKeyHash,
             IsProxy = isProxy,
+            AlpnOfferReported = _matchesSchannelBuild,
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
             CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
             CaCertificateCount = loadedCaCertificates ? caCertificateCount : 0,

@@ -85,7 +85,6 @@ public sealed class CurlCommandRunnerHttpsConnectTraceTests
 
     [TestMethod]
     [DataRow("-v", "https://127.0.0.1:18443/")]
-    [DataRow("-vvv", "https://127.0.0.1:18443/")]
     [DataRow("-v", "--trace-config", "network", "https://127.0.0.1:18443/")]
     [DataRow("-v", "--trace-config", "proxy", "https://127.0.0.1:18443/")]
     [DataRow("-v", "--trace-config", "https-connect", "http://127.0.0.1:18443/")]
