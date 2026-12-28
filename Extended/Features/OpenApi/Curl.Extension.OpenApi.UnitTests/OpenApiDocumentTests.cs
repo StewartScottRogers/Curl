@@ -69,8 +69,8 @@ public sealed class OpenApiDocumentTests
             """;
         static OrderedDictionary<string, List<string>> Values() => new() { ["id"] = ["3"], ["tags"] = ["a", "b"], ["count"] = ["2"], ["name"] = ["x"] };
 
-        IReadOnlyList<string> fromJson = OpenApiRequest.Arguments(OpenApiDocument.Parse(Encoding.UTF8.GetBytes(Json), "a.json").FindOperation("add"), null, Values());
-        IReadOnlyList<string> fromYaml = OpenApiRequest.Arguments(OpenApiDocument.Parse(Encoding.UTF8.GetBytes(Yaml), "a.yaml").FindOperation("add"), null, Values());
+        IReadOnlyList<string> fromJson = OpenApiRequest.Arguments(OpenApiDocument.Parse(Encoding.UTF8.GetBytes(Json), "a.json").FindOperation("add"), null, Values(), []);
+        IReadOnlyList<string> fromYaml = OpenApiRequest.Arguments(OpenApiDocument.Parse(Encoding.UTF8.GetBytes(Yaml), "a.yaml").FindOperation("add"), null, Values(), []);
 
         Assert.IsNotEmpty(fromJson);
         CollectionAssert.AreEqual(fromJson.ToArray(), fromYaml.ToArray());
