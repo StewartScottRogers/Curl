@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 
 using Curl.Http2;
@@ -88,6 +89,31 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(
             Http2TunnelPrefaceLines.Concat([$"CONNECT Response Status {status}", "Response Headers (1 total):", "  content-length: 0"]).ToArray(),
             events.Info);
+    }
+
+    [TestMethod]
+    [DataRow("407", "Basic realm=\"r\"", true, DisplayName = "407 offering the scheme sent")]
+    [DataRow("407", "Digest realm=\"r\", nonce=\"n1\"", false, DisplayName = "407 offering another scheme")]
+    [DataRow("403", "Basic realm=\"r\"", false, DisplayName = "403")]
+    public async Task ConnectAsync_WhenAnH2ProxyRefusesBasicCredentials_WritesCurlsAuthenticationLines(string status, string challenge, bool refused)
+    {
+        // curl 8.24.0 on Linux, -U a:b against an h2 proxy (measured, BL-7543 Notes).
+        var reply = new HpackEncoder().Encode([new HeaderField(":status", status), new HeaderField("proxy-authenticate", challenge)]);
+        var proxyTls = new ScriptedConnection(ProxyFrames(Http2FrameFactory.CreateHeaders(1, reply, isEndStream: true, isEndHeaders: true)));
+        var events = new RecordingTransferEvents();
+        var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(proxyTls, "h2"), proxyHttp2: true);
+        var proxy = HttpsProxy with { Credential = new NetworkCredential("a", "b") };
+
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 443, UseTls: false) { Events = events, Proxy = proxy });
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        string[] expected =
+        [
+            .. Http2TunnelPrefaceLines[..^1], "Proxy auth using Basic with user 'a'", Http2TunnelPrefaceLines[^1],
+            $"CONNECT Response Status {status}", "Response Headers (1 total):", $"  proxy-authenticate: {challenge}",
+            .. refused ? ["Basic authentication problem, ignoring."] : Array.Empty<string>(),
+        ];
+        CollectionAssert.AreEqual(expected, events.Info);
     }
 
     [TestMethod]
