@@ -12,8 +12,11 @@ namespace Curl.Extended.Protocol.Mqtt5;
 /// that transfer (ADR-1086).
 /// </summary>
 /// <param name="connector">Opens the connection to the broker.</param>
-public sealed class Mqtt5SchemeHandler(IConnector connector) : IProtocolHandler
+public sealed class Mqtt5SchemeHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+
     private const string WebSocketScheme = "mqtt5+ws";
 
     /// <summary>The schemes served: <c>mqtt5</c>, <c>mqtt5s</c> and <c>mqtt5+ws</c>.</summary>

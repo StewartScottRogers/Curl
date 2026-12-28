@@ -17,8 +17,11 @@ namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
 /// </summary>
 /// <param name="connector">Opens each connection.</param>
 /// <param name="environment">Gives an environment variable's value, or <see langword="null"/> when it is unset.</param>
-internal sealed class GcsProtocolHandler(IConnector connector, Func<string, string?> environment) : IUploadLengthCheckingProtocolHandler
+internal sealed class GcsProtocolHandler(IConnector connector, Func<string, string?> environment) : IUploadLengthCheckingProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Form | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Method | RequestOptions.Header | RequestOptions.TimeCondition | RequestOptions.Append;
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = ["gs"];
 

@@ -14,8 +14,11 @@ namespace Curl.Extended.Protocol.McpClient.Client;
 /// <param name="connector">Opens the connection to an HTTP endpoint.</param>
 /// <param name="processStarter">Starts a local server.</param>
 /// <param name="redirectedStandardError">Gives where <c>--stderr</c> sends a local server's standard error, or <see langword="null"/> to leave it on the process's own (<see cref="ProtocolHandlerServices.RedirectedStandardError"/>).</param>
-internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcessStarter processStarter, Func<Stream?>? redirectedStandardError = null) : IProtocolHandler
+internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcessStarter processStarter, Func<Stream?>? redirectedStandardError = null) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Header;
+
     /// <summary>The scheme of the local-process form.</summary>
     internal const string StdioScheme = "mcp+stdio";
 

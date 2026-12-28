@@ -10,8 +10,11 @@ namespace Curl.Extended.Protocol.Redis.Client;
 /// <c>--user</c> or the URL's user information authenticate. The exchange itself is <see cref="RedisClientFlow"/>.
 /// </summary>
 /// <param name="connector">Opens the connection to the server.</param>
-internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHandler
+internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <summary>The port both schemes connect to when the URL names none, the redis URI scheme's default.</summary>
     internal const int DefaultPort = 6379;
 

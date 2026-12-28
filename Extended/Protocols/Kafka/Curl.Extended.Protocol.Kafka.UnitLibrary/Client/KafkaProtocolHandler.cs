@@ -17,8 +17,11 @@ namespace Curl.Extended.Protocol.Kafka.Client;
 /// </summary>
 /// <param name="connector">Opens the connection to the broker.</param>
 /// <param name="nonceSource">Gives the SCRAM client nonce; <see langword="null"/> for a random one.</param>
-internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? nonceSource = null) : IProtocolHandler
+internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? nonceSource = null) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <summary>The port <c>kafka://</c> connects to when the URL names none.</summary>
     internal const int DefaultPort = 9092;
 
