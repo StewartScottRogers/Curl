@@ -223,9 +223,10 @@ public sealed class ConnectResult
     }
 
     /// <summary>
-    /// Gets the <c>Proxy-Authorization</c> of the CONNECT that opened the connection's tunnel, which curl sends at once
-    /// with a later CONNECT of the same transfer (<see cref="ConnectTarget.ProxyAuthorizationKept" />, BL-7509);
-    /// <see langword="null" /> when it carried none, for a connection that was reused and for a failed connect.
+    /// Gets the <c>Proxy-Authorization</c> of the last CONNECT of this connect's tunnel, which curl sends at once
+    /// with a later CONNECT of the same transfer (<see cref="ConnectTarget.ProxyAuthorizationKept" />, BL-7509), after
+    /// a tunnel the proxy refused too (BL-7557); <see langword="null" /> when it carried none, for a connection that was
+    /// reused and for a connect that failed with no CONNECT reply.
     /// </summary>
     public string? ProxyAuthorizationSent { get; private set; }
 

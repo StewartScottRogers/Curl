@@ -22,12 +22,16 @@ Found by the shift-end review (ADR-0710) of 832c1f30ea...3edc6eb562 on 2026-12-2
 
 ## Acceptance criteria
 
-- [ ] Both cases of the Context send the same `Proxy-Authorization` headers as curl 8.24.0, measured, or Notes say why there is nothing to change.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Both cases of the Context send the same `Proxy-Authorization` headers as curl 8.24.0, measured, or Notes say why there is nothing to change.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- Measured curl 8.24.0 (Windows, OpenSSL) through a Digest proxy with `Record-CurlExchange.ps1 -Ftp -FtpProxyReply` (added here): EPSV tunnel refused then PASV sends nc=2 then nc=3; a stale 407 on the EPSV tunnel answers with the new nonce at nc=1 and PASV's tunnel sends it at nc=2; a second URL over the kept control connection sends none. Curl now does all three.
+- The session keeps the last value each tunnel CONNECT sent, refused or not; refused connects now report it (changed Networking and Abstractions beyond `touches`).
+- A libcurl wildcard download was not measured: it dials its data connections from the same session and field, so its count goes on the same way.
+- Gates: GitHub CI run 52372894095, quality job included, passed on these changes.
 
 ## Log
 

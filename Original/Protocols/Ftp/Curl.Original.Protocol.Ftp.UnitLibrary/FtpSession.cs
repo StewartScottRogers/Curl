@@ -719,10 +719,11 @@ internal sealed class FtpSession(
     internal ConnectTimings? ControlConnectTimings { get; init; }
 
     /// <summary>
-    /// The <c>Proxy-Authorization</c> the control connection's tunnel was opened with, which a data connection's first
-    /// CONNECT sends at once (BL-7509); <see langword="null" /> for none and for a reused connection.
+    /// The <c>Proxy-Authorization</c> this session's last tunnel CONNECT carried, which the next data connection's first
+    /// CONNECT sends at once, a Digest one with its nonce counted on (BL-7509, BL-7557): first the control tunnel's, then
+    /// each data tunnel's, refused or not. <see langword="null" /> for none and for a reused control connection.
     /// </summary>
-    internal string? ControlProxyAuthorization { get; init; }
+    internal string? ProxyAuthorizationLastSent { get; set; }
 
     /// <summary>
     /// Under <see cref="StopsBeforeEntryPath" />, waits without sending <c>PWD</c> until the transfer is
@@ -2592,7 +2593,7 @@ internal sealed class FtpSession(
         {
             ConnectToMatch = (controlName.Host, controlName.Port),
             Proxy = context.Proxy,
-            ProxyAuthorizationKept = ControlProxyAuthorization,
+            ProxyAuthorizationKept = ProxyAuthorizationLastSent,
             Events = dataConnectEvents = new FtpDataConnectEvents(context.Events, failure, context.Proxy is null ? ConnectedControlHost : null) { HoldsInfoLine = protectData },
             DiagnosticLog = context.DiagnosticLog,
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,
@@ -2621,14 +2622,17 @@ internal sealed class FtpSession(
     }
 
     // Dials the passive data connection under --connect-timeout, counted from this dial, as curl 8.24.0 does (BL-7017);
-    // null when the limit ended it. -m cancels the transfer's own token, so that cancellation escapes.
+    // null when the limit ended it. -m cancels the transfer's own token, so that cancellation escapes. Keeps the
+    // Proxy-Authorization the dial's CONNECT sent for the next data connection's (BL-7557).
     private async ValueTask<ConnectResult?> ConnectDataWithinTimeoutAsync(ConnectTarget target)
     {
         using var timeout = new CancellationTokenSource(FtpDataConnectLimit.ConnectTimeoutOf(context), context.TimeProvider);
         using var limited = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, timeout.Token);
         try
         {
-            return await connections.DataConnector.ConnectAsync(target, limited.Token).ConfigureAwait(false);
+            var connected = await connections.DataConnector.ConnectAsync(target, limited.Token).ConfigureAwait(false);
+            ProxyAuthorizationLastSent = connected.ProxyAuthorizationSent ?? ProxyAuthorizationLastSent;
+            return connected;
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested && !context.CancellationToken.IsCancellationRequested)
         {
