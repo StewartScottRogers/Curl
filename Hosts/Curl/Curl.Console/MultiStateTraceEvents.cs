@@ -182,15 +182,7 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
-        if (StartsWith(text, TcpConnectedPrefix))
-        {
-            socketDescriptor = text[TcpConnectedPrefix.Length..];
-        }
-        else if (StartsWith(text, AnsweredAttemptPrefix))
-        {
-            socketDescriptor = text[AnsweredAttemptPrefix.Length..^1];
-        }
-
+        TrackSocketDescriptor(text);
         if (next < RequestSentMilestone && IsTimerSetLine(text))
         {
             // Written at the transfer's start by StartLines, where curl 8.24.0 sets its timers.
@@ -203,13 +195,30 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
         }
 
         List<string> after = Advance(AnchorOf(text));
+        WriteTerminatingLine(text);
+        inner.ReportInfo(text);
+        Write(after);
+    }
+
+    private void TrackSocketDescriptor(string text)
+    {
+        if (StartsWith(text, TcpConnectedPrefix))
+        {
+            socketDescriptor = text[TcpConnectedPrefix.Length..];
+        }
+        else if (StartsWith(text, AnsweredAttemptPrefix))
+        {
+            socketDescriptor = text[AnsweredAttemptPrefix.Length..^1];
+        }
+    }
+
+    // curl 8.24.0 writes it before it shuts down a connection the transfer used.
+    private void WriteTerminatingLine(string text)
+    {
         if (next > ConnectPolledMilestone && StartsWith(text, ShuttingDownPrefix) && !connectFailed)
         {
             inner.ReportInfo(Invariant($"[MULTI] [DONE] multi_done, terminating conn #{connectionId} to {hostAndPort}, forbid=0, close=1, premature=0, conn_multiplex=0"));
         }
-
-        inner.ReportInfo(text);
-        Write(after);
     }
 
     private static bool IsTimerSetLine(string text) =>
