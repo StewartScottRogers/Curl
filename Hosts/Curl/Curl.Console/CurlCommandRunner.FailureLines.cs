@@ -17,14 +17,15 @@ internal sealed partial class CurlCommandRunner
         && !ReferenceEquals(result, IpfsQueryFailure) && !IsQueryRejection(result);
 
     /// <summary>
-    /// Tells whether <paramref name="result" /> ended an IPFS URL before curl numbered its
-    /// transfer, so that <c>%{xfer_id}</c> prints <c>-1</c>: a gateway failure, or a remote name
-    /// asked of the URL.
+    /// Tells whether <paramref name="result" /> ended a URL before curl numbered its
+    /// transfer, so that <c>%{xfer_id}</c> prints <c>-1</c>: an IPFS gateway failure, a remote name
+    /// asked of an IPFS URL, or a query of <c>-G</c> or <c>--url-query</c> that cannot be set (BL-7277).
     /// </summary>
     /// <param name="result">The transfer's result.</param>
     /// <returns><see langword="true" /> when the transfer has no number.</returns>
     private static bool HasNoTransferNumber(TransferResult result) =>
-        IsIpfsGatewayFailure(result) || ReferenceEquals(result, IpfsRemoteNameFailure) || ReferenceEquals(result, IpfsQueryFailure);
+        IsIpfsGatewayFailure(result) || ReferenceEquals(result, IpfsRemoteNameFailure) || ReferenceEquals(result, IpfsQueryFailure)
+        || IsQueryRejection(result);
 
     /// <summary>
     /// Writes a failed transfer's <c>curl: (N) &lt;message&gt;</c> line, followed by curl's
