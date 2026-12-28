@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7557 — Count the Digest nonce on over every data CONNECT of an FTP session
 
@@ -25,7 +25,7 @@ Found by the shift-end review (ADR-0710) of 832c1f30ea...3edc6eb562 on 2026-12-2
 - [x] Both cases of the Context send the same `Proxy-Authorization` headers as curl 8.24.0, measured, or Notes say why there is nothing to change.
 - [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 - Measured curl 8.24.0 (Windows, OpenSSL) through a Digest proxy with `Record-CurlExchange.ps1 -Ftp -FtpProxyReply` (added here): EPSV tunnel refused then PASV sends nc=2 then nc=3; a stale 407 on the EPSV tunnel answers with the new nonce at nc=1 and PASV's tunnel sends it at nc=2; a second URL over the kept control connection sends none. Curl now does all three.
@@ -37,3 +37,4 @@ Found by the shift-end review (ADR-0710) of 832c1f30ea...3edc6eb562 on 2026-12-2
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 0c6e9e53 40307d67 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52380538105 passed
