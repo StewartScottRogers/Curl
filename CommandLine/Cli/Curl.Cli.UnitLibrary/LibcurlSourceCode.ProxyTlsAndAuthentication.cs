@@ -125,6 +125,8 @@ public static partial class LibcurlSourceCode
         uint bits = options.EveryAuthSchemeRequested ? AuthAny & ~(AuthNamedSchemes & ~requested) : requested;
         bits |= options.BearerToken is null ? 0 : AuthBearer;
         bits |= options.AwsSigV4 is null ? 0 : AuthAwsSigV4;
+        // curl's tool sets CURLAUTH_HTTPSIG (bit 8) for --httpsig-algo alone, and names it with no constant (BL-7519).
+        bits |= options.HttpSignatureAlgorithm is null ? 0 : AuthHttpSignature;
         return bits == 0 ? [] : [SetoptBitmask("CURLOPT_HTTPAUTH", bits, AuthNames)];
     }
 

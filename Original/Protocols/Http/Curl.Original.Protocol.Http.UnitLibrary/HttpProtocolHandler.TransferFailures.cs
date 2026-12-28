@@ -33,7 +33,7 @@ public sealed partial class HttpProtocolHandler
         TransferResult failed = TransferResult.Failure(failure.ExitCode, failure.Message, body.BytesWritten)
             with
         {
-            Report = WithoutFirstByteWhenHttp09Refused(WithHeadBeforeFailure(exchange.Report(body), failure), failure),
+            Report = WithoutFirstByteWhenHttp09Refused(exchange.WithTunnelHeadersCounted(WithHeadBeforeFailure(exchange.Report(body), failure), failure), failure),
         };
         HttpAttemptOutcome outcome = FailedOutcome(plan, reusedConnection, upload, headReader, failure, failed);
         ReportEmptyReply(plan.Context.Events, failure, outcome);

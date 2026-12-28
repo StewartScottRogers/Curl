@@ -32,14 +32,15 @@ public static partial class LibcurlSourceCode
     /// add the debug callback first, <c>--mptcp</c> the open-socket callback and a non-zero
     /// <c>--ip-tos</c> or <c>--vlan-priority</c> the socket-option callback last.
     /// </summary>
-    private static List<string> UngeneratableOptionLinesFor(CommandLineOptions options)
-    {
-        if (options.Parallel)
-        {
-            return [];
-        }
+    private static List<string> UngeneratableOptionLinesFor(CommandLineOptions options, List<string> unlisted) =>
+        options.Parallel
+            ? []
+            : [.. UngeneratableOptionHeaderLines, .. unlisted, .. UngeneratableOptionNamesFor(options), .. UngeneratableOptionFooterLines];
 
-        List<string> lines = [.. UngeneratableOptionHeaderLines];
+    /// <summary>The lines of the list naming each option of a transfer that cannot be written as source.</summary>
+    private static List<string> UngeneratableOptionNamesFor(CommandLineOptions options)
+    {
+        List<string> lines = [];
         AddRangeIf(lines, options.Trace != TraceKind.None, DebugCallbackLines);
         lines.AddRange(StandardUngeneratableOptionLines);
         if (options.MultipathTcp)
@@ -49,7 +50,6 @@ public static partial class LibcurlSourceCode
         }
 
         AddRangeIf(lines, options.IpTypeOfService != 0 || options.VlanPriority != 0, SocketOptionCallbackLines);
-        lines.AddRange(UngeneratableOptionFooterLines);
         return lines;
     }
 

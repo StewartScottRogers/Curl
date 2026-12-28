@@ -23,6 +23,12 @@ public sealed record LibcurlTransfer(CommandLineOptions Options, string Url)
     /// <summary>The known-hosts file curl's tool sets whatever the URL's scheme: the <c>--knownhosts</c> file, one it found, or when none exists the default path; <see langword="null" /> under <c>-k</c>.</summary>
     public string? SshKnownHostsFile { get; init; }
 
+    /// <summary>Whether <c>--skip-existing</c> skipped the transfer, which then is set up and not performed.</summary>
+    public bool SkipsExistingOutputFile { get; init; }
+
+    /// <summary>The text of the file <c>--httpsig-key @file</c> names; <see langword="null" /> when it names none or it gave no key.</summary>
+    public string? HttpSignatureKeyFileText { get; init; }
+
     /// <summary>Where setting the transfer up failed, if it did.</summary>
     public LibcurlSetupFailure SetupFailure { get; init; }
 }
