@@ -116,12 +116,9 @@ internal sealed class HandBuiltKerberosSecurityContext(
         KerberosKdcError.ServerPrincipalUnknown => $"Server {failure.ServerPrincipal} not found in Kerberos database",
         KerberosKdcError.CredentialCacheEmpty => NegotiateFailureLines.GssApiEmptyCacheMessage,
         KerberosKdcError.CachedTicketExpired => "Ticket expired",
-        KerberosKdcError.NoCredentials => NoMatchingCredentialMessage(),
+        KerberosKdcError.NoCredentials => "Matching credential not found" + tickets.DefaultCacheFileNote(),
         _ => null,
     };
-
-    private string NoMatchingCredentialMessage() =>
-        tickets.DefaultCacheFilePath() is { } path ? $"Matching credential not found (filename: {path})" : "Matching credential not found";
 
     // MIT answers only an empty cache with GSS_S_NO_CRED; a cache with no matching ticket, or an old one, is
     // GSS_S_FAILURE, as the system context reports it, so its words are matched to it (BL-7525).

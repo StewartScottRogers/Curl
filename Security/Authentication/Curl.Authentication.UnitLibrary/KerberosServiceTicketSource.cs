@@ -65,12 +65,12 @@ public sealed class KerberosServiceTicketSource(
     /// <exception cref="KerberosFileException">The configured cache name holds an unknown token.</exception>
     public string DefaultCacheName() => createCredentialCacheStore().DefaultCacheName();
 
-    /// <summary>Gets the file the default credential cache is read from; <see langword="null" /> when it is no file.</summary>
-    /// <returns>The path.</returns>
-    public string? DefaultCacheFilePath()
+    /// <summary>Gets MIT's <c> (filename: path)</c> for the default credential cache; empty when it is no file.</summary>
+    /// <returns>The note.</returns>
+    public string DefaultCacheFileNote()
     {
         CredentialCacheStore store = createCredentialCacheStore();
-        return store.FilePathOf(store.DefaultCacheName());
+        return store.FileNoteOf(store.DefaultCacheName());
     }
 
     private static string DefaultPrincipalRealm(CredentialCacheStore store, string cacheName)

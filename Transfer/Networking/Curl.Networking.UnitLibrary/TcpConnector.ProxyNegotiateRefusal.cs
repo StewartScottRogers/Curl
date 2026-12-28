@@ -30,13 +30,24 @@ public sealed partial class TcpConnector
             return null;
         }
 
-        if (!IsNegotiateValue(sentAuthorization))
+        if (IsNegotiateValue(sentAuthorization))
         {
-            return SentNoNegotiateTokenItPicked(tunnel, sentAuthorization)
-                ? await StepNegotiateWithoutASentTokenAsync(reply, tunnel, cancellationToken).ConfigureAwait(false)
-                : null;
+            return await StepNegotiateAfterASentTokenAsync(reply, tunnel, sentAuthorization!, token, sentAnswersChallenge, cancellationToken).ConfigureAwait(false);
         }
 
+        return SentNoNegotiateTokenItPicked(tunnel, sentAuthorization)
+            ? await StepNegotiateWithoutASentTokenAsync(reply, tunnel, cancellationToken).ConfigureAwait(false)
+            : null;
+    }
+
+    private async ValueTask<ProxyNegotiateStep> StepNegotiateAfterASentTokenAsync(
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string sentAuthorization,
+        string token,
+        bool sentAnswersChallenge,
+        CancellationToken cancellationToken)
+    {
         var lines = new HeldInfoLineEvents();
         var state = new HttpNegotiateConnectionState { Stage = HttpNegotiateStage.Done };
         if (token.Length == 0)
@@ -47,7 +58,7 @@ public sealed partial class TcpConnector
         var request = ProxyAuthRequestOf(tunnel.Destination, tunnel.Proxy) with { Events = lines, NegotiateConnection = state };
         try
         {
-            var answer = await ProxyAuthenticator.ContinueAuthorizationAsync(request, sentAuthorization!, !sentAnswersChallenge, reply.ProxyAuthenticate, cancellationToken).ConfigureAwait(false);
+            var answer = await ProxyAuthenticator.ContinueAuthorizationAsync(request, sentAuthorization, !sentAnswersChallenge, reply.ProxyAuthenticate, cancellationToken).ConfigureAwait(false);
             return new(state.ClosesConnection ? null : answer, null, state.ClosesConnection, lines);
         }
         catch (HttpAuthenticationFailedException failure)

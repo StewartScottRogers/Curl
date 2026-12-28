@@ -90,15 +90,16 @@ public sealed class CredentialCacheStore(
     }
 
     /// <summary>
-    /// Gets the file the <c>FILE:</c> or <c>DIR:</c> cache <paramref name="cacheName" /> names is read from;
-    /// <see langword="null" /> for a cache of any other type, which is no file.
+    /// Gets how MIT names the file of the cache <paramref name="cacheName" /> names at the end of a message,
+    /// <c> (filename: path)</c>, for a <c>FILE:</c> or <c>DIR:</c> cache; empty for a cache of any other type,
+    /// which is no file.
     /// </summary>
     /// <param name="cacheName">A cache name, as <see cref="Read" /> takes it.</param>
-    /// <returns>The file's path.</returns>
-    public string? FilePathOf(string cacheName)
+    /// <returns>The note.</returns>
+    public string FileNoteOf(string cacheName)
     {
         KerberosFileName parsed = KerberosFileName.Parse(cacheName);
-        return parsed.Type is KerberosFileName.FileType or DirectoryType ? CacheFilePath(parsed) : null;
+        return parsed.Type is KerberosFileName.FileType or DirectoryType ? $" (filename: {CacheFilePath(parsed)})" : string.Empty;
     }
 
     /// <summary>Reads the default credential cache.</summary>
