@@ -89,6 +89,18 @@ public sealed class CredentialCacheStore(
             : new KerberosPathExpansion(userId, readEnvironmentVariable, readUserName ?? (() => Environment.UserName)).Expand(configured);
     }
 
+    /// <summary>
+    /// Gets the file the <c>FILE:</c> or <c>DIR:</c> cache <paramref name="cacheName" /> names is read from;
+    /// <see langword="null" /> for a cache of any other type, which is no file.
+    /// </summary>
+    /// <param name="cacheName">A cache name, as <see cref="Read" /> takes it.</param>
+    /// <returns>The file's path.</returns>
+    public string? FilePathOf(string cacheName)
+    {
+        KerberosFileName parsed = KerberosFileName.Parse(cacheName);
+        return parsed.Type is KerberosFileName.FileType or DirectoryType ? CacheFilePath(parsed) : null;
+    }
+
     /// <summary>Reads the default credential cache.</summary>
     /// <returns>The cache's default principal and credentials.</returns>
     /// <exception cref="KerberosFileException">The cache cannot be read; <see cref="KerberosFileException.Error" /> says why.</exception>

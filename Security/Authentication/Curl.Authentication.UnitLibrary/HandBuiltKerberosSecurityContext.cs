@@ -107,14 +107,26 @@ internal sealed class HandBuiltKerberosSecurityContext(
     }
 
     /// <summary>
-    /// Gets MIT's minor message for a KDC that does not know the service, naming the principal asked for, as curl
-    /// 8.23.0's <c>gss_init_sec_context</c> line shows it (measured, STD-452); <see langword="null" /> for any other refusal.
+    /// Gets MIT's message for a ticket that could not be got, as curl's <c>gss_init_sec_context</c> line shows it: the
+    /// principal a KDC does not know (curl 8.23.0, STD-452), or why the cache gives no ticket-granting ticket (curl
+    /// 8.24.0, BL-7525); <see langword="null" /> for any other refusal.
     /// </summary>
-    private static string? UnknownServerMessage(KerberosKdcException failure) =>
-        failure.Error == KerberosKdcError.ServerPrincipalUnknown ? $"Server {failure.ServerPrincipal} not found in Kerberos database" : null;
+    private string? KdcFailureMessage(KerberosKdcException failure) => failure.Error switch
+    {
+        KerberosKdcError.ServerPrincipalUnknown => $"Server {failure.ServerPrincipal} not found in Kerberos database",
+        KerberosKdcError.CredentialCacheEmpty => NegotiateFailureLines.GssApiEmptyCacheMessage,
+        KerberosKdcError.CachedTicketExpired => "Ticket expired",
+        KerberosKdcError.NoCredentials => NoMatchingCredentialMessage(),
+        _ => null,
+    };
 
+    private string NoMatchingCredentialMessage() =>
+        tickets.DefaultCacheFilePath() is { } path ? $"Matching credential not found (filename: {path})" : "Matching credential not found";
+
+    // MIT answers only an empty cache with GSS_S_NO_CRED; a cache with no matching ticket, or an old one, is
+    // GSS_S_FAILURE, as the system context reports it, so its words are matched to it (BL-7525).
     private static SecurityContextStatus StatusOf(KerberosKdcError error) =>
-        error is KerberosKdcError.NoCredentials or KerberosKdcError.TicketExpired
+        error is KerberosKdcError.TicketExpired or KerberosKdcError.CredentialCacheEmpty
             ? SecurityContextStatus.NoCredentials
             : SecurityContextStatus.Refused;
 
@@ -228,7 +240,7 @@ internal sealed class HandBuiltKerberosSecurityContext(
         }
         catch (KerberosKdcException failure)
         {
-            return Failure(StatusOf(failure.Error)) with { MechanismMessage = UnknownServerMessage(failure) };
+            return Failure(StatusOf(failure.Error)) with { MechanismMessage = KdcFailureMessage(failure) };
         }
         catch (Exception failure) when (failure is KerberosConfigurationException or KerberosCryptographyException)
         {

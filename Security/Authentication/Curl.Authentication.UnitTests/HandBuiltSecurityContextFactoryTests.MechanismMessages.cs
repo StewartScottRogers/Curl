@@ -60,8 +60,8 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
     public async Task FirstStep_OtherKdcRefusal_GivesNoMessage()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        FakeKdc kdc = new() { Override = _ => FakeKdc.Error(32) };
-        diagnostics.Arrange("KDC error code", 32);
+        FakeKdc kdc = new() { Override = _ => FakeKdc.Error(12) };
+        diagnostics.Arrange("KDC error code", 12);
 
         SecurityContextStep step = await FirstStepAsync(Tickets(kdc, () => Cache(TicketGrantingTicket())));
 
