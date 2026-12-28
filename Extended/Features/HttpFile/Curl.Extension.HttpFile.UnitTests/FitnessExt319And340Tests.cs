@@ -15,6 +15,11 @@ public sealed class FitnessExt319And340Tests
     [DataRow("DELETE http://h/items/{b,c}", "http://h/items/{b,c}")]
     [DataRow("DELETE http://h/a?x=1[1] HTTP/1.1", "http://h/a?x=1[1]")]
     [DataRow("DELETE\thttp://h/a b  http/2", "http://h/a%20b")]
+    [DataRow("DELETE http://h/a HTTP/x", "http://h/a%20HTTP/x")]
+    [DataRow("DELETE http://h/a HTTP/12", "http://h/a%20HTTP/12")]
+    [DataRow("DELETE http://h/a HTTP/1.x", "http://h/a%20HTTP/1.x")]
+    [DataRow("DELETE http://h/a HTTP/x.1", "http://h/a%20HTTP/x.1")]
+    [DataRow("DELETE http://h/a HTTP/1-1", "http://h/a%20HTTP/1-1")]
     public void ArgumentsFor_Url_IsOneUrlRequestedAsWritten(string line, string url)
     {
         CollectionAssert.AreEqual(new[] { "-X", "DELETE", "--globoff", url }, Arguments(line));
