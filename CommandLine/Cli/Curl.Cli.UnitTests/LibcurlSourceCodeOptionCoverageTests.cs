@@ -4,8 +4,8 @@ namespace Curl.Cli;
 
 /// <summary>
 /// Keeps <see cref="LibcurlSourceCode" /> in step with <see cref="CommandLineOptionTable" />: every option the
-/// table parses is listed here as one whose <c>--libcurl</c> lines the generator writes, one curl 8.21.0
-/// (Schannel) writes nothing for, so an option added later cannot be
+/// table parses is listed here as one whose <c>--libcurl</c> lines the generator writes, one curl's Schannel
+/// build writes nothing for, so an option added later cannot be
 /// forgotten (BL-654, BL-1106, BL-1174, BL-1177).
 /// </summary>
 [TestClass]
@@ -39,10 +39,10 @@ public sealed class LibcurlSourceCodeOptionCoverageTests
         "ftp-ssl-reqd", "ftp-ssl-control", "ftp-ssl-ccc", "ftp-ssl-ccc-mode", "ftp-account", "ftp-alternative-to-user",
         "ftp-pret", "quote", "create-file-mode", "ip-tos", "vlan-priority", "mptcp", "pubkey", "hostpubmd5",
         "hostpubsha256", "compressed-ssh", "proto", "proto-redir", "proto-default", "limit-rate", "parallel", "upload-file",
-        "etag-compare",
+        "etag-compare", "http2", "http2-prior-knowledge", "http3", "http3-only",
     ];
 
-    /// <summary>Options curl 8.21.0's Schannel build writes no line for, measured (BL-653, BL-654, BL-1106 and BL-1174 Notes; ADR-0326 for the options the Schannel build refuses).</summary>
+    /// <summary>Options curl 8.21.0's Schannel build writes no line for, measured (BL-653, BL-654, BL-1106 and BL-1174 Notes; ADR-0326 for the options the Schannel build refuses). The OpenSSL build writes some of them (<c>LibcurlSourceCodeStd641Tests</c>).</summary>
     private static readonly string[] WritesNothing =
     [
         "output", "proxy-http3", "remote-name", "include", "fail-with-body", "capath", "crlfile", "tls13-ciphers", "curves", "sigalgs",
@@ -56,8 +56,7 @@ public sealed class LibcurlSourceCodeOptionCoverageTests
         "npn", "ntlm-wb", "false-start", "egd-file", "random-file", "disable", "doh-insecure", "doh-cert-status",
         "disable-epsv", "epsv", "disable-eprt", "eprt", "krb4", "krb", "ipfs-gateway", "log-level", "log-file",
         "dns-servers", "dns-interface", "dns-ipv4-addr", "dns-ipv6-addr", "knownhosts", "ech", "ssl-sessions", "tlsuser",
-        "tlspassword", "tlsauthtype", "proxy-tlsuser", "proxy-tlspassword", "proxy-tlsauthtype", "http2",
-        "http2-prior-knowledge", "http3", "http3-only", "proxy-http2", "httpsig-algo", "httpsig-key", "httpsig-keyid",
+        "tlspassword", "tlsauthtype", "proxy-tlsuser", "proxy-tlspassword", "proxy-tlsauthtype", "proxy-http2", "httpsig-algo", "httpsig-key", "httpsig-keyid",
         "httpsig-headers",
     ];
 

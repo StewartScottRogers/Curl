@@ -38,13 +38,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-641's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] STD-641's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Compared 263 command lines with curl 8.24.0 (official Windows build; curlimages 8.24.0, which has libssh2 and HTTP/2) on 2026-12-27.
+- Fixed: off Windows the SSL_EC_CURVES, SSL_SIGNATURE_ALGORITHMS, SSL_VERIFYSTATUS, DOH_SSL_VERIFYSTATUS, TLS13_CIPHERS, PROXY_TLS13_CIPHERS and SSLENGINE lines; HTTP_VERSION for --http2 and --http3; the --mptcp line's place; PROTOCOLS_STR lists libcurl schemes only; a known_hosts file found beside a host key hash is written; `--libcurl <file>` with no URL writes the file (BL-7519's third bullet, done here: tick it there).
+- On Windows the TLS-backend lines stay out, as the Schannel build writes none (platform rule). The SSH lines STD-641 names matched already.
+- Left, outside STD-641: --httpsig-* without a key id (curl writes four setopt lines, Curl none); --skip-existing that skips (Curl adds the cannot-be-generated comment); --proto-redir -ftp starts from every protocol (filed as its own task).
 
 ## Log
 

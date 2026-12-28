@@ -14,6 +14,10 @@ public static partial class LibcurlSourceCode
     {
         [RequestedHttpVersion.Http10] = "(long)CURL_HTTP_VERSION_1_0",
         [RequestedHttpVersion.Http11] = "(long)CURL_HTTP_VERSION_1_1",
+        [RequestedHttpVersion.Http2] = "(long)CURL_HTTP_VERSION_2_0",
+        [RequestedHttpVersion.Http2PriorKnowledge] = "5L",
+        [RequestedHttpVersion.Http3] = "(long)CURL_HTTP_VERSION_3",
+        [RequestedHttpVersion.Http3Only] = "(long)CURL_HTTP_VERSION_3ONLY",
     }.ToFrozenDictionary();
 
     /// <summary>The <c>--request-target</c>, <c>-T</c> upload, <c>-l</c>, <c>-a</c> and <c>-B</c> lines, after <c>CURLOPT_FAILONERROR</c> and before <c>CURLOPT_RANGE</c>.</summary>
