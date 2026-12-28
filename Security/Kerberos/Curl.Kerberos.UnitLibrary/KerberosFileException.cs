@@ -31,6 +31,18 @@ public sealed class KerberosFileException : Exception
         KcmStatus = kcmStatus;
     }
 
+    /// <summary>Creates the failure to read the credential cache file at <paramref name="filePath" />.</summary>
+    /// <param name="error">Why the read failed.</param>
+    /// <param name="filePath">The file's path.</param>
+    public KerberosFileException(KerberosFileError error, string filePath)
+        : this(error)
+    {
+        FilePath = filePath;
+    }
+
+    /// <summary>Gets the credential cache file that could not be read; <see langword="null" /> when the failure names no file.</summary>
+    public string? FilePath { get; }
+
     /// <summary>Gets why the file could not be read or written.</summary>
     public KerberosFileError Error { get; }
 
