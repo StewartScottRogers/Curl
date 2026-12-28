@@ -19,7 +19,7 @@ public sealed class MlDsaCertificateCheckHookTests
         TestCertificate leaf = new() { SignatureOid = oid, KeyOid = oid, PublicKey = TestCertificate.PublicKeyOf(root) };
         TestCertificate self = new() { Subject = "issuer", SignatureOid = oid, KeyOid = oid, PublicKey = TestCertificate.PublicKeyOf(root) };
 
-        string? refusal = await new MlDsaCertificateCheckHook(_ => []).RefusalOfAsync([leaf.SignedBy(root), self.SignedBy(root)], "example.com", 443, CancellationToken.None);
+        string? refusal = await new MlDsaCertificateCheckHook(_ => [], TimeProvider.System).RefusalOfAsync([leaf.SignedBy(root), self.SignedBy(root)], "example.com", 443, CancellationToken.None);
 
         Assert.IsNull(refusal);
     }
@@ -27,7 +27,7 @@ public sealed class MlDsaCertificateCheckHookTests
     [TestMethod]
     public void Option_IsTheExtensionsOption()
     {
-        Assert.AreSame(MlDsaCertificatesExtension.Option, new MlDsaCertificateCheckHook(_ => []).Option);
+        Assert.AreSame(MlDsaCertificatesExtension.Option, new MlDsaCertificateCheckHook(_ => [], TimeProvider.System).Option);
     }
 
     [TestMethod]
@@ -96,13 +96,13 @@ public sealed class MlDsaCertificateCheckHookTests
     }
 
     [TestMethod]
-    public void RefusalOf_NextCertificateIsNotTheIssuer_Refuses()
+    public void RefusalOf_NoCertificateNamedAsTheIssuer_Refuses()
     {
         TestCertificate leaf = new() { PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
         TestCertificate other = new() { Subject = "someone else", Issuer = "someone else", PublicKey = TestCertificate.PublicKeyOf(Root44) };
 
         Assert.AreEqual(
-            "--mldsa-verify: certificate 0's issuer name is not the subject of the certificate after it",
+            "--mldsa-verify: the issuer of certificate 0 is neither in the server's chain nor a root the transfer trusts, so its ML-DSA signature cannot be verified",
             RefusalOf([leaf.SignedBy(Root44), other.SignedBy(Root44)]));
     }
 
@@ -173,7 +173,7 @@ public sealed class MlDsaCertificateCheckHookTests
         {
             lookedUp.Add(name.ToArray());
             return [SelfSignedRoot(Root44)];
-        });
+        }, TimeProvider.System);
 
         string? refusal = await hook.RefusalOfAsync([leaf.SignedBy(Leaf44), intermediate.SignedBy(Root44)], "example.com", 443, CancellationToken.None);
 
@@ -208,8 +208,80 @@ public sealed class MlDsaCertificateCheckHookTests
         StringAssert.Contains(RefusalOf([leaf.SignedBy(Root44)], intermediate.SignedBy(Root44), new byte[] { 0x30, 0x01 }), "nor a root the transfer trusts");
     }
 
+    // EXT-334: RFC 8446 section 4.4.2 allows extraneous certificates and any order after the server's own.
+    [TestMethod]
+    [DataRow(new[] { 0, 3, 1, 2 }, DisplayName = "an unrelated certificate before the intermediate")]
+    [DataRow(new[] { 0, 2, 1 }, DisplayName = "the root before the intermediate")]
+    [DataRow(new[] { 0, 0, 1, 2 }, DisplayName = "the leaf sent twice")]
+    [DataRow(new[] { 0, 1, 3 }, DisplayName = "the root left out, an unrelated certificate last")]
+    public void RefusalOf_ExtraAndOutOfOrderCertificates_LetTheChainStand(int[] order)
+    {
+        ReadOnlyMemory<byte>[] certificates = [Leaf(), Intermediate(), SelfSignedRoot(Root44), Unrelated()];
+
+        Assert.IsNull(RefusalOf([.. order.Select(index => certificates[index])], SelfSignedRoot(Root44)));
+    }
+
+    [TestMethod]
+    public void RefusalOf_AMissingLinkAmongExtraCertificates_Refuses() =>
+        StringAssert.Contains(RefusalOf([Leaf(), Unrelated(), SelfSignedRoot(Root44)], SelfSignedRoot(Root44)), "issuer of certificate 0 is neither");
+
+    [TestMethod]
+    public void RefusalOf_AnIssuerOfTheRightNameWithTheWrongKey_Refuses() =>
+        StringAssert.Contains(RefusalOf([Leaf(), Unrelated(), Intermediate(key: Intermediate44)]), "signature of certificate 0 does not verify");
+
+    [TestMethod]
+    public void RefusalOf_AForgedSignatureAboveTheLeaf_Refuses() =>
+        StringAssert.Contains(RefusalOf([Leaf(), Unrelated(), Intermediate(signer: Leaf44)], SelfSignedRoot(Root44)), "signature of certificate 2 does not verify");
+
+    [TestMethod]
+    [DataRow(2026, DisplayName = "expired")]
+    [DataRow(2035, DisplayName = "not yet valid")]
+    public void RefusalOf_AnIssuerOutsideItsValidityPeriod_Refuses(int year)
+    {
+        DateTimeOffset edge = new(year, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        byte[] stale = year < 2030 ? Intermediate(notAfter: edge) : Intermediate(notBefore: edge);
+
+        StringAssert.Contains(RefusalOf([Leaf(), stale], SelfSignedRoot(Root44)), "issuer of certificate 0 is outside its validity period");
+        Assert.IsNull(RefusalOf([Leaf(), stale, Intermediate()], SelfSignedRoot(Root44)), "a renewed one beside it is enough");
+    }
+
+    [TestMethod]
+    public void RefusalOf_CertificatesThatSignEachOtherInALoop_Refuses()
+    {
+        byte[] one = new TestCertificate { Subject = "a", Issuer = "b", PublicKey = TestCertificate.PublicKeyOf(Root44) }.SignedBy(Leaf44);
+        byte[] two = new TestCertificate { Subject = "b", Issuer = "a", PublicKey = TestCertificate.PublicKeyOf(Leaf44) }.SignedBy(Root44);
+
+        StringAssert.Contains(RefusalOf([one, two]), "issuer of certificate 1 is neither");
+    }
+
+    [TestMethod]
+    public void RefusalOf_AnRsaSignedIntermediate_HasTheSignaturesAboveItChecked()
+    {
+        TestCertificate intermediate = new() { Subject = "issuer", Issuer = "root", SignatureOid = TestCertificate.Sha256WithRsa, PublicKey = TestCertificate.PublicKeyOf(Leaf44) };
+        TestCertificate root = new() { Subject = "root", Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(Root44) };
+
+        StringAssert.Contains(RefusalOf([Leaf(), intermediate.WithSignature(intermediate.ToBeSigned(), new byte[256]), root.SignedBy(Leaf44)]), "certificate 2 does not verify");
+    }
+
+    private static readonly MlDsa Intermediate44 = TestCertificate.KeyPair(MlDsaParameterSet.MlDsa44, 4);
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 27, 0, 0, 0, TimeSpan.Zero);
+
+    // The server's certificate, signed by the intermediate, whose key pair is Leaf44 and whose name is "issuer".
+    private static byte[] Leaf() => new TestCertificate { PublicKey = TestCertificate.PublicKeyOf(Intermediate44) }.SignedBy(Leaf44);
+
+    private static byte[] Intermediate(MlDsa? signer = null, MlDsa? key = null, DateTimeOffset? notBefore = null, DateTimeOffset? notAfter = null)
+    {
+        TestCertificate intermediate = new() { Subject = "issuer", Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(key ?? Leaf44) };
+        intermediate = intermediate with { NotBefore = notBefore ?? intermediate.NotBefore, NotAfter = notAfter ?? intermediate.NotAfter };
+        return intermediate.SignedBy(signer ?? Root44);
+    }
+
+    private static byte[] Unrelated() =>
+        new TestCertificate { Subject = "unrelated", Issuer = "unrelated", PublicKey = TestCertificate.PublicKeyOf(Intermediate44) }.SignedBy(Intermediate44);
+
     private static string? RefusalOf(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, params ReadOnlyMemory<byte>[] trusted) =>
-        MlDsaCertificateCheckHook.RefusalOf(peerCertificates, _ => trusted);
+        MlDsaCertificateCheckHook.RefusalOf(peerCertificates, _ => trusted, Now);
 
     private static byte[] SelfSignedRoot(MlDsa key) =>
         new TestCertificate { Subject = "root", Issuer = "root", PublicKey = TestCertificate.PublicKeyOf(key) }.SignedBy(key);

@@ -33,7 +33,7 @@ public static class MlDsaCertificatesExtension
     public static ICertificateCheckHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.IsGiven(Option) ? new MlDsaCertificateCheckHook(name => TrustedCertificates.Named(name, TlsOptionsOf(values.TlsTrust))) : null;
+        return values.IsGiven(Option) ? new MlDsaCertificateCheckHook(name => TrustedCertificates.Named(name, TlsOptionsOf(values.TlsTrust)), TimeProvider.System) : null;
     }
 
     private static TlsClientOptions TlsOptionsOf(ExtensionTlsTrust trust) =>
