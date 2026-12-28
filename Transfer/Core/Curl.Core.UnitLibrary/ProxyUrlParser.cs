@@ -39,6 +39,7 @@ namespace Curl.Core;
 /// when it does not. Every case was measured against curl 8.21.0 on 2026-09-26. A space or a control character
 /// is refused by the part that holds it, as in a transfer's URL: <c>Bad user</c>, <c>Bad password</c>, the port's
 /// reason, <c>Bad hostname</c>, <c>Bad fragment</c>, <c>Bad query</c>, <c>Bad path</c> (curl 8.24.0, BL-7407).
+/// Text that is otherwise sound but whose user or password percent-decodes to a byte below 0x20 is exit 3 (BL-7528).
 /// </para>
 /// </remarks>
 public static class ProxyUrlParser
@@ -125,6 +126,13 @@ public static class ProxyUrlParser
             return false;
         }
 
+        // Decoded, a control byte in the user or password is refused as in a URL (curl 8.24.0, BL-7528).
+        if (HoldsControlByte(parts.Credential))
+        {
+            failure = TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL");
+            return false;
+        }
+
         int port = parts.Port ?? (portWhenTextGivesNone > 0 ? portWhenTextGivesNone : kind.DefaultPort);
         failure = null;
         proxy = new ProxyEndpoint(kind.Kind, parts.Host, port, parts.Credential) { UnixSocketPath = UnixSocketPathOf(kind.Kind, parts.Host, path) };
@@ -142,6 +150,12 @@ public static class ProxyUrlParser
             && path.Length > 1
             ? Uri.UnescapeDataString(path)
             : null;
+
+    private static bool HoldsControlByte(NetworkCredential? credential) =>
+        credential is not null && (HasControlByte(credential.UserName) || HasControlByte(credential.Password));
+
+    /// <summary>Whether a decoded user or password holds a byte below 0x20.</summary>
+    private static bool HasControlByte(string decoded) => decoded.AsSpan().ContainsAnyInRange('\0', '\x1F');
 
     /// <summary>Whether <paramref name="part" /> holds a control character or a space, which no part of the text may.</summary>
     private static bool HasBlank(string part) => part.AsSpan().ContainsAnyInRange('\0', ' ') || part.Contains('\x7F', StringComparison.Ordinal);
