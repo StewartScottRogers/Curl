@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
@@ -14,6 +15,14 @@ public sealed class ClientWriterTraceEventsTests
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
+
+    [TestMethod]
+    public void AChunkSizeLineSplitAcrossReads_IsReadOnceWhole()
+    {
+        var lines = BodyLines(false, "1", "0\r\n");
+
+        Assert.AreEqual(1, lines.Count(line => line.Contains("chunk start of 16 bytes", StringComparison.Ordinal)));
+    }
 
     [TestMethod]
     public void TheMeasuredTwoByteResponse_WritesCurlsWriteLines()
@@ -58,6 +67,137 @@ public sealed class ClientWriterTraceEventsTests
                 "Info Connection #0 to host 127.0.0.1:47813 left intact",
             },
             inner.Calls);
+    }
+
+    // curl 8.24.0 -s -v --trace-config write against a chunked response sent in these reads (measured, BL-7540 Notes).
+    [TestMethod]
+    public void AChunkedBodyInOneRead_WritesEachChunksDecoderLines()
+    {
+        var lines = BodyLines(false, "3\r\nabc\r\n4;x=1\r\ndefg\r\n0\r\n\r\n");
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "[WRITE] http_chunked, chunk start of 3 bytes",
+                "[WRITE] [OUT] wrote 3 body bytes, type=1 -> 3",
+                "[WRITE] download_write body(type=1, blen=3) -> 0",
+                "[WRITE] http_chunked, write 3 body bytes, 0 bytes in chunk remain",
+                "[WRITE] http_chunked, chunk start of 4 bytes",
+                "[WRITE] [OUT] wrote 4 body bytes, type=1 -> 4",
+                "[WRITE] download_write body(type=1, blen=4) -> 0",
+                "[WRITE] http_chunked, write 4 body bytes, 0 bytes in chunk remain",
+                "[WRITE] http_chunk, response complete",
+                "[WRITE] client_write(type=1, len=26) -> 0",
+                "[WRITE] xfer_write_resp(len=73, eos=0) -> 0",
+            },
+            lines);
+    }
+
+    [TestMethod]
+    public void AChunkSplitAcrossReads_StartsOnceAndCountsDownWhatRemains()
+    {
+        var lines = BodyLines(false, "8\r\nabcd", "efgh\r\n", "0\r\n\r\n");
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "[WRITE] http_chunked, chunk start of 8 bytes",
+                "[WRITE] [OUT] wrote 4 body bytes, type=1 -> 4",
+                "[WRITE] download_write body(type=1, blen=4) -> 0",
+                "[WRITE] http_chunked, write 4 body bytes, 4 bytes in chunk remain",
+                "[WRITE] client_write(type=1, len=7) -> 0",
+                "[WRITE] xfer_write_resp(len=54, eos=0) -> 0",
+                "[WRITE] [OUT] wrote 4 body bytes, type=1 -> 4",
+                "[WRITE] download_write body(type=1, blen=4) -> 0",
+                "[WRITE] http_chunked, write 4 body bytes, 0 bytes in chunk remain",
+                "[WRITE] client_write(type=1, len=6) -> 0",
+                "[WRITE] xfer_write_resp(len=6, eos=0) -> 0",
+                "[WRITE] http_chunk, response complete",
+                "[WRITE] client_write(type=1, len=5) -> 0",
+                "[WRITE] xfer_write_resp(len=5, eos=0) -> 0",
+            },
+            lines);
+    }
+
+    [TestMethod]
+    public void ATrailer_IsPassedOnAsAHeaderBeforeTheResponseIsComplete()
+    {
+        var lines = BodyLines(false, "0\r\nX-T: 1\r\n\r\nafter");
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "[WRITE] header_collect pushed(type=2, len=8) -> 0",
+                "[WRITE] [OUT] wrote 8 header bytes, type=3 -> 8",
+                "[WRITE] download_write header(type=44, blen=8) -> 0",
+                "[WRITE] wrote trailer 'X-T: 1\r\n'",
+                "[WRITE] http_chunk, response complete",
+                "[WRITE] client_write(type=1, len=18) -> 0",
+                "[WRITE] xfer_write_resp(len=65, eos=0) -> 0",
+            },
+            lines);
+    }
+
+    [TestMethod]
+    public void UnderRaw_TheWholeReadIsTheBodyAndTheDecodersLinesFollow()
+    {
+        var lines = BodyLines(true, "3\r\nabc\r\n0\r\n\r\n");
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "[WRITE] [OUT] wrote 13 body bytes, type=1 -> 13",
+                "[WRITE] download_write body(type=1, blen=13) -> 0",
+                "[WRITE] http_chunked, chunk start of 3 bytes",
+                "[WRITE] http_chunked, write 3 body bytes, 0 bytes in chunk remain",
+                "[WRITE] http_chunk, response complete",
+                "[WRITE] client_write(type=1, len=13) -> 0",
+                "[WRITE] xfer_write_resp(len=60, eos=0) -> 0",
+            },
+            lines);
+    }
+
+    [TestMethod]
+    public void ABadChunkSize_EndsTheDecodersLines()
+    {
+        var lines = BodyLines(false, "zz\r\n3\r\n");
+
+        CollectionAssert.AreEqual(new[] { "[WRITE] client_write(type=1, len=7) -> 0", "[WRITE] xfer_write_resp(len=54, eos=0) -> 0" }, lines);
+    }
+
+    [TestMethod]
+    public void TheTransferEncodingHeader_AddsTheDecoderBeforeItsLineUntilTheNextResponse()
+    {
+        CallRecordingEvents inner = new();
+        ClientWriterTraceEvents events = new(inner);
+
+        events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);
+        events.ReportResponseHeader("transfer-encoding: Chunked\r\n"u8);
+        events.ReportResponseHeader("\r\n"u8);
+        events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);
+        events.ReportDataReceived("hi"u8);
+
+        CollectionAssert.AreEqual(
+            new[] { "Info [WRITE] looking for transfer decoder: chunked", "Info [WRITE] added transfer decoder chunked -> 0", "ResponseHeader 28" },
+            inner.Calls.Skip(4).Take(3).ToArray());
+        CollectionAssert.Contains(inner.Calls, "Info [WRITE] [OUT] wrote 2 body bytes, type=1 -> 2");
+    }
+
+    // The head is 47 bytes, as curl's measured one is not: only the reads' numbers are curl's.
+    private static string[] BodyLines(bool raw, params string[] reads)
+    {
+        CallRecordingEvents inner = new();
+        ClientWriterTraceEvents events = new(inner, raw);
+        events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);
+        events.ReportResponseHeader("Transfer-Encoding: chunked\r\n"u8);
+        events.ReportResponseHeader("\r\n"u8);
+        int head = inner.Calls.Count;
+        foreach (string read in reads)
+        {
+            events.ReportDataReceived(Encoding.Latin1.GetBytes(read));
+        }
+
+        return [.. inner.Calls.Skip(head).Where(call => call.StartsWith("Info ", StringComparison.Ordinal)).Select(call => call[5..])];
     }
 
     [TestMethod]
