@@ -20,8 +20,9 @@ public sealed partial class HttpProtocolHandler
         bool sendsBody = plan.Framing.HasOwnBody;
 
         // curl 8.24.0 ignores the body of a 416 to a finished resume, so --max-filesize does not limit it (measured, BL-7154).
-        bool limitsBody = !discardsBody && !HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, sendsBody, head);
-        HttpDownloadConditions.ThrowIfContentLengthExceeds(limitsBody ? plan.Context.MaxFileSize : null, head);
+        // Under --ignore-content-length the body is held to the limit as it arrives, not by its Content-Length (STD-616).
+        bool limitsByLength = !discardsBody && !plan.Options.IgnoreContentLength && !HttpDownloadConditions.IsResumeAlreadyComplete(plan.Context, sendsBody, head);
+        HttpDownloadConditions.ThrowIfContentLengthExceeds(limitsByLength ? plan.Context.MaxFileSize : null, head);
         return discardsBody ? HttpBodyDelivery.Deliver : HttpDownloadConditions.Decide(plan.Context, sendsBody, head);
     }
 
