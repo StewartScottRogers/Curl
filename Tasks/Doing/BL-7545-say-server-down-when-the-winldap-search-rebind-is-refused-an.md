@@ -14,17 +14,19 @@ completed:
 
 ## Goal
 
-<!-- One sentence: the observable outcome once this task is done. -->
+A WinLDAP search rebind the server refuses ends exit 39 `LDAP remote: Server Down`, as curl 8.24.0 does.
 
 ## Context
 
-<!-- Why this matters, and where to start: requirement IDs, ADRs, projects, files, upstream curl links with the curl version. -->
+Found by BL-7423. `LdapProtocolHandler.SearchOnNewConnectionAsync` said `Unavailable` for every rebind that did not succeed.
 
 ## Acceptance criteria
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
+- [x] A unit test pins exit 39 `Server Down` for a refused rebind over `ldap` and `ldaps`.
 
 ## Notes
+
+- 2026-12-28, curl 8.24.0 (Windows) against a mock server on this computer: rebind resultCode 1, 8, 49 and 53, over ldap and ldaps, connection left open or closed after the refusal: all 16 are exit 39 `Server Down`. The built Curl matches (49, both schemes, both endings). The older test row that pinned `Unavailable` for a refused rebind over ldaps was wrong and is replaced; a rebind the server closes on instead of answering stays `Unavailable`. Ldap tests 1070 passed.
 
 ## Log
 
