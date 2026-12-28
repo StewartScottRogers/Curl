@@ -261,7 +261,7 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
             "220 Recorder ready\r\n331 Password required\r\n230 Logged in\r\n421 Timeout\r\n",
             _ => { });
 
-        string[] expected = ["> PWD\r\n", "< 421 Timeout\r\n", "* We got a 421 - timeout"];
+        string[] expected = ["> PWD\r\n", "< 421 Timeout\r\n", "* We got a 421 - timeout", "* closing connection #0"];
         string[] actual = run.Events.Transcript.Skip(5).ToArray();
         DiffLines(diagnostics, "transcript after login", expected, actual);
         CollectionAssert.AreEqual(expected, actual);

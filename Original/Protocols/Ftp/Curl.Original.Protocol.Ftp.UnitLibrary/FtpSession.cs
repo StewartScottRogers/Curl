@@ -760,14 +760,14 @@ internal sealed class FtpSession(
     /// <summary>
     /// Sends <c>SYST</c>, whose refusal curl carries on past, reporting
     /// <paramref name="entryPathLine" /> once it is sent. A <c>215</c> naming
-    /// <c>OS/400</c> sends <c>SITE NAMEFMT 1</c>, and a 2xx to that sends <c>PWD</c> again
+    /// <c>OS/400</c> sends <c>SITE NAMEFMT 1</c>, and a <c>250</c> to that sends <c>PWD</c> again
     /// for the entry path in the new name format, with no second <c>SYST</c>.
     /// </summary>
     private async ValueTask<TransferResult?> AskServerSystemAsync(string? entryPathLine)
     {
         FtpReply system = await ExchangeAsync("SYST", entryPathLine).ConfigureAwait(false);
         return FtpServerSystem.IsOs400(system)
-            && (await ExchangeAsync("SITE NAMEFMT 1").ConfigureAwait(false)).IsCompletion
+            && (await ExchangeAsync("SITE NAMEFMT 1").ConfigureAwait(false)).Code == 250
             ? await ReadEntryPathAsync(askSystemForRelativePath: false).ConfigureAwait(false)
             : null;
     }
@@ -1005,7 +1005,7 @@ internal sealed class FtpSession(
     {
         if (context.FtpAccount is not { } account)
         {
-            return TransferResult.Failure(CurlExitCode.LoginDenied, FtpTransferMessages.AccountRequested);
+            return FailClosing(CurlExitCode.LoginDenied, FtpTransferMessages.AccountRequested);
         }
 
         if (HasControlByte(account))
@@ -1016,7 +1016,7 @@ internal sealed class FtpSession(
         FtpReply acct = await ExchangeAsync("ACCT " + account).ConfigureAwait(false);
         return acct.Code == 230
             ? LoggedIn()
-            : TransferResult.Failure(CurlExitCode.FtpWeirdPassReply, FtpTransferMessages.AccountRejected(acct.Code));
+            : FailClosing(CurlExitCode.FtpWeirdPassReply, FtpTransferMessages.AccountRejected(acct.Code));
     }
 
     /// <summary>
@@ -1620,7 +1620,8 @@ internal sealed class FtpSession(
             return null;
         }
 
-        TransferResult ended = await EndAfterPostQuotesAndSucceedAsync().ConfigureAwait(false);
+        ReportRememberedDirectory();
+        TransferResult ended = await EndAndKeepConnectionAsync().ConfigureAwait(false);
         return ended.IsSuccess ? TransferResult.TimeConditionNotMet() : ended;
     }
 
@@ -3161,10 +3162,15 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask<TransferResult> ReadTransferCompleteAsync()
     {
-        ReportRememberedDirectory();
+        bool isShortOrLong = expectedSize is { } size && bytesTransferred != size;
+        if (!isShortOrLong)
+        {
+            ReportRememberedDirectory();
+        }
+
         trace.ClosingDataConnection();
         await CloseDataConnectionAsync().ConfigureAwait(false);
-        if (expectedSize is { } announced && bytesTransferred != announced)
+        if (isShortOrLong && expectedSize is { } announced)
         {
             // curl's ftp_done fails a download of any other size than announced before reading the final reply, so the
             // response code stays 150 and the connection is closed (BL-5404).
@@ -3645,6 +3651,8 @@ internal sealed class FtpSession(
     private async ValueTask<FtpReply> ExchangeAsync(string command, string? afterSent)
     {
         await SendAsync(command).ConfigureAwait(false);
+        // curl stores the code of each read of the reply, 0 until a whole reply has come (STD-574).
+        lastReplyCode = 0;
         trace.Sent(command);
         ReportInfo(afterSent);
         trace.AwaitingReply();
@@ -3729,6 +3737,9 @@ internal sealed class FtpSession(
         if (reply.Code == 421)
         {
             context.Events.ReportInfo(FtpTransferMessages.Got421Timeout);
+            ReportConnectionEnd(connectPhaseFinished
+                ? FtpTransferMessages.ShuttingDownConnection(controlName.Number)
+                : FtpTransferMessages.ClosingConnection(controlName.Number));
             throw Failed(CurlExitCode.OperationTimedOut, closingMessage);
         }
 
