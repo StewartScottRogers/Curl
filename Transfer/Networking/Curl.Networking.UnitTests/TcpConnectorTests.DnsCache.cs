@@ -176,26 +176,6 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_ToALiteralTheFamilyChoiceRefusesThreeTimes_NeverReportsANegativeDnsEntry()
-    {
-        // The OpenSSL build's -6 http://127.0.0.1/ is exit 7 (CGR-186): nothing failed to resolve, so nothing is counted.
-        var resolver = new FakeDnsResolver(Loopback);
-        var connector = new TcpConnector(
-            resolver, new FakeTcpDialer(), new FakeTlsProvider(), new ManualTimeProvider(), addressFamily: AddressFamily.InterNetworkV6)
-        { FiltersAddressLiterals = true };
-        var third = new RecordingTransferEvents();
-
-        await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 80, UseTls: false));
-        await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 80, UseTls: false));
-        var result = await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 80, UseTls: false) { Events = third });
-
-        Diagnostics.Assert("result.ExitCode", CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.HasCount(3, resolver.ResolvedHosts);
-        Assert.DoesNotContain("Negative DNS entry", third.Info);
-    }
-
-    [TestMethod]
     public async Task ConnectAsync_AfterADnsServerFoundNoSuchName_FailsFromANegativeDnsEntryWithoutAskingTheServerAgain()
     {
         // curl 8.22.0's c-ares build caches a failed resolve (lib/hostip.c, Curl_dnscache_add_negative):

@@ -97,14 +97,6 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     }
 
     /// <summary>
-    /// Gets a value indicating whether <c>-4</c> or <c>-6</c> also filters an IP address literal host, so
-    /// <c>-6 tftp://127.0.0.1/</c> has nothing to open and fails with exit 7, as <see cref="TcpConnector" />
-    /// fails it (CGR-186, ADR-0968). The default is the platform build's: off on Windows, where the literal
-    /// is opened as written.
-    /// </summary>
-    public bool FiltersAddressLiterals { get; init; } = !OperatingSystem.IsWindows();
-
-    /// <summary>
     /// Gets a value indicating whether a port that refuses the first datagram with an ICMP port unreachable
     /// moves the transfer to the next resolved address (EXT-100). The default is the platform build's: on
     /// Windows curl 8.23.0 ends the transfer there with <c>Received too short packet</c>, exit 7, though a
@@ -197,7 +189,7 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         var (addresses, failure) = await ResolveAsync(destination, cancellationToken).ConfigureAwait(false);
         if (addresses.Count == 0)
         {
-            return NothingToOpen(host, port, destination, failure, resolveStarted);
+            return NothingToOpen(destination, failure);
         }
 
         _log.Resolved(destination.Host, destination.Port, addresses, IsOverridden(destination), _timeProvider.GetElapsedTime(resolveStarted));
@@ -312,16 +304,10 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     }
 
     /// <summary>
-    /// Fails an open whose resolve left no address: exit 7 for an IP address literal the family
-    /// choice filtered out (ADR-0968), else exit 6 or the resolver's reason.
+    /// Fails an open whose resolve left no address with exit 6 or the resolver's reason.
     /// </summary>
-    private DatagramOpenResult NothingToOpen(string host, int port, ConnectDestination destination, DnsLookupFailure failure, long resolveStarted)
+    private DatagramOpenResult NothingToOpen(ConnectDestination destination, DnsLookupFailure failure)
     {
-        if (AddressFamilyFilter.IsRefusedLiteral(destination.Host, _addressFamily, !FiltersAddressLiterals))
-        {
-            return OpenFailure(host, port, destination, resolveStarted);
-        }
-
         if (failure != DnsLookupFailure.BadConfiguration)
         {
             _failedLookUps.AddOrUpdate(DnsEntryKey(destination), 1, static (_, failures) => failures + 1);
@@ -359,7 +345,7 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         var (addresses, failure) = _resolveOverrides.Find(destination.Host, destination.Port) is { } overridden
             ? new DnsResolution(overridden, DnsLookupFailure.None)
             : await LookUpAsync(destination.Host, cancellationToken).ConfigureAwait(false);
-        return new DnsResolution(AddressFamilyFilter.Dialable(destination.Host, addresses, _addressFamily, !FiltersAddressLiterals), failure);
+        return new DnsResolution(AddressFamilyFilter.Dialable(destination.Host, addresses, _addressFamily), failure);
     }
 
     /// <summary>Asks the resolver, with its failure reason when it gives one.</summary>

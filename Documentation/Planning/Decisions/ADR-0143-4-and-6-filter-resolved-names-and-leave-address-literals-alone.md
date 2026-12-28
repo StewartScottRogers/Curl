@@ -2,6 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-28
+- **Confirmed for every platform:** 2026-12-27 (BL-7501, STD-638): curl 8.24.0 on Linux dials an IP address literal
+  of the other family too, for a URL, `-x`, `--socks5`, `--connect-to` and `tftp://` (measured). The filter off
+  Windows that CGR-186 took from curl 8.18.0 is gone.
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-500.
 
