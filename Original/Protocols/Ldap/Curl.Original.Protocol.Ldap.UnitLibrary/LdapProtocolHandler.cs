@@ -491,7 +491,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
                     TransferResult searched = await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
                     result = exchange.ServerClosed ? result : searched;
                 }
-                else if (rebound.Status is LdapBindReplyStatus.Answered or LdapBindReplyStatus.TimedOut)
+                else if (LeavesTheSearchLost(rebound))
                 {
                     result = lost;
                 }
@@ -500,6 +500,10 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
 
         return result;
     }
+
+    // A rebind that is not a success leaves the search lost when the server refused it or never answered.
+    private static bool LeavesTheSearchLost(LdapBindReply rebound) =>
+        rebound.Status is LdapBindReplyStatus.Answered or LdapBindReplyStatus.TimedOut;
 
     /// <summary>Reports the URL on OpenLDAP, then runs the search; <c>--head</c> skips it on OpenLDAP and fails it as a weird reply on WinLDAP.</summary>
     private async ValueTask<TransferResult> SearchAfterBindAsync(LdapExchange exchange, ITransferContext context, LdapSearchParameters search)
