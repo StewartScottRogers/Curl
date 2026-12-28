@@ -327,9 +327,11 @@ public sealed record TransferReport
 
     /// <summary>
     /// Gets the HTTP authentication scheme the transfer's last request through a forward proxy
-    /// answered the proxy's <c>Proxy-Authenticate</c> challenge with, the source of
-    /// <c>CURLINFO_PROXYAUTH_USED</c> (BL-2367); <see cref="HttpAuthSchemes.None" /> when no
-    /// proxy challenge was answered, or for a transfer that is not HTTP.
+    /// answered the proxy's <c>Proxy-Authenticate</c> challenge with, or inherited from an earlier
+    /// hop's <see cref="HttpRequestOptions.ProxyAuthSchemePicked" />, the source of
+    /// <c>CURLINFO_PROXYAUTH_USED</c> (BL-2367), which a followed redirect carries to its next hop
+    /// (BL-7542); <see cref="HttpAuthSchemes.None" /> when no proxy challenge was answered, or for
+    /// a transfer that is not HTTP.
     /// </summary>
     public HttpAuthSchemes ProxyAuthSchemePicked { get; init; }
 
@@ -391,6 +393,16 @@ public sealed record TransferReport
     /// <see langword="null" /> when that request sent no Digest value, or for a transfer that is not HTTP.
     /// </summary>
     public string? ProxyDigestAuthorizationSent { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the transfer ended holding a Digest nonce of the server: one an earlier hop or
+    /// attempt left (<see cref="HttpRequestOptions.HoldsDigestNonce" />) or one a 401 of its own offered, answered or
+    /// not (BL-7542).
+    /// </summary>
+    public bool HoldsDigestNonce { get; init; }
+
+    /// <summary>Gets a value indicating whether the transfer ended holding a Digest nonce of a forward proxy, as <see cref="HoldsDigestNonce" /> does for the server (BL-7542).</summary>
+    public bool HoldsProxyDigestNonce { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the transfer ended with Digest still marked available: its
