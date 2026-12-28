@@ -29,3 +29,4 @@ curl keeps `proxy_negotiate_state` on the connection (`lib/http_negotiate.c`, `C
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: c6a75697.

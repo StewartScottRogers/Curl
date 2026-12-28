@@ -29,3 +29,4 @@ completed:
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: fbecace0.

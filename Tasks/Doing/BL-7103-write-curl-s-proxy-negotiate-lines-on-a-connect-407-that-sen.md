@@ -29,3 +29,4 @@ Measured while doing BL-6998 with a mock proxy that answers 407 `Proxy-Authentic
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 8f798e09.
