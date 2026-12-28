@@ -8,7 +8,8 @@ namespace Curl.Console;
 /// <summary>
 /// Pins BL-7277 (fixed with BL-7502) and BL-7407 in <see cref="CurlCommandRunner" />, as measured with curl 8.24.0: a URL whose query
 /// <c>-G</c> or <c>--url-query</c> cannot set never gets a transfer number, so <c>%{xfer_id}</c> is <c>-1</c>; and
-/// <c>-v</c> names the variable a refused proxy came from before it says why.
+/// <c>-v</c> names the variable a refused proxy came from before it says why. A NUL byte in <c>-U</c> is refused before
+/// the URL is read (BL-7528).
 /// </summary>
 [TestClass]
 public sealed class RefusedBeforeTheTransferTests
@@ -41,6 +42,33 @@ public sealed class RefusedBeforeTheTransferTests
         await RunAsync(name => name == "http_proxy" ? proxyText : null, ["-sSv", "http://a.example/"]);
 
         Assert.AreEqual(expected, Encoding.UTF8.GetString(standardError.ToArray()).ReplaceLineEndings("|"));
+        Assert.IsEmpty(http.Contexts);
+    }
+
+    [TestMethod]
+    [DataRow("http://a b/")]
+    [DataRow("foo://x/")]
+    [DataRow("http://h.test:99999/")]
+    [DataRow("http://a.example/")]
+    public async Task RunAsync_NulInTheProxyUser_IsRefusedBeforeTheUrlIsReadAndNotRetried(string url)
+    {
+        int exitCode = await RunAsync(_ => null, ["-sSv", "--retry", "1", "--retry-all-errors", "-U", "a%00:b", url, "-w", "[%{exitcode} %{xfer_id} %{num_retries}]"]);
+
+        Assert.AreEqual(3, exitCode);
+        Assert.AreEqual("[3 -1 0]", Encoding.UTF8.GetString(standardOutput.ToArray()));
+        Assert.AreEqual("curl: (3) URL using bad/illegal format or missing URL|", Encoding.UTF8.GetString(standardError.ToArray()).ReplaceLineEndings("|"));
+        Assert.IsEmpty(http.Contexts);
+    }
+
+    [TestMethod]
+    [DataRow("-U", "a%00:b")]
+    [DataRow("--interface", "if!")]
+    public async Task RunAsync_QueryThatCannotBeSetAndARefusedOption_ReportsTheQuery(string option, string value)
+    {
+        int exitCode = await RunAsync(_ => null, ["-sS", option, value, "--url-query", "a", "http://a b/"]);
+
+        Assert.AreEqual(3, exitCode);
+        Assert.AreEqual("curl: (3) Could not parse the URL, failed to set query|", Encoding.UTF8.GetString(standardError.ToArray()).ReplaceLineEndings("|"));
         Assert.IsEmpty(http.Contexts);
     }
 

@@ -92,7 +92,7 @@ internal sealed partial class CurlCommandRunner
         string? uploadFile)
     {
         ITransferEvents eventsBeforeConnecting = SetUpTransferEvents(options, transfer);
-        if (TransferPerformer.RefuseMalformedSetopt(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TransferSettingsOf(options), eventsBeforeConnecting) is { } setoptFailure)
+        if (SetoptRefusalOf(dispatch.Dispatcher, options, transferUrl, eventsBeforeConnecting) is { } setoptFailure)
         {
             Running.EndedBeforeBeingPerformed = true;
             await OpenAltSvcCacheAsync(options, Running, transferUrl).ConfigureAwait(false);
@@ -114,6 +114,13 @@ internal sealed partial class CurlCommandRunner
             .ConfigureAwait(false);
         return (result, transferUrl);
     }
+
+    // curl's tool sets the -G or --url-query query on the URL before it sets the options, so a URL that cannot take the
+    // query is reported, where the URL is parsed, instead of a refused option (measured with curl 8.24.0, BL-7528).
+    private TransferResult? SetoptRefusalOf(ProtocolDispatcher dispatcher, CommandLineOptions options, string transferUrl, ITransferEvents events) =>
+        QueryRejectionOf(transferUrl, dispatcher, options) is null
+            ? TransferPerformer.RefuseMalformedSetopt(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TransferSettingsOf(options), events)
+            : null;
 
     /// <summary>
     /// Reads the <c>-b</c>, <c>--alt-svc</c> and <c>--hsts</c> files before a transfer connects. One that opens but cannot
