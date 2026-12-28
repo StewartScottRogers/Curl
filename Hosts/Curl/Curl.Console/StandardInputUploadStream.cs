@@ -24,8 +24,8 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     public bool HasBeenRead { get; private set; }
 
     /// <summary>
-    /// Gets a value indicating whether curl is blocked while it reads standard input: for <c>-T -</c> from a pipe or a terminal,
-    /// and not for <c>-T .</c>, which goes on reading the connection meanwhile (measured, curl 8.24.0, ADR-2021).
+    /// Gets a value indicating whether curl is blocked while it reads standard input (<see cref="BlocksCurl" />), a pipe or a
+    /// terminal, rather than going on reading the connection meanwhile (measured, curl 8.24.0, ADR-2021).
     /// </summary>
     public bool BlocksWhileRead { get; private init; }
 
@@ -63,6 +63,17 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// <param name="runsOnWindows">Whether Curl runs on Windows.</param>
     /// <returns><see langword="true" /> for <c>.</c> on Windows.</returns>
     internal static bool ReadsThroughSocket(string uploadFile, bool runsOnWindows) => runsOnWindows && uploadFile == ".";
+
+    /// <summary>
+    /// Tells whether curl is blocked while it reads standard input from a pipe or a terminal: for <c>-T -</c>, and off Windows
+    /// also for <c>-T .</c> under <c>-m</c>, where curl waits for the input until the time is up (measured, curl 8.24.0, BL-7448).
+    /// </summary>
+    /// <param name="uploadFile">The <c>-T</c> file: <c>-</c> or <c>.</c>.</param>
+    /// <param name="runsOnWindows">Whether Curl runs on Windows.</param>
+    /// <param name="maxTime">The <c>-m</c> limit; <see langword="null" /> or zero for none.</param>
+    /// <returns><see langword="true" /> when curl does nothing else while it waits for input.</returns>
+    internal static bool BlocksCurl(string uploadFile, bool runsOnWindows, TimeSpan? maxTime) =>
+        uploadFile == "-" || (maxTime.GetValueOrDefault() > TimeSpan.Zero && !runsOnWindows);
 
     /// <summary>
     /// Opens this process's standard input as a stream that seeks, which it does when a file is

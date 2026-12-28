@@ -29,6 +29,20 @@ public sealed class RateLimitedUploadReadStateTests
     }
 
     [TestMethod]
+    [DataRow("-", true, null, true)]
+    [DataRow("-", false, 20, true)]
+    [DataRow(".", false, null, false)]
+    [DataRow(".", false, 0, false, DisplayName = "-T . under -m 0, which sets no limit")]
+    [DataRow(".", false, 20, true, DisplayName = "-T . under -m, off Windows")]
+    [DataRow(".", true, 20, false, DisplayName = "-T . under -m, on Windows")]
+    public void BlocksCurl_StandardInputUpload_IsAsMeasuredWithCurl(string uploadFile, bool runsOnWindows, int? maxTimeSeconds, bool expected)
+    {
+        TimeSpan? maxTime = maxTimeSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null;
+
+        Assert.AreEqual(expected, StandardInputUploadStream.BlocksCurl(uploadFile, runsOnWindows, maxTime));
+    }
+
+    [TestMethod]
     public void BlocksWhileRead_WrappedStreamThatCannotTell_IsFalse()
     {
         using RateLimitedUploadStream limited = new(new MemoryStream(), 1000, TimeProvider.System);
