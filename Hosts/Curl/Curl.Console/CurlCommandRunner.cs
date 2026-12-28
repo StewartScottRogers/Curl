@@ -452,6 +452,9 @@ internal sealed partial class CurlCommandRunner(
     private static readonly TransferResult StandardOutputWriteFailure =
         new(CurlExitCode.WriteError, 0, "Failed writing body");
 
+    /// <summary>libcurl's text for exit 23, which <c>-w %{errormsg}</c> gives when curl's tool, not libcurl, found the failed write.</summary>
+    private const string WriteErrorDescription = "Failed writing received data to disk/application";
+
     /// <summary>
     /// The result of a resumed transfer whose <c>-o</c> file could not be opened for
     /// appending. It is compared by reference, so that <see cref="TransferAllAsync" /> stops
@@ -885,15 +888,7 @@ internal sealed partial class CurlCommandRunner(
 
         if (InformationLines(options) is { } informationLines)
         {
-            try
-            {
-                await WriteStandardOutputLinesAsync(informationLines).ConfigureAwait(false);
-            }
-            catch (IOException) when (options.ManualRequested)
-            {
-                // A pipe that closed early (curl --manual | head -1) ends the manual quietly with exit 0, as curl does (BL-5042).
-            }
-
+            await WriteStandardOutputLinesAsync(informationLines).ConfigureAwait(false);
             return (int)CurlExitCode.Ok;
         }
 

@@ -33,6 +33,7 @@ internal sealed partial class CurlCommandRunner
     {
         RunningTransferState state = Running;
         state.StandardOutput.ClearWriteFailure();
+        state.StandardOutput.IsUnbuffered = options.NoBuffer;
         // No output file: every attempt's body stays on standard output, so no retried bytes are kept or cut back.
         TransferResult result = await FollowRetryingAsync(follower, options, attempt, options.ResumeFrom, null)
             .ConfigureAwait(false);
@@ -44,9 +45,21 @@ internal sealed partial class CurlCommandRunner
         }
 
         return result.IsSuccess && state.StandardOutput.HasWriteFailed
-            ? result with { ExitCode = StandardOutputWriteFailure.ExitCode, ErrorMessage = StandardOutputWriteFailure.ErrorMessage }
+            ? WithStandardOutputFailure(result, state.StandardOutput)
             : result;
     }
+
+    // Under -N curl flushes each write in its write callback, so the write that could not be flushed is the failure;
+    // otherwise the bytes sit in stdio's buffer until the flush after the transfer (STD-642).
+    private static TransferResult WithStandardOutputFailure(TransferResult result, StandardOutputFailureDeferringStream output) =>
+        output.IsUnbuffered
+            ? result with { ExitCode = CurlExitCode.WriteError, ErrorMessage = $"client returned ERROR on write of {output.FirstFailedWriteLength} bytes" }
+            : result with
+            {
+                ExitCode = StandardOutputWriteFailure.ExitCode,
+                ErrorMessage = StandardOutputWriteFailure.ErrorMessage,
+                WriteOutErrorMessage = WriteErrorDescription,
+            };
 
     /// <summary>
     /// The result of a transfer whose binary body <see cref="TerminalBinaryOutputRefusingStream" /> refused:
