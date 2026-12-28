@@ -76,9 +76,8 @@ internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocol
             return null;
         }
 
-        // Data given to a command that takes none is a refused option (exit 4, ADR-2006); missing data is not.
-        (CurlExitCode exitCode, string needs) = command.Shape.TakesData ? (CurlExitCode.FailedInit, "needs") : (CurlExitCode.NotBuiltIn, "takes no");
-        return TransferResult.Failure(exitCode, $"The memcached command {command.Shape.Name} {needs} data from -d or -T");
+        string needs = command.Shape.TakesData ? "needs" : "takes no";
+        return TransferResult.Failure(CurlExitCode.FailedInit, $"The memcached command {command.Shape.Name} {needs} data from -d or -T");
     }
 
     private async ValueTask<TransferResult> RunAsync(ITransferContext context, MemcachedUrlCommand command)

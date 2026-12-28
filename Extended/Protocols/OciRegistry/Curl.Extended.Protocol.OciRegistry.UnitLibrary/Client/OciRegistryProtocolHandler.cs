@@ -19,7 +19,7 @@ namespace Curl.Extended.Protocol.OciRegistry.Client;
 internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Form | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Method | RequestOptions.Header | RequestOptions.TimeCondition | RequestOptions.Append;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Form | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Method | RequestOptions.Header | RequestOptions.TimeCondition | RequestOptions.Append | RequestOptions.Cookie;
 
     /// <summary>
     /// The <c>Accept</c> value of a manifest pull: the OCI image manifest and index and the Docker manifest and manifest
