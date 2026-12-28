@@ -10,6 +10,14 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <summary>The status of the proxy's reply to the CONNECT of the redirect hop before this one, or <c>0</c>.</summary>
     private int earlierHopConnectResponseCode;
 
+    /// <summary>
+    /// Gets or sets whether the transfer now running counts no CONNECT reply header line in <c>%{num_headers}</c>:
+    /// curl 8.24.0 prints 0 through a tunnel for ftp, gopher, imap, pop3, smtp and their TLS forms, and 1 for dict,
+    /// ldap, mqtt, telnet, ws and an rtsp that got no reply (measured, BL-7510).
+    /// <see cref="EndPointReportingProtocolHandler" /> sets it from the transfer's scheme.
+    /// </summary>
+    internal bool LeavesConnectReplyHeadersUncounted { get; set; }
+
     /// <summary>The bytes of the proxy's replies to every CONNECT of the transfer.</summary>
     private long proxyConnectHeaderBytes;
 
@@ -94,7 +102,7 @@ internal sealed partial class ConnectionEndPointRecorder
         {
             ProxyConnectResponseCode = proxyConnectResponseCode,
             HeaderSize = report.HeaderSize + proxyConnectHeaderBytes,
-            ConnectReplyHeaderCount = CountedConnectReplyHeaders(report.PseudoHeaders.Count + report.ResponseHeaders.Count),
+            ConnectReplyHeaderCount = LeavesConnectReplyHeadersUncounted ? 0 : CountedConnectReplyHeaders(report.PseudoHeaders.Count + report.ResponseHeaders.Count),
         };
 
     /// <summary>
