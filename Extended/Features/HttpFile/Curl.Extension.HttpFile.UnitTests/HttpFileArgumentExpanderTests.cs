@@ -47,9 +47,9 @@ public sealed class HttpFileArgumentExpanderTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "https://localhost:44320/api/items", "-H", "Accept: application/json",
+                "--globoff", "https://localhost:44320/api/items", "-H", "Accept: application/json",
                 "--next",
-                "https://localhost:44320/api/items", "-H", "Content-Type: application/json", "--data-raw", "{\n  \"name\": \"widget\"\n}",
+                "--globoff", "https://localhost:44320/api/items", "-H", "Content-Type: application/json", "--data-raw", "{\n  \"name\": \"widget\"\n}",
             },
             arguments.ToArray());
     }
@@ -67,7 +67,7 @@ public sealed class HttpFileArgumentExpanderTests
             Claimed("dir/items.http", "dev"),
             ContextOf(Files(("dir/items.http", Text), ("dir/http-client.env.json", EnvironmentFile))));
 
-        CollectionAssert.AreEqual(new[] { "https://dev.example:8080/items", "-H", "Authorization: Bearer shared-token" }, arguments.ToArray());
+        CollectionAssert.AreEqual(new[] { "--globoff", "https://dev.example:8080/items", "-H", "Authorization: Bearer shared-token" }, arguments.ToArray());
     }
 
     [TestMethod]
@@ -77,7 +77,7 @@ public sealed class HttpFileArgumentExpanderTests
             Claimed("items.http", "dev"),
             ContextOf(Files(("items.http", "@hostname = file.example\nGET http://{{hostname}}/"), ("http-client.env.json", EnvironmentFile))));
 
-        CollectionAssert.AreEqual(new[] { "http://file.example/" }, arguments.ToArray());
+        CollectionAssert.AreEqual(new[] { "--globoff", "http://file.example/" }, arguments.ToArray());
     }
 
     [TestMethod]
@@ -101,9 +101,9 @@ public sealed class HttpFileArgumentExpanderTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "-X", "PUT", "http://h/raw", "-H", "Content-Type:", "--data-binary", "@../hf/./b.txt",
+                "-X", "PUT", "--globoff", "http://h/raw", "-H", "Content-Type:", "--data-binary", "@../hf/./b.txt",
                 "--next",
-                "-X", "PUT", "http://h/template", "-H", "Content-Type:", "--data-raw", "beside",
+                "-X", "PUT", "--globoff", "http://h/template", "-H", "Content-Type:", "--data-raw", "beside",
             },
             arguments.ToArray());
     }
@@ -115,7 +115,7 @@ public sealed class HttpFileArgumentExpanderTests
             Claimed("hf/p.http"),
             ContextOf(Files(("hf/p.http", "POST http://h/\n\n< /data/b.txt"))));
 
-        CollectionAssert.AreEqual(new[] { "http://h/", "-H", "Content-Type:", "--data-binary", "@/data/b.txt" }, arguments.ToArray());
+        CollectionAssert.AreEqual(new[] { "--globoff", "http://h/", "-H", "Content-Type:", "--data-binary", "@/data/b.txt" }, arguments.ToArray());
     }
 
     [TestMethod]
@@ -123,7 +123,7 @@ public sealed class HttpFileArgumentExpanderTests
     {
         IReadOnlyList<string> arguments = new HttpFileArgumentExpander().ArgumentsFor(Claimed("a.http"), ContextOf(new Dictionary<string, byte[]> { ["a.http"] = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes("GET http://h/")] }));
 
-        CollectionAssert.AreEqual(new[] { "http://h/" }, arguments.ToArray());
+        CollectionAssert.AreEqual(new[] { "--globoff", "http://h/" }, arguments.ToArray());
     }
 
     [TestMethod]
@@ -151,7 +151,7 @@ public sealed class HttpFileArgumentExpanderTests
 
         IReadOnlyList<string> arguments = expander.ArgumentsFor("a.http", ContextOf(Files(("a.http", "DELETE http://h/1"))));
 
-        CollectionAssert.AreEqual(new[] { "-X", "DELETE", "http://h/1" }, arguments.ToArray());
+        CollectionAssert.AreEqual(new[] { "-X", "DELETE", "--globoff", "http://h/1" }, arguments.ToArray());
     }
 
     [TestMethod]
@@ -162,7 +162,7 @@ public sealed class HttpFileArgumentExpanderTests
             ExtensionArgumentExpanderCatalogue.Entries,
             ContextOf(Files(("dir/a.http", "GET http://{{hostname}}/"), ("dir/http-client.env.json", EnvironmentFile))));
 
-        CollectionAssert.AreEqual(new[] { "-s", "http://dev.example/" }, expanded.ToArray());
+        CollectionAssert.AreEqual(new[] { "-s", "--globoff", "http://dev.example/" }, expanded.ToArray());
     }
 
     [TestMethod]
