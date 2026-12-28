@@ -63,6 +63,24 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     public void SwitchTo(IConnection secured) => connection = secured;
 
     /// <summary>
+    /// Leaves the next command out of <c>-v</c> and <c>--trace</c>, as curl 8.24.0 writes no <c>&gt; USER</c> line for the
+    /// command that follows an accepted <c>AUTH</c> (BL-7517).
+    /// </summary>
+    public void LeaveNextCommandUnreported() => leavesNextCommandUnreported = true;
+
+    private bool leavesNextCommandUnreported;
+
+    private void ReportSent(byte[] line)
+    {
+        if (!leavesNextCommandUnreported)
+        {
+            events.ReportRequestHeader(line);
+        }
+
+        leavesNextCommandUnreported = false;
+    }
+
+    /// <summary>
     /// Gets or sets the token that cancels every send and every wait for a read: the connect
     /// phase's limit while the session logs in, the transfer's afterwards (BL-512).
     /// </summary>
@@ -107,7 +125,7 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
             return failure;
         }
 
-        events.ReportRequestHeader(line);
+        ReportSent(line);
         diagnostics.CommandSent(command);
         return null;
     }

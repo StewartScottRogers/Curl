@@ -447,8 +447,8 @@ public sealed class FtpProtocolHandlerRangeTests
 
         FtpRun run = await RunAsync(diagnostics, Sized + Opened + NotImplemented + Bye, "0123456789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(0, 4), Progress = progress });
 
-        diagnostics.Assert("downloaded progress", "(5, 5)", string.Join("|", progress.Downloaded));
-        CollectionAssert.AreEqual(new[] { (5L, (long?)5) }, progress.Downloaded);
+        diagnostics.Assert("downloaded progress", "(0, 5)|(5, 5)", string.Join("|", progress.Downloaded));
+        CollectionAssert.AreEqual(new[] { (0L, (long?)5), (5L, (long?)5) }, progress.Downloaded);
     }
 
     [TestMethod]
