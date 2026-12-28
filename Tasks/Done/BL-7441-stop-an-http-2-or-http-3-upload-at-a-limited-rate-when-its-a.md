@@ -8,7 +8,7 @@ depends-on: [BL-7428]
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7441 — Stop an HTTP/2 or HTTP/3 upload at a limited rate when its answer arrives
 
@@ -53,3 +53,4 @@ Tests: `HttpLimitRateStreamResponseTests`. Its time-limit case found that a canc
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 68bdf9e4 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52219299301 passed

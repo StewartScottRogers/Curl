@@ -8,7 +8,7 @@ depends-on: [BL-7428]
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.UploadReports.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7439 — Word -v as curl does for an upload stopped by an error that closes the connection
 
@@ -46,3 +46,4 @@ Tests: `HttpClosingRefusalDuringUploadTests`.
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 4ad778c7 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52219299301 passed

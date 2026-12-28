@@ -8,7 +8,7 @@ depends-on: [BL-7428]
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.UploadReports.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7440 — Word -v as curl does for an HTTP/2 401 during the wait for 100 Continue
 
@@ -45,3 +45,4 @@ Test: `Http2UploadGivenUpVerboseTests.ExecuteAsync_ChallengeDuringTheContinueWai
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: e000228e 40307d67 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52219299301 passed
