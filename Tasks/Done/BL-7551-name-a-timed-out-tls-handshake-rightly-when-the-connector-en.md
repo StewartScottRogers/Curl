@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-2019-a-timed-out-connect-is-worded-from-the-phase-it-was-in.md, Documentation/Planning/Decisions/README.md, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerAltSvcVersionTests.cs, Hosts/Curl/Curl.Console.UnitTests/RecordingConnector.cs, Hosts/Curl/Curl.Console.UnitTests/ScriptedConnector.cs, Hosts/Curl/Curl.Console.UnitTests/ScriptedQuicConnector.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferDeadline.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferMessages.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Fakes/LateConnector.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Fakes/QueueConnector.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Fakes/StalledConnector.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpConnectLimitWordingTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpConnectTimedOutLineTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http3ColdStart.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http3TcpFirstRace.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.LateConnect.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectPhase.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectPhaseProgress.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectTarget.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/ConnectPhaseProgressTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.Dialing.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.NameResolution.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.SocksTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.TlsHandshake.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorConnectPhaseTests.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7551 — Name a timed-out TLS handshake rightly when the connector ends late
 
@@ -46,3 +46,4 @@ Found by session lane 6 on 2026-12-28 from lane 2's red check, run 52342008795, 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 07c516de 1222ab1d 8dcd0959.
+- 2026-12-28: Doing -> Done. CI run 52395935894 passed
