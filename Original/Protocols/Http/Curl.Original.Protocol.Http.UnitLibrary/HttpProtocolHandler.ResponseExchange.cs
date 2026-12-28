@@ -37,6 +37,8 @@ public sealed partial class HttpProtocolHandler
         plan.TakeNegotiateConnectionFrom(negotiateState);
         HttpNegotiateConnectionState? proxyNegotiateState = ProxyNegotiateStateOf(plan);
         plan.TakeProxyNegotiateConnectionFrom(proxyNegotiateState);
+        HttpNegotiateConnectionState? keptProxyNegotiateState = transport.ProxyNegotiateState;
+        bool cleansUpProxyNegotiateContext = NoteProxyNegotiateTokenSent(keptProxyNegotiateState, proxyNegotiateState);
         MarkAuthenticatedConnection(plan, transport);
         HttpRequestFraming framing = plan.Framing;
         byte[] request = FormatRequestHead(plan, streams, connection is HttpH2cUpgradeConnection, options.EarlierResponseWasHttp10 || Http1VersionSeen.DowngradesToHttp10(transport));
@@ -56,7 +58,7 @@ public sealed partial class HttpProtocolHandler
         HttpBodyDelivery delivery = HttpBodyDelivery.Deliver;
         HttpFailMode fail;
         LogVersionChosen(exchangeLog, plan, transport, newConnection, streams);
-        ReportAuthorizationLines(plan, cleansUpNegotiateContext);
+        ReportAuthorizationLines(plan, cleansUpNegotiateContext, cleansUpProxyNegotiateContext);
         try
         {
             HttpRequestHeadFormatter.ThrowIfTooLarge(request);
@@ -85,6 +87,7 @@ public sealed partial class HttpProtocolHandler
             exchange.AuthSchemesOffered = plan.AuthSchemesOffered;
             exchange.ProxyAuthSchemesOffered = plan.ProxyAuthSchemesOffered;
             NoteNegotiateResponse(negotiateState, actedOn);
+            NoteProxyNegotiateResponse(keptProxyNegotiateState, actedOn);
             try
             {
                 retry = await RetryOfAsync(plan, actedOn, bodyLeftUnsent, upload, sending, cancellationToken).ConfigureAwait(false);
