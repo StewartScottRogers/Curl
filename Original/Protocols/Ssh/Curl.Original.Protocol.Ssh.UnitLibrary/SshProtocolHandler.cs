@@ -276,6 +276,9 @@ public sealed class SshProtocolHandler : IProtocolHandler
         return RunSessionAsync(context, target, connectionNumber, connectPhase, trace, _ => TransferAndKeepOrDisconnectAsync(context, connection, kept, () => TransferAsync(context, kept.Transport, context.Url.Scheme == ScpScheme, trace, kept.Sftp, target.Clock)));
     }
 
+    /// <summary>The key the engine reads a cancelled transfer's closing <c>-v</c> line from, spelled as <c>TransferPerformer.CancelledClosingLineDataKey</c> spells it.</summary>
+    private const string CancelledClosingLineDataKey = "Curl.Engine.ClosingConnectionLine";
+
     private static readonly TimeSpan ShutDownTimeout = TimeSpan.FromSeconds(5);
 
     // The failures curl 8.24.0 meets before any file byte moves, after which it reuses the
@@ -372,6 +375,12 @@ public sealed class SshProtocolHandler : IProtocolHandler
             trace.Fail(timedOut.ExitCode);
             events.ReportInfo(SshInfoLines.ClosingConnection(connectionNumber));
             return timedOut;
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            // -m or -Y ended the transfer: the engine writes its text and then this line, as curl 8.24.0 does (BL-7222).
+            cancelled.Data[CancelledClosingLineDataKey] = SshInfoLines.ClosingConnection(connectionNumber);
+            throw;
         }
     }
 
