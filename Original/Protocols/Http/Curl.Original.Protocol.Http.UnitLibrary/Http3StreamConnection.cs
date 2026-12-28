@@ -515,7 +515,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     private ValueTask ReceiveForReadAsync(int framesSeen, CancellationToken cancellationToken)
     {
         ValueTask receive = ReceiveFrameAsync(framesSeen, cancellationToken);
-        return Turns is { AreTaken: true } turns ? turns.AwaitResponseAsync(receive.AsTask()) : receive;
+        return Turns is { AreTaken: true } turns ? turns.AwaitResponseAsync(receive.AsTask(), isUploadToLookAgain: false) : receive;
     }
 
     private async ValueTask<bool> IsWrittenAsync(Task written, CancellationToken cancellationToken)
