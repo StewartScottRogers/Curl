@@ -194,25 +194,29 @@ public sealed class TftpHttpProxyTests
     }
 
     [TestMethod]
-    [DataRow(ProxyKind.Socks4, "tftp://example.com/f")]
-    [DataRow(ProxyKind.Socks4a, "tftp://example.com/f")]
-    [DataRow(ProxyKind.Socks5, "tftp://example.com/f")]
-    [DataRow(ProxyKind.Socks5Hostname, "tftp://example.com/f")]
-    [DataRow(ProxyKind.Socks5, "tftp://example.com/")]
-    public async Task ExecuteAsync_SocksProxy_SendsNothingAndFailsWithSendFailure(ProxyKind kind, string url)
+    [DataRow(ProxyKind.Socks4, "tftp://example.com/f", true, "Send failure: Socket is not connected")]
+    [DataRow(ProxyKind.Socks4a, "tftp://example.com/f", true, "Send failure: Socket is not connected")]
+    [DataRow(ProxyKind.Socks5, "tftp://example.com/f", true, "Send failure: Socket is not connected")]
+    [DataRow(ProxyKind.Socks5Hostname, "tftp://example.com/f", true, "Send failure: Socket is not connected")]
+    [DataRow(ProxyKind.Socks5, "tftp://example.com/", true, "Send failure: Socket is not connected")]
+    [DataRow(ProxyKind.Socks4, "tftp://example.com/f", false, "Send failure: Destination address required")]
+    [DataRow(ProxyKind.Socks5Hostname, "tftp://example.com/f", false, "Send failure: Destination address required")]
+    public async Task ExecuteAsync_SocksProxy_SendsNothingAndFailsWithSendFailure(ProxyKind kind, string url, bool isWordedAsOnWindows, string expectedMessage)
     {
         // Measured (BL-398): curl -sS --socks5 127.0.0.1:18398 tftp://example.com/f, and
         // --socks4, --socks4a, --socks5-hostname and a URL with no file name, all exit 97
-        // with nothing sent to the proxy.
+        // with nothing sent to the proxy. curl 8.24.0 words it differently on Linux (BL-7546).
         var datagramConnector = DatagramConnector();
         var proxyConnector = new RecordingConnector(ConnectResult.Connected(new RecordingConnection()));
 
-        var result = await Execute(new TftpProtocolHandler(datagramConnector, proxyConnector), Context(url, new ProxyEndpoint(kind, "127.0.0.1", 18398, null)));
+        var result = await Execute(
+            new TftpProtocolHandler(datagramConnector, proxyConnector) { WordsSocksFailureAsOnWindows = isWordedAsOnWindows },
+            Context(url, new ProxyEndpoint(kind, "127.0.0.1", 18398, null)));
 
         Diagnostics.Assert("ExitCode", CurlExitCode.Proxy, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Proxy, result.ExitCode);
-        Diagnostics.Assert("ErrorMessage", "Send failure: Socket is not connected", result.ErrorMessage);
-        Assert.AreEqual("Send failure: Socket is not connected", result.ErrorMessage);
+        Diagnostics.Assert("ErrorMessage", expectedMessage, result.ErrorMessage);
+        Assert.AreEqual(expectedMessage, result.ErrorMessage);
         Diagnostics.Assert("proxyConnector Targets count", 0, proxyConnector.Targets.Count);
         Assert.IsEmpty(proxyConnector.Targets);
         // The one open resolves the proxy's name (BL-6103); none reaches the server.
@@ -311,7 +315,7 @@ public sealed class TftpHttpProxyTests
         var events = new RecordingTransferEvents();
 
         var result = await Execute(
-            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver),
+            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver) { WordsSocksFailureAsOnWindows = true },
             Context("tftp://127.0.0.1:1/x", new ProxyEndpoint(ProxyKind.Socks5, "127.0.0.1", 1, null), events: events));
 
         CollectionAssert.AreEqual(

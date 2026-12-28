@@ -46,7 +46,7 @@ public sealed class TftpUnresolvedSocksProxyTests
         CurlCode code = await transfer.PerformAsync(CancellationToken.None);
 
         Assert.AreEqual(CurlCode.Proxy, code);
-        Assert.AreEqual("Send failure: Socket is not connected", transfer.ErrorText);
+        Assert.StartsWith("Send failure: ", transfer.ErrorText); // The words are the platform's (BL-7546).
         Assert.IsTrue(string.IsNullOrEmpty(transfer.Info.PrimaryIp), transfer.Info.PrimaryIp);
         Assert.AreEqual(1, transfer.Info.NumConnects);
         Assert.AreEqual(1, transfer.Info.UsedProxy);

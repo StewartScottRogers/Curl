@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using Curl.Original.Protocol.Ssh.Scp;
@@ -188,6 +189,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
             Events = context.Events,
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = context.Url.Scheme,
+            FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
         };
         // curl 8.24.0 names the --key file, or the default key file it found, as the connection is set up, before
         // it connects (STD-511, STD-646).
@@ -199,7 +201,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
         target.Clock.Connect = connect.Timings;
         if (connect.Connection is not { } connection)
         {
-            return new TransferResult(connect.ExitCode, 0, connect.ErrorMessage) { IsConnectionRefused = connect.IsConnectionRefused };
+            return EndFailedConnect(context, connect);
         }
 
         context.Progress.ReportTransferStarted();
@@ -209,6 +211,31 @@ public sealed class SshProtocolHandler : IProtocolHandler
                 ? await RunKeptSessionAsync(context, target, connection, kept, connect.ConnectionNumber, connectPhase).ConfigureAwait(false)
                 : CountNewConnection(await RunNewSessionAsync(context, target, connection, connect.ConnectionNumber, connectPhase, loginKey).ConfigureAwait(false), connection);
         }
+    }
+
+    // Whether -f fails the transfer when a proxy refuses the CONNECT; --fail-with-body does not.
+    private static bool FailsOnProxyStatus(ITransferContext context) => context.Http?.Fail == HttpFailMode.Fail;
+
+    /// <summary>
+    /// Writes the <c>closing connection #N</c> line curl 8.24.0's <c>-v</c> ends every failed
+    /// connect with, and gives the transfer's result: under <c>-f</c>, exit 22 when a proxy
+    /// refused the CONNECT with 400 or above, naming the status, or curl's generic text when the
+    /// <c>407</c> drew its authentication problem; otherwise the connector's exit code and
+    /// message (measured, BL-7546).
+    /// </summary>
+    private static TransferResult EndFailedConnect(ITransferContext context, ConnectResult connect)
+    {
+        context.Events.ReportInfo(SshInfoLines.ClosingConnection(connect.ConnectionNumber));
+        int status = connect.ProxyConnectResponseCode;
+        if (FailsOnProxyStatus(context) && status >= 400)
+        {
+            string message = connect.IsProxyAuthenticationProblem
+                ? "HTTP response code said error"
+                : string.Create(CultureInfo.InvariantCulture, $"The requested URL returned error: {status}");
+            return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
+        }
+
+        return new TransferResult(connect.ExitCode, 0, connect.ErrorMessage) { IsConnectionRefused = connect.IsConnectionRefused };
     }
 
     /// <summary>

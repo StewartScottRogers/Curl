@@ -47,6 +47,19 @@ internal sealed class TftpTimeLimits(ITransferContext context, long startTimesta
     private readonly TimeSpan? maxTime = Positive(context.MaxTime) - TimeBeforeStart(context, startTimestamp);
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="FailureIfMaxTimePassed" /> ended the transfer.
+    /// </summary>
+    internal bool HasEndedAtMaxTime { get; private set; }
+
+    /// <summary>
+    /// Gets how long a proxy may still take to answer the tunnel request: what is left of the
+    /// connect timeout, 300 seconds by default, and never below zero.
+    /// </summary>
+    /// <returns>The time left.</returns>
+    internal TimeSpan ConnectTimeLeft() =>
+        TimeSpan.FromTicks(Math.Max(0, ((Positive(context.ConnectTimeout) ?? DefaultConnectTimeout) - Elapsed()).Ticks));
+
+    /// <summary>
     /// Derives the schedule the request is sent on from the time left: the connect
     /// timeout, 300 seconds by default, or <see cref="ITransferContext.MaxTime" /> when
     /// that is sooner.
@@ -122,7 +135,7 @@ internal sealed class TftpTimeLimits(ITransferContext context, long startTimesta
 
     /// <summary>
     /// Gets the failure the transfer ends with when <see cref="ITransferContext.MaxTime" />
-    /// has passed.
+    /// has passed, and reports its message as a <c>-v</c> line, as curl 8.24.0 does (BL-7546).
     /// </summary>
     /// <param name="bytesReceived">The bytes received, which curl's message reports.</param>
     /// <param name="bytesTransferred">The bytes the result reports as transferred.</param>
@@ -133,14 +146,17 @@ internal sealed class TftpTimeLimits(ITransferContext context, long startTimesta
     internal TransferResult? FailureIfMaxTimePassed(long bytesReceived, long bytesTransferred)
     {
         var elapsed = Elapsed();
-        return elapsed >= maxTime
-            ? TransferResult.Failure(
-                CurlExitCode.OperationTimedOut,
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Operation timed out after {(long)(timeBeforeStart + elapsed).TotalMilliseconds} milliseconds with {bytesReceived} bytes received"),
-                bytesTransferred)
-            : null;
+        HasEndedAtMaxTime = elapsed >= maxTime;
+        if (!HasEndedAtMaxTime)
+        {
+            return null;
+        }
+
+        var message = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Operation timed out after {(long)(timeBeforeStart + elapsed).TotalMilliseconds} milliseconds with {bytesReceived} bytes received");
+        context.Events.ReportInfo(message);
+        return TransferResult.Failure(CurlExitCode.OperationTimedOut, message, bytesTransferred);
     }
 
     private static TimeSpan TimeBeforeStart(ITransferContext context, long startTimestamp) =>
