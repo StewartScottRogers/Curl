@@ -31,3 +31,4 @@ Found while fixing BL-7494 with a loopback server that answers SIZE with 213 26 
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 8c1baeec 19da40f6 7666fc58.

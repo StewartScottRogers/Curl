@@ -31,3 +31,4 @@ Found by session lane 3 on 2026-12-27. `ExecuteAsync_ActiveProtPServerAlreadyCon
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: d9e7070c 42e803fc cccd91c5.

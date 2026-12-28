@@ -36,3 +36,4 @@ where curl's is 197. An HTTPS proxy behaves the same.
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: e5362b2c f24ff61e 722cb6df c271975f efc6e1b7.
