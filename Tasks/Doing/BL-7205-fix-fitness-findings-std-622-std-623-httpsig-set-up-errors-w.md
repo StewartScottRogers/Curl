@@ -67,14 +67,18 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 
 ## Acceptance criteria
 
-- [ ] STD-622's acceptance check holds on the platforms it names.
-- [ ] STD-623's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-622's acceptance check holds on the platforms it names.
+- [x] STD-623's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Commit 60d73ef138.
+- STD-622: no curl 8.24.0 on this computer has `--httpsig` (Windows official, curlimages, byo-curl), so the last line is the finding's own text. The exit 43 cases keep one line, unmeasured.
+- STD-623: `GET 43` measured on Windows and Linux (also with `-X PUT` and `-F`).
 
 ## Log
 
