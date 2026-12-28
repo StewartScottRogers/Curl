@@ -60,6 +60,9 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- EXT-319: the URL goes to curl with --globoff, spaces as %20; only a trailing HTTP/x is taken off, before variables are substituted. What cannot be a request line is refused (exit 2) with file and line.
+- EXT-340: path + Host, Basic user pass / user:pass, & lines of a form body. Amended ADR-1073.
+
 ## Log
 
 - 2026-12-27: Created.

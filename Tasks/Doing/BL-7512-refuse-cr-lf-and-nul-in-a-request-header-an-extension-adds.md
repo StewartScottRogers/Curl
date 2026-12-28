@@ -27,6 +27,8 @@ Found by session lane 4 while fixing BL-7462 (ADR-1996). `TransferContextRequest
 
 ## Notes
 
+- One shared place: ExtensionHeaderRefusal, between the last hook and curl's handler and around request signers (exit 8, nothing sent). Touched TransferHookingProtocolHandler and TransferContextRequestSigning rather than TransferContextRequestHeaders. Amended ADR-1996.
+
 ## Log
 
 - 2026-12-27: Created.

@@ -68,6 +68,9 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- -L is refused (exit 2); %{redirect_url} reports where a 3xx pointed. -c is refused too, so no jar cookie reaches the relay or the keys' server; EXT-332's check is met by refusal. -b name=value stays inside the encapsulated request; the help says so.
+- -w reports size_download, size_header, size_upload and HTTP 1.1. Amended ADR-1157.
+
 ## Log
 
 - 2026-12-27: Created.
