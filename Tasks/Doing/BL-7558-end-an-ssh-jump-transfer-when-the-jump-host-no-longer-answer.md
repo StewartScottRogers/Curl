@@ -22,9 +22,9 @@ Measured 2026-12-28 with OpenSSH behind a relay that drops everything after the 
 
 ## Acceptance criteria
 
-- [ ] A unit test on a fake clock shows a disposed jump connection with a silent jump host ending after 1 s when data was read after the last write, and 10 s when written data is unanswered.
-- [ ] Measured again with the program, the HTTP download ends within that bound, exit 0, with and without `-m`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A unit test on a fake clock shows a disposed jump connection with a silent jump host ending after 1 s when data was read after the last write, and 10 s when written data is unanswered.
+- [x] Measured again with the program, the HTTP download ends within that bound, exit 0, with and without `-m`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 

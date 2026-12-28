@@ -30,3 +30,4 @@ CI run 52334310114, attempt 1, job 161861094215 (2026-12-28): failed after 199 m
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 80f526a9 41e5ea48.
