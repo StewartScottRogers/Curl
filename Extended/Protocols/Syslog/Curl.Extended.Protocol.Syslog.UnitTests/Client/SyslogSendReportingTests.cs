@@ -118,6 +118,33 @@ public sealed class SyslogSendReportingTests
         Assert.IsTrue(datagrams == 0 || network.Datagrams[0].EndsWith(" one", StringComparison.Ordinal), string.Join('|', network.Datagrams));
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_RewindableUploadsNotReadYet_AreSentAsTheyAre()
+    {
+        foreach (Stream upload in new Stream[] { new Unread("one\n"u8.ToArray()), new UnreadRewinder("one\n"u8.ToArray()) })
+        {
+            FakeSyslogNetwork network = new();
+            TransferContext context = new() { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), Upload = upload };
+
+            TransferResult result = await ExecuteAsync(network, context, "udp");
+
+            Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+            Assert.HasCount(1, network.Datagrams);
+        }
+    }
+
+    private sealed class Unread(byte[] content) : MemoryStream(content), IRewindableUpload
+    {
+        public bool CanRewind => true;
+    }
+
+    private sealed class UnreadRewinder(byte[] content) : MemoryStream(content), IUploadRewinder
+    {
+        public bool HasBeenRead => false;
+
+        public string? RewindToStart() => throw new InvalidOperationException("rewound");
+    }
+
     private sealed class Rewinder(byte[] content, string? failure) : MemoryStream(content), IUploadRewinder
     {
         public bool HasBeenRead => true;
