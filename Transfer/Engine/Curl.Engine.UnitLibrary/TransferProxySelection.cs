@@ -33,8 +33,12 @@ internal static class TransferProxySelection
     /// <summary>The one scheme that never uses a proxy.</summary>
     private const string FileScheme = "file";
 
-    /// <summary>curl's message for a <c>-U</c> user or password that percent-decodes to a NUL byte.</summary>
-    private const string NulInProxyUserMessage = "URL using bad/illegal format or missing URL";
+    /// <summary>
+    /// The failure for a <c>-U</c> user or password that percent-decodes to a NUL byte: exit 3 as curl sets the option, before
+    /// the transfer begins. It is compared by reference, so that the runner ends the run at it, as curl does (BL-7502).
+    /// </summary>
+    internal static readonly TransferResult NulInProxyUserFailure =
+        TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL");
 
     /// <summary>The encoding whose bytes <c>-U</c> is percent-decoded in: the one credentials are sent in.</summary>
     private static readonly Encoding ProxyUserEncoding = CredentialEncoding.CommandLineText;
@@ -148,7 +152,7 @@ internal static class TransferProxySelection
         string password = PercentDecoded(proxyUser.Password);
         if (string.Concat(user, password).Contains('\0', StringComparison.Ordinal))
         {
-            failure = TransferResult.Failure(CurlExitCode.UrlMalformat, NulInProxyUserMessage);
+            failure = NulInProxyUserFailure;
             return false;
         }
 

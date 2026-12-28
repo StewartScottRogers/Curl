@@ -1,0 +1,78 @@
+using Curl.Cli;
+using Curl.Core;
+using Curl.Protocol.Abstractions;
+
+namespace Curl.Console;
+
+// --retry: a transfer curl refuses as it begins, before it has a connection.
+internal sealed partial class CurlCommandRunner
+{
+    /// <summary>
+    /// The URL a refused transfer's retries are judged by: a refusal has no report, so only its exit code decides
+    /// whether <c>--retry</c> runs it again, and its own URL may not parse.
+    /// </summary>
+    private static readonly CurlUrl RefusedTransferUrl = CurlUrl.Parse("http://refused.invalid/");
+
+    /// <summary>
+    /// Runs a transfer refused as it began again under <c>--retry</c>, as curl 8.24.0 does: its URL, a
+    /// <c>--resolve</c> entry, its proxy or its credentials are read inside <c>curl_easy_perform</c>, so
+    /// <c>--retry-all-errors</c> retries them, and a proxy curl cannot parse (exit 5) is retried without it. Every attempt is
+    /// refused alike and takes a <c>%{xfer_id}</c> but no <c>%{conn_id}</c> (measured, STD-640, BL-7502, ADR-2010).
+    /// </summary>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="refusal">The first attempt's refusal, already reported to the transfer's events.</param>
+    /// <param name="refuseAgain">Makes the checks that refused the transfer again, which reports the refusal's <c>-v</c> line.</param>
+    /// <returns>The last attempt's refusal, whose lines are the caller's to write.</returns>
+    private async Task<TransferResult> RetryRefusalAsync(CommandLineOptions options, TransferResult refusal, Action refuseAgain)
+    {
+        Running.RefusedBeforeConnecting = true;
+        bool retried = false;
+        Task retryLinesWritten = Task.CompletedTask;
+        TransferContext transfer = new()
+        {
+            Url = RefusedTransferUrl,
+            Output = Stream.Null,
+            TimeProvider = timeProvider,
+            DiagnosticLog = diagnosticLog,
+            CancellationToken = Running.AbortToken,
+        };
+        TransferRetrier retrier = new(async _ =>
+        {
+            await retryLinesWritten.ConfigureAwait(false);
+            if (retried)
+            {
+                transferPerformer.RecordSerialAttemptStart(runsInParallel: parallelRun is not null);
+                refuseAgain();
+            }
+
+            return refusal;
+        });
+        return await retrier
+            .RunAsync(
+                transfer,
+                RetryPolicyMapping.FromCommandLine(options),
+                (_, warning) =>
+                {
+                    retried = true;
+                    Running.RetryCount++;
+                    transferPerformer.TakeNextAttemptIds(Running, retriedUsedAConnection: false);
+                    retryLinesWritten = WriteRefusedAttemptLinesAsync(options, refusal, warning);
+                },
+                static (_, _) => { })
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes what curl prints for a refused attempt <c>--retry</c> runs again: its failure line unless <c>-s</c> was given
+    /// without <c>-S</c>, then the retry warning unless <c>-s</c> was given. It never drew a progress meter.
+    /// </summary>
+    private async Task WriteRefusedAttemptLinesAsync(CommandLineOptions options, TransferResult refusal, string warning)
+    {
+        if (ShowsErrors(options))
+        {
+            await WriteFailureLinesAsync(refusal).ConfigureAwait(false);
+        }
+
+        await WriteWarningUnlessSilentAsync(options, warning).ConfigureAwait(false);
+    }
+}

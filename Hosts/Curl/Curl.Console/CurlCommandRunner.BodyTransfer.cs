@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Curl.Cli;
 using Curl.Core;
 using Curl.Engine;
@@ -62,11 +63,12 @@ internal sealed partial class CurlCommandRunner
             return unstarted;
         }
 
-        if (!TransferPerformer.TrySelectProxyAndCredentials(
-                dispatch, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options), url, Running, EventsBeforeConnecting(transfer), diagnosticLog, CredentialLookup, out ProxyEndpoint? proxy, out TransferResult? proxyFailure))
+        if (!TrySelectProxyAndCredentials(dispatch, options, url, transfer, out ProxyEndpoint? proxy, out TransferResult? proxyFailure))
         {
             NameOutputFileOfRefusedScheme(proxyFailure, outputFile);
-            return proxyFailure;
+            return ReferenceEquals(proxyFailure, TransferPerformer.ProxyNotBuiltInFailure) || RunEndingFailures.Contains(proxyFailure)
+                ? proxyFailure
+                : await RetryRefusalAsync(options, proxyFailure, () => TrySelectProxyAndCredentials(dispatch, options, url, transfer, out _, out _)).ConfigureAwait(false);
         }
 
         proxy = ToolConnectHeaderRule.ProxyForTransferOf(url, proxy);
@@ -141,4 +143,12 @@ internal sealed partial class CurlCommandRunner
 
         return written;
     }
+
+    /// <summary>
+    /// Chooses the running transfer's proxy and credentials (<see cref="TransferPerformer.TrySelectProxyAndCredentials" />), or
+    /// says why curl refuses the transfer before it connects.
+    /// </summary>
+    private bool TrySelectProxyAndCredentials(TransferDispatch dispatch, CommandLineOptions options, CurlUrl url, UrlTransfer transfer, out ProxyEndpoint? proxy, [NotNullWhen(false)] out TransferResult? failure) =>
+        TransferPerformer.TrySelectProxyAndCredentials(
+            dispatch, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options), url, Running, EventsBeforeConnecting(transfer), diagnosticLog, CredentialLookup, out proxy, out failure);
 }

@@ -21,6 +21,7 @@ internal sealed partial class CurlCommandRunner
         {
             SevenBitRefusalWaitsForSend = true,
             ReadFailureWaitsForSend = true,
+            StandardInputIsFile = () => standardInput.CanSeek || StandardInputUploadStream.ProcessStandardInputSeeks(),
         };
 
     /// <summary>

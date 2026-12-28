@@ -221,6 +221,12 @@ internal sealed partial class TransferPerformer
 
         if (!TransferProxySelection.TrySelect(dispatch.ProxySelector, proxyOptions, settings.OverUnixSocket, settings.ProxyCredentials, url, out proxy, out failure, diagnosticLog))
         {
+            // curl writes a -v line for proxy text it cannot use, and none for a -U it refuses (measured on 8.24.0, BL-7502).
+            if (!ReferenceEquals(failure, TransferProxySelection.NulInProxyUserFailure))
+            {
+                events.ReportInfo(failure.ErrorMessage!);
+            }
+
             return false;
         }
 

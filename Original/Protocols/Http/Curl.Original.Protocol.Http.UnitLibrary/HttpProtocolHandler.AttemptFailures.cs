@@ -54,9 +54,10 @@ public sealed partial class HttpProtocolHandler
     /// Rewinds a <c>-T</c> upload read from a seekable stream to where <paramref name="upload" />
     /// began reading it, or one that implements <see cref="IUploadRewinder" /> through it, so it is
     /// sent again whole; gives the message the rewind failed with:
-    /// <see cref="HttpTransferMessages.UploadSeekFailed" /> for any other stream that cannot seek,
-    /// such as stdin, the rewinder's own when it fails, and <see langword="null" /> when the upload
-    /// was rewound or is a body of bytes or none.
+    /// <see cref="HttpTransferMessages.UploadSeekFailed" /> for any other stream that was read and cannot seek,
+    /// unless it says curl could rewind it (<see cref="IRewindableUpload" />), as stdin under <c>-T -</c> does on Windows,
+    /// where the retry goes on from where stdin is (measured, curl 8.24.0, STD-635, BL-7499); the rewinder's own when it
+    /// fails; and <see langword="null" /> when the upload was rewound, was never read, or is a body of bytes or none.
     /// </summary>
     private static string? RewindUploadFailure(HttpRequestBody? body, HttpRequestBodyWriter upload)
     {
@@ -67,19 +68,12 @@ public sealed partial class HttpProtocolHandler
 
         if (!CanResend(stream.Content))
         {
-            return HttpTransferMessages.UploadSeekFailed;
+            return upload.StreamReadBegun && stream.Content is not IRewindableUpload { CanRewind: true } ? HttpTransferMessages.UploadSeekFailed : null;
         }
 
         upload.Rewound(stream);
         return upload.RewindFailure;
     }
-
-    /// <summary>
-    /// Tells whether a request body can go out again: it is not a stream, is an empty stream, or is
-    /// one <see cref="CanResend" /> says can be rewound (BL-5130).
-    /// </summary>
-    private static bool BodyCanBeSentAgain(HttpRequestBody? body) =>
-        body is not StreamBody { Length: not 0 } stream || CanResend(stream.Content);
 
     /// <summary>
     /// Rewinds a non-empty stream upload for a resend on a fresh connection, as

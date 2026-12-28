@@ -259,7 +259,7 @@ public static class CommandLineParser
             ConfigFileApplier.ApplyDefaultFile(options, defaultConfigFileCandidates, pathExists, dataFileReader);
         }
 
-        return arguments.Count == 0 && options.Urls.Count == 0
+        return arguments.Count == 0 && options.Urls.Count == 0 && !options.UrlsEndAtBlankUrl
             ? CommandLineParseResult.RefusedEmpty(options)
             : ParseArguments(options, arguments, pathExists, passwordPrompt, dataFileReader);
     }
@@ -316,7 +316,8 @@ public static class CommandLineParser
     /// multipart form post and a <c>-d</c> body both, or when it pairs a <c>-C</c> byte offset with either.
     /// A refused first group refuses the command line;
     /// a later one is accepted with the groups before it and <see cref="CommandLineParseResult.RefusalAfterGroups"/>,
-    /// as curl runs those groups first (measured 2026-09-28, BL-508 Notes).
+    /// as curl runs those groups first (measured 2026-09-28, BL-508 Notes). Once a blank URL in <c>.curlrc</c> has ended a
+    /// group's URLs, curl 8.24.0 sets up the next group but runs neither it nor any after it (measured, STD-639, BL-7502).
     /// </summary>
     private static CommandLineParseResult Finish(CommandLineOptions options)
     {
@@ -332,6 +333,11 @@ public static class CommandLineParser
             if (refusal is not null)
             {
                 return CommandLineParseResult.Accepted(options, group, refusal);
+            }
+
+            if (options.Groups[group - 1].UrlsEndAtBlankUrl)
+            {
+                return CommandLineParseResult.Accepted(options, group, null);
             }
         }
 
