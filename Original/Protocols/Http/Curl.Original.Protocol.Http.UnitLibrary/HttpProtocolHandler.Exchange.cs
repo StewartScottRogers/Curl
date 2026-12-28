@@ -80,7 +80,7 @@ public sealed partial class HttpProtocolHandler
         internal HttpAuthSchemes AuthSchemePicked { get; init; }
 
         /// <summary>
-        /// Gets the scheme the exchange's request answered a proxy's challenge with, the
+        /// Gets the scheme the exchange's request answered a proxy's challenge with, or an earlier hop picked, the
         /// report's <see cref="TransferReport.ProxyAuthSchemePicked" /> (BL-2367).
         /// </summary>
         internal HttpAuthSchemes ProxyAuthSchemePicked { get; init; }
@@ -115,6 +115,9 @@ public sealed partial class HttpProtocolHandler
         /// <see cref="TransferReport.DigestStaysAvailable" /> is decided (BL-2820).
         /// </summary>
         internal bool HeldDigestNonce { get; init; }
+
+        /// <summary>Gets a value indicating whether the transfer held a forward proxy's Digest nonce before the exchange's response (<see cref="HttpRequestPlan.HoldsProxyDigestNonce" />, BL-7542).</summary>
+        internal bool HeldProxyDigestNonce { get; init; }
 
         /// <summary>
         /// Gets a value indicating whether the exchange's request was sent with an NTLM
@@ -186,6 +189,8 @@ public sealed partial class HttpProtocolHandler
                 ProxyAuthSchemesOffered = ProxyAuthSchemesOffered,
                 DigestAuthorizationSent = DigestAuthorizationSent,
                 ProxyDigestAuthorizationSent = ProxyDigestAuthorizationSent,
+                HoldsDigestNonce = HeldDigestNonce || (AuthSchemesOffered & HttpAuthSchemes.Digest) != 0,
+                HoldsProxyDigestNonce = HeldProxyDigestNonce || (ProxyAuthSchemesOffered & HttpAuthSchemes.Digest) != 0,
                 ProxyConnectResponseCode = connect.ProxyConnectResponseCode,
                 UsedProxy = UsedProxy,
                 LocalEndPoint = connect.LocalEndPoint ?? connection.LocalEndPoint as IPEndPoint,

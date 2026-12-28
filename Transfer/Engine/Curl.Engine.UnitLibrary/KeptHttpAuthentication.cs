@@ -31,6 +31,15 @@ internal sealed record KeptHttpAuthentication
     /// <summary>Gets the Digest <c>Proxy-Authorization</c> value the last perform sent, or <see langword="null" />.</summary>
     internal string? ProxyDigestAuthorization { get; init; }
 
+    /// <summary>Gets the scheme the last perform's forward proxy picked (<see cref="TransferReport.ProxyAuthSchemePicked" />).</summary>
+    internal HttpAuthSchemes ProxySchemePicked { get; init; }
+
+    /// <summary>Gets a value indicating whether the last perform ended holding a Digest nonce of its server (<see cref="TransferReport.HoldsDigestNonce" />).</summary>
+    internal bool HoldsDigestNonce { get; init; }
+
+    /// <summary>Gets a value indicating whether the last perform ended holding a Digest nonce of its forward proxy (<see cref="TransferReport.HoldsProxyDigestNonce" />).</summary>
+    internal bool HoldsProxyDigestNonce { get; init; }
+
     /// <summary>Gets the server credentials the last perform was set up with, to which alone <see cref="DigestAuthorization" /> belongs.</summary>
     internal (string? UserPassword, string? UserName, string? Password) Credentials { get; init; }
 
@@ -38,9 +47,9 @@ internal sealed record KeptHttpAuthentication
     internal (string? Proxy, int Port, string? UserPassword, string? UserName, string? Password) ProxyCredentials { get; init; }
 
     /// <summary>Gives the state without what only the last perform's origin may be sent.</summary>
-    /// <returns>The picked scheme and the proxy's Digest value alone.</returns>
+    /// <returns>The picked scheme and the proxy's state alone.</returns>
     internal KeptHttpAuthentication ForAnotherOrigin() =>
-        this with { DigestChallenges = [], DigestStaysAvailable = false, DigestAuthorization = null };
+        this with { DigestChallenges = [], DigestStaysAvailable = false, DigestAuthorization = null, HoldsDigestNonce = false };
 
     /// <summary>Gives the state marked as that of a perform set up with <paramref name="options" />.</summary>
     /// <param name="options">The perform's options.</param>
@@ -49,16 +58,16 @@ internal sealed record KeptHttpAuthentication
         this with { Credentials = CredentialsOf(options), ProxyCredentials = ProxyCredentialsOf(options) };
 
     /// <summary>
-    /// Gives the state without the Digest answers of other credentials or another proxy than <paramref name="options" /> names, which
+    /// Gives the state without the Digest answers and nonces of other credentials or another proxy than <paramref name="options" /> names, which
     /// libcurl forgets when they are changed (upstream test1588, test1589 and test1686).
     /// </summary>
     /// <param name="options">The next perform's options.</param>
     /// <returns>The state for that perform.</returns>
-    internal KeptHttpAuthentication ForCredentialsOf(EasyOptions options) => this with
+    internal KeptHttpAuthentication ForCredentialsOf(EasyOptions options)
     {
-        DigestAuthorization = Credentials.Equals(CredentialsOf(options)) ? DigestAuthorization : null,
-        ProxyDigestAuthorization = ProxyCredentials.Equals(ProxyCredentialsOf(options)) ? ProxyDigestAuthorization : null,
-    };
+        KeptHttpAuthentication kept = Credentials.Equals(CredentialsOf(options)) ? this : this with { DigestAuthorization = null, HoldsDigestNonce = false };
+        return ProxyCredentials.Equals(ProxyCredentialsOf(options)) ? kept : kept with { ProxyDigestAuthorization = null, HoldsProxyDigestNonce = false };
+    }
 
     private static (string? UserPassword, string? UserName, string? Password) CredentialsOf(EasyOptions options) =>
         (options.Authentication.UserPassword, options.Authentication.UserName, options.Authentication.Password);
@@ -76,5 +85,8 @@ internal sealed record KeptHttpAuthentication
         AuthSchemePicked = SchemePicked,
         KeptDigestAuthorization = DigestAuthorization,
         KeptProxyDigestAuthorization = ProxyDigestAuthorization,
+        ProxyAuthSchemePicked = ProxySchemePicked,
+        HoldsDigestNonce = HoldsDigestNonce,
+        HoldsProxyDigestNonce = HoldsProxyDigestNonce,
     };
 }

@@ -37,9 +37,9 @@ internal sealed class HttpAuthProblemLines
     /// <param name="authorization">The value the request sent, or <see langword="null" /> when curl picked no scheme.</param>
     /// <param name="statusLine">The head's status line.</param>
     /// <param name="header">The header.</param>
-    /// <param name="holdsDigestNonce">Whether the transfer held a Digest nonce when it sent the request; <see langword="null" /> where that is not tracked, as for the proxy.</param>
+    /// <param name="holdsDigestNonce">Whether the transfer held a Digest nonce of the server, or of the proxy, when it sent the request.</param>
     /// <returns>The lines, in order.</returns>
-    internal IEnumerable<string> LinesBefore(HttpAuthRequest request, string? authorization, HttpStatusLine statusLine, HttpResponseHeader header, bool? holdsDigestNonce = null)
+    internal IEnumerable<string> LinesBefore(HttpAuthRequest request, string? authorization, HttpStatusLine statusLine, HttpResponseHeader header, bool holdsDigestNonce)
     {
         if (!IsChallenge(request, statusLine, header))
         {
@@ -47,7 +47,7 @@ internal sealed class HttpAuthProblemLines
         }
 
         string? sentScheme = authorization?.Split(' ', 2)[0];
-        bool digestNonceHeld = HoldsDigestNonce(request, sentScheme, holdsDigestNonce);
+        bool digestNonceHeld = sentScheme == Digest || (sentScheme is not null && holdsDigestNonce);
         string[] challenges = header.Value.Split(',');
         List<string> lines = [];
         for (int index = 0; index < challenges.Length; index++)
@@ -56,21 +56,6 @@ internal sealed class HttpAuthProblemLines
         }
 
         return lines;
-    }
-
-    /// <summary>Tells whether a Digest challenge finds a nonce held: always after a Digest answer, never without an answer, and else as tracked.</summary>
-    private static bool HoldsDigestNonce(HttpAuthRequest request, string? sentScheme, bool? tracked) =>
-        sentScheme == Digest || (sentScheme is not null && (tracked ?? AllowsSeveralSchemes(request)));
-
-    /// <summary>
-    /// Decides whether the request allows more than one scheme, as <c>--anyauth</c> does: libcurl
-    /// then sends its first request without an answer and picks one from a 401's challenges, so a
-    /// request that sent an answer follows a head whose Digest challenge left its nonce behind.
-    /// </summary>
-    private static bool AllowsSeveralSchemes(HttpAuthRequest request)
-    {
-        HttpAuthSchemes schemes = request.AllowedSchemes;
-        return (schemes & (schemes - 1)) != 0;
     }
 
     /// <summary>

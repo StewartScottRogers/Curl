@@ -23,10 +23,21 @@ runner out, whose contexts come from a shared factory. So each attempt of the to
   other credentials, and the proxy's also with another proxy, as libcurl does (upstream test1588, test1589 and test1686).
 - A kept or sent Basic answer does not bind the transfer: a 401 that offers only the other of Basic and Digest is answered afresh with that one, unless it
   offers Digest without `stale=true` while a nonce is held (`AnswersWithTheOtherScheme`). Curl used to end there with the 401, also within one transfer. The
-  same rule for a forward proxy's 407 is not built: Curl does not track the nonce a proxy gave.
+  same rule holds for a forward proxy's 407 (BL-7542, amendment below).
 - A second URL on the command line is another handle, in curl and in Curl, and starts afresh.
 
 ## Consequences
 
 - A library handle that performs twice with the same credentials also sends its last Digest answer again, with `nc` counted on, as libcurl does.
 - A transfer that fails where curl fails: Curl used to end such a retry with a 200.
+
+## Amendment, 2026-12-28 (BL-7542): the forward proxy, and the nonce between hops
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windows and Linux (BL-7542 Notes).
+
+- `--proxy-anyauth` follows the server's rule for a 407: Basic refused by a Digest challenge, or the reverse, is answered with the other one, and Digest
+  without `stale=true` ends the transfer while the proxy's nonce is held. Proxy credentials go only into `Proxy-Authorization`, to the proxy.
+- The scheme a proxy picked is kept for every later hop and `--retry` attempt, so Basic is sent to it before any challenge, as the server's is.
+- That a nonce is held is itself kept: the proxy's for every later hop and attempt, the server's for those to the same scheme, host and port. Before, only
+  the answer last sent was kept, so a nonce followed by a Basic answer was forgotten and curl's end with the 401 was missed.
+- A request that sent no answer, though an earlier hop picked a scheme, lets the next challenge be answered with any scheme allowed.
